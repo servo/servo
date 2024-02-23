@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+
+<link rel="stylesheet" href="table-parts-align.css">
+<style>
+  [data-align="left"] div {
+    margin-right: auto;
+    text-align: left;
+  }
+  :is([data-align="center"], [data-align="middle"]) div {
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+  }
+  [data-align="right"] div {
+    margin-left: auto;
+    text-align: right;
+  }
+</style>
+<table border>
+  <tr data-align="left">
+    <th><div>A1</div></td>
+    <td><div>A2</div></td>
+  </tr>
+  <tr data-align="center">
+    <th><div>B1</div></td>
+    <td><div>B2</div></td>
+  </tr>
+  <tr data-align="middle">
+    <th><div>C1</div></td>
+    <td><div>C2</div></td>
+  </tr>
+  <tr data-align="right">
+    <th><div>D1</div></td>
+    <td><div>D2</div></td>
+  </tr>
+</table>
