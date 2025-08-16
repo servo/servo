@@ -3238,6 +3238,7 @@ impl ComputeInlineContentSizes for InlineFormattingContext {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        _padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         ContentSizesComputation::compute(self, layout_context, constraint_space)
     }

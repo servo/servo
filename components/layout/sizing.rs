@@ -148,7 +148,7 @@ pub(crate) fn outer_inline(
     establishes_containing_block: bool,
     skippable_for_block_percentage_quirk: bool,
     get_preferred_aspect_ratio: impl FnOnce(&LogicalVec2<Au>) -> Option<AspectRatio>,
-    get_inline_content_size: impl FnOnce(&ConstraintSpace) -> InlineContentSizesResult,
+    get_inline_content_size: impl FnOnce(&ConstraintSpace, LogicalVec2<Au>) -> InlineContentSizesResult,
     get_tentative_block_content_size: impl FnOnce(Option<AspectRatio>) -> Option<ContentSizes>,
 ) -> InlineContentSizesResult {
     let ContentBoxSizesAndPBM {
@@ -224,7 +224,7 @@ pub(crate) fn outer_inline(
                 ConstraintSpace::new(block_size, containing_block.style, None)
             }
         };
-        get_inline_content_size(&constraint_space)
+        get_inline_content_size(&constraint_space, pbm.padding_border_sums)
     });
     let resolve_non_initial = |inline_size, stretch_values| {
         Some(match inline_size {
@@ -335,6 +335,7 @@ pub(crate) trait ComputeInlineContentSizes {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult;
 
     /// Returns the same result as [`Self::compute_inline_content_sizes()`], but adjusted
@@ -344,8 +345,13 @@ pub(crate) trait ComputeInlineContentSizes {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
-        let mut result = self.compute_inline_content_sizes(layout_context, constraint_space);
+        let mut result = self.compute_inline_content_sizes(
+            layout_context,
+            constraint_space,
+            padding_border_sums,
+        );
         let sizes = &mut result.sizes;
         sizes.max_content.max_assign(sizes.min_content);
         result

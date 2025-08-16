@@ -27,7 +27,7 @@ use crate::fragment_tree::{
     BaseFragmentInfo, BoxFragment, CollapsedBlockMargins, Fragment, FragmentChildren,
     FragmentStatus, SpecificLayoutInfo, WithLogicalRect,
 };
-use crate::geom::{LogicalRect, LogicalSides1D};
+use crate::geom::{LogicalRect, LogicalSides1D, LogicalVec2};
 use crate::positioned::{PositioningContext, relative_adjustement};
 use crate::sizing::{ComputeInlineContentSizes, InlineContentSizesResult, SizeConstraint};
 use crate::traversal::ElementDamageSet;
@@ -99,6 +99,7 @@ impl LayoutBoxBase {
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
         layout_box: &impl ComputeInlineContentSizes,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         let mut cache = self.cached_inline_content_size.borrow_mut();
         if let Some(cached_inline_content_size) = cache.as_ref() {
@@ -113,8 +114,11 @@ impl LayoutBoxBase {
             // TODO: Should we keep multiple caches for various block sizes?
         }
 
-        let result =
-            layout_box.compute_inline_content_sizes_with_fixup(layout_context, constraint_space);
+        let result = layout_box.compute_inline_content_sizes_with_fixup(
+            layout_context,
+            constraint_space,
+            padding_border_sums,
+        );
         *cache = Some(Box::new((
             constraint_space.maybe_quirky_block_size,
             constraint_space.has_quirky_block_size,

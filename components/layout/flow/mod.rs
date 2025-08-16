@@ -345,7 +345,7 @@ impl BlockLevelBox {
             } else {
                 ConstraintSpace::new(tentative_block_size, style, preferred_aspect_ratio)
             };
-            self.inline_content_sizes(layout_context, &constraint_space)
+            self.inline_content_sizes(layout_context, &constraint_space, pbm.padding_border_sums)
                 .sizes
         };
         let inline_size = content_box_sizes.inline.resolve(
@@ -412,13 +412,18 @@ impl OutsideMarker {
         containing_block: &ContainingBlock<'_>,
         positioning_context: &mut PositioningContext,
     ) -> FragmentAndLogicalRect {
+        // The padding, border and margin properties don't apply to `::marker`, so just use zero.
+        let pbm = PaddingBorderMargin::zero();
+        let padding_border_sums = pbm.padding_border_sums;
+        let preferred_aspect_ratio = self.context.preferred_aspect_ratio(&padding_border_sums);
         let style = &self.context.base.style;
-        let preferred_aspect_ratio = self.context.preferred_aspect_ratio(&LogicalVec2::zero());
         let constraint_space =
             ConstraintSpace::new(SizeConstraint::default(), style, preferred_aspect_ratio);
-        let content_sizes = self
-            .context
-            .inline_content_sizes(layout_context, &constraint_space);
+        let content_sizes = self.context.inline_content_sizes(
+            layout_context,
+            &constraint_space,
+            padding_border_sums,
+        );
         let containing_block_for_children = ContainingBlock {
             size: ContainingBlockSize::new(
                 content_sizes.sizes.max_content, /* inline_size */
@@ -434,6 +439,7 @@ impl OutsideMarker {
             &containing_block.into(),
             preferred_aspect_ratio,
             &LazySize::intrinsic(),
+            &pbm,
         );
 
         let max_inline_size = layout
@@ -776,6 +782,7 @@ impl ComputeInlineContentSizes for BlockFormattingContext {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         let from_input_size = |size: u32| {
             // This applies the *converting a character width to pixels* algorithm
@@ -801,9 +808,11 @@ impl ComputeInlineContentSizes for BlockFormattingContext {
             BlockFormattingContextKindInner::TextArea(ref textarea_size) => {
                 from_input_size(textarea_size.columns)
             },
-            _ => self
-                .contents
-                .compute_inline_content_sizes(layout_context, constraint_space),
+            _ => self.contents.compute_inline_content_sizes(
+                layout_context,
+                constraint_space,
+                padding_border_sums,
+            ),
         }
     }
 }
@@ -857,8 +866,13 @@ fn compute_inline_content_sizes_for_block_level_boxes(
                     !is_anonymous_block, /* establishes_containing_block */
                     skippable_for_block_percentage_quirk(layout_context, base, None),
                     |_| None, /* TODO: support preferred aspect ratios on non-replaced boxes */
-                    |constraint_space| {
-                        base.inline_content_sizes(layout_context, constraint_space, contents)
+                    |constraint_space, padding_border_sums| {
+                        base.inline_content_sizes(
+                            layout_context,
+                            constraint_space,
+                            contents,
+                            padding_border_sums,
+                        )
                     },
                     |_aspect_ratio| None,
                 );
@@ -1059,6 +1073,7 @@ impl ComputeInlineContentSizes for BlockContainer {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         match &self {
             Self::BlockLevelBoxes(boxes) => compute_inline_content_sizes_for_block_level_boxes(
@@ -1066,9 +1081,11 @@ impl ComputeInlineContentSizes for BlockContainer {
                 layout_context,
                 &constraint_space.into(),
             ),
-            Self::InlineFormattingContext(context) => {
-                context.compute_inline_content_sizes(layout_context, constraint_space)
-            },
+            Self::InlineFormattingContext(context) => context.compute_inline_content_sizes(
+                layout_context,
+                constraint_space,
+                padding_border_sums,
+            ),
         }
     }
 }
@@ -1325,6 +1342,7 @@ impl BlockLevelBox {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         let independent_formatting_context = match self {
             BlockLevelBox::Independent(independent) => independent,
@@ -1332,11 +1350,18 @@ impl BlockLevelBox {
             BlockLevelBox::OutOfFlowFloatBox(float_box) => &float_box.contents,
             BlockLevelBox::OutsideMarker(outside_marker) => &outside_marker.context,
             BlockLevelBox::SameFormattingContextBlock(same_formatting_context_block) => {
-                return same_formatting_context_block
-                    .inline_content_sizes(layout_context, constraint_space);
+                return same_formatting_context_block.inline_content_sizes(
+                    layout_context,
+                    constraint_space,
+                    padding_border_sums,
+                );
             },
         };
-        independent_formatting_context.inline_content_sizes(layout_context, constraint_space)
+        independent_formatting_context.inline_content_sizes(
+            layout_context,
+            constraint_space,
+            padding_border_sums,
+        )
     }
 }
 
@@ -1369,10 +1394,11 @@ impl IndependentFormattingContext {
             );
         }
 
-        let get_inline_content_sizes = |constraint_space: &ConstraintSpace| {
-            self.inline_content_sizes(layout_context, constraint_space)
-                .sizes
-        };
+        let get_inline_content_sizes =
+            |constraint_space: &ConstraintSpace, padding_border_sums: LogicalVec2<Au>| {
+                self.inline_content_sizes(layout_context, constraint_space, padding_border_sums)
+                    .sizes
+            };
         let layout_style = self.layout_style();
         let ContainingBlockPaddingAndBorder {
             containing_block: containing_block_for_children,
@@ -1415,6 +1441,7 @@ impl IndependentFormattingContext {
             &containing_block.into(),
             preferred_aspect_ratio,
             &lazy_block_size,
+            &pbm,
         );
 
         let inline_size = layout
@@ -1590,7 +1617,7 @@ impl IndependentFormattingContext {
             } else {
                 ConstraintSpace::new(cache.tentative_block_size, style, preferred_aspect_ratio)
             };
-            self.inline_content_sizes(layout_context, &constraint_space)
+            self.inline_content_sizes(layout_context, &constraint_space, pbm.padding_border_sums)
                 .sizes
         };
 
@@ -1657,6 +1684,7 @@ impl IndependentFormattingContext {
                 &containing_block.into(),
                 preferred_aspect_ratio,
                 &lazy_block_size,
+                &pbm,
             );
 
             content_size = LogicalVec2 {
@@ -1741,6 +1769,7 @@ impl IndependentFormattingContext {
                     &containing_block.into(),
                     preferred_aspect_ratio,
                     &lazy_block_size,
+                    &pbm,
                 );
 
                 let inline_size = if let Some(inline_size) = layout.content_inline_size_for_table {
@@ -1888,7 +1917,7 @@ fn solve_containing_block_padding_and_border_for_in_flow_box<'a>(
     layout_context: &LayoutContext,
     containing_block: &ContainingBlock<'_>,
     layout_style: &'a LayoutStyle,
-    get_inline_content_sizes: impl FnOnce(&ConstraintSpace) -> ContentSizes,
+    get_inline_content_sizes: impl FnOnce(&ConstraintSpace, LogicalVec2<Au>) -> ContentSizes,
     ignore_block_margins_for_stretch: LogicalSides1D<bool>,
     base: &LayoutBoxBase,
     context: Option<&IndependentFormattingContext>,
@@ -1975,11 +2004,12 @@ fn solve_containing_block_padding_and_border_for_in_flow_box<'a>(
     // https://drafts.csswg.org/css2/#the-width-property
     // https://drafts.csswg.org/css2/visudet.html#min-max-widths
     let get_inline_content_sizes = || {
-        get_inline_content_sizes(&if has_quirky_block_size {
+        let constraint_space = if has_quirky_block_size {
             ConstraintSpace::new_quirky(block_size_for_children, style, preferred_aspect_ratio)
         } else {
             ConstraintSpace::new(block_size_for_children, style, preferred_aspect_ratio)
-        })
+        };
+        get_inline_content_sizes(&constraint_space, pbm.padding_border_sums)
     };
     let justify_self = resolve_justify_self(style, containing_block.style, has_inline_parent);
     let inline_size = content_box_sizes.inline.resolve(
@@ -2574,7 +2604,7 @@ impl IndependentFormattingContext {
             } else {
                 ConstraintSpace::new(tentative_block_size, style, preferred_aspect_ratio)
             };
-            self.inline_content_sizes(layout_context, &constraint_space)
+            self.inline_content_sizes(layout_context, &constraint_space, pbm.padding_border_sums)
                 .sizes
         };
 
@@ -2623,6 +2653,7 @@ impl IndependentFormattingContext {
             &containing_block.into(),
             preferred_aspect_ratio,
             &lazy_block_size,
+            pbm,
         );
 
         let logical_content_size = LogicalVec2 {

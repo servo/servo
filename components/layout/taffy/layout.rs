@@ -40,7 +40,7 @@ use crate::sizing::{
     ComputeInlineContentSizes, ContentSizes, InlineContentSizesResult, LazySize, Size,
     SizeConstraint, compute_ratio_dependent_block_size,
 };
-use crate::style_ext::{Clamp, ContentBoxSizesAndPBM, LayoutStyle};
+use crate::style_ext::{Clamp, ContentBoxSizesAndPBM, LayoutStyle, PaddingBorderMargin};
 
 const DUMMY_NODE_ID: taffy::NodeId = taffy::NodeId::new(u64::MAX);
 
@@ -203,8 +203,11 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
                         ConstraintSpace::new(tentative_block_size, style, preferred_aspect_ratio);
 
                     // TODO: pass min- and max- size
-                    let result = independent_context
-                        .inline_content_sizes(self.layout_context, &constraint_space);
+                    let result = independent_context.inline_content_sizes(
+                        self.layout_context,
+                        &constraint_space,
+                        pbm.padding_border_sums,
+                    );
                     let adjusted_available_space = inputs
                         .available_space
                         .width
@@ -272,6 +275,7 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
                             &containing_block.into(),
                             preferred_aspect_ratio,
                             &lazy_block_size,
+                            &pbm,
                         );
                     let block_size = lazy_block_size.resolve(|| content_block_size).to_f32_px();
                     return taffy::LayoutOutput::from_outer_size(taffy::Size {
@@ -296,6 +300,7 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
                     &containing_block.into(),
                     preferred_aspect_ratio,
                     &lazy_block_size,
+                    &pbm,
                 );
 
                 child.child_fragments = layout.fragments;
@@ -378,6 +383,7 @@ impl ComputeInlineContentSizes for TaffyContainer {
         &self,
         layout_context: &LayoutContext,
         _constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         let style = &self.style;
 
@@ -437,15 +443,12 @@ impl ComputeInlineContentSizes for TaffyContainer {
             _ => panic!("Servo is only configured to use Taffy for CSS Grid layout"),
         };
 
-        let pb_sums = self
-            .layout_style()
-            .padding_border_margin(containing_block)
-            .padding_border_sums;
-
         InlineContentSizesResult {
             sizes: ContentSizes {
-                max_content: Au::from_f32_px(max_content_output.size.width) - pb_sums.inline,
-                min_content: Au::from_f32_px(min_content_output.size.width) - pb_sums.inline,
+                max_content: Au::from_f32_px(max_content_output.size.width) -
+                    padding_border_sums.inline,
+                min_content: Au::from_f32_px(min_content_output.size.width) -
+                    padding_border_sums.inline,
             },
 
             // TODO: determine this accurately
@@ -465,6 +468,7 @@ impl TaffyContainer {
         positioning_context: &mut PositioningContext,
         content_box_size_override: &ContainingBlock,
         containing_block: &IndefiniteContainingBlock,
+        pbm: &PaddingBorderMargin,
     ) -> IndependentFormattingContextLayoutResult {
         let mut container_ctx = TaffyContainerContext {
             layout_context,
@@ -480,12 +484,6 @@ impl TaffyContainer {
         let container_style = &content_box_size_override.style;
         let align_items = container_style.get_align_items();
         let justify_items = container_style.get_justify_items();
-        let pbm = self
-            .layout_style()
-            .padding_border_margin_with_writing_mode_and_containing_block_inline_size(
-                containing_block.style.writing_mode,
-                containing_block.inline_size().unwrap_or_default(),
-            );
 
         let known_dimensions = taffy::Size {
             width: Some(

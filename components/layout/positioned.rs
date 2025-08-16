@@ -766,7 +766,7 @@ impl IndependentFormattingContext {
         let get_inline_content_size = || {
             let constraint_space =
                 ConstraintSpace::new(tentative_block_size, &style, preferred_aspect_ratio);
-            self.inline_content_sizes(layout_context, &constraint_space)
+            self.inline_content_sizes(layout_context, &constraint_space, pbm.padding_border_sums)
                 .sizes
         };
         let inline_size = inline_axis_solver.computed_sizes.resolve(
@@ -804,6 +804,7 @@ impl IndependentFormattingContext {
             containing_block,
             preferred_aspect_ratio,
             &lazy_block_size,
+            &pbm,
         );
         let IndependentFormattingContextLayoutResult {
             content_inline_size_for_table,
