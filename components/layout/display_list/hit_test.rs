@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use app_units::Au;
-use embedder_traits::Cursor;
+use embedder_traits::NamedCursor;
 use euclid::{Box2D, Point2D, Vector2D};
 use kurbo::{Ellipse, Shape};
 use layout_api::{HitTestFlags, HitTestResult, HitTestResultItem};
@@ -16,7 +16,7 @@ use servo_geometry::FastLayoutTransform;
 use style::computed_values::backface_visibility::T as BackfaceVisibility;
 use style::dom::OpaqueNode;
 use style::properties::ComputedValues;
-use style::values::computed::ui::CursorKind;
+use style::values::computed::ui::{CursorImage, CursorKind};
 use style_traits::CSSPixel;
 use webrender_api::BorderRadius;
 use webrender_api::units::{LayoutPoint, LayoutRect, LayoutSize, RectExt};
@@ -284,10 +284,12 @@ impl Fragment {
                         fragment_rect.origin.y.to_f32_px(),
                     );
 
+                let (cursor_icon, cursor_images) = cursor(style, auto_cursor);
                 hit_test.items.push(HitTestResultItem {
                     node: tag.node,
                     point_in_target,
-                    cursor: cursor(style, auto_cursor),
+                    named_cursor: cursor_icon,
+                    cursor_images,
                 });
 
                 // Selection boundaries cannot intersect generated content, which is what
@@ -382,22 +384,23 @@ fn rounded_rect_contains_point(
         check_corner(rect.bottom_left(), &border_radius.bottom_left, false, true)
 }
 
-fn cursor(style: &ComputedValues, auto_cursor: CursorKind) -> Cursor {
-    let cursor = match style.get_inherited_ui().cursor.keyword {
+fn cursor(style: &ComputedValues, auto_cursor: CursorKind) -> (NamedCursor, Vec<CursorImage>) {
+    let style_cursor = &style.get_inherited_ui().cursor;
+    let cursor = match style_cursor.keyword {
         CursorKind::Auto => auto_cursor,
         cursor => cursor,
     };
-    match cursor {
+    let named_cursor = match cursor {
         CursorKind::Auto => unreachable!("Should be resolved above"),
-        CursorKind::None => Cursor::None,
-        CursorKind::Default => Cursor::Default,
-        CursorKind::Pointer => Cursor::Pointer,
-        CursorKind::ContextMenu => Cursor::ContextMenu,
-        CursorKind::Help => Cursor::Help,
-        CursorKind::Progress => Cursor::Progress,
-        CursorKind::Wait => Cursor::Wait,
-        CursorKind::Cell => Cursor::Cell,
-        CursorKind::Crosshair => Cursor::Crosshair,
+        CursorKind::None => NamedCursor::None,
+        CursorKind::Default => NamedCursor::Default,
+        CursorKind::Pointer => NamedCursor::Pointer,
+        CursorKind::ContextMenu => NamedCursor::ContextMenu,
+        CursorKind::Help => NamedCursor::Help,
+        CursorKind::Progress => NamedCursor::Progress,
+        CursorKind::Wait => NamedCursor::Wait,
+        CursorKind::Cell => NamedCursor::Cell,
+        CursorKind::Crosshair => NamedCursor::Crosshair,
         // From <https://drafts.csswg.org/css-ui/#valdef-cursor-text>:
         // Indicates text that may be selected. Often rendered as a vertical I-beam. User agents may
         // automatically display a horizontal I-beam/cursor (e.g. same as the vertical-text keyword)
@@ -405,37 +408,38 @@ fn cursor(style: &ComputedValues, auto_cursor: CursorKind) -> Cursor {
         // rendered at any particular angle.
         CursorKind::Text => {
             if style.writing_mode.is_horizontal() {
-                Cursor::Text
+                NamedCursor::Text
             } else {
-                Cursor::VerticalText
+                NamedCursor::VerticalText
             }
         },
-        CursorKind::VerticalText => Cursor::VerticalText,
-        CursorKind::Alias => Cursor::Alias,
-        CursorKind::Copy => Cursor::Copy,
-        CursorKind::Move => Cursor::Move,
-        CursorKind::NoDrop => Cursor::NoDrop,
-        CursorKind::NotAllowed => Cursor::NotAllowed,
-        CursorKind::Grab => Cursor::Grab,
-        CursorKind::Grabbing => Cursor::Grabbing,
-        CursorKind::EResize => Cursor::EResize,
-        CursorKind::NResize => Cursor::NResize,
-        CursorKind::NeResize => Cursor::NeResize,
-        CursorKind::NwResize => Cursor::NwResize,
-        CursorKind::SResize => Cursor::SResize,
-        CursorKind::SeResize => Cursor::SeResize,
-        CursorKind::SwResize => Cursor::SwResize,
-        CursorKind::WResize => Cursor::WResize,
-        CursorKind::EwResize => Cursor::EwResize,
-        CursorKind::NsResize => Cursor::NsResize,
-        CursorKind::NeswResize => Cursor::NeswResize,
-        CursorKind::NwseResize => Cursor::NwseResize,
-        CursorKind::ColResize => Cursor::ColResize,
-        CursorKind::RowResize => Cursor::RowResize,
-        CursorKind::AllScroll => Cursor::AllScroll,
-        CursorKind::ZoomIn => Cursor::ZoomIn,
-        CursorKind::ZoomOut => Cursor::ZoomOut,
-    }
+        CursorKind::VerticalText => NamedCursor::VerticalText,
+        CursorKind::Alias => NamedCursor::Alias,
+        CursorKind::Copy => NamedCursor::Copy,
+        CursorKind::Move => NamedCursor::Move,
+        CursorKind::NoDrop => NamedCursor::NoDrop,
+        CursorKind::NotAllowed => NamedCursor::NotAllowed,
+        CursorKind::Grab => NamedCursor::Grab,
+        CursorKind::Grabbing => NamedCursor::Grabbing,
+        CursorKind::EResize => NamedCursor::EResize,
+        CursorKind::NResize => NamedCursor::NResize,
+        CursorKind::NeResize => NamedCursor::NeResize,
+        CursorKind::NwResize => NamedCursor::NwResize,
+        CursorKind::SResize => NamedCursor::SResize,
+        CursorKind::SeResize => NamedCursor::SeResize,
+        CursorKind::SwResize => NamedCursor::SwResize,
+        CursorKind::WResize => NamedCursor::WResize,
+        CursorKind::EwResize => NamedCursor::EwResize,
+        CursorKind::NsResize => NamedCursor::NsResize,
+        CursorKind::NeswResize => NamedCursor::NeswResize,
+        CursorKind::NwseResize => NamedCursor::NwseResize,
+        CursorKind::ColResize => NamedCursor::ColResize,
+        CursorKind::RowResize => NamedCursor::RowResize,
+        CursorKind::AllScroll => NamedCursor::AllScroll,
+        CursorKind::ZoomIn => NamedCursor::ZoomIn,
+        CursorKind::ZoomOut => NamedCursor::ZoomOut,
+    };
+    (named_cursor, style_cursor.images.to_vec())
 }
 
 pub(crate) struct ClosestFragment {
