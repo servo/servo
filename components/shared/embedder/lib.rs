@@ -36,7 +36,7 @@ use servo_base::Epoch;
 use servo_base::generic_channel::{
     GenericCallback, GenericSender, GenericSharedMemory, SendResult,
 };
-use servo_base::id::{PipelineId, WebViewId};
+use servo_base::id::{CursorId, PipelineId, WebViewId};
 use servo_geometry::{DeviceIndependentIntRect, DeviceIndependentIntSize};
 use servo_url::ServoUrl;
 use strum::{EnumMessage, IntoStaticStr};
@@ -191,8 +191,19 @@ pub enum ShutdownState {
     FinishedShuttingDown,
 }
 
-/// A cursor for the window. This is different from a CSS cursor (see
-/// `CursorKind`) in that it has no `Auto` value.
+/// Metadata for custom cursor images
+/// <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/cursor>
+#[derive(Clone, Debug, Deserialize, PartialEq, MallocSizeOf, Serialize)]
+pub struct CursorMetadata {
+    /// URL used to retrieve the image.
+    pub url: Url,
+    /// Optional x- and y-coordinates indicating the cursor hotspot;
+    /// the precise position within the cursor that is being pointed to.
+    /// The numbers are in units of image pixels.
+    /// They are relative to the top left corner of the image, which corresponds to (0,0)
+    pub hotspot: Option<DevicePoint>,
+}
+
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize)]
 pub enum Cursor {
@@ -232,6 +243,7 @@ pub enum Cursor {
     AllScroll,
     ZoomIn,
     ZoomOut,
+    Url(CursorId),
 }
 
 /// A way for Servo to request that the embedder wake up the main event loop.
@@ -390,7 +402,7 @@ pub enum PixelFormat {
 }
 
 /// A raster image buffer.
-#[derive(Clone, Deserialize, Serialize, MallocSizeOf)]
+#[derive(Clone, Deserialize, PartialEq, Serialize, MallocSizeOf)]
 pub struct Image {
     pub width: u32,
     pub height: u32,
@@ -505,11 +517,15 @@ pub enum EmbedderMsg {
     GetClipboardText(WebViewId, GenericCallback<Result<String, String>>),
     /// Sets system clipboard contents
     SetClipboardText(WebViewId, String),
+    /// Register a new cursor image in the embedder
+    RegisterCursor(WebViewId, CursorId, Image, CursorMetadata),
     /// Changes the cursor.
     SetCursor(WebViewId, Cursor),
     /// Inform the embedder that a new favicon was set for the current top-level frame. In the case
     /// that there is no favicon, `None` is sent.
     SetFavicon(WebViewId, Option<Image>),
+    /// Update the cursor image's metadata
+    UpdateCursorMetadata(WebViewId, CursorId, CursorMetadata),
     /// Get the device independent window rectangle.
     GetWindowRect(WebViewId, GenericSender<DeviceIndependentIntRect>),
     /// Get the device independent screen size and available size.

@@ -18,7 +18,7 @@ use style::computed_values::pointer_events::T as PointerEvents;
 use style::computed_values::visibility::T as Visibility;
 use style::dom::OpaqueNode;
 use style::properties::ComputedValues;
-use style::values::computed::ui::CursorKind;
+use style::values::computed::ui::{Cursor as StyloCursor, CursorImage, CursorKind};
 use style::values::computed::{Inert, Interactivity};
 use style_traits::CSSPixel;
 use webrender_api::BorderRadius;
@@ -298,10 +298,13 @@ impl Fragment {
                         fragment_rect.origin.y.to_f32_px(),
                     );
 
+                let (cursor_icon, cursor_images) =
+                    cursor(&style.get_inherited_ui().cursor, auto_cursor);
                 hit_test.items.push(HitTestResultItem {
                     node: tag.node,
                     point_in_target,
-                    cursor: cursor(style.get_inherited_ui().cursor.keyword, auto_cursor),
+                    cursor: cursor_icon,
+                    cursor_images,
                 });
 
                 // Selection boundaries cannot intersect generated content, which is what
@@ -393,8 +396,9 @@ fn rounded_rect_contains_point(
         check_corner(rect.bottom_left(), &border_radius.bottom_left, false, true)
 }
 
-fn cursor(kind: CursorKind, auto_cursor: Cursor) -> Cursor {
-    match kind {
+fn cursor(cursor: &StyloCursor, auto_cursor: Cursor) -> (Cursor, Vec<CursorImage>) {
+    let images = cursor.images.to_vec();
+    let cursor = match cursor.keyword {
         CursorKind::Auto => auto_cursor,
         CursorKind::None => Cursor::None,
         CursorKind::Default => Cursor::Default,
@@ -431,7 +435,8 @@ fn cursor(kind: CursorKind, auto_cursor: Cursor) -> Cursor {
         CursorKind::AllScroll => Cursor::AllScroll,
         CursorKind::ZoomIn => Cursor::ZoomIn,
         CursorKind::ZoomOut => Cursor::ZoomOut,
-    }
+    };
+    (cursor, images)
 }
 
 pub(crate) struct ClosestFragment {
