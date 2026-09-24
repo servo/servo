@@ -2036,8 +2036,8 @@ impl ScriptThread {
             ScriptThreadMessage::ForwardAccessibilityAction(pipeline_id, action_request) => {
                 self.forward_accessibility_action(pipeline_id, action_request);
             },
-            ScriptThreadMessage::TriggerGarbageCollection => unsafe {
-                JS_GC(cx, GCReason::API);
+            ScriptThreadMessage::TriggerGarbageCollection => {
+                self.run_gc_with_reason(cx, GCReason::API);
             },
             ScriptThreadMessage::SetNetworkOnlineState(online) => {
                 self.handle_set_network_online_state(online);
@@ -4915,6 +4915,11 @@ impl ScriptThread {
 
             self.devtools_state.notify_pipeline_created(pipeline_id);
         }
+    }
+
+    pub(crate) fn run_gc_with_reason(&self, cx: &mut js::context::JSContext, reason: GCReason) {
+        info!("Running GC with reason {:?}", reason);
+        unsafe { JS_GC(cx, reason) }
     }
 }
 
