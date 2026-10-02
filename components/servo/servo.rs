@@ -660,6 +660,11 @@ impl ServoInner {
                     webview.update_cursor_metadata(cursor_id, metadata);
                 }
             },
+            EmbedderMsg::ClearCursors(webview_id, cursor_ids) => {
+                if let Some(webview) = self.get_webview_handle(webview_id) {
+                    webview.clear_cursors(cursor_ids);
+                }
+            },
             EmbedderMsg::NotifyLoadStatusChanged(webview_id, load_status) => {
                 if let Some(webview) = self.get_webview_handle(webview_id) {
                     webview.set_load_status(load_status);

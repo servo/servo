@@ -11668,7 +11668,7 @@ dependencies = [
  "futures-intrusive",
  "log",
  "peniko",
- "png",
+ "png 0.18.1",
  "skrifa 0.49.0",
  "static_assertions",
  "thiserror 2.0.21",

@@ -10,7 +10,6 @@ use std::cell::Cell;
 use std::fmt;
 use std::marker::PhantomData;
 use std::num::NonZeroU32;
-use std::ops::Deref;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock};
 
@@ -457,6 +456,8 @@ namespace_id! {CookieStoreId, CookieStoreIndex, "CookieStore"}
 namespace_id! {ImageDataId, ImageDataIndex, "ImageData"}
 
 namespace_id! {CryptoKeyId, CryptoKeyIndex, "CryptoKey"}
+
+namespace_id! {CursorId, CursorIndex, "Cursor"}
 
 // We provide ids just for unit testing.
 pub const TEST_NAMESPACE: PipelineNamespaceId = PipelineNamespaceId(1234);
