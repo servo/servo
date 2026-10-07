@@ -387,6 +387,7 @@ webrtc = { package = "servo-webrtc", version = "=0.9.0", path = "components/webr
 webxr = { package = "servo-webxr", version = "=0.9.0", path = "components/webxr" }
 webxr-api = { package = "servo-webxr-api", version = "=0.9.0", path = "components/shared/webxr" }
 xpath = { package = "servo-xpath", version = "=0.9.0", path = "components/xpath" }
+servo-wasm = { path = "components/wasm" }
 # End workspace-version dependencies - Don't change this comment, we grep for it in scripts!
 
 [workspace.lints.clippy]
