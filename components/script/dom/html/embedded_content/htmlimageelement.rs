@@ -404,9 +404,9 @@ impl HTMLImageElement {
             current_request.metadata = Some(image.metadata());
             current_request.final_url = Some(url);
             current_request.image = Some(image);
-            current_request.state = State::CompletelyAvailable;
-            current_request.load_time = Some(CrossProcessInstant::now());
         }
+
+        self.make_current_request_completely_available(cx);
 
         self.pending_request.safe_borrow_mut(cx.no_gc()).take();
 
@@ -414,6 +414,36 @@ impl HTMLImageElement {
         // Mark the node dirty
         self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
         self.resolve_image_decode_promises(cx);
+    }
+
+    /// <https://www.w3.org/TR/paint-timing/#process-an-image-that-finished-loading>
+    fn process_image_that_finished_loading(&self) {
+        // Step 1. Let root be element’s root.
+        // Step 2. If root is not a Document, return.
+        if !self.upcast::<Node>().is_in_a_document_tree() {
+            return;
+        }
+
+        // Step 3. Let now be the current high resolution time given element’s relevant
+        // global object.
+        let now = CrossProcessInstant::now();
+
+        // Step 4. Let record be a pending image record with element element, request
+        // imageRequest and loadTime now.
+        self.current_request.borrow_mut().load_time = Some(now);
+
+        // Step 5. Add record to root’s images pending rendering.
+        // Note: Handled during display list building.
+    }
+
+    fn make_current_request_completely_available(&self, cx: &mut JSContext) {
+        self.current_request.safe_borrow_mut(cx.no_gc()).state = State::CompletelyAvailable;
+
+        // From <https://www.w3.org/TR/paint-timing/#sec-modifications-dom>:
+        // > When an Element element’s associated image request has become completely
+        // > available, run the algorithm to process an image that finished loading
+        // > passing in element and its associated image request as inputs.
+        self.process_image_that_finished_loading();
     }
 
     fn fire_event_including_host(&self, cx: &mut JSContext, event: Atom) {
@@ -968,10 +998,14 @@ impl HTMLImageElement {
 
                     // Step 7.4.4. Set the current request to a new image request whose image data
                     // is that of the entry and whose state is completely available.
-                    let mut current_request = self.current_request.safe_borrow_mut(cx.no_gc());
-                    current_request.metadata = Some(image.metadata());
-                    current_request.image = Some(image);
-                    current_request.final_url = Some(image_url.clone());
+                    {
+                        let mut current_request = self.current_request.safe_borrow_mut(cx.no_gc());
+                        current_request.metadata = Some(image.metadata());
+                        current_request.image = Some(image);
+                        current_request.final_url = Some(image_url.clone());
+                    }
+
+                    self.make_current_request_completely_available(cx);
 
                     // TODO Step 7.4.5. Prepare the current request for presentation given the img
                     // element.
@@ -979,7 +1013,9 @@ impl HTMLImageElement {
 
                     // Step 7.4.6. Set the current request's current pixel density to selected pixel
                     // density.
-                    current_request.current_pixel_density = selected_pixel_density;
+                    self.current_request
+                        .safe_borrow_mut(cx.no_gc())
+                        .current_pixel_density = selected_pixel_density;
 
                     // Step 7.4.7. Queue an element task on the DOM manipulation task source given
                     // the img element and the following steps:
@@ -1000,7 +1036,6 @@ impl HTMLImageElement {
                                     this.current_request.safe_borrow_mut(cx.no_gc());
                                 current_request.source_url = Some(selected_source);
                                 current_request.parsed_url = Some(image_url);
-                                current_request.load_time = Some(CrossProcessInstant::now());
                             }
 
                             // Step 7.4.7.3. If maybe omit events is not set or previousURL is not
@@ -1251,7 +1286,7 @@ impl HTMLImageElement {
             }));
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#img-environment-changes>
+    /// <https://html.spec.whatwg.org/multipage/#reacting-to-environment-changes>
     fn finish_reacting_to_environment_change(
         &self,
         selected_source: USVString,
@@ -1300,6 +1335,8 @@ impl HTMLImageElement {
 
                 this.abort_request(cx, State::Unavailable, ImageRequestPhase::Pending);
                 this.image_request.set(ImageRequestPhase::Current);
+
+                this.make_current_request_completely_available(cx);
 
                 // TODO Step 16.6. Prepare image request for presentation given the img element.
                 this.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
@@ -2108,6 +2145,17 @@ impl VirtualMethods for HTMLImageElement {
         // mutation for insertedNode.
         if parent.is::<HTMLPictureElement>() && *parent == *context.parent {
             self.update_the_image_data(cx);
+        }
+
+        // From <https://www.w3.org/TR/paint-timing/#sec-modifications-dom>:
+        // > When an Element element’s associated image request has become completely
+        // > available, run the algorithm to process an image that finished loading
+        // > passing in element and its associated image request as inputs.
+        if matches!(
+            self.current_request.borrow().state,
+            State::CompletelyAvailable
+        ) {
+            self.process_image_that_finished_loading();
         }
     }
 
