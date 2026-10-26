@@ -111,6 +111,12 @@ pub struct CacheKey {
     url: ServoUrl,
 }
 
+impl From<ServoUrl> for CacheKey {
+    fn from(url: ServoUrl) -> Self {
+        CacheKey { url }
+    }
+}
+
 impl AsRef<str> for CacheKey {
     fn as_ref(&self) -> &str {
         self.url.as_str()
@@ -124,11 +130,6 @@ impl CacheKey {
             url: request.current_url(),
         }
     }
-
-    /// Create a cache-key from a resolved URL.
-    pub fn from_url(url: ServoUrl) -> CacheKey {
-        CacheKey { url }
-    }
 }
 
 /// A complete cached resource.
@@ -136,6 +137,7 @@ impl CacheKey {
 pub struct CachedResource {
     request_headers: Serde<HeaderMap>,
     #[conditional_malloc_size_of]
+    #[serde(skip)]
     body: Arc<ParkingLotMutex<ResponseBody>>,
     #[conditional_malloc_size_of]
     aborted: Arc<AtomicBool>,
@@ -157,6 +159,11 @@ pub struct CachedResource {
 impl CachedResource {
     pub(crate) fn is_done(&self) -> bool {
         self.body.lock().is_done()
+    }
+
+    /// Returns the body
+    pub fn body(&self) -> Arc<ParkingLotMutex<ResponseBody>> {
+        self.body.clone()
     }
 
     /// Whether this [`CachedResource`] can be used to answer the given `Request`. This
@@ -222,10 +229,9 @@ impl CachedResource {
 
         true
     }
-
     #[cfg(feature = "test-util")]
-    #[expect(missing_docs)]
-    pub fn body(&self) -> Arc<ParkingLotMutex<ResponseBody>> {
+    /// Returns the inner body for testing.
+    pub fn body_for_testing(&self) -> Arc<ParkingLotMutex<ResponseBody>> {
         self.body.clone()
     }
 }
@@ -282,7 +288,7 @@ type QuickCachePlaceholderGuard<'a> = PlaceholderGuard<
 >;
 
 /// Is this state assigned to the private or public side.
-#[derive(Debug)]
+#[derive(Clone, Debug, MallocSizeOf, PartialEq)]
 pub enum HttpCacheAssignment {
     /// Public Cache State, possibly stored to disk at the given path.
     Public(PathBuf),
@@ -321,6 +327,10 @@ impl MallocSizeOf for HttpCache {
 }
 
 impl HttpCache {
+    /// Returns the disk cache
+    pub fn disk_cache(&self) -> Option<StdArc<DiskCache>> {
+        self.disk_cache.clone()
+    }
     /// Create a new HttpCache with [`HttpCacheAssignment`]
     pub fn new(assignment: HttpCacheAssignment) -> Self {
         let size = pref!(network_http_cache_size)
@@ -365,11 +375,10 @@ impl HttpCache {
             }
         }
     }
-
     #[cfg(feature = "test-util")]
-    #[expect(missing_docs)]
-    pub fn disk_cache(&self) -> Option<StdArc<DiskCache>> {
-        self.disk_cache.clone()
+    /// Show all entries for testing
+    pub fn entries(&self) -> &QuickCache {
+        &self.entries
     }
 }
 
@@ -420,14 +429,22 @@ fn is_cacheable_by_default(status_code: StatusCode) -> bool {
 /// Determine if a given response is cacheable.
 /// Based on <https://tools.ietf.org/html/rfc7234#section-3>
 fn response_is_cacheable(metadata: &Metadata) -> bool {
+    status_and_headers_is_cacheable(
+        &metadata.status.code(),
+        &metadata.headers.as_ref().unwrap().0,
+    )
+}
+
+/// Determine if a given response is cacheable.
+/// Based on <https://tools.ietf.org/html/rfc7234#section-3>
+pub(crate) fn status_and_headers_is_cacheable(status: &StatusCode, headers: &HeaderMap) -> bool {
     // This kind of response does not have a body. It just freshens existing cached resources.
-    if metadata.status == StatusCode::NOT_MODIFIED {
+    if *status == StatusCode::NOT_MODIFIED {
         return false;
     }
 
     // Resources with `Vary: '*'` can never be returned as cache results, so
     // do not store them in the cache.
-    let headers = metadata.headers.as_ref().unwrap();
     if headers
         .typed_get::<Vary>()
         .is_some_and(|vary| vary.is_any())
@@ -1111,6 +1128,7 @@ impl HttpCache {
     }
 
     /// Insert a response for `request` into the cache (used by tests that need direct access).
+    #[cfg(feature = "test-util")]
     pub async fn store(&self, request: &Request, response: &Response) {
         let guard = self.get_or_guard(CacheKey::new(request)).await;
         guard.insert(request, response);
@@ -1152,7 +1170,7 @@ impl HttpCache {
         for header_name in &[header::LOCATION, header::CONTENT_LOCATION] {
             if let Some(location_url) = resolve_location_url(request, response, header_name.clone())
             {
-                let location_key = CacheKey::from_url(location_url);
+                let location_key = location_url.into();
                 if &location_key != skip_key {
                     self.invalidate_entry(&location_key).await;
                 }
