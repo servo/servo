@@ -139,7 +139,9 @@ use crate::dom::customelementregistry::{
     CallbackReaction, CustomElementDefinition, CustomElementReactionStack,
 };
 use crate::dom::document::focus::FocusableArea;
-use crate::dom::document::{AbortReason, Document, HasBrowsingContext, IsHTMLDocument};
+use crate::dom::document::{
+    AbortReason, Document, HasBrowsingContext, IsHTMLDocument, RenderingUpdateReason,
+};
 use crate::dom::element::Element;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmliframeelement::{HTMLIFrameElement, IframeContext, ProcessingMode};
@@ -2824,14 +2826,17 @@ impl ScriptThread {
         let new_has_system_focus = new_state.has_system_focus.get();
         let system_focus_changed =
             webview_state.has_system_focus.replace(new_has_system_focus) != new_has_system_focus;
+        let new_clock_time = new_state.clock_time.get();
+        let clock_time_changed = webview_state.clock_time.replace(new_clock_time) != new_clock_time;
 
-        if !theme_changed && !system_focus_changed {
+        if !theme_changed && !system_focus_changed && !clock_time_changed {
             return;
         }
 
         // We need to clone the documents here, because the subsequent updates fire DOM events
-        // and can then modify the document list. WebViewState updates aren't very common so
-        // the overhead here isn't much of a concern.
+        // and can then modify the document list. This only copies references to the documents
+        // of this `ScriptThread`, so it is cheap enough even when the embedder drives the
+        // clock on every frame.
         let documents: Vec<_> = self
             .documents
             .borrow()
@@ -2849,6 +2854,17 @@ impl ScriptThread {
             if system_focus_changed {
                 document.gained_or_lost_system_focus(cx, new_has_system_focus);
             }
+            if clock_time_changed {
+                match new_clock_time {
+                    Some(clock_time) => document.window().set_driven_time(clock_time),
+                    None => document.window().reset_driven_time(),
+                }
+                document.add_rendering_update_reason(RenderingUpdateReason::DrivenClockChanged);
+            }
+        }
+
+        if clock_time_changed {
+            self.set_needs_rendering_update();
         }
     }
 
@@ -3682,6 +3698,11 @@ impl ScriptThread {
                 )
             },
         };
+        // Documents created while the embedder drives the clock of their `WebView` follow it
+        // from the start.
+        if let Some(clock_time) = window.webview_state().clock_time.get() {
+            window.set_driven_time(clock_time);
+        }
 
         self.post_create_realm(cx, incomplete.pipeline_id, &window);
 

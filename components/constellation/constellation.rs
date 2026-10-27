@@ -93,6 +93,7 @@ use std::mem::replace;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::thread::JoinHandle;
+use std::time::Duration;
 use std::{process, thread};
 
 use accesskit::{ActionRequest, TreeId};
@@ -1540,6 +1541,9 @@ where
                         &self.pipelines,
                     );
                 }
+            },
+            EmbedderToConstellationMessage::SetClockTime(webview_id, clock_time) => {
+                self.handle_clock_time(webview_id, clock_time);
             },
             EmbedderToConstellationMessage::EmbedderControlResponse(id, response) => {
                 self.handle_embedder_control_response(id, response);
@@ -6337,6 +6341,41 @@ where
                 warn!(
                     "Sending to closed event loop ({:?}): {error}",
                     event_loop.id()
+                );
+            }
+        }
+    }
+
+    /// Handle the embedder driving the clock of a `WebView`, or handing it back to the wall clock,
+    /// and forward the change to all appropriate `ScriptThread`s.
+    #[servo_tracing::instrument(skip_all)]
+    fn handle_clock_time(&mut self, webview_id: WebViewId, clock_time: Option<Duration>) {
+        let Some(webview) = self.webviews.get_mut(&webview_id) else {
+            warn!("Received clock time for unknown WebViewId: {webview_id:?}");
+            return;
+        };
+        if !webview.set_clock_time(clock_time) {
+            return;
+        }
+        let state = webview.state();
+
+        // This happens on every frame of a driven clock, so only the event loops that host
+        // documents of this `WebView` are told. Pipelines created later get the time with the
+        // state they are created with.
+        let mut notified_event_loops = FxHashSet::default();
+        for pipeline in self.pipelines.values() {
+            if pipeline.webview_id != webview_id ||
+                !notified_event_loops.insert(pipeline.event_loop.id())
+            {
+                continue;
+            }
+            if let Err(error) = pipeline
+                .event_loop
+                .send(ScriptThreadMessage::UpdateWebViewState(state.clone()))
+            {
+                warn!(
+                    "Sending to closed event loop ({:?}): {error}",
+                    pipeline.event_loop.id()
                 );
             }
         }

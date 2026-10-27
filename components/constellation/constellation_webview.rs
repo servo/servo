@@ -5,6 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
+use std::time::Duration;
 
 use embedder_traits::user_contents::UserContentManagerId;
 use embedder_traits::{InputEvent, MouseLeftViewportEvent, Theme, ViewportDetails};
@@ -82,6 +83,11 @@ pub(crate) struct ConstellationWebView {
     /// `ScriptThread`s so that they know how to render the contents of a particular `WebView.
     theme: Theme,
 
+    /// The time of the embedder's clock that the embedder drives the clocks of this
+    /// [`ConstellationWebView`]'s documents to, or `None` while they follow the wall clock. This
+    /// is communicated to all `ScriptThread`s so that documents created later follow it as well.
+    clock_time: Option<Duration>,
+
     /// Whether or not this entire [`ConstellationWebView`] is hidden. `WebView`s that
     /// are hidden will be throttled.
     hidden: bool,
@@ -126,6 +132,7 @@ impl ConstellationWebView {
             ongoing_history_traversal_request: None,
             pending_viewport_details: Default::default(),
             theme: Theme::Light,
+            clock_time: None,
             hidden: false,
             has_system_focus: true,
             accessibility_active: false,
@@ -148,6 +155,14 @@ impl ConstellationWebView {
         self.theme
     }
 
+    /// Set the time that the embedder drives the clocks of this [`ConstellationWebView`]'s
+    /// documents to, or `None` to have them follow the wall clock again, returning true if the
+    /// time changed.
+    pub(crate) fn set_clock_time(&mut self, new_clock_time: Option<Duration>) -> bool {
+        let old_clock_time = std::mem::replace(&mut self.clock_time, new_clock_time);
+        old_clock_time != self.clock_time
+    }
+
     /// Whether or not the [`ConstellationWebView`] is hidden.
     pub(crate) fn hidden(&self) -> bool {
         self.hidden
@@ -160,6 +175,7 @@ impl ConstellationWebView {
             id: self.webview_id,
             theme: Cell::new(self.theme),
             has_system_focus: Cell::new(self.has_system_focus),
+            clock_time: Cell::new(self.clock_time),
         }
     }
 

@@ -14,6 +14,7 @@ mod structured_data;
 
 use std::collections::VecDeque;
 use std::fmt;
+use std::time::Duration;
 
 use accesskit::ActionRequest;
 use embedder_traits::user_contents::{
@@ -113,6 +114,10 @@ pub enum EmbedderToConstellationMessage {
     /// Request preparation for a screenshot of the given WebView. The Constellation will
     /// send a message to the Embedder when the screenshot is ready to be taken.
     RequestScreenshotReadiness(WebViewId),
+    /// Drive the clock of every document in the given WebView from the embedder: from now on its
+    /// time is the given time of the embedder's clock, instead of the wall clock. `None` hands
+    /// the clock back to the wall clock.
+    SetClockTime(WebViewId, Option<Duration>),
     /// A response to a request to show an embedder user interface control.
     EmbedderControlResponse(EmbedderControlId, EmbedderControlResponse),
     /// An action to perform on the given `UserContentManagerId`.

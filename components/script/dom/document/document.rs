@@ -419,6 +419,10 @@ bitflags! {
         /// one more rendering update possibility after this happens, so that any potential screenshot
         /// reflects the up-to-date contents.
         const FontReadyPromiseFulfilled = 1 << 2;
+        /// The embedder drove the document's clock to a new time, or handed it back to the wall
+        /// clock, and the animations and animation frame callbacks have yet to catch up with
+        /// it. Until they do, a screenshot must not consider the rendering up to date.
+        const DrivenClockChanged = 1 << 3;
     }
 }
 
