@@ -1169,7 +1169,7 @@ pub enum ScreenshotCaptureError {
     /// The screenshot request failed to read the screenshot image from the `WebView`'s
     /// `RenderingContext`.
     CouldNotReadImage,
-    /// The WebView that this screenshot request was made for no longer exists.
+    /// The WebView that this request was made for no longer exists.
     WebViewDoesNotExist,
 }
 
