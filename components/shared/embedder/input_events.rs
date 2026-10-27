@@ -23,6 +23,12 @@ impl InputEventId {
     }
 }
 
+impl From<InputEventId> for u64 {
+    fn from(id: InputEventId) -> Self {
+        id.0 as u64
+    }
+}
+
 bitflags! {
     /// Flags representing the state of an [`InputEvent`] after Servo has handled it.
     #[derive(Clone, Copy, Default, Deserialize, PartialEq, Serialize)]

@@ -13,7 +13,16 @@ rename_variants = "ScreamingSnakeCase"
 prefix_with_name = true
 
 [export]
-include = ["DiagnosticsLoggingOption", "LoadStatus", "ScreenshotCaptureError"]
+include = [
+    "DiagnosticsLoggingOption",
+    "LoadStatus",
+    "ScreenshotCaptureError",
+    "ServoInputEventResult",
+    "ServoKeyModifier",
+    "ServoKeyState",
+    "ServoMouseButtonAction",
+    "ServoWheelMode",
+]
 
 [export.rename]
 "DiagnosticsLoggingOption" = "ServoDiagnosticsLoggingOption"
