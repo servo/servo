@@ -8440,6 +8440,7 @@ version = "0.9.0"
 dependencies = [
  "dpi",
  "euclid",
+ "http",
  "libc",
  "log",
  "servo",
