@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Content: Image using blob URL stays rendered after revokeObjectURL</title>
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="content-image-blob-url-revoke-ref.html">
+<style>
+  iframe {
+    border: none;
+    width: 200px;
+    height: 200px;
+  }
+</style>
+<body>
+<script>
+  (async () => {
+    const res = await fetch("/images/green.png");
+    const blob = await res.blob();
+    const objectURL = URL.createObjectURL(blob);
+
+    window.revoke = () => {
+      URL.revokeObjectURL(objectURL);
+    };
+
+    const iframe = document.createElement("iframe");
+    iframe.onload = () => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove("reftest-wait");
+        });
+      });
+    };
+
+    iframe.srcdoc = `<!DOCTYPE html><style>body { margin: 0; }</style><div id="target" style="width: 100px; height: 50px; content: url('${objectURL}');"></div><script>document.getElementById("target").getBoundingClientRect(); parent.revoke();<\/script>`;
+
+    document.body.appendChild(iframe);
+  })();
+</script>
+</body>
+</html>
