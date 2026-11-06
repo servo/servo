@@ -277,6 +277,7 @@ impl ServiceWorkerGlobalScope {
                 InsecureRequestsPolicy::DoNotUpgrade,
                 font_context,
                 Some(ScriptEventLoopSender::ServiceWorker(own_sender.clone())),
+                image_cache.codec(),
             ),
             task_queue: TaskQueue::new(receiver),
             own_sender,

@@ -3,9 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::io::Cursor;
-use std::sync::Arc;
 use std::time::Duration;
-use std::{cmp, fmt, vec};
+use std::{cmp, fmt};
 
 use image::codecs::{bmp, gif, ico, jpeg, png, webp};
 use image::metadata::LoopCount;
@@ -14,8 +13,8 @@ use log::debug;
 
 use crate::cur_decoder::RustIcoDecoder;
 use crate::{
-    CorsStatus, ImageFrame, ImageMetadata, PixelFormat, RasterImage, Repeat,
-    rgba8_premultiply_inplace,
+    DecodedRasterImage, ImageCodec, ImageFrame, ImageMetadata, PixelFormat, Repeat,
+    detect_image_format, rgba8_premultiply_inplace,
 };
 
 /// Image formats supported by Servo
@@ -58,6 +57,20 @@ impl<'a> std::fmt::Debug for GenericImageDecoder<'a> {
             Self::Bmp(_) => f.debug_tuple("Bmp").finish(),
             Self::Ico(_) => f.debug_tuple("Ico").finish(),
             Self::Cur(_) => f.debug_tuple("Cur").finish(),
+        }
+    }
+}
+
+impl<'a> GenericImageDecoder<'a> {
+    fn is_animated(&self) -> bool {
+        match &self {
+            GenericImageDecoder::Apng(_) | GenericImageDecoder::Gif(_) => true,
+            GenericImageDecoder::Webp(decoder) => decoder.has_animation(),
+            GenericImageDecoder::Png(_) |
+            GenericImageDecoder::Jpeg(_) |
+            GenericImageDecoder::Bmp(_) |
+            GenericImageDecoder::Cur(_) |
+            GenericImageDecoder::Ico(_) => false,
         }
     }
 }
@@ -210,79 +223,7 @@ impl<'a> AnimationDecoder<'a> for GenericImageDecoder<'a> {
     }
 }
 
-#[derive(Debug)]
-/// Servo Default Image decoder using image-rs and rust-ico for decoding.
-pub(crate) struct DefaultImageDecoder<'a> {
-    decoder: GenericImageDecoder<'a>,
-}
-
-/// Main Image decoder trait.
-pub(crate) trait ServoImageDecoder<'a>: Sized + std::fmt::Debug {
-    /// Create a decoder for a `format` from a `buffer`.
-    fn make_decoder(format: ImageFormat, buffer: &'a [u8]) -> ImageResult<Self>;
-    fn is_animated(&self) -> bool;
-    /// Return the created decoder in `impl ImageDecoder`
-    fn decoder(self) -> impl ImageDecoder;
-    /// Return the created decoder in `impl AnimationDecoder` if animated.
-    fn animated_decoder(self) -> impl AnimationDecoder<'a>;
-}
-
-impl<'a> ServoImageDecoder<'a> for DefaultImageDecoder<'a> {
-    fn make_decoder(format: ImageFormat, buffer: &'a [u8]) -> ImageResult<Self> {
-        let reader = Cursor::new(buffer);
-        // TODO: We should allow for passing in optional limits, ie. size limits.
-        // Limits can be set for a particular image being decoded.
-        // For example, cursor icons have smaller size limit
-        let decoder = match format {
-            ImageFormat::Png => {
-                let limits = Limits::default();
-                let png_decoder = png::PngDecoder::with_limits(reader, limits)?;
-                if png_decoder.is_apng().unwrap_or_default() {
-                    let decoder = png_decoder.apng()?;
-                    GenericImageDecoder::Apng(Box::new(decoder))
-                } else {
-                    GenericImageDecoder::Png(Box::new(png_decoder))
-                }
-            },
-            ImageFormat::Gif => GenericImageDecoder::Gif(Box::new(gif::GifDecoder::new(reader)?)),
-            ImageFormat::WebP => {
-                GenericImageDecoder::Webp(Box::new(webp::WebPDecoder::new(reader)?))
-            },
-            ImageFormat::Jpeg => {
-                GenericImageDecoder::Jpeg(Box::new(jpeg::JpegDecoder::new(reader)?))
-            },
-            ImageFormat::Bmp => GenericImageDecoder::Bmp(Box::new(bmp::BmpDecoder::new(reader)?)),
-            ImageFormat::Ico => GenericImageDecoder::Ico(Box::new(ico::IcoDecoder::new(reader)?)),
-            ImageFormat::Cur => GenericImageDecoder::Cur(Box::new(RustIcoDecoder::new(reader)?)),
-        };
-        Ok(DefaultImageDecoder { decoder })
-    }
-
-    fn is_animated(&self) -> bool {
-        match &self.decoder {
-            GenericImageDecoder::Apng(_) | GenericImageDecoder::Gif(_) => true,
-            GenericImageDecoder::Webp(decoder) => decoder.has_animation(),
-            GenericImageDecoder::Png(_) |
-            GenericImageDecoder::Jpeg(_) |
-            GenericImageDecoder::Bmp(_) |
-            GenericImageDecoder::Ico(_) => false,
-            GenericImageDecoder::Cur(_) => false,
-        }
-    }
-
-    fn decoder(self) -> impl ImageDecoder {
-        self.decoder
-    }
-
-    fn animated_decoder(self) -> impl AnimationDecoder<'a> {
-        self.decoder
-    }
-}
-
-pub(crate) fn decode_static_image(
-    cors_status: CorsStatus,
-    mut image_decoder: impl ImageDecoder,
-) -> Option<RasterImage> {
+fn decode_static_image(mut image_decoder: impl ImageDecoder) -> Option<DecodedRasterImage> {
     let orientation = image_decoder.orientation();
 
     let Ok(mut dynamic_image) = DynamicImage::from_decoder(image_decoder) else {
@@ -309,26 +250,20 @@ pub(crate) fn decode_static_image(
         width: rgba.width(),
         height: rgba.height(),
     };
-    Some(RasterImage {
+    Some(DecodedRasterImage {
         metadata: ImageMetadata {
             width: rgba.width(),
             height: rgba.height(),
         },
         format: PixelFormat::RGBA8,
         frames: vec![frame],
-        bytes: Arc::new(rgba.into_vec()),
-        id: None,
-        cors_status,
-        load_time: None,
+        bytes: rgba.into_vec(),
         is_opaque,
         loop_count: None,
     })
 }
 
-pub(crate) fn decode_animated_image<'a, T>(
-    cors_status: CorsStatus,
-    animated_image_decoder: T,
-) -> Option<RasterImage>
+fn decode_animated_image<'a, T>(animated_image_decoder: T) -> Option<DecodedRasterImage>
 where
     T: AnimationDecoder<'a>,
 {
@@ -394,15 +329,70 @@ where
         bytes.extend_from_slice(frame.buffer());
     }
 
-    Some(RasterImage {
+    Some(DecodedRasterImage {
         metadata: ImageMetadata { width, height },
-        cors_status,
-        load_time: None,
         frames,
-        id: None,
         format: PixelFormat::RGBA8,
-        bytes: Arc::new(bytes),
+        bytes,
         is_opaque,
         loop_count: Some(loop_count),
     })
+}
+
+#[derive(Default)]
+pub struct DefaultImageCodec;
+
+impl DefaultImageCodec {
+    fn make_decoder<'a>(
+        format: ImageFormat,
+        buffer: &'a [u8],
+    ) -> ImageResult<GenericImageDecoder<'a>> {
+        let reader = Cursor::new(buffer);
+        let decoder = match format {
+            ImageFormat::Png => {
+                let limits = Limits::default();
+                let png_decoder = png::PngDecoder::with_limits(reader, limits)?;
+                if png_decoder.is_apng().unwrap_or_default() {
+                    let decoder = png_decoder.apng()?;
+                    GenericImageDecoder::Apng(Box::new(decoder))
+                } else {
+                    GenericImageDecoder::Png(Box::new(png_decoder))
+                }
+            },
+            ImageFormat::Gif => GenericImageDecoder::Gif(Box::new(gif::GifDecoder::new(reader)?)),
+            ImageFormat::WebP => {
+                GenericImageDecoder::Webp(Box::new(webp::WebPDecoder::new(reader)?))
+            },
+            ImageFormat::Jpeg => {
+                GenericImageDecoder::Jpeg(Box::new(jpeg::JpegDecoder::new(reader)?))
+            },
+            ImageFormat::Bmp => GenericImageDecoder::Bmp(Box::new(bmp::BmpDecoder::new(reader)?)),
+            ImageFormat::Ico => GenericImageDecoder::Ico(Box::new(ico::IcoDecoder::new(reader)?)),
+            ImageFormat::Cur => GenericImageDecoder::Cur(Box::new(RustIcoDecoder::new(reader)?)),
+        };
+        Ok(decoder)
+    }
+}
+
+impl ImageCodec for DefaultImageCodec {
+    fn decode_image(&self, buffer: &[u8]) -> Option<DecodedRasterImage> {
+        let image_fmt_result = detect_image_format(buffer);
+        match image_fmt_result {
+            Err(msg) => {
+                debug!("{}", msg);
+                None
+            },
+            Ok(format) => {
+                let Ok(image_decoder) = Self::make_decoder(format, buffer) else {
+                    return None;
+                };
+
+                if image_decoder.is_animated() {
+                    decode_animated_image(image_decoder)
+                } else {
+                    decode_static_image(image_decoder)
+                }
+            },
+        }
+    }
 }
