@@ -35,14 +35,14 @@ trait RegistryEngine {
         bottle_id: i64,
         name: String,
     ) -> Result<(), ClientStorageError<Self::Error>>;
+    /// Returns the id of the storage bottle; the caller wraps it in a storage proxy map.
     fn obtain_a_storage_bottle_map(
         &mut self,
         storage_type: StorageType,
         webview: Option<WebViewId>,
         storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
-        sender: &GenericSender<ClientStorageThreadMessage>,
-    ) -> Result<StorageProxyMap, ClientStorageError<Self::Error>>;
+    ) -> Result<i64, ClientStorageError<Self::Error>>;
     fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String>;
     fn persist(
         &mut self,
@@ -530,8 +530,7 @@ impl RegistryEngine for SqliteEngine {
         webview: Option<WebViewId>,
         storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
-        sender: &GenericSender<ClientStorageThreadMessage>,
-    ) -> Result<StorageProxyMap, ClientStorageError<Self::Error>> {
+    ) -> Result<i64, ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
         // Step 1. Let shed be null.
@@ -576,14 +575,9 @@ impl RegistryEngine for SqliteEngine {
         tx.commit()?;
 
         // Step 7. Let bottle be bucket’s bottle map[identifier].
-
-        // Step 8. Let proxyMap be a new storage proxy map whose backing map is bottle’s map.
-        // Step 9. Append proxyMap to bottle’s proxy map reference set.
-        // Step 10. Return proxyMap.
-        Ok(StorageProxyMap {
-            bottle_id,
-            handle: ClientStorageThreadHandle::new(sender.clone()),
-        })
+        // Note: Steps 8-10 (creating and returning the storage proxy map) are done by the
+        // caller, which owns the IPC handle that the proxy map needs.
+        Ok(bottle_id)
     }
 
     fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String> {
@@ -749,13 +743,23 @@ where
                     origin,
                     sender,
                 } => {
-                    let result = self.engine.obtain_a_storage_bottle_map(
-                        storage_type,
-                        webview,
-                        storage_identifier,
-                        origin,
-                        &self.sender,
-                    );
+                    let result = self
+                        .engine
+                        .obtain_a_storage_bottle_map(
+                            storage_type,
+                            webview,
+                            storage_identifier,
+                            origin,
+                        )
+                        // <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
+                        // Step 8. Let proxyMap be a new storage proxy map whose backing map is
+                        // bottle’s map.
+                        // Step 9. Append proxyMap to bottle’s proxy map reference set.
+                        // Step 10. Return proxyMap.
+                        .map(|bottle_id| StorageProxyMap {
+                            bottle_id,
+                            handle: ClientStorageThreadHandle::new(self.sender.clone()),
+                        });
                     let _ = sender.send(result.map_err(|e| format!("{:?}", e)));
                 },
                 ClientStorageThreadMessage::CreateDatabase {
