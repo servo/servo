@@ -41,15 +41,11 @@ trait RegistryEngine {
         &mut self,
         shed: Shed,
         storage_identifier: StorageIdentifier,
-        origin: ImmutableOrigin,
+        origin: &str,
     ) -> Result<i64, ClientStorageError<Self::Error>>;
-    fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String>;
-    fn persist(
-        &mut self,
-        origin: ImmutableOrigin,
-        permission_granted: bool,
-    ) -> Result<bool, String>;
-    fn estimate(&mut self, origin: ImmutableOrigin) -> Result<(u64, u64), String>;
+    fn persisted(&mut self, origin: &str) -> Result<bool, String>;
+    fn persist(&mut self, origin: &str, permission_granted: bool) -> Result<bool, String>;
+    fn estimate(&mut self, origin: &str) -> Result<(u64, u64), String>;
 }
 
 struct SqliteEngine {
@@ -286,7 +282,7 @@ fn create_a_storage_bucket(
 /// <https://storage.spec.whatwg.org/#create-a-storage-shelf>
 fn create_a_storage_shelf(
     shed: i64,
-    origin: &ImmutableOrigin,
+    origin: &str,
     storage_type: StorageType,
     tx: &Transaction,
 ) -> rusqlite::Result<StorageShelf> {
@@ -297,10 +293,7 @@ fn create_a_storage_shelf(
         "INSERT INTO shelves (shed_id, origin) VALUES (?1, ?2)
          ON CONFLICT(shed_id, origin) DO UPDATE SET origin = excluded.origin
          RETURNING id;",
-        [
-            &shed.to_string(),
-            &origin.ascii_serialization().into_owned(),
-        ],
+        [&shed.to_string(), origin],
         |row| row.get(0),
     )?;
 
@@ -313,7 +306,7 @@ fn create_a_storage_shelf(
 /// <https://storage.spec.whatwg.org/#obtain-a-storage-shelf>
 fn obtain_a_storage_shelf(
     shed: i64,
-    origin: &ImmutableOrigin,
+    origin: &str,
     storage_type: StorageType,
     tx: &Transaction,
 ) -> rusqlite::Result<StorageShelf> {
@@ -333,14 +326,7 @@ struct StorageShelf {
 /// To obtain a local storage shelf, given an environment settings object environment, return the
 /// result of running obtain a storage shelf with the user agent’s storage shed, environment, and
 /// "local".
-fn obtain_a_local_storage_shelf(
-    origin: &ImmutableOrigin,
-    tx: &Transaction,
-) -> Result<StorageShelf, String> {
-    if !origin.is_tuple() {
-        return Err("Storage is unavailable for opaque origins".to_owned());
-    }
-
+fn obtain_a_local_storage_shelf(origin: &str, tx: &Transaction) -> Result<StorageShelf, String> {
     let shed = ensure_storage_shed(&Shed::Local, tx).map_err(|error| error.to_string())?;
     obtain_a_storage_shelf(shed, origin, StorageType::Local, tx).map_err(|error| error.to_string())
 }
@@ -543,7 +529,7 @@ impl RegistryEngine for SqliteEngine {
         &mut self,
         shed: Shed,
         storage_identifier: StorageIdentifier,
-        origin: ImmutableOrigin,
+        origin: &str,
     ) -> Result<i64, ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
@@ -554,7 +540,7 @@ impl RegistryEngine for SqliteEngine {
         // Step 4. Let shelf be the result of running obtain a storage shelf, with shed,
         // environment, and type.
         // Step 5. If shelf is failure, then return failure.
-        let shelf = obtain_a_storage_shelf(shed_id, &origin, storage_type, &tx)?;
+        let shelf = obtain_a_storage_shelf(shed_id, origin, storage_type, &tx)?;
 
         // Step 6. Let bucket be shelf’s bucket map["default"].
         let bucket_id = shelf.default_bucket_id;
@@ -573,7 +559,7 @@ impl RegistryEngine for SqliteEngine {
         Ok(bottle_id)
     }
 
-    fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String> {
+    fn persisted(&mut self, origin: &str) -> Result<bool, String> {
         let tx = self
             .connection
             .transaction()
@@ -582,7 +568,7 @@ impl RegistryEngine for SqliteEngine {
         // <https://storage.spec.whatwg.org/#dom-storagemanager-persisted>
         // Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
-        let shelf = obtain_a_local_storage_shelf(&origin, &tx)?;
+        let shelf = obtain_a_local_storage_shelf(origin, &tx)?;
 
         // Let persisted be true if shelf’s bucket map["default"]'s mode is "persistent";
         // otherwise false.
@@ -594,11 +580,7 @@ impl RegistryEngine for SqliteEngine {
         Ok(persisted)
     }
 
-    fn persist(
-        &mut self,
-        origin: ImmutableOrigin,
-        permission_granted: bool,
-    ) -> Result<bool, String> {
+    fn persist(&mut self, origin: &str, permission_granted: bool) -> Result<bool, String> {
         let tx = self
             .connection
             .transaction()
@@ -607,7 +589,7 @@ impl RegistryEngine for SqliteEngine {
         // <https://storage.spec.whatwg.org/#dom-storagemanager-persist>
         // Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
-        let shelf = obtain_a_local_storage_shelf(&origin, &tx)?;
+        let shelf = obtain_a_local_storage_shelf(origin, &tx)?;
 
         // Let bucket be shelf’s bucket map["default"].
         let bucket_id = shelf.default_bucket_id;
@@ -630,7 +612,7 @@ impl RegistryEngine for SqliteEngine {
         Ok(persisted)
     }
 
-    fn estimate(&mut self, origin: ImmutableOrigin) -> Result<(u64, u64), String> {
+    fn estimate(&mut self, origin: &str) -> Result<(u64, u64), String> {
         let tx = self
             .connection
             .transaction()
@@ -639,7 +621,7 @@ impl RegistryEngine for SqliteEngine {
         // <https://storage.spec.whatwg.org/#dom-storagemanager-estimate>
         // Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
-        let shelf = obtain_a_local_storage_shelf(&origin, &tx)?;
+        let shelf = obtain_a_local_storage_shelf(origin, &tx)?;
 
         // Let usage be storage usage for shelf.
         let usage = storage_usage_for_bucket(shelf.default_bucket_id, &tx)?;
@@ -738,6 +720,17 @@ fn storage_shed<E>(
     }
 }
 
+/// The origin used by the registry engine for "obtain a local storage shelf".
+///
+/// Storage is unavailable for opaque origins, see
+/// <https://storage.spec.whatwg.org/#obtain-a-storage-key>.
+fn local_storage_origin(origin: &ImmutableOrigin) -> Result<String, String> {
+    if !origin.is_tuple() {
+        return Err("Storage is unavailable for opaque origins".to_owned());
+    }
+    Ok(origin.ascii_serialization().into_owned())
+}
+
 impl<E> ClientStorageThread<E>
 where
     E: RegistryEngine,
@@ -769,7 +762,7 @@ where
                             self.engine.obtain_a_storage_bottle_map(
                                 shed,
                                 storage_identifier,
-                                origin,
+                                &origin.ascii_serialization(),
                             )
                         })
                         // <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
@@ -800,17 +793,23 @@ where
                     let _ = sender.send(result.map_err(|e| format!("{:?}", e)));
                 },
                 ClientStorageThreadMessage::Persisted { origin, sender } => {
-                    let _ = sender.send(self.engine.persisted(origin));
+                    let result = local_storage_origin(&origin)
+                        .and_then(|origin| self.engine.persisted(&origin));
+                    let _ = sender.send(result);
                 },
                 ClientStorageThreadMessage::Persist {
                     origin,
                     permission_granted,
                     sender,
                 } => {
-                    let _ = sender.send(self.engine.persist(origin, permission_granted));
+                    let result = local_storage_origin(&origin)
+                        .and_then(|origin| self.engine.persist(&origin, permission_granted));
+                    let _ = sender.send(result);
                 },
                 ClientStorageThreadMessage::Estimate { origin, sender } => {
-                    let _ = sender.send(self.engine.estimate(origin));
+                    let result = local_storage_origin(&origin)
+                        .and_then(|origin| self.engine.estimate(&origin));
+                    let _ = sender.send(result);
                 },
                 ClientStorageThreadMessage::Exit(sender) => {
                     let _ = sender.send(());
