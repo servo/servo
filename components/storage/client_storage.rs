@@ -35,11 +35,11 @@ trait RegistryEngine {
         bottle_id: i64,
         name: String,
     ) -> Result<(), ClientStorageError<Self::Error>>;
-    /// Returns the id of the storage bottle; the caller wraps it in a storage proxy map.
+    /// Returns the id of the storage bottle; the caller selects the shed and wraps the
+    /// bottle in a storage proxy map.
     fn obtain_a_storage_bottle_map(
         &mut self,
-        storage_type: StorageType,
-        webview: Option<WebViewId>,
+        shed: Shed,
         storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
     ) -> Result<i64, ClientStorageError<Self::Error>>;
@@ -178,13 +178,29 @@ impl SqliteEngine {
     }
 }
 
-fn ensure_storage_shed(
-    storage_type: &StorageType,
-    browsing_context: Option<String>,
-    tx: &Transaction,
-) -> rusqlite::Result<i64> {
-    match browsing_context {
-        Some(browsing_context) => {
+/// <https://storage.spec.whatwg.org/#storage-shed>
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Shed {
+    /// The user agent’s storage shed, holding local storage.
+    Local,
+    /// The storage shed of a traversable navigable, holding session storage. Identified by
+    /// the string form of the browsing context used as the traversable navigable.
+    Session(String),
+}
+
+impl Shed {
+    fn storage_type(&self) -> StorageType {
+        match self {
+            Shed::Local => StorageType::Local,
+            Shed::Session(_) => StorageType::Session,
+        }
+    }
+}
+
+fn ensure_storage_shed(shed: &Shed, tx: &Transaction) -> rusqlite::Result<i64> {
+    let storage_type = shed.storage_type();
+    match shed {
+        Shed::Session(browsing_context) => {
             tx.execute(
                 "INSERT INTO sheds (storage_type, browsing_context) VALUES (?1, ?2) ON CONFLICT DO NOTHING;",
                 (storage_type.as_str(), browsing_context.as_str()),
@@ -196,7 +212,7 @@ fn ensure_storage_shed(
                 |row| row.get(0),
             )
         },
-        None => {
+        Shed::Local => {
             tx.execute(
                 "INSERT INTO sheds (storage_type, browsing_context) VALUES (?1, NULL) ON CONFLICT DO NOTHING;",
                 [storage_type.as_str()],
@@ -325,8 +341,7 @@ fn obtain_a_local_storage_shelf(
         return Err("Storage is unavailable for opaque origins".to_owned());
     }
 
-    let shed =
-        ensure_storage_shed(&StorageType::Local, None, tx).map_err(|error| error.to_string())?;
+    let shed = ensure_storage_shed(&Shed::Local, tx).map_err(|error| error.to_string())?;
     obtain_a_storage_shelf(shed, origin, StorageType::Local, tx).map_err(|error| error.to_string())
 }
 
@@ -526,37 +541,15 @@ impl RegistryEngine for SqliteEngine {
     /// <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
     fn obtain_a_storage_bottle_map(
         &mut self,
-        storage_type: StorageType,
-        webview: Option<WebViewId>,
+        shed: Shed,
         storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
     ) -> Result<i64, ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
-        // Step 1. Let shed be null.
-        let shed_id: i64 = match storage_type {
-            StorageType::Local => {
-                // Step 2. If type is "local", then set shed to the user agent’s storage shed.
-                ensure_storage_shed(&storage_type, None, &tx)?
-            },
-            StorageType::Session => {
-                // Step 3: Otherwise:
-                // Step 3.1: Assert: type is "session".
-                let Some(webview) = webview else {
-                    debug_assert!(false, "Session storage is only available on Window.");
-                    return Err(ClientStorageError::SessionStorageRequiresWindow);
-                };
-
-                // Step 3.2: Set shed to environment’s global object’s associated Document’s
-                // node navigable’s traversable navigable’s storage shed.
-                // Note: using the browsing context of the webview as the traversable navigable.
-                ensure_storage_shed(
-                    &storage_type,
-                    Some(Into::<BrowsingContextId>::into(webview).to_string()),
-                    &tx,
-                )?
-            },
-        };
+        // Steps 1-3 (selecting the shed) are done by the caller.
+        let storage_type = shed.storage_type();
+        let shed_id = ensure_storage_shed(&shed, &tx)?;
 
         // Step 4. Let shelf be the result of running obtain a storage shelf, with shed,
         // environment, and type.
@@ -717,6 +710,34 @@ struct ClientStorageThread<E: RegistryEngine> {
     engine: E,
 }
 
+/// <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
+/// Steps 1-3: select the storage shed for `storage_type`.
+fn storage_shed<E>(
+    storage_type: StorageType,
+    webview: Option<WebViewId>,
+) -> Result<Shed, ClientStorageError<E>> {
+    // Step 1. Let shed be null.
+    match storage_type {
+        // Step 2. If type is "local", then set shed to the user agent’s storage shed.
+        StorageType::Local => Ok(Shed::Local),
+        StorageType::Session => {
+            // Step 3: Otherwise:
+            // Step 3.1: Assert: type is "session".
+            let Some(webview) = webview else {
+                debug_assert!(false, "Session storage is only available on Window.");
+                return Err(ClientStorageError::SessionStorageRequiresWindow);
+            };
+
+            // Step 3.2: Set shed to environment’s global object’s associated Document’s
+            // node navigable’s traversable navigable’s storage shed.
+            // Note: using the browsing context of the webview as the traversable navigable.
+            Ok(Shed::Session(
+                Into::<BrowsingContextId>::into(webview).to_string(),
+            ))
+        },
+    }
+}
+
 impl<E> ClientStorageThread<E>
 where
     E: RegistryEngine,
@@ -743,14 +764,14 @@ where
                     origin,
                     sender,
                 } => {
-                    let result = self
-                        .engine
-                        .obtain_a_storage_bottle_map(
-                            storage_type,
-                            webview,
-                            storage_identifier,
-                            origin,
-                        )
+                    let result = storage_shed(storage_type, webview)
+                        .and_then(|shed| {
+                            self.engine.obtain_a_storage_bottle_map(
+                                shed,
+                                storage_identifier,
+                                origin,
+                            )
+                        })
                         // <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
                         // Step 8. Let proxyMap be a new storage proxy map whose backing map is
                         // bottle’s map.
