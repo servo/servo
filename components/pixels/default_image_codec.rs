@@ -1,14 +1,13 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::io::Cursor;
 use std::time::Duration;
 use std::{cmp, fmt};
 
 use image::codecs::{bmp, gif, ico, jpeg, png, webp};
 use image::metadata::LoopCount;
-use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageResult, Limits};
+use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageResult, Limits, Pixel};
 use log::debug;
 
 use crate::cur_decoder::RustIcoDecoder;
@@ -35,6 +34,7 @@ impl fmt::Display for ImageFormat {
     }
 }
 
+#[cfg_attr(target_env = "ohos", expect(dead_code))]
 enum GenericImageDecoder<'a> {
     Apng(Box<png::ApngDecoder<Cursor<&'a [u8]>>>),
     Png(Box<png::PngDecoder<Cursor<&'a [u8]>>>),
@@ -62,6 +62,7 @@ impl<'a> std::fmt::Debug for GenericImageDecoder<'a> {
 }
 
 impl<'a> GenericImageDecoder<'a> {
+    #[cfg_attr(target_env = "ohos", expect(dead_code))]
     fn is_animated(&self) -> bool {
         match &self {
             GenericImageDecoder::Apng(_) | GenericImageDecoder::Gif(_) => true,
@@ -223,7 +224,10 @@ impl<'a> AnimationDecoder<'a> for GenericImageDecoder<'a> {
     }
 }
 
-fn decode_static_image(mut image_decoder: impl ImageDecoder) -> Option<DecodedRasterImage> {
+pub(crate) fn decode_static_image(
+    mut image_decoder: impl ImageDecoder,
+    should_premultiply_inplace: bool,
+) -> Option<DecodedRasterImage> {
     let orientation = image_decoder.orientation();
 
     let Ok(mut dynamic_image) = DynamicImage::from_decoder(image_decoder) else {
@@ -242,7 +246,12 @@ fn decode_static_image(mut image_decoder: impl ImageDecoder) -> Option<DecodedRa
     // Store pre-multiplied data as that prevents having to do conversions of the data at later
     // times. This does cause an issue with some canvas APIs. See:
     // https://github.com/servo/servo/issues/40257
-    let is_opaque = !has_alpha || rgba8_premultiply_inplace(&mut rgba);
+    let is_opaque = !has_alpha ||
+        if should_premultiply_inplace {
+            rgba8_premultiply_inplace(&mut rgba)
+        } else {
+            rgba.pixels().all(|pixel| pixel.alpha() == u8::MAX)
+        };
 
     let frame = ImageFrame {
         delay: None,
@@ -263,7 +272,10 @@ fn decode_static_image(mut image_decoder: impl ImageDecoder) -> Option<DecodedRa
     })
 }
 
-fn decode_animated_image<'a, T>(animated_image_decoder: T) -> Option<DecodedRasterImage>
+pub(crate) fn decode_animated_image<'a, T>(
+    animated_image_decoder: T,
+    should_premultiply_inplace: bool,
+) -> Option<DecodedRasterImage>
 where
     T: AnimationDecoder<'a>,
 {
@@ -294,7 +306,15 @@ where
             // Store pre-multiplied data as that prevents having to do conversions of the data at later
             // times. This does cause an issue with some canvas APIs. See:
             // https://github.com/servo/servo/issues/40257
-            is_opaque = rgba8_premultiply_inplace(animated_frame.buffer_mut()) && is_opaque;
+            is_opaque = is_opaque &&
+                if should_premultiply_inplace {
+                    rgba8_premultiply_inplace(animated_frame.buffer_mut())
+                } else {
+                    animated_frame
+                        .buffer()
+                        .pixels()
+                        .all(|pixel| pixel.alpha() == 1)
+                };
 
             let frame_start = total_number_of_bytes;
             total_number_of_bytes += animated_frame.buffer().len();
@@ -339,10 +359,12 @@ where
     })
 }
 
+#[cfg_attr(target_env = "ohos", expect(dead_code))]
 #[derive(Default)]
 pub struct DefaultImageCodec;
 
 impl DefaultImageCodec {
+    #[cfg_attr(target_env = "ohos", expect(dead_code))]
     fn make_decoder<'a>(
         format: ImageFormat,
         buffer: &'a [u8],
@@ -388,9 +410,9 @@ impl ImageCodec for DefaultImageCodec {
                 };
 
                 if image_decoder.is_animated() {
-                    decode_animated_image(image_decoder)
+                    decode_animated_image(image_decoder, true)
                 } else {
-                    decode_static_image(image_decoder)
+                    decode_static_image(image_decoder, true)
                 }
             },
         }
