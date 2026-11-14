@@ -3191,7 +3191,9 @@ impl Element {
                 .upcast::<Node>()
                 .inclusive_ancestors(ShadowIncluding::Yes)
                 .skip(1)
-                .any(|ancestor| ancestor.is_ancestor_of(explicitly_set_attr_element_node))
+                .any(|ancestor| {
+                    ancestor.is_ancestor_of(cx.no_gc(), explicitly_set_attr_element_node)
+                })
             {
                 return Some(explicitly_set_attr_element);
             }
