@@ -2872,7 +2872,7 @@ impl TextFragment {
         font_metrics: &FontMetrics,
         text_decoration_line: TextDecorationLine,
     ) {
-        if state.text_decorations.is_empty() {
+        if state.text_decorations.0.is_empty() {
             return;
         }
 
@@ -2902,7 +2902,7 @@ impl TextFragment {
             }
         };
 
-        for text_decoration in state.text_decorations.iter() {
+        for text_decoration in state.text_decorations.0.iter() {
             if !text_decoration.line.contains(text_decoration_line) {
                 continue;
             }
