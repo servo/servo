@@ -1541,12 +1541,13 @@ pub fn run_content_process(token: String, parameters: ContentProcessParameters) 
             FetchThread::exit();
         },
         UnprivilegedContent::ServiceWorker(content) => {
-            content.start::<ServiceWorkerManager>();
+            content.start::<ServiceWorkerManager>(parameters.image_decoder);
         },
         UnprivilegedContent::SharedWorker(content) => {
             media_platform::init();
             content
                 .start::<script::ScriptThread>(Arc::new(ImageCacheFactoryImpl::new(
+                    Arc::new(DefaultImageCodec),
                     resources::read_bytes(resources::Resource::BrokenImageIcon),
                 )))
                 .join()
