@@ -509,6 +509,20 @@ impl HTMLIFrameElement {
             ancestor = a.parent().map(DomRoot::from_ref);
         }
 
+        // Step 2.7. Navigate: Navigate an iframe or frame given element, url, referrerPolicy, null, and initialInsertion.
+        self.navigate_to_the_src_resource(cx, url, referrer_policy, mode);
+    }
+
+    /// Step 2.7. of <https://html.spec.whatwg.org/multipage/#process-the-iframe-attributes>
+    fn navigate_to_the_src_resource(
+        &self,
+        cx: &mut JSContext,
+        url: ServoUrl,
+        referrer_policy: ReferrerPolicy,
+        mode: ProcessingMode,
+    ) {
+        let window = self.owner_window();
+        let document = self.owner_document();
         let (creator_pipeline_id, about_base_url) = if url.matches_about_blank() {
             (Some(window.pipeline_id()), Some(document.base_url()))
         } else {
