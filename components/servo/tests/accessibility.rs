@@ -392,6 +392,31 @@ fn test_accessibility_after_document_element_replaced() {
 }
 
 #[test]
+fn test_accessibility_after_document_element_removed() {
+    let url = "data:text/html,<!DOCTYPE html><h1>before remove</h1>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+
+    let body = assert_tree_structure_and_get_body_node(&tree);
+    let children: Vec<_> = body.children().collect();
+    assert_eq!(children.len(), 1);
+    assert_eq!(children[0].label(), Some("before remove".to_owned()));
+
+    // Remove the `documentElement` without replacing it. The nodes from the old subtree
+    // must be removed from the accessibility tree, which is checked by assertions
+    // in `AccessibilityTree::drop_removed_nodes`, and the tree should contain only
+    // an empty RootWebArea node.
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.documentElement.remove();",
+    );
+    update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 1);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    assert_eq!(root.children().count(), 0);
+}
+
+#[test]
 fn test_accessibility_with_mutation_move_nodes() {
     let url = "data:text/html,<!DOCTYPE html>\
                <div id='div1'></div>\

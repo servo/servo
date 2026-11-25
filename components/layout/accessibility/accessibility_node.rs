@@ -475,6 +475,10 @@ impl AccessibilityNode {
             }
             local_damage.insert(self.clear_hidden());
 
+            let stacking_context_tree = context.stacking_context_tree.expect(
+                "Should have a stacking context tree if we have an element with layout damage",
+            );
+
             // Border box without transforms. Bounds are in CSS pixels, relative to the document origin;
             // scroll containers set translations on their child nodes, and the embedder's graft node
             // carries the transform that composes them into AccessKit's coordinate space (see the
@@ -483,7 +487,7 @@ impl AccessibilityNode {
             // TODO(#47166): This doesn't take any CSS transforms into account.
             process_box_area_request(
                 context.layout_thread,
-                context.stacking_context_tree,
+                stacking_context_tree,
                 *dom_node,
                 BoxAreaType::Border,
                 BoxAreaInclusion::Inlines,

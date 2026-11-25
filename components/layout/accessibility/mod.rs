@@ -21,7 +21,7 @@ pub use accessibility_tree::AccessibilityTree;
 /// update.
 pub(crate) struct AccessibilityContext<'update> {
     pub(crate) layout_thread: &'update LayoutThread,
-    pub(crate) stacking_context_tree: &'update StackingContextTree,
+    pub(crate) stacking_context_tree: Option<&'update StackingContextTree>,
     pub(crate) focused_element: Option<OpaqueNode>,
     /// The size of the layout viewport. This is used to set the bounds of the `RootWebArea` node.
     pub(crate) viewport_size: Size2D<f32, CSSPixel>,

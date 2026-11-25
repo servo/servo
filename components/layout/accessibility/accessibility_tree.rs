@@ -255,7 +255,11 @@ impl AccessibilityTree {
     /// This will clear any previous pending scroll updates, as the scroll tree contains all scroll
     /// information.
     fn populate_pending_scroll_updates_from_scroll_tree(&mut self, context: &AccessibilityContext) {
-        let scroll_tree = &context.stacking_context_tree.paint_info.scroll_tree;
+        let Some(stacking_context_tree) = context.stacking_context_tree else {
+            return;
+        };
+
+        let scroll_tree = &stacking_context_tree.paint_info.scroll_tree;
         let scroll_updates = scroll_tree
             .nodes
             .iter()
