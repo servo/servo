@@ -47,7 +47,7 @@ interface BaseAudioContext : EventTarget {
   [Throws] ConvolverNode createConvolver();
   [Throws] ChannelSplitterNode createChannelSplitter(optional unsigned long numberOfOutputs = 6);
   [Throws] ChannelMergerNode createChannelMerger(optional unsigned long numberOfInputs = 6);
-  // DynamicsCompressorNode createDynamicsCompressor();
+  [Throws] DynamicsCompressorNode createDynamicsCompressor();
   [Throws] OscillatorNode createOscillator();
   [Throws] PeriodicWave createPeriodicWave(sequence<float> real,
                                    sequence<float> imag,

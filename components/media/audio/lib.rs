@@ -32,6 +32,7 @@ pub mod convolver_node;
 pub mod decoder;
 pub mod delay_node;
 pub mod destination_node;
+pub mod dynamics_compressor_node;
 pub mod gain_node;
 pub mod graph;
 pub mod iir_filter_node;

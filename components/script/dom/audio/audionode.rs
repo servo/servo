@@ -177,6 +177,8 @@ impl AudioNodeMethods<crate::DomTypeHolder> for AudioNode {
             return Ok(());
         };
 
+        dest.check_automatic_makeup_gain()?;
+
         self.context
             .audio_context_impl()
             .lock()

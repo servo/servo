@@ -10,6 +10,7 @@ use js::context::JSContext;
 use script_bindings::cformat;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use servo_media::audio::audio_node::{AudioNodeMessage, AudioNodeType};
+use servo_media::audio::dynamics_compressor_node::DynamicsCompressorNodeMessage;
 use servo_media::audio::graph::NodeId;
 use servo_media::audio::param::{ParamRate, ParamType, RampKind, UserAutomationEvent};
 
@@ -109,6 +110,28 @@ impl AudioParam {
         }
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-makeupgain>
+    /// > If [[automatic makeup gain]] is true, this AudioParam cannot be modified;
+    /// > an InvalidStateError MUST be thrown if its value attribute is set,
+    /// > if any automation method, cancelScheduledValues(), or cancelAndHoldAtTime() is called on it,
+    /// > or if an AudioNode is connected to it.
+    pub(crate) fn check_automatic_makeup_gain(&self) -> Fallible<()> {
+        if self.node_type == AudioNodeType::DynamicsCompressorNode &&
+            self.param == ParamType::MakeupGain
+        {
+            let (tx, rx) = mpsc::channel();
+            self.message_node(AudioNodeMessage::DynamicsCompressorNode(
+                DynamicsCompressorNodeMessage::GetAutomaticMakeupGain(tx),
+            ));
+            if rx.recv().unwrap() {
+                return Err(Error::InvalidState(Some(
+                    "makeupGain cannot be modified if automatic makeup gain is true".into(),
+                )));
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn context(&self) -> &BaseAudioContext {
         &self.context
     }
@@ -133,9 +156,20 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         // > AudioBufferSourceNode
         // > The AudioParams playbackRate and detune MUST be "k-rate". An InvalidStateError must be
         // > thrown if the rate is changed to "a-rate".
+        //
+        // > DynamicsCompressorNode
+        // > The AudioParams threshold, knee, ratio, attack, release, and makeupGain MUST be "k-rate".
+        // > An InvalidStateError must be thrown if the rate is changed to "a-rate".
         if automation_rate == AutomationRate::A_rate &&
-            self.node_type == AudioNodeType::AudioBufferSourceNode &&
-            (self.param == ParamType::Detune || self.param == ParamType::PlaybackRate)
+            ((self.node_type == AudioNodeType::AudioBufferSourceNode &&
+                (self.param == ParamType::Detune || self.param == ParamType::PlaybackRate)) ||
+                (self.node_type == AudioNodeType::DynamicsCompressorNode &&
+                    (self.param == ParamType::Threshold ||
+                        self.param == ParamType::Knee ||
+                        self.param == ParamType::Ratio ||
+                        self.param == ParamType::Attack ||
+                        self.param == ParamType::Release ||
+                        self.param == ParamType::MakeupGain)))
         {
             return Err(Error::InvalidState(Some(
                 "This AudioParam must be \"k-rate\"".into(),
@@ -167,11 +201,12 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audioparam-value>
-    fn SetValue(&self, value: Finite<f32>) {
+    fn SetValue(&self, value: Finite<f32>) -> Fallible<()> {
         self.message_node(AudioNodeMessage::SetParam(
             self.param,
             UserAutomationEvent::SetValue(*value),
         ));
+        Ok(())
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audioparam-defaultvalue>
@@ -195,6 +230,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         value: Finite<f32>,
         start_time: Finite<f64>,
     ) -> Fallible<DomRoot<AudioParam>> {
+        self.check_automatic_makeup_gain()?;
         if *start_time < 0. {
             return Err(Error::Range(cformat!(
                 "start time {} should not be negative",
@@ -214,6 +250,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         value: Finite<f32>,
         end_time: Finite<f64>,
     ) -> Fallible<DomRoot<AudioParam>> {
+        self.check_automatic_makeup_gain()?;
         if *end_time < 0. {
             return Err(Error::Range(cformat!(
                 "end time {} should not be negative",
@@ -233,6 +270,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         value: Finite<f32>,
         end_time: Finite<f64>,
     ) -> Fallible<DomRoot<AudioParam>> {
+        self.check_automatic_makeup_gain()?;
         if *end_time < 0. {
             return Err(Error::Range(cformat!(
                 "end time {} should not be negative",
@@ -259,6 +297,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         start_time: Finite<f64>,
         time_constant: Finite<f32>,
     ) -> Fallible<DomRoot<AudioParam>> {
+        self.check_automatic_makeup_gain()?;
         if *start_time < 0. {
             return Err(Error::Range(cformat!(
                 "start time {} should not be negative",
@@ -285,6 +324,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
         start_time: Finite<f64>,
         end_time: Finite<f64>,
     ) -> Fallible<DomRoot<AudioParam>> {
+        self.check_automatic_makeup_gain()?;
         if *start_time < 0. {
             return Err(Error::Range(cformat!(
                 "start time {} should not be negative",
@@ -316,6 +356,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audioparam-cancelscheduledvalues>
     fn CancelScheduledValues(&self, cancel_time: Finite<f64>) -> Fallible<DomRoot<AudioParam>> {
+        self.check_automatic_makeup_gain()?;
         if *cancel_time < 0. {
             return Err(Error::Range(cformat!(
                 "cancel time {} should not be negative",
@@ -331,6 +372,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audioparam-cancelandholdattime>
     fn CancelAndHoldAtTime(&self, cancel_time: Finite<f64>) -> Fallible<DomRoot<AudioParam>> {
+        self.check_automatic_makeup_gain()?;
         if *cancel_time < 0. {
             return Err(Error::Range(cformat!(
                 "cancel time {} should not be negative",
