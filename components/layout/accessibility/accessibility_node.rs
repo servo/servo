@@ -12,7 +12,7 @@ use bitflags::bitflags;
 use euclid::Rect;
 use layout_api::{
     ARIA_ROLE_TO_ACCESSKIT_ROLE, AccessibilityDamage, BoxAreaType, LayoutElement, LayoutNode,
-    LayoutNodeType, SUPPORTED_ARIA_ROLES,
+    SUPPORTED_ARIA_ROLES,
 };
 use log::trace;
 use num_traits::ToPrimitive;
@@ -322,8 +322,10 @@ impl AccessibilityNode {
     ) -> LocalAccessibilityDamage {
         if let Some(dom_element) = dom_node.as_element() {
             self.set_properties_from_dom_element(&dom_element)
-        } else if dom_node.type_id() == Some(LayoutNodeType::Text) {
+        } else if dom_node.is_text_node() {
             self.set_role(None, Role::TextRun)
+        } else if dom_node.is_document() {
+            self.set_role(None, Role::RootWebArea)
         } else {
             self.set_role(None, Role::GenericContainer)
         }
@@ -461,7 +463,7 @@ impl AccessibilityNode {
             return local_damage;
         }
 
-        if let Some(dom_element) = dom_node.as_element() &&
+        let bounds = if let Some(dom_element) = dom_node.as_element() &&
             dom_element.style_data().is_some()
         {
             let data = dom_element.element_data();
@@ -469,9 +471,24 @@ impl AccessibilityNode {
             if style.get_display().is_none() {
                 self.clear_bounds();
                 local_damage.insert(self.set_hidden());
-            } else {
-                local_damage.insert(self.clear_hidden());
+                return local_damage;
             }
+            local_damage.insert(self.clear_hidden());
+
+            // Border box without transforms. Bounds are in CSS pixels, relative to the document origin;
+            // scroll containers set translations on their child nodes, and the embedder's graft node
+            // carries the transform that composes them into AccessKit's coordinate space (see the
+            // "Coordinates" section of
+            // <https://docs.rs/accesskit/latest/accesskit/struct.Node.html>).
+            // TODO(#47166): This doesn't take any CSS transforms into account.
+            process_box_area_request(
+                context.layout_thread,
+                context.stacking_context_tree,
+                *dom_node,
+                BoxAreaType::Border,
+                BoxAreaInclusion::Inlines,
+            )
+            .map(au_rect_to_accesskit_rect)
         } else if dom_node.is_text_node() {
             if let Some(layout_data) = dom_node.layout_data() &&
                 let Some(rendered_text) = layout_data.rendered_text(RangeAny::new(None, None)) &&
@@ -485,40 +502,35 @@ impl AccessibilityNode {
                 local_damage.insert(self.set_hidden());
             };
 
+            // TODO(#47164): A text node never has bounds of its own: `LayoutBox::Text` has no
+            // `LayoutBoxBase`, and `Fragment::Text` has no box area. Text nodes should get the
+            // union of the rectangles of their own `Fragment::Text` fragments, once
+            // `cumulative_box_area_rect()` can handle those.
             return local_damage;
-        }
-
-        if self.is_hidden() {
+        } else if dom_node.is_document() {
+            Some(accesskit::Rect::new(
+                0.0,
+                0.0,
+                context.viewport_size.width as f64,
+                context.viewport_size.height as f64,
+            ))
+        } else {
+            // Either the node is an element without style data or it is neither
+            // an element nor a text node (e.g. `DocumentType`, comment). In both
+            // cases we don't have to update bounds.
             return local_damage;
-        }
+        };
 
         update.counters.nodes_updated_bounds += 1;
 
-        // Border box without transforms. Bounds are in CSS pixels, relative to the document origin;
-        // scroll containers set translations on their child nodes, and the embedder's graft node
-        // carries the transform that composes them into AccessKit's coordinate space (see the
-        // "Coordinates" section of
-        // <https://docs.rs/accesskit/latest/accesskit/struct.Node.html>).
-        // TODO(#47166): This doesn't take any CSS transforms into account.
-        let bounds = process_box_area_request(
-            context.layout_thread,
-            context.stacking_context_tree,
-            *dom_node,
-            BoxAreaType::Border,
-            BoxAreaInclusion::Inlines,
-        )
-        .map(au_rect_to_accesskit_rect);
-
-        // For now only nodes with a box of their own get bounds; anything else, including
-        // `display: none` content, gets its bounds cleared. That leaves two kinds of nodes
-        // without geometry which assistive technology would like to have some:
+        // For now only nodes with a box of their own get bounds and as a special case,the  Document
+        // node gets the bounds of the layout viewport. Anything else gets its bounds cleared.
+        // That leaves two kinds of nodes without geometry which assistive technology would
+        // like to have some:
         //
-        // TODO(#47164): A text node never has bounds of its own: `LayoutBox::Text` has no
-        // `LayoutBoxBase`, and `Fragment::Text` has no box area, so the query above always returns
-        // `None` for one. Text nodes should get the union of the rectangles of their own
-        // `Fragment::Text` fragments, once `cumulative_box_area_rect()` can handle those.
+        // - A text node as noted above in the `if dom_node.is_text_node()` branch.
         //
-        // TODO(#47163): A `display: contents` element generates no box either. Other
+        // - TODO(#47163): A `display: contents` element generates no box either. Other
         // engines (Blink, WebKit, Gecko) compute its bounds as the union of the bounding boxes of
         // its rendered descendants.
         match bounds {
@@ -1116,7 +1128,6 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
         // TODO(#50403): role for <aside> depends on context.
         (local_name!("aside"), Role::Complementary),
         (local_name!("blockquote"), Role::Blockquote),
-        (local_name!("body"), Role::RootWebArea),
         (local_name!("code"), Role::Code),
         (local_name!("dd"), Role::Definition),
         (local_name!("del"), Role::ContentDeletion),

@@ -117,6 +117,9 @@ pub trait LayoutNode<'dom>: Copy + Debug + NodeInfo + Send + Sync {
     /// Initialize this node with empty opaque layout data.
     fn initialize_layout_data<RequestedLayoutDataType: LayoutDataTrait>(&self);
 
+    /// Whether this node is the `Document` node of the DOM tree.
+    fn is_document(&self) -> bool;
+
     /// Returns an iterator over this node's children in the [flat tree]. This
     /// takes into account shadow tree children and slottables.
     ///

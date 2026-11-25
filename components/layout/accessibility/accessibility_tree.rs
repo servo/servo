@@ -10,16 +10,17 @@ use std::sync::atomic::AtomicU64;
 
 use accesskit::{ActionRequest, NodeId, Role};
 use layout_api::{
-    AccessibilityActionRequest, AccessibilityDamage, LayoutNode, node_id_from_scroll_id,
+    AccessibilityActionRequest, AccessibilityDamage, DangerousStyleNode, LayoutNode,
+    node_id_from_scroll_id,
 };
 use paint_api::display_list::SpatialTreeNodeInfo;
 use rustc_hash::{FxHashMap, FxHashSet};
-use script::layout_dom::ServoLayoutNode;
+use script::layout_dom::{ServoDangerousStyleDocument, ServoLayoutNode};
 use servo_base::Epoch;
 use servo_base::print_tree::PrintTree;
 use servo_config::opts::{self, DiagnosticsLogging, DiagnosticsLoggingOption};
 use servo_config::pref;
-use style::dom::OpaqueNode;
+use style::dom::{OpaqueNode, TDocument};
 use webrender_api::ExternalScrollId;
 use webrender_api::units::LayoutVector2D;
 
@@ -157,14 +158,15 @@ impl AccessibilityTree {
     /// return an [`accesskit::TreeUpdate`] representing what changed.
     pub(crate) fn update_tree<'update>(
         &mut self,
-        root_dom_node: &ServoLayoutNode<'update>,
+        document: &ServoDangerousStyleDocument<'update>,
         damage_from_dom: AccessibilityDamageMap<'update>,
         action_requests: Vec<ActionRequest>,
         context: AccessibilityContext<'update>,
     ) -> (Option<accesskit::TreeUpdate>, UpdateCounters) {
         let mut update = AccessibilityUpdate::new(damage_from_dom, self);
 
-        self.ensure_root_node(root_dom_node, &context, &mut update);
+        let document_node = document.as_node().layout_node();
+        self.ensure_root_node(&document_node, &context, &mut update);
 
         self.apply_changes_from_dom_tree(&context, &mut update);
 
@@ -199,9 +201,10 @@ impl AccessibilityTree {
             .insert(external_scroll_id, offset);
     }
 
-    /// Get the node corresponding to the root DOM node, and set it as this tree's root. If the root
-    /// node is newly created, which probably means this accessibility tree is newly created, append
-    /// an `AccessibilityDamage::Rebuild` value for it to `damage_from_dom`.
+    /// Get the node corresponding to the root DOM node (the `Document` itself) and set it as
+    /// this tree's root. If the root node is newly created, which probably means this
+    /// accessibility tree is newly created, insert an [`AccessibilityDamage::all()`] value
+    /// for it into the [`AccessibilityUpdate`].
     fn ensure_root_node<'update>(
         &mut self,
         root_dom_node: &ServoLayoutNode<'update>,

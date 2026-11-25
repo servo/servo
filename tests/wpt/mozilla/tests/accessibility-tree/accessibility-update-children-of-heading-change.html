@@ -11,11 +11,11 @@
       ServoTestUtils.ensureAccessibilityActive();
       let initial = ServoTestUtils.forceAccessibilityUpdate();
 
-      assert_equals(initial.nodesUpdatedFromDom, 15, "nodesUpdatedFromDom");
-      assert_equals(initial.nodesUpdatedFromTree, 15, "nodesUpdatedFromTree");
+      assert_equals(initial.nodesUpdatedFromDom, 16, "nodesUpdatedFromDom");
+      assert_equals(initial.nodesUpdatedFromTree, 16, "nodesUpdatedFromTree");
       // Bounds are refreshed for every visible element in the tree
-      assert_equals(initial.nodesUpdatedBounds, 4, "nodesUpdatedBounds");
-      assert_equals(initial.nodesInTreeUpdate, 15, "nodesInTreeUpdate");
+      assert_equals(initial.nodesUpdatedBounds, 5, "nodesUpdatedBounds");
+      assert_equals(initial.nodesInTreeUpdate, 16, "nodesInTreeUpdate");
 
       document.querySelector("code").remove();
 
@@ -26,8 +26,8 @@
       // But we need to walk all the elements to make sure we can update bounds.
       assert_equals(update.nodesUpdatedFromDom, 7, "nodesUpdatedFromDom");
 
-      // <html>, <body>, <h2>
-      assert_equals(update.nodesUpdatedFromTree, 3, "nodesUpdatedFromTree");
+      // Document, <html>, <body>, <h2>
+      assert_equals(update.nodesUpdatedFromTree, 4, "nodesUpdatedFromTree");
 
       // Bounds are refreshed for every visible element still present (<code> is gone)
       assert_equals(update.nodesUpdatedBounds, 3, "nodesUpdatedBounds");

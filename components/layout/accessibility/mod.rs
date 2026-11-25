@@ -2,10 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use euclid::Size2D;
 use layout_api::AccessibilityDamage;
 use rustc_hash::{FxHashMap, FxHashSet};
 use script::layout_dom::ServoLayoutNode;
 use style::dom::OpaqueNode;
+use style_traits::CSSPixel;
 
 use crate::display_list::StackingContextTree;
 use crate::layout_impl::LayoutThread;
@@ -21,6 +23,8 @@ pub(crate) struct AccessibilityContext<'update> {
     pub(crate) layout_thread: &'update LayoutThread,
     pub(crate) stacking_context_tree: &'update StackingContextTree,
     pub(crate) focused_element: Option<OpaqueNode>,
+    /// The size of the layout viewport. This is used to set the bounds of the `RootWebArea` node.
+    pub(crate) viewport_size: Size2D<f32, CSSPixel>,
     pub(crate) rooted_nodes_for_integrity_check: Option<FxHashSet<OpaqueNode>>,
 }
 
