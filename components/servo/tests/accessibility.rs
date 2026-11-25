@@ -1059,6 +1059,13 @@ fn test_accessibility_bounds_changed_by_sibling() {
 
     let (servo_test, delegate, webview, tree) = build_webview_and_tree(url);
     let root = assert_tree_structure_and_get_root_web_area(&tree);
+    // The RootWebArea's bounds must be the same as the dimensions of the page
+    // after layout.
+    assert_rect_eq(
+        root.raw_bounds().expect("RootWebArea should have bounds"),
+        Rect::new(0.0, 0.0, TEST_VIEWPORT_SIZE, 200.0),
+    );
+
     let children: Vec<_> = root.children().collect();
     assert_eq!(children.len(), 2);
     let (main, footer) = (children[0], children[1]);
@@ -1076,6 +1083,15 @@ fn test_accessibility_bounds_changed_by_sibling() {
     let _ = evaluate_javascript(&servo_test, webview.clone(), "main.style.height = '200px';");
 
     let update = expect_single_update(&servo_test, delegate.clone());
+
+    // The RootWebArea's bounds must match the new dimensions of the page.
+    let root_web_area = find_node_with_role(&update, Role::RootWebArea);
+    assert_rect_eq(
+        root_web_area
+            .bounds()
+            .expect("RootWebArea should have bounds after update"),
+        Rect::new(0.0, 0.0, TEST_VIEWPORT_SIZE, 300.0),
+    );
 
     let main = find_node_matching(&update, |&id, _node| id == main_id);
     let main_bounds = main.bounds().expect("main should have bounds after update");
