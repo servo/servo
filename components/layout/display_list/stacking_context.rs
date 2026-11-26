@@ -17,7 +17,7 @@ use paint_api::display_list::{
 use servo_base::id::ScrollTreeNodeId;
 use servo_base::print_tree::PrintTree;
 use servo_config::opts::{DiagnosticsLogging, DiagnosticsLoggingOption};
-use servo_geometry::MaxRect;
+use servo_geometry::{MaxRect, au_rect_to_f32_rect};
 use style::Zero;
 use style::color::AbsoluteColor;
 use style::computed_values::overflow_x::T as ComputedOverflow;
@@ -236,16 +236,7 @@ impl StackingContextTree {
     ) -> Self {
         let scrollable_overflow = fragment_tree.scrollable_overflow();
         let scroll_area = scrollable_overflow.union(&fragment_tree.initial_containing_block);
-        let scroll_area = LayoutRect::from_origin_and_size(
-            Point2D::new(
-                scroll_area.origin.x.to_f32_px(),
-                scroll_area.origin.y.to_f32_px(),
-            ),
-            Size2D::new(
-                scroll_area.size.width.to_f32_px(),
-                scroll_area.size.height.to_f32_px(),
-            ),
-        );
+        let scroll_area = au_rect_to_f32_rect(scroll_area).to_box2d().cast_unit();
 
         let viewport_size = viewport_details.layout_size();
         let paint_info = PaintDisplayListInfo::new(
