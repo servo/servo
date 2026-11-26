@@ -254,6 +254,17 @@ impl BaseAudioContext {
         self.state.set(state);
     }
 
+    /// Release the audio graph and its callbacks without queuing work in a discarded window.
+    pub(crate) fn close_on_context_destroyed(&self) {
+        let backend = self.audio_context_impl.lock().unwrap();
+        if backend.state() != ProcessingState::Closed {
+            let _ = backend.close();
+        }
+        self.state.set(AudioContextState::Closed);
+        self.pending_resume_promises.borrow_mut().clear();
+        self.decode_resolvers.borrow_mut().clear();
+    }
+
     /// <https://webaudio.github.io/web-audio-api/#unloading-a-document>
     pub(crate) fn close_from_document_unload(&self, cx: &mut JSContext) {
         if self.state.get() == AudioContextState::Closed {

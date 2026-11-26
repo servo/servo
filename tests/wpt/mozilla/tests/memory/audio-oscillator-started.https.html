@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A started OscillatorNode does not leak the Document</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/leak-helpers.js"></script>
+<body>
+<script>
+promise_test(async () => {
+  const html = `<script>
+    const context = new AudioContext();
+    const oscillator = context.createOscillator();
+    oscillator.connect(context.destination);
+    oscillator.start();
+    parent.postMessage("audio-ready", "*");
+  <\/script>`;
+  assert_true(await createAndDestroyIframeWithHTML(html, "audio-ready"));
+}, "A started OscillatorNode does not leak the Document");
+</script>

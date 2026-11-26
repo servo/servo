@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::{Mutex, mpsc};
 use std::thread::Builder;
 
@@ -11,7 +12,7 @@ use js::context::JSContext;
 use js::realm::CurrentRealm;
 use js::rust::HandleObject;
 use script_bindings::cell::DomRefCell;
-use script_bindings::reflector::reflect_dom_object_with_proto;
+use script_bindings::reflector::reflect_weak_referenceable_dom_object_with_proto;
 use servo_base::id::PipelineId;
 use servo_media::audio::context::OfflineAudioContextOptions as ServoMediaOfflineAudioContextOptions;
 
@@ -23,7 +24,6 @@ use crate::dom::bindings::codegen::Bindings::BaseAudioContextBinding::BaseAudioC
 use crate::dom::bindings::codegen::Bindings::OfflineAudioContextBinding::{
     OfflineAudioContextMethods, OfflineAudioContextOptions,
 };
-use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::num::Finite;
@@ -31,6 +31,7 @@ use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
+use crate::dom::globalscope::lifecycle::ContextLifecycleObserver;
 use crate::dom::promise::{Promise, RootedPromise, TracedPromise};
 use crate::dom::window::Window;
 
@@ -90,9 +91,22 @@ impl OfflineAudioContext {
         let pipeline_id = window.pipeline_id();
         let context =
             OfflineAudioContext::new_inherited(channel_count, length, sample_rate, pipeline_id)?;
-        let context = reflect_dom_object_with_proto(cx, Box::new(context), window, proto);
-        window.Document().register_audio_context(context.upcast());
+        let context =
+            reflect_weak_referenceable_dom_object_with_proto(cx, Rc::new(context), window, proto);
+        window.as_global_scope().add_lifecycle_observer(&*context);
         Ok(context)
+    }
+}
+
+impl ContextLifecycleObserver for OfflineAudioContext {
+    fn context_destroyed(&self) {
+        self.context.close_on_context_destroyed();
+        self.pending_rendering_promise.borrow_mut().take();
+    }
+
+    fn unloading_document(&self, cx: &mut JSContext) -> bool {
+        self.context.close_from_document_unload(cx);
+        false
     }
 }
 

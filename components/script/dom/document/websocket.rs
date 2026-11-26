@@ -32,7 +32,6 @@ use servo_url::{ImmutableOrigin, ServoUrl};
 use crate::dom::bindings::buffer_source::create_buffer_source;
 use crate::dom::bindings::codegen::Bindings::BlobBinding::BlobMethods;
 use crate::dom::bindings::codegen::Bindings::WebSocketBinding::{BinaryType, WebSocketMethods};
-use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::codegen::UnionTypes::StringOrStringSequence;
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::Castable;
@@ -46,8 +45,8 @@ use crate::dom::csp::{GlobalCspReporting, Violation};
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
+use crate::dom::globalscope::lifecycle::ContextLifecycleObserver;
 use crate::dom::messageevent::MessageEvent;
-use crate::dom::window::Window;
 use crate::fetch::fetch::RequestWithGlobalScope;
 use crate::tasks::task::TaskOnce;
 use crate::tasks::task_source::SendableTaskSource;
@@ -142,9 +141,7 @@ impl WebSocket {
             global,
             proto,
         );
-        if let Some(window) = global.downcast::<Window>() {
-            window.Document().track_websocket(&websocket);
-        }
+        global.add_lifecycle_observer(&*websocket);
         websocket
     }
 
@@ -236,6 +233,23 @@ impl WebSocket {
                 false
             },
         }
+    }
+}
+
+impl ContextLifecycleObserver for WebSocket {
+    /// Abort the network task without queuing script tasks in a destroyed context.
+    fn context_destroyed(&self) {
+        if matches!(
+            self.ready_state.get(),
+            WebSocketRequestState::Connecting | WebSocketRequestState::Open
+        ) {
+            let _ = self.callback.send(WebSocketDomAction::Abort);
+            self.ready_state.set(WebSocketRequestState::Closed);
+        }
+    }
+
+    fn unloading_document(&self, _cx: &mut JSContext) -> bool {
+        self.make_disappear()
     }
 }
 
