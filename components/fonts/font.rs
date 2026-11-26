@@ -15,7 +15,7 @@ use euclid::default::Rect;
 use euclid::num::Zero;
 use font_types::{BigEndian, F48Dot16, NameId};
 use fonts_traits::tag::{CBDT, COLR, ITAL, SBIX, SLNT, WDTH, WGHT};
-use fonts_traits::{FontDescriptor, SkrifaFont};
+use fonts_traits::{FontDescriptor, FontTemplateDescriptor, SkrifaFont};
 use hashlink::LruCache;
 use icu_locale_core::subtags::Language;
 use icu_properties::props::{EnumeratedProperty, GeneralCategory};
@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use servo_base::id::PainterId;
 use servo_base::text::{UnicodeBlock, UnicodeBlockMethod};
 use skrifa::font::Variation;
-use skrifa::font::attribute::Weight;
+use skrifa::font::attribute::{Style, Weight};
 use smallvec::SmallVec;
 use style::Atom;
 use style::computed_values::font_optical_sizing::T as FontOpticalSizing;
@@ -42,12 +42,13 @@ use style::values::computed::font::{
     FamilyName, FontFamilyNameSyntax, GenericFontFamily, SingleFontFamily,
 };
 use style::values::computed::{
-    FontFeatureSettings, FontStyle, FontSynthesis, FontVariantEastAsian, FontVariantLigatures,
-    FontVariantNumeric, FontWeight,
+    FontFeatureSettings, FontStyle, FontSynthesis, FontSynthesisStyle, FontVariantEastAsian,
+    FontVariantLigatures, FontVariantNumeric, FontWeight,
 };
 use unicode_script::Script;
 use webrender_api::{
-    FontInstanceFlags, FontInstanceKey, FontInstancePlatformOptions, FontVariation,
+    FontInstanceFlags, FontInstanceKey, FontInstanceOptions, FontInstancePlatformOptions,
+    FontVariation, SyntheticItalics,
 };
 
 use crate::font_context::SkrifaFontCache;
@@ -137,6 +138,13 @@ pub trait PlatformFontMethods: Sized {
     /// returned font is `self`.
     fn copy_with_synthetic_bold(self) -> Result<Self, &'static str>;
 
+    /// Create a platform font with synthetic oblique from an existing font.
+    ///
+    /// `self` is consumed to work around platform differences. On some platforms, making a font
+    /// have synthetic oblique requires creating an entirely new font face, whereas on others the
+    /// returned font is `self`.
+    fn copy_with_synthetic_oblique(self) -> Result<Self, &'static str>;
+
     fn glyph_index(&self, codepoint: char) -> Option<GlyphId>;
     fn glyph_h_advance(&self, _: GlyphId) -> Option<FractionalPixel>;
 
@@ -151,6 +159,9 @@ pub trait PlatformFontMethods: Sized {
     fn webrender_font_instance_platform_options(&self) -> FontInstancePlatformOptions {
         Default::default()
     }
+
+    /// Return the value of the `synthetic_oblique` field.
+    fn synthetic_oblique(&self) -> bool;
 }
 
 // Used to abstract over the shaper's choice of fixed int representation.
@@ -355,9 +366,6 @@ impl Font {
             .then(|| VariationAxes::from_skrifa_font(&skrifa_font))
             .unwrap_or_else(VariationAxes::empty);
 
-        // Either apply variations or font synthesis, but not both. Variable fonts do not
-        // count as font synthesis and their use is not affected by the font-synthesis
-        // property. See <https://www.w3.org/TR/css-fonts-4/#font-synthesis-intro>.
         let mut original_skrifa_font = None;
         let mut variations = Vec::new();
         if variation_axes.contains(VariationAxes::IS_VARIABLE) {
@@ -373,14 +381,35 @@ impl Font {
                         .into(),
                 );
             }
-        } else {
+        }
+
+        // See <https://learn.microsoft.com/en-us/typography/opentype/spec/fvar>:
+        // The OpenType specification doesn't mention that any axis tag (i.e. 'wght', 'ital', etc.)
+        // is mandatory. This means that even if an OpenType font is a variable font, we cannot
+        // assume that the font can provide bolded or italicized typeface.
+        //
+        // Therefore, add the following checks: if we need a bolded typeface, check if `wght` axis
+        // exists. If it doesn't exist, apply synthetic bold. Similarly, if we need an italicized
+        // typeface, check if either the `ital` or `slnt` axes exist. If both of them don't exist,
+        // apply synthetic oblique.
+        {
             let template_descriptor = template.descriptor();
-            let apply_synthetic_bold = descriptor.weight >= FontWeight::BOLD_THRESHOLD &&
-                matches!(descriptor.synthesis_weight, FontSynthesis::Auto) &&
-                template_descriptor.weight.1 < FontWeight::BOLD_THRESHOLD &&
-                skrifa_font.default_attributes().weight < Weight::SEMI_BOLD;
-            if apply_synthetic_bold {
+            if Font::should_apply_synthetic_bold(
+                &descriptor,
+                &template_descriptor,
+                &skrifa_font,
+                &variation_axes,
+            ) {
                 handle = handle.copy_with_synthetic_bold()?;
+            }
+
+            if Font::should_apply_synthetic_oblique(
+                &descriptor,
+                &template_descriptor,
+                &skrifa_font,
+                &variation_axes,
+            ) {
+                handle = handle.copy_with_synthetic_oblique()?;
             }
         }
 
@@ -403,6 +432,36 @@ impl Font {
             has_color_bitmap_or_colr_table: OnceLock::new(),
             family_name: Default::default(),
         })
+    }
+
+    fn should_apply_synthetic_bold(
+        descriptor: &FontDescriptor,
+        template_descriptor: &FontTemplateDescriptor,
+        skrifa_font: &SkrifaFont,
+        variation_axes: &VariationAxes,
+    ) -> bool {
+        !variation_axes.contains(VariationAxes::WGHT) &&
+            descriptor.weight >= FontWeight::BOLD_THRESHOLD &&
+            matches!(descriptor.synthesis_weight, FontSynthesis::Auto) &&
+            template_descriptor.weight.1 < FontWeight::BOLD_THRESHOLD &&
+            skrifa_font.default_attributes().weight < Weight::SEMI_BOLD
+    }
+
+    fn should_apply_synthetic_oblique(
+        descriptor: &FontDescriptor,
+        template_descriptor: &FontTemplateDescriptor,
+        skrifa_font: &SkrifaFont,
+        variation_axes: &VariationAxes,
+    ) -> bool {
+        !(variation_axes.contains(VariationAxes::ITAL) ||
+            variation_axes.contains(VariationAxes::SLNT)) &&
+            descriptor.style != FontStyle::NORMAL &&
+            (matches!(descriptor.synthesis_style, FontSynthesisStyle::Auto) ||
+                (matches!(descriptor.synthesis_style, FontSynthesisStyle::ObliqueOnly) &&
+                    !matches!(descriptor.style, FontStyle::ITALIC))) &&
+            (template_descriptor.style.0 == FontStyle::NORMAL &&
+                template_descriptor.style.1 == FontStyle::NORMAL) &&
+            skrifa_font.default_attributes().style != Style::Normal
     }
 
     /// A unique identifier for the font, allowing comparison.
@@ -680,8 +739,24 @@ impl Font {
         &self.skrifa_font
     }
 
-    pub(crate) fn webrender_font_instance_flags(&self) -> FontInstanceFlags {
-        self.handle.webrender_font_instance_flags()
+    pub fn webrender_font_instance_options(
+        &self,
+        descriptor: &FontDescriptor,
+    ) -> FontInstanceOptions {
+        let angle = if descriptor.style == FontStyle::ITALIC {
+            FontStyle::DEFAULT_OBLIQUE_DEGREES as f32
+        } else {
+            descriptor.style.oblique_degrees()
+        };
+        FontInstanceOptions {
+            flags: self.handle.webrender_font_instance_flags(),
+            synthetic_italics: if self.handle.synthetic_oblique() {
+                SyntheticItalics::from_degrees(angle)
+            } else {
+                SyntheticItalics::disabled()
+            },
+            ..Default::default()
+        }
     }
 
     pub(crate) fn webrender_font_instance_platform_options(&self) -> FontInstancePlatformOptions {
@@ -746,6 +821,10 @@ impl Font {
     #[cfg(feature = "harfbuzz")]
     pub(crate) fn variations(&self) -> &[Variation] {
         &self.variations
+    }
+
+    pub fn synthetic_oblique(&self) -> bool {
+        self.handle.synthetic_oblique()
     }
 }
 
@@ -1589,15 +1668,20 @@ bitflags! {
         /// Whether the font has any variation axes at all.
         const IS_VARIABLE = 1;
 
-        /// Whether the font as a `ital` axis.
+        /// Whether the font has a `ital` axis.
         ///
         /// Never set without `IS_VARIABLE`.
         const ITAL = 1 << 1;
 
-        /// Whether the font as a `slnt` axis.
+        /// Whether the font has a `slnt` axis.
         ///
         /// Never set without `IS_VARIABLE`.
         const SLNT = 1 << 2;
+
+        /// Whether the font has a `wght` axis.
+        ///
+        /// Never set without `IS_VARIABLE`
+        const WGHT = 1 << 3;
     }
 }
 
@@ -1612,6 +1696,7 @@ impl VariationAxes {
             match axis.tag() {
                 ITAL => result |= VariationAxes::ITAL,
                 SLNT => result |= VariationAxes::SLNT,
+                WGHT => result |= VariationAxes::WGHT,
                 _ => {},
             }
         }
