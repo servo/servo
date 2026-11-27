@@ -1880,6 +1880,129 @@ fn test_accessibility_heading_levels() {
         assert_eq!(heading.level(), Some(level));
     }
 }
+#[test]
+fn test_accessibility_focus_action() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <section>\
+                 <h2>Today's featured picture</h2>\
+                 <p>\
+                   The <a href='/Pacific_flying_fox'>Pacific flying fox</a> \
+                   (<i>Pteropus tonganus</i>) is a species of bat in the family Pteropodidae.\
+                 </p>\
+               </section>";
+
+    let (servo_test, delegate, _webview, mut tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let link = find_first_matching_node(root, |node| node.role() == Role::Link)
+        .expect("Should be exactly one Link");
+    assert_eq!(link.is_focused(), false);
+    assert_eq!(link.is_focusable(&accesskit_consumer::common_filter), true);
+
+    let (target_node, target_tree) = link.locate();
+    let request = ActionRequest {
+        action: Action::Focus,
+        target_tree,
+        target_node,
+        data: None,
+    };
+    servo_test.servo.forward_accessibility_action(request);
+
+    // The first update is a no-op; the second sets the new focused node.
+    update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 2);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let link_1 = find_first_matching_node(root, |node| node.role() == Role::Link)
+        .expect("Should be at least one Link");
+    assert_eq!(link_1.is_focused(), true);
+
+    let heading = find_first_matching_node(root, |node| node.role() == Role::Heading)
+        .expect("Should be one Heading");
+    assert_eq!(heading.is_focused(), false);
+    assert_eq!(
+        heading.is_focusable(&accesskit_consumer::common_filter),
+        false
+    );
+
+    let (target_node, target_tree) = heading.locate();
+    let action = Action::Focus;
+    let request = ActionRequest {
+        action,
+        target_tree,
+        target_node,
+        data: None,
+    };
+    servo_test.servo.forward_accessibility_action(request);
+
+    // Just a no-op update ensuring the tree is up to date before attempting a focus action.
+    update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 1);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let heading = find_first_matching_node(root, |node| node.role() == Role::Heading)
+        .expect("Should be one Heading");
+
+    assert_eq!(heading.is_focused(), false);
+    assert_eq!(
+        heading.is_focusable(&accesskit_consumer::common_filter),
+        false
+    );
+
+    // Link should still be focused after attempting to focus the heading.
+    let link = find_first_matching_node(root, |node| node.role() == Role::Link)
+        .expect("Should be exactly one Link");
+    assert_eq!(link.is_focused(), true);
+}
+
+#[test]
+fn test_accessibility_scroll_into_view_action() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <body style='margin: 0'>\
+                 <main style='height: 2000px;'>\
+                   <h1 style='margin: 0;'>Servo</h1>\
+                 </main>\
+                 <div style='height: 2000px; width: 5000px;'>\
+                   <span style='display: inline-block; width: 2000px;'></span>\
+                   <a href='/coc'>Code of Conduct</a>\
+                   <span style='display: inline-block; width: 2000px;'></span>\
+                 </div>\
+               </body>";
+    dbg!(&url);
+
+    let (servo_test, delegate, _webview, mut tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let link = find_first_matching_node(root, |node| node.role() == Role::Link)
+        .expect("Should be exactly one Link");
+
+    // Before scrolling, <main> is at the top of the viewport. The link is immediately below, pushed
+    // 2000px to the right by the preceding <span>.
+    let link_bounds = link.bounding_box().expect("Link should have bounds");
+    assert_eq!(link_bounds.min_y(), 2000.0);
+    assert_eq!(link_bounds.min_x(), 2000.0);
+
+    let (target_node, target_tree) = link.locate();
+    let action = Action::ScrollIntoView;
+    let request = ActionRequest {
+        action,
+        target_tree,
+        target_node,
+        data: None,
+    };
+    servo_test.servo.forward_accessibility_action(request);
+
+    // The first update is a no-op; the second updates the scroll offsets.
+    update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 2);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let link = find_first_matching_node(root, |node| node.role() == Role::Link)
+        .expect("Should be exactly one Link");
+
+    // After the link is scrolled into view, it's at the top right of the viewport.
+    let link_bounds = link.bounding_box().expect("Link should have bounds");
+    assert_eq!(link_bounds.min_y(), 0.0);
+    assert_eq!(
+        link_bounds.max_x(),
+        servo_test.rendering_context.size().width as f64
+    );
+}
 
 #[test]
 fn test_aria_label_dynamic() {
@@ -1995,17 +2118,18 @@ fn assert_rect_eq(actual: Rect, expected: Rect) {
 }
 
 fn build_test() -> ServoTest {
-    let servo_test = ServoTest::new_with_builder(|builder| {
-        let mut preferences = Preferences::default();
-        preferences.accessibility_enabled = true;
-        preferences.dom_servo_helpers_enabled = true;
-        preferences.expensive_accessibility_test_assertions_enabled = true;
+    ServoTest::new_with_builder(|builder| {
+        let preferences = Preferences {
+            accessibility_enabled: true,
+            dom_servo_helpers_enabled: true,
+            expensive_accessibility_test_assertions_enabled: true,
+            ..Preferences::default()
+        };
         let mut opts = Opts::default();
         opts.debug
             .toggle_option(DiagnosticsLoggingOption::AccessibilityTree, true);
         builder.preferences(preferences).opts(opts)
-    });
-    servo_test
+    })
 }
 
 fn build_webview_and_tree(
@@ -2141,7 +2265,7 @@ fn update_tree_after_min_updates(
     tree: &mut accesskit_consumer::Tree,
     min_updates: usize,
 ) {
-    let new_updates = wait_for_min_updates(&servo_test, delegate.clone(), min_updates);
+    let new_updates = wait_for_min_updates(servo_test, delegate.clone(), min_updates);
     for tree_update in new_updates {
         tree.update_and_process_changes(tree_update, &mut NoOpChangeHandler);
     }
