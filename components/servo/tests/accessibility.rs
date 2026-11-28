@@ -360,6 +360,37 @@ fn test_accessibility_basic_mutation() {
 }
 
 #[test]
+fn test_accessibility_after_document_element_replaced() {
+    let url = "data:text/html,<!DOCTYPE html><h1>before</h1>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let children: Vec<_> = root.children().collect();
+    assert_eq!(children.len(), 1);
+    assert_eq!(children[0].role(), Role::Heading);
+    assert_eq!(children[0].label(), Some("before".to_owned()));
+
+    // Replace the `documentElement` with a new one. The nodes from the old subtree
+    // must be removed from the accessibility tree, which is checked by assertions
+    // in `AccessibilityTree::drop_removed_nodes`, and the tree should reflect the
+    // new contents.
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "let html = document.createElement('html');\
+         html.innerHTML = '<body><h2>after</h2></body>';\
+         document.replaceChild(html, document.documentElement);",
+    );
+    update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 1);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let children: Vec<_> = root.children().collect();
+    assert_eq!(children.len(), 1);
+    assert_eq!(children[0].role(), Role::Heading);
+    assert_eq!(children[0].label(), Some("after".to_owned()));
+}
+
+#[test]
 fn test_accessibility_with_mutation_move_nodes() {
     let url = "data:text/html,<!DOCTYPE html>\
                <div id='div1'></div>\
