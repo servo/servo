@@ -543,16 +543,6 @@ impl OpenXRInput {
 
         let input_changed = buttons_changed || axes_changed;
 
-        let (click_is_active, mut click_event) = if !self.use_alternate_input_source {
-            self.click_state
-                .update_from_action(&self.action_click, session, menu_selected)
-        } else {
-            (true, None)
-        };
-        let (squeeze_is_active, squeeze_event) =
-            self.squeeze_state
-                .update_from_action(&self.action_squeeze, session, menu_selected);
-
         let mut aim_state: Option<HandTrackingAimStateFB> = None;
         let hand = self.hand_tracker.as_ref().and_then(|tracker| {
             locate_hand(
@@ -564,6 +554,16 @@ impl OpenXRInput {
                 &mut aim_state,
             )
         });
+
+        let (click_is_active, mut click_event) = if aim_state.is_none() {
+            self.click_state
+                .update_from_action(&self.action_click, session, menu_selected)
+        } else {
+            (true, None)
+        };
+        let (squeeze_is_active, squeeze_event) =
+            self.squeeze_state
+                .update_from_action(&self.action_squeeze, session, menu_selected);
 
         let mut pressed = click_is_active && click.current_state;
         let squeezed = squeeze_is_active && squeeze.current_state;
