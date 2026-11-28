@@ -82,7 +82,7 @@ testbinding = []
 tracing = ["dep:tracing"]
 webgpu = []
 webgl = []
-webxr = ["gamepad", "webgl", "webxr-api"]
+webxr = ["webgl", "webxr-api"]
 
 [lints]
 workspace = true

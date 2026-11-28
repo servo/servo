@@ -27,6 +27,7 @@ use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::eventtarget::EventTarget;
+#[cfg(feature = "gamepad")]
 use crate::dom::gamepad::Gamepad;
 use crate::dom::promise::{Promise, RootedPromise};
 use crate::dom::window::Window;
@@ -37,6 +38,7 @@ use crate::event_loop::script_thread::ScriptThread;
 #[dom_struct]
 pub(crate) struct XRSystem {
     eventtarget: EventTarget,
+    #[cfg(feature = "gamepad")]
     gamepads: DomRefCell<Vec<Dom<Gamepad>>>,
     pending_immersive_session: Cell<bool>,
     active_immersive_session: MutNullableDom<XRSession>,
@@ -50,6 +52,7 @@ impl XRSystem {
     fn new_inherited(pipeline: PipelineId) -> XRSystem {
         XRSystem {
             eventtarget: EventTarget::new_inherited(),
+            #[cfg(feature = "gamepad")]
             gamepads: DomRefCell::new(Vec::new()),
             pending_immersive_session: Cell::new(false),
             active_immersive_session: Default::default(),

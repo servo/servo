@@ -29,7 +29,9 @@ interface XRInputSource {
   readonly attribute boolean skipRendering;
 
   // WebXR Gamepads Module
+  // skip-unless CARGO_FEATURE_GAMEPAD begin
   [SameObject] readonly attribute Gamepad? gamepad;
+  // skip-unless CARGO_FEATURE_GAMEPAD end
 
   // Hand Input
   [Pref="dom_webxr_hands_enabled"]
