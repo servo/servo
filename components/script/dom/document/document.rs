@@ -942,6 +942,9 @@ impl Document {
 
     fn document_element_changed(&self) {
         if self.GetDocumentElement().is_some() {
+            // The document element was inserted or replaced. Schedule a restyle so
+            // that the new contents are rendered.
+            self.add_restyle_reason(RestyleReason::DOMChanged);
             // This ensures that if the document element is removed in the future, it
             // will trigger a new empty display list.
             self.root_removal_noted.set(false);
