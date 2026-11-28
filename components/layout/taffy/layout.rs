@@ -193,6 +193,7 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
                 // TODO: pass min- and max- size
                 let tentative_block_size = content_box_known_dimensions
                     .height
+                    .filter(|_| inputs.known_dimensions_are_definite.height)
                     .map(Au::from_f32_px)
                     .map_or_else(SizeConstraint::default, SizeConstraint::Definite);
 

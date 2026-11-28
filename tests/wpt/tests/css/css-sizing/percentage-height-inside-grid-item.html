@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Grid item with height:50% child</title>
+<link rel="author" title="Oriol Brufau" href="obrufau@igalia.com">
+<link rel="help" href="https://www.w3.org/TR/css-sizing-3/#definite">
+<link rel="help" href="https://www.w3.org/TR/css-sizing-3/#cyclic-percentage-contribution">
+<link rel="help" href="https://www.w3.org/TR/css-grid-1/#grid-item-sizing">
+<link rel="help" href="https://github.com/servo/servo/issues/50230">
+<meta name="assert" content="
+  During intrinsic sizing, the percentage of the child is cyclic and behaves as `auto`.
+  But then, once we know the final height of the grid item, if it's considered definite
+  then the percentage can be resolved against it.
+  Otherwise, the percentage keeps behaving as `auto`.
+">
+
+<div style="display: grid">
+    <div id="grid-item">
+        <div id="child" style="height: 50%">
+            <div style="height: 100px"></div>
+        </div>
+    </div>
+</div>
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const definiteHeights = [
+  "height: 100px",
+  "height: calc(75% + 25px)",
+  "height: stretch",
+  "align-self: normal",
+  "align-self: stretch",
+  "aspect-ratio: 1; width: 100px; height: fit-content",
+  "aspect-ratio: 1; width: 100px; align-self: start",
+];
+const indefiniteHeights = [
+  "height: min-content",
+  "height: max-content",
+  "height: fit-content",
+  "align-self: start",
+];
+const gridItem = document.getElementById("grid-item");
+const child = document.getElementById("child");
+for (let style of definiteHeights) {
+  gridItem.style.cssText = style;
+  test(function() {
+    assert_equals(gridItem.clientHeight, 100, "Grid item is 100px tall");
+    assert_equals(child.clientHeight, 50, "Child can resolve 50%");
+  }, style);
+}
+for (let style of indefiniteHeights) {
+  gridItem.style.cssText = style;
+  test(function() {
+    assert_equals(gridItem.clientHeight, 100, "Grid item is 100px tall");
+    assert_equals(child.clientHeight, 100, "Child treats 50% as auto");
+  }, style);
+}
+</script>
