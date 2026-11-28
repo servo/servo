@@ -96,6 +96,7 @@ use crate::dom::html::htmloptgroupelement::HTMLOptGroupElement;
 use crate::dom::html::htmloptionelement::HTMLOptionElement;
 use crate::dom::html::htmlselectelement::HTMLSelectElement;
 use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
+use crate::dom::htmlinputelement::ValueMode;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::nodelist::NodeList;
@@ -1874,7 +1875,16 @@ fn clear_a_resettable_element(cx: &mut JSContext, element: &Element) -> Result<(
     // validation and value is empty, abort steps.
     if html_element.is_candidate_for_constraint_validation(cx.no_gc()) {
         if let Some(input_element) = element.downcast::<HTMLInputElement>() {
-            if input_element.Value().is_empty() {
+            if input_element.value_mode() == ValueMode::Value {
+                // In value mode, the original user input might be non-empty whereas
+                // the `input.Value()` is empty if the user input doesn't satisfy the
+                // constraints. Therefore, in this case we should explicitly check whether
+                // the user has any input, to determine whether there is something in the
+                // input or not.
+                if input_element.original_user_input().is_empty() {
+                    return Ok(());
+                }
+            } else if input_element.Value().is_empty() {
                 return Ok(());
             }
         } else if let Some(textarea_element) = element.downcast::<HTMLTextAreaElement>() &&
