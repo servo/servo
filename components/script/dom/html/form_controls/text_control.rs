@@ -19,6 +19,7 @@ use script_bindings::refcounted::Trusted;
 use servo_base::text::Utf16CodeUnits;
 use stylo_atoms::Atom;
 
+use crate::dom::bindings::codegen::Bindings::DocumentBinding::DocumentMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLFormElementBinding::SelectionMode;
 use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::reflector::DomGlobal;
@@ -302,6 +303,15 @@ pub(crate) trait TextControlElement {
             None,
             None,
         );
+    }
+
+    fn update_document_selection(&self, cx: &mut JSContext) {
+        let element = self.as_element();
+        if let Some(document_selection) = element.owner_document().GetSelection(cx) {
+            document_selection.set_selection_for_text_control(
+                Some(element).filter(|element| element.focus_state()),
+            );
+        }
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-textarea/input-selectionstart>
