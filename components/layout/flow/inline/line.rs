@@ -601,6 +601,7 @@ impl LineItemLayout<'_, '_> {
                     justification_adjustment: self.justification_adjustment,
                     character_range_in_dom_node: text_item.character_range_in_dom_node,
                     is_empty_for_text_cursor: text_item.is_empty_for_text_cursor,
+                    synthetic_oblique: text_item.info.font_info.font.synthetic_oblique(),
                 })),
                 content_rect,
             ));
