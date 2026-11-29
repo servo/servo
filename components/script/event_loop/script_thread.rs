@@ -1886,12 +1886,14 @@ impl ScriptThread {
                 parent: parent_id,
                 child: child_id,
                 aborted,
+                initial_about_blank,
             } => self.handle_iframe_finished_loading(
                 cx,
                 parent_id,
                 browsing_context_id,
                 child_id,
                 aborted,
+                initial_about_blank,
             ),
             ScriptThreadMessage::DispatchStorageEvent(
                 pipeline_id,
@@ -3446,13 +3448,14 @@ impl ScriptThread {
         browsing_context_id: BrowsingContextId,
         child_id: PipelineId,
         aborted: bool,
+        initial_about_blank: bool,
     ) {
         let iframe = self
             .documents
             .borrow()
             .find_iframe(parent_id, browsing_context_id);
         match iframe {
-            Some(iframe) => iframe.load_finished(cx, child_id, aborted),
+            Some(iframe) => iframe.load_finished(cx, child_id, aborted, initial_about_blank),
             None => warn!("Message sent to closed pipeline {}.", parent_id),
         }
     }
