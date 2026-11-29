@@ -246,7 +246,7 @@ fn init_app(
 
     let resource_dir = PathBuf::from(&options.resource_dir).join("servo");
     debug!("Resources are located at: {:?}", resource_dir);
-    resources::set_resource_dir(resource_dir.clone());
+    crate::resources::set_resource_dir(resource_dir.clone());
 
     let args = options
         .commandline_args
