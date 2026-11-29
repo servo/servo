@@ -5,7 +5,6 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::conversions::ToJSValConvertible;
 use js::gc::MutableHandleValue;
-
 use js::jsapi::Heap;
 use js::jsval::JSVal;
 use js::rust::HandleValue;
