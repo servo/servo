@@ -533,7 +533,6 @@ impl ComputedValuesExt for ComputedValues {
             match inset {
                 Margin::LengthPercentage(v) => LengthPercentageOrAuto::LengthPercentage(v),
                 Margin::Auto => LengthPercentageOrAuto::Auto,
-                // Anchors aren't resolved yet, so use the fallback or the initial value.
                 Margin::AnchorSizeFunction(function) => function
                     .fallback
                     .as_ref()

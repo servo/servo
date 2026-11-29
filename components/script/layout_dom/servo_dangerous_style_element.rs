@@ -36,7 +36,7 @@ use style::selector_parser::{
 };
 use style::shared_lock::Locked as StyleLocked;
 use style::stylesheets::scope_rule::ImplicitScopeRoot;
-use style::values::computed::{Display, Image};
+use style::values::computed::{Display, Image, Inset};
 use style::values::generics::counters::{Content, ContentItem, GenericContentItems};
 use style::values::specified::align::AlignFlags;
 use style::values::specified::box_::{DisplayInside, DisplayOutside};
@@ -538,9 +538,22 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
                 // The original display only affects the static position, which is only used
                 // when both insets in some axis are auto.
                 // <https://drafts.csswg.org/css-position/#resolving-insets>
+                // Anchor functions without a usable fallback resolve to `auto`.
+                fn may_be_auto(inset: &Inset) -> bool {
+                    match inset {
+                        Inset::LengthPercentage(_) => false,
+                        Inset::Auto | Inset::AnchorContainingCalcFunction(_) => true,
+                        Inset::AnchorFunction(function) => {
+                            function.fallback.as_ref().is_none_or(may_be_auto)
+                        },
+                        Inset::AnchorSizeFunction(function) => {
+                            function.fallback.as_ref().is_none_or(may_be_auto)
+                        },
+                    }
+                }
                 let position = new.get_position();
-                if (position.top.is_auto() && position.bottom.is_auto()) ||
-                    (position.left.is_auto() && position.right.is_auto())
+                if (may_be_auto(&position.top) && may_be_auto(&position.bottom)) ||
+                    (may_be_auto(&position.left) && may_be_auto(&position.right))
                 {
                     return true;
                 }
