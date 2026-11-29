@@ -3858,38 +3858,19 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             return Ok(());
         }
 
+        let Some(pixels) = self.base.get_image_pixels(no_gc, source)? else {
+            return Ok(());
+        };
         let validator = TexImage2DValidator::new_sub_image(
             &self.base, target, level, width, height, format, type_,
         );
-        let TexImage2DValidatorResult {
-            texture,
-            target,
-            width,
-            height,
-            level,
-            format,
-            data_type,
-            ..
-        } = match validator.validate() {
-            Ok(result) => result,
-            Err(_) => return Ok(()),
-        };
-
-        let pixels = match self.base.get_image_pixels(no_gc, source)? {
-            Some(pixels) => pixels,
-            None => return Ok(()),
-        };
         // <https://registry.khronos.org/webgl/specs/latest/2.0/#DOM_UPLOAD_UNPACK_PARAMS>
         let layout = self.base.texture_unpack_layout();
-        let origin = Point2D::new(layout.skip_pixels, layout.skip_rows);
-        let Some(pixels) = pixels.sub_rect(origin, Size2D::new(width, height)) else {
-            self.base.webgl_error(InvalidOperation);
-            return Ok(());
-        };
-
-        // UNPACK_ALIGNMENT does not apply to TexImageSource uploads, whose rows are packed.
-        self.base.tex_sub_image_2d(
-            texture, target, level, xoffset, yoffset, format, data_type, 1, pixels,
+        self.base.upload_tex_sub_image_2d(
+            validator,
+            Point2D::new(xoffset, yoffset),
+            Point2D::new(layout.skip_pixels, layout.skip_rows),
+            pixels,
         );
         Ok(())
     }
