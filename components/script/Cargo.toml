@@ -49,7 +49,7 @@ webgpu = [
     "script_bindings/webgpu",
     "script_traits/webgpu",
 ]
-webxr = ["webgl", "gamepad", "webxr-api", "script_bindings/webxr"]
+webxr = ["webgl", "webxr-api", "script_bindings/webxr"]
 
 [lints]
 workspace = true
