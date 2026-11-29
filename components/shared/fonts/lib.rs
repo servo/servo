@@ -10,6 +10,7 @@ mod font_template;
 mod system_font_service_proxy;
 pub mod tag;
 
+use std::ops::Deref;
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 
@@ -22,9 +23,76 @@ use read_fonts::{FontRef, ReadError};
 use serde::{Deserialize, Serialize};
 use servo_arc::Arc as ServoArc;
 use servo_base::generic_channel::GenericSharedMemory;
+use skrifa::font::Source;
 use style::font_face::Descriptors;
 use style::stylesheets::LockedFontFaceRule;
 pub use system_font_service_proxy::*;
+
+/// A data structure that holds a single [`skrifa::Font`].
+#[derive(MallocSizeOf)]
+pub struct SkrifaFont {
+    font: skrifa::Font,
+    /// A cache of [`harfrust::ShapePlan`]s to avoid having to continually rebuild them.
+    #[ignore_malloc_size_of = "Conditional compilation makes this a bit annoying."]
+    #[cfg(feature = "harfrust")]
+    shape_plans: parking_lot::RwLock<Vec<Arc<harfrust::ShapePlan>>>,
+}
+
+impl SkrifaFont {
+    pub fn new(source: impl Into<Source>, index: u32) -> Option<Arc<Self>> {
+        Some(
+            Self {
+                font: skrifa::Font::new(source, index)?,
+                #[cfg(feature = "harfrust")]
+                shape_plans: Default::default(),
+            }
+            .into(),
+        )
+    }
+
+    /// Return a cached `ShapePlan` for the given `ShapePlanKey` or create the `ShapePlan`
+    /// and add it to the cache, returning it.
+    #[cfg(feature = "harfrust")]
+    pub fn shape_plan(
+        &self,
+        key: harfrust::ShapePlanKey,
+        create_function: impl FnOnce() -> harfrust::ShapePlan,
+    ) -> Arc<harfrust::ShapePlan> {
+        if let Some(plan) = self
+            .shape_plans
+            .read()
+            .iter()
+            .find(|plan| key.matches(plan))
+        {
+            return plan.clone();
+        }
+
+        let plan = Arc::new(create_function());
+        let mut cache = self.shape_plans.write();
+        if let Some(plan) = cache.iter().find(|plan| key.matches(plan)) {
+            return plan.clone();
+        }
+        cache.push(plan.clone());
+        plan
+    }
+}
+
+impl From<skrifa::Font> for SkrifaFont {
+    fn from(font: skrifa::Font) -> Self {
+        Self {
+            font,
+            #[cfg(feature = "harfrust")]
+            shape_plans: Default::default(),
+        }
+    }
+}
+
+impl Deref for SkrifaFont {
+    type Target = skrifa::Font;
+    fn deref(&self) -> &Self::Target {
+        &self.font
+    }
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum WebFontLoadEvent {
@@ -117,7 +185,7 @@ impl FontDataAndIndex {
     }
 }
 
-#[derive(Copy, Clone, PartialEq)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub enum FontDataError {
     FailedToLoad,
 }

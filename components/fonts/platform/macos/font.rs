@@ -2,50 +2,45 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cmp::Ordering;
-use std::ops::Range;
+use std::path::Path;
+use std::ptr;
 use std::ptr::NonNull;
 use std::sync::Arc;
-use std::{fmt, ptr};
 
 use app_units::Au;
-use byteorder::{BigEndian, ByteOrder};
 use euclid::default::{Point2D, Rect, Size2D};
-use fonts_traits::tag::{CBDT, COLR, KERN, SBIX};
-use fonts_traits::{FontIdentifier, FontTemplateDescriptor, FontTemplateRef, LocalFontIdentifier};
+use fonts_traits::tag::{CBDT, COLR, SBIX};
+use fonts_traits::{
+    FontIdentifier, FontTemplateDescriptor, FontTemplateRef, LocalFontIdentifier, SkrifaFont,
+};
 use log::debug;
 use objc2_core_foundation::{
-    CFData, CFDictionary, CFIndex, CFNumber, CFRange, CFRetained, CFString, CFType,
+    CFData, CFDictionary, CFIndex, CFNumber, CFRange, CFRetained, CFString, CFType, CFURL, CGFloat,
 };
 use objc2_core_graphics::CGGlyph;
 use objc2_core_text::{
-    CTFont, CTFontOrientation, CTFontSymbolicTraits, CTFontTableOptions, CTFontTableTag,
-    kCTFontSlantTrait, kCTFontSymbolicTrait, kCTFontWeightTrait, kCTFontWidthTrait,
+    CTFont, CTFontDescriptor, CTFontManagerCreateFontDescriptorFromData, CTFontOrientation,
+    CTFontSymbolicTraits, CTFontTableOptions, CTFontTableTag, kCTFontSlantTrait,
+    kCTFontSymbolicTrait, kCTFontURLAttribute, kCTFontVariationAttribute,
+    kCTFontVariationAxisDefaultValueKey, kCTFontVariationAxisIdentifierKey,
+    kCTFontVariationAxisMaximumValueKey, kCTFontVariationAxisMinimumValueKey, kCTFontWeightTrait,
+    kCTFontWidthTrait,
 };
+use skrifa::Tag;
 use skrifa::font::{Blob, TableFunction};
-use skrifa::{Font as SkrifaFont, Tag};
 use style::font_face::{FontStyle, FontWidth};
 use style::values::computed::FontWeight;
 use webrender_api::{FontInstanceFlags, FontVariation};
 
-use super::core_text_font_cache::CoreTextFontCache;
-use crate::font_context::SkrifaFontCache;
+use crate::font::{FontTableMethods, FractionalPixel, map_platform_values_to_style_values};
 use crate::platform::font_list::font_template_for_local_font_descriptor;
 use crate::{
-    FallbackFontSelectionOptions, Font, FontData, FontMetrics, FontRef, FontTableMethods,
-    FractionalPixel, GlyphId, PlatformFontMethods, map_platform_values_to_style_values,
+    FallbackFontSelectionOptions, Font, FontData, FontMetrics, GlyphId, PlatformFontMethods,
 };
-
-const KERN_PAIR_LEN: usize = 6;
 
 #[derive(Clone)]
 pub struct FontTable {
     data: CFRetained<CFData>,
-}
-
-// assumes 72 points per inch, and 96 px per inch
-fn pt_to_px(pt: f64) -> f64 {
-    pt / 72. * 96.
 }
 
 impl FontTable {
@@ -64,7 +59,6 @@ impl FontTableMethods for FontTable {
 pub struct PlatformFont {
     pub(crate) ctfont: CFRetained<CTFont>,
     variations: Vec<FontVariation>,
-    h_kern_subtable: Option<CachedKernTable>,
     pub(crate) synthetic_bold: bool,
 }
 
@@ -91,7 +85,6 @@ impl PlatformFont {
         Self {
             ctfont,
             variations,
-            h_kern_subtable: None,
             synthetic_bold: false,
         }
     }
@@ -101,84 +94,70 @@ impl PlatformFont {
         data: Option<&FontData>,
         requested_size: Option<Au>,
     ) -> Result<PlatformFont, &'static str> {
-        let size = match requested_size {
-            Some(s) => s.to_f64_px(),
-            None => 0.0,
-        };
-        let Some(mut platform_font) =
-            CoreTextFontCache::core_text_font(font_identifier, data, size)
-        else {
-            return Err("Could not generate CTFont for FontTemplateData");
+        // If you pass a zero font size to one of the Core Text APIs, it'll replace it with
+        // 12.0. We don't want that! (Issue #10492.)
+        let clamped_pt_size = requested_size.unwrap_or_default().to_f64_px().max(0.01);
+        let descriptor = match font_identifier {
+            FontIdentifier::Local(local_font_identifier) => {
+                // Other platforms can instantiate a platform font by loading the data
+                // from a file and passing an index in the case the file is a TTC bundle.
+                // The only way to reliably load the correct font from a TTC bundle on
+                // macOS is to create the font using a descriptor with both the PostScript
+                // name and path.
+                let postscript_name = CFString::from_str(&local_font_identifier.postscript_name);
+                let descriptor =
+                    unsafe { CTFontDescriptor::with_name_and_size(&postscript_name, 0.0) };
+
+                let cf_url =
+                    CFURL::from_file_path(Path::new(&local_font_identifier.path.to_string()))
+                        .ok_or("Could not create CFURL for local font file")?;
+                let attributes: CFRetained<CFDictionary<CFString, CFType>> =
+                    CFDictionary::from_slices(
+                        &[unsafe { kCTFontURLAttribute }],
+                        &[cf_url.as_ref()],
+                    );
+                unsafe { descriptor.copy_with_attributes(attributes.as_opaque()) }
+            },
+            FontIdentifier::Web(_) | FontIdentifier::ArrayBuffer(_) => {
+                let data = data
+                    .expect("Should always have FontData for web fonts")
+                    .clone();
+                let data = CFData::from_bytes(data.as_ref());
+                unsafe {
+                    CTFontManagerCreateFontDescriptorFromData(&data)
+                        .ok_or("Could not create CTFont from web font data")?
+                }
+            },
         };
 
-        platform_font.load_h_kern_subtable();
-        Ok(platform_font)
+        let ctfont = unsafe {
+            CTFont::with_font_descriptor(&descriptor, clamped_pt_size as CGFloat, std::ptr::null())
+        };
+
+        Ok(PlatformFont::new_with_ctfont(ctfont))
     }
 
-    /// Cache all the data needed for basic horizontal kerning. This is used only as a fallback or
-    /// fast path (when the GPOS table is missing or unnecessary) so it needn't handle every case.
-    #[expect(unsafe_code)]
-    fn load_h_kern_subtable(&mut self) {
-        if self.h_kern_subtable.is_some() {
-            return;
-        }
+    fn variation_axis_information(&self) -> Option<Vec<VariationAxisInformation>> {
+        let variation_axes = unsafe { self.ctfont.variation_axes()? };
+        let traits = unsafe { variation_axes.cast_unchecked::<CFDictionary<CFString, CFNumber>>() };
 
-        let Some(font_table) = self.table_for_tag(KERN) else {
-            return;
-        };
-
-        let mut result = CachedKernTable {
-            font_table,
-            pair_data_range: 0..0,
-            px_per_font_unit: 0.0,
-        };
-
-        // Look for a subtable with horizontal kerning in format 0.
-        // https://www.microsoft.com/typography/otspec/kern.htm
-        const KERN_COVERAGE_HORIZONTAL_FORMAT_0: u16 = 1;
-        const SUBTABLE_HEADER_LEN: usize = 6;
-        const FORMAT_0_HEADER_LEN: usize = 8;
-        {
-            let table = result.font_table.buffer();
-            let version = BigEndian::read_u16(table);
-            if version != 0 {
-                return;
-            }
-            let num_subtables = BigEndian::read_u16(&table[2..]);
-            let mut start = 4;
-            for _ in 0..num_subtables {
-                // TODO: Check the subtable version number?
-                let len = BigEndian::read_u16(&table[start + 2..]) as usize;
-                let cov = BigEndian::read_u16(&table[start + 4..]);
-                let end = start + len;
-                if cov == KERN_COVERAGE_HORIZONTAL_FORMAT_0 {
-                    // Found a matching subtable.
-                    if !result.pair_data_range.is_empty() {
-                        debug!("Found multiple horizontal kern tables. Disable fast path.");
-                        return;
-                    }
-                    // Read the subtable header.
-                    let subtable_start = start + SUBTABLE_HEADER_LEN;
-                    let n_pairs = BigEndian::read_u16(&table[subtable_start..]) as usize;
-                    let pair_data_start = subtable_start + FORMAT_0_HEADER_LEN;
-
-                    result.pair_data_range = pair_data_start..end;
-                    if result.pair_data_range.len() != n_pairs * KERN_PAIR_LEN {
-                        debug!("Bad data in kern header. Disable fast path.");
-                        return;
-                    }
-
-                    let pt_per_font_unit =
-                        unsafe { self.ctfont.size() / self.ctfont.units_per_em() as f64 };
-                    result.px_per_font_unit = pt_to_px(pt_per_font_unit);
-                }
-                start = end;
-            }
-        }
-
-        if !result.pair_data_range.is_empty() {
-            self.h_kern_subtable = Some(result);
-        }
+        Some(
+            traits
+                .iter()
+                .filter_map(|axes| {
+                    let tag = unsafe { axes.get(kCTFontVariationAxisIdentifierKey) }?;
+                    let max_value = unsafe { axes.get(kCTFontVariationAxisMaximumValueKey) }?;
+                    let min_value = unsafe { axes.get(kCTFontVariationAxisMinimumValueKey) }?;
+                    let default_value = unsafe { axes.get(kCTFontVariationAxisDefaultValueKey) }?;
+                    Some(VariationAxisInformation {
+                        tag: tag.as_i64()?,
+                        max_value: max_value.as_f64()?,
+                        min_value: min_value.as_f64()?,
+                        default_value: default_value.as_f64()?,
+                    })
+                })
+                .collect(),
+        )
     }
 
     // This is adapted from WebRender glyph rasterizer for macos.
@@ -196,39 +175,12 @@ impl PlatformFont {
     }
 }
 
-#[derive(Clone)]
-struct CachedKernTable {
-    font_table: FontTable,
-    pair_data_range: Range<usize>,
-    px_per_font_unit: f64,
-}
-
-impl CachedKernTable {
-    /// Search for a glyph pair in the kern table and return the corresponding value.
-    fn binary_search(&self, first_glyph: GlyphId, second_glyph: GlyphId) -> Option<i16> {
-        let pairs = &self.font_table.buffer()[self.pair_data_range.clone()];
-
-        let query = (first_glyph << 16) | second_glyph;
-        let (mut start, mut end) = (0, pairs.len() / KERN_PAIR_LEN);
-        while start < end {
-            let i = (start + end) / 2;
-            let key = BigEndian::read_u32(&pairs[i * KERN_PAIR_LEN..]);
-            match key.cmp(&query) {
-                Ordering::Less => start = i + 1,
-                Ordering::Equal => {
-                    return Some(BigEndian::read_i16(&pairs[i * KERN_PAIR_LEN + 4..]));
-                },
-                Ordering::Greater => end = i,
-            }
-        }
-        None
-    }
-}
-
-impl fmt::Debug for CachedKernTable {
-    fn fmt(&self, f: &mut fmt::Formatter) -> Result<(), fmt::Error> {
-        write!(f, "CachedKernTable")
-    }
+#[derive(Clone, Default, Debug)]
+struct VariationAxisInformation {
+    tag: i64,
+    max_value: f64,
+    min_value: f64,
+    default_value: f64,
 }
 
 impl PlatformFontMethods for PlatformFont {
@@ -249,13 +201,79 @@ impl PlatformFontMethods for PlatformFont {
 
     fn copy_with_variations(
         self,
-        font_identifier: &FontIdentifier,
-        variations: &[FontVariation],
+        specified_variations: &[FontVariation],
     ) -> Result<Self, &'static str> {
-        let mut platform_font =
-            CoreTextFontCache::add_variations_to_font(self, font_identifier, variations);
-        platform_font.load_h_kern_subtable();
-        Ok(platform_font)
+        if specified_variations.is_empty() {
+            return Ok(self);
+        }
+
+        let pt_size = unsafe { self.ctfont.size() };
+        let Some(variations) = self.variation_axis_information() else {
+            return Ok(self);
+        };
+
+        let mut modified_variations = false;
+        let variations: Vec<_> = variations
+            .iter()
+            .map(|variation| {
+                let value = specified_variations
+                    .iter()
+                    .find_map(|specified_variation| {
+                        if variation.tag == specified_variation.tag as i64 {
+                            Some(specified_variation.value as f64)
+                        } else {
+                            None
+                        }
+                    })
+                    .unwrap_or(variation.default_value)
+                    .clamp(variation.min_value, variation.max_value);
+                if value != variation.default_value {
+                    modified_variations = true;
+                }
+                FontVariation {
+                    tag: variation.tag as u32,
+                    value: value as f32,
+                }
+            })
+            .collect();
+
+        if !modified_variations {
+            return Ok(self);
+        }
+
+        let variation_keys: Vec<_> = variations
+            .iter()
+            .map(|variation| CFNumber::new_i64(variation.tag as i64))
+            .collect();
+        let variation_values: Vec<_> = variations
+            .iter()
+            .map(|variation| CFNumber::new_f32(variation.value))
+            .collect();
+        let values_dict = CFDictionary::<CFNumber, CFNumber>::from_slices(
+            &variation_keys
+                .iter()
+                .map(CFRetained::as_ref)
+                .collect::<Vec<_>>(),
+            &variation_values
+                .iter()
+                .map(CFRetained::as_ref)
+                .collect::<Vec<_>>(),
+        );
+
+        let attributes = CFDictionary::<CFString, CFType>::from_slices(
+            &[unsafe { kCTFontVariationAttribute }],
+            &[values_dict.as_ref()],
+        );
+        let descriptor_with_variations = unsafe {
+            self.ctfont
+                .font_descriptor()
+                .copy_with_attributes(attributes.as_opaque())
+        };
+
+        let ctfont = unsafe {
+            CTFont::with_font_descriptor(&descriptor_with_variations, pt_size, std::ptr::null())
+        };
+        Ok(Self::new_with_ctfont_and_variations(ctfont, variations))
     }
 
     fn copy_with_synthetic_bold(mut self) -> Result<Self, &'static str> {
@@ -288,16 +306,6 @@ impl PlatformFontMethods for PlatformFont {
         }
 
         Some(glyphs[0] as GlyphId)
-    }
-
-    fn glyph_h_kerning(&self, first_glyph: GlyphId, second_glyph: GlyphId) -> FractionalPixel {
-        if let Some(ref table) = self.h_kern_subtable &&
-            let Some(font_units) = table.binary_search(first_glyph, second_glyph)
-        {
-            return font_units as f64 * table.px_per_font_unit;
-        }
-
-        0.0
     }
 
     fn glyph_h_advance(&self, glyph: GlyphId) -> Option<FractionalPixel> {
@@ -443,7 +451,7 @@ impl PlatformFontMethods for PlatformFont {
         &self.variations
     }
 
-    fn create_skrifa_font(&self) -> Option<SkrifaFont> {
+    fn create_skrifa_font(&self) -> Option<Arc<SkrifaFont>> {
         let font = ThreadSafeCTFont {
             font: self.ctfont.clone(),
         };
@@ -503,8 +511,7 @@ impl Font {
     pub(crate) fn find_fallback_using_system_font_api(
         &self,
         options: &FallbackFontSelectionOptions,
-        skrifa_font_cache: &SkrifaFontCache,
-    ) -> Option<FontRef> {
+    ) -> Option<FontTemplateRef> {
         // TODO: The CoreText API is taking a UTS #35 string for the language value, and
         // the value stored in the HTML lang attribute is a BCP 47 language tag. These two
         // formats are generally compatible, but we may need to make refinements here in
@@ -523,18 +530,9 @@ impl Font {
             )
         };
 
-        let template = unsafe { font_template_for_local_font_descriptor(font.font_descriptor())? };
-        let template = FontTemplateRef::new(template);
-        Some(FontRef(Arc::new(
-            Font::new(
-                template,
-                self.descriptor.clone(),
-                None,
-                None,
-                skrifa_font_cache,
-            )
-            .ok()?,
-        )))
+        Some(FontTemplateRef::new(unsafe {
+            font_template_for_local_font_descriptor(font.font_descriptor())?
+        }))
     }
 }
 

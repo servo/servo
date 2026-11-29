@@ -78,6 +78,36 @@ class TestInspectorTab:
             # Assert that longhands are still present
             assert properties["padding-top"]["subproperties"] == ["padding-top"]
 
+    def test_inspector_css_database_includes_supports_and_values(self, run_servoshell, web_server_urls):
+        run_servoshell(url=f"{web_server_urls[0]}/inspector/demo_dom.html")
+        with Devtools.connect() as devtools:
+            css_properties = devtools.targets[0]["cssPropertiesActor"]
+
+            reply = devtools.client.send_receive(
+                {
+                    "to": css_properties,
+                    "type": "getCSSDatabase",
+                }
+            )
+
+            properties = reply["properties"]
+
+            # Assert that color supports the color type
+            assert "color" in properties["color"]["supports"]
+
+            # Assert that padding doesnot support any special types
+            assert properties["padding"]["supports"] == []
+
+            # Assert that timing function is supported
+            assert "timing-function" in properties["transition-timing-function"]["supports"]
+
+            # Assert that color values start with the COLOR marker
+            assert properties["color"]["values"][0] == "COLOR"
+
+            # Assert that display includes its completion keywords
+            assert "block" in properties["display"]["values"]
+            assert "inherit" in properties["display"]["values"]
+
     def test_inspector_attribute_modifications_affect_dom(self, run_servoshell, web_server_urls):
         run_servoshell(url=f"{web_server_urls[0]}/inspector/demo_dom.html")
         with Devtools.connect() as devtools:
@@ -114,6 +144,27 @@ class TestInspectorTab:
 
             # Assert that the new DOM state is correct
             assert walker.children(body)[0]["attrs"] == [{"name": "foo", "value": "baz"}]
+
+    def test_inspector_get_background_color(self, run_servoshell, web_server_urls):
+        run_servoshell(url=f"{web_server_urls[0]}/inspector/rules.html")
+        with Devtools.connect() as devtools:
+            inspector = InspectorActor(devtools.client, devtools.targets[0]["inspectorActor"])
+            walker = WalkerActor(devtools.client, inspector.get_walker()["actor"])
+            document_element = walker.document_element("")["actor"]
+            body = NodeActor(devtools.client, walker.query_selector(document_element, "body")["node"]["actor"])
+            div = NodeActor(devtools.client, walker.query_selector(document_element, "div")["node"]["actor"])
+
+            # Get background color of the div
+            reply = div.get_background_color()
+
+            # Assert that div's own yellow background color is returned
+            assert reply == [255, 255, 0, 1]
+
+            # Get the background color of the body
+            body_reply = body.get_background_color()
+
+            # Assert that white is returned when no non transparent background is found
+            assert body_reply == [255, 255, 255, 1]
 
     def test_inspector_modifying_id_attribute_doesnt_crash(self, run_servoshell, web_server_urls):
         run_servoshell(url=f"{web_server_urls[0]}/inspector/demo_dom.html")

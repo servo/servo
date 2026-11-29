@@ -39,11 +39,12 @@ use crate::flow::ContentAlignment;
 use crate::formatting_contexts::Baselines;
 use crate::fragment_tree::{
     BoxFragment, CollapsedBlockMargins, ExtraBackground, Fragment, FragmentAndLogicalRect,
-    FragmentChildren, FragmentFlags, PositioningFragment, SpecificLayoutInfo,
+    FragmentChildren, FragmentFlags, PhysicalBoxSides, PositioningFragment, SpecificLayoutInfo,
+    WithLogicalRect,
 };
 use crate::geom::{
     LogicalRect, LogicalSides, LogicalSides1D, LogicalVec2, PhysicalPoint, PhysicalRect,
-    PhysicalSides, PhysicalVec,
+    PhysicalVec,
 };
 use crate::layout_box_base::IndependentFormattingContextLayoutResult;
 use crate::positioned::{PositioningContext, PositioningContextLength, relative_adjustement};
@@ -1518,7 +1519,7 @@ impl<'a> TableLayout<'a> {
         caption: &TableCaption,
         layout_context: &LayoutContext,
         parent_positioning_context: &mut PositioningContext,
-    ) -> BoxFragment {
+    ) -> WithLogicalRect<BoxFragment> {
         let containing_block = &ContainingBlock {
             size: ContainingBlockSize::new(
                 self.table_width + self.pbm.padding_border_sums.inline, /* inline_size */
@@ -1546,7 +1547,8 @@ impl<'a> TableLayout<'a> {
         );
 
         if let Some(mut positioning_context) = positioning_context.take() {
-            positioning_context.layout_collected_children(layout_context, &mut box_fragment);
+            positioning_context
+                .layout_collected_children(layout_context, &mut box_fragment.fragment);
             parent_positioning_context.append(positioning_context);
         }
 
@@ -1694,8 +1696,10 @@ impl<'a> TableLayout<'a> {
                     }
 
                     let original_positioning_context_length = positioning_context.len();
-                    let caption_fragment =
-                        self.layout_caption(&caption, layout_context, positioning_context);
+                    let WithLogicalRect {
+                        fragment: caption_fragment,
+                        logical_rect,
+                    } = self.layout_caption(&caption, layout_context, positioning_context);
 
                     // The caption is not placed yet. Construct a rectangle for it in the adjusted containing block
                     // for the table children and only then convert the result to physical geometry.
@@ -1717,10 +1721,7 @@ impl<'a> TableLayout<'a> {
                             inline: offset_from_wrapper.inline_start + caption_pbm.inline_start,
                             block: current_block_offset + caption_pbm.block_start,
                         } + caption_relative_offset,
-                        size: LogicalVec2::from_physical_size(
-                            &caption_fragment.content_rect().size,
-                            table_writing_mode,
-                        ),
+                        size: logical_rect.size,
                     };
                     caption_fragment.base.set_rect(
                         logical_caption_rect
@@ -1791,9 +1792,7 @@ impl<'a> TableLayout<'a> {
                 self.table.grid_style.clone(),
                 Default::default(),
                 content_rect,
-                self.pbm.padding.to_physical(table_writing_mode),
-                self.pbm.border.to_physical(table_writing_mode),
-                PhysicalSides::zero(),
+                PhysicalBoxSides::from_pbm(&self.pbm, LogicalSides::zero(), table_writing_mode),
                 self.specific_layout_info_for_grid(),
             );
         }
@@ -1910,9 +1909,7 @@ impl<'a> TableLayout<'a> {
             self.table.grid_style.clone(),
             FragmentChildren::Logical(table_fragments),
             content_rect,
-            self.pbm.padding.to_physical(table_writing_mode),
-            self.pbm.border.to_physical(table_writing_mode),
-            PhysicalSides::zero(),
+            PhysicalBoxSides::from_pbm(&self.pbm, LogicalSides::zero(), table_writing_mode),
             self.specific_layout_info_for_grid(),
         )
         .with_baselines(baselines)
@@ -2361,10 +2358,8 @@ impl<'a> RowFragmentLayout<'a> {
             FragmentChildren::Logical(self.fragments),
             self.rect
                 .as_physical_deprecated(&row_group_containing_block),
-            PhysicalSides::zero(), /* padding */
-            PhysicalSides::zero(), /* border */
-            PhysicalSides::zero(), /* margin */
-            None,                  /* specific_layout_info */
+            PhysicalBoxSides::zero(),
+            None, /* specific_layout_info */
             containing_block_for_logical_conversion.style.writing_mode,
         );
         row_fragment.set_does_not_paint_background();
@@ -2434,10 +2429,8 @@ impl RowGroupFragmentLayout {
             FragmentChildren::Logical(self.fragments),
             self.rect
                 .as_physical_deprecated(containing_block_for_logical_conversion),
-            PhysicalSides::zero(), /* padding */
-            PhysicalSides::zero(), /* border */
-            PhysicalSides::zero(), /* margin */
-            None,                  /* specific_layout_info */
+            PhysicalBoxSides::zero(),
+            None, /* specific_layout_info */
             containing_block_for_logical_conversion.style.writing_mode,
         );
         row_group_fragment.set_does_not_paint_background();
@@ -2965,9 +2958,12 @@ impl TableSlotCell {
                 align_fragment_rect,
             )]),
             cell_content_rect.as_physical_deprecated(containing_block),
-            layout.padding.to_physical(table_style.writing_mode),
-            layout.border.to_physical(table_style.writing_mode),
-            PhysicalSides::zero(), /* margin */
+            PhysicalBoxSides::from_logical(
+                layout.padding,
+                layout.border,
+                LogicalSides::zero(),
+                table_style.writing_mode,
+            ),
             specific_layout_info,
         )
         .with_baselines(layout.layout.baselines)

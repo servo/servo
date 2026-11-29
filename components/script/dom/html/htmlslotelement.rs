@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::{Cell, Ref, RefCell};
+use std::rc::Rc;
 
 use dom_struct::dom_struct;
 use html5ever::{LocalName, Prefix, local_name, ns};
@@ -10,6 +11,7 @@ use js::context::{JSContext, NoGC};
 use js::gc::RootedVec;
 use js::rust::HandleObject;
 use script_bindings::codegen::InheritTypes::{CharacterDataTypeId, NodeTypeId};
+use script_bindings::dom::UnrootedDom;
 
 use crate::dom::bindings::codegen::Bindings::HTMLSlotElementBinding::{
     AssignedNodesOptions, HTMLSlotElementMethods,
@@ -190,9 +192,9 @@ impl HTMLSlotElement {
         document: &Document,
         proto: Option<HandleObject>,
     ) -> DomRoot<HTMLSlotElement> {
-        Node::reflect_node_with_proto(
+        Node::reflect_weak_referenceable_node_with_proto(
             cx,
-            Box::new(HTMLSlotElement::new_inherited(local_name, prefix, document)),
+            Rc::new(HTMLSlotElement::new_inherited(local_name, prefix, document)),
             document,
             proto,
         )
@@ -300,7 +302,7 @@ impl HTMLSlotElement {
                     let found_slot = slottable.find_a_slot(cx.no_gc(), false);
 
                     // Step 6.2 If foundSlot is slot, then append slottable to result.
-                    if found_slot.is_some_and(|found_slot| &*found_slot == self) {
+                    if found_slot.is_some_and(|found_slot| *found_slot == self) {
                         result.push(slottable.clone());
                     }
                 }
@@ -416,11 +418,11 @@ impl HTMLSlotElement {
 
 impl Slottable {
     /// <https://dom.spec.whatwg.org/#find-a-slot>
-    pub(crate) fn find_a_slot(
+    pub(crate) fn find_a_slot<'a>(
         &self,
-        no_gc: &NoGC,
+        no_gc: &'a NoGC,
         open_flag: bool,
-    ) -> Option<DomRoot<HTMLSlotElement>> {
+    ) -> Option<UnrootedDom<'a, HTMLSlotElement>> {
         // Step 1. If slottable’s parent is null, then return null.
         let parent = self.node().get_parent_node_unrooted(no_gc)?;
 
@@ -438,12 +440,12 @@ impl Slottable {
         // Step 5. If shadow’s slot assignment is "manual", then return the slot in shadow’s descendants whose
         // manually assigned nodes contains slottable, if any; otherwise null.
         if shadow_root.SlotAssignment() == SlotAssignmentMode::Manual {
-            return self.assigned_slot();
+            return self.assigned_slot_unrooted(no_gc);
         }
 
         // Step 6. Return the first slot in tree order in shadow’s descendants whose
         // name is slottable’s name, if any; otherwise null.
-        shadow_root.slot_for_name(&self.name())
+        shadow_root.slot_for_name(&self.name(), no_gc)
     }
 
     /// <https://dom.spec.whatwg.org/#assign-a-slot>
@@ -463,6 +465,13 @@ impl Slottable {
 
     pub(crate) fn assigned_slot(&self) -> Option<DomRoot<HTMLSlotElement>> {
         self.node().assigned_slot()
+    }
+
+    pub(crate) fn assigned_slot_unrooted<'a>(
+        &self,
+        no_gc: &'a NoGC,
+    ) -> Option<UnrootedDom<'a, HTMLSlotElement>> {
+        self.node().assigned_slot_unrooted(no_gc)
     }
 
     pub(crate) fn set_assigned_slot(&self, no_gc: &NoGC, assigned_slot: Option<&HTMLSlotElement>) {

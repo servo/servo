@@ -233,10 +233,16 @@ impl StackingContextTree {
     ) -> Self {
         let scrollable_overflow = fragment_tree.scrollable_overflow();
         let scroll_area = scrollable_overflow.union(&fragment_tree.initial_containing_block);
-        let scroll_area = LayoutSize::from_untyped(Size2D::new(
-            scroll_area.size.width.to_f32_px(),
-            scroll_area.size.height.to_f32_px(),
-        ));
+        let scroll_area = LayoutRect::from_origin_and_size(
+            Point2D::new(
+                scroll_area.origin.x.to_f32_px(),
+                scroll_area.origin.y.to_f32_px(),
+            ),
+            Size2D::new(
+                scroll_area.size.width.to_f32_px(),
+                scroll_area.size.height.to_f32_px(),
+            ),
+        );
 
         let viewport_size = viewport_details.layout_size();
         let paint_info = PaintDisplayListInfo::new(
@@ -420,20 +426,17 @@ pub(crate) struct FragmentTextDecoration {
     pub color: AbsoluteColor,
     pub style: TextDecorationStyle,
     pub thickness: TextDecorationThickness,
-    pub underline_offset: Au,
+    pub underline_offset: AuOrAuto,
 }
 
 /// Resolve the `text-underline-offset` against the used font-size of the element
 ///
 /// <https://drafts.csswg.org/css-text-decor-4/#underline-offset>:
-pub(crate) fn resolve_underline_offset(style: &ComputedValues) -> Au {
-    style
-        .get_text_underline_offset()
-        .map(|offset| {
-            let font_size = style.get_font().font_size.computed_size.0;
-            offset.resolve(font_size).into()
-        })
-        .auto_is(Au::zero)
+pub(crate) fn resolve_underline_offset(style: &ComputedValues) -> AuOrAuto {
+    style.get_text_underline_offset().map(|offset| {
+        let font_size = style.get_font().font_size.computed_size.0;
+        offset.resolve(font_size).into()
+    })
 }
 
 #[derive(Clone, Copy, Debug, Eq, MallocSizeOf, PartialEq)]
@@ -1114,10 +1117,10 @@ impl BoxFragmentWithStyle<'_> {
                     let mut offsets_from_border = SideOffsets2D::new_all_same(clip_margin_offset);
                     match overflow_clip_margin.visual_box {
                         OverflowClipMarginBox::ContentBox => {
-                            offsets_from_border -= (self.border + self.padding).to_webrender();
+                            offsets_from_border -= (self.border() + self.padding()).to_webrender();
                         },
                         OverflowClipMarginBox::PaddingBox => {
-                            offsets_from_border -= self.border.to_webrender();
+                            offsets_from_border -= self.border().to_webrender();
                         },
                         OverflowClipMarginBox::BorderBox => {},
                     };
@@ -1329,24 +1332,24 @@ impl BoxFragment {
         let vertical_offset_bounds = wr::StickyOffsetBounds::new(
             -offset_bound(
                 distance_from_border_box_to_cb.top,
-                self.margin.top,
+                self.margin().top,
                 computed_margin.top,
             ),
             offset_bound(
                 distance_from_border_box_to_cb.bottom,
-                self.margin.bottom,
+                self.margin().bottom,
                 computed_margin.bottom,
             ),
         );
         let horizontal_offset_bounds = wr::StickyOffsetBounds::new(
             -offset_bound(
                 distance_from_border_box_to_cb.left,
-                self.margin.left,
+                self.margin().left,
                 computed_margin.left,
             ),
             offset_bound(
                 distance_from_border_box_to_cb.right,
-                self.margin.right,
+                self.margin().right,
                 computed_margin.right,
             ),
         );

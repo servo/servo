@@ -9,6 +9,7 @@ use std::cmp::Ordering;
 use std::collections::hash_map::Entry::{Occupied, Vacant};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::default::Default;
+use std::mem;
 use std::ops::Deref;
 use std::rc::Rc;
 use std::str::FromStr;
@@ -305,6 +306,8 @@ struct LCPCandidateAndElement {
     candidate: LCPCandidate,
 }
 
+impl js::gc::Rootable for LCPCandidateAndElement {}
+
 /// A Container Timing update paired with its resolved elements, parked until paint
 /// reports the time at which the frame carrying it was composited.
 ///
@@ -312,12 +315,14 @@ struct LCPCandidateAndElement {
 #[derive(JSTraceable, MallocSizeOf)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 struct ContainerTimingRecordAndElements {
-    identifier: DOMString,
+    identifier: RefCell<String>,
     root_element: Dom<Element>,
     last_painted_element: Option<Dom<Element>>,
     #[no_trace]
     record: ContainerTimingRecord,
 }
+
+impl js::gc::Rootable for ContainerTimingRecordAndElements {}
 
 impl RefreshRedirectDue {
     /// Step 13 of <https://html.spec.whatwg.org/multipage/#shared-declarative-refresh-steps>
@@ -1378,7 +1383,9 @@ impl Document {
     pub(crate) fn set_quirks_mode(&self, new_mode: QuirksMode) {
         let old_mode = self.quirks_mode.replace(new_mode);
 
-        if old_mode != new_mode {
+        // Only pass the quirks mode on to layout when we are dealing with the `Window`'s
+        // main `Document`, not those created with other DOM APIs.
+        if old_mode != new_mode && self.has_browsing_context() {
             self.window.layout_mut().set_quirks_mode(new_mode);
         }
     }
@@ -2660,7 +2667,7 @@ impl Document {
                 document.completely_finish_loading();
 
                 // Step 9.13. Queue the navigation timing entry for the Document.
-                // TODO
+                document.global().performance(cx).queue_navigation_entry();
 
                 if let Some(fragment) = document.url().fragment() {
                     document.scroll_to_the_fragment(cx, fragment);
@@ -3392,6 +3399,9 @@ impl Document {
         if self.has_pending_scroll_events() {
             return true;
         }
+        if self.overlay_handler().has_pending_fullscreen_events() {
+            return true;
+        }
         if self.window().has_unhandled_resize_event() {
             return true;
         }
@@ -3572,19 +3582,66 @@ impl Document {
     /// <https://drafts.csswg.org/resize-observer/#has-active-resize-observations>
     pub(crate) fn gather_active_resize_observations_at_depth(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         depth: &ResizeObservationDepth,
     ) -> bool {
-        // This does not trigger a creation of ResizeObserver, hence, we can take a simple borrow.
+        // This does not trigger a creation of ResizeObservers, so we can take a simple borrow.
         let mut has_active_resize_observations = false;
         for observer in self.resize_observers.borrow().iter() {
             observer.gather_active_resize_observations_at_depth(
-                cx,
+                no_gc,
                 depth,
                 &mut has_active_resize_observations,
             );
         }
         has_active_resize_observations
+    }
+
+    /// Step 16 from
+    /// <https://html.spec.whatwg.org/multipage/#update-the-rendering>
+    pub(crate) fn run_the_resize_observer_steps(&self, cx: &mut JSContext) {
+        // Not specified, but allows us to skip work when it isn't necessary.
+        if self.resize_observers.borrow().is_empty() {
+            return;
+        }
+
+        // Step 16.1. Let resizeObserverDepth be 0.
+        let mut resize_observer_depth = Default::default();
+        // Step 16.2. While true:
+        loop {
+            // Step 16.2.1. Recalculate styles and update layout for doc.
+            self.window()
+                .reflow_for_non_flushing_update_the_rendering_queries(cx);
+
+            // Step 16.2.2. Let hadInitialVisibleContentVisibilityDetermination be false.
+            // Step 16.2.3. For each element element with 'auto' used value of 'content-visibility':
+            // Step 16.2.4. If hadInitialVisibleContentVisibilityDetermination is true, then continue.
+            // TODO: Implement content-visibility
+
+            // Step 16.2.5. Gather active resize observations at depth resizeObserverDepth for doc.
+            let has_active_resize_observers =
+                self.gather_active_resize_observations_at_depth(cx.no_gc(), &resize_observer_depth);
+            // Step 16.2.6. If doc has active resize observations:
+            if has_active_resize_observers {
+                // Step 16.2.6.1. Set resizeObserverDepth to the result of broadcasting active resize
+                // observations given doc.
+                resize_observer_depth = self.broadcast_active_resize_observations(cx);
+                continue;
+            }
+            // Step 16.2.7. Otherwise, break.
+            break;
+        }
+
+        // Step 16.3. If doc has skipped resize observations, then deliver resize loop error given
+        // doc.
+        if self.has_skipped_resize_observations() {
+            self.deliver_resize_loop_error_notification(cx);
+            // Ensure that another turn of the event loop occurs to process
+            // the skipped observations.
+            self.add_rendering_update_reason(
+                RenderingUpdateReason::ResizeObserverStartedObservingTarget,
+            );
+        }
     }
 
     /// <https://drafts.csswg.org/resize-observer/#broadcast-active-resize-observations>
@@ -3821,14 +3878,14 @@ impl Document {
     pub(crate) fn store_container_timing_record(
         &self,
         record: ContainerTimingRecord,
-        identifier: DOMString,
+        identifier: String,
         root_element: &Element,
         last_painted_element: Option<&Element>,
     ) {
         self.container_timing_records.borrow_mut().insert(
             record.id,
             ContainerTimingRecordAndElements {
-                identifier,
+                identifier: RefCell::new(identifier),
                 root_element: Dom::from_ref(root_element),
                 last_painted_element: last_painted_element.map(Dom::from_ref),
                 record,
@@ -3838,7 +3895,6 @@ impl Document {
 
     /// Build the `PerformanceContainerTiming` entries for the Container Timing updates
     /// that were presented in the frame composited at `paint_time`.
-    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     fn container_timing_entries(
         &self,
         cx: &mut JSContext,
@@ -3847,10 +3903,13 @@ impl Document {
     ) -> Vec<DomRoot<PerformanceEntry>> {
         ids.into_iter()
             .filter_map(|id| {
-                let stored = self
+                rooted!(&in(cx) let stored = self
                     .container_timing_records
                     .safe_borrow_mut(cx)
-                    .remove(&id)?;
+                    .remove(&id));
+                let Some(stored) = &*stored else {
+                    return None;
+                };
                 // The first frame that painted anything for this container fixes its
                 // `firstRenderTime`; every later update to the same container carries
                 // that same value forward.
@@ -3859,11 +3918,12 @@ impl Document {
                     .safe_borrow_mut(cx)
                     .entry(stored.record.root_element)
                     .or_insert(paint_time);
+                let identifier = mem::take(&mut *stored.identifier.borrow_mut());
                 Some(DomRoot::upcast::<PerformanceEntry>(
                     PerformanceContainerTiming::new(
                         cx,
                         self.window.as_global_scope(),
-                        stored.identifier,
+                        identifier.into(),
                         stored.record.intersection_rect,
                         stored.record.size,
                         first_render_time,
@@ -3876,7 +3936,6 @@ impl Document {
             .collect()
     }
 
-    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     pub(crate) fn handle_paint_metric(&self, cx: &mut JSContext, event: PaintMetricEvent) {
         let metrics = self.interactive_time.borrow();
         let entry = match event {
@@ -3902,7 +3961,8 @@ impl Document {
                 ))
             },
             PaintMetricEvent::LargestContentfulPaint(paint_timing_info, id) => {
-                let Some(stored_candidate) = self.lcp_candidates.borrow_mut().remove(&id) else {
+                rooted!(&in(cx) let stored_candidate = self.lcp_candidates.borrow_mut().remove(&id));
+                let Some(stored_candidate) = &*stored_candidate else {
                     warn!("Received LCP paint metric for unknown candidate: {id:?}");
                     return;
                 };
@@ -7437,11 +7497,16 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
 
     /// <https://fullscreen.spec.whatwg.org/#dom-document-fullscreenenabled>
     fn FullscreenEnabled(&self) -> bool {
-        self.overlay_handler().get_allow_fullscreen()
+        // > The fullscreenEnabled getter steps are to return true if this is allowed to use the
+        // > "fullscreen" feature and fullscreen is supported, and false otherwise.
+        self.overlay_handler().is_allowed_to_use_fullscreen() &&
+            self.overlay_handler().fullscreen_is_supported()
     }
 
     /// <https://fullscreen.spec.whatwg.org/#dom-document-fullscreen>
     fn Fullscreen(&self) -> bool {
+        // > The fullscreen getter steps are to return false if this’s fullscreen element is null,
+        // > and true otherwise.
         self.overlay_handler().fullscreen_element().is_some()
     }
 
@@ -7455,6 +7520,8 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
 
     /// <https://fullscreen.spec.whatwg.org/#dom-document-exitfullscreen>
     fn ExitFullscreen(&self, cx: &mut CurrentRealm) -> RootedPromise {
+        // > The exitFullscreen() method steps are to return the result of running exit fullscreen
+        // > on this.
         self.overlay_handler().exit_fullscreen(cx)
     }
 

@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use aws_lc_rs::constant_time::verify_slices_are_equal;
-use aws_lc_rs::hmac;
+use hkdf::hmac::Mac;
+use hkdf::{HmacImpl, hmac};
 use js::context::JSContext;
 use rand::TryRng;
 use rand::rngs::SysRng;
@@ -25,33 +25,46 @@ use crate::traits::Equivalence;
 
 /// <https://w3c.github.io/webcrypto/#hmac-operations-sign>
 pub(crate) fn sign<D: Equivalence>(key: &CryptoKey<D>, message: &[u8]) -> Result<Vec<u8>, Error> {
-    // Step 1. Let mac be the result of performing the MAC Generation operation described in
-    // Section 4 of [FIPS-198-1] using the key represented by the [[handle]] internal slot of key,
-    // the hash function identified by the hash attribute of the [[algorithm]] internal slot of key
-    // and message as the input data text.
-    let hash_function = match key.algorithm() {
-        KeyAlgorithmAndDerivatives::HmacKeyAlgorithm(algo) => match algo.hash.name() {
-            CryptoAlgorithm::Sha1 => hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY,
-            CryptoAlgorithm::Sha256 => hmac::HMAC_SHA256,
-            CryptoAlgorithm::Sha384 => hmac::HMAC_SHA384,
-            CryptoAlgorithm::Sha512 => hmac::HMAC_SHA512,
-            _ => {
-                return Err(Error::NotSupported(Some(
-                    "Unsupported hash algorithm for HMAC".into(),
-                )));
-            },
-        },
-        _ => {
-            return Err(Error::NotSupported(Some(
-                "The key algorithm is not HMAC".into(),
-            )));
-        },
-    };
-    let sign_key = hmac::Key::new(hash_function, key.handle().as_bytes());
-    let mac = hmac::sign(&sign_key, message);
-
+    // Step 1. Let mac be the result of performing the HMAC function described in Section 2 of
+    // [NIST-SP800-224] using the key represented by the [[handle]] internal slot of key, the hash
+    // function identified by the hash attribute of the [[algorithm]] internal slot of key and
+    // message as the message M.
     // Step 2. Return mac.
-    Ok(mac.as_ref().to_vec())
+    let Handle::HmacKey(hmac_key) = key.handle() else {
+        return Err(Error::Operation(Some(
+            "[[handle]] internal slot of key is not a HMAC key".into(),
+        )));
+    };
+    match key.algorithm() {
+        KeyAlgorithmAndDerivatives::HmacKeyAlgorithm(algo) => match algo.hash.name() {
+            CryptoAlgorithm::Sha1 => {
+                let mut hmac = <hmac::Hmac<sha1::Sha1> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(HmacImpl::finalize(hmac).to_vec())
+            },
+            CryptoAlgorithm::Sha256 => {
+                let mut hmac = <hmac::Hmac<sha2::Sha256> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(HmacImpl::finalize(hmac).to_vec())
+            },
+            CryptoAlgorithm::Sha384 => {
+                let mut hmac = <hmac::Hmac<sha2::Sha384> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(HmacImpl::finalize(hmac).to_vec())
+            },
+            CryptoAlgorithm::Sha512 => {
+                let mut hmac = <hmac::Hmac<sha2::Sha512> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(HmacImpl::finalize(hmac).to_vec())
+            },
+            _ => Err(Error::NotSupported(Some(
+                "Unsupported hash algorithm for HMAC".into(),
+            ))),
+        },
+        _ => Err(Error::NotSupported(Some(
+            "The key algorithm is not HMAC".into(),
+        ))),
+    }
 }
 
 /// <https://w3c.github.io/webcrypto/#hmac-operations-verify>
@@ -60,34 +73,50 @@ pub(crate) fn verify<D: Equivalence>(
     message: &[u8],
     signature: &[u8],
 ) -> Result<bool, Error> {
-    // Step 1. Let mac be the result of performing the MAC Generation operation described in
-    // Section 4 of [FIPS-198-1] using the key represented by the [[handle]] internal slot of key,
-    // the hash function identified by the hash attribute of the [[algorithm]] internal slot of key
-    // and message as the input data text.
-    let hash_function = match key.algorithm() {
-        KeyAlgorithmAndDerivatives::HmacKeyAlgorithm(algo) => match algo.hash.name() {
-            CryptoAlgorithm::Sha1 => hmac::HMAC_SHA1_FOR_LEGACY_USE_ONLY,
-            CryptoAlgorithm::Sha256 => hmac::HMAC_SHA256,
-            CryptoAlgorithm::Sha384 => hmac::HMAC_SHA384,
-            CryptoAlgorithm::Sha512 => hmac::HMAC_SHA512,
-            _ => {
-                return Err(Error::NotSupported(Some(
-                    "Unsupported hash algorithm for HMAC".into(),
-                )));
-            },
-        },
-        _ => {
-            return Err(Error::NotSupported(Some(
-                "The key algorithm is not HMAC".into(),
-            )));
-        },
-    };
-    let sign_key = hmac::Key::new(hash_function, key.handle().as_bytes());
-    let mac = hmac::sign(&sign_key, message);
-
+    // Step 1. Let mac be the result of performing the HMAC function described in Section 2 of
+    // [NIST-SP800-224] using the key represented by the [[handle]] internal slot of key, the hash
+    // function identified by the hash attribute of the [[algorithm]] internal slot of key and
+    // message as the message M.
     // Step 2. Return true if mac is equal to signature and false otherwise. This comparison must
     // be performed in constant-time.
-    Ok(verify_slices_are_equal(mac.as_ref(), signature).is_ok())
+    //
+    // NOTE:
+    // [[verify_slice]] performs the comparison in constant time.
+    let Handle::HmacKey(hmac_key) = key.handle() else {
+        return Err(Error::Operation(Some(
+            "[[handle]] internal slot of key is not a HMAC key".into(),
+        )));
+    };
+    match key.algorithm() {
+        KeyAlgorithmAndDerivatives::HmacKeyAlgorithm(algo) => match algo.hash.name() {
+            CryptoAlgorithm::Sha1 => {
+                let mut hmac = <hmac::Hmac<sha1::Sha1> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(hmac.verify_slice(signature).is_ok())
+            },
+            CryptoAlgorithm::Sha256 => {
+                let mut hmac = <hmac::Hmac<sha2::Sha256> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(hmac.verify_slice(signature).is_ok())
+            },
+            CryptoAlgorithm::Sha384 => {
+                let mut hmac = <hmac::Hmac<sha2::Sha384> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(hmac.verify_slice(signature).is_ok())
+            },
+            CryptoAlgorithm::Sha512 => {
+                let mut hmac = <hmac::Hmac<sha2::Sha512> as HmacImpl>::new_from_slice(hmac_key);
+                HmacImpl::update(&mut hmac, message);
+                Ok(hmac.verify_slice(signature).is_ok())
+            },
+            _ => Err(Error::NotSupported(Some(
+                "Unsupported hash algorithm for HMAC".into(),
+            ))),
+        },
+        _ => Err(Error::NotSupported(Some(
+            "The key algorithm is not HMAC".into(),
+        ))),
+    }
 }
 
 /// <https://w3c.github.io/webcrypto/#hmac-operations-generate-key>
@@ -103,21 +132,17 @@ pub(crate) fn generate_key<D: Equivalence>(
     usages.ensure_only_contain_entries_from(&[KeyUsage::Sign, KeyUsage::Verify])?;
 
     // Step 2.
+    // If the length member of normalizedAlgorithm is not present:
+    //     Let length be the block size in bits of the hash function identified by the hash member
+    //     of normalizedAlgorithm as specified by Table 2 of [NIST-SP800-224], or 512 for SHA-1.
+    // Otherwise, if the length member of normalizedAlgorithm is non-zero:
+    //     Let length be equal to the length member of normalizedAlgorithm.
+    // Otherwise:
+    //     throw an OperationError.
     let length = match normalized_algorithm.length {
-        // If the length member of normalizedAlgorithm is not present:
-        None => {
-            // Let length be the block size in bits of the hash function identified by the
-            // hash member of normalizedAlgorithm.
-            hash_function_block_size_in_bits(normalized_algorithm.hash.name())?
-        },
-        // Otherwise, if the length member of normalizedAlgorithm is non-zero:
-        Some(length) if length != 0 => {
-            // Let length be equal to the length member of normalizedAlgorithm.
-            length
-        },
-        // Otherwise:
+        None => hash_function_block_size_in_bits(normalized_algorithm.hash.name())?,
+        Some(length) if length != 0 => length,
         _ => {
-            // throw an OperationError.
             return Err(Error::Operation(Some(
                 "The length member of normalizedAlgorithm is zero".into(),
             )));
@@ -156,7 +181,7 @@ pub(crate) fn generate_key<D: Equivalence>(
         extractable,
         KeyAlgorithmAndDerivatives::HmacKeyAlgorithm(algorithm),
         usages.normalized_value(),
-        Handle::Hmac(key_data.into()),
+        Handle::HmacKey(key_data.into()),
     );
 
     // Step 16. Return key.
@@ -357,7 +382,7 @@ pub(crate) fn import_key<D: Equivalence>(
         extractable,
         KeyAlgorithmAndDerivatives::HmacKeyAlgorithm(algorithm),
         usages.normalized_value(),
-        Handle::Hmac(truncated_data.into()),
+        Handle::HmacKey(truncated_data.into()),
     );
 
     // Step 16. Return key.
@@ -369,13 +394,26 @@ pub(crate) fn export_key<D: Equivalence>(
     format: KeyFormat,
     key: &CryptoKey<D>,
 ) -> Result<ExportedKey, Error> {
-    match format {
-        KeyFormat::Raw | KeyFormat::Raw_secret => match key.handle() {
-            Handle::Hmac(key_data) => Ok(ExportedKey::new_bytes(key_data.as_slice().to_vec())),
-            _ => Err(Error::Operation(Some(
-                "The key handle is not representing an HMAC key".into(),
-            ))),
+    // Step 1. If the underlying cryptographic key material represented by the [[handle]] internal
+    // slot of key cannot be accessed, then throw an OperationError.
+    // Step 2. Let bits be the raw bits of the key represented by the [[handle]] internal slot of
+    // key.
+    // Step 3. Let data be a byte sequence containing bits.
+    // NOTE: We already store the byte sequence containing bits, in the key.
+    let Handle::HmacKey(data) = key.handle() else {
+        return Err(Error::Operation(Some(
+            "[[handle]] internal slot of key is not a HMAC key".into(),
+        )));
+    };
+
+    // Step 4.
+    let result = match format {
+        // If format is "raw":
+        KeyFormat::Raw | KeyFormat::Raw_secret => {
+            // Step 4.1. Let result be data.
+            ExportedKey::new_bytes(data.to_vec())
         },
+        // If format is "jwk":
         KeyFormat::Jwk => {
             // Step 4.1. Let jwk be a new JsonWebKey dictionary.
             let mut jwk = JsonWebKey::default();
@@ -383,10 +421,9 @@ pub(crate) fn export_key<D: Equivalence>(
             // Step 4.2. Set the kty attribute of jwk to the string "oct".
             jwk.kty = Some(DOMString::from_static("oct"));
 
-            // Step 4.3. Set the k attribute of jwk to be a string containing data, encoded according
-            // to Section 6.4 of JSON Web Algorithms [JWA].
-            let key_data = key.handle().as_bytes();
-            jwk.encode_string_field(JwkStringField::K, key_data);
+            // Step 4.3. Set the k attribute of jwk to be a string containing data, encoded
+            // according to Section 6.4 of JSON Web Algorithms [JWA].
+            jwk.encode_string_field(JwkStringField::K, data);
 
             // Step 4.4. Let algorithm be the [[algorithm]] internal slot of key.
             // Step 4.5. Let hash be the hash attribute of algorithm.
@@ -433,16 +470,19 @@ pub(crate) fn export_key<D: Equivalence>(
             jwk.ext = Some(key.Extractable());
 
             // Step 4.9. Let result be jwk.
-            Ok(ExportedKey::new_jwk(jwk))
+            ExportedKey::new_jwk(jwk)
         },
         // Otherwise:
         _ => {
             // throw a NotSupportedError.
-            Err(Error::NotSupported(Some(
+            return Err(Error::NotSupported(Some(
                 "Unsupported export key format for HMAC key".into(),
-            )))
+            )));
         },
-    }
+    };
+
+    // Step 5. Return result.
+    Ok(result)
 }
 
 /// <https://w3c.github.io/webcrypto/#hmac-operations-get-key-length>
@@ -450,22 +490,20 @@ pub(crate) fn get_key_length(
     normalized_derived_key_algorithm: &HmacImportParams,
 ) -> Result<Option<u32>, Error> {
     // Step 1.
+    // If the length member of normalizedAlgorithm is not present:
+    //     Let length be the block size in bits of the hash function identified by the hash member
+    //     of normalizedAlgorithm as specified by Table 2 of [NIST-SP800-224], or 512 for SHA-1.
+    // Otherwise, if the length member of normalizedAlgorithm is non-zero:
+    //     Let length be equal to the length member of normalizedAlgorithm.
+    // Otherwise:
+    //     throw an OperationError.
     let length = match normalized_derived_key_algorithm.length {
-        // If the length member of normalizedDerivedKeyAlgorithm is not present:
-        None => {
-            // Let length be the block size in bits of the hash function identified by the hash
-            // member of normalizedDerivedKeyAlgorithm.
-            hash_function_block_size_in_bits(normalized_derived_key_algorithm.hash.name())?
-        },
-        // Otherwise, if the length member of normalizedDerivedKeyAlgorithm is non-zero:
-        Some(length) if length != 0 => {
-            // Let length be equal to the length member of normalizedDerivedKeyAlgorithm.
-            length
-        },
-        // Otherwise:
+        None => hash_function_block_size_in_bits(normalized_derived_key_algorithm.hash.name())?,
+        Some(length) if length != 0 => length,
         _ => {
-            // throw a TypeError.
-            return Err(Error::Type(c"[[length]] must not be zero".to_owned()));
+            return Err(Error::Operation(Some(
+                "The length member of normalizedAlgorithm is zero".into(),
+            )));
         },
     };
 
@@ -473,16 +511,15 @@ pub(crate) fn get_key_length(
     Ok(Some(length))
 }
 
-/// Return the block size in bits of a hash function, according to Figure 1 of
-/// <https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf>.
+/// Return the block size in bits of the hash function as specified by Table 2 of [NIST-SP800-224],
+/// or 512 for SHA-1.
+/// <https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-224.ipd.pdf>
 fn hash_function_block_size_in_bits(hash: CryptoAlgorithm) -> Result<u32, Error> {
     match hash {
         CryptoAlgorithm::Sha1 => Ok(512),
         CryptoAlgorithm::Sha256 => Ok(512),
         CryptoAlgorithm::Sha384 => Ok(1024),
         CryptoAlgorithm::Sha512 => Ok(1024),
-        _ => Err(Error::NotSupported(Some(
-            "Unidentified hash member".to_string(),
-        ))),
+        _ => Err(Error::NotSupported(Some("Unidentified hash member".into()))),
     }
 }

@@ -111,9 +111,21 @@ pub(crate) struct HTMLIFrameElement {
     /// on the initial creation of the iframe contents. If the iframe
     /// itself changes the `window.name`, that takes precedence.
     frozen_name: DomRefCell<Option<String>>,
+    /// <https://fullscreen.spec.whatwg.org/#iframe-fullscreen-flag>
+    iframe_fullscreen_flag: Cell<bool>,
 }
 
 impl HTMLIFrameElement {
+    /// <https://fullscreen.spec.whatwg.org/#iframe-fullscreen-flag>
+    pub(crate) fn iframe_fullscreen_flag(&self) -> bool {
+        self.iframe_fullscreen_flag.get()
+    }
+
+    /// <https://fullscreen.spec.whatwg.org/#iframe-fullscreen-flag>
+    pub(crate) fn set_iframe_fullscreen_flag(&self, value: bool) {
+        self.iframe_fullscreen_flag.set(value);
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#lazy-load-resumption-steps>
     pub(crate) fn has_lazy_load_resumption_steps(&self) -> bool {
         !matches!(
@@ -218,7 +230,7 @@ impl HTMLIFrameElement {
             // document; the new navigation will continue blocking it.
             LoadBlocker::terminate(cx, load_blocker);
 
-            *load_blocker.borrow_mut() = Some(LoadBlocker::new(
+            *load_blocker.safe_borrow_mut(cx.no_gc()) = Some(LoadBlocker::new(
                 &document,
                 LoadType::Subframe(load_data.url.clone()),
             ));
@@ -607,7 +619,7 @@ impl HTMLIFrameElement {
         // Step 4. Let targetName be null.
         // Step 5. If element has a name content attribute,
         // then set targetName to the value of that attribute.
-        *self.frozen_name.borrow_mut() = self
+        *self.frozen_name.safe_borrow_mut(cx.no_gc()) = self
             .upcast::<Element>()
             .get_name()
             .map(|name| name.to_string());
@@ -725,6 +737,7 @@ impl HTMLIFrameElement {
             current_navigation_was_lazy_loaded: Default::default(),
             lazy_load_resumption_steps: Default::default(),
             pending_navigation: Default::default(),
+            iframe_fullscreen_flag: Default::default(),
             frozen_name: Default::default(),
         }
     }
@@ -736,9 +749,9 @@ impl HTMLIFrameElement {
         document: &Document,
         proto: Option<HandleObject>,
     ) -> DomRoot<HTMLIFrameElement> {
-        Node::reflect_node_with_proto(
+        Node::reflect_weak_referenceable_node_with_proto(
             cx,
-            Box::new(HTMLIFrameElement::new_inherited(
+            Rc::new(HTMLIFrameElement::new_inherited(
                 local_name, prefix, document,
             )),
             document,

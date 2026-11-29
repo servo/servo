@@ -27,13 +27,14 @@ use crate::dom_traversal::{Contents, NodeAndStyleInfo};
 use crate::formatting_contexts::IndependentFormattingContext;
 use crate::fragment_tree::{
     BoxFragment, Fragment, FragmentFlags, HoistedSharedFragment, LayoutRootFragment,
+    PhysicalBoxSides, WithLogicalRect,
 };
 use crate::geom::{
     AuOrAuto, LogicalRect, LogicalSides, LogicalSides1D, LogicalVec2, PhysicalPoint, PhysicalRect,
     PhysicalSize, PhysicalVec,
 };
 use crate::layout_box_base::{IndependentFormattingContextLayoutResult, LayoutBoxBase};
-use crate::sizing::{LazySize, Size, SizeConstraint, Sizes};
+use crate::sizing::{LazySize, Size, SizeConstraint, Sizes, compute_ratio_dependent_block_size};
 use crate::style_ext::{Clamp, ComputedValuesExt, ContentBoxSizesAndPBM, DisplayInside};
 
 #[derive(Debug, MallocSizeOf)]
@@ -256,8 +257,8 @@ impl PositioningContext {
         layout_context: &LayoutContext,
         containing_block: &ContainingBlock,
         base: &LayoutBoxBase,
-        fragment_layout_fn: impl FnOnce(&mut Self) -> BoxFragment,
-    ) -> BoxFragment {
+        fragment_layout_fn: impl FnOnce(&mut Self) -> WithLogicalRect<BoxFragment>,
+    ) -> WithLogicalRect<BoxFragment> {
         // If a new `PositioningContext` isn't necessary, simply create the fragment using
         // the given closure and the current `PositioningContext`.
         let establishes_containing_block_for_absolutes = base
@@ -272,12 +273,14 @@ impl PositioningContext {
 
         // Lay out all of the absolutely positioned children for this fragment, and, if it
         // isn't a containing block for fixed elements, then pass those up to the parent.
-        new_context.layout_collected_children(layout_context, &mut new_fragment);
+        new_context.layout_collected_children(layout_context, &mut new_fragment.fragment);
         self.append(new_context);
 
         if base.style.get_box().position == Position::Relative {
-            new_fragment.base.translate_rect(
-                relative_adjustement(&base.style, containing_block)
+            let relative_adjustement = relative_adjustement(&base.style, containing_block);
+            new_fragment.logical_rect.start_corner += relative_adjustement;
+            new_fragment.fragment.base.translate_rect(
+                relative_adjustement
                     .to_physical_offset(containing_block.style.writing_mode)
                     .into(),
             );
@@ -726,6 +729,9 @@ impl IndependentFormattingContext {
                 block_stretch_size,
                 || block_content_size,
                 is_table,
+                // TODO: Resolve the ratio-dependent block size here, so that the contents can
+                // resolve block percentages against it.
+                || None, /* ratio_dependent_block_size */
             ))
         } else {
             block_axis_solver.computed_sizes.resolve_extrinsic(
@@ -750,6 +756,7 @@ impl IndependentFormattingContext {
             inline_stretch_size,
             get_inline_content_size,
             is_table,
+            || None, /* ratio_dependent_block_size */
         );
 
         let containing_block_for_children = ContainingBlock {
@@ -766,6 +773,7 @@ impl IndependentFormattingContext {
             Au::zero,
             block_stretch_size,
             is_table,
+            compute_ratio_dependent_block_size(preferred_aspect_ratio, inline_size),
         );
 
         let containing_block = &containing_block.into();
@@ -846,9 +854,7 @@ impl IndependentFormattingContext {
             style,
             fragments,
             physical_adjusted_content_rect,
-            pbm.padding.to_physical(containing_block_writing_mode),
-            pbm.border.to_physical(containing_block_writing_mode),
-            margin.to_physical(containing_block_writing_mode),
+            PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             specific_layout_info,
         );
 

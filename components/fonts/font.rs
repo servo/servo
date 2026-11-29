@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::borrow::ToOwned;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::ops::Deref;
@@ -12,23 +11,23 @@ use std::{iter, str};
 use app_units::Au;
 use atomic_refcell::AtomicRef;
 use bitflags::bitflags;
-use euclid::default::{Point2D, Rect};
+use euclid::default::Rect;
 use euclid::num::Zero;
-use font_types::NameId;
-use fonts_traits::FontDescriptor;
-use fonts_traits::tag::{CBDT, COLR, GPOS, GSUB, ITAL, KERN, SBIX, SLNT, WDTH, WGHT};
+use font_types::{BigEndian, NameId};
+use fonts_traits::tag::{CBDT, COLR, ITAL, SBIX, SLNT, WDTH, WGHT};
+use fonts_traits::{FontDescriptor, SkrifaFont};
 use icu_locale_core::subtags::Language;
 use icu_properties::props::{EnumeratedProperty, GeneralCategory};
 use log::debug;
 use malloc_size_of_derive::MallocSizeOf;
 use parking_lot::RwLock;
+use read_fonts::TableProvider;
 use read_fonts::collections::int_set::Domain;
 use read_fonts::types::Tag;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use servo_base::id::PainterId;
 use servo_base::text::{UnicodeBlock, UnicodeBlockMethod};
-use skrifa::Font as SkrifaFont;
 use skrifa::font::Variation;
 use skrifa::font::attribute::Weight;
 use smallvec::SmallVec;
@@ -56,7 +55,7 @@ use crate::platform::font_list::fallback_font_families;
 use crate::{
     EmojiPresentationPreference, FallbackFontSelectionOptions, FontContext, FontData,
     FontDataAndIndex, FontDataError, FontIdentifier, FontTemplateRef, FontTemplateRefMethods,
-    GlyphId, LocalFontIdentifier, ShapedGlyph, ShapedText, Shaper, compute_used_font_features,
+    GlyphId, LocalFontIdentifier, ShapedText, Shaper, compute_used_font_features,
 };
 pub const LAST_RESORT_GLYPH_ADVANCE: FractionalPixel = 10.0;
 
@@ -102,18 +101,14 @@ pub trait PlatformFontMethods: Sized {
     /// Create a [`skrifa::Font`] for this `PlatformFont`. Generally, this should not be
     /// used and you should try to retrieve the cached version of the [`SkrifaFont`] from
     /// the `FontContext`.
-    fn create_skrifa_font(&self) -> Option<SkrifaFont>;
+    fn create_skrifa_font(&self) -> Option<Arc<SkrifaFont>>;
 
     /// Create a platform font with the given variations from an existing font.
     ///
     /// `self` is consumed to work around platform differences. On some platforms, changing the
     /// variations requires creating an entirely new font face, whereas on others the returned
     /// font is `self`.
-    fn copy_with_variations(
-        self,
-        _font_identifier: &FontIdentifier,
-        _variations: &[FontVariation],
-    ) -> Result<Self, &'static str>;
+    fn copy_with_variations(self, variations: &[FontVariation]) -> Result<Self, &'static str>;
 
     /// Create a platform font with synthetic bold from an existing font.
     ///
@@ -124,7 +119,6 @@ pub trait PlatformFontMethods: Sized {
 
     fn glyph_index(&self, codepoint: char) -> Option<GlyphId>;
     fn glyph_h_advance(&self, _: GlyphId) -> Option<FractionalPixel>;
-    fn glyph_h_kerning(&self, glyph0: GlyphId, glyph1: GlyphId) -> FractionalPixel;
 
     fn metrics(&self) -> FontMetrics;
     fn table_for_tag(&self, _: Tag) -> Option<FontTable>;
@@ -145,6 +139,7 @@ pub trait PlatformFontMethods: Sized {
 // Used to abstract over the shaper's choice of fixed int representation.
 pub(crate) type FractionalPixel = f64;
 
+#[allow(unused)]
 pub(crate) trait FontTableMethods {
     fn buffer(&self) -> &[u8];
 }
@@ -190,6 +185,7 @@ impl FontMetrics {
 #[derive(Debug, Default)]
 struct CachedShapeData {
     glyph_advances: FxHashMap<GlyphId, FractionalPixel>,
+    glyph_bounds: FxHashMap<GlyphId, Rect<f32>>,
     glyph_indices: FxHashMap<char, Option<GlyphId>>,
     shaped_text: HashMap<ShapeCacheEntry, Arc<ShapedText>>,
 }
@@ -203,7 +199,10 @@ impl malloc_size_of::MallocSizeOf for CachedShapeData {
             .iter()
             .map(|(key, value)| key.size_of(ops) + (*value).size_of(ops))
             .sum::<usize>();
-        self.glyph_advances.size_of(ops) + self.glyph_indices.size_of(ops) + shaped_text_size
+        self.glyph_advances.size_of(ops) +
+            self.glyph_bounds.size_of(ops) +
+            self.glyph_indices.size_of(ops) +
+            shaped_text_size
     }
 }
 
@@ -219,7 +218,11 @@ pub struct Font {
 
     /// A `skrifa` `Font` instance for this [`Font`] used to access table data in
     /// a platform-independent way.
-    skrifa_font: SkrifaFont,
+    skrifa_font: Arc<SkrifaFont>,
+
+    /// The original [`SkrifaFont`] for when this [`Font`] was created with variations. This
+    /// keeps the original font alive in the shared cache.
+    _original_skrifa_font: Option<Arc<SkrifaFont>>,
 
     shaper: OnceLock<Shaper>,
     cached_shape_data: RwLock<CachedShapeData>,
@@ -234,14 +237,6 @@ pub struct Font {
     /// essentially equivalent to whether or not we use it for emoji presentation.
     /// This is cached, because getting table data is expensive.
     has_color_bitmap_or_colr_table: OnceLock<bool>,
-
-    /// Whether or not this font can do fast shaping, ie whether or not it has
-    /// a kern table, but no GSUB and GPOS tables. When this is true, Servo will
-    /// shape Latin horizontal left-to-right text without using Harfbuzz.
-    ///
-    /// FIXME: This should be removed entirely in favor of better caching if necessary.
-    /// See <https://github.com/servo/servo/pull/11273#issuecomment-222332873>.
-    can_do_fast_shaping: OnceLock<bool>,
 
     /// The family name of the font.
     ///
@@ -309,16 +304,21 @@ impl Font {
         // Either apply variations or font synthesis, but not both. Variable fonts do not
         // count as font synthesis and their use is not affected by the font-synthesis
         // property. See <https://www.w3.org/TR/css-fonts-4/#font-synthesis-intro>.
+        let mut original_skrifa_font = None;
         if variation_axes.contains(VariationAxes::IS_VARIABLE) {
             let used_variations = compute_variations(&descriptor, &template, variation_axes);
-            handle = handle.copy_with_variations(&template.identifier(), &used_variations)?;
-            skrifa_font = skrifa_font
-                .instance_builder()
-                .variations(used_variations.iter().map(|variation| Variation {
-                    tag: Tag::from_u32(variation.tag),
-                    value: variation.value,
-                }))
-                .build();
+            handle = handle.copy_with_variations(&used_variations)?;
+            original_skrifa_font = Some(skrifa_font.clone());
+            skrifa_font = Arc::new(
+                skrifa_font
+                    .instance_builder()
+                    .variations(used_variations.iter().map(|variation| Variation {
+                        tag: Tag::from_u32(variation.tag),
+                        value: variation.value,
+                    }))
+                    .build()
+                    .into(),
+            );
         } else {
             let template_descriptor = template.descriptor();
             let apply_synthetic_bold = descriptor.weight >= FontWeight::BOLD_THRESHOLD &&
@@ -337,12 +337,12 @@ impl Font {
             descriptor,
             data_and_index,
             skrifa_font,
+            _original_skrifa_font: original_skrifa_font,
             shaper: OnceLock::new(),
             cached_shape_data: Default::default(),
             font_instance_key: Default::default(),
             synthesized_small_caps,
             has_color_bitmap_or_colr_table: OnceLock::new(),
-            can_do_fast_shaping: OnceLock::new(),
             family_name: Default::default(),
         })
     }
@@ -354,6 +354,11 @@ impl Font {
 
     pub fn metrics(&self) -> &Arc<FontMetrics> {
         self.metrics.get_or_init(|| Arc::new(self.handle.metrics()))
+    }
+
+    /// Return a reference to the [`SkrifaFont`] for this [`Font`].
+    pub(crate) fn skrifa_font(&self) -> &Arc<SkrifaFont> {
+        &self.skrifa_font
     }
 
     pub(crate) fn webrender_font_instance_flags(&self) -> FontInstanceFlags {
@@ -494,69 +499,17 @@ impl Font {
             return shaped_text.clone();
         }
 
-        let glyphs = if self.can_do_fast_shaping(text, options) {
-            debug!("shape_text: Using ASCII fast path.");
-            self.shape_text_fast(text, options)
-        } else {
-            debug!("shape_text: Using Harfbuzz.");
-            self.shaper.get_or_init(|| Shaper::new(self)).shape_text(
-                text,
-                options,
-                &lookup_key.font_features,
-            )
-        };
+        let shaped_text = Arc::new(self.shaper.get_or_init(|| Shaper::new(self)).shape_text(
+            self,
+            text,
+            options,
+            &lookup_key.font_features,
+        ));
 
-        let shaped_text = Arc::new(glyphs);
         let mut cache = self.cached_shape_data.write();
         cache.shaped_text.insert(lookup_key, shaped_text.clone());
 
         shaped_text
-    }
-
-    /// Whether not a particular text and [`ShapingOptions`] combination can use
-    /// "fast shaping" ie shaping without Harfbuzz.
-    ///
-    /// Note: This will eventually be removed.
-    pub fn can_do_fast_shaping(&self, text: &str, options: &ShapingOptions) -> bool {
-        options.script == Script::Latin &&
-            !options.flags.contains(ShapingFlags::RTL_FLAG) &&
-            *self.can_do_fast_shaping.get_or_init(|| {
-                self.table_for_tag(KERN).is_some() &&
-                    self.table_for_tag(GPOS).is_none() &&
-                    self.table_for_tag(GSUB).is_none()
-            }) &&
-            text.is_ascii()
-    }
-
-    /// Fast path for ASCII text that only needs simple horizontal LTR kerning.
-    fn shape_text_fast(&self, text: &str, options: &ShapingOptions) -> ShapedText {
-        let mut glyph_store = ShapedText::new(text.len(), false /* is_rtl */);
-        let mut prev_glyph_id = None;
-        for (string_byte_offset, byte) in text.bytes().enumerate() {
-            let character = byte as char;
-            let Some(glyph_id) = self.glyph_index(character) else {
-                continue;
-            };
-
-            let mut advance = Au::from_f64_px(self.glyph_h_advance(glyph_id));
-            let offset = prev_glyph_id.map(|prev| {
-                let h_kerning = Au::from_f64_px(self.glyph_h_kerning(prev, glyph_id));
-                advance += h_kerning;
-                Point2D::new(h_kerning, Au::zero())
-            });
-
-            let mut glyph = ShapedGlyph {
-                glyph_id,
-                string_byte_offset,
-                advance,
-                offset,
-            };
-            glyph.adjust_for_character(character, options);
-
-            glyph_store.add_glyph(character, &glyph);
-            prev_glyph_id = Some(glyph_id);
-        }
-        glyph_store
     }
 
     pub(crate) fn table_for_tag(&self, tag: Tag) -> Option<FontTable> {
@@ -606,14 +559,6 @@ impl Font {
         self.glyph_index(codepoint).is_some()
     }
 
-    pub(crate) fn glyph_h_kerning(
-        &self,
-        first_glyph: GlyphId,
-        second_glyph: GlyphId,
-    ) -> FractionalPixel {
-        self.handle.glyph_h_kerning(first_glyph, second_glyph)
-    }
-
     pub fn glyph_h_advance(&self, glyph_id: GlyphId) -> FractionalPixel {
         {
             let cache = self.cached_shape_data.read();
@@ -632,25 +577,94 @@ impl Font {
     }
 
     pub fn typographic_bounds(&self, glyph_id: GlyphId) -> Rect<f32> {
-        self.handle.typographic_bounds(glyph_id)
+        {
+            let cache = self.cached_shape_data.read();
+            if let Some(bounds) = cache.glyph_bounds.get(&glyph_id) {
+                return *bounds;
+            }
+        }
+
+        let bounds = self.handle.typographic_bounds(glyph_id);
+        let mut cache = self.cached_shape_data.write();
+        cache.glyph_bounds.insert(glyph_id, bounds);
+        bounds
     }
 
     /// Get the [`FontBaseline`] for this font.
     pub fn baseline(&self) -> Option<FontBaseline> {
-        self.shaper.get_or_init(|| Shaper::new(self)).baseline()
+        // Load the horizontal axis of the BASE table
+        let base_table = self.skrifa_font().tables().base().ok()?;
+        let horiz_axis = base_table.horiz_axis()?.ok()?;
+
+        // Get the index of each baseline tag in the tag list
+        let tag_list = horiz_axis.base_tag_list()?.ok()?;
+        let baseline_tags = tag_list.baseline_tags();
+        let romn_tag_idx = baseline_tags
+            .binary_search(&BigEndian::from(Tag::new(b"romn")))
+            .ok();
+        let hang_tag_idx = baseline_tags
+            .binary_search(&BigEndian::from(Tag::new(b"hang")))
+            .ok();
+        let ideo_tag_idx = baseline_tags
+            .binary_search(&BigEndian::from(Tag::new(b"ideo")))
+            .ok();
+
+        // Bail early if none of the baseline tags exist in the tag list
+        if romn_tag_idx.is_none() && hang_tag_idx.is_none() && ideo_tag_idx.is_none() {
+            return None;
+        }
+
+        // Find the DFLT (default) script record
+        let script_list = horiz_axis.base_script_list().ok()?;
+        let script_records = script_list.base_script_records();
+        let default_script_record_idx = script_records
+            .binary_search_by_key(&Tag::from_be_bytes(*b"DFLT"), |record| {
+                record.base_script_tag()
+            })
+            .ok()?;
+        let default_script_record = &script_records[default_script_record_idx];
+
+        // Lookup the baseline coordinates DFLT script record
+        let base_script = default_script_record
+            .base_script(script_list.offset_data())
+            .ok()?;
+        let base_script_values = base_script.base_values()?.ok()?;
+        let base_coords = base_script_values.base_coords();
+
+        // Search for the baseline corresponding to a given baseline index. BASE table
+        // coordinates are whole numbers in font design units, so they need to be scaled
+        // to the font size in pixels.
+        let units_per_em = self.skrifa_font().units_per_em();
+
+        // Avoid division by 0 on broken fonts.
+        if units_per_em == 0 {
+            return None;
+        }
+        let scale = self.descriptor.pt_size.to_f64_px() / units_per_em as f64;
+        let get_coord = |idx: usize| {
+            base_coords
+                .get(idx)
+                .ok()
+                .map(|coord| (coord.coordinate() as f64 * scale) as f32)
+        };
+
+        Some(FontBaseline {
+            ideographic_baseline: ideo_tag_idx.and_then(get_coord).unwrap_or(0.0),
+            alphabetic_baseline: romn_tag_idx.and_then(get_coord).unwrap_or(0.0),
+            hanging_baseline: hang_tag_idx.and_then(get_coord).unwrap_or(0.0),
+        })
     }
 
     #[cfg(not(target_os = "macos"))]
     pub(crate) fn find_fallback_using_system_font_api(
         &self,
         _: &FallbackFontSelectionOptions,
-        _: &SkrifaFontCache,
-    ) -> Option<FontRef> {
+    ) -> Option<FontTemplateRef> {
         None
     }
 
     fn family_name_from_font_data(&self) -> Result<Atom, NoUsableFamilyName> {
-        self.skrifa_font
+        self.skrifa_font()
             .names()
             .get(NameId::FAMILY_NAME)
             .and_then(|family_name| family_name.english_or_first())
@@ -822,11 +836,17 @@ impl FontGroup {
         }
 
         let first_font = self.first(font_context);
-        if let Some(fallback) = first_font.as_ref().and_then(|font| {
-            font.find_fallback_using_system_font_api(&options, font_context.skrifa_font_cache())
-        }) && font_has_glyph_and_presentation(&fallback)
+        if let Some(fallback_template) = first_font
+            .as_ref()
+            .and_then(|font| font.find_fallback_using_system_font_api(&options)) &&
+            let Some(fallback_font) = font_context.font(fallback_template, &self.descriptor) &&
+            font_has_glyph_and_presentation(&fallback_font)
         {
-            return Some(fallback);
+            let fallback_font = font_or_synthesized_small_caps(fallback_font);
+            if let Some(fallback_font) = fallback_font.clone() {
+                self.fallbacks.write().insert(fallback_key, fallback_font);
+            }
+            return fallback_font;
         }
 
         first_font
@@ -1035,6 +1055,7 @@ impl FontFamilyDescriptor {
     }
 }
 
+#[derive(Debug, PartialEq)]
 pub struct FontBaseline {
     pub ideographic_baseline: f32,
     pub alphabetic_baseline: f32,
