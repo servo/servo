@@ -264,7 +264,9 @@ impl MutationObserver {
                 }
             }
         }
+        let observers_are_interested = !interested_observers.is_empty();
 
+        
         // Step 4 For each observer → mappedOldValue of interestedObservers:
         for (observer, mapped_old_value) in interested_observers {
             // Step 4.1 Let record be a new MutationRecord object ...
@@ -301,8 +303,10 @@ impl MutationObserver {
         }
 
         // Step 5 Queue a mutation observer microtask.
-        let mutation_observers = ScriptThread::mutation_observers();
-        mutation_observers.queue_mutation_observer_microtask(cx);
+        if observers_are_interested {
+          let mutation_observers = ScriptThread::mutation_observers();
+          mutation_observers.queue_mutation_observer_microtask(cx);
+        }
     }
 }
 
