@@ -265,6 +265,12 @@ pub(crate) struct DocumentEventHandler {
     last_tooltip: DomRefCell<Option<String>>,
 }
 
+struct PendingInputEvents {
+    pending_input_events: Vec<ConstellationInputEvent>,
+    coalesced_mouse_move_event_ids: Vec<InputEventId>,
+    coalesced_wheel_event_ids: Vec<InputEventId>,
+}
+
 impl DocumentEventHandler {
     pub(crate) fn new(window: &Window) -> Self {
         Self {
@@ -362,26 +368,62 @@ impl DocumentEventHandler {
         }
     }
 
+    fn take_pending_input_events(&self, no_gc: &NoGC) -> PendingInputEvents {
+        *self.mouse_move_event_index.safe_borrow_mut(no_gc) = None;
+        *self.wheel_event_index.safe_borrow_mut(no_gc) = None;
+        PendingInputEvents {
+            pending_input_events: mem::take(&mut *self.pending_input_events.safe_borrow_mut(no_gc)),
+            coalesced_mouse_move_event_ids: mem::take(
+                &mut *self.coalesced_mouse_move_event_ids.safe_borrow_mut(no_gc),
+            ),
+            coalesced_wheel_event_ids: mem::take(
+                &mut *self.coalesced_wheel_event_ids.safe_borrow_mut(no_gc),
+            ),
+        }
+    }
+
+    /// Reply to the embedder for pending input events that will never be dispatched.
+    pub(crate) fn notify_embedder_of_undispatched_input_events(&self, no_gc: &NoGC) {
+        let PendingInputEvents {
+            pending_input_events,
+            coalesced_mouse_move_event_ids,
+            coalesced_wheel_event_ids,
+        } = self.take_pending_input_events(no_gc);
+
+        let outcomes: Vec<_> = pending_input_events
+            .into_iter()
+            .map(|event| event.event.id)
+            .chain(coalesced_mouse_move_event_ids)
+            .chain(coalesced_wheel_event_ids)
+            .map(|id| InputEventOutcome {
+                id,
+                result: InputEventResult::DispatchFailed,
+            })
+            .collect();
+
+        if outcomes.is_empty() {
+            return;
+        }
+        self.window
+            .send_to_embedder(EmbedderMsg::InputEventsHandled(
+                self.window.webview_id(),
+                outcomes,
+            ));
+    }
+
     pub(crate) fn handle_pending_input_events(&self, cx: &mut JSContext) {
         debug_assert!(
-            !self.pending_input_events.borrow().is_empty(),
+            self.has_pending_input_events(),
             "handle_pending_input_events called with no events"
         );
         let mut realm = enter_auto_realm(cx, &*self.window);
         let cx = &mut realm.current_realm();
 
-        // Reset the mouse and wheel event indices.
-        *self.mouse_move_event_index.safe_borrow_mut(cx.no_gc()) = None;
-        *self.wheel_event_index.safe_borrow_mut(cx.no_gc()) = None;
-        let pending_input_events =
-            mem::take(&mut *self.pending_input_events.safe_borrow_mut(cx.no_gc()));
-        let mut coalesced_mouse_move_event_ids = mem::take(
-            &mut *self
-                .coalesced_mouse_move_event_ids
-                .safe_borrow_mut(cx.no_gc()),
-        );
-        let mut coalesced_wheel_event_ids =
-            mem::take(&mut *self.coalesced_wheel_event_ids.safe_borrow_mut(cx.no_gc()));
+        let PendingInputEvents {
+            pending_input_events,
+            mut coalesced_mouse_move_event_ids,
+            mut coalesced_wheel_event_ids,
+        } = self.take_pending_input_events(cx.no_gc());
 
         let mut input_event_outcomes = Vec::with_capacity(
             pending_input_events.len() +

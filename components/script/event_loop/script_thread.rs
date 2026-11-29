@@ -1148,6 +1148,11 @@ impl ScriptThread {
             };
 
             if !document.is_fully_active() {
+                if !document.is_active() {
+                    document
+                        .event_handler()
+                        .notify_embedder_of_undispatched_input_events(cx.no_gc());
+                }
                 continue;
             }
 
