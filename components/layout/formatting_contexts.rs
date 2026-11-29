@@ -725,9 +725,9 @@ impl ComputeInlineContentSizes for IndependentFormattingContextContents {
             Self::Replaced(inner, _) => {
                 inner.compute_inline_content_sizes(layout_context, constraint_space)
             },
-            Self::Flow(inner) => inner
-                .contents
-                .compute_inline_content_sizes(layout_context, constraint_space),
+            Self::Flow(inner) => {
+                inner.compute_inline_content_sizes(layout_context, constraint_space)
+            },
             Self::Flex(inner) => {
                 inner.compute_inline_content_sizes(layout_context, constraint_space)
             },

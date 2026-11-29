@@ -1076,6 +1076,23 @@ pub fn with_layout_state<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// Helps format textareas according to their effective size as dictated by the
+/// spec. This is used to determine the intrinsic sizes of the textarea, but only
+/// when it has `field-sizing: fixed`.
+/// <https://html.spec.whatwg.org/multipage/#the-textarea-element-2>
+/// <https://drafts.csswg.org/css-forms-1/#field-sizing>
+#[derive(Debug, MallocSizeOf)]
+pub struct TextAreaSize {
+    /// The number of rows in this `<textarea>`, which is used to determine
+    /// its intrinsic block size.
+    /// <https://html.spec.whatwg.org/multipage/#textarea-effective-height>
+    pub rows: u32,
+    /// The number of columns in this `<textarea>`, which is used to determine
+    /// its intrinsic inline size.
+    /// <https://html.spec.whatwg.org/multipage/#textarea-effective-width>
+    pub columns: u32,
+}
+
 #[cfg(test)]
 mod test {
     use std::num::NonZeroU32;

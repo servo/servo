@@ -24,7 +24,7 @@ use crate::layout_dom::{DangerousStyleNodeOf, LayoutElementOf, LayoutNodeOf};
 use crate::pseudo_element_chain::PseudoElementChain;
 use crate::{
     GenericLayoutData, HTMLCanvasData, HTMLMediaData, LayoutDataTrait, LayoutDomTypeBundle,
-    LayoutNodeType, SVGElementData,
+    LayoutNodeType, SVGElementData, TextAreaSize,
 };
 
 /// A trait that exposes a DOM nodes to layout. Implementors of this trait must abide by certain
@@ -241,8 +241,8 @@ pub trait LayoutNode<'dom>: Copy + Debug + NodeInfo + Send + Sync {
     /// Return the table rowspan property if it is an element that supports it.
     fn table_rowspan(&self) -> Option<u32>;
 
-    /// Return the textarea rows property if it is an element that supports it.
-    fn textarea_rows(&self) -> Option<u32>;
+    /// Return the textarea rows and cols properties if it is an element that supports it.
+    fn textarea_size(&self) -> Option<TextAreaSize>;
 
     /// Whether this is a container for the text within a single-line text input. This
     /// is used to solve the special case of line height for a text entry widget.

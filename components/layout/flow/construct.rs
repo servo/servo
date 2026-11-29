@@ -2,9 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use layout_api::LayoutNode;
+use layout_api::{LayoutNode, TextAreaSize};
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
-use script::layout_dom::ServoLayoutNode;
 use servo_arc::Arc;
 use style::properties::ComputedValues;
 use style::properties::longhands::list_style_position::computed_value::T as ListStylePosition;
@@ -26,7 +25,7 @@ use crate::dom_traversal::{
 };
 use crate::flow::float::FloatBox;
 use crate::flow::same_formatting_context_block::SameFormattingContextBlock;
-use crate::flow::{BlockContainer, BlockFormattingContext, BlockLevelBox, TextareaSize};
+use crate::flow::{BlockContainer, BlockFormattingContext, BlockLevelBox};
 use crate::formatting_contexts::{
     IndependentFormattingContext, IndependentFormattingContextContents,
 };
@@ -48,20 +47,14 @@ impl BlockFormattingContext {
         Self::from_block_container(
             BlockContainer::construct(context, info, contents, propagated_data, is_list_item),
             is_table_cell,
-            Self::textarea_size(&info.node),
+            info.node.textarea_size(),
         )
-    }
-
-    /// Calculates the content size for textareas that are instead dictated by
-    /// their rows.
-    fn textarea_size(node: &ServoLayoutNode) -> Option<TextareaSize> {
-        node.textarea_rows().map(|rows| TextareaSize { rows })
     }
 
     pub(crate) fn from_block_container(
         contents: BlockContainer,
         is_table_cell: bool,
-        textarea_size: Option<TextareaSize>,
+        textarea_size: Option<TextAreaSize>,
     ) -> Self {
         let contains_floats = contents.contains_floats();
         Self {
