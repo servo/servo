@@ -17,7 +17,7 @@ use servo::{
     MouseButtonEvent, MouseMoveEvent, Preferences, Servo, ServoBuilder, SimpleDialog, WebView,
     WebViewDelegate,
 };
-use webrender_api::units::{DevicePoint, DeviceRect};
+use webrender_api::units::DevicePoint;
 
 pub struct ServoTest {
     pub servo: Servo,
