@@ -56,6 +56,7 @@ use wr::units::LayoutVector2D;
 
 use crate::context::{ImageResolver, ResolvedImage};
 use crate::display_list::background::BackgroundPainter;
+use crate::display_list::clip::ClipKind;
 use crate::display_list::conversions::FilterToWebRender;
 pub(crate) use crate::display_list::conversions::ToWebRender;
 use crate::display_list::paint_traversal::{PaintTraversal, PaintTraversalHandler, TraversalState};
@@ -382,18 +383,29 @@ impl DisplayListBuilder<'_> {
         );
 
         let spatial_id = self.spatial_id(clip.parent_scroll_node_id);
-        let new_clip_id = if clip.radii.is_zero() {
-            self.wr().define_clip_rect(spatial_id, clip.rect)
-        } else {
-            self.wr().define_clip_rounded_rect(
-                spatial_id,
-                ComplexClipRegion {
-                    rect: clip.rect,
-                    radii: clip.radii,
-                    mode: ClipMode::Clip,
-                    inset: SideOffsets2D::zero(),
-                },
-            )
+        let new_clip_id = match &clip.clip_kind {
+            ClipKind::Rect { rect, radii } => {
+                if radii.is_zero() {
+                    self.wr().define_clip_rect(spatial_id, *rect)
+                } else {
+                    self.wr().define_clip_rounded_rect(
+                        spatial_id,
+                        ComplexClipRegion {
+                            rect: *rect,
+                            radii: *radii,
+                            mode: ClipMode::Clip,
+                            inset: SideOffsets2D::zero(),
+                        },
+                    )
+                }
+            },
+            ClipKind::Path {
+                fill_rule,
+                path,
+                path_containing_rect: rect,
+            } => self
+                .wr()
+                .define_clip_path(spatial_id, path, *rect, *fill_rule),
         };
 
         // WebRender has two different ways of expressing "no clip." ClipChainId::INVALID should be
@@ -427,8 +439,7 @@ impl DisplayListBuilder<'_> {
 
         Some(self.add_clip_to_display_list(&Clip {
             id: ClipId(self.clip_map.len()),
-            radii,
-            rect,
+            clip_kind: ClipKind::Rect { rect, radii },
             parent_scroll_node_id: state.spatial_id,
             parent_clip_id: state.clip_id,
         }))

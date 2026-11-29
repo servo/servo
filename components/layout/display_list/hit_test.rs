@@ -7,7 +7,7 @@ use std::sync::Arc;
 use app_units::Au;
 use embedder_traits::Cursor;
 use euclid::{Box2D, Point2D, Vector2D};
-use kurbo::{Ellipse, Shape};
+use kurbo::{BezPath, Ellipse, Shape};
 use layout_api::{HitTestFlags, HitTestResult, HitTestResultItem};
 use rustc_hash::FxHashMap;
 use servo_base::id::ScrollTreeNodeId;
@@ -21,10 +21,10 @@ use style::properties::ComputedValues;
 use style::values::computed::ui::CursorKind;
 use style::values::computed::{Inert, Interactivity};
 use style_traits::CSSPixel;
-use webrender_api::BorderRadius;
 use webrender_api::units::{LayoutPoint, LayoutRect, LayoutSize, RectExt};
+use webrender_api::{BorderRadius, FillRule, Path, PathEvent};
 
-use crate::display_list::clip::{Clip, ClipId};
+use crate::display_list::clip::{Clip, ClipId, ClipKind};
 use crate::display_list::paint_traversal::{PaintTraversal, PaintTraversalHandler};
 use crate::display_list::{StackingContext, StackingContextTree, ToWebRender, TraversalState};
 use crate::fragment_tree::{BoxFragmentWithStyle, Fragment, FragmentFlags, TextFragment};
@@ -221,7 +221,14 @@ impl PaintTraversalHandler for HitTest<'_> {
 
 impl Clip {
     fn contains(&self, point: LayoutPoint) -> bool {
-        rounded_rect_contains_point(self.rect, &self.radii, point)
+        match &self.clip_kind {
+            ClipKind::Rect { rect, radii } => rounded_rect_contains_point(*rect, radii, point),
+            ClipKind::Path {
+                fill_rule,
+                path,
+                path_containing_rect,
+            } => path_contains_point(*fill_rule, *path_containing_rect, path, point),
+        }
     }
 }
 
@@ -391,6 +398,63 @@ fn rounded_rect_contains_point(
         check_corner(rect.top_right(), &border_radius.top_right, true, false) &&
         check_corner(rect.bottom_right(), &border_radius.bottom_right, true, true) &&
         check_corner(rect.bottom_left(), &border_radius.bottom_left, false, true)
+}
+
+/// Converts WebRender path representation to Kurbo BezPath and use Kurbo to check the containment.
+fn path_contains_point(
+    fill_rule: FillRule,
+    path_containing_rect: LayoutRect,
+    path: &Path,
+    mut point: LayoutPoint,
+) -> bool {
+    // The point is in the coordinate space of the nearest reference frame, while the path is
+    // relative to the path containing rect.
+    point -= path_containing_rect.min.to_vector();
+
+    // Fast path to avoid costly computation.
+    if !path.aabb().contains(point) {
+        return false;
+    }
+
+    let mut bez_path = BezPath::new();
+    for path_event in path.iter() {
+        match path_event {
+            PathEvent::Begin { at } => {
+                bez_path.move_to((at.x, at.y));
+            },
+            PathEvent::End {
+                last: _,
+                first,
+                close,
+            } => {
+                // Add the closing properly rather than relying on Kurbo's implicit closing.
+                if close {
+                    bez_path.line_to((first.x, first.y));
+                }
+                bez_path.close_path();
+            },
+            PathEvent::Line { from: _, to } => {
+                bez_path.line_to((to.x, to.y));
+            },
+            PathEvent::Quadratic { from: _, ctrl, to } => {
+                bez_path.quad_to((ctrl.x, ctrl.y), (to.x, to.y));
+            },
+            PathEvent::Cubic {
+                from: _,
+                ctrl1,
+                ctrl2,
+                to,
+            } => {
+                bez_path.curve_to((ctrl1.x, ctrl1.y), (ctrl2.x, ctrl2.y), (to.x, to.y));
+            },
+        }
+    }
+
+    let kurbo_point = (point.x, point.y).into();
+    match fill_rule {
+        FillRule::Nonzero => bez_path.contains(kurbo_point),
+        FillRule::Evenodd => bez_path.winding(kurbo_point) % 2 != 0,
+    }
 }
 
 fn cursor(kind: CursorKind, auto_cursor: Cursor) -> Cursor {

@@ -1078,7 +1078,7 @@ impl BoxFragmentWithStyle<'_> {
             .for_border_rect(border_rect)
             .translate(containing_block_rect.origin.to_vector())
             .to_webrender();
-        Some(stacking_context_tree.clip_store.add(
+        Some(stacking_context_tree.clip_store.add_rectangular_clip(
             BorderRadius::zero(),
             clip_rect,
             parent_scroll_node_id,
@@ -1144,7 +1144,7 @@ impl BoxFragmentWithStyle<'_> {
                     BorderRadius::zero()
                 };
 
-            let clip_id = stacking_context_tree.clip_store.add(
+            let clip_id = stacking_context_tree.clip_store.add_rectangular_clip(
                 radii,
                 overflow_clip_rect,
                 parent_scroll_node_id,
@@ -1166,7 +1166,7 @@ impl BoxFragmentWithStyle<'_> {
             .translate(containing_block_rect.origin.to_vector())
             .to_webrender();
 
-        let clip_id = stacking_context_tree.clip_store.add(
+        let clip_id = stacking_context_tree.clip_store.add_rectangular_clip(
             BuilderForBoxFragment::new(self, containing_block_rect.origin).border_radius(),
             scroll_frame_rect,
             parent_scroll_node_id,
