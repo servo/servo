@@ -28,6 +28,8 @@ use style::selector_parser::PseudoElement;
 use super::ServoLayoutElement;
 use crate::dom::bindings::root::LayoutDom;
 use crate::dom::element::Element;
+use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
+use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
 use crate::dom::layout_dom::NodeTypeIdWrapper;
 use crate::dom::node::{Node, NodeFlags};
 use crate::layout_dom::{
@@ -331,9 +333,19 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
 
     fn textarea_size(&self) -> Option<TextAreaSize> {
         if self.pseudo_element_chain().is_empty() {
-            self.node
-                .downcast::<Element>()
-                .and_then(|element| element.get_textarea_size())
+            let textarea = self.node.downcast::<HTMLTextAreaElement>()?;
+            Some(TextAreaSize {
+                rows: textarea.get_rows(),
+                columns: textarea.get_cols(),
+            })
+        } else {
+            None
+        }
+    }
+
+    fn input_size(&self) -> Option<u32> {
+        if self.pseudo_element_chain().is_empty() {
+            self.node.downcast::<HTMLInputElement>()?.size_for_layout()
         } else {
             None
         }

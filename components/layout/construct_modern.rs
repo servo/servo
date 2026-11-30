@@ -16,7 +16,7 @@ use crate::dom::{BoxSlot, LayoutBox, NodeExt};
 use crate::dom_traversal::{BoxTreeString, Contents, NodeAndStyleInfo, TraversalHandler};
 use crate::flow::inline::SharedInlineStyles;
 use crate::flow::inline::construct::InlineFormattingContextBuilder;
-use crate::flow::{BlockContainer, BlockFormattingContext};
+use crate::flow::{BlockContainer, BlockFormattingContext, BlockFormattingContextKind};
 use crate::formatting_contexts::{
     IndependentFormattingContext, IndependentFormattingContextContents,
 };
@@ -101,8 +101,7 @@ impl<'dom> ModernContainerJob<'dom> {
 
                 let block_formatting_context = BlockFormattingContext::from_block_container(
                     BlockContainer::InlineFormattingContext(inline_formatting_context),
-                    /* is_table_cell = */ false,
-                    /* textarea_size = */ None,
+                    BlockFormattingContextKind::new(builder.info),
                 );
 
                 let info = builder.anonymous_info();
