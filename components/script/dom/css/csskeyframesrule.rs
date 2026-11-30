@@ -171,6 +171,16 @@ impl CSSKeyframesRuleMethods<crate::DomTypeHolder> for CSSKeyframesRule {
             .and_then(DomRoot::downcast)
     }
 
+    /// <https://drafts.csswg.org/css-animations/#dom-csskeyframesrule-length>
+    fn Length(&self) -> u32 {
+        let guard = self.css_rule.shared_lock().read();
+        self.keyframes_rule
+            .borrow()
+            .read_with(&guard)
+            .keyframes
+            .len() as u32
+    }
+
     /// <https://drafts.csswg.org/css-animations/#dom-csskeyframesrule-name>
     fn Name(&self) -> DOMString {
         let guard = self.css_rule.shared_lock().read();
