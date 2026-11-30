@@ -370,8 +370,8 @@ impl DocumentEventHandler {
         mem::take(&mut *self.pending_input_state.safe_borrow_mut(no_gc))
     }
 
-    /// Reply to the embedder for pending input events that will never be dispatched.
-    pub(crate) fn notify_embedder_of_undispatched_input_events(&self, no_gc: &NoGC) {
+    /// Clear pending input events that will never be dispatched and notify the embedder.
+    pub(crate) fn clear_pending_events_and_notify_embedder(&self, no_gc: &NoGC) {
         let PendingInputEvents {
             pending_input_events,
             coalesced_mouse_move_event_ids,
