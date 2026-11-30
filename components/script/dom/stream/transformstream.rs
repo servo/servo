@@ -573,13 +573,14 @@ impl TransformStream {
 
         // If stream.[[backpressureChangePromise]] is not undefined, resolve
         // stream.[[backpressureChangePromise]] with undefined.
-        rooted!(&in(cx) let promise = self.backpressure_change_promise.borrow_mut().take());
+        rooted!(&in(cx) let promise = self.backpressure_change_promise.safe_borrow_mut(cx.no_gc()).take());
         if let Some(ref promise) = *promise {
             promise.resolve_native(cx, &());
         }
 
         // Set stream.[[backpressureChangePromise]] to a new promise.;
-        *self.backpressure_change_promise.borrow_mut() = Some(Promise::new(cx, global).to_traced());
+        *self.backpressure_change_promise.safe_borrow_mut(cx.no_gc()) =
+            Some(Promise::new(cx, global).to_traced());
 
         // Set stream.[[backpressure]] to backpressure.
         self.backpressure.set(backpressure);
