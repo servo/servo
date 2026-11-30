@@ -101,7 +101,7 @@ pub(crate) fn process_box_area_request(
 ) -> Option<Rect<Au, CSSPixel>> {
     // Borrow fragments to avoid cloning on this hot path for accessibility and
     // `getBoundingClientRect()`.
-    node.with_fragments(|fragments| {
+    node.with_fragments_or_empty(|fragments| {
         let mut rects = fragments
             .iter()
             .filter(|fragment| {
@@ -127,7 +127,7 @@ pub(crate) fn process_box_area_request(
         };
 
         transform_au_rectangle(rect_union, transform)
-    })?
+    })
 }
 
 pub(crate) fn process_box_areas_request(
