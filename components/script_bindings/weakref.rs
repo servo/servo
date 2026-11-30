@@ -50,7 +50,8 @@ pub trait WeakReferenceable: IDLInterface + DomObject + Sized {
         let object = self.reflector().get_jsobject().get();
         assert!(!object.is_null(), "Cannot downgrade an unreflected object");
         // SAFETY: The reflector is a valid, non-null JS object.
-        let dom_class = unsafe { get_dom_class(object) }.expect("Cannot downgrade an object whos reflector is not a DOM object");
+        let dom_class = unsafe { get_dom_class(object) }
+            .expect("Cannot downgrade an object whos reflector is not a DOM object");
         let downgrade = dom_class
             .downgrade_weak
             .expect("Cannot downgrade an object whos concrete type is not weak referenceable");
