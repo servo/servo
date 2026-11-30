@@ -299,8 +299,7 @@ impl DocumentEventHandler {
 
     /// Note a pending input event, to be processed at the next `update_the_rendering` task.
     pub(crate) fn note_pending_input_event(&self, event: ConstellationInputEvent) {
-        let mut pending_input_state = self.pending_input_state.borrow_mut();
-        let pending = &mut *pending_input_state;
+        let pending = &mut *self.pending_input_state.borrow_mut();
         if matches!(event.event.event, InputEvent::MouseMove(..)) {
             // First try to replace any existing mouse move event.
             if let Some(index) = pending.mouse_move_event_index &&
