@@ -66,21 +66,18 @@ impl IDBRequestSource {
 }
 
 impl From<&IDBObjectStore> for IDBRequestSource {
-    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     fn from(store: &IDBObjectStore) -> Self {
         IDBRequestSource::ObjectStore(Dom::from_ref(store))
     }
 }
 
 impl From<&IDBIndex> for IDBRequestSource {
-    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     fn from(index: &IDBIndex) -> Self {
         IDBRequestSource::Index(Dom::from_ref(index))
     }
 }
 
 impl From<&IDBCursor> for IDBRequestSource {
-    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
     fn from(cursor: &IDBCursor) -> Self {
         IDBRequestSource::Cursor(Dom::from_ref(cursor))
     }
