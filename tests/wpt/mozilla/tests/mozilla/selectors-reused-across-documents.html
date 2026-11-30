@@ -15,6 +15,7 @@ test(() => {
   assert_equals(quirks.compatMode, "BackCompat");
   assert_equals(standards.compatMode, "CSS1Compat");
 
+  // Make sure that going back and forth from quirks mode to no-quirks mode works properly.
   for (const [doc, matches] of [[quirks, true], [standards, false], [quirks, true]]) {
     const p = doc.querySelector("p");
     const mode = doc.compatMode;
