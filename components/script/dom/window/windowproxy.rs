@@ -90,7 +90,7 @@ use crate::dom::node::node::NodeTraits;
 use crate::dom::window::Window;
 use crate::event_loop::script_thread::{ScriptThread, with_script_thread};
 use crate::event_loop::script_window_proxies::ScriptWindowProxies;
-use crate::navigation::navigate;
+use crate::navigation::{NavigateOptions, navigate};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum WindowOpenType {
@@ -624,6 +624,7 @@ impl WindowProxy {
                     NavigationHistoryBehavior::Replace,
                     false,
                     load_data,
+                    NavigateOptions::default(),
                 );
             }
         } else {
@@ -642,6 +643,7 @@ impl WindowProxy {
                     NavigationHistoryBehavior::Push,
                     false,
                     load_data,
+                    NavigateOptions::default(),
                 );
             }
         }

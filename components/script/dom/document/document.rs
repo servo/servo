@@ -112,6 +112,7 @@ use crate::dom::bindings::codegen::Bindings::HTMLElementBinding::HTMLElementMeth
 use crate::dom::bindings::codegen::Bindings::HTMLIFrameElementBinding::HTMLIFrameElement_Binding::HTMLIFrameElementMethods;
 use crate::dom::bindings::codegen::Bindings::IntersectionObserverBinding::IntersectionObserverMethods;
 #[cfg(any(feature = "webxr", feature = "gamepad"))]
+use crate::dom::bindings::codegen::Bindings::NavigationBinding::NavigationType;
 use crate::dom::bindings::codegen::Bindings::NavigatorBinding::Navigator_Binding::NavigatorMethods;
 use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::codegen::Bindings::NodeFilterBinding::NodeFilter;
@@ -198,6 +199,7 @@ use crate::dom::largestcontentfulpaint::LargestContentfulPaint;
 use crate::dom::location::Location;
 use crate::dom::messageevent::MessageEvent;
 use crate::dom::mouseevent::MouseEvent;
+use crate::dom::navigation::NavigationApiState;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::treewalker::TreeWalker;
 use crate::dom::node::virtualmethods::vtable_for;
@@ -235,7 +237,7 @@ use crate::event_loop::timers::{OneshotTimerCallback, OneshotTimers};
 use crate::fetch::fetch::DeferredFetchRecordInvokeState;
 use crate::fetch::network_listener::FetchResponseListener;
 use crate::mime::{APPLICATION, CHARSET};
-use crate::navigation::navigate;
+use crate::navigation::{NavigateOptions, navigate};
 use crate::runtime::script_runtime::compute_size;
 use crate::scripting::script_module::{ModuleRequest, ModuleStatus};
 use crate::tasks::task_manager::TaskManager;
@@ -351,6 +353,7 @@ impl RefreshRedirectDue {
             NavigationHistoryBehavior::Replace,
             false,
             load_data,
+            NavigateOptions::default(),
         );
     }
 }
@@ -2280,11 +2283,52 @@ impl Document {
         quota_for_request_origin
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#can-have-its-url-rewritten>
+    pub(crate) fn can_have_its_url_rewritten(&self, target_url: &ServoUrl) -> bool {
+        // Step 1. Let documentURL be document's URL.
+        let document_url = self.url();
+
+        // Step 2. If targetURL and documentURL differ in their scheme, username,
+        // password, host, or port components, then return false.
+        if target_url.scheme() != document_url.scheme() ||
+            target_url.username() != document_url.username() ||
+            target_url.password() != document_url.password() ||
+            target_url.host() != document_url.host() ||
+            target_url.port() != document_url.port()
+        {
+            return false;
+        }
+
+        // Step 3. If targetURL's scheme is an HTTP(S) scheme, then return true.
+        if target_url.scheme() == "http" || target_url.scheme() == "https" {
+            return true;
+        }
+
+        // Step 4. If targetURL's scheme is "file", then:
+        if target_url.scheme() == "file" {
+            // Step 4.1 If targetURL and documentURL differ in their path component, then return false.
+            // Step 4.2 Return true.
+            return target_url.path() == document_url.path();
+        }
+
+        // Step 5. If targetURL and documentURL differ in their path component
+        // or query components, then return false.
+        if target_url.path() != document_url.path() || target_url.query() != document_url.query() {
+            return false;
+        }
+
+        // Step 6. Return true.
+        true
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#update-document-for-history-step-application>
     pub(crate) fn update_document_for_history_step_application(
         &self,
+        cx: &mut JSContext,
         old_url: &ServoUrl,
         new_url: &ServoUrl,
+        navigation_type: NavigationType,
+        navigation_api_state: NavigationApiState,
     ) {
         // Step 6. If documentsEntryChanged is true, then:
         //
@@ -2302,7 +2346,14 @@ impl Document {
         // Step 6.4.1. Assert: navigationType is not null.
         // TODO
         // Step 6.4.2. Update the navigation API entries for a same-document navigation given navigation, entry, and navigationType.
-        // TODO
+        if let Some(navigation) = self.window.navigation_for_firing(cx) {
+            navigation.update_entries_for_same_document_navigation(
+                cx,
+                new_url.clone(),
+                navigation_api_state,
+                navigation_type,
+            );
+        }
         // Step 6.4.3. Fire an event named popstate at document's relevant global object, using PopStateEvent,
         // with the state attribute initialized to document's history object's state and hasUAVisualTransition
         // initialized to true if a visual transition, to display a cached rendered state of the latest entry, was done by the user agent.

@@ -16,8 +16,8 @@ use script_bindings::reflector::{Reflector, reflect_dom_object};
 use servo_base::generic_channel::GenericSend;
 use servo_base::id::HistoryStateId;
 use servo_constellation_traits::{
-    HistoryTraversalSource, ScriptToConstellationMessage, SessionHistoryTraversalRequest,
-    StructuredSerializedData, TraversalDirection,
+    HistoryTraversalSource, NavigationHistoryBehavior, ScriptToConstellationMessage,
+    SessionHistoryTraversalRequest, StructuredSerializedData, TraversalDirection,
 };
 use servo_url::ServoUrl;
 
@@ -33,13 +33,9 @@ use crate::dom::bindings::structuredclone;
 use crate::dom::event::Event;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::hashchangeevent::HashChangeEvent;
+use crate::dom::navigation::navigation_type_for;
 use crate::dom::popstateevent::PopStateEvent;
 use crate::dom::window::Window;
-
-enum PushOrReplace {
-    Push,
-    Replace,
-}
 
 /// <https://html.spec.whatwg.org/multipage/#the-history-interface>
 #[dom_struct]
@@ -186,46 +182,39 @@ impl History {
             .send(CoreResourceMsg::RemoveHistoryStates(states));
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#dom-history-pushstate>
-    /// <https://html.spec.whatwg.org/multipage/#dom-history-replacestate>
+    /// <https://html.spec.whatwg.org/multipage/#shared-history-push/replace-state-steps>
     fn push_or_replace_state(
         &self,
         cx: &mut JSContext,
         data: HandleValue,
-        _title: DOMString,
         url: Option<USVString>,
-        push_or_replace: PushOrReplace,
+        history_handling: NavigationHistoryBehavior,
     ) -> ErrorResult {
-        // Step 1
+        // Step 1. Let document be history's relevant global object's associated Document.
         let document = self.window.Document();
 
-        // Step 2
+        // Step 2. If document is not fully active, then throw a "SecurityError" DOMException.
         if !document.is_fully_active() {
             return Err(Error::Security(Some("Document is not fully active".into())));
         }
 
-        // TODO: Step 3 Optionally abort these steps
-        // https://github.com/servo/servo/issues/19159
+        // Step 3. Let serializedData be StructuredSerializeForStorage(data). Rethrow any exceptions.
+        let serialized_data = structuredclone::write(cx, data, None)?.serialized;
 
-        // Step 4. Let serializedData be StructuredSerializeForStorage(data). Rethrow any exceptions.
-        let serialized_data = structuredclone::write(cx, data, None)?;
-
-        // Step 5. Let newURL be document's URL.
+        // Step 4. Let newURL be document's URL.
         let new_url: ServoUrl = match url {
-            // Step 6. If url is not null or the empty string, then:
+            // Step 5. If url is not null or the empty string, then:
             Some(urlstring) => {
-                let document_url = document.url();
-
-                // Step 6.1 Set newURL to the result of encoding-parsing a URL given url,
+                // Step 5.1 Set newURL to the result of encoding-parsing a URL given url,
                 // relative to the relevant settings object of history.
-                let Ok(url) = ServoUrl::parse_with_base(Some(&document_url), &urlstring.0) else {
-                    // Step 6.2 If newURL is failure, then throw a "SecurityError" DOMException.
+                let Ok(url) = ServoUrl::parse_with_base(Some(&document.url()), &urlstring.0) else {
+                    // Step 5.2 If newURL is failure, then throw a "SecurityError" DOMException.
                     return Err(Error::Security(Some("Invalid target URL".into())));
                 };
 
-                // Step 6.3 If document cannot have its URL rewritten to newURL,
+                // Step 5.3 If document cannot have its URL rewritten to newURL,
                 // then throw a "SecurityError" DOMException.
-                if !Self::can_have_url_rewritten(&document_url, &url) {
+                if !document.can_have_its_url_rewritten(&url) {
                     return Err(Error::Security(Some(
                         "Document cannot have URL rewritten".into(),
                     )));
@@ -236,105 +225,129 @@ impl History {
             None => document.url(),
         };
 
-        // Step 8
-        let state_id = match push_or_replace {
-            PushOrReplace::Push => {
-                let state_id = HistoryStateId::new();
-                self.state_id.set(Some(state_id));
-                let msg = ScriptToConstellationMessage::PushHistoryState(state_id, new_url.clone());
-                let _ = self
-                    .window
-                    .as_global_scope()
-                    .script_to_constellation_chan()
-                    .send(msg);
-                state_id
-            },
-            PushOrReplace::Replace => {
-                let state_id = match self.state_id.get() {
-                    Some(state_id) => state_id,
-                    None => {
-                        let state_id = HistoryStateId::new();
-                        self.state_id.set(Some(state_id));
-                        state_id
-                    },
-                };
-                let msg =
-                    ScriptToConstellationMessage::ReplaceHistoryState(state_id, new_url.clone());
-                let _ = self
-                    .window
-                    .as_global_scope()
-                    .script_to_constellation_chan()
-                    .send(msg);
-                state_id
-            },
-        };
+        // Step 6. If history's relevant global object's navigable's allowed to perform a
+        // navigation or history update returns blocked, then return.
+        // TODO: https://github.com/servo/servo/issues/19159
 
-        let _ = self.window.as_global_scope().resource_threads().send(
-            CoreResourceMsg::SetHistoryState(state_id, serialized_data.serialized.clone()),
-        );
-
-        // TODO: Step 9 Update current entry to represent a GET request
-        // https://github.com/servo/servo/issues/19156
-
-        // Step 10
-        document.set_url(new_url);
-
-        // Step 11
-        rooted!(&in(cx) let mut state = UndefinedValue());
-        if structuredclone::read(
-            cx,
-            self.window.as_global_scope(),
-            serialized_data,
-            state.handle_mut(),
-        )
-        .is_err()
+        // Step 7. Let navigation be history's relevant global object's navigation API.
+        // Step 8. Let continue be the result of firing a push/replace/reload navigate event at
+        // navigation with navigationType set to historyHandling, isSameDocument set to true,
+        // destinationURL set to newURL, and classicHistoryAPIState set to serializedData.
+        // Step 9. If continue is false, then return.
+        if let Some(navigation) = self.window.navigation_for_firing(cx) &&
+            !navigation.fire_push_replace_reload_navigate_event(
+                cx,
+                navigation_type_for(history_handling),
+                &new_url,
+                true,
+                &mut Default::default(),
+                Some(serialized_data.clone()),
+            )
         {
-            warn!("Error reading structuredclone data");
+            return Ok(());
         }
 
-        // Step 12
-        self.state.set(state.get());
-
-        // TODO: Step 13 Update Document's latest entry to current entry
-        // https://github.com/servo/servo/issues/19158
-
+        // Step 10. Run the URL and history update steps given document and newURL, with
+        // serializedData set to serializedData and historyHandling set to historyHandling.
+        self.url_and_history_update_steps(cx, new_url, Some(serialized_data), history_handling);
         Ok(())
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#can-have-its-url-rewritten>
-    /// Step 2-6
-    fn can_have_url_rewritten(document_url: &ServoUrl, target_url: &ServoUrl) -> bool {
-        // Step 2. If targetURL and documentURL differ in their scheme, username,
-        // password, host, or port components, then return false.
-        if target_url.scheme() != document_url.scheme() ||
-            target_url.username() != document_url.username() ||
-            target_url.password() != document_url.password() ||
-            target_url.host() != document_url.host() ||
-            target_url.port() != document_url.port()
-        {
-            return false;
+    /// <https://html.spec.whatwg.org/multipage/#url-and-history-update-steps>
+    pub(crate) fn url_and_history_update_steps(
+        &self,
+        cx: &mut JSContext,
+        new_url: ServoUrl,
+        serialized_data: Option<Vec<u8>>,
+        history_handling: NavigationHistoryBehavior,
+    ) {
+        let document = self.window.Document();
+
+        // Step 4. If document's is initial about:blank is true, then set historyHandling to
+        // "replace".
+        let history_handling = if document.is_initial_about_blank() {
+            NavigationHistoryBehavior::Replace
+        } else {
+            history_handling
+        };
+
+        // Step 3. Let newEntry be a new session history entry, with its serialized state set to
+        // serializedData if it is not null, or activeEntry's classic history API state otherwise.
+        let old_state_id = self.state_id.get();
+        let state_id = match history_handling {
+            NavigationHistoryBehavior::Replace => old_state_id.unwrap_or_else(HistoryStateId::new),
+            _ => HistoryStateId::new(),
+        };
+        self.state_id.set(Some(state_id));
+        let state_data = match (&serialized_data, history_handling) {
+            (Some(data), _) => Some(data.clone()),
+            (None, NavigationHistoryBehavior::Replace) => None,
+            (None, _) => old_state_id.and_then(|old_state_id| self.serialized_state(old_state_id)),
+        };
+        if let Some(data) = state_data {
+            let _ = self
+                .window
+                .as_global_scope()
+                .resource_threads()
+                .send(CoreResourceMsg::SetHistoryState(state_id, data));
         }
 
-        // Step 3. If targetURL's scheme is an HTTP(S) scheme, then return true.
-        if target_url.scheme() == "http" || target_url.scheme() == "https" {
-            return true;
+        // Step 9. Set document's latest entry to newEntry.
+        // Step 10. Set navigable's active session history entry to newEntry.
+        // Step 12-13. Append the following session history synchronous navigation steps
+        // involving navigable to traversable: Finalize a same-document navigation.
+        let message = match history_handling {
+            NavigationHistoryBehavior::Replace => {
+                ScriptToConstellationMessage::ReplaceHistoryState(state_id, new_url.clone())
+            },
+            _ => ScriptToConstellationMessage::PushHistoryState(state_id, new_url.clone()),
+        };
+        let _ = self
+            .window
+            .as_global_scope()
+            .script_to_constellation_chan()
+            .send(message);
+
+        // Step 7. If serializedData is not null, then restore the history object state given
+        // document and newEntry.
+        if let Some(data) = serialized_data {
+            let data = StructuredSerializedData {
+                serialized: data,
+                ..Default::default()
+            };
+            rooted!(&in(cx) let mut state = UndefinedValue());
+            if structuredclone::read(cx, self.window.as_global_scope(), data, state.handle_mut())
+                .is_err()
+            {
+                warn!("Error reading structuredclone data");
+            }
+            self.state.set(state.get());
         }
 
-        // Step 4. If targetURL's scheme is "file", then:
-        if target_url.scheme() == "file" {
-            // Step 4.1 If targetURL and documentURL differ in their path component, then return false.
-            // Step 4.2 Return true.
-            return target_url.path() == document_url.path();
-        }
+        // Step 8. Set the URL given document to newURL.
+        document.set_url(new_url.clone());
 
-        // Step 5. If targetURL and documentURL differ in their path component
-        // or query components, then return false.
-        if target_url.path() != document_url.path() || target_url.query() != document_url.query() {
-            return false;
+        // Step 11. Update the navigation API entries for a same-document navigation given
+        // document's relevant global object's navigation API, newEntry, and historyHandling.
+        if let Some(navigation) = self.window.navigation_for_firing(cx) {
+            navigation.update_entries_for_same_document_navigation(
+                cx,
+                new_url,
+                None,
+                navigation_type_for(history_handling),
+            );
         }
+    }
 
-        // Step 6. Return true.
-        true
+    fn serialized_state(&self, state_id: HistoryStateId) -> Option<Vec<u8>> {
+        let (sender, receiver) =
+            generic_channel::channel(self.global().time_profiler_chan().clone())?;
+        let _ = self
+            .window
+            .as_global_scope()
+            .resource_threads()
+            .send(CoreResourceMsg::GetHistoryState(state_id, sender));
+        receiver.recv().ok().flatten()
     }
 }
 
@@ -403,10 +416,10 @@ impl HistoryMethods<crate::DomTypeHolder> for History {
         &self,
         cx: &mut JSContext,
         data: HandleValue,
-        title: DOMString,
+        _title: DOMString,
         url: Option<USVString>,
     ) -> ErrorResult {
-        self.push_or_replace_state(cx, data, title, url, PushOrReplace::Push)
+        self.push_or_replace_state(cx, data, url, NavigationHistoryBehavior::Push)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-history-replacestate>
@@ -414,9 +427,9 @@ impl HistoryMethods<crate::DomTypeHolder> for History {
         &self,
         cx: &mut JSContext,
         data: HandleValue,
-        title: DOMString,
+        _title: DOMString,
         url: Option<USVString>,
     ) -> ErrorResult {
-        self.push_or_replace_state(cx, data, title, url, PushOrReplace::Replace)
+        self.push_or_replace_state(cx, data, url, NavigationHistoryBehavior::Replace)
     }
 }
