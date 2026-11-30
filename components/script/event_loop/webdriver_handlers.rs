@@ -1878,9 +1878,8 @@ fn clear_a_resettable_element(cx: &mut JSContext, element: &Element) -> Result<(
             if input_element.value_mode() == ValueMode::Value {
                 // In value mode, the original user input might be non-empty whereas
                 // the `input.Value()` is empty if the user input doesn't satisfy the
-                // constraints. Therefore, in this case we should explicitly check whether
-                // the user has any input, to determine whether there is something in the
-                // input or not.
+                // constraints. Therefore, in this case we should check the original
+                // user input when deciding if the `<input>` has any contents or not.
                 if input_element.original_user_input().is_empty() {
                     return Ok(());
                 }
