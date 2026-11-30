@@ -4,10 +4,10 @@
 <script src="/resources/testharnessreport.js"></script>
 <div id="log"></div>
 <script>
-function waitForMessage(channel, name) {
+function waitForMessage(channel, names) {
   return new Promise(resolve => {
     function listener({ data }) {
-      if (data.name === name) {
+      if (names.indexOf(data.name) != -1) {
         channel.removeEventListener("message", listener);
         resolve(data);
       }
@@ -18,7 +18,8 @@ function waitForMessage(channel, name) {
 
 async_test(t => {
   let chan = new BroadcastChannel("close_noopener_beforeunload2");
-  waitForMessage(chan, "beforeunload").then(t.step_func_done(data => {
+  waitForMessage(chan, ["beforeunload", "close failed"]).then(t.step_func_done(data => {
+    assert_equals(data.closed, true);
     assert_equals(data.history, 2, "session history has multiple entries");
   }));
   window.open("self-close.html?navs=1&channel=close_noopener_beforeunload2", "", "noopener");
@@ -26,7 +27,8 @@ async_test(t => {
 
 async_test(t => {
   let chan = new BroadcastChannel("close_noopener_beforeunload1");
-  waitForMessage(chan, "beforeunload").then(t.step_func_done(data => {
+  waitForMessage(chan, ["beforeunload", "close failed"]).then(t.step_func_done(data => {
+    assert_equals(data.closed, true);
     assert_equals(data.history, 1, "session history has a single entry");
   }));
   window.open("self-close.html?navs=0&channel=close_noopener_beforeunload1", "", "noopener");
