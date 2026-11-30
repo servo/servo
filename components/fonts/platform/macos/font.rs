@@ -352,16 +352,16 @@ impl PlatformFontMethods for PlatformFont {
         let leading = unsafe { self.ctfont.leading() };
         let x_height = unsafe { self.ctfont.x_height() };
         let underline_thickness = unsafe { self.ctfont.underline_thickness() };
-        let line_gap = (ascent + descent + leading + 0.5).floor();
+        let line_height = (ascent + descent + leading + 0.5).floor();
 
         let max_advance = Au::from_f64_px(unsafe { self.ctfont.bounding_box().size.width });
-        let zero_horizontal_advance = self
+        let zero_advance = self
             .glyph_index('0')
             .and_then(|idx| self.glyph_h_advance(idx))
             .map(Au::from_f64_px);
-        let average_advance = zero_horizontal_advance.unwrap_or(max_advance);
+        let average_advance = zero_advance.unwrap_or(max_advance);
 
-        let ic_horizontal_advance = self
+        let ic_advance = self
             .glyph_index('\u{6C34}')
             .and_then(|idx| self.glyph_h_advance(idx))
             .map(Au::from_f64_px);
@@ -392,9 +392,9 @@ impl PlatformFontMethods for PlatformFont {
             descent: Au::from_f64_px(descent),
             max_advance,
             average_advance,
-            line_gap: Au::from_f64_px(line_gap),
-            zero_horizontal_advance,
-            ic_horizontal_advance,
+            line_height: Au::from_f64_px(line_height),
+            zero_advance,
+            ic_advance,
             space_advance,
         };
         debug!("Font metrics (@{pt_size} pt): {metrics:?}");

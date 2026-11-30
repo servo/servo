@@ -241,11 +241,11 @@ impl PlatformFontMethods for PlatformFont {
         let leading = i32::from(dm.lineGap);
         let line_height = i32::from(dm.ascent) + i32::from(dm.descent) + leading;
 
-        let zero_horizontal_advance = self
+        let zero_advance = self
             .glyph_index('0')
             .and_then(|idx| self.glyph_h_advance(idx))
             .map(Au::from_f64_px);
-        let ic_horizontal_advance = self
+        let ic_advance = self
             .glyph_index('\u{6C34}')
             .and_then(|idx| self.glyph_h_advance(idx))
             .map(Au::from_f64_px);
@@ -273,9 +273,9 @@ impl PlatformFontMethods for PlatformFont {
             descent: au_from_du_s(dm.descent as i32),
             max_advance,
             average_advance,
-            line_gap: au_from_du_s(line_height),
-            zero_horizontal_advance,
-            ic_horizontal_advance,
+            line_height: au_from_du_s(line_height),
+            zero_advance,
+            ic_advance,
             space_advance,
         };
         debug!("Font metrics (@{} pt): {:?}", self.em_size * 12., metrics);

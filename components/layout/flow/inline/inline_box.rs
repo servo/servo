@@ -274,7 +274,7 @@ impl InlineBoxContainerState {
         let (ascent, descent, line_gap) = (
             font_metrics.ascent,
             font_metrics.descent,
-            font_metrics.line_gap,
+            font_metrics.line_height,
         );
         let leading = line_gap - (ascent + descent);
         leading.scale_by(0.5) + ascent
