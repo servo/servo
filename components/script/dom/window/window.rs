@@ -2365,7 +2365,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
     /// <https://html.spec.whatwg.org/multipage/#dom-name>
     fn SetName(&self, name: DOMString) {
         if let Some(proxy) = self.undiscarded_window_proxy() {
-            proxy.set_name(name);
+            proxy.set_name(&name);
         }
     }
 
@@ -2631,8 +2631,14 @@ impl Window {
         // and aligning the y-coordinate y of the viewport scrolling area with the top of
         // the viewport.
         let scrolling_area = self.scrolling_area_query(cx, None).to_f32();
-        let x = xfinite.clamp(0.0, 0.0f32.max(scrolling_area.width() - viewport.width));
-        let y = yfinite.clamp(0.0, 0.0f32.max(scrolling_area.height() - viewport.height));
+        let x = xfinite.clamp(
+            0.0f32.min(scrolling_area.min_x()),
+            0.0f32.max(scrolling_area.max_x() - viewport.width),
+        );
+        let y = yfinite.clamp(
+            0.0f32.min(scrolling_area.min_y()),
+            0.0f32.max(scrolling_area.max_y() - viewport.height),
+        );
 
         // Step 10: If position is the same as the viewport’s current scroll position, and
         // the viewport does not have an ongoing smooth scroll, abort these steps.
@@ -2877,6 +2883,7 @@ impl Window {
             paint_timing_info: document.paint_timing_info(),
             document_context,
             accessibility,
+            new_top_layer: document.overlay_handler().top_layer_opaque_nodes(),
         };
 
         let Some(reflow_result) = self.layout.borrow_mut().reflow(reflow) else {
@@ -3968,7 +3975,7 @@ impl Window {
             let last_painted_element = record.last_painted_element.and_then(resolve);
             document.store_container_timing_record(
                 record,
-                identifier.into(),
+                identifier,
                 &root_element,
                 last_painted_element.as_deref(),
             );

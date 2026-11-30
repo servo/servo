@@ -270,11 +270,13 @@ impl FlexLineItem<'_> {
         let container_writing_mode = containing_block.style.writing_mode;
         let style = self.item.box_.style();
 
+        let physical_content_rect =
+            content_rect.as_physical_deprecated(flex_context.containing_block);
         let mut fragment = BoxFragment::new(
             fragment_info,
             style.clone(),
             self.layout_result.fragments,
-            Default::default(),
+            physical_content_rect,
             PhysicalBoxSides::from_logical(
                 flex_context.sides_to_flow_relative(self.item.padding),
                 flex_context.sides_to_flow_relative(self.item.border),
@@ -288,11 +290,6 @@ impl FlexLineItem<'_> {
         // descendants, then lay out any relevant absolutely-positioned children. This
         // will remove those children from `self.positioning_context`.
         if style.establishes_containing_block_for_absolute_descendants(flags) {
-            // `layout_collected_children()` assumes that the physical content rect
-            // has already been resolved.
-            fragment
-                .base
-                .set_rect(content_rect.as_physical_deprecated(flex_context.containing_block));
             self.layout_result
                 .positioning_context
                 .layout_collected_children(flex_context.layout_context, &mut fragment);
@@ -2734,17 +2731,31 @@ impl FlexItemBox {
     ) -> Au {
         let mut positioning_context = PositioningContext::default();
 
+        let inline_stretch_size = flex_context
+            .containing_block
+            .inline_stretch_size(pbm_auto_is_zero.cross);
+
         // We are computing the intrinsic block size, so the tentative block size that we use
         // as an input to the intrinsic inline sizes needs to ignore the values of the sizing
         // properties in the block axis.
-        let tentative_block_size = SizeConstraint::default();
+        let tentative_block_size = self
+            .independent_formatting_context
+            .tentative_block_content_size(preferred_aspect_ratio, inline_stretch_size)
+            .map(|tentative_block_content_size| {
+                let block_stretch_size = flex_context
+                    .containing_block
+                    .block_stretch_size(pbm_auto_is_zero.main);
+                SizeConstraint::Definite(Size::Initial.resolve_for_preferred(
+                    Size::FitContent,
+                    block_stretch_size,
+                    &LazyCell::new(|| tentative_block_content_size),
+                ))
+            })
+            .unwrap_or_default();
 
         // TODO: This is wrong if the item writing mode is different from the flex
         // container's writing mode.
         let inline_size = LazyCell::new(|| {
-            let stretch_size = flex_context
-                .containing_block
-                .inline_stretch_size(pbm_auto_is_zero.cross);
             let get_content_size = || {
                 self.inline_content_sizes(
                     flex_context,
@@ -2756,7 +2767,7 @@ impl FlexItemBox {
                 LogicalAxis::Inline,
                 automatic_inline_size,
                 Au::zero,
-                stretch_size,
+                inline_stretch_size,
                 get_content_size,
                 false,
                 || None, /* ratio_dependent_block_size */

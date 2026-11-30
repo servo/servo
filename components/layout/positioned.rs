@@ -27,7 +27,7 @@ use crate::dom_traversal::{Contents, NodeAndStyleInfo};
 use crate::formatting_contexts::IndependentFormattingContext;
 use crate::fragment_tree::{
     BoxFragment, Fragment, FragmentFlags, HoistedSharedFragment, LayoutRootFragment,
-    PhysicalBoxSides,
+    PhysicalBoxSides, WithLogicalRect,
 };
 use crate::geom::{
     AuOrAuto, LogicalRect, LogicalSides, LogicalSides1D, LogicalVec2, PhysicalPoint, PhysicalRect,
@@ -257,8 +257,8 @@ impl PositioningContext {
         layout_context: &LayoutContext,
         containing_block: &ContainingBlock,
         base: &LayoutBoxBase,
-        fragment_layout_fn: impl FnOnce(&mut Self) -> BoxFragment,
-    ) -> BoxFragment {
+        fragment_layout_fn: impl FnOnce(&mut Self) -> WithLogicalRect<BoxFragment>,
+    ) -> WithLogicalRect<BoxFragment> {
         // If a new `PositioningContext` isn't necessary, simply create the fragment using
         // the given closure and the current `PositioningContext`.
         let establishes_containing_block_for_absolutes = base
@@ -273,12 +273,14 @@ impl PositioningContext {
 
         // Lay out all of the absolutely positioned children for this fragment, and, if it
         // isn't a containing block for fixed elements, then pass those up to the parent.
-        new_context.layout_collected_children(layout_context, &mut new_fragment);
+        new_context.layout_collected_children(layout_context, &mut new_fragment.fragment);
         self.append(new_context);
 
         if base.style.get_box().position == Position::Relative {
-            new_fragment.base.translate_rect(
-                relative_adjustement(&base.style, containing_block)
+            let relative_adjustement = relative_adjustement(&base.style, containing_block);
+            new_fragment.logical_rect.start_corner += relative_adjustement;
+            new_fragment.fragment.base.translate_rect(
+                relative_adjustement
                     .to_physical_offset(containing_block.style.writing_mode)
                     .into(),
             );
@@ -292,11 +294,15 @@ impl PositioningContext {
         debug_assert!(
             style.establishes_containing_block_for_absolute_descendants(fragment.base.flags)
         );
+        // Retain top layer boxes, so they do not get laid out against this box and instead end up
+        // in the initial containing block.
         if style.establishes_containing_block_for_all_descendants(fragment.base.flags) {
-            self.absolutes.clear();
-        } else {
             self.absolutes
-                .retain(|hoisted_box| hoisted_box.position() == Position::Fixed);
+                .retain(|hoisted_box| hoisted_box.in_top_layer());
+        } else {
+            self.absolutes.retain(|hoisted_box| {
+                hoisted_box.position() == Position::Fixed || hoisted_box.in_top_layer()
+            });
         }
     }
 
@@ -311,14 +317,20 @@ impl PositioningContext {
             style.establishes_containing_block_for_absolute_descendants(new_fragment.base.flags)
         );
 
+        // Hoist top layer boxes, so they do not get laid out right here.
+        let (mut boxes_to_continue_hoisting, mut absolutes) = self
+            .absolutes
+            .drain(..)
+            .partition(|hoisted_box| hoisted_box.in_top_layer());
+        boxes_to_continue_hoisting_out.append(&mut boxes_to_continue_hoisting);
+
         if style.establishes_containing_block_for_all_descendants(new_fragment.base.flags) {
-            boxes_to_layout_out.append(&mut self.absolutes);
+            boxes_to_layout_out.append(&mut absolutes);
             return;
         }
 
         // TODO: This could potentially use `extract_if` when that is stabilized.
-        let (mut boxes_to_layout, mut boxes_to_continue_hoisting) = self
-            .absolutes
+        let (mut boxes_to_layout, mut boxes_to_continue_hoisting) = absolutes
             .drain(..)
             .partition(|hoisted_box| hoisted_box.position() != Position::Fixed);
         boxes_to_layout_out.append(&mut boxes_to_layout);
@@ -473,6 +485,14 @@ impl HoistedAbsolutelyPositionedBox {
         position
     }
 
+    fn in_top_layer(&self) -> bool {
+        self.absolutely_positioned_box
+            .borrow()
+            .context
+            .style()
+            .in_top_layer()
+    }
+
     fn layout_many(
         layout_context: &LayoutContext,
         mut boxes: Vec<Self>,
@@ -550,9 +570,14 @@ impl HoistedAbsolutelyPositionedBox {
             &absolute_containing_block.content_box_size(),
             containing_block_writing_mode,
         );
-        let static_position_rect = self
-            .static_position_rect()
-            .in_writing_mode(containing_block_size, containing_block_writing_mode);
+        // https://drafts.csswg.org/css-position-4/#top-styling
+        // > Unless overridden by another specification, its static position for left, right, and top is zero.
+        let static_position_rect = if self.in_top_layer() {
+            StaticPositionRect::default()
+        } else {
+            self.static_position_rect()
+                .in_writing_mode(containing_block_size, containing_block_writing_mode)
+        };
         let logical_containing_block_rect = LogicalRect::from_physical(
             containing_block_rect,
             containing_block_writing_mode,

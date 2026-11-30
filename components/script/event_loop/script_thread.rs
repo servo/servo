@@ -275,8 +275,8 @@ impl Default for SharedRwLocks {
 }
 
 #[derive(JSTraceable)]
-// ScriptThread instances are rooted on creation, so this is okay
-#[cfg_attr(crown, expect(crown::unrooted_must_root))]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::allow_unrooted_in_rc)]
 pub struct ScriptThread {
     /// A reference to the currently operating `ScriptThread`. This should always be
     /// upgradable to an `Rc` as long as the `ScriptThread` is running.
@@ -1886,12 +1886,14 @@ impl ScriptThread {
                 parent: parent_id,
                 child: child_id,
                 aborted,
+                initial_about_blank,
             } => self.handle_iframe_finished_loading(
                 cx,
                 parent_id,
                 browsing_context_id,
                 child_id,
                 aborted,
+                initial_about_blank,
             ),
             ScriptThreadMessage::DispatchStorageEvent(
                 pipeline_id,
@@ -2201,6 +2203,9 @@ impl ScriptThread {
             },
             DevtoolScriptControlMsg::GetXPath(id, node_id, reply) => {
                 devtools::handle_get_xpath(&self.devtools_state, id, &node_id, reply)
+            },
+            DevtoolScriptControlMsg::GetBackgroundColor(id, node_id, reply) => {
+                devtools::handle_get_background_color(cx, &self.devtools_state, id, &node_id, reply)
             },
             DevtoolScriptControlMsg::GetInnerOrOuterHTML(id, node_id, reply, html_type) => {
                 devtools::handle_get_inner_or_outer_html(
@@ -3445,13 +3450,14 @@ impl ScriptThread {
         browsing_context_id: BrowsingContextId,
         child_id: PipelineId,
         aborted: bool,
+        initial_about_blank: bool,
     ) {
         let iframe = self
             .documents
             .borrow()
             .find_iframe(parent_id, browsing_context_id);
         match iframe {
-            Some(iframe) => iframe.load_finished(cx, child_id, aborted),
+            Some(iframe) => iframe.load_finished(cx, child_id, aborted, initial_about_blank),
             None => warn!("Message sent to closed pipeline {}.", parent_id),
         }
     }
@@ -3778,7 +3784,7 @@ impl ScriptThread {
             incomplete.opener,
         );
         if let Some(name) = incomplete.frame_name {
-            window_proxy.set_name(DOMString::from(name));
+            window_proxy.set_name(&DOMString::from(name));
         }
         if window_proxy.parent().is_some() {
             // https://html.spec.whatwg.org/multipage/#navigating-across-documents:delaying-load-events-mode-2

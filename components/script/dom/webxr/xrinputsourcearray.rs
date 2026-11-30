@@ -84,6 +84,7 @@ impl XRInputSourceArray {
 
         rooted_vec!(let mut removed);
         if let Some(i) = self.input_sources.borrow().iter().find(|i| i.id() == id) {
+            #[cfg(feature = "gamepad")]
             i.gamepad().update_connected(false);
             removed.push(Dom::from_ref(&**i));
         } else {
@@ -118,6 +119,7 @@ impl XRInputSourceArray {
 
         rooted_vec!(let mut removed);
         if let Some(i) = self.input_sources.borrow().iter().find(|i| i.id() == id) {
+            #[cfg(feature = "gamepad")]
             i.gamepad().update_connected(false);
             removed.push(Dom::from_ref(&**i));
         } else {

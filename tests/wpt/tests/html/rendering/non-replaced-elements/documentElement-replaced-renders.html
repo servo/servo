@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+    <title>Replacing the document element renders the new contents</title>
+    <meta name="author" title="Mukilan Thiyagarajan" href="mailto:mukilan@igalia.com">
+    <link rel="match" href="documentElement-replaced-renders-ref.html">
+</head>
+<body>
+    <div style="width: 100px; height: 100px; background: red"></div>
+    <script>
+        // Wait for fonts.ready to be fulfilled so that the missing invalidation issue
+        // is not masked by the restyles or layouts triggered by transient operations.
+        document.fonts.ready.then(() => {
+            const oldRoot = document.documentElement;
+            const html = document.createElement("html");
+            html.innerHTML = "<body><div style='width: 100px; height: 100px; background: green'></div></body>";
+            document.replaceChild(html, oldRoot);
+            // Remove the class from the old documentElement as that is what the
+            // WPT runner's WebDriverRefTestExecutor waits on.
+            oldRoot.classList.remove("reftest-wait");
+        });
+    </script>
+</body>
+</html>

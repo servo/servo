@@ -8,7 +8,8 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::conversions::ToJSValConvertible;
 use js::gc::MutableHandleValue;
-use js::jsval::NullValue;
+use js::jsapi::Heap;
+use js::jsval::{JSVal, NullValue};
 use js::rust::HandleValue;
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::IDBObjectStoreBinding::IDBIndexParameters;
@@ -99,6 +100,8 @@ pub struct IDBObjectStore {
     reflector_: Reflector,
     name: DomRefCell<TracedDOMString>,
     key_path: Option<KeyPath>,
+    #[ignore_malloc_size_of = "mozjs"]
+    cached_key_path: Heap<JSVal>,
     index_set: DomRefCell<HashMap<TracedDOMString, Dom<IDBIndex>>>,
     abort_state_on_abort: DomRefCell<Option<IDBObjectStoreRollbackState>>,
     transaction: Dom<IDBTransaction>,
@@ -149,6 +152,7 @@ impl IDBObjectStore {
             reflector_: Reflector::new(),
             name: DomRefCell::new(name.traced()),
             key_path,
+            cached_key_path: Heap::default(),
             index_set: DomRefCell::new(HashMap::new()),
             abort_state_on_abort: DomRefCell::new(Some(IDBObjectStoreRollbackState {
                 newly_created_during_transaction,
@@ -962,10 +966,15 @@ impl IDBObjectStoreMethods<crate::DomTypeHolder> for IDBObjectStore {
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbobjectstore-keypath>
     fn KeyPath(&self, cx: &mut JSContext, mut ret_val: MutableHandleValue) {
-        match &self.key_path {
-            Some(KeyPath::String(path)) => path.to_jsval(cx, ret_val),
-            Some(KeyPath::StringSequence(paths)) => paths.to_jsval(cx, ret_val),
-            None => ret_val.set(NullValue()),
+        if self.cached_key_path.get().is_undefined() {
+            match &self.key_path {
+                Some(KeyPath::String(path)) => path.to_jsval(cx, ret_val.reborrow()),
+                Some(KeyPath::StringSequence(paths)) => paths.to_jsval(cx, ret_val.reborrow()),
+                None => ret_val.set(NullValue()),
+            }
+            self.cached_key_path.set(ret_val.get());
+        } else {
+            ret_val.set(self.cached_key_path.get());
         }
     }
 

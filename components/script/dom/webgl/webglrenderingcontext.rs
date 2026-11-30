@@ -2863,12 +2863,10 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.5>
     fn BindBuffer(&self, cx: &mut JSContext, target: u32, buffer: Option<&WebGLBuffer>) {
-        let current_vao;
         let slot = match target {
             constants::ARRAY_BUFFER => &self.bound_buffer_array,
             constants::ELEMENT_ARRAY_BUFFER => {
-                current_vao = self.current_vao(cx);
-                current_vao.element_array_buffer()
+                return self.current_vao(cx).bind_element_array_buffer(self, buffer);
             },
             _ => return self.webgl_error(InvalidEnum),
         };
@@ -3215,6 +3213,14 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
             0
         {
             return self.webgl_error(InvalidValue);
+        }
+        // https://registry.khronos.org/webgl/specs/latest/2.0/#4.7.9
+        if mask & constants::COLOR_BUFFER_BIT != 0 &&
+            self.bound_draw_framebuffer
+                .get()
+                .is_some_and(|framebuffer| framebuffer.has_integer_color_draw_buffer())
+        {
+            return self.webgl_error(InvalidOperation);
         }
 
         self.send_command(WebGLCommand::Clear(mask));
