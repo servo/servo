@@ -93,18 +93,11 @@ jobs:
       - name: unPackage binary (unzip)
         if: ${{ inputs.compressed-file-path != '' && !contains(inputs.compressed-file-path, '.tar.gz') }}
         run: unzip ${{ inputs.compressed-file-path }}
-      - name: Setup Python
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/setup-python
-      - name: Change Mirror Priorities
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/apt-mirrors
-      - name: Bootstrap dependencies
-        if: ${{ runner.environment != 'self-hosted' && (inputs.speedometer || inputs.dromaeo) }}
+      - uses: $/.github/actions/setup-ci
         timeout-minutes: 30
-        run: |
-          sudo apt update
-          ./mach bootstrap --yes --skip-lints --skip-nextest
+        with:
+          llvm: ${{ inputs.file-size == true && inputs.profile == 'production' }}
+          bootstrap: ${{ (inputs.speedometer || inputs.dromaeo) && 'hosted' || 'skip' }}
       - uses: bencherdev/bencher@main
       - name: File size
         if: ${{ inputs.file-size == true }}
@@ -112,11 +105,6 @@ jobs:
             ./etc/ci/bencher.py filesize ${{ inputs.binary-path }} ${{ inputs.target }}-${{ inputs.profile }} --bmf-output size.json
             echo "SERVO_FILE_SIZE_RESULT=size.json" >> "$GITHUB_ENV"
       # We'll additionally strip and measure the size of the binary when using production profile
-      - name: Install LLVM
-        if: ${{ inputs.file-size == true && inputs.profile == 'production' }}
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "17"
       - name: File size (llvm stripped)
         if: ${{ inputs.file-size == true && inputs.profile == 'production' }}
         run: |

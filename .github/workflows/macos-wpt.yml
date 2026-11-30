@@ -33,13 +33,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.profile }}-binary-${{ env.NAME }}
-      - name: Setup Python
-        uses: ./.github/actions/setup-python
-      - name: Prep test environment
+      - name: Extract test binaries
+        run: gtar -xzf target.tar.gz
+      - uses: $/.github/actions/setup-ci
         timeout-minutes: 60
-        run: |
-          gtar -xzf target.tar.gz
-          ./mach bootstrap --yes --skip-lints --skip-nextest
       - name: Smoketest
         run: ./mach smoketest --profile ${{ inputs.profile }}
       - name: Run tests

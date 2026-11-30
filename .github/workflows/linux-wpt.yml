@@ -83,17 +83,13 @@ jobs:
           path: ${{ inputs.profile }}-binary-linux
       - name: unPackage binary
         run: tar -xzf ${{ inputs.profile }}-binary-linux/servo-tech-demo.tar.gz
-      - name: Setup Python
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/setup-python
-      - name: Change Mirror Priorities
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/apt-mirrors
-      - name: Bootstrap dependencies
+      - uses: $/.github/actions/setup-ci
+        timeout-minutes: 30
+        with:
+          bootstrap: always
+      - name: Set up WPT system dependencies
         timeout-minutes: 30
         run: |
-          sudo apt update
-          ./mach bootstrap --yes --skip-lints --skip-nextest
           # FIXME #35029
           sudo apt purge -y fonts-droid-fallback
           sudo apt-get install -y earlyoom

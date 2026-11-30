@@ -117,32 +117,17 @@ jobs:
           tool-cache: false
           large-packages: false
           swap-storage: false
-      - name: Install LLVM and Clang
-        uses: KyleMayes/install-llvm-action@v2
+      - uses: $/.github/actions/setup-ci
+        timeout-minutes: 30
         with:
-          version: "20.1"
-          directory: ${{ runner.temp }}/llvm
-      - name: Set LIBCLANG_PATH env
-        run: echo "LIBCLANG_PATH=${LLVM_PATH}/lib" >> $GITHUB_ENV
-      - name: Setup Python
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/setup-python
-      - name: Change Mirror Priorities
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/apt-mirrors
-      - name: Install cargo nextest
-        if: ${{ inputs.unit-tests }}
-        uses: taiki-e/install-action@v2
-        with:
-          tool: nextest@0.9.140
-      - name: Bootstrap dependencies
+          llvm: true
+          nextest: ${{ inputs.unit-tests }}
+      - name: Install tshark and shellcheck
         if: ${{ runner.environment != 'self-hosted' }}
         timeout-minutes: 30
         run: |
-          sudo apt update
           echo "wireshark-common wireshark-common/install-setuid boolean true" | sudo debconf-set-selections
           sudo apt install -qy tshark shellcheck
-          ./mach bootstrap --yes --skip-lints --skip-nextest
 
       # Only enable `sccache` on forks. On the main repository we suffer from too much cache-trashing,
       # and also don't need it for builds running on our self-hosted runners (cached cargo target directory).
@@ -262,13 +247,7 @@ jobs:
           tool-cache: false
           large-packages: false
           swap-storage: false
-      - name: Install LLVM and Clang
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "20.1"
-          directory: ${{ runner.temp }}/llvm
-      - name: Set LIBCLANG_PATH env
-        run: echo "LIBCLANG_PATH=${LLVM_PATH}/lib" >> $GITHUB_ENV
+      - uses: $/.github/actions/setup-llvm
       - name: Setup Python
         uses: ./.github/actions/setup-python
       - name: Determine MSRV
@@ -303,13 +282,7 @@ jobs:
           tool-cache: false
           large-packages: false
           swap-storage: false
-      - name: Install LLVM and Clang
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "20.1"
-          directory: ${{ runner.temp }}/llvm
-      - name: Set LIBCLANG_PATH env
-        run: echo "LIBCLANG_PATH=${LLVM_PATH}/lib" >> $GITHUB_ENV
+      - uses: $/.github/actions/setup-llvm
       - name: Setup Python
         uses: ./.github/actions/setup-python
       - name: Change Mirror Priorities
