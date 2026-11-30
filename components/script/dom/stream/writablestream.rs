@@ -446,9 +446,9 @@ impl WritableStream {
     }
 
     /// <https://streams.spec.whatwg.org/#writable-stream-mark-first-write-request-in-flight>
-    pub(crate) fn mark_first_write_request_in_flight(&self) {
-        let mut in_flight_write_request = self.in_flight_write_request.borrow_mut();
-        let mut write_requests = self.write_requests.borrow_mut();
+    pub(crate) fn mark_first_write_request_in_flight(&self, cx: &mut JSContext) {
+        let mut in_flight_write_request = self.in_flight_write_request.safe_borrow_mut(cx.no_gc());
+        let mut write_requests = self.write_requests.safe_borrow_mut(cx.no_gc());
 
         // Assert: stream.[[inFlightWriteRequest]] is undefined.
         assert!(in_flight_write_request.is_none());
@@ -463,9 +463,9 @@ impl WritableStream {
     }
 
     /// <https://streams.spec.whatwg.org/#writable-stream-mark-close-request-in-flight>
-    pub(crate) fn mark_close_request_in_flight(&self) {
-        let mut in_flight_close_request = self.in_flight_close_request.borrow_mut();
-        let mut close_request = self.close_request.borrow_mut();
+    pub(crate) fn mark_close_request_in_flight(&self, cx: &mut JSContext) {
+        let mut in_flight_close_request = self.in_flight_close_request.safe_borrow_mut(cx.no_gc());
+        let mut close_request = self.close_request.safe_borrow_mut(cx.no_gc());
 
         // Assert: stream.[[inFlightCloseRequest]] is undefined.
         assert!(in_flight_close_request.is_none());

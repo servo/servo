@@ -804,7 +804,7 @@ impl WritableStreamDefaultController {
         };
 
         // Perform ! WritableStreamMarkCloseRequestInFlight(stream).
-        stream.mark_close_request_in_flight();
+        stream.mark_close_request_in_flight(cx);
 
         // Perform ! DequeueValue(controller).
         self.queue.dequeue_value(cx, None);
@@ -904,7 +904,7 @@ impl WritableStreamDefaultController {
         };
 
         // Perform ! WritableStreamMarkFirstWriteRequestInFlight(stream).
-        stream.mark_first_write_request_in_flight();
+        stream.mark_first_write_request_in_flight(cx);
 
         // Let sinkWritePromise be the result of performing controller.[[writeAlgorithm]], passing in chunk.
         let sink_write_promise = self.call_write_algorithm(cx, chunk, global);
