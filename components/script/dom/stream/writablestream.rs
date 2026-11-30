@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::mem;
 use std::ptr::{self};
@@ -261,7 +261,7 @@ impl WritableStream {
         self.get_stored_error(stored_error.handle_mut());
 
         // For each writeRequest of stream.[[writeRequests]]:
-        rooted!(&in(cx) let write_requests = mem::take(&mut *self.write_requests.borrow_mut()));
+        rooted!(&in(cx) let write_requests = mem::take(&mut *self.write_requests.safe_borrow_mut(cx.no_gc())));
         for request in write_requests.iter() {
             // Reject writeRequest with storedError.
             request.reject(cx, stored_error.handle());
@@ -281,7 +281,7 @@ impl WritableStream {
 
         // Let abortRequest be stream.[[pendingAbortRequest]].
         // Set stream.[[pendingAbortRequest]] to undefined.
-        rooted!(&in(cx) let pending_abort_request = self.pending_abort_request.borrow_mut().take());
+        rooted!(&in(cx) let pending_abort_request = self.pending_abort_request.safe_borrow_mut(cx.no_gc()).take());
         if let Some(pending_abort_request) = &*pending_abort_request {
             // If abortRequest’s was already erroring is true,
             if pending_abort_request.was_already_erroring {
@@ -336,7 +336,7 @@ impl WritableStream {
         self.get_stored_error(stored_error.handle_mut());
 
         // If stream.[[closeRequest]] is not undefined
-        rooted!(&in(cx) let close_request = self.close_request.borrow_mut().take());
+        rooted!(&in(cx) let close_request = self.close_request.safe_borrow_mut(cx.no_gc()).take());
         if let Some(ref close_request) = *close_request {
             // Assert: stream.[[inFlightCloseRequest]] is undefined.
             assert!(self.in_flight_close_request.borrow().is_none());
@@ -369,7 +369,7 @@ impl WritableStream {
 
     /// <https://streams.spec.whatwg.org/#writable-stream-finish-in-flight-write>
     pub(crate) fn finish_in_flight_write(&self, cx: &mut JSContext) {
-        rooted!(&in(cx) let in_flight_write_request = self.in_flight_write_request.borrow_mut().take());
+        rooted!(&in(cx) let in_flight_write_request = self.in_flight_write_request.safe_borrow_mut(cx.no_gc()).take());
         let Some(ref in_flight_write_request) = *in_flight_write_request else {
             // Assert: stream.[[inFlightWriteRequest]] is not undefined.
             unreachable!("Stream should have a write request");
@@ -446,9 +446,9 @@ impl WritableStream {
     }
 
     /// <https://streams.spec.whatwg.org/#writable-stream-mark-first-write-request-in-flight>
-    pub(crate) fn mark_first_write_request_in_flight(&self) {
-        let mut in_flight_write_request = self.in_flight_write_request.borrow_mut();
-        let mut write_requests = self.write_requests.borrow_mut();
+    pub(crate) fn mark_first_write_request_in_flight(&self, cx: &mut JSContext) {
+        let mut in_flight_write_request = self.in_flight_write_request.safe_borrow_mut(cx.no_gc());
+        let mut write_requests = self.write_requests.safe_borrow_mut(cx.no_gc());
 
         // Assert: stream.[[inFlightWriteRequest]] is undefined.
         assert!(in_flight_write_request.is_none());
@@ -463,9 +463,9 @@ impl WritableStream {
     }
 
     /// <https://streams.spec.whatwg.org/#writable-stream-mark-close-request-in-flight>
-    pub(crate) fn mark_close_request_in_flight(&self) {
-        let mut in_flight_close_request = self.in_flight_close_request.borrow_mut();
-        let mut close_request = self.close_request.borrow_mut();
+    pub(crate) fn mark_close_request_in_flight(&self, cx: &mut JSContext) {
+        let mut in_flight_close_request = self.in_flight_close_request.safe_borrow_mut(cx.no_gc());
+        let mut close_request = self.close_request.safe_borrow_mut(cx.no_gc());
 
         // Assert: stream.[[inFlightCloseRequest]] is undefined.
         assert!(in_flight_close_request.is_none());
@@ -481,7 +481,7 @@ impl WritableStream {
 
     /// <https://streams.spec.whatwg.org/#writable-stream-finish-in-flight-close>
     pub(crate) fn finish_in_flight_close(&self, cx: &mut JSContext) {
-        rooted!(&in(cx) let in_flight_close_request = self.in_flight_close_request.borrow_mut().take());
+        rooted!(&in(cx) let in_flight_close_request = self.in_flight_close_request.safe_borrow_mut(cx.no_gc()).take());
         let Some(ref in_flight_close_request) = *in_flight_close_request else {
             // Assert: stream.[[inFlightCloseRequest]] is not undefined.
             unreachable!("in_flight_close_request must be Some");
@@ -502,7 +502,7 @@ impl WritableStream {
             self.stored_error.set(UndefinedValue());
 
             // If stream.[[pendingAbortRequest]] is not undefined,
-            rooted!(&in(cx) let pending_abort_request = self.pending_abort_request.borrow_mut().take());
+            rooted!(&in(cx) let pending_abort_request = self.pending_abort_request.safe_borrow_mut(cx.no_gc()).take());
             if let Some(pending_abort_request) = &*pending_abort_request {
                 // Resolve stream.[[pendingAbortRequest]]'s promise with undefined.
                 pending_abort_request.promise.resolve_native(cx, &());
@@ -536,7 +536,7 @@ impl WritableStream {
         global: &GlobalScope,
         error: SafeHandleValue,
     ) {
-        rooted!(&in(cx) let in_flight_close_request = self.in_flight_close_request.borrow_mut().take());
+        rooted!(&in(cx) let in_flight_close_request = self.in_flight_close_request.safe_borrow_mut(cx.no_gc()).take());
         let Some(ref in_flight_close_request) = *in_flight_close_request else {
             // Assert: stream.[[inFlightCloseRequest]] is not undefined.
             unreachable!("Inflight close request must be defined.");
@@ -552,7 +552,7 @@ impl WritableStream {
         assert!(self.is_erroring() || self.is_writable());
 
         // If stream.[[pendingAbortRequest]] is not undefined,
-        rooted!(&in(cx) let pending_abort_request = self.pending_abort_request.borrow_mut().take());
+        rooted!(&in(cx) let pending_abort_request = self.pending_abort_request.safe_borrow_mut(cx.no_gc()).take());
         if let Some(pending_abort_request) = &*pending_abort_request {
             // Reject stream.[[pendingAbortRequest]]'s promise with error.
             pending_abort_request.promise.reject_native(cx, &error);
@@ -572,7 +572,7 @@ impl WritableStream {
         global: &GlobalScope,
         error: SafeHandleValue,
     ) {
-        rooted!(&in(cx) let in_flight_write_request = self.in_flight_write_request.borrow_mut().take());
+        rooted!(&in(cx) let in_flight_write_request = self.in_flight_write_request.safe_borrow_mut(cx.no_gc()).take());
         let Some(ref in_flight_write_request) = *in_flight_write_request else {
             // Assert: stream.[[inFlightWriteRequest]] is not undefined.
             unreachable!("Inflight write request must be defined.");
@@ -631,7 +631,7 @@ impl WritableStream {
 
         // Append promise to stream.[[writeRequests]].
         self.write_requests
-            .borrow_mut()
+            .safe_borrow_mut(cx.no_gc())
             .push_back(promise.to_traced());
 
         // Return promise.
@@ -710,7 +710,7 @@ impl WritableStream {
         // whose promise is promise,
         // reason is reason,
         // and was already erroring is wasAlreadyErroring.
-        *self.pending_abort_request.borrow_mut() = Some(PendingAbortRequest {
+        *self.pending_abort_request.safe_borrow_mut(cx.no_gc()) = Some(PendingAbortRequest {
             promise: promise.to_traced(),
             reason: Heap::boxed(reason.get()),
             was_already_erroring,
@@ -747,7 +747,7 @@ impl WritableStream {
         let promise = Promise::new(cx, global);
 
         // Set stream.[[closeRequest]] to promise.
-        *self.close_request.borrow_mut() = Some(promise.to_traced());
+        *self.close_request.safe_borrow_mut(cx.no_gc()) = Some(promise.to_traced());
 
         // Let writer be stream.[[writer]].
         // If writer is not undefined,
@@ -867,7 +867,7 @@ impl WritableStream {
 
         // Let backpressurePromise be a new promise.
         let backpressure_promise = Promise::new(cx, &global);
-        rooted!(&in(cx) let backpressure_promise = RcHolder(Rc::new(RefCell::new(Some(backpressure_promise.to_traced())))));
+        rooted!(&in(cx) let backpressure_promise = RcHolder(Rc::new(DomRefCell::new(Some(backpressure_promise.to_traced())))));
 
         // Let controller be a new WritableStreamDefaultController.
         let controller = WritableStreamDefaultController::new(
@@ -1120,7 +1120,7 @@ pub(crate) struct CrossRealmTransformWritable {
 
     /// The `backpressurePromise` used in the algorithm.
     #[conditional_malloc_size_of]
-    backpressure_promise: Rc<RefCell<Option<TracedPromise>>>,
+    backpressure_promise: Rc<DomRefCell<Option<TracedPromise>>>,
 }
 
 impl CrossRealmTransformWritable {
@@ -1144,7 +1144,7 @@ impl CrossRealmTransformWritable {
             self.controller.error_if_needed(cx, value.handle(), global);
         }
 
-        rooted!(&in(cx) let backpressure_promise = self.backpressure_promise.borrow_mut().take());
+        rooted!(&in(cx) let backpressure_promise = self.backpressure_promise.safe_borrow_mut(cx.no_gc()).take());
 
         // Note: the below steps are for both "pull" and "error" types.
         // If backpressurePromise is not undefined,
