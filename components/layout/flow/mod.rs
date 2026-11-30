@@ -8,9 +8,8 @@
 use std::sync::Arc;
 
 use app_units::{Au, MAX_AU};
-use fonts::FontContext;
 use inline::InlineFormattingContext;
-use layout_api::LayoutNode;
+use layout_api::{LayoutNode, TextAreaSize};
 use malloc_size_of_derive::MallocSizeOf;
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator};
 use script::layout_dom::ServoLayoutNode;
@@ -24,6 +23,7 @@ use style::servo::selector_parser::PseudoElement;
 use style::values::computed::{AlignmentBaseline, BaselineShift};
 use style::values::generics::box_::BaselineShiftKeyword;
 use style::values::specified::align::AlignFlags;
+use style::values::specified::length::compute_unitless_value_as_servo_character_width;
 use style::values::specified::{Display, TextAlignKeyword};
 
 use crate::cell::ArcRefCell;
@@ -73,43 +73,7 @@ pub(crate) struct BlockFormattingContext {
     /// This currently drives layouts for textareas as they require sizing based
     /// on their number of rows. This is only Some for <textarea>s, otherwise it
     /// is always None.
-    pub textarea_size: Option<TextareaSize>,
-}
-
-/// Helps format textareas according to their effective size as dictated by the
-/// spec.
-/// <https://html.spec.whatwg.org/multipage/#the-textarea-element-2>
-#[derive(Debug, MallocSizeOf)]
-pub(crate) struct TextareaSize {
-    /// The number of rows in this `<textarea>`, which is used to determine
-    /// its intrinsic block size when it has `field-sizing: fixed`.
-    /// <https://html.spec.whatwg.org/multipage/#textarea-effective-height>
-    /// <https://drafts.csswg.org/css-forms-1/#field-sizing>
-    rows: u32,
-    // TODO(44426): Store cols too, for the intrinsic inline size.
-}
-
-impl TextareaSize {
-    /// Effective block size of this textarea, which is the number of rows
-    /// multiplied by the line height. With no font available, this will
-    /// return None.
-    ///
-    /// <https://html.spec.whatwg.org/multipage/#textarea-effective-height>
-    // TODO(mttr): This should take scrollbar size into consideration.
-    fn effective_block_size(
-        &self,
-        style: &ComputedValues,
-        font_context: &FontContext,
-    ) -> Option<Au> {
-        let font_ref = get_font_for_first_font_for_style(style, font_context)?;
-        let line_height = line_height(
-            style,
-            font_ref.metrics(),
-            &InlineContainerStateFlags::empty(),
-        );
-        let rows = i32::try_from(self.rows).unwrap_or(i32::MAX);
-        Some(line_height * rows)
-    }
+    pub textarea_size: Option<TextAreaSize>,
 }
 
 #[derive(Debug, MallocSizeOf)]
@@ -568,7 +532,24 @@ impl BlockFormattingContext {
             .textarea_size
             .as_ref()
             .and_then(|textarea_size| {
-                textarea_size.effective_block_size(&base?.style, &layout_context.font_context)
+                // Use the "textarea effective height" as the intrinsic block size.
+                //
+                // <https://html.spec.whatwg.org/multipage/#textarea-effective-height>
+                // > The "textarea effective height" of a textarea element is the height in CSS pixels
+                // > of the number of lines given by the element's character height, plus the height
+                // > of a scrollbar in CSS pixels.
+                //
+                // TODO(mttr): This should take scrollbar size into consideration.
+                let style = &base?.style;
+                let font_ref =
+                    get_font_for_first_font_for_style(style, &layout_context.font_context)?;
+                let line_height = line_height(
+                    style,
+                    font_ref.metrics(),
+                    &InlineContainerStateFlags::empty(),
+                );
+                let rows = i32::try_from(textarea_size.rows).unwrap_or(i32::MAX);
+                Some(line_height * rows)
             })
             .unwrap_or(content_block_size);
 
@@ -726,6 +707,32 @@ impl BlockFormattingContext {
 
     pub(crate) fn inline_formatting_context(&self) -> Option<&InlineFormattingContext> {
         self.contents.inline_formatting_context()
+    }
+}
+
+impl ComputeInlineContentSizes for BlockFormattingContext {
+    fn compute_inline_content_sizes(
+        &self,
+        layout_context: &LayoutContext,
+        constraint_space: &ConstraintSpace,
+    ) -> InlineContentSizesResult {
+        if let Some(textarea_size) = &self.textarea_size {
+            // TODO(mttr) ServoCharacterWidth uses the size math for <input type="text">, but
+            // the math for <textarea> is a little different since we need to take
+            // scrollbar size into consideration (but we don't have a scrollbar yet!)
+            //
+            // <https://html.spec.whatwg.org/multipage/#textarea-effective-width>
+            let effective_width = compute_unitless_value_as_servo_character_width(
+                textarea_size.columns as f32,
+                constraint_space.style.get_font().font_size.computed_size(),
+            );
+            return InlineContentSizesResult {
+                sizes: Au::from(effective_width).into(),
+                depends_on_block_constraints: false,
+            };
+        }
+        self.contents
+            .compute_inline_content_sizes(layout_context, constraint_space)
     }
 }
 

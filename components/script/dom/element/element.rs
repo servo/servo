@@ -31,7 +31,7 @@ use js::realm::CurrentRealm;
 use js::rust::HandleObject;
 use layout_api::{
     ACCESSKIT_ROLE_TO_ARIA_ROLE, AccessibilityDamage, LayoutDamage, QueryMsg,
-    ScrollContainerQueryFlags, StyleData, with_layout_state,
+    ScrollContainerQueryFlags, StyleData, TextAreaSize, with_layout_state,
 };
 use net_traits::ReferrerPolicy;
 use net_traits::request::{CorsSettings, CredentialsMode};
@@ -1584,26 +1584,6 @@ impl<'dom> LayoutDom<'dom, Element> {
             push(PropertyDeclaration::AspectRatio(Box::new(aspect_ratio)));
         }
 
-        let cols = self
-            .downcast::<HTMLTextAreaElement>()
-            .map(LayoutDom::get_cols);
-        if let Some(cols) = cols {
-            let cols = cols as i32;
-            if cols > 0 {
-                // TODO(mttr) ServoCharacterWidth uses the size math for <input type="text">, but
-                // the math for <textarea> is a little different since we need to take
-                // scrollbar size into consideration (but we don't have a scrollbar yet!)
-                //
-                // https://html.spec.whatwg.org/multipage/#textarea-effective-width
-                let value = specified::NoCalcLength::from_servo_character_width(cols);
-                push(PropertyDeclaration::Width(
-                    specified::Size::LengthPercentage(NonNegative(
-                        specified::LengthPercentage::Length(value),
-                    )),
-                ));
-            }
-        }
-
         if let Some(table) = self.downcast::<HTMLTableElement>() {
             if let Some(cellspacing) = table.get_cellspacing() {
                 let width_value = specified::Length::from_px(cellspacing as f32);
@@ -1709,9 +1689,12 @@ impl<'dom> LayoutDom<'dom, Element> {
             .and_then(|element| element.get_rowspan())
     }
 
-    pub(crate) fn get_rows(self) -> Option<u32> {
+    pub(crate) fn get_textarea_size(self) -> Option<TextAreaSize> {
         self.downcast::<HTMLTextAreaElement>()
-            .map(|element| element.get_rows())
+            .map(|element| TextAreaSize {
+                rows: element.get_rows(),
+                columns: element.get_cols(),
+            })
     }
 
     #[inline]

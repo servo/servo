@@ -10,7 +10,7 @@ use std::fmt;
 use atomic_refcell::AtomicRef;
 use layout_api::{
     GenericLayoutData, HTMLCanvasData, HTMLMediaData, LayoutDataTrait, LayoutElement, LayoutNode,
-    LayoutNodeType, PseudoElementChain, SVGElementData, TrustedNodeAddress,
+    LayoutNodeType, PseudoElementChain, SVGElementData, TextAreaSize, TrustedNodeAddress,
 };
 use net_traits::image_cache::Image;
 use pixels::ImageMetadata;
@@ -329,11 +329,11 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
             .and_then(|element| element.get_rowspan())
     }
 
-    fn textarea_rows(&self) -> Option<u32> {
+    fn textarea_size(&self) -> Option<TextAreaSize> {
         if self.pseudo_element_chain().is_empty() {
             self.node
                 .downcast::<Element>()
-                .and_then(|element| element.get_rows())
+                .and_then(|element| element.get_textarea_size())
         } else {
             None
         }
