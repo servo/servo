@@ -1388,6 +1388,30 @@ pub(crate) fn handle_get_active_element(
         .unwrap();
 }
 
+pub(crate) fn handle_get_computed_label(
+    cx: &mut JSContext,
+    documents: &DocumentCollection,
+    pipeline: PipelineId,
+    node_id: String,
+    reply: GenericSender<Result<Option<String>, ErrorStatus>>,
+) {
+    if !pref!(accessibility_enabled) {
+        return reply.send(Err(ErrorStatus::UnsupportedOperation)).unwrap();
+    }
+    reply
+        .send(
+            get_known_element(documents, pipeline, node_id).map(|element| {
+                let document = element.upcast::<Node>().owner_doc();
+                let window = document.window();
+                window
+                    .layout()
+                    .set_accessibility_active(true, Epoch::default());
+                element.get_computed_label(cx).map(String::from)
+            }),
+        )
+        .unwrap();
+}
+
 pub(crate) fn handle_get_computed_role(
     cx: &mut JSContext,
     documents: &DocumentCollection,

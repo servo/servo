@@ -6030,6 +6030,13 @@ impl Element {
         !document.is_fully_active() || (!self.is::<HTMLAnchorElement>() && !self.is_connected())
     }
 
+    pub(crate) fn get_computed_label(&self, cx: &mut JSContext) -> Option<DOMString> {
+        let accesskit_node = self
+            .owner_window()
+            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())?;
+        Some(TracedDOMString::from(accesskit_node.label()?.to_string()).root())
+    }
+
     pub(crate) fn get_computed_role(&self, cx: &mut JSContext) -> Option<DOMString> {
         let accesskit_node = self
             .owner_window()
