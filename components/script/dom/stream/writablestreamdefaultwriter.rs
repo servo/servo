@@ -2,13 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cell::RefCell;
-
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use js::rust::{HandleObject as SafeHandleObject, HandleValue as SafeHandleValue};
+use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
 
 use crate::dom::bindings::codegen::Bindings::WritableStreamDefaultWriterBinding::WritableStreamDefaultWriterMethods;
@@ -24,10 +23,10 @@ use crate::dom::stream::writablestream::WritableStream;
 pub struct WritableStreamDefaultWriter {
     reflector_: Reflector,
 
-    ready_promise: RefCell<TracedPromise>,
+    ready_promise: DomRefCell<TracedPromise>,
 
     /// <https://streams.spec.whatwg.org/#writablestreamdefaultwriter-closedpromise>
-    closed_promise: RefCell<TracedPromise>,
+    closed_promise: DomRefCell<TracedPromise>,
 
     /// <https://streams.spec.whatwg.org/#writablestreamdefaultwriter-stream>
     stream: MutNullableDom<WritableStream>,
@@ -43,8 +42,8 @@ impl WritableStreamDefaultWriter {
         WritableStreamDefaultWriter {
             reflector_: Reflector::new(),
             stream: Default::default(),
-            closed_promise: RefCell::new(closed_promise.to_traced()),
-            ready_promise: RefCell::new(ready_promise.to_traced()),
+            closed_promise: DomRefCell::new(closed_promise.to_traced()),
+            ready_promise: DomRefCell::new(ready_promise.to_traced()),
         }
     }
 
@@ -166,8 +165,8 @@ impl WritableStreamDefaultWriter {
         self.closed_promise.borrow().set_promise_is_handled(cx);
     }
 
-    pub(crate) fn set_ready_promise(&self, promise: &RootedPromise) {
-        *self.ready_promise.borrow_mut() = promise.to_traced();
+    pub(crate) fn set_ready_promise(&self, cx: &mut JSContext, promise: &RootedPromise) {
+        *self.ready_promise.safe_borrow_mut(cx.no_gc()) = promise.to_traced();
     }
 
     pub(crate) fn resolve_ready_promise_with_undefined(&self, cx: &mut JSContext) {
@@ -202,7 +201,7 @@ impl WritableStreamDefaultWriter {
 
             // Set writer.[[readyPromise]].[[PromiseIsHandled]] to true.
             promise.set_promise_is_handled(cx);
-            *self.ready_promise.borrow_mut() = promise.to_traced();
+            *self.ready_promise.safe_borrow_mut(cx.no_gc()) = promise.to_traced();
         }
     }
 
@@ -229,7 +228,7 @@ impl WritableStreamDefaultWriter {
 
             // Set writer.[[closedPromise]].[[PromiseIsHandled]] to true.
             promise.set_promise_is_handled(cx);
-            *self.closed_promise.borrow_mut() = promise.to_traced();
+            *self.closed_promise.safe_borrow_mut(cx.no_gc()) = promise.to_traced();
         }
     }
 
