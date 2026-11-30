@@ -262,7 +262,6 @@ impl SqliteEngine {
     }
 
     /// <https://w3c.github.io/IndexedDB/#store-a-record-into-an-object-store>
-    #[expect(clippy::too_many_arguments)]
     fn put_item(
         connection: &Connection,
         store: object_store_model::Model,
