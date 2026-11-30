@@ -64,9 +64,9 @@ use media::WindowGLContext;
 use metrics::MAX_TASK_NS;
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::fetch::fetch_controller::FetchController;
-use net_traits::image_cache::{ImageCacheFactory, ImageCacheResponseMessage};
+use net_traits::image_cache::{ImageCache, ImageCacheFactory, ImageCacheResponseMessage};
 use net_traits::pub_domains::is_same_site;
-use net_traits::request::{Referrer, RequestId};
+use net_traits::request::{Referrer, RequestId, UpgradeInsecureNavigations};
 use net_traits::response::ResponseInit;
 use net_traits::{
     FetchMetadata, FetchResponseMsg, Metadata, NetworkError, ResourceFetchTiming, ResourceThreads,
@@ -176,6 +176,12 @@ use crate::runtime::script_runtime::{
 use crate::scripting::fetching_options::ScriptFetchOptions;
 use crate::scripting::script_execution::{RethrowErrors, ScriptOptions};
 use crate::tasks::task_queue::TaskQueue;
+
+struct RealmPrerequisites {
+    user_scripts: Rc<Vec<UserScript>>,
+    layout_config: LayoutConfig,
+    image_cache: Arc<dyn ImageCache>,
+}
 
 thread_local!(static SCRIPT_THREAD_ROOT: Cell<Option<*const ScriptThread>> = const { Cell::new(None) });
 
@@ -2848,10 +2854,6 @@ impl ScriptThread {
             ScriptThreadEventCategory::SpawnPipeline,
             Some(new_pipeline_info.new_pipeline_id),
             || {
-                #[cfg(feature = "devtools")]
-                self.devtools_state
-                    .notify_pipeline_created(new_pipeline_info.new_pipeline_id);
-
                 // Kick off the fetch for the new resource.
                 let webview_state = self.shared_webview_state(&new_pipeline_info.webview_state);
                 self.pre_page_load(cx, InProgressLoad::new(new_pipeline_info, webview_state));
@@ -3151,11 +3153,12 @@ impl ScriptThread {
             browsing_context_id,
             webview_id,
             Some(parent_pipeline_id),
-            Some(frame_element),
+            Some(&frame_element),
             // Any local window proxy has already been created, so there
             // is no need to pass along existing opener information that
             // will be discarded.
             None,
+            new_pipeline_id,
         );
     }
 
@@ -3512,61 +3515,40 @@ impl ScriptThread {
             incomplete.load_data.url, incomplete.pipeline_id
         );
 
-        let font_context = Arc::new(FontContext::new(
-            self.system_font_service.clone(),
-            self.paint_api.clone(),
-            self.resource_threads.clone(),
-        ));
-
-        let font_resolver = Arc::new(SvgFontResolver::new(font_context.clone()));
-
-        let image_cache = self.image_cache_factory.create(
-            webview_id,
+        let realm_prerequisites = self.realm_prerequisites(
+            &incomplete.webview_state,
             incomplete.pipeline_id,
-            &self.paint_api,
-            font_resolver,
+            final_url.clone(),
+            incomplete.parent_info.is_some(),
+            incomplete.viewport_details,
+            incomplete.user_content_manager_id,
         );
+        let image_cache = realm_prerequisites.image_cache.clone();
+        let webview_state = self.shared_webview_state(&incomplete.webview_state);
 
-        let (user_contents, user_stylesheets) = incomplete
-            .user_content_manager_id
-            .and_then(|user_content_manager_id| {
-                self.user_contents_for_manager_id
-                    .borrow()
-                    .get(&user_content_manager_id)
-                    .map(|script_thread_user_contents| {
-                        (
-                            script_thread_user_contents.user_scripts.clone(),
-                            script_thread_user_contents.user_stylesheets.clone(),
-                        )
-                    })
-            })
-            .unwrap_or_default();
-
-        let mut random_bytes = [0u8; 16];
-        SysRng
-            .try_fill_bytes(&mut random_bytes)
-            .expect("Failed to generate random hasher key");
-        let document_random_hasher_key = (
-            u64::from_ne_bytes(random_bytes[..8].try_into().unwrap()),
-            u64::from_ne_bytes(random_bytes[8..].try_into().unwrap()),
-        );
-
-        let layout_config = LayoutConfig {
-            id: incomplete.pipeline_id,
-            webview_id,
-            url: final_url.clone(),
-            is_iframe: incomplete.parent_info.is_some(),
-            script_chan: self.senders.constellation_sender.clone(),
-            image_cache: image_cache.clone(),
-            font_context,
-            time_profiler_chan: self.senders.time_profiler_sender.clone(),
-            paint_api: self.paint_api.clone(),
-            viewport_details: incomplete.viewport_details,
-            user_stylesheets,
-            theme: incomplete.webview_state.theme.get(),
-            embedder_chan: self.senders.pipeline_to_embedder_sender.clone(),
-            document_random_hasher_key,
-        };
+        let iframe = incomplete.parent_info.and_then(|parent_id| {
+            self.documents
+                .borrow()
+                .find_iframe(parent_id, incomplete.browsing_context_id)
+        });
+        // Make sure to filter parent_info again, in the event that an iframe
+        // was removed from a document prior to the load finishing. This can
+        // happen when an iframe is appended to a document, which triggers a
+        // load, and then immediately afterwards would get removed.
+        //
+        // This means that the parent_info should be set either if the iframe
+        // could be found in the current script_thread (same-origin) or if the
+        // document is not in current script_thread (cross-origin).
+        //
+        // In the event that the iframe could no longer be found for the `parent_id`
+        // in the current script_thread, but the parent_info would have been set,
+        // then the parent-child relation was removed prior to load finishing and
+        // hence we filter it out here.
+        let iframe_in_this_script_thread = iframe.is_some();
+        let parent_info = incomplete.parent_info.filter(|parent_id| {
+            iframe_in_this_script_thread ||
+                self.documents.borrow().find_document(*parent_id).is_none()
+        });
 
         // Create the window and document objects.
         // <https://html.spec.whatwg.org/multipage/#set-up-a-window-environment-settings-object>
@@ -3580,7 +3562,8 @@ impl ScriptThread {
         ) {
             Some(window) => {
                 window.set_up_a_window_environment_settings_object(
-                    self.layout_factory.create(layout_config),
+                    self.layout_factory
+                        .create(realm_prerequisites.layout_config),
                     creation_url,
                     // TODO(37417): Set correct top-level URL here.
                     final_url.clone(),
@@ -3590,26 +3573,12 @@ impl ScriptThread {
                 window
             },
             None => {
-                Window::new(
+                self.create_realm(
                     cx,
-                    incomplete.webview_state,
-                    self.js_runtime.clone(),
-                    self.senders.self_sender.clone(),
-                    self.layout_factory.create(layout_config),
-                    self.senders.image_cache_sender.clone(),
-                    self.resource_threads.clone(),
-                    self.storage_threads.clone(),
-                    #[cfg(feature = "bluetooth")]
-                    self.senders.bluetooth_sender.clone(),
-                    self.senders.memory_profiler_sender.clone(),
-                    self.senders.time_profiler_sender.clone(),
-                    #[cfg(feature = "devtools")]
-                    self.senders.devtools_server_sender.clone(),
-                    self.senders.pipeline_to_constellation_sender.clone(),
-                    self.senders.pipeline_to_embedder_sender.clone(),
-                    self.senders.constellation_sender.clone(),
+                    webview_state,
                     incomplete.pipeline_id,
                     incomplete.parent_info,
+                    parent_info,
                     incomplete.viewport_details,
                     origin.clone(),
                     creation_url,
@@ -3618,32 +3587,36 @@ impl ScriptThread {
                     // pass in the URL from the frame that includes the iframe (which potentially
                     // is another nested iframe in a frame).
                     final_url.clone(),
-                    incomplete.navigation_start,
-                    #[cfg(feature = "webgl")]
-                    self.webgl_chan.as_ref().map(|chan| chan.channel()),
-                    #[cfg(feature = "webxr")]
-                    self.webxr_registry.clone(),
-                    self.paint_api.clone(),
-                    self.unminify_js,
-                    self.unminify_css,
-                    self.local_script_source.clone(),
-                    user_contents,
-                    self.player_context.clone(),
-                    #[cfg(feature = "webgpu")]
-                    self.gpu_id_hub.clone(),
                     incomplete.load_data.inherited_secure_context,
                     incomplete
                         .load_data
                         .inherited_upgrade_insecure_navigations_set,
-                    self.this.clone(),
+                    incomplete.navigation_start,
+                    realm_prerequisites.user_scripts,
+                    realm_prerequisites.layout_config,
+                    incomplete.browsing_context_id,
+                    incomplete.opener,
+                    incomplete.frame_name.map(DOMString::from),
+                    iframe.as_deref(),
                 )
             },
         };
+
         #[cfg(feature = "devtools")]
-        if self.senders.devtools_server_sender.is_some() &&
-            let Some(debugger_global) = &self.debugger_global
         {
-            debugger_global.fire_add_debuggee(cx, window.upcast(), incomplete.pipeline_id, None);
+            if self.senders.devtools_server_sender.is_some() &&
+                let Some(debugger_global) = &self.debugger_global
+            {
+                debugger_global.fire_add_debuggee(
+                    cx,
+                    window.upcast(),
+                    incomplete.pipeline_id,
+                    None,
+                );
+            }
+
+            self.devtools_state
+                .notify_pipeline_created(incomplete.pipeline_id);
         }
 
         let mut realm = enter_auto_realm(cx, &*window);
@@ -3753,44 +3726,9 @@ impl ScriptThread {
         // Step 10. Set window's associated Document to document.
         window.init_document(&document);
 
-        let iframe = incomplete.parent_info.and_then(|parent_id| {
-            self.documents
-                .borrow()
-                .find_iframe(parent_id, incomplete.browsing_context_id)
-        });
-        // Make sure to filter parent_info again, in the event that an iframe
-        // was removed from a document prior to the load finishing. This can
-        // happen when an iframe is appended to a document, which triggers a
-        // load, and then immediately afterwards would get removed.
-        //
-        // This means that the parent_info should be set either if the iframe
-        // could be found in the current script_thread (same-origin) or if the
-        // document is not in current script_thread (cross-origin).
-        //
-        // In the event that the iframe could no longer be found for the `parent_id`
-        // in the current script_thread, but the parent_info would have been set,
-        // then the parent-child relation was removed prior to load finishing and
-        // hence we filter it out here.
-        let iframe_in_this_script_thread = iframe.is_some();
-        let parent_info = incomplete.parent_info.filter(|parent_id| {
-            iframe_in_this_script_thread ||
-                self.documents.borrow().find_document(*parent_id).is_none()
-        });
-
-        // Initialize the browsing context for the window.
-        let window_proxy = self.window_proxies.local_window_proxy(
-            cx,
-            &self.senders,
-            &window,
-            incomplete.browsing_context_id,
-            webview_id,
-            parent_info,
-            iframe,
-            incomplete.opener,
-        );
-        if let Some(name) = incomplete.frame_name {
-            window_proxy.set_name(&DOMString::from(name));
-        }
+        let window_proxy = document
+            .browsing_context()
+            .expect("must have a browsing context");
         if window_proxy.parent().is_some() {
             // https://html.spec.whatwg.org/multipage/#navigating-across-documents:delaying-load-events-mode-2
             // The user agent must take this nested browsing context
@@ -3798,7 +3736,6 @@ impl ScriptThread {
             // when this navigation algorithm later matures.
             window_proxy.stop_delaying_load_events_mode();
         }
-        window.init_window_proxy(&window_proxy);
 
         if let Some(parent_pipeline) = parent_info {
             if iframe_in_this_script_thread {
@@ -4750,6 +4687,163 @@ impl ScriptThread {
 
     pub(crate) fn online() -> bool {
         with_script_thread(|script_thread| script_thread.online.get())
+    }
+
+    fn realm_prerequisites(
+        &self,
+        webview_state: &WebViewState,
+        new_pipeline_id: PipelineId,
+        creation_url: ServoUrl,
+        is_nested_browsing_context: bool,
+        viewport_details: ViewportDetails,
+        user_content_manager_id: Option<UserContentManagerId>,
+    ) -> RealmPrerequisites {
+        let (user_scripts, user_stylesheets) = user_content_manager_id
+            .and_then(|user_content_manager_id| {
+                self.user_contents_for_manager_id
+                    .borrow()
+                    .get(&user_content_manager_id)
+                    .map(|script_thread_user_contents| {
+                        (
+                            script_thread_user_contents.user_scripts.clone(),
+                            script_thread_user_contents.user_stylesheets.clone(),
+                        )
+                    })
+            })
+            .unwrap_or_default();
+
+        let font_context = Arc::new(FontContext::new(
+            self.system_font_service.clone(),
+            self.paint_api.clone(),
+            self.resource_threads.clone(),
+        ));
+
+        let font_resolver = Arc::new(SvgFontResolver::new(font_context.clone()));
+
+        let image_cache = self.image_cache_factory.create(
+            webview_state.id,
+            new_pipeline_id,
+            &self.paint_api,
+            font_resolver,
+        );
+
+        let mut random_bytes = [0u8; 16];
+        SysRng
+            .try_fill_bytes(&mut random_bytes)
+            .expect("Failed to generate random hasher key");
+        let document_random_hasher_key = (
+            u64::from_ne_bytes(random_bytes[..8].try_into().unwrap()),
+            u64::from_ne_bytes(random_bytes[8..].try_into().unwrap()),
+        );
+
+        let layout_config = LayoutConfig {
+            id: new_pipeline_id,
+            webview_id: webview_state.id,
+            url: creation_url,
+            is_iframe: is_nested_browsing_context,
+            script_chan: self.senders.constellation_sender.clone(),
+            image_cache: image_cache.clone(),
+            font_context,
+            time_profiler_chan: self.senders.time_profiler_sender.clone(),
+            paint_api: self.paint_api.clone(),
+            viewport_details,
+            user_stylesheets,
+            theme: webview_state.theme.get(),
+            embedder_chan: self.senders.pipeline_to_embedder_sender.clone(),
+            document_random_hasher_key,
+        };
+
+        RealmPrerequisites {
+            user_scripts,
+            layout_config,
+            image_cache,
+        }
+    }
+
+    #[expect(clippy::too_many_arguments)]
+    fn create_realm(
+        &self,
+        cx: &mut JSContext,
+        webview_state: Rc<WebViewState>,
+        new_pipeline_id: PipelineId,
+        parent_info_at_creation: Option<PipelineId>,
+        parent_info: Option<PipelineId>,
+        viewport_details: ViewportDetails,
+        origin: MutableOrigin,
+        creation_url: ServoUrl,
+        top_level_creation_url: ServoUrl,
+        inherited_secure_context: Option<bool>,
+        inherited_upgrade_insecure_navigations_set: HashSet<UpgradeInsecureNavigations>,
+        navigation_start: CrossProcessInstant,
+        user_scripts: Rc<Vec<UserScript>>,
+        layout_config: LayoutConfig,
+        browsing_context_id: BrowsingContextId,
+        opener: Option<BrowsingContextId>,
+        frame_name: Option<DOMString>,
+        frame_element: Option<&HTMLIFrameElement>,
+    ) -> DomRoot<Window> {
+        let webview_id = webview_state.id;
+        let window = Window::new(
+            cx,
+            webview_state,
+            self.js_runtime.clone(),
+            self.senders.self_sender.clone(),
+            self.layout_factory.create(layout_config),
+            self.senders.image_cache_sender.clone(),
+            self.resource_threads.clone(),
+            self.storage_threads.clone(),
+            #[cfg(feature = "bluetooth")]
+            self.senders.bluetooth_sender.clone(),
+            self.senders.memory_profiler_sender.clone(),
+            self.senders.time_profiler_sender.clone(),
+            #[cfg(feature = "devtools")]
+            self.senders.devtools_server_sender.clone(),
+            self.senders.pipeline_to_constellation_sender.clone(),
+            self.senders.pipeline_to_embedder_sender.clone(),
+            self.senders.constellation_sender.clone(),
+            new_pipeline_id,
+            parent_info_at_creation,
+            viewport_details,
+            origin,
+            creation_url,
+            top_level_creation_url,
+            navigation_start,
+            #[cfg(feature = "webgl")]
+            self.webgl_chan.as_ref().map(|chan| chan.channel()),
+            #[cfg(feature = "webxr")]
+            self.webxr_registry.clone(),
+            self.paint_api.clone(),
+            self.unminify_js,
+            self.unminify_css,
+            self.local_script_source.clone(),
+            user_scripts,
+            self.player_context.clone(),
+            #[cfg(feature = "webgpu")]
+            self.gpu_id_hub.clone(),
+            inherited_secure_context,
+            inherited_upgrade_insecure_navigations_set,
+            self.this.clone(),
+        );
+
+        // Initialize the browsing context for the window.
+        let window_proxy = self.window_proxies.local_window_proxy(
+            cx,
+            &self.senders,
+            &window,
+            browsing_context_id,
+            webview_id,
+            parent_info,
+            frame_element,
+            opener,
+            new_pipeline_id,
+        );
+        window.init_window_proxy(&window_proxy);
+
+        if let Some(name) = frame_name {
+            window_proxy.set_name(&name);
+        }
+
+        window
     }
 }
 
