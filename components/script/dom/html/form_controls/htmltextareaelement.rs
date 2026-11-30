@@ -22,7 +22,6 @@ use stylo_dom::ElementState;
 use crate::dom::bindings::cell::AtomicSafeBorrowMut;
 use crate::dom::bindings::codegen::Bindings::HTMLFormElementBinding::SelectionMode;
 use crate::dom::bindings::codegen::Bindings::HTMLTextAreaElementBinding::HTMLTextAreaElementMethods;
-use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::error::ErrorResult;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
@@ -459,19 +458,15 @@ impl HTMLTextAreaElementMethods<crate::DomTypeHolder> for HTMLTextAreaElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-textarea-defaultvalue>
     fn DefaultValue(&self) -> DOMString {
-        self.upcast::<Node>().GetTextContent().unwrap()
+        // > The defaultValue attribute's getter must return the element's child text content.
+        self.upcast::<Node>().child_text_content()
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-textarea-defaultvalue>
     fn SetDefaultValue(&self, cx: &mut JSContext, value: DOMString) {
-        self.upcast::<Node>()
-            .set_text_content_for_element(cx, Some(value));
-
-        // if the element's dirty value flag is false, then the element's
-        // raw value must be set to the value of the element's textContent IDL attribute
-        if !self.value_dirty.get() {
-            self.reset(cx);
-        }
+        // > The defaultValue attribute's setter must string replace all with the given value
+        // > within this element.
+        Node::string_replace_all(cx, value, self.upcast());
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-textarea-value>
@@ -806,6 +801,8 @@ impl VirtualMethods for HTMLTextAreaElement {
         if let Some(s) = self.super_type() {
             s.children_changed(cx, mutation);
         }
+        // > The children changed steps for textarea elements must, if the element's dirty value
+        // > flag is false, set the element's raw value to its child text content.
         if !self.value_dirty.get() {
             self.reset(cx);
         }
