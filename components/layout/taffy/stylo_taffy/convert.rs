@@ -16,7 +16,7 @@ pub fn length_percentage(val: &stylo::LengthPercentage) -> taffy::LengthPercenta
         stylo::UnpackedLengthPercentage::Percentage(percentage) => percent(percentage.0),
         stylo::UnpackedLengthPercentage::Calc(calc_ref) => {
             let calc_ptr = calc_ref as *const stylo::CalcLengthPercentage as *const ();
-            taffy::LengthPercentage::calc(calc_ptr)
+            taffy::LengthPercentage::calc(taffy::CalcHandle::from_ptr(calc_ptr))
         },
     }
 }
@@ -32,7 +32,7 @@ fn fit_content_function(limit: &stylo::LengthPercentage) -> taffy::Dimension {
         },
         stylo::UnpackedLengthPercentage::Calc(calc_ref) => {
             let calc_ptr = calc_ref as *const stylo::CalcLengthPercentage as *const ();
-            taffy::Dimension::fit_content_calc(calc_ptr)
+            taffy::Dimension::fit_content_calc(taffy::CalcHandle::from_ptr(calc_ptr))
         },
     }
 }

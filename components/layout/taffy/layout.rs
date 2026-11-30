@@ -133,7 +133,7 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
     }
 
     #[expect(unsafe_code)]
-    fn resolve_calc_value(&self, val: *const (), basis: f32) -> f32 {
+    fn resolve_calc_value(&self, val: taffy::CalcHandle, basis: f32) -> f32 {
         // SAFETY:
         // - The calc `val` here is the same pointer we return to Taffy in `convert::length_percentage`
         //   so it is safe to cast the type back to `*const CalcLengthPercentage`
@@ -141,7 +141,7 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
         //   computation methods, so we can be sure that the pointer we have passed it is still valid.
         // - The reference we create here has a lifetime that does not escape this function, so it does
         //   not matter if the pointer is later destroyed.
-        let calc = unsafe { &*(val as *const CalcLengthPercentage) };
+        let calc = unsafe { &*(val.ptr() as *const CalcLengthPercentage) };
         calc.resolve(CSSPixelLength::new(basis)).px()
     }
 
