@@ -10,13 +10,13 @@ use js::jsapi::Heap;
 use js::jsval::JSVal;
 use js::rust::{HandleObject, HandleValue, MutableHandleValue};
 use script_bindings::callback::{RootedCallback, TracedCallback};
+use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object_with_proto;
 use servo_url::ServoUrl;
 use stylo_atoms::Atom;
 
 use crate::dom::abortcontroller::AbortController;
 use crate::dom::abortsignal::AbortSignal;
-use script_bindings::cell::DomRefCell;
 use crate::dom::bindings::codegen::Bindings::DocumentBinding::DocumentMethods;
 use crate::dom::bindings::codegen::Bindings::EventBinding::EventMethods;
 use crate::dom::bindings::codegen::Bindings::NavigateEventBinding::{
@@ -35,8 +35,8 @@ use crate::dom::element::Element;
 use crate::dom::event::Event;
 use crate::dom::formdata::FormData;
 use crate::dom::navigationdestination::NavigationDestination;
-use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::Node;
+use crate::dom::node::focus::FocusTrigger;
 use crate::dom::window::Window;
 
 /// <https://html.spec.whatwg.org/multipage/#concept-navigateevent-interception-state>
@@ -211,16 +211,20 @@ impl NavigateEvent {
         // Step 1. If event's relevant global object's associated Document is not fully active,
         // then throw an "InvalidStateError" DOMException.
         if !self.window().Document().is_fully_active() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "Document is not fully active".into(),
+            )));
         }
         // Step 2. If event's isTrusted attribute was initialized to false, then throw a
         // "SecurityError" DOMException.
         if !self.event.IsTrusted() {
-            return Err(Error::Security(None));
+            return Err(Error::Security(Some("NavigateEvent is not trusted".into())));
         }
         // Step 3. If event's canceled flag is set, then throw an "InvalidStateError" DOMException.
         if self.event.DefaultPrevented() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "NavigateEvent has been canceled".into(),
+            )));
         }
         Ok(())
     }
@@ -409,7 +413,9 @@ impl NavigateEventMethods<crate::DomTypeHolder> for NavigateEvent {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-navigateevent-formdata>
     fn GetFormData(&self) -> Option<DomRoot<FormData>> {
-        self.form_data.as_ref().map(|form_data| form_data.as_rooted())
+        self.form_data
+            .as_ref()
+            .map(|form_data| form_data.as_rooted())
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-navigateevent-downloadrequest>
@@ -429,7 +435,9 @@ impl NavigateEventMethods<crate::DomTypeHolder> for NavigateEvent {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-navigateevent-sourceelement>
     fn GetSourceElement(&self) -> Option<DomRoot<Element>> {
-        self.source_element.as_ref().map(|element| element.as_rooted())
+        self.source_element
+            .as_ref()
+            .map(|element| element.as_rooted())
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-navigateevent-intercept>
@@ -439,12 +447,16 @@ impl NavigateEventMethods<crate::DomTypeHolder> for NavigateEvent {
         // Step 2. If this's canIntercept attribute was initialized to false, then throw a
         // "SecurityError" DOMException.
         if !self.can_intercept {
-            return Err(Error::Security(None));
+            return Err(Error::Security(Some(
+                "Navigation cannot be intercepted".into(),
+            )));
         }
         // Step 3. If this's dispatch flag is unset, then throw an "InvalidStateError"
         // DOMException.
         if !self.event.dispatching() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "intercept() must be called during event dispatch".into(),
+            )));
         }
         // Step 4. If options["precommitHandler"] exists, then:
         // TODO: Implement precommit handlers.
@@ -481,7 +493,9 @@ impl NavigateEventMethods<crate::DomTypeHolder> for NavigateEvent {
         // Step 2. If this's interception state is not "committed", then throw an
         // "InvalidStateError" DOMException.
         if self.interception_state.get() != InterceptionState::Committed {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "Navigation has not been committed".into(),
+            )));
         }
         // Step 3. Process scroll behavior given this.
         self.process_scroll_behavior(cx);

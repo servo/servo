@@ -176,6 +176,7 @@ use crate::dom::medialist::MediaList;
 use crate::dom::mediaquerylist::{MediaQueryList, MediaQueryListMatchState};
 use crate::dom::mediaquerylistevent::MediaQueryListEvent;
 use crate::dom::messageevent::MessageEvent;
+use crate::dom::navigation::Navigation;
 use crate::dom::navigator::Navigator;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{Node, NodeDamage, NodeTraits, from_untrusted_node_address};
@@ -319,6 +320,8 @@ pub(crate) struct Window {
     #[ignore_malloc_size_of = "TODO: Add MallocSizeOf support to layout"]
     layout: RefCell<Box<dyn Layout>>,
     navigator: MutNullableDom<Navigator>,
+    /// <https://html.spec.whatwg.org/multipage/#window-navigation-api>
+    navigation: MutNullableDom<Navigation>,
     crypto: MutNullableDom<crate::dom::crypto::Crypto>,
     #[no_trace]
     image_cache_sender: Sender<ImageCacheResponseMessage>,
@@ -1779,6 +1782,11 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
     /// <https://html.spec.whatwg.org/multipage/#dom-navigator>
     fn Navigator(&self, cx: &mut JSContext) -> DomRoot<Navigator> {
         self.navigator.or_init(|| Navigator::new(cx, self))
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-navigation>
+    fn Navigation(&self, cx: &mut JSContext) -> DomRoot<Navigation> {
+        self.navigation.or_init(|| Navigation::new(cx, self))
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-clientinformation>
@@ -3603,6 +3611,14 @@ impl Window {
         unsafe { SetRealmPrincipals(realm, new_principals.as_raw()) };
     }
 
+    pub(crate) fn navigation_if_exists(&self) -> Option<DomRoot<Navigation>> {
+        self.navigation.get()
+    }
+
+    pub(crate) fn navigation_for_firing(&self, cx: &mut JSContext) -> Option<DomRoot<Navigation>> {
+        pref!(dom_navigation_api_enabled).then(|| self.Navigation(cx))
+    }
+
     pub(crate) fn load_data_for_document(
         &self,
         url: ServoUrl,
@@ -4323,6 +4339,7 @@ impl Window {
             layout: RefCell::new(layout),
             image_cache_sender,
             navigator: Default::default(),
+            navigation: Default::default(),
             crypto: Default::default(),
             location: Default::default(),
             window_proxy: Default::default(),

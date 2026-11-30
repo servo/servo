@@ -11,6 +11,7 @@ use js::jsapi::Heap;
 use js::jsval::{JSVal, NullValue, UndefinedValue};
 use js::rust::{HandleValue, MutableHandleValue};
 use script_bindings::callback::ExceptionHandling;
+use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object;
 use script_bindings::settings_stack::run_a_script;
 use servo_constellation_traits::{NavigationHistoryBehavior, StructuredSerializedData};
@@ -19,7 +20,6 @@ use stylo_atoms::Atom;
 use url::Position;
 
 use crate::dom::abortcontroller::AbortController;
-use script_bindings::cell::DomRefCell;
 use crate::dom::bindings::codegen::Bindings::NavigationBinding::{
     NavigationHistoryBehavior as IdlNavigationHistoryBehavior, NavigationMethods,
     NavigationNavigateOptions, NavigationReloadOptions, NavigationResult, NavigationType,
@@ -34,9 +34,9 @@ use crate::dom::bindings::root::{AsHandleValue, Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::str::USVString;
 use crate::dom::bindings::structuredclone;
 use crate::dom::bindings::trace::RootedTraceableBox;
+use crate::dom::errorevent::ErrorEvent;
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::eventtarget::EventTarget;
-use crate::dom::errorevent::ErrorEvent;
 use crate::dom::formdata::FormData;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::navigateevent::{InterceptionState, NavigateEvent, NavigateEventInitValues};
@@ -143,7 +143,8 @@ impl Navigation {
     }
 
     pub(crate) fn new(cx: &mut JSContext, window: &Window) -> DomRoot<Navigation> {
-        let navigation = reflect_dom_object(cx, Box::new(Navigation::new_inherited(window)), window);
+        let navigation =
+            reflect_dom_object(cx, Box::new(Navigation::new_inherited(window)), window);
         navigation.initialize_entries_for_new_document(cx);
         navigation
     }
@@ -161,7 +162,8 @@ impl Navigation {
             return;
         }
         // Step 4. For each newSHE of newSHEs: append a new NavigationHistoryEntry.
-        let entry = NavigationHistoryEntry::new(cx, &self.window, self.window.get_url(), None, None);
+        let entry =
+            NavigationHistoryEntry::new(cx, &self.window, self.window.get_url(), None, None);
         self.entry_list.borrow_mut().push(Dom::from_ref(&*entry));
         // Step 5. Set navigation's current entry index to the result of getting the navigation
         // API entry index of initialSHE within navigation.
@@ -394,12 +396,20 @@ impl Navigation {
         let navigate_event = Trusted::new(event);
         let failure_steps = Rc::new(move |cx: &mut JSContext, reason: HandleValue| {
             // Step 4.1. Process navigate event handler failure given event and reason.
-            navigation
-                .root()
-                .process_navigate_event_handler_failure(cx, &navigate_event.root(), reason);
+            navigation.root().process_navigate_event_handler_failure(
+                cx,
+                &navigate_event.root(),
+                reason,
+            );
         });
         let mut realm = enter_auto_realm(cx, &*global);
-        wait_for_all(&mut realm.current_realm(), &global, promises, success_steps, failure_steps);
+        wait_for_all(
+            &mut realm.current_realm(),
+            &global,
+            promises,
+            success_steps,
+            failure_steps,
+        );
     }
 
     /// <https://html.spec.whatwg.org/multipage/#process-navigate-event-handler-failure>
@@ -445,7 +455,11 @@ impl Navigation {
         // Step 5. If error was not given, then let error be a new "AbortError" DOMException
         // created in navigation's relevant realm.
         rooted!(&in(cx) let mut error = UndefinedValue());
-        Error::Abort(None).to_jsval(cx, &self.global(), error.handle_mut());
+        Error::Abort(Some("Navigation was aborted".into())).to_jsval(
+            cx,
+            &self.global(),
+            error.handle_mut(),
+        );
         // Step 6. If event's dispatch flag is set, then set event's canceled flag to true.
         let dom_event = event.upcast::<Event>();
         if dom_event.dispatching() {
@@ -828,9 +842,8 @@ impl Navigation {
         // Step 5. Let endResultIsSameDocument be true if event's interception state is not
         // "none" or event's destination's is same document is true.
         let destination = event.destination();
-        let end_result_is_same_document = event.interception_state() !=
-            InterceptionState::None ||
-            destination.is_same_document();
+        let end_result_is_same_document =
+            event.interception_state() != InterceptionState::None || destination.is_same_document();
         // Step 6. Prepare to run script given navigation's relevant settings object.
         let global = self.global();
         let mut realm = enter_auto_realm(cx, &*global);
@@ -897,7 +910,8 @@ impl Navigation {
         // Step 1. If apiMethodTracker is pending, then return an early error result for an
         // "AbortError" DOMException.
         if tracker.pending.get() {
-            return self.early_error_result(cx, Error::Abort(None));
+            return self
+                .early_error_result(cx, Error::Abort(Some("Navigation was aborted".into())));
         }
         // Step 2. Return a NavigationResult dictionary instance given by «[ "committed" →
         // apiMethodTracker's committed promise, "finished" → apiMethodTracker's finished promise
@@ -955,7 +969,7 @@ impl NavigationMethods<crate::DomTypeHolder> for Navigation {
         // Step 1. Let current be the current entry of this.
         // Step 2. If current is null, then throw an "InvalidStateError" DOMException.
         let Some(current) = self.current_entry() else {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some("No current entry".into())));
         };
         // Step 3. Let serializedState be StructuredSerializeForStorage(options["state"]),
         // rethrowing any exceptions.
@@ -984,7 +998,9 @@ impl NavigationMethods<crate::DomTypeHolder> for Navigation {
         // Step 2. Assert: this's current entry index is not −1.
         // Step 3. If this's current entry index is 0, then return false.
         // Step 4. Return true.
-        self.current_entry_index.get().is_some_and(|index| index > 0)
+        self.current_entry_index
+            .get()
+            .is_some_and(|index| index > 0)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-navigation-cangoforward>
@@ -1015,12 +1031,15 @@ impl NavigationMethods<crate::DomTypeHolder> for Navigation {
         // Step 2. If urlRecord is failure, then return an early error result for a
         // "SyntaxError" DOMException.
         let Ok(url) = document.encoding_parse_a_url(&url) else {
-            return self.early_error_result(cx, Error::Syntax(None));
+            return self.early_error_result(cx, Error::Syntax(Some("Invalid URL".into())));
         };
         // Step 3. If urlRecord's scheme is "javascript", then return an early error result for
         // a "NotSupportedError" DOMException.
         if url.scheme() == "javascript" {
-            return self.early_error_result(cx, Error::NotSupported(None));
+            return self.early_error_result(
+                cx,
+                Error::NotSupported(Some("Cannot navigate to a javascript: URL".into())),
+            );
         }
         // Step 4. Let document be this's relevant global object's associated Document.
         // Step 5. If options["history"] is "push", and the navigation must be a replace given
@@ -1029,21 +1048,28 @@ impl NavigationMethods<crate::DomTypeHolder> for Navigation {
         if options.history == IdlNavigationHistoryBehavior::Push &&
             document.is_initial_about_blank()
         {
-            return self.early_error_result(cx, Error::NotSupported(None));
+            return self.early_error_result(
+                cx,
+                Error::NotSupported(Some("Initial about:blank document must be replaced".into())),
+            );
         }
         // Step 6. Let state be options["state"], if it exists; otherwise, undefined.
         // Step 7. Let serializedState be StructuredSerializeForStorage(state). If this throws
         // an exception, then return an early error result for that exception.
-        let serialized_state = match serialize_navigation_api_state(cx, options.state.as_handle_value()) {
-            Ok(state) => state,
-            Err(error) => return self.early_error_result(cx, error),
-        };
+        let serialized_state =
+            match serialize_navigation_api_state(cx, options.state.as_handle_value()) {
+                Ok(state) => state,
+                Err(error) => return self.early_error_result(cx, error),
+            };
         // Step 8. If document is not fully active, then return an early error result for an
         // "InvalidStateError" DOMException.
         // Step 9. If document's unload counter is greater than 0, then return an early error
         // result for an "InvalidStateError" DOMException.
         if !document.is_fully_active() || document.is_prompting_or_unloading() {
-            return self.early_error_result(cx, Error::InvalidState(None));
+            return self.early_error_result(
+                cx,
+                Error::InvalidState(Some("Document is not fully active or is unloading".into())),
+            );
         }
         // Step 10. Let info be options["info"], if it exists; otherwise, undefined.
         // Step 11. Let apiMethodTracker be the result of setting up a navigate/reload API method
@@ -1108,7 +1134,10 @@ impl NavigationMethods<crate::DomTypeHolder> for Navigation {
         // Step 6. If document's unload counter is greater than 0, then return an early error
         // result for an "InvalidStateError" DOMException.
         if !document.is_fully_active() || document.is_prompting_or_unloading() {
-            return self.early_error_result(cx, Error::InvalidState(None));
+            return self.early_error_result(
+                cx,
+                Error::InvalidState(Some("Document is not fully active or is unloading".into())),
+            );
         }
         // Step 7. Let info be options["info"], if it exists; otherwise, undefined.
         // Step 8. Let apiMethodTracker be the result of setting up a navigate/reload API method
