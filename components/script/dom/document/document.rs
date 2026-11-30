@@ -222,8 +222,8 @@ use crate::dom::touchlist::TouchList;
 use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
 use crate::dom::types::{HTMLCanvasElement, VisibilityStateEntry};
 use crate::dom::uievent::UIEvent;
-use crate::dom::window::Window;
 use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollingBox};
+use crate::dom::window::{PerformReflow, Window};
 use crate::dom::windowproxy::WindowProxy;
 use crate::dom::xpathevaluator::XPathEvaluator;
 use crate::dom::xpathexpression::XPathExpression;
@@ -2363,7 +2363,8 @@ impl Document {
                 // We finished loading the page, so if the `Window` is still waiting for
                 // the first layout, allow it.
                 if self.has_browsing_context && self.is_fully_active() {
-                    self.window().allow_layout_if_necessary(cx);
+                    self.window()
+                        .allow_layout_if_necessary(cx, PerformReflow::Yes);
                 }
 
                 // Deferred scripts have to wait for page to finish loading,
@@ -3133,7 +3134,8 @@ impl Document {
                 }));
         }
 
-        self.window().allow_layout_if_necessary(cx);
+        self.window()
+            .allow_layout_if_necessary(cx, PerformReflow::No);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#abort-a-document-and-its-descendants>
