@@ -76,9 +76,11 @@ pub struct DOMClass {
     ///
     /// The pointer must point to a live instance of this interface, which
     /// is owned by an `Rc` of this interface (see `downgrade_erased`).
-    pub downgrade_weak: Option<unsafe fn(*const c_void) -> std::rc::Weak<dyn std::any::Any>>,
+    pub downgrade_weak: Option<DowngradeWeakFn>,
 }
 unsafe impl Sync for DOMClass {}
+
+pub type DowngradeWeakFn = unsafe fn(*const c_void) -> std::rc::Weak<dyn std::any::Any>;
 
 /// The JSClass used for DOM object reflectors.
 #[derive(Copy)]
