@@ -1148,6 +1148,11 @@ impl ScriptThread {
             };
 
             if !document.is_fully_active() {
+                if !document.is_active() {
+                    document
+                        .event_handler()
+                        .clear_pending_events_and_notify_embedder(cx.no_gc());
+                }
                 continue;
             }
 

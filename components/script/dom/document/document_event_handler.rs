@@ -193,6 +193,26 @@ impl MouseClickTracker {
     }
 }
 
+#[derive(Default, JSTraceable, MallocSizeOf)]
+struct PendingInputEvents {
+    /// Pending input events, to be handled at the next rendering opportunity.
+    #[no_trace]
+    pending_input_events: Vec<ConstellationInputEvent>,
+    /// The index of the last mouse move event in the pending input events queue.
+    mouse_move_event_index: Option<usize>,
+    /// The [`InputEventId`]s of mousemove events that have been coalesced.
+    #[no_trace]
+    coalesced_mouse_move_event_ids: Vec<InputEventId>,
+    /// The index of the last wheel event in the pending input events queue.
+    /// This is non-standard behaviour.
+    /// According to <https://www.w3.org/TR/pointerevents/#dfn-coalesced-events>,
+    /// we should only coalesce `pointermove` events.
+    wheel_event_index: Option<usize>,
+    /// The [`InputEventId`]s of wheel events that have been coalesced.
+    #[no_trace]
+    coalesced_wheel_event_ids: Vec<InputEventId>,
+}
+
 /// The [`DocumentEventHandler`] is a structure responsible for handling input events for
 /// the [`crate::Document`] and storing data related to event handling. It exists to
 /// decrease the size of the [`crate::Document`] structure.
@@ -201,22 +221,9 @@ impl MouseClickTracker {
 pub(crate) struct DocumentEventHandler {
     /// The [`Window`] element for this [`DocumentEventHandler`].
     window: Dom<Window>,
-    /// Pending input events, to be handled at the next rendering opportunity.
-    #[no_trace]
-    pending_input_events: DomRefCell<Vec<ConstellationInputEvent>>,
-    /// The index of the last mouse move event in the pending input events queue.
-    mouse_move_event_index: DomRefCell<Option<usize>>,
-    /// The [`InputEventId`]s of mousemove events that have been coalesced.
-    #[no_trace]
-    coalesced_mouse_move_event_ids: DomRefCell<Vec<InputEventId>>,
-    /// The index of the last wheel event in the pending input events queue.
-    /// This is non-standard behaviour.
-    /// According to <https://www.w3.org/TR/pointerevents/#dfn-coalesced-events>,
-    /// we should only coalesce `pointermove` events.
-    wheel_event_index: DomRefCell<Option<usize>>,
-    /// The [`InputEventId`]s of wheel events that have been coalesced.
-    #[no_trace]
-    coalesced_wheel_event_ids: DomRefCell<Vec<InputEventId>>,
+    /// Input events waiting for the next "update the rendering", with the state used to
+    /// coalesce them.
+    pending_input_state: DomRefCell<PendingInputEvents>,
     /// State that is stored to track and count clicks per-mouse button.
     button_click_state: DomRefCell<MouseClickTracker>,
     /// The current button state of the mouse. This is used to ensure that
@@ -269,11 +276,7 @@ impl DocumentEventHandler {
     pub(crate) fn new(window: &Window) -> Self {
         Self {
             window: Dom::from_ref(window),
-            pending_input_events: Default::default(),
-            mouse_move_event_index: Default::default(),
-            coalesced_mouse_move_event_ids: Default::default(),
-            wheel_event_index: Default::default(),
-            coalesced_wheel_event_ids: Default::default(),
+            pending_input_state: Default::default(),
             button_click_state: Default::default(),
             mouse_button_state: Cell::new(MouseButtons::empty()),
             current_hover_target: Default::default(),
@@ -296,36 +299,33 @@ impl DocumentEventHandler {
 
     /// Note a pending input event, to be processed at the next `update_the_rendering` task.
     pub(crate) fn note_pending_input_event(&self, event: ConstellationInputEvent) {
-        let mut pending_input_events = self.pending_input_events.borrow_mut();
+        let pending = &mut *self.pending_input_state.borrow_mut();
         if matches!(event.event.event, InputEvent::MouseMove(..)) {
             // First try to replace any existing mouse move event.
-            if let Some(mouse_move_event) = self
-                .mouse_move_event_index
-                .borrow()
-                .and_then(|index| pending_input_events.get_mut(index))
+            if let Some(index) = pending.mouse_move_event_index &&
+                let Some(mouse_move_event) = pending.pending_input_events.get_mut(index)
             {
-                self.coalesced_mouse_move_event_ids
-                    .borrow_mut()
+                pending
+                    .coalesced_mouse_move_event_ids
                     .push(mouse_move_event.event.id);
                 *mouse_move_event = event;
                 return;
             }
 
-            *self.mouse_move_event_index.borrow_mut() = Some(pending_input_events.len());
+            pending.mouse_move_event_index = Some(pending.pending_input_events.len());
         }
 
         if let InputEvent::Wheel(ref new_wheel_event) = event.event.event {
             // Coalesce with any existing pending wheel event by summing deltas.
-            if let Some(existing_constellation_wheel_event) = self
-                .wheel_event_index
-                .borrow()
-                .and_then(|index| pending_input_events.get_mut(index)) &&
+            if let Some(index) = pending.wheel_event_index &&
+                let Some(existing_constellation_wheel_event) =
+                    pending.pending_input_events.get_mut(index) &&
                 let InputEvent::Wheel(ref mut existing_wheel_event) =
                     existing_constellation_wheel_event.event.event &&
                 existing_wheel_event.delta.mode == new_wheel_event.delta.mode
             {
-                self.coalesced_wheel_event_ids
-                    .borrow_mut()
+                pending
+                    .coalesced_wheel_event_ids
                     .push(existing_constellation_wheel_event.event.id);
                 existing_wheel_event.delta.x += new_wheel_event.delta.x;
                 existing_wheel_event.delta.y += new_wheel_event.delta.y;
@@ -335,16 +335,20 @@ impl DocumentEventHandler {
                 return;
             }
 
-            *self.wheel_event_index.borrow_mut() = Some(pending_input_events.len());
+            pending.wheel_event_index = Some(pending.pending_input_events.len());
         }
 
-        pending_input_events.push(event);
+        pending.pending_input_events.push(event);
     }
 
     /// Whether or not this [`Document`] has any pending input events to be processed during
     /// "update the rendering."
     pub(crate) fn has_pending_input_events(&self) -> bool {
-        !self.pending_input_events.borrow().is_empty()
+        !self
+            .pending_input_state
+            .borrow()
+            .pending_input_events
+            .is_empty()
     }
 
     pub(crate) fn alternate_action_keyboard_modifier_active(&self) -> bool {
@@ -362,26 +366,54 @@ impl DocumentEventHandler {
         }
     }
 
+    fn take_pending_input_events(&self, no_gc: &NoGC) -> PendingInputEvents {
+        mem::take(&mut *self.pending_input_state.safe_borrow_mut(no_gc))
+    }
+
+    /// Clear pending input events that will never be dispatched and notify the embedder.
+    pub(crate) fn clear_pending_events_and_notify_embedder(&self, no_gc: &NoGC) {
+        let PendingInputEvents {
+            pending_input_events,
+            coalesced_mouse_move_event_ids,
+            coalesced_wheel_event_ids,
+            ..
+        } = self.take_pending_input_events(no_gc);
+
+        let outcomes: Vec<_> = pending_input_events
+            .into_iter()
+            .map(|event| event.event.id)
+            .chain(coalesced_mouse_move_event_ids)
+            .chain(coalesced_wheel_event_ids)
+            .map(|id| InputEventOutcome {
+                id,
+                result: InputEventResult::DispatchFailed,
+            })
+            .collect();
+
+        if outcomes.is_empty() {
+            return;
+        }
+        self.window
+            .send_to_embedder(EmbedderMsg::InputEventsHandled(
+                self.window.webview_id(),
+                outcomes,
+            ));
+    }
+
     pub(crate) fn handle_pending_input_events(&self, cx: &mut JSContext) {
         debug_assert!(
-            !self.pending_input_events.borrow().is_empty(),
+            self.has_pending_input_events(),
             "handle_pending_input_events called with no events"
         );
         let mut realm = enter_auto_realm(cx, &*self.window);
         let cx = &mut realm.current_realm();
 
-        // Reset the mouse and wheel event indices.
-        *self.mouse_move_event_index.safe_borrow_mut(cx.no_gc()) = None;
-        *self.wheel_event_index.safe_borrow_mut(cx.no_gc()) = None;
-        let pending_input_events =
-            mem::take(&mut *self.pending_input_events.safe_borrow_mut(cx.no_gc()));
-        let mut coalesced_mouse_move_event_ids = mem::take(
-            &mut *self
-                .coalesced_mouse_move_event_ids
-                .safe_borrow_mut(cx.no_gc()),
-        );
-        let mut coalesced_wheel_event_ids =
-            mem::take(&mut *self.coalesced_wheel_event_ids.safe_borrow_mut(cx.no_gc()));
+        let PendingInputEvents {
+            pending_input_events,
+            mut coalesced_mouse_move_event_ids,
+            mut coalesced_wheel_event_ids,
+            ..
+        } = self.take_pending_input_events(cx.no_gc());
 
         let mut input_event_outcomes = Vec::with_capacity(
             pending_input_events.len() +
@@ -2487,9 +2519,9 @@ impl DocumentEventHandler {
             .focused_area()
             .element()
             .or(self.most_recently_clicked_element.get().as_deref())
-            .and_then(|element| element.scrolling_box(ScrollContainerQueryFlags::Inclusive))
+            .and_then(|element| element.scrolling_box(cx, ScrollContainerQueryFlags::Inclusive))
             .unwrap_or_else(|| {
-                document.viewport_scrolling_box(ScrollContainerQueryFlags::Inclusive)
+                document.viewport_scrolling_box(cx, ScrollContainerQueryFlags::Inclusive)
             });
 
         while !scrolling_box.can_keyboard_scroll_in_axis(cx, scroll_axis) {
@@ -2497,8 +2529,8 @@ impl DocumentEventHandler {
             if scrolling_box.is_viewport() {
                 break;
             }
-            let parent = scrolling_box.parent().unwrap_or_else(|| {
-                document.viewport_scrolling_box(ScrollContainerQueryFlags::Inclusive)
+            let parent = scrolling_box.parent(cx).unwrap_or_else(|| {
+                document.viewport_scrolling_box(cx, ScrollContainerQueryFlags::Inclusive)
             });
             scrolling_box = parent;
         }
