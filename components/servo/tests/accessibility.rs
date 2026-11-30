@@ -1306,6 +1306,57 @@ fn test_accessibility_a_element_with_no_href_mapping_static() {
 }
 
 #[test]
+fn test_accessibility_a_element_with_href_and_link_role() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <a href='about:blank' role='link'>this is a link</a>";
+    let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let anchor = find_first_matching_node(root, |node| node.data().html_tag() == Some("a"))
+        .expect("Should be one <a> element");
+
+    assert_eq!(anchor.role(), Role::Link);
+    assert_eq!(anchor.url(), Some("about:blank"));
+    assert_eq!(anchor.data().supports_action(Action::Click), true);
+    assert_eq!(anchor.data().supports_action(Action::Focus), true);
+    assert_eq!(anchor.data().supports_action(Action::Blur), true);
+}
+
+#[test]
+fn test_accessibility_a_element_with_href_and_none_role() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <a href='about:blank' role='none'>this is a link</a>";
+    let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let anchor = find_first_matching_node(root, |node| node.data().html_tag() == Some("a"))
+        .expect("Should be one <a> element");
+
+    assert_eq!(anchor.role(), Role::GenericContainer);
+    assert_eq!(anchor.url(), None);
+    assert_eq!(anchor.data().supports_action(Action::Click), true);
+    assert_eq!(anchor.data().supports_action(Action::Focus), true);
+    assert_eq!(anchor.data().supports_action(Action::Blur), true);
+}
+
+#[test]
+fn test_accessibility_a_element_with_no_href_and_link_role() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <a role='link'>this is a link</a>";
+    let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let anchor = find_first_matching_node(root, |node| node.data().html_tag() == Some("a"))
+        .expect("Should be one <a> element");
+
+    assert_eq!(anchor.role(), Role::Link);
+    assert_eq!(anchor.url(), None);
+    assert_eq!(anchor.data().supports_action(Action::Click), false);
+    assert_eq!(anchor.data().supports_action(Action::Focus), false);
+    assert_eq!(anchor.data().supports_action(Action::Blur), false);
+}
+
+#[test]
 fn test_accessibility_a_element_dynamic() {
     let url = "data:text/html,<!DOCTYPE html>\
                <a id='a'>banana</a>";

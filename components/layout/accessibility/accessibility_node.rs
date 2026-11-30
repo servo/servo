@@ -334,34 +334,64 @@ impl AccessibilityNode {
 
         let mut local_damage = LocalAccessibilityDamage::empty();
 
-        if let Some(aria_role) = role_from_role_attribute(element) {
-            return self.set_role(aria_role);
-        }
-        if let Some(&html_element_role) = HTML_ELEMENT_ROLE_MAPPINGS.get(&local_name) {
-            return self.set_role(html_element_role);
-        }
+        let role = if let Some(aria_role) = role_from_role_attribute(element) {
+            // Role from `role` attribute takes precedence.
+            Some(aria_role)
+        } else if let Some(&html_element_role) = HTML_ELEMENT_ROLE_MAPPINGS.get(&local_name) {
+            // HTML_ELEMENT_ROLE_MAPPINGS are for roles which can be straightforwardly mapped from
+            // the element's tag name with no other computation.
+            Some(html_element_role)
+        } else {
+            None
+        };
 
         match local_name {
             local_name!("a") => {
-                if let Some(href) = element.attribute(&ns!(), &local_name!("href")) {
-                    local_damage.insert(self.set_role(Role::Link));
-                    self.set_url(href);
-                    self.add_action(Action::Click);
-                    self.add_action(Action::Focus);
-                    self.add_action(Action::Blur);
-
-                    local_damage
-                } else {
-                    self.clear_url();
-                    self.remove_action(Action::Click);
-                    self.remove_action(Action::Focus);
-                    self.remove_action(Action::Blur);
-
-                    self.set_role(Role::GenericContainer)
-                }
+                local_damage.insert(self.set_properties_from_anchor_element(element, role));
             },
-            _ => self.set_role(Role::GenericContainer),
+            _ => local_damage.insert(self.set_role(role.unwrap_or(Role::GenericContainer))),
         }
+
+        local_damage
+    }
+
+    fn set_properties_from_anchor_element(
+        &mut self,
+        element: &ServoLayoutElement<'_>,
+        role: Option<Role>,
+    ) -> LocalAccessibilityDamage {
+        let mut local_damage = LocalAccessibilityDamage::empty();
+        if let Some(href) = element.attribute(&ns!(), &local_name!("href")) {
+            // <a> with href has an implicit role of `link`, but the role may be overridden.
+            let role = role.unwrap_or(Role::Link);
+            local_damage.insert(self.set_role(role));
+
+            if role == Role::Link {
+                self.set_url(href);
+            }
+
+            // Even if the role was overridden, the element is still intrinsically clickable
+            // and focusable.
+            self.add_action(Action::Click);
+            self.add_action(Action::Focus);
+            self.add_action(Action::Blur);
+        } else {
+            // Without href, the <a> has a default role of `generic`. This may be overridden
+            // with the `link` role (or any other role), but the element is no longer
+            // interactive by default.
+            local_damage.insert(self.set_role(role.unwrap_or(Role::GenericContainer)));
+
+            self.clear_url();
+
+            // TODO(#50373): check for click listeners
+            self.remove_action(Action::Click);
+
+            // TODO(#50374): check for tabindex
+            self.remove_action(Action::Focus);
+            self.remove_action(Action::Blur);
+        }
+
+        local_damage
     }
 
     /// Update this node's bounds from the current layout geometry.
