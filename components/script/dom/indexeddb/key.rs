@@ -10,14 +10,14 @@ use js::context::JSContext;
 use js::conversions::{ToJSValConvertible, jsstr_to_string};
 use js::jsapi::{
     ClippedTime, IsArrayBufferObject, IsDetachedArrayBufferObject, JS_GetArrayBufferViewBuffer,
-    JS_GetStringLength, JS_IsArrayBufferViewObject, NewArrayObject1, PropertyKey,
+    JS_GetStringLength, JS_IsArrayBufferViewObject, JSPROP_ENUMERATE, NewArrayObject1, PropertyKey,
 };
 use js::jsval::{DoubleValue, ObjectValue, UndefinedValue};
 use js::rust::wrappers2::{
-    GetArrayLength, IsArrayObject, JS_HasOwnPropertyById, JS_IndexToId, JS_IsIdentifier,
-    NewDateObject, ObjectIsDate, SameValue,
+    GetArrayLength, IsArrayObject, JS_DefinePropertyById2, JS_HasOwnPropertyById, JS_IndexToId,
+    JS_IsIdentifier, JS_StringToId, NewDateObject, ObjectIsDate, SameValue,
 };
-use js::rust::{HandleValue, MutableHandleValue};
+use js::rust::{HandleId, HandleObject, HandleValue, MutableHandleId, MutableHandleValue};
 use js::typedarray::{ArrayBuffer, ArrayBufferU8, ArrayBufferView};
 use script_bindings::js::{JS_GetPropertyById, JS_NewObject};
 use storage_traits::indexeddb::{BackendError, IndexedDBKeyRange, IndexedDBKeyType};
@@ -29,7 +29,7 @@ use crate::dom::bindings::codegen::UnionTypes::StringOrStringSequence as StrOrSt
 use crate::dom::bindings::conversions::{get_property_jsval, root_from_handlevalue};
 use crate::dom::bindings::error::Error;
 use crate::dom::bindings::str::DOMString;
-use crate::dom::bindings::utils::{define_dictionary_property, has_own_property};
+use crate::dom::bindings::utils::define_dictionary_property;
 use crate::dom::blob::Blob;
 use crate::dom::file::File;
 use crate::dom::idbkeyrange::IDBKeyRange;
@@ -437,6 +437,47 @@ pub(crate) enum EvaluationResult {
     Failure,
 }
 
+#[expect(unsafe_code)]
+fn identifier_to_property_key(
+    cx: &mut JSContext,
+    identifier: &str,
+    id: MutableHandleId,
+) -> Result<(), Error> {
+    rooted!(&in(cx) let mut value = UndefinedValue());
+    identifier.to_jsval(cx, value.handle_mut());
+    rooted!(&in(cx) let string = value.to_string());
+    if unsafe { !JS_StringToId(cx, string.handle(), id) } {
+        return Err(Error::JSFailed);
+    }
+    Ok(())
+}
+
+#[expect(unsafe_code)]
+fn has_own_property_by_id(
+    cx: &mut JSContext,
+    object: HandleObject,
+    id: HandleId,
+) -> Result<bool, Error> {
+    let mut found = false;
+    if unsafe { !JS_HasOwnPropertyById(cx, object, id, &mut found) } {
+        return Err(Error::JSFailed);
+    }
+    Ok(found)
+}
+
+#[expect(unsafe_code)]
+fn define_data_property_by_id(
+    cx: &mut JSContext,
+    object: HandleObject,
+    id: HandleId,
+    value: HandleValue,
+) -> Result<(), Error> {
+    if unsafe { !JS_DefinePropertyById2(cx, object, id, value, JSPROP_ENUMERATE as u32) } {
+        return Err(Error::JSFailed);
+    }
+    Ok(())
+}
+
 /// <https://www.w3.org/TR/IndexedDB-3/#evaluate-a-key-path-on-a-value>
 #[expect(unsafe_code)]
 pub(crate) fn evaluate_key_path_on_value(
@@ -449,7 +490,10 @@ pub(crate) fn evaluate_key_path_on_value(
         // Step 1. If keyPath is a list of strings, then:
         KeyPath::StringSequence(key_path) => {
             // Step 1.1. Let result be a new Array object created as if by the expression [].
-            rooted!(&in(cx) let mut result = JS_NewObject(cx, None));
+            rooted!(&in(cx) let result = unsafe { NewArrayObject1(cx.raw_cx(), 0) });
+            if result.get().is_null() {
+                return Err(Error::JSFailed);
+            }
 
             // Step 1.2. Let i be 0.
             // Step 1.3. For each item in keyPath:
@@ -471,7 +515,7 @@ pub(crate) fn evaluate_key_path_on_value(
                 // Step 1.3.4. Let p be ! ToString(i).
                 // Step 1.3.5. Let status be CreateDataProperty(result, p, key).
                 // Step 1.3.6. Assert: status is true.
-                let i_cstr = std::ffi::CString::new(i.to_string()).unwrap();
+                let i_cstr = CString::new(i.to_string()).unwrap();
                 define_dictionary_property(cx, result.handle(), i_cstr.as_c_str(), key.handle())
                     .map_err(|_| Error::JSFailed)?;
 
@@ -480,7 +524,7 @@ pub(crate) fn evaluate_key_path_on_value(
             }
 
             // Step 1.4. Return result.
-            result.to_jsval(cx, return_val);
+            return_val.set(ObjectValue(result.get()));
         },
         KeyPath::String(key_path) => {
             // Step 2. If keyPath is the empty string, return value and skip the remaining steps.
@@ -592,12 +636,11 @@ pub(crate) fn evaluate_key_path_on_value(
                 }
 
                 rooted!(&in(cx) let object = current_value.to_object());
-                let identifier_name =
-                    CString::new(identifier).expect("Failed to convert str to CString");
+                rooted!(&in(cx) let mut id = PropertyKey::default());
+                identifier_to_property_key(cx, identifier, id.handle_mut())?;
 
                 // Let hop be ! HasOwnProperty(value, identifier).
-                let hop = has_own_property(cx, object.handle(), identifier_name.as_c_str())
-                    .map_err(|_| Error::JSFailed)?;
+                let hop = has_own_property_by_id(cx, object.handle(), id.handle())?;
 
                 // If hop is false, return failure.
                 if !hop {
@@ -605,12 +648,10 @@ pub(crate) fn evaluate_key_path_on_value(
                 }
 
                 // Let value be ! Get(value, identifier).
-                get_property_jsval(
-                    cx,
-                    object.handle(),
-                    identifier_name.as_c_str(),
-                    current_value.handle_mut(),
-                )?;
+                if !JS_GetPropertyById(cx, object.handle(), id.handle(), current_value.handle_mut())
+                {
+                    return Err(Error::JSFailed);
+                }
 
                 // If value is undefined, return failure.
                 if current_value.get().is_undefined() {
@@ -662,12 +703,11 @@ pub(crate) fn can_inject_key_into_value(
         }
 
         rooted!(&in(cx) let current_object = current_value.to_object());
-        let identifier_name =
-            CString::new(identifier).expect("Failed to convert key path identifier to CString");
+        rooted!(&in(cx) let mut id = PropertyKey::default());
+        identifier_to_property_key(cx, identifier, id.handle_mut())?;
 
         // Step 3.2. Let hop be ? HasOwnProperty(value, identifier).
-        let hop = has_own_property(cx, current_object.handle(), identifier_name.as_c_str())
-            .map_err(|_| Error::JSFailed)?;
+        let hop = has_own_property_by_id(cx, current_object.handle(), id.handle())?;
 
         // Step 3.3. If hop is false, set value to a new Object created as if by the expression
         // ({}).
@@ -678,12 +718,14 @@ pub(crate) fn can_inject_key_into_value(
         }
 
         // Step 3.4. Set value to ? Get(value, identifier).
-        get_property_jsval(
+        if !JS_GetPropertyById(
             cx,
             current_object.handle(),
-            identifier_name.as_c_str(),
+            id.handle(),
             current_value.handle_mut(),
-        )?;
+        ) {
+            return Err(Error::JSFailed);
+        }
     }
 
     // Step 4. Return true if value is an Object or an Array, and false otherwise.
@@ -719,12 +761,11 @@ pub(crate) fn inject_key_into_value(
         }
 
         rooted!(&in(cx) let current_object = current_value.to_object());
-        let identifier_name =
-            CString::new(identifier).expect("Failed to convert key path identifier to CString");
+        rooted!(&in(cx) let mut id = PropertyKey::default());
+        identifier_to_property_key(cx, identifier, id.handle_mut())?;
 
         // Step 4.2 Let hop be ! HasOwnProperty(value, identifier).
-        let hop = has_own_property(cx, current_object.handle(), identifier_name.as_c_str())
-            .map_err(|_| Error::JSFailed)?;
+        let hop = has_own_property_by_id(cx, current_object.handle(), id.handle())?;
 
         // Step 4.3 If hop is false, then:
         if !hop {
@@ -734,24 +775,20 @@ pub(crate) fn inject_key_into_value(
             o.to_jsval(cx, o_value.handle_mut());
 
             // Step 4.3.2 Let status be CreateDataProperty(value, identifier, o).
-            define_dictionary_property(
-                cx,
-                current_object.handle(),
-                identifier_name.as_c_str(),
-                o_value.handle(),
-            )
-            .map_err(|_| Error::JSFailed)?;
+            define_data_property_by_id(cx, current_object.handle(), id.handle(), o_value.handle())?;
 
             // Step 4.3.3 Assert: status is true.
         }
 
         // Step 4.3 Let value be ! Get(value, identifier).
-        get_property_jsval(
+        if !JS_GetPropertyById(
             cx,
             current_object.handle(),
-            identifier_name.as_c_str(),
+            id.handle(),
             current_value.handle_mut(),
-        )?;
+        ) {
+            return Err(Error::JSFailed);
+        }
 
         // Step 5 "Assert: value is an Object or an Array."
         if !current_value.is_object() {
@@ -768,16 +805,16 @@ pub(crate) fn inject_key_into_value(
         return Ok(false);
     }
     rooted!(&in(cx) let parent_object = current_value.to_object());
-    let last_name = CString::new(last).expect("Failed to convert final key path identifier");
+    rooted!(&in(cx) let mut last_id = PropertyKey::default());
+    identifier_to_property_key(cx, last, last_id.handle_mut())?;
 
     // Step 7. Let status be CreateDataProperty(value, last, keyValue).
-    define_dictionary_property(
+    define_data_property_by_id(
         cx,
         parent_object.handle(),
-        last_name.as_c_str(),
+        last_id.handle(),
         key_value.handle(),
-    )
-    .map_err(|_| Error::JSFailed)?;
+    )?;
 
     // Step 8. Assert: status is true.
     // The JS_DefineProperty success check above enforces this assertion.
