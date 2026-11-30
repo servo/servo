@@ -8,6 +8,7 @@ interface CSSKeyframesRule : CSSRule {
   [SetterThrows]
            attribute DOMString   name;
   readonly attribute CSSRuleList cssRules;
+  readonly attribute unsigned long length;
 
   undefined            appendRule(DOMString rule);
   undefined            deleteRule(DOMString select);
