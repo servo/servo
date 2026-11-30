@@ -281,10 +281,8 @@ impl Element {
         local_name: &LocalName,
         f: impl Fn(&Atom) -> bool,
     ) -> bool {
-        self.with_attribute(&ns!(), local_name, |attribute| {
-            attribute.value().as_tokens().iter().any(f)
-        })
-        .unwrap_or(false)
+        self.with_tokenlist_attribute(local_name, |tokens| tokens.iter().any(f))
+            .unwrap_or(false)
     }
 
     /// Same as `get_tokenlist_attribute(local_name).iter().map(f)`, but avoids

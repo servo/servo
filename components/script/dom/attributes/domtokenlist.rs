@@ -119,10 +119,7 @@ impl DOMTokenListMethods<crate::DomTypeHolder> for DOMTokenList {
     /// <https://dom.spec.whatwg.org/#dom-domtokenlist-contains>
     fn Contains(&self, token: DOMString) -> bool {
         self.element
-            .with_tokenlist_attribute(&self.local_name, |tokens| {
-                tokens.iter().any(|atom| **atom == *token)
-            })
-            .unwrap_or(false)
+            .any_tokenlist_attribute(&self.local_name, |atom| **atom == *token)
     }
 
     /// <https://dom.spec.whatwg.org/#dom-domtokenlist-add>
