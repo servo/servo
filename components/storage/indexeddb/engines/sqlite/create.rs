@@ -52,31 +52,22 @@ create table object_store_index (
     conn.execute(OBJECT_STORE_INDEX, [])?;
 
     const INDEX_DATA: &str = r#"
-CREATE TABLE index_data (
-    index_id INTEGER NOT NULL,
-    value BLOB NOT NULL,
-    object_data_key BLOB NOT NULL,
-    object_store_id INTEGER NOT NULL,
-    value_locale BLOB,
-    PRIMARY KEY (index_id, value, object_data_key)
-    FOREIGN KEY (index_id) REFERENCES object_store_index(id),
-    FOREIGN KEY (object_store_id, object_data_key)
-    REFERENCES object_data(object_store_id, key)
+create table index_data (
+    index_id        integer not null
+        references object_store_index,
+    key             blob    not null,
+    object_store_id integer not null,
+    object_key      blob    not null,
+    constraint "pk-index_data"
+        primary key (index_id, key, object_key),
+    foreign key (object_store_id, object_key)
+        references object_data (object_store_id, key)
 ) WITHOUT ROWID;"#;
     conn.execute(INDEX_DATA, [])?;
 
-    const UNIQUE_INDEX_DATA: &str = r#"
-CREATE TABLE unique_index_data (
-    index_id INTEGER NOT NULL,
-    value BLOB NOT NULL,
-    object_store_id INTEGER NOT NULL,
-    object_data_key BLOB NOT NULL,
-    value_locale BLOB,
-    PRIMARY KEY (index_id, value),
-    FOREIGN KEY (index_id) REFERENCES object_store_index(id),
-    FOREIGN KEY (object_store_id, object_data_key)
-    REFERENCES object_data(object_store_id, key)
-) WITHOUT ROWID;"#;
-    conn.execute(UNIQUE_INDEX_DATA, [])?;
+    const INDEX_DATA_OBJECT_KEY_INDEX: &str = r#"
+create index index_data_object_key_index
+    on index_data (object_store_id, object_key);"#;
+    conn.execute(INDEX_DATA_OBJECT_KEY_INDEX, [])?;
     Ok(())
 }

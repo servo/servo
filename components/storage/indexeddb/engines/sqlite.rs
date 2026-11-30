@@ -23,6 +23,7 @@ use crate::shared::{DB_INIT_PRAGMAS, DB_PRAGMAS};
 mod create;
 mod database_model;
 mod encoding;
+mod index_data_model;
 mod object_data_model;
 mod object_store_index_model;
 mod object_store_model;
