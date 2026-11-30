@@ -281,10 +281,20 @@ impl Element {
         local_name: &LocalName,
         f: impl Fn(&Atom) -> bool,
     ) -> bool {
+        self.with_tokenlist_attribute(local_name, |tokens| tokens.iter().any(f))
+            .unwrap_or(false)
+    }
+
+    /// Same as `get_tokenlist_attribute(local_name).iter().map(f)`, but avoids
+    /// allocating a `Vec`. Use when the tokens are only read by `f`.
+    pub(crate) fn with_tokenlist_attribute<R>(
+        &self,
+        local_name: &LocalName,
+        f: impl FnOnce(&[Atom]) -> R,
+    ) -> Option<R> {
         self.with_attribute(&ns!(), local_name, |attribute| {
-            attribute.value().as_tokens().iter().any(f)
+            f(attribute.value().as_tokens())
         })
-        .unwrap_or(false)
     }
 
     pub(crate) fn get_tokenlist_attribute(&self, local_name: &LocalName) -> Vec<Atom> {
