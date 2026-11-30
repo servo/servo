@@ -17,7 +17,7 @@ use net_traits::request::{
     CorsSettings, CredentialsMode, Destination, ParserMetadata, Referrer, RequestClient,
 };
 use net_traits::{CoreResourceMsg, FetchChannels, ReferrerPolicy, ResourceThreads};
-use script_bindings::root::DomRoot;
+use script_bindings::root::Dom;
 use servo_base::generic_channel::GenericSend;
 use servo_base::id::{PipelineId, WebViewId};
 use servo_url::ServoUrl;
@@ -39,6 +39,7 @@ pub(crate) struct Tokenizer {
     inner: TraceableTokenizer,
 }
 
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 struct TraceableTokenizer(HtmlTokenizer<PrefetchSink>);
 
 impl Deref for TraceableTokenizer {
@@ -65,24 +66,27 @@ unsafe impl CustomTraceable for PrefetchSink {
 impl Tokenizer {
     pub(crate) fn new(document: &Document) -> Self {
         let global = document.global();
-        let sink = PrefetchSink {
-            pipeline_id: global.pipeline_id(),
-            webview_id: document.webview_id(),
-            base_url: RefCell::new(None),
-            document_url: document.url(),
-            referrer: global.get_referrer(),
-            referrer_policy: document.get_referrer_policy(),
-            resource_threads: document.loader().resource_threads().clone(),
-            // Initially we set prefetching to false, and only set it
-            // true after the first script tag, since that is what will
-            // block the main parser.
-            prefetching: Cell::new(false),
-            request_client: global.request_client(None),
-            global,
-        };
         let options = Default::default();
-        let inner = TraceableTokenizer(HtmlTokenizer::new(sink, options));
-        Tokenizer { inner }
+        Tokenizer {
+            inner: TraceableTokenizer(HtmlTokenizer::new(
+                PrefetchSink {
+                    pipeline_id: global.pipeline_id(),
+                    webview_id: document.webview_id(),
+                    base_url: RefCell::new(None),
+                    document_url: document.url(),
+                    referrer: global.get_referrer(),
+                    referrer_policy: document.get_referrer_policy(),
+                    resource_threads: document.loader().resource_threads().clone(),
+                    // Initially we set prefetching to false, and only set it
+                    // true after the first script tag, since that is what will
+                    // block the main parser.
+                    prefetching: Cell::new(false),
+                    request_client: global.request_client(None),
+                    global: global.as_traced(),
+                },
+                options,
+            )),
+        }
     }
 
     pub(crate) fn feed(&self, input: &BufferQueue) {
@@ -91,6 +95,7 @@ impl Tokenizer {
 }
 
 #[derive(JSTraceable)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 struct PrefetchSink {
     #[no_trace]
     pipeline_id: PipelineId,
@@ -109,7 +114,7 @@ struct PrefetchSink {
     prefetching: Cell<bool>,
     #[no_trace]
     request_client: RequestClient,
-    global: DomRoot<GlobalScope>,
+    global: Dom<GlobalScope>,
 }
 
 /// The prefetch tokenizer produces trivial results
