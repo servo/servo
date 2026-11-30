@@ -73,7 +73,7 @@ fn root_transform_for_fragments(
 }
 
 pub(crate) fn process_padding_request(node: ServoLayoutNode<'_>) -> Option<PhysicalSides<Au>> {
-    node.with_fragments_or_empty(|fragments| {
+    node.with_fragments(|fragments| {
         let fragment = fragments.first()?;
         Some(
             fragment
@@ -101,7 +101,7 @@ pub(crate) fn process_box_area_request(
 ) -> Option<Rect<Au, CSSPixel>> {
     // Borrow fragments to avoid cloning on this hot path for accessibility and
     // `getBoundingClientRect()`.
-    node.with_fragments_or_empty(|fragments| {
+    node.with_fragments(|fragments| {
         let mut rects = fragments
             .iter()
             .filter(|fragment| {
@@ -136,7 +136,7 @@ pub(crate) fn process_box_areas_request(
     node: ServoLayoutNode<'_>,
     area: BoxAreaType,
 ) -> CSSPixelRectVec {
-    node.with_fragments_or_empty(|fragments| {
+    node.with_fragments(|fragments| {
         let transform =
             root_transform_for_fragments(&stacking_context_tree.paint_info.scroll_tree, fragments);
 
@@ -157,7 +157,7 @@ pub(crate) fn process_box_areas_request(
 }
 
 pub fn process_client_rect_request(node: ServoLayoutNode<'_>) -> Rect<i32, CSSPixel> {
-    node.with_fragments_or_empty(|fragments| {
+    node.with_fragments(|fragments| {
         fragments
             .first()
             .map(Fragment::client_rect)
@@ -195,7 +195,7 @@ pub fn process_node_scroll_area_request(
     };
 
     let rect = match requested_node {
-        Some(node) => node.with_fragments_or_empty(|fragments| {
+        Some(node) => node.with_fragments(|fragments| {
             fragments
                 .first()
                 .map(|fragment| fragment.scrolling_area(layout_thread))
@@ -607,7 +607,7 @@ fn offset_parent_fragments(node: ServoLayoutNode<'_>) -> Option<OffsetParentFrag
     //  * The element is the root element.
     //  * The element is the HTML body element.
     //  * The element’s computed value of the position property is fixed.
-    let fragment = node.with_fragments_or_empty(|fragments| fragments.first().cloned())?;
+    let fragment = node.with_fragments(|fragments| fragments.first().cloned())?;
     let flags = fragment.base()?.flags;
     if flags.intersects(
         FragmentFlags::IS_ROOT_ELEMENT | FragmentFlags::IS_BODY_ELEMENT_OF_HTML_ELEMENT_ROOT,
@@ -633,15 +633,14 @@ fn offset_parent_fragments(node: ServoLayoutNode<'_>) -> Option<OffsetParentFrag
         maybe_parent_node = unsafe { parent_node.dangerous_dom_parent() };
 
         if let Some(parent_fragment) =
-            parent_node.with_fragments_or_empty(|fragments| fragments.first().cloned())
+            parent_node.with_fragments(|fragments| fragments.first().cloned())
         {
             let Some(parent_fragment) = parent_fragment.retrieve_box_fragment() else {
                 continue;
             };
 
-            let grandparent_fragment = maybe_parent_node.and_then(|node| {
-                node.with_fragments_or_empty(|fragments| fragments.first().cloned())
-            });
+            let grandparent_fragment = maybe_parent_node
+                .and_then(|node| node.with_fragments(|fragments| fragments.first().cloned()));
 
             if parent_fragment.style().get_box().position != Position::Static {
                 return Some(OffsetParentFragments {
@@ -688,7 +687,7 @@ pub fn process_offset_parent_query(
     // [1]: https://github.com/w3c/csswg-drafts/issues/4541
     // > 1. If the element is the HTML body element or does not have any associated CSS
     //      layout box return zero and terminate this algorithm.
-    let fragment = node.with_fragments_or_empty(|fragments| fragments.first().cloned())?;
+    let fragment = node.with_fragments(|fragments| fragments.first().cloned())?;
     let mut border_box =
         fragment.cumulative_box_area_rect(BoxAreaType::Border, layout_thread.into())?;
     let cumulative_sticky_offsets = fragment.spatial_tree_node().map(|node_id| {
@@ -1562,7 +1561,7 @@ pub(crate) fn transform_f32_rectangle(
 }
 
 pub(crate) fn process_effective_overflow_query(node: ServoLayoutNode<'_>) -> Option<AxesOverflow> {
-    node.with_fragments_or_empty(|fragments| {
+    node.with_fragments(|fragments| {
         let box_fragment = fragments.first()?.retrieve_box_fragment()?;
 
         Some(
