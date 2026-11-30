@@ -806,6 +806,7 @@ impl HTMLIFrameElement {
         cx: &mut JSContext,
         loaded_pipeline: PipelineId,
         aborted: bool,
+        initial_about_blank: bool,
     ) {
         // TODO(#9592): assert that the load blocker is present at all times when we
         //              can guarantee that it's created for the case of iframe.reload().
@@ -821,45 +822,9 @@ impl HTMLIFrameElement {
             return;
         }
 
-        // TODO 1. Assert: element's content navigable is not null.
-
-        // TODO 2-4 Mark resource timing.
-
-        // TODO 5 Set childDocument's iframe load in progress flag.
-
-        // Note: in the spec, these steps are either run synchronously as part of
-        // "If url matches about:blank and initialInsertion is true, then:"
-        // in `process the iframe attributes`,
-        // or asynchronously when navigation completes.
-        //
-        // In our current implementation,
-        // we arrive here always asynchronously in the following two cases:
-        // 1. as part of loading the initial blank document
-        //    created in `create_nested_browsing_context`
-        // 2. optionally, as part of loading a second document created as
-        //    as part of the first processing of the iframe attributes.
-        //
-        // To preserve the logic of the spec--firing the load event once--in the context of
-        // our current implementation, we must not fire the load event
-        // for the initial blank document if we know that a navigation is ongoing,
-        // which can be deducted from `pending_navigation` or the presence of an src.
-        //
-        // Additionally, to prevent a race condition with navigations,
-        // in all cases, skip the load event if there is a pending navigation.
-        // See #40348
-        //
-        // TODO: run these step synchronously as part of processing the iframe attributes.
-        let should_fire_event = if self.is_initial_blank_document() {
-            // If this is the initial blank doc:
-            // do not fire if there is a pending navigation,
-            // or if the iframe has an src.
-            !self.pending_navigation.get() &&
-                !self.upcast::<Element>().has_attribute(&local_name!("src"))
-        } else {
-            // If this is not the initial blank doc:
-            // do not fire if there is a pending navigation.
-            !self.pending_navigation.get()
-        };
+        // In the event that there's a navigation ongoing, we don't want to
+        // fire any load event related to the document that will be replaced.
+        let should_fire_event = !initial_about_blank && !self.pending_navigation.get();
 
         if should_fire_event {
             self.run_iframe_load_event_steps(cx);
