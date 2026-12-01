@@ -781,7 +781,7 @@ fn compute_inline_content_sizes_for_block_level_boxes(
                     containing_block,
                     &LogicalVec2::zero(),
                     false,               /* auto_block_size_stretches_to_containing_block */
-                    false,               /* is_replaced */
+                    false,               /* is_compressible_replaced */
                     !is_anonymous_block, /* establishes_containing_block */
                     skippable_for_block_percentage_quirk(layout_context, base, None),
                     |_| None, /* TODO: support preferred aspect ratios on non-replaced boxes */
