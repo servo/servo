@@ -133,9 +133,6 @@ jobs:
           echo Killing XProtect.; sudo pkill -9 XProtect >/dev/null || true;
       - uses: servo/ci-runners/actions/checkout@b42c96524cdd72126255602c69c4ad649c750ebf
 
-      - if: runner.environment != 'self-hosted'
-        name: Setup Python
-        uses: ./.github/actions/setup-python
       - if: ${{ inputs.arch == 'arm64' }}
         name: Run sccache-cache
         uses: mozilla-actions/sccache-action@v0.0.10
@@ -154,17 +151,13 @@ jobs:
       - name: Install crown
         run: cargo install --path support/crown
 
-      - name: Install cargo nextest
-        if: ${{ inputs.unit-tests }}
-        uses: taiki-e/install-action@v2
+      - uses: $/.github/actions/setup-ci
         with:
-          tool: nextest@0.9.140
+          nextest: ${{ inputs.unit-tests }}
 
       - if: runner.environment != 'self-hosted'
-        name: Bootstrap
-        run: |
-          ./mach bootstrap --yes --skip-lints --skip-nextest
-          brew install gnu-tar shellcheck
+        name: Install GNU tar and shellcheck
+        run: brew install gnu-tar shellcheck
       - name: Build (${{ inputs.profile }})
         env:
           RUSTFLAGS: ${{ inputs.profile == 'checked-release' && '-D warnings' || '' }}

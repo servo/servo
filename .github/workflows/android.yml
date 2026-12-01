@@ -52,17 +52,10 @@ jobs:
       - uses: servo/ci-runners/actions/checkout@b42c96524cdd72126255602c69c4ad649c750ebf
       - name: Install crown
         run: cargo install --path support/crown
-      - name: Change Mirror Priorities
-        uses: ./.github/actions/apt-mirrors
-      - name: Install LLVM and Clang
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "20.1"
-      - name: Setup Python
-        uses: ./.github/actions/setup-python
-      - name: Bootstrap dependencies
+      - uses: $/.github/actions/setup-ci
         timeout-minutes: 30
-        run: sudo apt update && ./mach bootstrap --yes --skip-lints --skip-nextest
+        with:
+          llvm: true
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:

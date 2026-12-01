@@ -20,21 +20,9 @@ jobs:
           tool-cache: false
           large-packages: false
           swap-storage: false
-      - name: Setup Python
-        uses: ./.github/actions/setup-python
-      - name: Change Mirror Priorities
-        uses: ./.github/actions/apt-mirrors
-      - name: Bootstrap
-        run: |
-          sudo apt update
-          ./mach bootstrap --yes --skip-lints --skip-nextest
-      - name: Install LLVM and Clang
-        uses: KyleMayes/install-llvm-action@v2
+      - uses: $/.github/actions/setup-ci
         with:
-          version: "20.1"
-          directory: ${{ runner.temp }}/llvm
-      - name: Set LIBCLANG_PATH env
-        run: echo "LIBCLANG_PATH=${LLVM_PATH}/lib" >> $GITHUB_ENV
+          llvm: true
       - name: Build
         run: ./mach doc
         env:

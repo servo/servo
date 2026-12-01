@@ -1,0 +1,20 @@
+name: Set up LLVM and Clang
+description: Install LLVM and set LIBCLANG_PATH
+runs:
+  using: composite
+  steps:
+    - name: Install LLVM and Clang
+      uses: KyleMayes/install-llvm-action@v2
+      with:
+        version: '20.1'
+        directory: ${{ runner.temp }}/llvm
+    - name: Set LIBCLANG_PATH (Linux and macOS)
+      if: ${{ runner.os != 'Windows' }}
+      shell: bash
+      run: echo "LIBCLANG_PATH=${LLVM_PATH}/lib" >> $GITHUB_ENV
+    - name: Set LIBCLANG_PATH (Windows)
+      if: ${{ runner.os == 'Windows' }}
+      shell: pwsh
+      run: |
+        $llvm_bin = Join-Path $env:LLVM_PATH "bin"
+        echo "LIBCLANG_PATH=$llvm_bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append

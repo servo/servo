@@ -46,36 +46,11 @@ jobs:
         with:
           # Fetch all commits, for `mach test-tidy`
           fetch-depth: 0
-      - name: Install LLVM and Clang
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "20.1"
-          directory: ${{ runner.temp }}/llvm
-      - name: Set LIBCLANG_PATH env
-        run: echo "LIBCLANG_PATH=${LLVM_PATH}/lib" >> $GITHUB_ENV
-      - name: Setup Python
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/setup-python
-      - name: Install taplo
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: taiki-e/install-action@v2
-        with:
-          tool: taplo-cli
-      - name: Install cargo-deny
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: taiki-e/install-action@v2
-        with:
-          # Keep this in sync with the bootstrap version!
-          tool: cargo-deny@0.20.2
-      - name: Change Mirror Priorities
-        if: ${{ runner.environment != 'self-hosted' }}
-        uses: ./.github/actions/apt-mirrors
-      - name: Bootstrap dependencies
-        if: ${{ runner.environment != 'self-hosted' }}
+      - uses: $/.github/actions/setup-ci
         timeout-minutes: 30
-        run: |
-          sudo apt update
-          ./mach bootstrap --yes --skip-nextest
+        with:
+          llvm: true
+          lints: true
       - name: Clippy
         run: |
           ./mach clippy --locked --github-annotations -- -- --deny warnings

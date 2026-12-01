@@ -1,0 +1,58 @@
+name: Prepare Runner
+description: Install tools and bootstrap Servo (Linux and macOS)
+inputs:
+  llvm:
+    description: Install LLVM
+    default: 'false'
+  bootstrap:
+    description: Run mach bootstrap. Options are hosted, always and skip.
+    default: 'hosted'
+  nextest:
+    description: Install cargo-nextest
+    default: 'false'
+  coverage:
+    description: Install cargo-llvm-cov (and nextest)
+    default: 'false'
+  lints:
+    description: Install Lint Tooling
+    default: 'false'
+  ohos:
+    description: Install OpenHarmony Dependencies
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Install LLVM and Clang
+      if: ${{ inputs.llvm == 'true' }}
+      uses: $/.github/actions/setup-llvm
+    - name: Install Python
+      if: ${{ runner.environment != 'self-hosted' }}
+      uses: $/.github/actions/setup-python
+    - name: Change Mirror Priorities
+      if: ${{ runner.os == 'Linux' && runner.environment != 'self-hosted' }}
+      uses: $/.github/actions/apt-mirrors
+    - name: Install Bootstrap Tools
+      if: ${{ runner.environment != 'self-hosted' && inputs.bootstrap != 'skip' }}
+      uses: taiki-e/install-action@v2
+      with:
+        # Keep cargo-deny in sync with python/servo/platform/base.py.
+        tool: |
+          cargo-binstall
+          ${{ inputs.lints == 'true' && 'taplo-cli cargo-deny@0.20.2' || '' }}
+    - name: Install Unit Test Tools
+      if: ${{ inputs.nextest == 'true' || inputs.coverage == 'true' }}
+      uses: taiki-e/install-action@v2
+      with:
+        tool: |
+          nextest@0.9.140
+          ${{ inputs.coverage == 'true' && 'cargo-llvm-cov@0.8.7' || '' }}
+    - name: Bootstrap Servo
+      if: ${{ inputs.bootstrap == 'always' || (inputs.bootstrap == 'hosted' && runner.environment != 'self-hosted') }}
+      shell: bash
+      run: |
+        if [[ "$RUNNER_OS" == Linux ]]; then
+          sudo apt update
+        fi
+        ./mach bootstrap --yes --skip-nextest \
+          ${{ inputs.lints != 'true' && '--skip-lints' || '' }} \
+          ${{ inputs.ohos == 'true' && '--ohos' || '' }}
