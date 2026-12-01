@@ -945,7 +945,7 @@ impl Window {
         //
         // TODO: This should also send a `AbortLoadUrl` message (in case the navigation already
         // started at the constellation).
-        if !doc.is_prompting_or_unloading() {
+        if !document.is_prompting_or_unloading() {
             self.set_ongoing_navigation();
         }
 
