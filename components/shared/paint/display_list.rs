@@ -220,6 +220,18 @@ pub struct ReferenceFrameNodeInfo {
     pub kind: ReferenceFrameKind,
 }
 
+/// Returns the minimum and maximum allowed scroll offsets for a scroll container,
+/// given its scrolling area and scrollport rectangles.
+pub fn scroll_range_for_scrolling_area_and_scrollport(
+    scrolling_area: &LayoutRect,
+    scrollport: &LayoutRect,
+) -> (LayoutVector2D, LayoutVector2D) {
+    (
+        (scrolling_area.min - scrollport.min).min(LayoutVector2D::zero()),
+        (scrolling_area.max - scrollport.max).max(LayoutVector2D::zero()),
+    )
+}
+
 /// Data stored for nodes in the [ScrollTree] that actually scroll,
 /// as opposed to reference frames and sticky nodes which do not.
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
@@ -228,10 +240,14 @@ pub struct ScrollableNodeInfo {
     /// it between successive re-layouts.
     pub external_id: ExternalScrollId,
 
-    /// The content rectangle for this scroll node;
+    /// The content rectangle for this scroll node. Also called "scrolling area"
+    /// or "scrollable overflow rectangle".
+    /// <https://www.w3.org/TR/cssom-view-1/#scrolling-area>
+    /// <https://www.w3.org/TR/css-overflow-3/#scrollable-overflow-rectangle>
     pub content_rect: LayoutRect,
 
-    /// The clip rectange for this scroll node.
+    /// The clip rectange (scrollport) for this scroll node.
+    /// <https://www.w3.org/TR/css-overflow-3/#scrollport>
     pub clip_rect: LayoutRect,
 
     /// Whether this `ScrollableNode` is sensitive to input events.
@@ -253,10 +269,7 @@ pub struct ScrollableNodeInfo {
 
 impl ScrollableNodeInfo {
     fn scroll_range(&self) -> (LayoutVector2D, LayoutVector2D) {
-        (
-            (self.content_rect.min - self.clip_rect.min).min(LayoutVector2D::zero()),
-            (self.content_rect.max - self.clip_rect.max).max(LayoutVector2D::zero()),
-        )
+        scroll_range_for_scrolling_area_and_scrollport(&self.content_rect, &self.clip_rect)
     }
 
     fn scroll_to_offset(

@@ -61,6 +61,7 @@ use net_traits::image_cache::{
 use net_traits::request::{Origin, Referrer, RequestClient, UpgradeInsecureNavigations};
 use net_traits::{ResourceFetchTiming, ResourceThreads};
 use num_traits::ToPrimitive;
+use paint_api::display_list::scroll_range_for_scrolling_area_and_scrollport;
 use paint_api::{CrossProcessPaintApi, PinchZoomInfos};
 use profile_traits::generic_channel as ProfiledGenericChannel;
 use profile_traits::mem::ProfilerChan as MemProfilerChan;
@@ -108,7 +109,9 @@ use style_traits::CSSPixel;
 use stylo_atoms::Atom;
 use time::Duration as TimeDuration;
 use webrender_api::ExternalScrollId;
-use webrender_api::units::{DeviceIntSize, DevicePixel, LayoutPixel, LayoutPoint};
+use webrender_api::units::{
+    DeviceIntSize, DevicePixel, LayoutPixel, LayoutPoint, LayoutRect, LayoutSize,
+};
 
 use crate::dom::StatelessWorkletThreadPool;
 use crate::dom::bindings::callback::RootedCallback;
@@ -2651,14 +2654,12 @@ impl Window {
         // and aligning the y-coordinate y of the viewport scrolling area with the top of
         // the viewport.
         let scrolling_area = self.scrolling_area_query(cx, None).to_f32();
-        let x = xfinite.clamp(
-            0.0f32.min(scrolling_area.min_x()),
-            0.0f32.max(scrolling_area.max_x() - viewport.width),
+        let scroll_range = scroll_range_for_scrolling_area_and_scrollport(
+            &scrolling_area.to_box2d().cast_unit(),
+            &LayoutRect::from_size(LayoutSize::new(viewport.width, viewport.height)),
         );
-        let y = yfinite.clamp(
-            0.0f32.min(scrolling_area.min_y()),
-            0.0f32.max(scrolling_area.max_y() - viewport.height),
-        );
+        let x = xfinite.clamp(scroll_range.0.x, scroll_range.1.x);
+        let y = yfinite.clamp(scroll_range.0.y, scroll_range.1.y);
 
         // Step 10: If position is the same as the viewport’s current scroll position, and
         // the viewport does not have an ongoing smooth scroll, abort these steps.
