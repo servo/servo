@@ -398,7 +398,8 @@ impl Document {
             EditingAction::StartComposition |
             EditingAction::EndComposition |
             EditingAction::SetCompositionCursor(..) |
-            EditingAction::DeleteSurrounding { .. } => return false,
+            EditingAction::DeleteSurroundingBefore(..) |
+            EditingAction::DeleteSurroundingAfter(..) => return false,
             EditingAction::SelectAll | EditingAction::Clipboard(_) => {
                 unreachable!("Should have been handled before this point.")
             },
@@ -636,10 +637,10 @@ impl EditingContext {
         }
     }
 
-    pub(crate) fn has_composing_text(&self) -> bool {
+    pub(crate) fn has_active_composition(&self) -> bool {
         match self {
             EditingContext::TextControl(element) => {
-                element.text_control_element().has_composing_text()
+                element.text_control_element().has_active_composition()
             },
             EditingContext::Document(..) => false,
         }

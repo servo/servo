@@ -49,7 +49,6 @@ use crate::dom::bindings::codegen::Bindings::NodeBinding::{GetRootNodeOptions, N
 use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
-use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom};
 use crate::dom::bindings::str::{DOMString, USVString};
 use crate::dom::bindings::utils::to_frozen_array;
@@ -81,7 +80,7 @@ use crate::dom::node::{
 };
 use crate::dom::nodelist::NodeList;
 use crate::dom::text_input::EmbedderClipboardProvider;
-use crate::dom::types::{CompositionEvent, FocusEvent, InputEvent};
+use crate::dom::types::{FocusEvent, InputEvent};
 use crate::dom::validation::{Validatable, is_barred_by_datalist_ancestor};
 use crate::dom::validitystate::{ValidationFlags, ValidityState};
 use crate::realms::enter_auto_realm;
@@ -1188,8 +1187,8 @@ impl TextControlElement for HTMLInputElement {
         )
     }
 
-    fn has_composing_text(&self) -> bool {
-        self.is_textual_or_password() && self.text_input.borrow().has_composing_text()
+    fn has_active_composition(&self) -> bool {
+        self.is_textual_or_password() && self.text_input.borrow().has_active_composition()
     }
 
     // https://html.spec.whatwg.org/multipage/#concept-input-apply
@@ -1274,6 +1273,7 @@ impl TextControlElement for HTMLInputElement {
         self.update_placeholder_shown_state(cx.no_gc());
         self.upcast::<Node>()
             .dirty(cx.no_gc(), NodeDamage::ContentOrHeritage);
+        self.maybe_queue_compositionend_event_for_interrupted_composition();
     }
 
     fn handle_key_reaction(&self, cx: &mut JSContext, action: KeyReaction) {
@@ -1288,7 +1288,7 @@ impl TextControlElement for HTMLInputElement {
                 self.maybe_update_shared_selection();
             },
             KeyReaction::DispatchCompositionEnd(text) => {
-                self.queue_compositionend_event(text);
+                self.queue_composition_event(atom!("compositionend"), text);
                 self.maybe_update_shared_selection();
             },
             KeyReaction::RedrawSelection => {
@@ -2396,6 +2396,7 @@ impl HTMLInputElement {
         if self.upcast::<Node>().is_connected() {
             self.input_type().as_specific().update_shadow_tree(cx, self);
         }
+        self.maybe_queue_compositionend_event_for_interrupted_composition();
     }
 
     /// Fire the events a value change asks for, in spec order.
@@ -2478,12 +2479,11 @@ impl HTMLInputElement {
     }
 
     fn handle_focus_event(&self, cx: &mut JSContext, event: &FocusEvent) {
-        let event_type = event.upcast::<Event>().type_();
-        let document = self.owner_document();
-
         // This hides the control if the input element has lost focus, but doesn't do this for
         // file selection dialogs, which are often modal dialogs that may be represented as
         // separate windows.
+        let event_type = event.upcast::<Event>().type_();
+        let document = self.owner_document();
         if *event_type == *"blur" && !matches!(&*self.input_type(), InputType::File(..)) {
             document
                 .embedder_controls()
@@ -2707,6 +2707,7 @@ impl VirtualMethods for HTMLInputElement {
                 self.update_default_state_indirectly(cx.no_gc());
                 element.set_focusring_state(cx.no_gc(), element.focus_state());
                 self.update_required_and_optional_state(cx.no_gc());
+                self.maybe_queue_compositionend_event_for_interrupted_composition();
             },
             local_name!("value") if !self.value_dirty.get() => {
                 // This is only run when the `value` or `defaultValue` attribute is set. It
@@ -2720,6 +2721,7 @@ impl VirtualMethods for HTMLInputElement {
                     .safe_borrow_mut(cx.no_gc())
                     .set_content(value);
                 self.update_placeholder_shown_state(cx.no_gc());
+                self.maybe_queue_compositionend_event_for_interrupted_composition();
             },
             local_name!("maxlength") if self.does_minmaxlength_apply() => match *attr.value() {
                 AttrValue::Int(_, value) => {
@@ -2876,40 +2878,6 @@ impl VirtualMethods for HTMLInputElement {
 
         if let Some(super_type) = self.super_type() {
             super_type.handle_event(cx, event);
-        }
-    }
-
-    fn handle_before_focus_event(&self, cx: &mut JSContext, event: &FocusEvent) {
-        let event_type = event.upcast::<Event>().type_();
-        if *event_type == *"blur" {
-            let compositionend_data = {
-                // We want this mutable borrow to drop before we fire the event.
-                let mut text_input = self.text_input.borrow_mut();
-                text_input.end_composition()
-            };
-            if let Some(data) = compositionend_data {
-                // If we successfully ended a composition, fire compositionend
-                let target = self.upcast::<EventTarget>();
-                let global = target.global();
-                let window = global.as_window();
-                let event = CompositionEvent::new(
-                    cx,
-                    window,
-                    atom!("compositionend"),
-                    true,
-                    false,
-                    Some(window),
-                    0,
-                    data.into(),
-                );
-                let event = event.upcast::<Event>();
-                event.set_composed(true);
-                event.fire(cx, target);
-            }
-        }
-
-        if let Some(super_type) = self.super_type() {
-            super_type.handle_before_focus_event(cx, event);
         }
     }
 

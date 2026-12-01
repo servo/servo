@@ -69,6 +69,7 @@ use crate::dom::gamepad::gamepad::{Gamepad, contains_user_gesture};
 use crate::dom::gamepad::gamepadevent::GamepadEventType;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::htmldialogelement::HTMLDialogElement;
+use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::inputevent::HitTestResult;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
@@ -1982,29 +1983,35 @@ impl DocumentEventHandler {
                 return Default::default();
             };
             // Root the focused element. This is to prevent a double borrow if the focused
-            // area is changed during a composition event
+            // area is changed during a composition event.
             DomRoot::from_ref(element)
         };
         let editing_host = document.editing_context(cx.no_gc(), focused_element.upcast());
         let mut result = InputEventResult::empty();
         match &event {
             // Special case: committing text without a prior composition. We should turn this
-            // into an InsertText
-            ImeEvent::Commit(s) if !editing_host.has_composing_text() => {
-                if editing_host.perform_editing_action(cx, EditingAction::InsertText(s.to_string()))
+            // into an InsertText.
+            ImeEvent::Commit(string) if !editing_host.has_active_composition() => {
+                if editing_host
+                    .perform_editing_action(cx, EditingAction::InsertText(string.clone()))
                 {
                     result |= InputEventResult::Consumed;
                 }
             },
-            ImeEvent::Update(s, _) | ImeEvent::Commit(s) => {
-                if !editing_host.has_composing_text() &&
+            // Filter out empty update events when there is no ongoing composition, which some
+            // embedders send.
+            ImeEvent::Update(string, _)
+                if string.is_empty() && !editing_host.has_active_composition() => {},
+            ImeEvent::Update(string, _) | ImeEvent::Commit(string) => {
+                if !editing_host.has_active_composition() &&
                     editing_host.perform_editing_action(cx, EditingAction::StartComposition)
                 {
                     result |= InputEventResult::Consumed;
                 }
-                if editing_host
-                    .perform_editing_action(cx, EditingAction::InsertCompositionText(s.to_string()))
-                {
+                if editing_host.perform_editing_action(
+                    cx,
+                    EditingAction::InsertCompositionText(string.clone()),
+                ) {
                     result |= InputEventResult::Consumed;
                 }
                 // Perform EndComposition if the event marks the end of a composition sequence
@@ -2013,15 +2020,25 @@ impl DocumentEventHandler {
                 {
                     result |= InputEventResult::Consumed;
                 }
+
+                if let ImeEvent::Update(_, cursor) = &event {
+                    // Set composition cursor if possible.
+                    editing_host
+                        .perform_editing_action(cx, EditingAction::SetCompositionCursor(*cursor));
+                }
             },
             ImeEvent::DeleteSurrounding { before, after } => {
-                if editing_host.perform_editing_action(
-                    cx,
-                    EditingAction::DeleteSurrounding {
-                        before: *before,
-                        after: *after,
-                    },
-                ) {
+                let deleted_after = *after > 0 &&
+                    editing_host.perform_editing_action(
+                        cx,
+                        EditingAction::DeleteSurroundingAfter(*after),
+                    );
+                let deleted_before = *before > 0 &&
+                    editing_host.perform_editing_action(
+                        cx,
+                        EditingAction::DeleteSurroundingBefore(*before),
+                    );
+                if deleted_before || deleted_after {
                     result |= InputEventResult::Consumed;
                 }
             },
@@ -2030,10 +2047,6 @@ impl DocumentEventHandler {
                     .focus_handler()
                     .focus(cx, &FocusableArea::Viewport, FocusTrigger::Script);
             },
-        }
-        if let ImeEvent::Update(_, cursor) = &event {
-            // Set composition cursor if possible
-            editing_host.perform_editing_action(cx, EditingAction::SetCompositionCursor(*cursor));
         }
         result
     }

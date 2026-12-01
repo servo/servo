@@ -27,7 +27,7 @@ use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
 use crate::dom::input_type::ValueChangeEvents;
 use crate::dom::node::focus::{FocusNavigationScopeOwner, FocusTrigger};
-use crate::dom::node::virtualmethods::vtable_for;
+use crate::dom::text_control::TextControlElement;
 use crate::dom::types::{Element, EventTarget, FocusEvent, HTMLElement, HTMLIFrameElement, Window};
 use crate::dom::{Document, Event, EventBubbles, EventCancelable, Node, NodeTraits};
 use crate::realms::enter_auto_realm;
@@ -548,6 +548,16 @@ impl DocumentFocusHandler {
         // Note: `old_focus_chain` might be empty!
         let last_old_focus_chain_entry = old_focus_chain.len().saturating_sub(1);
         for (index, entry) in old_focus_chain.iter().enumerate() {
+            // This is not part of the specification, but this ensures that `compositionend` is fired
+            // before `blur`.
+            if let Some(element) = entry.element() {
+                if let Some(input) = element.downcast::<HTMLInputElement>() {
+                    input.end_composition_and_fire_compositionend_event(cx);
+                } else if let Some(text_area) = element.downcast::<HTMLTextAreaElement>() {
+                    text_area.end_composition_and_fire_compositionend_event(cx);
+                }
+            }
+
             // Step 2.1: If entry is an input element, and the change event applies to the element,
             // and the element does not have a defined activation behavior, and the user has
             // changed the element's value or its list of selected files while the control was
@@ -726,9 +736,6 @@ impl DocumentFocusHandler {
             0i32,
             related_target,
         );
-        if let Some(node) = event_target.downcast::<Node>() {
-            vtable_for(node).handle_before_focus_event(cx, &event);
-        }
         let event = event.upcast::<Event>();
         event.set_trusted(true);
         event.set_composed(true);

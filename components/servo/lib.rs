@@ -69,9 +69,7 @@ pub use accesskit;
 pub use embedder_traits::user_contents::UserScript;
 pub use embedder_traits::{submit_resource_reader, *};
 pub use image::RgbaImage;
-pub use keyboard_types::{
-    Code, CompositionEvent, CompositionState, Key, KeyState, Location, Modifiers, NamedKey,
-};
+pub use keyboard_types::{Code, Key, KeyState, Location, Modifiers, NamedKey};
 pub use media::{
     GlApi as MediaGlApi, GlContext as MediaGlContext, NativeDisplay as MediaNativeDisplay,
 };

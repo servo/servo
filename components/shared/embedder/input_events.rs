@@ -120,7 +120,8 @@ pub enum EditingAction {
     Backspace(EditingMotion),
     Clipboard(ClipboardAction),
     Delete,
-    DeleteSurrounding { before: usize, after: usize },
+    DeleteSurroundingBefore(usize),
+    DeleteSurroundingAfter(usize),
     EndComposition,
     InsertCompositionText(String),
     InsertNewline,
@@ -428,17 +429,17 @@ impl WheelEvent {
 /// The types of an input method event.
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub enum ImeEvent {
-    /// Update the composing text of the IME. The second parameter are the start and end offsets
-    /// of the selection that should be highlighted, relative to the composing text (the same value
-    /// indicates indictes a caret).
+    /// Update the composing text of the IME. The second parameter contains the UTF-8 byte offsets
+    /// of the start and end of the selection that should be highlighted, relative to the composing
+    /// text (the same value indicates a caret).
     Update(String, Option<(usize, usize)>),
     /// Commit the current state of the IME, ending the composition.
     ///
     /// Note that this can be sent without an active text composition, which treats it as a text
     /// insertion.
     Commit(String),
-    /// Delete a certain amount of bytes before the start of the selection and after the end of the
-    /// selection.
+    /// Delete the given number of UTF-8 bytes before the start of the selection and after the end
+    /// of the selection, while leaving the selection itself untouched.
     DeleteSurrounding { before: usize, after: usize },
     /// The user dismissed the IME unilaterally.
     Dismissed,
@@ -448,7 +449,7 @@ impl ImeEvent {
     /// Returns true if and only if the `ImeEvent` corresponds to the end of a composition session.
     pub fn is_terminating(&self) -> bool {
         match self {
-            ImeEvent::Update(s, _) if s.is_empty() => true,
+            ImeEvent::Update(string, _) if string.is_empty() => true,
             ImeEvent::Commit(..) => true,
             _ => false,
         }

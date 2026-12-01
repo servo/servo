@@ -17,6 +17,7 @@ use script_bindings::domstring::TracedDOMString;
 use script_bindings::inheritance::Castable;
 use script_bindings::refcounted::Trusted;
 use servo_base::text::Utf16CodeUnits;
+use stylo_atoms::Atom;
 
 use crate::dom::bindings::codegen::Bindings::HTMLFormElementBinding::SelectionMode;
 use crate::dom::bindings::error::{Error, ErrorResult};
@@ -39,7 +40,7 @@ pub(crate) trait TextControlElement {
     fn text_input<'a>(&'a self) -> AtomicRef<'a, TextInput<EmbedderClipboardProvider>>;
     fn text_input_mut<'a>(&'a self) -> AtomicRefMut<'a, TextInput<EmbedderClipboardProvider>>;
     fn selection_api_applies(&self) -> bool;
-    fn has_composing_text(&self) -> bool;
+    fn has_active_composition(&self) -> bool;
     fn has_selectable_text(&self) -> bool;
     fn has_uncollapsed_selection(&self) -> bool;
     fn set_dirty_value_flag(&self, value: bool);
@@ -65,6 +66,9 @@ pub(crate) trait TextControlElement {
     }
 
     fn perform_editing_action(&self, cx: &mut JSContext, action: EditingAction) -> bool {
+        // From <https://w3c.github.io/uievents/#events-composition-input-events>:
+        // > During the composition session, the compositionupdate MUST be dispatched after the
+        // > beforeinput is sent, but before the input event is sent.
         let canceled = self.maybe_fire_beforeinput_event_for_editing_action(cx, &action);
         if canceled {
             return false;
@@ -100,6 +104,12 @@ pub(crate) trait TextControlElement {
                 if self.text_input().mode() == Lines::Multiple =>
             {
                 (None, InputEventType::InsertLineBreak)
+            },
+            EditingAction::DeleteSurroundingBefore(..) => {
+                (None, InputEventType::DeleteContentBackward)
+            },
+            EditingAction::DeleteSurroundingAfter(..) => {
+                (None, InputEventType::DeleteContentForward)
             },
             _ => return false,
         };
@@ -181,21 +191,21 @@ pub(crate) trait TextControlElement {
             }));
     }
 
-    fn queue_compositionend_event(&self, data: String) {
+    fn queue_composition_event(&self, event_name: Atom, data: String) {
         let element = self.as_element();
         let target = Trusted::new(element.upcast::<EventTarget>());
         element
             .owner_global()
             .task_manager()
             .user_interaction_task_source()
-            .queue(task!(fire_input_event: move |cx| {
+            .queue(task!(fire_composition_event: move |cx| {
                 let target = target.root();
                 let global = target.global();
                 let window = global.as_window();
                 let event = CompositionEvent::new(
                     cx,
                     window,
-                    atom!("compositionend"),
+                    event_name,
                     true,
                     false,
                     Some(window),
@@ -208,6 +218,25 @@ pub(crate) trait TextControlElement {
             }));
     }
 
+    fn fire_composition_event(&self, cx: &mut JSContext, event_name: Atom, data: String) {
+        let target = self.as_element().upcast::<EventTarget>();
+        let global = target.global();
+        let window = global.as_window();
+        let event = CompositionEvent::new(
+            cx,
+            window,
+            event_name,
+            true,
+            false,
+            Some(window),
+            0,
+            data.into(),
+        );
+        let event = event.upcast::<Event>();
+        event.set_composed(true);
+        event.fire(cx, target);
+    }
+
     fn maybe_fire_composition_events_for_editing_action(
         &self,
         cx: &mut JSContext,
@@ -215,27 +244,9 @@ pub(crate) trait TextControlElement {
     ) -> bool {
         match action {
             EditingAction::InsertCompositionText(data) => {
-                let target = self.as_element().upcast::<EventTarget>();
-                let global = target.global();
-                let window = global.as_window();
-                let event = CompositionEvent::new(
-                    cx,
-                    window,
-                    atom!("compositionupdate"),
-                    true,
-                    false,
-                    Some(window),
-                    0,
-                    DOMString::from(data.as_str()),
-                );
-                let event = event.upcast::<Event>();
-                event.set_composed(true);
-                event.fire(cx, target);
+                self.fire_composition_event(cx, atom!("compositionupdate"), data.clone());
             },
             EditingAction::StartComposition => {
-                let target = self.as_element().upcast::<EventTarget>();
-                let global = target.global();
-                let window = global.as_window();
                 // > Some implementations MAY populate the data attribute of the compositionstart
                 // > event with the text currently selected in the document (for editing and
                 // > replacement). Otherwise, the value of the data attribute MUST be the empty
@@ -244,19 +255,7 @@ pub(crate) trait TextControlElement {
                 // NOTE: the UI Events specification says that compositionstart should be
                 // cancelable. However, other browsers generally do not consider compositionstart to
                 // be cancelable, so we follow suit.
-                let event = CompositionEvent::new(
-                    cx,
-                    window,
-                    atom!("compositionstart"),
-                    true,
-                    false,
-                    Some(window),
-                    0,
-                    DOMString::from(data),
-                );
-                let event = event.upcast::<Event>();
-                event.set_composed(true);
-                event.fire(cx, target);
+                self.fire_composition_event(cx, atom!("compositionstart"), data);
             },
             _ => return false,
         }
@@ -265,6 +264,20 @@ pub(crate) trait TextControlElement {
         // and check if we can still write to the text control.
         node.owner_window().layout_reflow(cx, QueryMsg::StyleQuery);
         !node.is_being_rendered_or_delegates_rendering(None)
+    }
+
+    fn end_composition_and_fire_compositionend_event(&self, cx: &mut JSContext) {
+        let event_data = self.text_input_mut().end_composition();
+        if let Some(event_data) = event_data {
+            self.fire_composition_event(cx, atom!("compositionend"), event_data);
+        }
+    }
+
+    fn maybe_queue_compositionend_event_for_interrupted_composition(&self) {
+        let composition = self.text_input_mut().take_interrupted_composition();
+        if let Some(composition) = composition {
+            self.queue_composition_event(atom!("compositionend"), composition);
+        }
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-textarea/input-select>

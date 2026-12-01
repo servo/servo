@@ -160,8 +160,14 @@ pub struct TextInput<T: ClipboardProvider> {
     /// Was last change made by set_content?
     was_last_change_by_set_content: bool,
 
+    /// The range of the current composition inside this [`TextInput`]. This is distinct
+    /// from the selection and controlled by composition events from the embedder.
     #[no_trace]
     composition_range: Option<CompositionRange>,
+
+    /// When a composition is cancelled by changes to the contents, this stores the interrupted
+    /// composition text so that a `compositionend` event can be sent later.
+    interrupted_composition: Option<String>,
 
     #[no_trace]
     pub(crate) previous_selection_range: Range<RopeIndex>,
@@ -179,7 +185,6 @@ pub enum InputEventType {
     DeleteByCut,
     DeleteContentBackward,
     DeleteContentForward,
-    DeleteSurrounding,
 }
 
 impl InputEventType {
@@ -192,7 +197,6 @@ impl InputEventType {
             Self::DeleteByCut => "deleteByCut",
             Self::DeleteContentBackward => "deleteContentBackward",
             Self::DeleteContentForward => "deleteContentForward",
-            Self::DeleteSurrounding => "deleteSurrounding",
         }
     }
 
@@ -230,6 +234,7 @@ impl<T: ClipboardProvider> TextInput<T> {
             selection_direction: SelectionDirection::None,
             was_last_change_by_set_content: true,
             composition_range: None,
+            interrupted_composition: None,
             previous_selection_range: Default::default(),
             selection_for_layout: None,
         }
@@ -337,7 +342,7 @@ impl<T: ClipboardProvider> TextInput<T> {
         self.rope.index_to_utf16_offset(self.selection_end())
     }
 
-    pub(crate) fn has_composing_text(&self) -> bool {
+    pub(crate) fn has_active_composition(&self) -> bool {
         self.composition_range.is_some()
     }
 
@@ -417,6 +422,8 @@ impl<T: ClipboardProvider> TextInput<T> {
     /// single line mode this *will* strip newlines, as opposed to [`Self::set_content`],
     /// which does not.
     pub fn replace_selection(&mut self, insert: &DOMString) {
+        self.cancel_composition();
+
         let string_to_insert = if let Some(max_length) = self.max_length {
             let utf16_length_without_selection =
                 self.len_utf16().saturating_sub(self.selection_utf16_len());
@@ -549,15 +556,41 @@ impl<T: ClipboardProvider> TextInput<T> {
     /// `None` if there was no active composition.
     pub fn end_composition(&mut self) -> Option<String> {
         self.composition_range.take().map(|range| {
-            let contents: String = self
-                .rope
+            self.rope
                 .slice(
                     Some(self.rope.normalize_index(range.start)),
                     Some(self.rope.normalize_index(range.end)),
                 )
-                .into();
-            contents
+                .into()
         })
+    }
+
+    /// Delete the text in the given range, while preserving the undeleted part of the selection.
+    /// Returns `true` if anything was deleted and `false` otherwise.
+    fn delete_text_in_range_preserving_selection(&mut self, range: Range<Utf8CodeUnits>) -> bool {
+        let selection_start = self.rope.index_to_utf8_offset(self.selection_start());
+        let selection_end = self.rope.index_to_utf8_offset(self.selection_end());
+        let direction = self.selection_direction;
+
+        self.set_selection_range_utf8(range.start, range.end, SelectionDirection::Forward);
+        let deleted_start = self.rope.index_to_utf8_offset(self.selection_start());
+        let deleted_end = self.rope.index_to_utf8_offset(self.selection_end());
+        let deleted = self.delete_selection();
+
+        let adjust_offset = |offset: Utf8CodeUnits| {
+            if offset < deleted_start {
+                offset
+            } else if offset >= deleted_start && offset < deleted_end {
+                deleted_start
+            } else {
+                debug_assert!(offset >= deleted_end);
+                offset.saturating_sub(deleted_end - deleted_start)
+            }
+        };
+        let new_selection_start = adjust_offset(selection_start);
+        let new_selection_end = adjust_offset(selection_end);
+        self.set_selection_range_utf8(new_selection_start, new_selection_end, direction);
+        deleted
     }
 
     /// Process a given `EditingAction` and return an action for the caller to execute.
@@ -605,44 +638,49 @@ impl<T: ClipboardProvider> TextInput<T> {
                 }
             },
             EditingAction::SetCompositionCursor(cursor) => {
-                if let Some(range) = self.composition_range {
-                    if let Some((start, end)) = cursor {
-                        let composition_start = self.rope.index_to_utf8_offset(range.start);
-                        let relative_start = Utf8CodeUnits(start as u32);
-                        let relative_end = Utf8CodeUnits(end as u32);
-                        self.set_selection_range_utf8(
-                            composition_start + relative_start,
-                            composition_start + relative_end,
-                            SelectionDirection::Forward,
-                        );
-                    } else {
-                        self.clear_selection();
-                    }
-                    KeyReaction::RedrawSelection
-                } else {
-                    KeyReaction::Nothing
-                }
+                let Some(range) = self.composition_range else {
+                    return KeyReaction::Nothing;
+                };
+
+                let Some((relative_start, relative_end)) = cursor else {
+                    self.clear_selection();
+                    return KeyReaction::RedrawSelection;
+                };
+
+                let relative_start =
+                    Utf8CodeUnits(u32::try_from(relative_start).unwrap_or(u32::MAX));
+                let relative_end = Utf8CodeUnits(u32::try_from(relative_end).unwrap_or(u32::MAX));
+                let composition_start = self.rope.index_to_utf8_offset(range.start);
+                self.set_selection_range_utf8(
+                    composition_start.saturating_add(relative_start),
+                    composition_start.saturating_add(relative_end),
+                    SelectionDirection::Forward,
+                );
+                KeyReaction::RedrawSelection
             },
             EditingAction::EndComposition => self
                 .end_composition()
                 .map(KeyReaction::DispatchCompositionEnd)
                 .unwrap_or(KeyReaction::Nothing),
-            EditingAction::DeleteSurrounding { before, after } => {
+            EditingAction::DeleteSurroundingBefore(before) => {
                 let start = self.rope.index_to_utf8_offset(self.selection_start());
+                let before = Utf8CodeUnits(u32::try_from(before).unwrap_or(u32::MAX));
+                if self
+                    .delete_text_in_range_preserving_selection(start.saturating_sub(before)..start)
+                {
+                    KeyReaction::DispatchInput(None, InputEventType::DeleteContentBackward)
+                } else {
+                    KeyReaction::Nothing
+                }
+            },
+            EditingAction::DeleteSurroundingAfter(after) => {
                 let end = self.rope.index_to_utf8_offset(self.selection_end());
-                self.set_selection_range_utf8(
-                    end,
-                    end + Utf8CodeUnits(after as u32),
-                    SelectionDirection::Forward,
-                );
-                self.delete_selection();
-                self.set_selection_range_utf8(
-                    start - Utf8CodeUnits(before as u32),
-                    start,
-                    SelectionDirection::Forward,
-                );
-                self.delete_selection();
-                KeyReaction::DispatchInput(None, InputEventType::DeleteSurrounding)
+                let after = Utf8CodeUnits(u32::try_from(after).unwrap_or(u32::MAX));
+                if self.delete_text_in_range_preserving_selection(end..end.saturating_add(after)) {
+                    KeyReaction::DispatchInput(None, InputEventType::DeleteContentForward)
+                } else {
+                    KeyReaction::Nothing
+                }
             },
             EditingAction::Delete => {
                 if self.delete_unit_or_selection(RopeMovement::Grapheme, EditingDirection::Forward)
@@ -673,26 +711,20 @@ impl<T: ClipboardProvider> TextInput<T> {
     }
 
     fn insert_for_composition<S: Into<String>>(&mut self, insertion: S) -> bool {
-        // TODO: composition_range is currently very fragile. If something artificially sets
-        // the text input contents (i.e. set_content), our composition range stays the same.
-        // When such an interruption happens, we should cancel the composition and notify
-        // the embedder.
-        let Some(range) = self.composition_range.as_mut() else {
+        let Some(range) = self.composition_range.take() else {
             return false;
         };
-        let start = self.rope.index_to_utf8_offset(range.start);
+
         self.selection_origin = Some(range.start);
         self.edit_point = range.end;
         self.selection_direction = SelectionDirection::Forward;
-        let insertion = insertion.into();
-        let insertion_len = insertion.len();
         self.insert(insertion);
-        *self.composition_range.as_mut().unwrap() = CompositionRange {
-            start: self.rope.utf8_offset_to_rope_index(start),
-            end: self
-                .rope
-                .utf8_offset_to_rope_index(start + Utf8CodeUnits(insertion_len as u32)),
-        };
+
+        self.composition_range = Some(CompositionRange {
+            start: range.start,
+            end: self.edit_point(),
+        });
+
         true
     }
 
@@ -793,6 +825,17 @@ impl<T: ClipboardProvider> TextInput<T> {
         self.rope.contents().into()
     }
 
+    fn cancel_composition(&mut self) {
+        // TODO: This should also notify the embedder somehow that the composition was cancelled.
+        if let Some(composition) = self.end_composition() {
+            self.interrupted_composition = Some(composition);
+        }
+    }
+
+    pub(crate) fn take_interrupted_composition(&mut self) -> Option<String> {
+        self.interrupted_composition.take()
+    }
+
     /// Set the current contents of the text input. If this is control supports multiple lines,
     /// any \n encountered will be stripped and force a new logical line.
     ///
@@ -800,6 +843,8 @@ impl<T: ClipboardProvider> TextInput<T> {
     /// Newline stripping only happens for incremental updates to the [`Rope`] as `<input>`
     /// elements currently need to store unsanitized values while being created.
     pub fn set_content(&mut self, content: DOMString) {
+        self.cancel_composition();
+
         self.rope = Rope::new(content.str().replace("\r\n", "\n").replace("\r", "\n"));
         self.was_last_change_by_set_content = true;
 

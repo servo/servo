@@ -159,7 +159,7 @@ impl InputMethodTest {
         let raw_events = evaluate_javascript(
             &self.servo_test,
             self.webview.clone(),
-            "let received = window.input_method_test_received; \
+            "var received = window.input_method_test_received; \
             window.input_method_test_received = []; \
             received",
         )
@@ -418,25 +418,63 @@ fn test_setting_composition_cursor() {
 fn test_delete_surrounding() {
     let test = InputMethodTest::new(
         "<!DOCTYPE html> \
-        <input value=\"abcefg\" id=\"my-input\" />",
+        <input value=\"ab1ce22fg\" id=\"my-input\" />",
     );
     test.install_event_listeners("my-input");
     test.focus("my-input");
+
+    test.set_text_control_selection("my-input", 3, 5);
+    test.send_input_event(InputEvent::Ime(ImeEvent::DeleteSurrounding {
+        before: 1,
+        after: 2,
+    }));
+    assert_eq!(
+        test.drain_received_events().as_slice(),
+        &[
+            InputMethodEvent::BeforeInput("deleteContentForward".to_owned(), None),
+            InputMethodEvent::BeforeInput("deleteContentBackward".to_owned(), None),
+            InputMethodEvent::Input("deleteContentForward".to_owned(), None),
+            InputMethodEvent::Input("deleteContentBackward".to_owned(), None),
+        ]
+    );
+    assert_eq!(test.get_text_control_value("my-input"), "abcefg");
+    assert_eq!(test.get_text_control_selection("my-input"), (2, 4));
+
     test.set_text_control_selection("my-input", 3, 3);
     test.send_input_event(InputEvent::Ime(ImeEvent::DeleteSurrounding {
         before: 2,
         after: 0,
     }));
+    assert_eq!(
+        test.drain_received_events().as_slice(),
+        &[
+            InputMethodEvent::BeforeInput("deleteContentBackward".to_owned(), None),
+            InputMethodEvent::Input("deleteContentBackward".to_owned(), None),
+        ]
+    );
+
     assert_eq!(test.get_text_control_value("my-input"), "aefg");
     test.send_input_event(InputEvent::Ime(ImeEvent::DeleteSurrounding {
         before: 1,
         after: 1,
     }));
+    assert_eq!(
+        test.drain_received_events().as_slice(),
+        &[
+            InputMethodEvent::BeforeInput("deleteContentForward".to_owned(), None),
+            InputMethodEvent::BeforeInput("deleteContentBackward".to_owned(), None),
+            InputMethodEvent::Input("deleteContentForward".to_owned(), None),
+            InputMethodEvent::Input("deleteContentBackward".to_owned(), None),
+        ]
+    );
+
     assert_eq!(test.get_text_control_value("my-input"), "fg");
     test.send_input_event(InputEvent::Ime(ImeEvent::DeleteSurrounding {
         before: 0,
         after: 0,
     }));
+    assert_eq!(test.drain_received_events().as_slice(), &[]);
+
     assert_eq!(test.get_text_control_value("my-input"), "fg");
     test.send_input_event(InputEvent::Ime(ImeEvent::DeleteSurrounding {
         before: 0,
@@ -446,10 +484,8 @@ fn test_delete_surrounding() {
     assert_eq!(
         test.drain_received_events().as_slice(),
         &[
-            InputMethodEvent::Input("deleteSurrounding".to_owned(), None),
-            InputMethodEvent::Input("deleteSurrounding".to_owned(), None),
-            InputMethodEvent::Input("deleteSurrounding".to_owned(), None),
-            InputMethodEvent::Input("deleteSurrounding".to_owned(), None),
+            InputMethodEvent::BeforeInput("deleteContentForward".to_owned(), None),
+            InputMethodEvent::Input("deleteContentForward".to_owned(), None),
         ]
     );
 }
