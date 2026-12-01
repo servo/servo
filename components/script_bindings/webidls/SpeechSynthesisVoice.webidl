@@ -6,7 +6,7 @@
  * https://webaudio.github.io/web-speech-api/#speechsynthesisvoice
  */
 
-[Exposed=Window]
+[Exposed=Window, Pref="dom_speech_synthesis_enabled"]
 interface SpeechSynthesisVoice {
     readonly attribute DOMString voiceURI;
     readonly attribute DOMString name;

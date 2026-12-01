@@ -6,7 +6,7 @@
  * https://webaudio.github.io/web-speech-api/#speechsynthesisutterance
  */
 
-[Exposed=Window]
+[Exposed=Window, Pref="dom_speech_synthesis_enabled"]
 interface SpeechSynthesisUtterance : EventTarget {
     constructor(optional DOMString text);
 

@@ -13,6 +13,7 @@ use crate::dom::speech::speechsynthesisutterance::SpeechSynthesisUtterance;
 use crate::dom::speech::speechsynthesisvoice::SpeechSynthesisVoice;
 use crate::dom::types::Window;
 
+/// <https://webaudio.github.io/web-speech-api/#speechsynthesis>
 #[dom_struct]
 pub(crate) struct SpeechSynthesis {
     eventtarget: EventTarget,

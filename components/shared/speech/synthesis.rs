@@ -4,22 +4,35 @@
 
 use malloc_size_of_derive::MallocSizeOf;
 
+/// <https://webaudio.github.io/web-speech-api/#speechsynthesisvoice>
 #[derive(Clone, MallocSizeOf)]
 pub struct Voice {
-    pub name: String,
-    pub lang: String,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisvoice-voiceuri>
     pub uri: String,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisvoice-name>
+    pub name: String,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisvoice-lang>
+    pub lang: String,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisvoice-localservice>
     pub local_service: bool,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisvoice-default>
     pub default: bool,
 }
 
+/// <https://webaudio.github.io/web-speech-api/#speechsynthesisutterance>
 #[derive(Clone, MallocSizeOf)]
 pub struct Utterance {
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisutterance-text>
     pub text: String,
-    pub voice: Option<Voice>,
-    pub lang: Option<String>,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisutterance-lang>
+    ///
+    /// When empty, the language of the document's root element is used instead.
+    pub lang: String,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisutterance-volume>
     pub volume: f32,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisutterance-rate>
     pub rate: f32,
+    /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisutterance-pitch>
     pub pitch: f32,
 }
 
@@ -27,8 +40,7 @@ impl Default for Utterance {
     fn default() -> Self {
         Utterance {
             text: String::new(),
-            voice: None,
-            lang: None,
+            lang: String::new(),
             volume: 1.0,
             rate: 1.0,
             pitch: 1.0,

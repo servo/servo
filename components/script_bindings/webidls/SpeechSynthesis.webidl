@@ -6,7 +6,7 @@
  * https://webaudio.github.io/web-speech-api/#speechsynthesis
  */
 
-[Exposed=Window]
+[Exposed=Window, Pref="dom_speech_synthesis_enabled"]
 interface SpeechSynthesis : EventTarget {
     // readonly attribute boolean pending;
     // readonly attribute boolean speaking;
@@ -22,5 +22,5 @@ interface SpeechSynthesis : EventTarget {
 };
 
 partial interface Window {
-    [SameObject] readonly attribute SpeechSynthesis speechSynthesis;
+    [SameObject, Pref="dom_speech_synthesis_enabled"] readonly attribute SpeechSynthesis speechSynthesis;
 };
