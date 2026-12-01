@@ -3523,8 +3523,8 @@ impl ScriptThread {
             incomplete.viewport_details,
             incomplete.user_content_manager_id,
         );
-        let image_cache = realm_prerequisites.image_cache.clone();
-        let webview_state = self.shared_webview_state(&incomplete.webview_state);
+        let image_cache = realm_prerequisites.image_cache;
+        let webview_state = incomplete.webview_state.clone();
 
         let iframe = incomplete.parent_info.and_then(|parent_id| {
             self.documents
@@ -3573,7 +3573,7 @@ impl ScriptThread {
                 window
             },
             None => {
-                self.create_realm(
+                self.create_window_and_browsing_context(
                     cx,
                     webview_state,
                     incomplete.pipeline_id,
@@ -3726,9 +3726,7 @@ impl ScriptThread {
         // Step 10. Set window's associated Document to document.
         window.init_document(&document);
 
-        let window_proxy = document
-            .browsing_context()
-            .expect("must have a browsing context");
+        let window_proxy = window.window_proxy();
         if window_proxy.parent().is_some() {
             // https://html.spec.whatwg.org/multipage/#navigating-across-documents:delaying-load-events-mode-2
             // The user agent must take this nested browsing context
@@ -4761,7 +4759,12 @@ impl ScriptThread {
     }
 
     #[expect(clippy::too_many_arguments)]
-    fn create_realm(
+    /// <https://html.spec.whatwg.org/multipage/#creating-browsing-contexts:creating-a-new-javascript-realm>
+    /// Step 10. Let realm execution context be the result of
+    /// creating a new realm given agent and the following customizations:
+    /// > For the global object, create a new Window object.
+    /// > For the global this binding, use browsingContext's WindowProxy object.
+    fn create_window_and_browsing_context(
         &self,
         cx: &mut JSContext,
         webview_state: Rc<WebViewState>,
