@@ -308,8 +308,8 @@ impl DocumentEventHandler {
                 {
                     new.movement += old.movement;
                 }
-                pending.coalesced_mouse_move_event_ids
-                    .borrow_mut()
+                pending
+                    .coalesced_mouse_move_event_ids
                     .push(old_event.event.id);
                 return;
             }
