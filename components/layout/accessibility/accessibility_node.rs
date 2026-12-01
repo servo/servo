@@ -328,7 +328,7 @@ impl AccessibilityNode {
 
     fn set_properties_from_dom_element(
         &mut self,
-        element: &ServoLayoutElement<'_>,
+        element: &ServoLayoutElement,
     ) -> LocalAccessibilityDamage {
         let local_name = element.local_name().to_ascii_lowercase();
 
@@ -349,6 +349,14 @@ impl AccessibilityNode {
             local_name!("a") => {
                 local_damage.insert(self.set_properties_from_anchor_element(element, role));
             },
+            local_name!("h1") |
+            local_name!("h2") |
+            local_name!("h3") |
+            local_name!("h4") |
+            local_name!("h5") |
+            local_name!("h6") => {
+                local_damage.insert(self.set_properties_from_heading_element(local_name, role));
+            },
             _ => local_damage.insert(self.set_role(role.unwrap_or(Role::GenericContainer))),
         }
 
@@ -357,7 +365,7 @@ impl AccessibilityNode {
 
     fn set_properties_from_anchor_element(
         &mut self,
-        element: &ServoLayoutElement<'_>,
+        element: &ServoLayoutElement,
         role: Option<Role>,
     ) -> LocalAccessibilityDamage {
         let mut local_damage = LocalAccessibilityDamage::empty();
@@ -389,6 +397,39 @@ impl AccessibilityNode {
             // TODO(#50374): check for tabindex
             self.remove_action(Action::Focus);
             self.remove_action(Action::Blur);
+        }
+
+        local_damage
+    }
+
+    fn set_properties_from_heading_element(
+        &mut self,
+        local_name: LocalName,
+        role: Option<Role>,
+    ) -> LocalAccessibilityDamage {
+        let mut local_damage = LocalAccessibilityDamage::empty();
+
+        let role = role.unwrap_or(Role::Heading);
+        local_damage.insert(self.set_role(role));
+
+        if role == Role::Heading {
+            // Note: if we could use the HTMLHeadingElement struct here, we could query the level
+            // directly.
+            let level = match local_name {
+                local_name!("h1") => 1usize,
+                local_name!("h2") => 2usize,
+                local_name!("h3") => 3usize,
+                local_name!("h4") => 4usize,
+                local_name!("h5") => 5usize,
+                local_name!("h6") => 6usize,
+                _ => unreachable!(
+                    "set_properties_from_heading_element() should only be called with tagnames for \
+                     h1-h6 elements"
+                ),
+            };
+            self.set_level(level);
+        } else {
+            self.clear_level();
         }
 
         local_damage
@@ -771,6 +812,22 @@ impl AccessibilityNode {
             return;
         }
         self.accesskit_node.clear_url();
+        self.dirty_state |= DirtyState::Updated;
+    }
+
+    fn set_level(&mut self, level: usize) {
+        if self.accesskit_node.level() == Some(level) {
+            return;
+        }
+        self.accesskit_node.set_level(level);
+        self.dirty_state |= DirtyState::Updated;
+    }
+
+    fn clear_level(&mut self) {
+        if self.accesskit_node.level().is_none() {
+            return;
+        }
+        self.accesskit_node.clear_level();
         self.dirty_state |= DirtyState::Updated;
     }
 

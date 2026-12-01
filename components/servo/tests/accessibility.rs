@@ -1794,6 +1794,29 @@ fn test_accessibility_only_irrelevant_whitespace_hidden_mutation() {
     );
 }
 
+#[test]
+fn test_accessibility_heading_levels() {
+    // TODO: This would be better as a WPT test, but that's blocked on either the "Accessibility
+    // Properties" WebDriver API (being experimentally prototyped in Chrome/Firefox at time of
+    // writing), or being able to run AAMTests (#43993).
+    let url = "data:text/html,<!DOCTYPE html>\
+               <h1>Heading 1</h1>\
+               <h2>Heading 2</h2>\
+               <h3>Heading 3</h3>\
+               <h4>Heading 4</h4>\
+               <h5>Heading 5</h5>\
+               <h6>Heading 6</h6>";
+
+    let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let headings: Vec<accesskit_consumer::Node> = root.children().collect();
+    for (heading, level) in headings.iter().zip(1usize..6usize) {
+        assert_eq!(heading.role(), Role::Heading);
+        assert_eq!(heading.level(), Some(level));
+    }
+}
+
 // ************************************************************************************************
 // If you're adding a new test here, consider adding a matching test in
 // tests/wpt/mozilla/tests/accessibility-tree/
