@@ -299,11 +299,11 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
     }
 
     /// Whether this element should match user and content rules.
-    /// We would like to match rules from the same tree in all cases and optimize computation.
-    /// UA Widget is an exception since we could have a pseudo element selector inside it.
+    /// Always true since servo does not have Native Anonymous Content like Firefox.
+    /// All UA widget is encapsulated in shadow tree.
     #[inline]
     fn matches_user_and_content_rules(&self) -> bool {
-        !self.as_node().node.is_in_ua_widget()
+        true
     }
 
     /// Returns the pseudo-element implemented by this element, if any. In other words,
@@ -704,7 +704,8 @@ impl<'dom> ::selectors::Element for ServoDangerousStyleElement<'dom> {
     #[inline]
     fn pseudo_element_originating_element(&self) -> Option<Self> {
         debug_assert!(self.is_pseudo_element());
-        debug_assert!(!self.matches_user_and_content_rules());
+        // Implemented pseudo-elements only exist inside UA widget shadow trees.
+        debug_assert!(self.as_node().node.is_in_ua_widget());
         self.containing_shadow_host()
     }
 

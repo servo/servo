@@ -33,11 +33,6 @@ pub(crate) trait UAShadowRoot<ShadowTree> {
             .ok()
             .expect("UA shadow tree was not created")
     }
-
-    /// TODO: Remove this method and fix the media element controls to properly be clickable
-    fn should_mark_as_ua_widget(&self) -> bool {
-        true
-    }
 }
 
 pub(crate) trait CreateUAShadowRootForSelf<ShadowTree>:
