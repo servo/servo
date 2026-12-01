@@ -109,9 +109,8 @@ impl ScriptWindowProxies {
         browsing_context_id: BrowsingContextId,
         webview_id: WebViewId,
         parent_info: Option<PipelineId>,
-        iframe: Option<&HTMLIFrameElement>,
+        iframe: Option<DomRoot<HTMLIFrameElement>>,
         opener: Option<BrowsingContextId>,
-        pipeline_id: PipelineId,
     ) -> DomRoot<WindowProxy> {
         if let Some(window_proxy) = self.find_window_proxy(browsing_context_id) {
             // Note: we do not set the window to be the currently-active one,
@@ -143,11 +142,10 @@ impl ScriptWindowProxies {
             window,
             browsing_context_id,
             webview_id,
-            iframe.map(Castable::upcast),
+            iframe.as_deref().map(Castable::upcast),
             parent_browsing_context.as_deref(),
             opener,
             creator,
-            pipeline_id,
         );
         self.insert(browsing_context_id, &window_proxy);
         window_proxy

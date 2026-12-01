@@ -2217,10 +2217,6 @@ impl GlobalScope {
         }
     }
 
-    pub(crate) fn script_to_constellation_sender(&self) -> ScriptToConstellationSender {
-        self.script_to_constellation_sender.clone()
-    }
-
     pub(crate) fn script_to_embedder_chan(&self) -> &ScriptToEmbedderChan {
         &self.script_to_embedder_chan
     }
