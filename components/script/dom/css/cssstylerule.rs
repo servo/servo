@@ -17,6 +17,7 @@ use style::stylesheets::{CssRuleType, CssRules, Origin, StyleRule, StylesheetInD
 
 use super::cssrule::SpecificCSSRule;
 use super::cssstyledeclaration::{CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner};
+use super::cssstyleproperties::CSSStyleProperties;
 use super::cssstylesheet::CSSStyleSheet;
 use crate::dom::bindings::codegen::Bindings::CSSStyleRuleBinding::CSSStyleRuleMethods;
 use crate::dom::bindings::inheritance::Castable;
@@ -33,7 +34,7 @@ pub(crate) struct CSSStyleRule {
     #[ignore_malloc_size_of = "Stylo"]
     #[no_trace]
     style_rule: RefCell<Arc<Locked<StyleRule>>>,
-    style_declaration: MutNullableDom<CSSStyleDeclaration>,
+    style_declaration: MutNullableDom<CSSStyleProperties>,
 }
 
 impl CSSStyleRule {
@@ -88,7 +89,9 @@ impl CSSStyleRule {
         }
 
         if let Some(ref style_decl) = self.style_declaration.get() {
-            style_decl.update_property_declaration_block(&stylerule.read_with(guard).block);
+            style_decl
+                .upcast::<CSSStyleDeclaration>()
+                .update_property_declaration_block(&stylerule.read_with(guard).block);
         }
 
         *self.style_rule.borrow_mut() = stylerule;
@@ -123,10 +126,10 @@ impl SpecificCSSRule for CSSStyleRule {
 
 impl CSSStyleRuleMethods<crate::DomTypeHolder> for CSSStyleRule {
     /// <https://drafts.csswg.org/cssom/#dom-cssstylerule-style>
-    fn Style(&self, cx: &mut JSContext) -> DomRoot<CSSStyleDeclaration> {
+    fn Style(&self, cx: &mut JSContext) -> DomRoot<CSSStyleProperties> {
         self.style_declaration.or_init(|| {
             let guard = self.css_grouping_rule.shared_lock().read();
-            CSSStyleDeclaration::new(
+            CSSStyleProperties::new(
                 cx,
                 self.global().as_window(),
                 CSSStyleOwner::CSSRule(

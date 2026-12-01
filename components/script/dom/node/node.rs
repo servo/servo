@@ -1930,7 +1930,7 @@ impl Node {
     #[cfg(feature = "devtools")]
     pub(crate) fn summarize(&self, cx: &mut JSContext) -> devtools_traits::NodeInfo {
         use crate::conversions::Convert;
-        use crate::dom::bindings::codegen::Bindings::CSSStyleDeclarationBinding::CSSStyleDeclarationMethods;
+        use crate::dom::bindings::codegen::Bindings::CSSStylePropertiesBinding::CSSStylePropertiesMethods;
         let USVString(base_uri) = self.BaseURI();
         let node_type = self.NodeType();
         let pipeline = self.owner_window().pipeline_id();

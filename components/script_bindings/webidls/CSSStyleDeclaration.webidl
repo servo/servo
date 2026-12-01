@@ -22,8 +22,4 @@ interface CSSStyleDeclaration {
   [CEReactions, Throws]
   DOMString removeProperty(DOMString property);
   readonly attribute CSSRule? parentRule;
-  [CEReactions, SetterThrows]
-           attribute DOMString cssFloat;
 };
-
-// Auto-generated in GlobalGen.py: accessors for each CSS property

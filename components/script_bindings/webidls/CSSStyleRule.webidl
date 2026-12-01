@@ -6,5 +6,5 @@
 [Exposed=Window]
 interface CSSStyleRule : CSSGroupingRule {
   attribute DOMString selectorText;
-  [SameObject, PutForwards=cssText] readonly attribute CSSStyleDeclaration style;
+  [SameObject, PutForwards=cssText] readonly attribute CSSStyleProperties style;
 };
