@@ -119,10 +119,7 @@ impl<T: ?Sized + UAShadowRoot<ShadowTree>, ShadowTree> UAShadowRootHelpers<Shado
                 SlotAssignmentMode::Manual,
             )
             .expect("Attaching UA shadow root failed");
-
-        if self.should_mark_as_ua_widget() {
-            root.upcast::<Node>().mark_in_ua_widget();
-        }
+        root.upcast::<Node>().mark_in_ua_widget();
         root
     }
 
