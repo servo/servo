@@ -1,4 +1,4 @@
-name: Set up CI
+name: Prepare Runner
 description: Install tools and bootstrap Servo (Linux and macOS)
 inputs:
   llvm:
@@ -14,24 +14,24 @@ inputs:
     description: Install cargo-llvm-cov (and nextest)
     default: 'false'
   lints:
-    description: Install lint tooling
+    description: Install Lint Tooling
     default: 'false'
   ohos:
-    description: Install OpenHarmony dependencies
+    description: Install OpenHarmony Dependencies
     default: 'false'
 runs:
   using: composite
   steps:
-    - name: Set up LLVM and Clang
+    - name: Install LLVM and Clang
       if: ${{ inputs.llvm == 'true' }}
       uses: $/.github/actions/setup-llvm
-    - name: Setup Python
+    - name: Install Python
       if: ${{ runner.environment != 'self-hosted' }}
       uses: $/.github/actions/setup-python
     - name: Change Mirror Priorities
       if: ${{ runner.os == 'Linux' && runner.environment != 'self-hosted' }}
       uses: $/.github/actions/apt-mirrors
-    - name: Preinstall bootstrap tools
+    - name: Install Bootstrap Tools
       if: ${{ runner.environment != 'self-hosted' && inputs.bootstrap != 'skip' }}
       uses: taiki-e/install-action@v2
       with:
@@ -39,7 +39,7 @@ runs:
         tool: |
           cargo-binstall
           ${{ inputs.lints == 'true' && 'taplo-cli cargo-deny@0.20.2' || '' }}
-    - name: Install unit test tools
+    - name: Install Unit Test Tools
       if: ${{ inputs.nextest == 'true' || inputs.coverage == 'true' }}
       uses: taiki-e/install-action@v2
       with:
