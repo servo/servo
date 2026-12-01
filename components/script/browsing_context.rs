@@ -91,11 +91,6 @@ pub(crate) fn create_a_new_browsing_context_and_document(
     //   given origin, group, and false.
     // TODO
 
-    // Step 10. Let realm execution context be the result of creating a new realm
-    //   given agent and the following customizations:
-    // * For the global object, create a new Window object.
-    // * For the global this binding, use browsingContext's WindowProxy object.
-
     // Step 11. Let topLevelCreationURL be the return value of running these steps:
     // Step 11.1. If embedder is non-null, then return embedder's relevant settings object's
     //   top-level creation URL.
@@ -110,8 +105,7 @@ pub(crate) fn create_a_new_browsing_context_and_document(
     // Step 12. Let topLevelOrigin be origin if embedder is null; otherwise embedder's relevant
     //  settings object's top-level origin.
     // TODO
-    // Step 13. Set up a window environment settings object with about:blank, realm execution
-    //   context, null, topLevelCreationURL, and topLevelOrigin.
+
     let result = with_script_thread(|script_thread| {
         let RealmPrerequisites {
             user_scripts,
@@ -126,6 +120,12 @@ pub(crate) fn create_a_new_browsing_context_and_document(
             details.user_content_manager_id,
         );
 
+        // Step 10. Let realm execution context be the result of creating a new realm
+        //   given agent and the following customizations:
+        // * For the global object, create a new Window object.
+        // * For the global this binding, use browsingContext's WindowProxy object.
+        // Step 13. Set up a window environment settings object with about:blank, realm execution
+        //   context, null, topLevelCreationURL, and topLevelOrigin.
         let window = script_thread.create_window_and_browsing_context(
             cx,
             details.webview_state,
@@ -222,7 +222,7 @@ pub(crate) fn create_a_new_browsing_context_and_document(
     debug_assert!(document.global().creation_url() == about_blank);
 
     // Step 21. Mark document as ready for post-load tasks.
-    // TODO
+    document.mark_ready_for_post_load_tasks();
 
     // Step 22. Populate with html/head/body given document.
     populate_about_blank(cx, &document);

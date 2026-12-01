@@ -577,7 +577,7 @@ impl HTMLIFrameElement {
         let creator_document = self.owner_document();
         let window = self.owner_window();
         let pipeline_id = window.pipeline_id();
-        // Step 3. Let browsingContext and document be the result of creating a new browsing context and document given element's node document, element, and group.
+
         let browsing_context_id = BrowsingContextId::new();
         let webview_id = window.window_proxy().webview_id();
         let new_pipeline_id = PipelineId::new();
@@ -659,6 +659,8 @@ impl HTMLIFrameElement {
             .send(ScriptToConstellationMessage::ScriptNewIFrame(load_info))
             .unwrap();
 
+        // Step 3. Let browsingContext and document be the result of creating a new browsing context
+        //   and document given element's node document, element, and group.
         let details = InitialBrowsingContextDetails {
             webview_state: window.webview_state(),
             parent_info: Some(pipeline_id),
@@ -682,7 +684,6 @@ impl HTMLIFrameElement {
             details,
         );
 
-        // Step 6. Let documentState be a new document state, with...
         // Step 7. Let navigable be a new navigable.
         // Step 8. Initialize the navigable navigable given documentState and parentNavigable.
         // TODO
