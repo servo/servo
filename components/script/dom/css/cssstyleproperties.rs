@@ -18,7 +18,7 @@ use crate::dom::css::cssstyledeclaration::{
 };
 use crate::dom::window::Window;
 
-/// <https://drafts.csswg.org/cssom/#the-cssstyledeclaration-interface>
+/// <https://drafts.csswg.org/cssom/#cssstyleproperties>
 #[dom_struct]
 pub(crate) struct CSSStyleProperties {
     style_declaration: CSSStyleDeclaration,
