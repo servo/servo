@@ -526,17 +526,18 @@ class MachCommands(CommandBase):
         return wpt.manifestupdate.update(**kwargs)
 
     @Command("fmt", description="Format Rust, Python, and TOML files", category="testing")
-    def format_code(self) -> int:
+    @CommandArgument("--check", default=False, action="store_true", help="Check formatting without changing files")
+    def format_code(self, check: bool) -> int:
         with chdir(self.context.topdir):
-            result = format_python_files_with_ruff(check_only=False)
+            result = format_python_files_with_ruff(check_only=check)
             if result != 0:
                 return result
 
-            result = format_toml_files_with_taplo(check_only=False)
+            result = format_toml_files_with_taplo(check_only=check)
             if result != 0:
                 return result
 
-            return format_with_rustfmt(check_only=False)
+            return format_with_rustfmt(check_only=check)
 
     @Command(
         "update-wpt", description="Update the web platform tests", category="testing", parser=wpt.update.create_parser
