@@ -52,8 +52,8 @@ use net_traits::request::{
 };
 use net_traits::response::{CacheState, RedirectTaint, Response, ResponseBody, ResponseType};
 use net_traits::{
-    CookieSource, DOCUMENT_ACCEPT_HEADER_VALUE, DiscardFetch, NetworkError, RedirectEndValue,
-    RedirectStartValue, ReferrerPolicy, ResourceAttribute, ResourceFetchTiming,
+    ConnectionTimingInfo, CookieSource, DOCUMENT_ACCEPT_HEADER_VALUE, DiscardFetch, NetworkError,
+    RedirectEndValue, RedirectStartValue, ReferrerPolicy, ResourceAttribute, ResourceFetchTiming,
     ResourceFetchTimingContainer, ResourceTimeValue, ResourceTimingType, ServoCipherSuite,
     ServoNamedGroup, ServoProtocolVersion, TlsSecurityInfo, TlsSecurityState,
 };
@@ -748,6 +748,69 @@ async fn obtain_response(
     {
         client_future.await
     }
+}
+
+/// <https://fetch.spec.whatwg.org/#clamp-and-coarsen-connection-timing-info>
+fn clamp_and_coarsen_connection_timing_info(
+    connection_timing_info: &ConnectionTimingInfo,
+    default_start_time: CrossProcessInstant,
+) -> ConnectionTimingInfo {
+    // Step 1: If timingInfo's connection start time is less than defaultStartTime,
+    // then return a new connection timing info whose domain lookup start time is
+    // defaultStartTime, domain lookup end time is defaultStartTime, connection
+    // start time is defaultStartTime, connection end time is defaultStartTime,
+    // secure connection start time is defaultStartTime, and ALPN negotiated
+    // protocol is timingInfo's ALPN negotiated protocol.
+    if let Some(connection_start_time) = connection_timing_info.connection_start_time &&
+        connection_start_time < default_start_time
+    {
+        return ConnectionTimingInfo {
+            domain_lookup_start_time: Some(default_start_time),
+            connection_start_time: Some(default_start_time),
+            connection_end_time: Some(default_start_time),
+            secure_connection_start_time: Some(default_start_time),
+            // TODO: Set domain lookup end time and ALPN once modeled.
+        };
+    }
+
+    // Step 2: Return a new connection timing info whose domain lookup start time
+    // is the result of coarsen time given timingInfo's domain lookup start time
+    // and crossOriginIsolatedCapability, domain lookup end time is the result of
+    // coarsen time given timingInfo's domain lookup end time and
+    // crossOriginIsolatedCapability, connection start time is the result of
+    // coarsen time given timingInfo's connection start time and
+    // crossOriginIsolatedCapability, connection end time is the result of
+    // coarsen time given timingInfo's connection end time and
+    // crossOriginIsolatedCapability, secure connection start time is the result
+    // of coarsen time given timingInfo's connection end time and
+    // crossOriginIsolatedCapability, and ALPN negotiated protocol is
+    // timingInfo's ALPN negotiated protocol.
+    //
+    // Note: The specification currently says to use the connection end time for
+    // the secure connection start time; we coarsen the secure connection start
+    // time.
+    //
+    // TODO: Pass the cross-origin isolated capability and model domain lookup
+    // end time and ALPN negotiated protocol.
+    ConnectionTimingInfo {
+        domain_lookup_start_time: connection_timing_info
+            .domain_lookup_start_time
+            .map(coarsen_time),
+        connection_start_time: connection_timing_info
+            .connection_start_time
+            .map(coarsen_time),
+        connection_end_time: connection_timing_info.connection_end_time.map(coarsen_time),
+        secure_connection_start_time: connection_timing_info
+            .secure_connection_start_time
+            .map(coarsen_time),
+    }
+}
+
+/// <https://w3c.github.io/hr-time/#dfn-coarsen-time>
+///
+/// TODO: Implement coarsening properly.
+fn coarsen_time(time: CrossProcessInstant) -> CrossProcessInstant {
+    time
 }
 
 /// Setup the callback mechanism to forward chunks from the request received to the `chunk_requester`.
@@ -2293,6 +2356,7 @@ async fn http_network_fetch(
             // This will only get the headers, the body is read later
             let (response_stream, msg) = match response_future.await {
                 Ok(wrapped_response) => wrapped_response,
+                // Step 8.1: If connection is failure, then return a network error.
                 Err(error) => return Response::network_error(error),
             };
             (response_stream, msg)
@@ -2316,7 +2380,32 @@ async fn http_network_fetch(
         _ => warn!("Failed to receive confirmation request was streamed without error."),
     }
 
-    let timing = fetch_params.timing_info.inner().clone();
+    // Step 8: Run these steps, but abort when fetchParams is canceled:
+    // Step 8.2: Set timingInfo's final connection timing info to the result of
+    // calling clamp and coarsen connection timing info with connection's timing
+    // info, timingInfo's post-redirect start time, and fetchParams's
+    // cross-origin isolated capability.
+    // TODO: The timing allow check should gate the Resource Timing getters
+    // rather than whether the final connection timing info is stored.
+    let timing = {
+        let mut timing = fetch_params.timing_info.inner();
+        if timing.timing_check_passed &&
+            let Some(connection_timing_info) =
+                response_stream.extensions().get::<ConnectionTimingInfo>() &&
+            let Some(fetch_start) = timing.fetch_start &&
+            connection_timing_info
+                .connection_start_time
+                .is_some_and(|time| time < fetch_start)
+        {
+            // TODO: Pass TimingInfo's post-redirect start time instead of
+            // fetch_start once it is modeled.
+            timing.final_connection_timing_info = Some(clamp_and_coarsen_connection_timing_info(
+                connection_timing_info,
+                fetch_start,
+            ));
+        }
+        timing.clone()
+    };
     let mut response = Response::new(url.clone(), timing);
 
     if let Some(handshake_info) = response_stream.extensions().get::<TlsHandshakeInfo>() {
