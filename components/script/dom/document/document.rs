@@ -2437,7 +2437,7 @@ impl Document {
             self.send_to_embedder(msg);
             can_unload = port.recv().unwrap() == AllowOrDeny::Allow;
         }
-        // TODO: this no longer matches the specification and should be rewritten.
+        // TODO(50422): this no longer matches the specification and should be rewritten.
         // Step 9
         if !recursive_flag {
             // `check_if_unloading_is_cancelled` might cause futher modifications to the DOM so collecting here prevents
@@ -2532,6 +2532,7 @@ impl Document {
         // Step 14. Decrease eventLoop's termination nesting level by 1.
         ScriptThread::decrease_termination_nesting_level();
 
+        // TODO(50422): this no longer matches the specification and should be rewritten.
         // Step 13
         if !recursive_flag {
             // `unload` might cause futher modifications to the DOM so collecting here prevents
