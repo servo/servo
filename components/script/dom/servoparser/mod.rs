@@ -24,7 +24,7 @@ use html5ever::tendril::StrTendril;
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{Attribute, ExpandedName, LocalName, QualName, local_name, ns};
 use hyper_serde::Serde;
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use markup5ever::TokenizerResult;
 use mime::{self, Mime};
 use net_traits::mime_classifier::{ApacheBugFlag, MediaType, MimeClassifier, NoSniffFlag};
@@ -546,8 +546,8 @@ impl ServoParser {
         // and we are parsing for a document load (not just things like innerHTML).
         // TODO: check if a devtools client is actually connected and/or wants the sources?
         #[cfg(feature = "devtools")]
-        let content_for_devtools = (document.global().devtools_chan().is_some() &&
-            document.has_browsing_context())
+        let content_for_devtools = (document.global().devtools_chan().is_some()
+            && document.has_browsing_context())
         .then_some(DomRefCell::new(String::new()));
 
         ServoParser {
@@ -599,12 +599,12 @@ impl ServoParser {
         )
     }
 
-    fn push_tendril_input_chunk(&self, cx: &mut JSContext, chunk: StrTendril) {
+    fn push_tendril_input_chunk(&self, no_gc: &NoGC, chunk: StrTendril) {
         #[cfg(feature = "devtools")]
         if let Some(mut content_for_devtools) = self
             .content_for_devtools
             .as_ref()
-            .map(|content| content.safe_borrow_mut(cx.no_gc()))
+            .map(|content| content.safe_borrow_mut(no_gc))
         {
             // TODO: append these chunks more efficiently
             content_for_devtools.push_str(chunk.as_ref());
@@ -619,14 +619,14 @@ impl ServoParser {
         self.network_input.push_back(chunk);
     }
 
-    fn push_bytes_input_chunk(&self, cx: &mut JSContext, chunk: &[u8]) {
+    fn push_bytes_input_chunk(&self, no_gc: &NoGC, chunk: &[u8]) {
         // For byte input, we convert it to text using the network decoder.
-        let decoded_chunk = {
-            let mut decoder = self.network_decoder.safe_borrow_mut(cx.no_gc());
-            decoder.push(chunk, &self.document)
-        };
-        if let Some(decoded_chunk) = decoded_chunk {
-            self.push_tendril_input_chunk(cx, decoded_chunk);
+        if let Some(decoded_chunk) = self
+            .network_decoder
+            .safe_borrow_mut(no_gc)
+            .push(chunk, &self.document)
+        {
+            self.push_tendril_input_chunk(no_gc, decoded_chunk);
         }
 
         if self.should_prefetch() {
@@ -635,7 +635,7 @@ impl ServoParser {
             // to prefetch. If the user script uses `document.write()`
             // to overwrite the network input, this prefetching may
             // have been wasted, but in most cases it won't.
-            let mut prefetch_decoder = self.prefetch_decoder.safe_borrow_mut(cx.no_gc());
+            let mut prefetch_decoder = self.prefetch_decoder.safe_borrow_mut(no_gc);
             prefetch_decoder.process(ByteTendril::from(chunk));
 
             self.prefetch_input
@@ -1564,11 +1564,11 @@ impl ParserContext {
                     let page = page.replace("${bytes}", encoded_bytes.as_str());
                     page.replace("${secret}", &net_traits::PRIVILEGED_SECRET.to_string())
                 },
-                NetworkError::BlobURLStoreError(reason) |
-                NetworkError::WebsocketConnectionFailure(reason) |
-                NetworkError::HttpError(reason) |
-                NetworkError::ResourceLoadError(reason) |
-                NetworkError::MimeType(reason) => {
+                NetworkError::BlobURLStoreError(reason)
+                | NetworkError::WebsocketConnectionFailure(reason)
+                | NetworkError::HttpError(reason)
+                | NetworkError::ResourceLoadError(reason)
+                | NetworkError::MimeType(reason) => {
                     let resource_bytes = resources::read_bytes(Resource::NetErrorHTML);
                     let page = str::from_utf8(resource_bytes.as_ref())
                         .expect("NetErrorHTML Resource not valid utf8");
@@ -1580,30 +1580,30 @@ impl ParserContext {
                         .expect("CrashHTML Resource not valid utf8");
                     page.replace("${details}", &details)
                 },
-                NetworkError::UnsupportedScheme |
-                NetworkError::CorsGeneral |
-                NetworkError::CrossOriginResponse |
-                NetworkError::CorsCredentials |
-                NetworkError::CorsAllowMethods |
-                NetworkError::CorsAllowHeaders |
-                NetworkError::CorsMethod |
-                NetworkError::CorsAuthorization |
-                NetworkError::CorsHeaders |
-                NetworkError::ConnectionFailure |
-                NetworkError::RedirectError |
-                NetworkError::TooManyRedirects |
-                NetworkError::TooManyInFlightKeepAliveRequests |
-                NetworkError::InvalidMethod |
-                NetworkError::ContentSecurityPolicy |
-                NetworkError::Nosniff |
-                NetworkError::SubresourceIntegrity |
-                NetworkError::MixedContent |
-                NetworkError::CacheError |
-                NetworkError::InvalidPort |
-                NetworkError::LocalDirectoryError |
-                NetworkError::PartialResponseToNonRangeRequestError |
-                NetworkError::ProtocolHandlerSubstitutionError |
-                NetworkError::DecompressionError => {
+                NetworkError::UnsupportedScheme
+                | NetworkError::CorsGeneral
+                | NetworkError::CrossOriginResponse
+                | NetworkError::CorsCredentials
+                | NetworkError::CorsAllowMethods
+                | NetworkError::CorsAllowHeaders
+                | NetworkError::CorsMethod
+                | NetworkError::CorsAuthorization
+                | NetworkError::CorsHeaders
+                | NetworkError::ConnectionFailure
+                | NetworkError::RedirectError
+                | NetworkError::TooManyRedirects
+                | NetworkError::TooManyInFlightKeepAliveRequests
+                | NetworkError::InvalidMethod
+                | NetworkError::ContentSecurityPolicy
+                | NetworkError::Nosniff
+                | NetworkError::SubresourceIntegrity
+                | NetworkError::MixedContent
+                | NetworkError::CacheError
+                | NetworkError::InvalidPort
+                | NetworkError::LocalDirectoryError
+                | NetworkError::PartialResponseToNonRangeRequestError
+                | NetworkError::ProtocolHandlerSubstitutionError
+                | NetworkError::DecompressionError => {
                     let page = resources::read_string(Resource::NetErrorHTML);
                     page.replace("${reason}", &format!("{:?}", error))
                 },
@@ -1656,8 +1656,8 @@ impl ParserContext {
         timing: ResourceFetchTiming,
     ) {
         let parser = self.parser.as_ref().map(|parser| parser.root());
-        if parser.as_ref().is_some_and(|parser| parser.aborted.get()) ||
-            self.is_synthesized_document
+        if parser.as_ref().is_some_and(|parser| parser.aborted.get())
+            || self.is_synthesized_document
         {
             return;
         }
@@ -2134,8 +2134,8 @@ impl TreeSink for Sink {
         let elem = handle.downcast::<Element>().unwrap();
         elem.get_attribute_string_value(&local_name!("encoding"))
             .is_some_and(|value| {
-                value.eq_ignore_ascii_case("text/html") ||
-                    value.eq_ignore_ascii_case("application/xhtml+xml")
+                value.eq_ignore_ascii_case("text/html")
+                    || value.eq_ignore_ascii_case("application/xhtml+xml")
             })
     }
 
@@ -2300,9 +2300,9 @@ fn create_element_for_token(
     // Step 14. If element is a resettable element and not a form-associated custom
     // element, then invoke its reset algorithm. (This initializes the element's value and
     // checkedness based on the element's attributes.)
-    if let Some(html_element) = element.downcast::<HTMLElement>() &&
-        element.is_resettable() &&
-        !html_element.is_form_associated_custom_element()
+    if let Some(html_element) = element.downcast::<HTMLElement>()
+        && element.is_resettable()
+        && !html_element.is_form_associated_custom_element()
     {
         element.reset(cx);
     }
