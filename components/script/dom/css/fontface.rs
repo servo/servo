@@ -419,6 +419,36 @@ impl FontFace {
             .is_some_and(|connected_rule| ServoArc::ptr_eq(connected_rule, target_rule))
     }
 
+    /// Called when the font of the `@font-face` rule this `FontFace` is connected to finished
+    /// loading. Returns true if the status of this `FontFace` changed.
+    pub(super) fn handle_css_font_load_finished(
+        &self,
+        cx: &mut JSContext,
+        succeeded: bool,
+    ) -> bool {
+        if self.status.get() != FontFaceLoadStatus::Loading {
+            return false;
+        }
+
+        if succeeded {
+            // Fulfill font face’s [[FontStatusPromise]] with font face and set font face’s status
+            // attribute to "loaded".
+            self.status.set(FontFaceLoadStatus::Loaded);
+            self.font_status_promise.resolve_native(cx, &self);
+        } else {
+            // Reject font face’s [[FontStatusPromise]] with a DOMException whose name is
+            // "NetworkError" and set font face’s status attribute to "error".
+            self.status.set(FontFaceLoadStatus::Error);
+            self.font_status_promise
+                .reject_error(cx, Error::Network(Some("Failed to load font data".into())));
+
+            // The page did not ask for this font to be loaded, so a failure should not be
+            // reported as an unhandled promise rejection.
+            self.font_status_promise.root(cx).set_promise_is_handled(cx);
+        }
+        true
+    }
+
     /// Step 3 of <https://drafts.csswg.org/css-font-loading/#font-face-constructor>
     fn load_from_data(&self, cx: &mut JSContext, global: &GlobalScope, data: Vec<u8>) {
         // Step 3.1 Set font face’s status attribute to "loading".

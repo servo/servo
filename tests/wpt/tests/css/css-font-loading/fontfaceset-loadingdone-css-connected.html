@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>FontFaceSet loadingdone event contains CSS-connected fonts that loaded</title>
+<link rel="help" href="https://drafts.csswg.org/css-font-loading/#font-face-css-connection">
+<link rel="help" href="https://drafts.csswg.org/css-font-loading/#switch-the-fontfaceset-to-loaded">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div style="font-family: CSSConnectedLoadedFont">text</div>
+<script>
+promise_test(async () => {
+  await document.fonts.ready;
+
+  const style = document.createElement("style");
+  style.textContent = `
+    @font-face {
+      font-family: CSSConnectedLoadedFont;
+      src: url(/fonts/Ahem.ttf);
+    }
+  `;
+  document.head.appendChild(style);
+  document.body.offsetHeight;
+
+  const font = [...document.fonts].find(fontFace => fontFace.family === "CSSConnectedLoadedFont");
+  assert_not_equals(font, undefined, "The @font-face rule should appear in document.fonts");
+
+  await font.loaded;
+  assert_equals(font.status, "loaded");
+
+  // The loadingdone event is fired in a task queued after the font finished loading, so the
+  // listener is added after `font.loaded` resolves.
+  const event = await new Promise(resolve => {
+    document.fonts.addEventListener("loadingdone", resolve, { once: true });
+  });
+  assert_true(event.fontfaces.includes(font), "loadingdone should contain the loaded font");
+}, "FontFaceSet loadingdone event contains CSS-connected fonts that loaded");
+</script>

@@ -21,8 +21,8 @@ pub use font::{
     LAST_RESORT_GLYPH_ADVANCE, PlatformFontMethods, ShapingFlags, ShapingOptions,
 };
 pub use font_context::{
-    CspViolationHandler, FontContext, FontContextWebFontMethods, NetworkTimingHandler,
-    WebFontDocumentContext,
+    CspViolationHandler, FinishedWebFontLoad, FontContext, FontContextWebFontMethods,
+    NetworkTimingHandler, WebFontDocumentContext,
 };
 pub use font_store::FontTemplates;
 pub use fonts_traits::*;

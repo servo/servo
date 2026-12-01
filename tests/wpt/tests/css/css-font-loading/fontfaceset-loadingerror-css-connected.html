@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>FontFaceSet loadingerror event contains CSS-connected fonts that failed to load</title>
+<link rel="help" href="https://drafts.csswg.org/css-font-loading/#font-face-css-connection">
+<link rel="help" href="https://drafts.csswg.org/css-font-loading/#switch-the-fontfaceset-to-loaded">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div style="font-family: CSSConnectedFailedFont">text</div>
+<script>
+promise_test(async () => {
+  await document.fonts.ready;
+
+  const style = document.createElement("style");
+  style.textContent = `
+    @font-face {
+      font-family: CSSConnectedFailedFont;
+      src: url(/fonts/does-not-exist.ttf);
+    }
+  `;
+  document.head.appendChild(style);
+  document.body.offsetHeight;
+
+  const font = [...document.fonts].find(fontFace => fontFace.family === "CSSConnectedFailedFont");
+  assert_not_equals(font, undefined, "The @font-face rule should appear in document.fonts");
+
+  await font.loaded.catch(() => {});
+  assert_equals(font.status, "error");
+
+  // The loadingerror event is fired in a task queued after the font failed to load, so the
+  // listener is added after `font.loaded` settles.
+  const event = await new Promise(resolve => {
+    document.fonts.addEventListener("loadingerror", resolve, { once: true });
+  });
+  assert_true(event.fontfaces.includes(font), "loadingerror should contain the failed font");
+}, "FontFaceSet loadingerror event contains CSS-connected fonts that failed to load");
+</script>
