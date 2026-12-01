@@ -370,7 +370,7 @@ impl FontFaceSet {
         self.handle_font_face_status_changed(cx, font_face);
     }
 
-    /// Updates the `FontFace`s connected to `@font-face` rules whose fonts finished loading.
+    /// Updates the `FontFace`s connected `@font-face` rules whose fonts finished loading.
     pub(crate) fn handle_finished_web_font_loads(
         &self,
         cx: &mut JSContext,
