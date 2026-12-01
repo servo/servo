@@ -1029,6 +1029,7 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
         (local_name!("dfn"), Role::Term),
         (local_name!("dl"), Role::DescriptionList),
         (local_name!("dt"), Role::Term),
+        (local_name!("em"), Role::Emphasis),
         // TODO(#50403): role for <footer> depends on context.
         (local_name!("footer"), Role::ContentInfo),
         (local_name!("h1"), Role::Heading),
