@@ -390,7 +390,10 @@ impl IndependentFormattingContext {
             containing_block,
             auto_minimum,
             auto_block_size_stretches_to_containing_block,
-            self.is_replaced(),
+            self.base
+                .base_fragment_info
+                .flags
+                .is_compressible_replaced(),
             true, /* establishes_containing_block */
             skippable_for_block_percentage_quirk,
             |padding_border_sums| {

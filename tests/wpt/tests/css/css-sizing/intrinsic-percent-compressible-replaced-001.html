@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<title>Intrinsic contributions of compressible replaced elements</title>
+<link rel="author" title="Oriol Brufau" href="obrufau@igalia.com">
+<link rel="help" href="https://www.w3.org/TR/css-sizing-3/#min-content-zero">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/6348">
+<link rel="help" href="https://github.com/servo/servo/issues/50468">
+<meta name="assert" content="
+  An `<input>` element is not a fully replaced element, but for the purpose
+  of its intrinsic contributions, it's considered 'compressible replaced'.
+
+  This means that its min-content (but not max-content) contribution should
+  resolve cyclic percentages in `width` and `max-width` against zero.
+">
+
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+article input {
+  font: 10px/1 Ahem;
+  box-sizing: content-box;
+  /* Sum of padding+border+margin is 100px */
+  padding: 10px;
+  border: 15px solid blue;
+  margin: 25px;
+}
+</style>
+
+<div id="log"></div>
+
+<!--
+  # Basic `width` tests
+-->
+<article>
+  <p><code>width: 50px</code></p>
+  <div class="test" style="width: min-content" data-expected-width="150">
+    <input style="width: 50px" data-expected-width="100">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="150">
+    <input style="width: 50px" data-expected-width="100">
+  </div>
+</article>
+<article>
+  <p><code>width: 0%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="width: 0%" data-expected-width="50">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: 0%" data-expected-width="50">
+  </div>
+</article>
+<article>
+  <p><code>width: 50%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="width: 50%" data-expected-width="100">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: 50%" data-expected-width="200">
+  </div>
+</article>
+<article>
+  <p><code>width: 100%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="width: 100%" data-expected-width="150">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: 100%" data-expected-width="350">
+  </div>
+</article>
+<article>
+  <p><code>width: 200%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="width: 200%" data-expected-width="250">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: 200%" data-expected-width="650">
+  </div>
+</article>
+
+<!--
+  # Mixing lengths and percentages
+  Not widely implemented.
+-->
+<article>
+  <p><code>width: calc(0% + 50px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="150">
+    <input style="width: calc(0% + 50px)" data-expected-width="100">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(0% + 50px)" data-expected-width="100">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(0% + 100px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="200">
+    <input style="width: calc(0% + 100px)" data-expected-width="150">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(0% + 100px)" data-expected-width="150">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(0% + 200px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="300">
+    <input style="width: calc(0% + 200px)" data-expected-width="250">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(0% + 200px)" data-expected-width="250">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(0% + 300px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="400">
+    <input style="width: calc(0% + 300px)" data-expected-width="350">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="400">
+    <input style="width: calc(0% + 300px)" data-expected-width="350">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(50% + 50px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="150">
+    <input style="width: calc(50% + 50px)" data-expected-width="175">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(50% + 50px)" data-expected-width="250">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(50% + 100px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="200">
+    <input style="width: calc(50% + 100px)" data-expected-width="250">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(50% + 100px)" data-expected-width="300">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(50% + 200px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="300">
+    <input style="width: calc(50% + 200px)" data-expected-width="400">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(50% + 200px)" data-expected-width="400">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(50% + 300px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="400">
+    <input style="width: calc(50% + 300px)" data-expected-width="550">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="400">
+    <input style="width: calc(50% + 300px)" data-expected-width="550">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(100% + 50px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="150">
+    <input style="width: calc(100% + 50px)" data-expected-width="250">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(100% + 50px)" data-expected-width="400">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(100% + 100px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="200">
+    <input style="width: calc(100% + 100px)" data-expected-width="350">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(100% + 100px)" data-expected-width="450">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(100% + 200px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="300">
+    <input style="width: calc(100% + 200px)" data-expected-width="550">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(100% + 200px)" data-expected-width="550">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(100% + 300px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="400">
+    <input style="width: calc(100% + 300px)" data-expected-width="750">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="400">
+    <input style="width: calc(100% + 300px)" data-expected-width="750">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(200% + 50px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="150">
+    <input style="width: calc(200% + 50px)" data-expected-width="400">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(200% + 50px)" data-expected-width="700">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(200% + 100px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="200">
+    <input style="width: calc(200% + 100px)" data-expected-width="550">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(200% + 100px)" data-expected-width="750">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(200% + 200px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="300">
+    <input style="width: calc(200% + 200px)" data-expected-width="850">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="width: calc(200% + 200px)" data-expected-width="850">
+  </div>
+</article>
+<article>
+  <p><code>width: calc(200% + 300px)</code></p>
+  <div class="test" style="width: min-content" data-expected-width="400">
+    <input style="width: calc(200% + 300px)" data-expected-width="1150">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="400">
+    <input style="width: calc(200% + 300px)" data-expected-width="1150">
+  </div>
+</article>
+
+<!--
+  # `max-width` and `min-width` tests
+  Not widely implemented: https://github.com/w3c/csswg-drafts/issues/6348
+-->
+<article>
+  <p><code>max-width: 0%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="max-width: 0%" data-expected-width="50">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="max-width: 0%" data-expected-width="50">
+  </div>
+</article>
+<article>
+  <p><code>max-width: 50%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="max-width: 50%" data-expected-width="100">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="max-width: 50%" data-expected-width="200">
+  </div>
+</article>
+<article>
+  <p><code>max-width: 100%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="max-width: 100%" data-expected-width="150">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="max-width: 100%" data-expected-width="250">
+  </div>
+</article>
+<article>
+  <p><code>max-width: 200%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="100">
+    <input style="max-width: 200%" data-expected-width="250">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="max-width: 200%" data-expected-width="250">
+  </div>
+</article>
+<article>
+  <p><code>min-width: 0%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="300">
+    <input style="min-width: 0%" data-expected-width="250">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="min-width: 0%" data-expected-width="250">
+  </div>
+</article>
+<article>
+  <p><code>min-width: 100%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="300">
+    <input style="min-width: 100%" data-expected-width="350">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="min-width: 100%" data-expected-width="350">
+  </div>
+</article>
+<article>
+  <p><code>min-width: 200%</code></p>
+  <div class="test" style="width: min-content" data-expected-width="300">
+    <input style="min-width: 200%" data-expected-width="650">
+  </div>
+  <div class="test" style="width: max-content" data-expected-width="300">
+    <input style="min-width: 200%" data-expected-width="650">
+  </div>
+</article>
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<script>
+  setup({explicit_done: true});
+  document.fonts.ready.then(() => {
+    checkLayout(".test", true);
+  });
+</script>
