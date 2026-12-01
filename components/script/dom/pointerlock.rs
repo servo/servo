@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cell::Cell;
 use std::collections::VecDeque;
 
 use script_bindings::cell::DomRefCell;
@@ -10,19 +9,20 @@ use script_bindings::codegen::GenericBindings::ElementBinding::PointerLockOption
 use script_bindings::dom::MutNullableDom;
 use script_bindings::refcounted::Trusted;
 
-use crate::dom::RootedPromise;
+use crate::dom::bindings::refcounted::TrustedPromise;
 use crate::dom::element::Element;
 
-#[derive(Default)]
+#[derive(Default, JSTraceable)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 pub struct PointerLockState {
     pub target: MutNullableDom<Element>,
-    pub options: Cell<Option<PointerLockOptions>>,
+    pub options: DomRefCell<Option<PointerLockOptions>>,
     pub requests: VecDeque<PointerLockRequest>,
 }
 
+#[derive(JSTraceable)]
 pub struct PointerLockRequest {
     pub element: Trusted<Element>,
-    pub promise: DomRefCell<RootedPromise>,
+    pub promise: TrustedPromise,
     pub options: PointerLockOptions,
 }

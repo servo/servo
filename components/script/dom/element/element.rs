@@ -5385,7 +5385,7 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
         let window = self.owner_window();
         let request = PointerLockRequest {
             element: Trusted::new(self),
-            promise: DomRefCell::new(promise.clone()),
+            promise: TrustedPromise::from(&promise),
             options: PointerLockOptions {
                 unadjustedMovement: options.unadjustedMovement,
             },

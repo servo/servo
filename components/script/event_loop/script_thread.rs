@@ -134,10 +134,11 @@ use crate::dom::bindings::conversions::{
     ConversionResult, FromJSValConvertible, StringificationBehavior,
 };
 use crate::dom::bindings::inheritance::Castable;
-use crate::dom::bindings::refcounted::{LivePromiseReferences, Trusted, TrustedPromise};
+use crate::dom::bindings::refcounted::{LivePromiseReferences, Trusted};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::DOMString;
+use crate::dom::bindings::trace::HashMapTracedValues;
 use crate::dom::csp::{CspReporting, GlobalCspReporting, Violation};
 use crate::dom::customelementregistry::{
     CallbackReaction, CustomElementDefinition, CustomElementReactionStack,
@@ -450,8 +451,7 @@ pub struct ScriptThread {
     online: Cell<bool>,
 
     /// Tracks pointer lock states per-webview
-    #[no_trace]
-    pointer_lock_states: DomRefCell<FxHashMap<WebViewId, PointerLockState>>,
+    pointer_lock_states: DomRefCell<HashMapTracedValues<WebViewId, PointerLockState>>,
 }
 
 struct BHMExitSignal {
@@ -4938,7 +4938,7 @@ impl ScriptThread {
                 .GetRootNode(&GetRootNodeOptions { composed: true }) ==
                 *request_root
         });
-        let options_equal = state.options.get_mut().as_ref().is_some_and(|options| {
+        let options_equal = state.options.borrow().as_ref().is_some_and(|options| {
             options.unadjustedMovement == request.options.unadjustedMovement
         });
         match target_in_same_root {
@@ -4946,7 +4946,7 @@ impl ScriptThread {
             Some(false) => {
                 // > 6.1.1 Queue an element task on the user interaction task source, given this, to perform the following steps:
                 let trusted_document = Trusted::new(&*request_element.owner_document());
-                let trusted_promise = TrustedPromise::from(&*request.promise.borrow());
+                let trusted_promise = request.promise;
                 global
                     .task_manager()
                     .user_interaction_task_source()
@@ -4964,7 +4964,7 @@ impl ScriptThread {
                 state.target.set(Some(&*request.element.root()));
                 // > 6.2.2 Queue an element task on the user interaction task source, given this, to perform the following steps:
                 let trusted_document = Trusted::new(&*request_element.owner_document());
-                let trusted_promise = TrustedPromise::from(&*request.promise.borrow());
+                let trusted_promise = request.promise;
                 global
                     .task_manager()
                     .user_interaction_task_source()
@@ -5002,7 +5002,7 @@ impl ScriptThread {
 
         let global = current_request.element.root().global();
         let trusted_document = Trusted::new(&*global.as_window().Document());
-        let trusted_promise = TrustedPromise::from(&*current_request.promise.borrow());
+        let trusted_promise = current_request.promise;
 
         // > 6.3.1 If the lock request failed:
         if !succeeded {
@@ -5025,7 +5025,7 @@ impl ScriptThread {
             // Cursor position is currently owned by the embedder and should be frozen when pointer lock is active.
 
             // > 6.3.2.1.3 Set the pointer-lock options to options.
-            *state.options.get_mut() = Some(PointerLockOptions {
+            *state.options.borrow_mut() = Some(PointerLockOptions {
                 unadjustedMovement: current_request.options.unadjustedMovement,
             });
             // > 6.3.2.2 Queue an element task on the user interaction task source, given this, to perform the following steps:
@@ -5060,7 +5060,7 @@ impl ScriptThread {
                 }),
             );
             state.target.clear();
-            state.options.replace(None);
+            state.options.borrow_mut().take();
         } else {
             warn!("Failed to exit pointer lock from embedder");
         }
