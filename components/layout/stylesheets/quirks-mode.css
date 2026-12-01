@@ -9,7 +9,7 @@ https://html.spec.whatwg.org/multipage/#flow-content-3
 @namespace url(http://www.w3.org/1999/xhtml);
 
 
-form { margin-bottom: 1em; }
+form { margin-block-end: 1em; }
 
 
 table {
@@ -43,6 +43,7 @@ tbody {
 input:not([type=image]), textarea { box-sizing: border-box; }
 
 
+/* These margins are deliberately physical, not logical */
 img[align=left i] { margin-right: 3px; }
 img[align=right i] { margin-left: 3px; }
 

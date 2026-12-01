@@ -23,7 +23,8 @@ textarea {
 }
 
 input:not([type="image"]) {
-    padding: 1px 2px;
+    padding-block: 1px;
+    padding-inline: 2px;
 }
 
 /* Matches https://searchfox.org/mozilla-central/rev/a1f4cb9fc03d81be41ca2ba81294592df784364d/layout/style/res/forms.css#120-132 */
@@ -57,7 +58,7 @@ input[type="radio"]:disabled {
 /* FIXME(#36982): Use `display: block; align-content: center` instead of flex. */
 input::-servo-text-control-inner-container {
   display: flex;
-  height: stretch;
+  block-size: stretch;
   pointer-events: none;
   position: relative;
 }
@@ -76,7 +77,7 @@ input::-servo-text-control-inner-editor,
 input::placeholder,
 textarea::-servo-text-control-inner-editor,
 textarea::placeholder {
-  min-width: stretch;
+  min-inline-size: stretch;
   overflow-wrap: normal;
 }
 
@@ -198,8 +199,8 @@ input[type="file"] {
 }
 
 input[type="color"] {
-  width: 64px;
-  height: 32px;
+  inline-size: 64px;
+  block-size: 32px;
 }
 
 input::color-swatch {
@@ -214,8 +215,8 @@ input::color-swatch {
 /* Range inputs */
 input[type="range"] {
   margin-inline: 8px;
-  width: 100px;
-  min-height: 16px;
+  inline-size: 100px;
+  min-block-size: 16px;
   padding: 0px;
   position: relative;
   background: initial;
@@ -226,6 +227,7 @@ input[type="range"]::slider-track,
 input[type="range"]::slider-fill,
 input[type="range"]::slider-thumb {
   /* All slider elements are centered vertically and use the default cursor. */
+  /* FIXME: This doesn't work in vertical writing modes. Use align-content? */
   top: 50%;
   transform: translateY(-50%);
   position: absolute;
@@ -240,8 +242,8 @@ input[type="range"]::slider-fill {
 }
 
 input[type="range"]::slider-track {
-  width: 100%;
-  height: 4px;
+  inline-size: 100%;
+  block-size: 4px;
   background-color: ButtonFace;
   border-color: ButtonBorder;
 }
@@ -256,7 +258,7 @@ input[type="range"]:active::slider-track {
 }
 
 input[type="range"]::slider-fill {
-  height: 4px;
+  block-size: 4px;
   background-color: #007aff;
   border-color: #007aff;
 }
@@ -503,8 +505,8 @@ svg > * {
 
 meter {
   display: inline-block;
-  width: 100px;
-  height: 12px;
+  inline-size: 100px;
+  block-size: 12px;
   border-radius: 6px;
   background: linear-gradient(#e6e6e6, #e6e6e6, #eeeeee 20%, #cccccc 45%, #cccccc 55%);
   overflow: clip;
@@ -512,7 +514,7 @@ meter {
 
 /* FIXME: These should use the ::-moz-meter-bar pseudo element */
 meter div {
-  height: 100%;
+  block-size: 100%;
 }
 
 meter:-moz-meter-optimum div {
@@ -541,15 +543,15 @@ details[open] > summary:first-of-type {
 /* Styles for the <progress> element */
 progress {
   display: inline-block;
-  width: 200px;
-  height: 6px;
+  inline-size: 200px;
+  block-size: 6px;
   border-radius: 3px;
   border: 1px solid rgba(0, 0, 0, 0.5);
 }
 
 progress::-moz-progress-bar {
   display: block;
-  height: 100%;
+  block-size: 100%;
   background-color: #7a3;
 }
 

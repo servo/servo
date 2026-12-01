@@ -45,10 +45,10 @@ legend, listing, main, p, plaintext, pre, summary, xmp {
 }
 
 blockquote, figure, listing, p, plaintext, pre, xmp {
-  margin-top: 1em; margin-bottom: 1em;
+  margin-block: 1em;
 }
 
-blockquote, figure { margin-left: 40px; margin-right: 40px; }
+blockquote, figure { margin-inline: 40px; }
 
 address { font-style: italic; }
 listing, plaintext, pre, xmp {
@@ -273,20 +273,20 @@ article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section {
   display: block;
 }
 
-h1 { margin-top: 0.67em; margin-bottom: 0.67em; font-size: 2.00em; font-weight: bold; }
-h2 { margin-top: 0.83em; margin-bottom: 0.83em; font-size: 1.50em; font-weight: bold; }
-h3 { margin-top: 1.00em; margin-bottom: 1.00em; font-size: 1.17em; font-weight: bold; }
-h4 { margin-top: 1.33em; margin-bottom: 1.33em; font-size: 1.00em; font-weight: bold; }
-h5 { margin-top: 1.67em; margin-bottom: 1.67em; font-size: 0.83em; font-weight: bold; }
-h6 { margin-top: 2.33em; margin-bottom: 2.33em; font-size: 0.67em; font-weight: bold; }
+h1 { margin-block: 0.67em; font-size: 2.00em; font-weight: bold; }
+h2 { margin-block: 0.83em; font-size: 1.50em; font-weight: bold; }
+h3 { margin-block: 1.00em; font-size: 1.17em; font-weight: bold; }
+h4 { margin-block: 1.33em; font-size: 1.00em; font-weight: bold; }
+h5 { margin-block: 1.67em; font-size: 0.83em; font-weight: bold; }
+h6 { margin-block: 2.33em; font-size: 0.67em; font-weight: bold; }
 
 dir, dd, dl, dt, menu, ol, ul { display: block; }
 li { display: list-item; text-align: match-parent; }
 
-dir, dl, menu, ol, ul { margin-top: 1em; margin-bottom: 1em; }
+dir, dl, menu, ol, ul { margin-block: 1em; }
 
 :is(dir, dl, menu, ol, ul) :is(dir, dl, menu, ol, ul) {
-  margin-top: 0; margin-bottom: 0;
+  margin-block: 0;
 }
 
 dd { margin-inline-start: 40px; }
@@ -402,15 +402,15 @@ hr {
 
 fieldset {
   display: block; /* https://www.w3.org/Bugs/Public/show_bug.cgi?id=27018 */
-  margin-left: 2px; margin-right: 2px;
-  border: groove 2px;
-  border-color: ThreeDFace; /* FIXME: system color */
-  padding: 0.35em 0.625em 0.75em;
-  min-width: min-content;
+  margin-inline: 2px;
+  border: groove 2px ThreeDFace;
+  padding-block: 0.35em 0.625em;
+  padding-inline: 0.75em;
+  min-inline-size: min-content;
 }
 
 legend {
-  padding-left: 2px; padding-right: 2px;
+  padding-inline: 2px;
 }
 
 iframe:not([seamless]) { border: 2px inset; }
@@ -425,20 +425,20 @@ audio:not([controls]) {
 textarea { white-space: pre-wrap; }
 
 *|*:not(:root):fullscreen {
-  position:fixed !important;
-  top:0 !important; right:0 !important; bottom:0 !important; left:0 !important;
-  margin:0 !important;
-  box-sizing:border-box !important;
-  min-width:0 !important;
-  max-width:none !important;
-  min-height:0 !important;
-  max-height:none !important;
-  width:100% !important;
-  height:100% !important;
-  transform:none !important;
+  position: fixed !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
 
   /* intentionally not !important */
-  object-fit:contain;
+  object-fit: contain;
 
   /* The internal-only -servo-top-layer property is used
      to implement https://fullscreen.spec.whatwg.org/#top-layer */
@@ -446,12 +446,12 @@ textarea { white-space: pre-wrap; }
 }
 
 iframe:fullscreen {
-  border:none !important;
-  padding:0 !important;
+  border: none !important;
+  padding: 0 !important;
 }
 
 *|*:not(:root):fullscreen::backdrop {
-  background:black;
+  background: black;
 }
 
 /* https://drafts.csswg.org/css-lists-3/#ua-stylesheet */
