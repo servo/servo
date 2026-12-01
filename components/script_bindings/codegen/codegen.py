@@ -508,6 +508,9 @@ class CGMethodCall(CGThing):
             return requiredArgs
 
         signatures = method.signatures()
+        assert len(signatures) == 1 or nativeMethodName not in descriptor.borrowed_stringsMethods, (
+            f"Borrowed strings aren't supported for overloaded methods: {nativeMethodName}"
+        )
 
         def getPerSignatureCall(
             signature: tuple[IDLType, list[IDLArgument | FakeArgument]], argConversionStartsAt: int = 0
@@ -1472,9 +1475,30 @@ class CGArgumentConverter(CGThing):
         argc: str,
         descriptorProvider: DescriptorProvider,
         invalidEnumValueFatal: bool = True,
+        borrowedStrings: bool = False,
     ) -> None:
         CGThing.__init__(self)
         assert not argument.defaultValue or argument.optional
+
+        if borrowedStrings and argument.type.isDOMString():
+            assert not (
+                argument.type.nullable()
+                or argument.type.legacyNullToEmptyString
+                or argument.optional
+                or argument.variadic
+            ), f"Borrowed strings are only supported for required DOMString arguments: {argument.location}"
+            # The string is rooted on the stack for the duration of the call.
+            arg = f"arg{index}"
+            self.converter = CGGeneric(f"""
+rooted!(&in(cx) let {arg}_string = unsafe {{
+    js::rust::ToString(cx, HandleValue::from_raw({args}.get({index})))
+}});
+if {arg}_string.is_null() {{
+    return false;
+}}
+let {arg} = BorrowedDOMString::from_js_string({arg}_string.handle());
+""")
+            return
 
         replacementVariables = {
             "val": f"HandleValue::from_raw({args}.get({index}))",
@@ -4546,6 +4570,7 @@ class CGPerSignatureCall(CGThing):
         self.arguments = arguments
         self.argCount = len(arguments)
         cgThings: list[CGThing] = []
+        borrowedStrings = nativeMethodName in descriptor.borrowed_stringsMethods
         cgThings.extend(
             [
                 CGArgumentConverter(
@@ -4555,6 +4580,7 @@ class CGPerSignatureCall(CGThing):
                     self.getArgc(),
                     self.descriptor,
                     invalidEnumValueFatal=methodType != MethodType.Setter,
+                    borrowedStrings=borrowedStrings,
                 )
                 for i in range(argConversionStartsAt, self.argCount)
             ]
@@ -7772,7 +7798,13 @@ class CGInterfaceTrait(CGThing):
                         rettype = cast(IDLType, rettype)
                         arguments = cast(list[IDLArgument], arguments)
                         context = descriptor.contextForMember(m, name, MethodType.Normal)
-                        arguments = method_arguments(descriptor, rettype, arguments, context=context)
+                        arguments = method_arguments(
+                            descriptor,
+                            rettype,
+                            arguments,
+                            context=context,
+                            borrowed_strings=name in descriptor.borrowed_stringsMethods,
+                        )
                         rettype = return_type(descriptor, rettype, infallible)
                         yield f"{name}{'_' * idx}", arguments, rettype, m.isStatic()
                 elif m.isAttr():
@@ -9123,7 +9155,11 @@ def argument_type(
     optional: bool = False,
     defaultValue: DefaultValueType | None = None,
     variadic: bool = False,
+    borrowedString: bool = False,
 ) -> str:
+    if borrowedString and ty.isDOMString():
+        return "BorrowedDOMString<'_>"
+
     info = getJSToNativeConversionInfo(ty, descriptorProvider, isArgument=True, isAutoRooted=type_needs_auto_root(ty))
     declType = info.declType
     assert declType is not None
@@ -9152,11 +9188,17 @@ def method_arguments(
     arguments: Iterable[IDLArgument | FakeArgument],
     trailing: tuple[str, str] | None = None,
     context: Context = Context.NoContext,
+    borrowed_strings: bool = False,
 ) -> Iterator[tuple[str, str]]:
     yield from context.argument()
     for argument in arguments:
         ty = argument_type(
-            descriptorProvider, argument.type, argument.optional, argument.defaultValue, argument.variadic
+            descriptorProvider,
+            argument.type,
+            argument.optional,
+            argument.defaultValue,
+            argument.variadic,
+            borrowed_strings,
         )
         yield CGDictionary.makeMemberName(argument.identifier.name), ty
 

@@ -137,7 +137,7 @@ use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{
     Dom, DomRoot, LayoutDom, MutNullableDom, ToLayout, ToLayoutOptional, UnrootedDom,
 };
-use crate::dom::bindings::str::{DOMString, USVString};
+use crate::dom::bindings::str::{BorrowedDOMString, DOMString, USVString};
 use crate::dom::bindings::trace::{HashMapTracedValues, NoTrace};
 use crate::dom::bindings::weakref::DOMTracker;
 use crate::dom::bindings::xmlname::matches_name_production;
@@ -6932,7 +6932,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
     fn QuerySelector(
         &self,
         cx: &mut JSContext,
-        selectors: DOMString,
+        selectors: BorrowedDOMString<'_>,
     ) -> Fallible<Option<DomRoot<Element>>> {
         self.upcast::<Node>().query_selector(cx.no_gc(), selectors)
     }
@@ -6941,7 +6941,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
     fn QuerySelectorAll(
         &self,
         cx: &mut JSContext,
-        selectors: DOMString,
+        selectors: BorrowedDOMString<'_>,
     ) -> Fallible<DomRoot<NodeList>> {
         self.upcast::<Node>().query_selector_all(cx, selectors)
     }
