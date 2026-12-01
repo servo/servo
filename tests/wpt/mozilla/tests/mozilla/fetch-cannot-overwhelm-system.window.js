@@ -22,7 +22,8 @@ async_test(function(t) {
 
     for (let i = 0; i < requestCount; i++) {
       const xhr = new XMLHttpRequest();
-      xhr.open('GET', '/', true);
+      // Fewer workload than '/' which lists directory.
+      xhr.open('GET', '/common/blank.html?i=' + i, true);
       xhr.onload = t.step_func(requestSettled);
       xhr.onerror = t.step_func(requestSettled);
       xhr.send();
