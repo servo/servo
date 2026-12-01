@@ -3292,7 +3292,20 @@ impl ScriptThread {
                 parser.abort(cx, AbortReason::PipelineExited);
             }
 
+            let window = document.window();
+
             if !document.window_detached() {
+                // https://html.spec.whatwg.org/multipage/#nav-traversal-ui:close-a-top-level-traversable
+                // > Browser user agents should offer users the ability to arbitrarily close
+                // > any top-level traversable in their top-level traversable set.
+                //
+                // Make sure to do this before shutting down layout, as unloading can access
+                // layout information as well such as `getBoundingClientRect`
+                if discard_browsing_context == DiscardBrowsingContext::Yes && window.is_top_level()
+                {
+                    window.close(cx);
+                }
+
                 debug!("{pipeline_id}: Shutting down layout");
                 document.window().layout_mut().exit_now();
             }
@@ -3304,7 +3317,6 @@ impl ScriptThread {
             if !document.window_detached() {
                 // We discard the browsing context after requesting layout shut down,
                 // to avoid running layout on detached iframes.
-                let window = document.window();
                 if discard_browsing_context == DiscardBrowsingContext::Yes {
                     let browsing_context_id = window.window_proxy().browsing_context_id();
                     window.discard_browsing_context();
