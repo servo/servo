@@ -8,6 +8,5 @@
 
 [Exposed=Window]
 interface CSSNestedDeclarations : CSSRule {
-  // CSSStyleDeclaration instead of CSSStyleProperties for now, see #36260.
-  [SameObject, PutForwards=cssText] readonly attribute CSSStyleDeclaration style;
+  [SameObject, PutForwards=cssText] readonly attribute CSSStyleProperties style;
 };

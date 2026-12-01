@@ -13,6 +13,7 @@ use script_bindings::str::DOMString;
 
 use crate::dom::bindings::codegen::Bindings::HTMLElementBinding::HTMLElementMethods;
 use crate::dom::bindings::root::{DomRoot, DomSlice};
+use crate::dom::css::cssstyledeclaration::CSSStyleDeclaration;
 use crate::dom::document::Document;
 use crate::dom::element::Element;
 use crate::dom::execcommand::commands::indent::indent;
@@ -56,12 +57,15 @@ pub(crate) fn outdent(cx: &mut JSContext, context_object: &Document, node: &Node
         if let Some(node_as_html_element) = node_as_element.downcast::<HTMLElement>() {
             let _ = node_as_html_element
                 .Style(cx)
+                .upcast::<CSSStyleDeclaration>()
                 .RemoveProperty(cx, DOMString::from_static("margin"));
             let _ = node_as_html_element
                 .Style(cx)
+                .upcast::<CSSStyleDeclaration>()
                 .RemoveProperty(cx, DOMString::from_static("padding"));
             let _ = node_as_html_element
                 .Style(cx)
+                .upcast::<CSSStyleDeclaration>()
                 .RemoveProperty(cx, DOMString::from_static("border"));
         }
 

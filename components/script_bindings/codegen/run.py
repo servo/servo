@@ -177,7 +177,7 @@ def generate(config: Configuration, name: str, filename: str) -> None:
 def add_css_properties_attributes(css_properties_json: str, parser: Parser) -> None:
     from codegen import STYLO_PREF_PREFIX
     css_properties = json.load(open(css_properties_json, "rb"))
-    idl = "partial interface CSSStyleDeclaration {\n%s\n};\n" % "\n".join(
+    idl = "partial interface CSSStyleProperties {\n%s\n};\n" % "\n".join(
         "  [%sCEReactions, SetterThrows] attribute [LegacyNullToEmptyString] DOMString %s;" % (
             (f'Pref="{STYLO_PREF_PREFIX + data["pref"]}", ' if data["pref"] else ""),
             attribute_name
@@ -186,7 +186,7 @@ def add_css_properties_attributes(css_properties_json: str, parser: Parser) -> N
         for (property_name, data) in sorted(properties_list.items())
         for attribute_name in attribute_names(property_name)
     )
-    parser.parse(idl, "CSSStyleDeclaration_generated.webidl")
+    parser.parse(idl, "CSSStyleProperties_generated.webidl")
 
 
 def attribute_names(property_name: str) -> Iterator[str]:

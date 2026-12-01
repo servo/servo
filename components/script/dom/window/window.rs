@@ -149,9 +149,8 @@ use crate::dom::bluetooth::BluetoothExtraPermissionData;
 use crate::dom::closewatchermanager::CloseWatcherManager;
 use crate::dom::cookiestore::cookiestore::CookieStore;
 use crate::dom::csp::GlobalCspReporting;
-use crate::dom::css::cssstyledeclaration::{
-    CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner,
-};
+use crate::dom::css::cssstyledeclaration::{CSSModificationAccess, CSSStyleOwner};
+use crate::dom::css::cssstyleproperties::CSSStyleProperties;
 use crate::dom::customelementregistry::CustomElementRegistry;
 use crate::dom::document::focus::FocusableArea;
 use crate::dom::document::{
@@ -2066,7 +2065,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         cx: &mut JSContext,
         element: &Element,
         pseudo: Option<DOMString>,
-    ) -> DomRoot<CSSStyleDeclaration> {
+    ) -> DomRoot<CSSStyleProperties> {
         // Step 2: Let obj be elt.
         // We don't store CSSStyleOwner directly because it stores a `Dom` which must be
         // rooted. This avoids the rooting the value temporarily.
@@ -2116,7 +2115,7 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         // See: https://github.com/w3c/csswg-drafts/issues/6144
         //
         // Step 6:  Return a live CSSStyleProperties object with the following properties:
-        CSSStyleDeclaration::new(
+        CSSStyleProperties::new(
             cx,
             self,
             if is_null {

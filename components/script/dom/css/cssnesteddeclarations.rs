@@ -13,6 +13,7 @@ use style::stylesheets::{CssRuleType, NestedDeclarationsRule};
 
 use super::cssrule::{CSSRule, SpecificCSSRule};
 use super::cssstyledeclaration::{CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner};
+use super::cssstyleproperties::CSSStyleProperties;
 use super::cssstylesheet::CSSStyleSheet;
 use crate::dom::bindings::codegen::Bindings::CSSNestedDeclarationsBinding::CSSNestedDeclarationsMethods;
 use crate::dom::bindings::inheritance::Castable;
@@ -28,7 +29,7 @@ pub(crate) struct CSSNestedDeclarations {
     #[ignore_malloc_size_of = "Stylo"]
     #[no_trace]
     nesteddeclarationsrule: RefCell<Arc<Locked<NestedDeclarationsRule>>>,
-    style_declaration: MutNullableDom<CSSStyleDeclaration>,
+    style_declaration: MutNullableDom<CSSStyleProperties>,
 }
 
 impl CSSNestedDeclarations {
@@ -69,6 +70,7 @@ impl CSSNestedDeclarations {
     ) {
         if let Some(ref style_decl) = self.style_declaration.get() {
             style_decl
+                .upcast::<CSSStyleDeclaration>()
                 .update_property_declaration_block(&nesteddeclarationsrule.read_with(guard).block);
         }
         *self.nesteddeclarationsrule.borrow_mut() = nesteddeclarationsrule;
@@ -92,10 +94,10 @@ impl SpecificCSSRule for CSSNestedDeclarations {
 
 impl CSSNestedDeclarationsMethods<crate::DomTypeHolder> for CSSNestedDeclarations {
     /// <https://drafts.csswg.org/css-nesting/#dom-cssnesteddeclarations-style>
-    fn Style(&self, cx: &mut JSContext) -> DomRoot<CSSStyleDeclaration> {
+    fn Style(&self, cx: &mut JSContext) -> DomRoot<CSSStyleProperties> {
         self.style_declaration.or_init(|| {
             let guard = self.css_rule.shared_lock().read();
-            CSSStyleDeclaration::new(
+            CSSStyleProperties::new(
                 cx,
                 self.global().as_window(),
                 CSSStyleOwner::CSSRule(
