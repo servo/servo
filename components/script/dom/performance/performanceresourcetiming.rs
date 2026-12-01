@@ -182,7 +182,12 @@ impl PerformanceResourceTimingMethods<crate::DomTypeHolder> for PerformanceResou
 
     /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-domainlookupstart>
     fn DomainLookupStart(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
-        self.to_dom_high_res_time_stamp_from_timing_source(cx, |timing| timing.domain_lookup_start)
+        self.to_dom_high_res_time_stamp_from_timing_source(cx, |timing| {
+            timing
+                .final_connection_timing_info
+                .as_ref()
+                .and_then(|info| info.domain_lookup_start_time)
+        })
     }
 
     /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-domainlookupend>
@@ -193,7 +198,10 @@ impl PerformanceResourceTimingMethods<crate::DomTypeHolder> for PerformanceResou
     /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-secureconnectionstart>
     fn SecureConnectionStart(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
         self.to_dom_high_res_time_stamp_from_timing_source(cx, |timing| {
-            timing.secure_connection_start
+            timing
+                .final_connection_timing_info
+                .as_ref()
+                .and_then(|info| info.secure_connection_start_time)
         })
     }
 
@@ -239,12 +247,22 @@ impl PerformanceResourceTimingMethods<crate::DomTypeHolder> for PerformanceResou
 
     /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-connectstart>
     fn ConnectStart(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
-        self.to_dom_high_res_time_stamp_from_timing_source(cx, |timing| timing.connect_start)
+        self.to_dom_high_res_time_stamp_from_timing_source(cx, |timing| {
+            timing
+                .final_connection_timing_info
+                .as_ref()
+                .and_then(|info| info.connection_start_time)
+        })
     }
 
     /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-connectend>
     fn ConnectEnd(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
-        self.to_dom_high_res_time_stamp_from_timing_source(cx, |timing| timing.connect_end)
+        self.to_dom_high_res_time_stamp_from_timing_source(cx, |timing| {
+            timing
+                .final_connection_timing_info
+                .as_ref()
+                .and_then(|info| info.connection_end_time)
+        })
     }
 
     /// <https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-responseend>
