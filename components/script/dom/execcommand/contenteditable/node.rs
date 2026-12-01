@@ -2476,7 +2476,9 @@ impl Node {
         //
         // Only in the case that a `<br>` is followed by nothing (whitespace or no nodes) leading immediately
         // to a block node, it is considered collapsed.
-        let editing_host = self.editing_host_of().expect("Must always be editable");
+        let Some(editing_host) = self.editing_host_of() else {
+            return false;
+        };
         let root = self
             .block_node_of(cx)
             // It could be that all ancestors up to and including the editing host are all inline. In that case
