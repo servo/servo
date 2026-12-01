@@ -5852,11 +5852,15 @@ impl Element {
     }
 
     /// <https://html.spec.whatwg.org/multipage/#concept-selector-active>
-    pub(crate) fn set_active_state(&self, no_gc: &NoGC, value: bool) {
-        self.set_state(no_gc, ElementState::ACTIVE, value);
-
-        if let Some(parent) = self.upcast::<Node>().GetParentElement() {
-            parent.set_active_state(no_gc, value);
+    ///
+    /// This sets the active state on this [`Element`] and all inclusive flat tree ancestors.
+    pub(crate) fn set_active_state_on_inclusive_ancestors(&self, no_gc: &NoGC, value: bool) {
+        for inclusive_ancestor in self
+            .upcast::<Node>()
+            .inclusive_ancestors_in_flat_tree_unrooted(no_gc)
+            .filter_map(UnrootedDom::downcast::<Element>)
+        {
+            inclusive_ancestor.set_state(no_gc, ElementState::ACTIVE, value);
         }
     }
 
@@ -5880,8 +5884,17 @@ impl Element {
         self.set_state(no_gc, ElementState::FOCUS_WITHIN, value);
     }
 
-    pub(crate) fn set_hover_state(&self, no_gc: &NoGC, value: bool) {
-        self.set_state(no_gc, ElementState::HOVER, value);
+    /// <https://html.spec.whatwg.org/multipage/#concept-selector-hover>
+    ///
+    /// This sets the hover state on this [`Element`] and all inclusive flat tree ancestors.
+    pub(crate) fn set_hover_state_on_inclusive_ancestors(&self, no_gc: &NoGC, value: bool) {
+        for inclusive_ancestor in self
+            .upcast::<Node>()
+            .inclusive_ancestors_in_flat_tree_unrooted(no_gc)
+            .filter_map(UnrootedDom::downcast::<Element>)
+        {
+            inclusive_ancestor.set_state(no_gc, ElementState::HOVER, value);
+        }
     }
 
     pub(crate) fn read_write_state(&self) -> bool {

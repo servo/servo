@@ -35,7 +35,6 @@ use script_bindings::codegen::GenericBindings::EventBinding::EventMethods;
 use script_bindings::codegen::GenericBindings::GamepadBinding::GamepadMappingType;
 use script_bindings::codegen::GenericBindings::HTMLElementBinding::HTMLElementMethods;
 use script_bindings::codegen::GenericBindings::HTMLLabelElementBinding::HTMLLabelElementMethods;
-use script_bindings::codegen::GenericBindings::ShadowRootBinding::ShadowRootMethods;
 use script_bindings::codegen::GenericBindings::TouchBinding::TouchMethods;
 use script_bindings::codegen::GenericBindings::WindowBinding::{ScrollBehavior, WindowMethods};
 use script_bindings::inheritance::Castable;
@@ -551,13 +550,7 @@ impl DocumentEventHandler {
         mouse_leave_event: &MouseLeftViewportEvent,
     ) {
         if let Some(current_hover_target) = self.current_hover_target.get() {
-            let current_hover_target = current_hover_target.upcast::<Node>();
-            for element in current_hover_target
-                .inclusive_ancestors(ShadowIncluding::Yes)
-                .filter_map(DomRoot::downcast::<Element>)
-            {
-                element.set_hover_state(cx.no_gc(), false);
-            }
+            current_hover_target.set_hover_state_on_inclusive_ancestors(cx.no_gc(), false);
 
             if let Some(hit_test_result) =
                 self.most_recent_mousemove_point.get().and_then(|point| {
@@ -585,7 +578,7 @@ impl DocumentEventHandler {
 
                 self.handle_mouse_enter_leave_event(
                     cx,
-                    current_hover_target,
+                    current_hover_target.upcast(),
                     None,
                     FireMouseEventType::Leave,
                     &hit_test_result,
@@ -770,13 +763,7 @@ impl DocumentEventHandler {
                 // If the old target is an ancestor of the new target, this can be skipped
                 // completely, since the node's hover state will be reset below.
                 if !old_target_is_ancestor_of_new_target {
-                    for element in old_target
-                        .upcast::<Node>()
-                        .inclusive_ancestors(ShadowIncluding::Yes)
-                        .filter_map(DomRoot::downcast::<Element>)
-                    {
-                        element.set_hover_state(cx.no_gc(), false);
-                    }
+                    old_target.set_hover_state_on_inclusive_ancestors(cx.no_gc(), false);
                 }
 
                 if !capture_is_active {
@@ -818,15 +805,9 @@ impl DocumentEventHandler {
                 }
             }
 
-            // Dispatch pointerover/mouseover and pointerenter/mouseenter to new target.
-            for element in new_target
-                .upcast::<Node>()
-                .inclusive_ancestors(ShadowIncluding::Yes)
-                .filter_map(DomRoot::downcast::<Element>)
-            {
-                element.set_hover_state(cx.no_gc(), true);
-            }
+            new_target.set_hover_state_on_inclusive_ancestors(cx.no_gc(), true);
 
+            // Dispatch pointerover/mouseover and pointerenter/mouseenter to new target.
             if !capture_is_active {
                 let mouse_over_event = MouseEvent::new_for_platform_motion_event(
                     cx,
@@ -1015,14 +996,8 @@ impl DocumentEventHandler {
 
     fn set_active_element(&self, no_gc: &NoGC, original_target: &Element) {
         let find_element_for_activation = |element: &Element| {
-            let node: &Node = element.upcast();
-            if node.is_in_ua_widget() &&
-                let Some(containing_shadow_root) = node.containing_shadow_root()
-            {
-                return containing_shadow_root.Host();
-            }
-
             // If the element is a label, the activable element is the control element.
+            let node: &Node = element.upcast();
             if node.type_id() ==
                 NodeTypeId::Element(ElementTypeId::HTMLElement(
                     HTMLElementTypeId::HTMLLabelElement,
@@ -1047,14 +1022,14 @@ impl DocumentEventHandler {
             self.unset_active_element(no_gc);
         }
 
-        element_for_activation.set_active_state(no_gc, true);
+        element_for_activation.set_active_state_on_inclusive_ancestors(no_gc, true);
         self.current_active_element
             .set(Some(&*element_for_activation));
     }
 
     fn unset_active_element(&self, no_gc: &NoGC) {
         if let Some(active_element) = self.current_active_element.take() {
-            active_element.set_active_state(no_gc, false);
+            active_element.set_active_state_on_inclusive_ancestors(no_gc, false);
         }
     }
 

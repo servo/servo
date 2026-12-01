@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>
+  Selectors: :active inside a shadow root is observable from within pointerdown/mousedown listeners
+</title>
+<link rel="author" href="mailto:mrobinson@igalia.com" />
+<link rel="help" href="https://drafts.csswg.org/selectors/#the-active-pseudo" />
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics-other.html#selector-active" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<div id="host"></div>
+
+<script>
+  const host = document.getElementById("host");
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = "<button>Press</button>";
+  const button = root.querySelector("button");
+
+  promise_test(async () => {
+    let buttonActive = null;
+    let hostActive = null;
+    button.addEventListener("mousedown", () => {
+      buttonActive = button.matches(":active");
+      hostActive = host.matches(":active");
+    }, { once: true });
+
+    let rect = button.getBoundingClientRect();
+    let left = rect.left + (rect.width / 2);
+    let top = rect.top + (rect.height / 2);
+    await new test_driver.Actions()
+      .pointerMove(left, top)
+      .pointerDown()
+      .pointerUp()
+      .send();
+
+    assert_true(buttonActive, "button in the shadow tree matches :active");
+    assert_true(hostActive, "shadow host matches :active");
+  }, "Pressing an element in a shadow tree makes its shadow host match :active");
+</script>

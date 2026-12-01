@@ -41,10 +41,12 @@ pub(crate) trait Activatable {
 
     /// <https://html.spec.whatwg.org/multipage/#concept-selector-active>
     fn enter_formal_activation_state(&self, no_gc: &NoGC) {
-        self.as_element().set_active_state(no_gc, true);
+        self.as_element()
+            .set_active_state_on_inclusive_ancestors(no_gc, true);
     }
 
     fn exit_formal_activation_state(&self, no_gc: &NoGC) {
-        self.as_element().set_active_state(no_gc, false);
+        self.as_element()
+            .set_active_state_on_inclusive_ancestors(no_gc, false);
     }
 }
