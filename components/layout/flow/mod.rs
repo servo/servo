@@ -1,6 +1,6 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+* file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 #![expect(rustdoc::private_intra_doc_links)]
 
 //! Flow layout, also known as block-and-inline layout.
@@ -26,7 +26,7 @@ use style::values::specified::align::AlignFlags;
 use style::values::specified::length::compute_unitless_value_as_servo_character_width;
 use style::values::specified::{Display, TextAlignKeyword};
 
-use crate::cell::ArcRefCell;
+use crate::cell::{ArcRefCell, RefOrAtomicRef};
 use crate::containing_block::{
     ConstraintSpace, ContainingBlock, ContainingBlockSize, IndefiniteContainingBlock,
 };
@@ -38,6 +38,7 @@ use crate::flow::inline::text_run::get_font_for_first_font_for_style;
 use crate::flow::inline::{InlineContainerStateFlags, line_height};
 use crate::flow::same_formatting_context_block::SameFormattingContextBlock;
 use crate::formatting_contexts::{Baselines, IndependentFormattingContext};
+use crate::fragment_tree::FragmentChildren::Logical;
 use crate::fragment_tree::{
     BaseFragmentInfo, BlockLevelLayoutInfo, BoxFragment, CollapsedBlockMargins, CollapsedMargin,
     Fragment, FragmentAndLogicalRect, FragmentChildren, FragmentFlags, PhysicalBoxSides,
@@ -454,6 +455,23 @@ impl OutsideMarker {
         //
         // TODO: This should use the LayoutStyle of the list item, not the default one. Currently
         // they are the same, but this could change in the future.
+
+
+        //resolving the logical position of the marker in block axis:
+        //scan the list until you find one of the following
+        //1. text: <span>, <a>, <strong> or <em>. 
+        //  align the marker the with the first text line
+        //2. media: <img>, <svg>, <video>, <canvas>.
+        //  align the marker with the bottom edge of the margin
+        //3. anything with display: inline-block
+        //  align with the baseline of the last line of text
+        //4. empty inline-block
+        //  align with the bottom edge of the margin of this block
+        //5. form-controls: <input>, <button> and <select>
+        //  align to the baseline of the text inside the control. (For <input type="checkbox">, aligns to its bottom edge).
+        //6. Leading <br> tag (<li><br>Text</li>)
+        //  Align to the invisible baseline of the empty first line box created before the <br>, leaving the text one line below the marker.
+
         let pbm_of_list_item =
             LayoutStyle::Default(&self.list_item_style).padding_border_margin(containing_block);
         let content_size = LogicalVec2 {
@@ -481,7 +499,7 @@ impl OutsideMarker {
                 content_size.to_physical_size(containing_block.style.writing_mode),
                 PhysicalBoxSides::zero(),
                 layout.specific_layout_info,
-            )
+            ).with_baselines(layout.baselines)
             .into(),
         );
         WithLogicalRect::new(fragment, content_rect)
@@ -495,6 +513,10 @@ impl OutsideMarker {
     ) {
         self.list_item_style = node.parent_style(context);
         self.context.repair_style(context, node, new_style);
+    }
+
+    fn is_fragment_an_outside_marker(fragment: &RefOrAtomicRef<'_, Arc<BoxFragment>>) -> bool {
+        fragment.base.flags.contains(FragmentFlags::IS_OUTSIDE_LIST_ITEM_MARKER)
     }
 }
 
@@ -1101,9 +1123,17 @@ fn layout_block_level_children(
         })
     });
 
+    let Logical(mut fragments_vec) = fragments;
+    if fragments_vec.len() > 0 {
+        let potential_marker = &mut fragments_vec[0];
+        placement_state.move_fragment_if_marker(potential_marker);
+    }
+
+    //todo: what happens if marker is bigger than the content in the list ?
     let (content_block_size, collapsible_margins_in_children, baselines) = placement_state.finish();
+    //should the returned baselines include that of the marker ? No for now, only keep it to internal use
     IndependentFormattingContextLayoutResult {
-        fragments,
+        fragments: Logical(fragments_vec),
         content_block_size,
         collapsible_margins_in_children,
         baselines,
@@ -2274,6 +2304,8 @@ struct PlacementState<'container> {
     /// least as tall as the marker size -- even though the marker doesn't advance the block
     /// position of the placement.
     marker_block_size: Option<Au>,
+    /// we need to know the initial baseline of a marker, seperate from it being part of the general Baselines ? Because we need to find an offset, by subtracting this marker baseline from the first baseline represented by the items of the list.
+    marker_initial_baseline: Option<Au>,
 
     /// The [`ContainingBlock`] of the container into which this [`PlacementState`] is laying out
     /// fragments. This is used to convert between physical and logical geometry.
@@ -2297,6 +2329,7 @@ impl<'container> PlacementState<'container> {
             inflow_baselines: Baselines::default(),
             is_inline_block_context,
             marker_block_size: None,
+            marker_initial_baseline: None,
             containing_block,
         }
     }
@@ -2327,6 +2360,12 @@ impl<'container> PlacementState<'container> {
         let box_block_offset = fragment.logical_rect.start_corner.block;
         let box_fragment_baselines =
             box_fragment.baselines(self.containing_block.style.writing_mode);
+
+        if OutsideMarker::is_fragment_an_outside_marker(&box_fragment) {
+            //we dont need this to mix with the general baselines, we need to be able to know the baselines of speciifcally the marker
+            self.marker_initial_baseline = box_fragment_baselines.first;
+            return;
+        }    
         if let (None, Some(first)) = (self.inflow_baselines.first, box_fragment_baselines.first) {
             self.inflow_baselines.first = Some(first + box_block_offset);
         }
@@ -2357,13 +2396,12 @@ impl<'container> PlacementState<'container> {
                 // between the marker and the item. For instance the marker should be positioned at
                 // the baseline of list item content and the first line of the item content should
                 // be at least as tall as the marker -- not the entire list item itself.
-                let is_outside_marker = box_fragment
-                    .base
-                    .flags
-                    .contains(FragmentFlags::IS_OUTSIDE_LIST_ITEM_MARKER);
+                //update: check the commit which introduces this comment. Partially fixed.
+                let is_outside_marker = OutsideMarker::is_fragment_an_outside_marker(&box_fragment);
                 if is_outside_marker {
                     assert!(self.marker_block_size.is_none());
                     self.marker_block_size = Some(fragment.logical_rect.size.block);
+                    //we wont move it now, will do it later, once we have all the baselines
                     return;
                 }
 
@@ -2462,6 +2500,40 @@ impl<'container> PlacementState<'container> {
             Fragment::Positioning(_) => {},
             _ => unreachable!("Unexpected Fragment type encountered during flow layout"),
         }
+    }
+
+    ///check if a fragment is a marker. If it is, use the data available through PlacementState to move the marker to the correct position.
+    fn move_fragment_if_marker(&self, marker_fragment: &mut FragmentAndLogicalRect) {
+        //<li>:
+        //placement state is updated to have all the baselines. We also have the baseline of the initial baseline if the marker
+        let marker_baseline = self.marker_initial_baseline;
+        let first_baseline = self.inflow_baselines.first;
+        match &marker_fragment.fragment {
+            Fragment::Box(..) => {
+                let box_fragment = marker_fragment
+                    .fragment
+                    .retrieve_box_fragment()
+                    .expect("Should be guaranteed by surrounding condition");
+                let is_marker = OutsideMarker::is_fragment_an_outside_marker(&box_fragment);
+                if is_marker
+                    && let Some(first_baseline) = first_baseline
+                    && let Some(marker_initial_baseline) = marker_baseline
+                {
+                    //update its position
+                    let offset = LogicalVec2 {
+                        inline: Au::zero(),
+                        block: first_baseline - marker_initial_baseline,
+                    };
+                    marker_fragment.logical_rect.start_corner += offset;
+                    box_fragment.base.translate_rect(
+                        offset.to_physical_size(self.containing_block.style.writing_mode),
+                    );
+                };
+            },
+            _ => {
+                //we do nothing if what we got is not a box, since every marker has to be a box
+            },
+        };
     }
 
     fn finish(mut self) -> (Au, CollapsedBlockMargins, Baselines) {
