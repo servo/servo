@@ -79,34 +79,34 @@ impl HTMLTableRowElement {
 }
 
 impl HTMLTableRowElementMethods<crate::DomTypeHolder> for HTMLTableRowElement {
-    // https://html.spec.whatwg.org/multipage/#dom-tr-bgcolor
+    // https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-bgcolor
     make_getter!(BgColor, "bgcolor");
 
-    // https://html.spec.whatwg.org/multipage/#dom-tr-bgcolor
+    // https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-bgcolor
     make_legacy_color_setter!(SetBgColor, "bgcolor");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-align>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-align>
     make_getter!(Align, "align");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-align>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-align>
     make_setter!(SetAlign, "align");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-ch>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-ch>
     make_getter!(Ch, "char");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-ch>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-ch>
     make_setter!(SetCh, "char");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-choff>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-choff>
     make_getter!(ChOff, "charoff");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-choff>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-choff>
     make_setter!(SetChOff, "charoff");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-valign>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-valign>
     make_getter!(VAlign, "valign");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tr-valign>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tr-valign>
     make_setter!(SetVAlign, "valign");
 
     /// <https://html.spec.whatwg.org/multipage/#dom-tr-cells>

@@ -110,28 +110,28 @@ impl HTMLTableSectionElementMethods<crate::DomTypeHolder> for HTMLTableSectionEl
         )
     }
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-align>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-align>
     make_getter!(Align, "align");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-align>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-align>
     make_setter!(SetAlign, "align");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-ch>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-ch>
     make_getter!(Ch, "char");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-ch>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-ch>
     make_setter!(SetCh, "char");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-choff>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-choff>
     make_getter!(ChOff, "charoff");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-choff>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-choff>
     make_setter!(SetChOff, "charoff");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-valign>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-valign>
     make_getter!(VAlign, "valign");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-tbody-valign>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-tbody-valign>
     make_setter!(SetVAlign, "valign");
 }
 

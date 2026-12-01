@@ -11,10 +11,12 @@ interface HTMLTableCellElement : HTMLElement {
            attribute unsigned long colSpan;
   [CEReactions]
            attribute unsigned long rowSpan;
-  [CEReactions] attribute DOMString headers;
+  // [CEReactions]
+  //          attribute DOMString headers;
   readonly attribute long cellIndex;
 
-  [CEReactions] attribute DOMString scope; // only conforming for th elements
+  // [CEReactions]
+  //          attribute DOMString scope; // only conforming for th elements
   [CEReactions] attribute DOMString abbr;  // only conforming for th elements
 
   // also has obsolete members

@@ -459,34 +459,34 @@ impl HTMLTableElementMethods<crate::DomTypeHolder> for HTMLTableElement {
         Ok(())
     }
 
-    // https://html.spec.whatwg.org/multipage/#dom-table-bgcolor
+    // https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-bgcolor
     make_getter!(BgColor, "bgcolor");
 
-    // https://html.spec.whatwg.org/multipage/#dom-table-bgcolor
+    // https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-bgcolor
     make_legacy_color_setter!(SetBgColor, "bgcolor");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-width>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-width>
     make_getter!(Width, "width");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-width>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-width>
     make_nonzero_dimension_setter!(SetWidth, "width");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-align>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-align>
     make_setter!(SetAlign, "align");
     make_getter!(Align, "align");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-cellpadding>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-cellpadding>
     make_setter!(SetCellPadding, "cellpadding");
     make_getter!(CellPadding, "cellpadding");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-cellspacing>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-cellspacing>
     make_setter!(SetCellSpacing, "cellspacing");
     make_getter!(CellSpacing, "cellspacing");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-border>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-border>
     make_getter!(Border, "border");
 
-    /// <https://html.spec.whatwg.org/multipage/#dom-table-border>
+    /// <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-border>
     fn SetBorder(&self, cx: &mut JSContext, value: DOMString) {
         self.upcast::<Element>().set_attribute(
             cx,
@@ -495,22 +495,22 @@ impl HTMLTableElementMethods<crate::DomTypeHolder> for HTMLTableElement {
         );
     }
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-frame>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-frame>
     make_getter!(Frame, "frame");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-frame>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-frame>
     make_setter!(SetFrame, "frame");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-rules>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-rules>
     make_getter!(Rules, "rules");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-rules>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-rules>
     make_setter!(SetRules, "rules");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-summary>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-summary>
     make_getter!(Summary, "summary");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-table-summary>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-table-summary>
     make_setter!(SetSummary, "summary");
 }
 

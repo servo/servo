@@ -65,34 +65,34 @@ impl HTMLTableColElementMethods<crate::DomTypeHolder> for HTMLTableColElement {
     // > to the range [1, 1000], and its default value is 1.
     make_clamped_uint_setter!(SetSpan, "span", 1, 1000, 1);
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-width>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-width>
     make_getter!(Width, "width");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-width>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-width>
     make_dimension_setter!(SetWidth, "width");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-align>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-align>
     make_getter!(Align, "align");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-align>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-align>
     make_setter!(SetAlign, "align");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-ch>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-ch>
     make_getter!(Ch, "char");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-ch>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-ch>
     make_setter!(SetCh, "char");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-choff>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-choff>
     make_getter!(ChOff, "charoff");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-choff>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-choff>
     make_setter!(SetChOff, "charoff");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-valign>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-valign>
     make_getter!(VAlign, "valign");
 
-    // <https://html.spec.whatwg.org/multipage/#dom-col-valign>
+    // <https://html.spec.whatwg.org/multipage/obsolete.html#dom-col-valign>
     make_setter!(SetVAlign, "valign");
 }
 
