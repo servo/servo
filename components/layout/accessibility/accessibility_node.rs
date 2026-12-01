@@ -413,7 +413,7 @@ impl AccessibilityNode {
         local_damage.insert(self.set_role(role));
 
         if role == Role::Heading {
-            // Note: if we could use the HTMLHeadingElement interface here, we could query the level
+            // Note: if we could use the HTMLHeadingElement struct here, we could query the level
             // directly.
             let level = match local_name {
                 local_name!("h1") => 1usize,
