@@ -4822,7 +4822,10 @@ impl Document {
                 .and_then(|resource_fetch_timing| match name {
                     "redirectStart" => resource_fetch_timing.redirect_start,
                     "redirectEnd" => resource_fetch_timing.redirect_end,
-                    "secureConnectionStart" => resource_fetch_timing.secure_connection_start,
+                    "secureConnectionStart" => resource_fetch_timing
+                        .final_connection_timing_info
+                        .as_ref()
+                        .and_then(|info| info.secure_connection_start_time),
                     "responseEnd" => resource_fetch_timing.response_end,
                     _ => None,
                 }),
