@@ -78,7 +78,7 @@ use crate::dom::bindings::error::{
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
-use crate::dom::bindings::str::DOMString;
+use crate::dom::bindings::str::{BorrowedDOMString, DOMString};
 use crate::dom::css::cssstyledeclaration::CSSStyleDeclaration;
 use crate::dom::document::Document;
 use crate::dom::domrect::DOMRect;
@@ -335,7 +335,7 @@ fn all_matching_links(
     // Step 7.2. If a DOMException, SyntaxError, XPathException, or other error occurs
     // during the execution of the element location strategy, return error invalid selector.
     root_node
-        .query_selector_all(cx, DOMString::from_static("a"))
+        .query_selector_all(cx, BorrowedDOMString::from("a"))
         .map_err(|_| ErrorStatus::InvalidSelector)
         .map(|nodes| matching_links(cx, &nodes, link_text, partial))
 }
@@ -838,7 +838,7 @@ pub(crate) fn handle_find_elements_css_selector(
         Ok(document) => reply
             .send(
                 document
-                    .QuerySelectorAll(cx, DOMString::from(selector))
+                    .QuerySelectorAll(cx, BorrowedDOMString::from(selector.as_str()))
                     .map_err(|_| ErrorStatus::InvalidSelector)
                     .map(|nodes| {
                         nodes
@@ -986,7 +986,7 @@ pub(crate) fn handle_find_element_elements_css_selector(
             get_known_element(documents, pipeline, element_id).and_then(|element| {
                 element
                     .upcast::<Node>()
-                    .query_selector_all(cx, DOMString::from(selector))
+                    .query_selector_all(cx, BorrowedDOMString::from(selector.as_str()))
                     .map_err(|_| ErrorStatus::InvalidSelector)
                     .map(|nodes| {
                         nodes
@@ -1077,7 +1077,7 @@ pub(crate) fn handle_find_shadow_elements_css_selector(
             get_known_shadow_root(documents, pipeline, shadow_root_id).and_then(|shadow_root| {
                 shadow_root
                     .upcast::<Node>()
-                    .query_selector_all(cx, DOMString::from(selector))
+                    .query_selector_all(cx, BorrowedDOMString::from(selector.as_str()))
                     .map_err(|_| ErrorStatus::InvalidSelector)
                     .map(|nodes| {
                         nodes
@@ -1126,7 +1126,7 @@ pub(crate) fn handle_find_shadow_elements_tag_name(
             get_known_shadow_root(documents, pipeline, shadow_root_id).map(|shadow_root| {
                 shadow_root
                     .upcast::<Node>()
-                    .query_selector_all(cx, DOMString::from(selector))
+                    .query_selector_all(cx, BorrowedDOMString::from(selector.as_str()))
                     .map(|nodes| {
                         nodes
                             .iter(cx)

@@ -4,7 +4,7 @@
 
 #![allow(clippy::non_canonical_partial_ord_impl)]
 use std::borrow::{Cow, ToOwned};
-use std::cell::{Ref, RefCell, RefMut};
+use std::cell::{OnceCell, Ref, RefCell, RefMut};
 use std::default::Default;
 use std::ops::Deref;
 use std::ptr::{self, NonNull};
@@ -15,8 +15,10 @@ use std::{fmt, slice, str};
 use html5ever::{LocalName, Namespace};
 use js::context::{JSContext, NoGC};
 use js::conversions::{ToJSValConvertible, jsstr_to_string};
-use js::gc::{HandleValue, MutableHandleValue};
-use js::jsapi::{Heap, JS_GetLatin1StringCharsAndLength, JSString};
+use js::gc::{Handle, HandleValue, MutableHandleValue};
+use js::jsapi::{
+    Heap, JS_DeprecatedStringHasLatin1Chars, JS_GetLatin1StringCharsAndLength, JSString,
+};
 use js::jsval::StringValue;
 use js::rust::{Runtime, Trace};
 use malloc_size_of::MallocSizeOfOps;
@@ -46,18 +48,18 @@ const ASCII_SPACE: u8 = 0x20;
 ///
 /// # Safety
 ///
-/// The `*mut JSString` in `rooted_traceable_box` must be non-null. The resulting slice is
-/// guaranteed to live as long as no garbage collection operation happens. Afterwards this
-/// pointer can  point to arbitrary memory. Callers should enforce this using `NoGC`. It is
-/// essential for callers that this function not trigger a garbage collection.
-unsafe fn get_latin1_string_bytes(string: &Heap<*mut JSString>) -> &[u8] {
-    debug_assert!(!string.get().is_null());
+/// `string` must be non-null. The resulting slice is guaranteed to live as long as no
+/// garbage collection operation happens. Afterwards this pointer can  point to arbitrary
+/// memory. Callers should enforce this using `NoGC`. It is essential for callers that this
+/// function not trigger a garbage collection.
+unsafe fn get_latin1_string_bytes<'a>(string: *mut JSString) -> &'a [u8] {
+    debug_assert!(!string.is_null());
     let mut length = 0;
     unsafe {
         let chars = JS_GetLatin1StringCharsAndLength(
             Runtime::get().expect("JS runtime has shut down").as_ptr(),
             ptr::null(),
-            string.get(),
+            string,
             &mut length,
         );
         assert!(!chars.is_null());
@@ -183,7 +185,7 @@ impl DOMStringType {
         match self {
             DOMStringType::Rust(s) => s.as_bytes(),
             DOMStringType::JSString(rooted_traceable_box) => unsafe {
-                get_latin1_string_bytes(rooted_traceable_box)
+                get_latin1_string_bytes(rooted_traceable_box.get())
             },
             #[cfg(test)]
             DOMStringType::Latin1Vec(items) => items,
@@ -1462,6 +1464,74 @@ macro_rules! match_domstring_ascii {
             }
         }
     };
+}
+
+/// A string argument of a DOM method that borrows the string that the method was called with,
+/// instead of owning it like a [`DOMString`]. The bindings keep that JavaScript string rooted on
+/// the stack for the duration of the call, so this needs neither an allocation nor a root of its
+/// own, and the string is only converted to a Rust string when needed. The callers of the method
+/// in Rust can borrow a Rust string instead.
+///
+/// Methods get their `DOMString` arguments as `BorrowedDOMString`s when they are listed in the
+/// `borrowed_strings` of their interface in `Bindings.conf`.
+pub struct BorrowedDOMString<'a>(BorrowedDOMStringType<'a>);
+
+enum BorrowedDOMStringType<'a> {
+    /// A JavaScript string, and its conversion to a Rust string once it's needed.
+    JSString(Handle<'a, *mut JSString>, OnceCell<String>),
+    /// A Rust string.
+    Rust(&'a str),
+}
+
+impl<'a> BorrowedDOMString<'a> {
+    /// Borrow `string`, which must not be null.
+    pub fn from_js_string(string: Handle<'a, *mut JSString>) -> Self {
+        assert!(!string.get().is_null());
+        Self(BorrowedDOMStringType::JSString(string, OnceCell::new()))
+    }
+
+    /// This string as a Rust string. A JavaScript string is converted to one the first time.
+    pub fn str(&self) -> &str {
+        match &self.0 {
+            BorrowedDOMStringType::JSString(string, rust_string) => rust_string.get_or_init(|| {
+                let cx = unsafe { JSContext::get_from_thread() };
+                let cx = cx.as_ref().expect("JS runtime has shut down");
+                // SAFETY: The string is rooted, and isn't null.
+                unsafe { jsstr_to_string(cx, NonNull::new_unchecked(string.get())) }
+            }),
+            BorrowedDOMStringType::Rust(string) => string,
+        }
+    }
+
+    /// This string as a Rust string, without converting a JavaScript string of ASCII characters:
+    /// those are borrowed instead, as long as no garbage collection can happen.
+    pub fn as_str<'b>(&'b self, _no_gc: &'b NoGC) -> &'b str {
+        if let BorrowedDOMStringType::JSString(string, rust_string) = &self.0 &&
+            rust_string.get().is_none() &&
+            unsafe { JS_DeprecatedStringHasLatin1Chars(string.get()) }
+        {
+            // SAFETY: The string isn't null, and `_no_gc` keeps its characters in place for as
+            // long as they are borrowed.
+            let latin1 = unsafe { get_latin1_string_bytes(string.get()) };
+            if latin1.is_ascii() {
+                // SAFETY: ASCII is valid UTF-8.
+                return unsafe { str::from_utf8_unchecked(latin1) };
+            }
+        }
+        self.str()
+    }
+}
+
+impl<'a> From<&'a str> for BorrowedDOMString<'a> {
+    fn from(string: &'a str) -> Self {
+        Self(BorrowedDOMStringType::Rust(string))
+    }
+}
+
+impl fmt::Display for BorrowedDOMString<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.str())
+    }
 }
 
 #[cfg(test)]
