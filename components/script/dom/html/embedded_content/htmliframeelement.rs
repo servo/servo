@@ -56,7 +56,8 @@ use crate::event_loop::script_thread::ScriptThread;
 use crate::event_loop::script_window_proxies::ScriptWindowProxies;
 use crate::fetch::network_listener::ResourceTimingListener;
 use crate::navigation::{
-    determine_creation_sandboxing_flags, determine_iframe_element_referrer_policy,
+    CreatorSandboxProvider, determine_creation_sandboxing_flags,
+    determine_iframe_element_referrer_policy,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -676,6 +677,7 @@ impl HTMLIFrameElement {
             has_trustworthy_ancestor_origin: creator_document
                 .has_trustworthy_ancestor_or_current_origin(),
             inherited_insecure_requests_policy: Some(creator_document.insecure_requests_policy()),
+            sandboxing_flag_set: None,
         };
         let _document = create_a_new_browsing_context_and_document(
             cx,
@@ -1326,7 +1328,7 @@ fn snapshot_self(iframe: &HTMLIFrameElement) -> TargetSnapshotParams {
     let child_navigable = iframe.GetContentWindow();
     TargetSnapshotParams {
         sandboxing_flags: determine_creation_sandboxing_flags(
-            child_navigable.as_deref(),
+            CreatorSandboxProvider::BrowsingContext(child_navigable.as_deref()),
             Some(iframe.upcast()),
         ),
         iframe_element_referrer_policy: determine_iframe_element_referrer_policy(Some(

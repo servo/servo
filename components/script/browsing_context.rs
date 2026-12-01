@@ -5,6 +5,7 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use content_security_policy::sandboxing_directive::SandboxingFlagSet;
 use embedder_traits::ViewportDetails;
 use embedder_traits::user_contents::UserContentManagerId;
 use js::context::JSContext;
@@ -27,8 +28,8 @@ use crate::dom::window::PerformReflow;
 use crate::event_loop::document_loader::DocumentLoader;
 use crate::event_loop::script_thread::{RealmPrerequisites, ScriptThread, with_script_thread};
 use crate::navigation::{
-    determine_creation_sandboxing_flags, determine_iframe_element_referrer_policy,
-    determine_the_origin,
+    CreatorSandboxProvider, determine_creation_sandboxing_flags,
+    determine_iframe_element_referrer_policy, determine_the_origin,
 };
 
 pub(crate) struct InitialBrowsingContextDetails<'a> {
@@ -45,6 +46,7 @@ pub(crate) struct InitialBrowsingContextDetails<'a> {
     pub(crate) user_content_manager_id: Option<UserContentManagerId>,
     pub(crate) inherited_upgrade_insecure_navigations_set: HashSet<UpgradeInsecureNavigations>,
     pub(crate) has_trustworthy_ancestor_origin: bool,
+    pub(crate) sandboxing_flag_set: Option<SandboxingFlagSet>,
 }
 
 /// <https://html.spec.whatwg.org/multipage/#creating-a-new-browsing-context>
@@ -74,9 +76,12 @@ pub(crate) fn create_a_new_browsing_context_and_document(
     // Step 6. Let sandboxFlags be the result of determining the creation
     //   sandboxing flags given browsingContext and embedder.
     // <https://github.com/whatwg/html/issues/13334>
-    // Note: since this is only invoked for nested browsing contexts right now,
-    //   which ignores the browsing context, we avoid the issue by passing None.
-    let sandbox_flags = determine_creation_sandboxing_flags(None, embedder);
+    let creator_browsing_context = creator.and_then(|document| document.browsing_context());
+    let sandbox_provider = details.sandboxing_flag_set.map_or(
+        CreatorSandboxProvider::BrowsingContext(creator_browsing_context.as_deref()),
+        CreatorSandboxProvider::FlagSet,
+    );
+    let sandbox_flags = determine_creation_sandboxing_flags(sandbox_provider, embedder);
 
     // Step 7. Let origin be the result of determining the origin given
     //   about:blank, sandboxFlags, and creatorOrigin.
@@ -232,7 +237,54 @@ pub(crate) fn create_a_new_browsing_context_and_document(
 
     // Step 24. Completely finish loading document.
     document.completely_finish_loading();
+    document.notify_embedder_of_load_completion();
 
     // Step 25. Return browsingContext and document.
+    document
+}
+
+/// <https://html.spec.whatwg.org/multipage/#creating-a-new-auxiliary-browsing-context>
+pub(crate) fn create_a_new_auxiliary_browsing_context_and_document(
+    cx: &mut JSContext,
+    opener: &Document,
+    details: InitialBrowsingContextDetails,
+) -> DomRoot<Document> {
+    // Step 1. Let openerTopLevelBrowsingContext be opener's top-level traversable's active
+    //   browsing context.
+    // Step 2. Let group be openerTopLevelBrowsingContext's group.
+    // Step 3. Assert: group is non-null, as navigating invokes this directly.
+    // TODO
+
+    // Step 4. Let browsingContext and document be the result of creating a new browsing context
+    //   and document with opener's active document, null, and group.
+    let document = create_a_new_browsing_context_and_document(cx, Some(opener), None, details);
+
+    // Step 5. Set browsingContext's is auxiliary to true.
+    // Step 6. Append browsingContext to group.
+    // TODO
+
+    // Step 7. Set browsingContext's opener browsing context to opener.
+    // Note: Already performed as part of create_a_new_browsing_context_and_document.
+
+    // Step 8. Set browsingContext's virtual browsing context group ID to
+    //   openerTopLevelBrowsingContext's virtual browsing context group ID.
+    // Step 9. Set browsingContext's opener origin at creation to opener's active
+    //   document's origin.
+    // TODO
+
+    // Step 10. Return browsingContext and document.
+    document
+}
+
+/// <https://html.spec.whatwg.org/multipage/#creating-a-new-top-level-browsing-context>
+pub(crate) fn create_a_new_top_level_browsing_context_and_document(
+    cx: &mut JSContext,
+    details: InitialBrowsingContextDetails,
+) -> DomRoot<Document> {
+    // Step 1. Let group and document be the result of creating a new browsing context group
+    //   and document.
+    let document = create_a_new_browsing_context_and_document(cx, None, None, details);
+
+    // Step 2. Return group's browsing context set[0] and document.
     document
 }
