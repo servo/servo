@@ -301,6 +301,7 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
     /// Whether this element should match user and content rules.
     /// Always true since servo does not have Native Anonymous Content like Firefox.
     /// All UA widget is encapsulated in shadow tree.
+    /// TODO: Revisit this if we implement NAC like scrollbar.
     #[inline]
     fn matches_user_and_content_rules(&self) -> bool {
         true
