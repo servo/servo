@@ -174,8 +174,8 @@ impl HTMLTextAreaElement {
     }
 
     fn handle_focus_event(&self, cx: &mut JSContext, event: &FocusEvent) {
-        let event_type = event.upcast::<Event>().type_();
         let document = self.owner_document();
+        let event_type = event.upcast::<Event>().type_();
         if *event_type == *"blur" {
             document
                 .embedder_controls()
@@ -277,6 +277,10 @@ impl TextControlElement for HTMLTextAreaElement {
         true
     }
 
+    fn has_active_composition(&self) -> bool {
+        self.text_input.borrow().has_active_composition()
+    }
+
     fn has_selectable_text(&self) -> bool {
         !self.text_input.borrow().get_content().is_empty()
     }
@@ -356,6 +360,7 @@ impl TextControlElement for HTMLTextAreaElement {
             .borrow()
             .update_placeholder_contents(cx, self);
         self.maybe_update_shared_selection();
+        self.maybe_queue_compositionend_event_for_interrupted_composition();
     }
 
     fn handle_key_reaction(&self, cx: &mut JSContext, action: KeyReaction) {
@@ -366,6 +371,10 @@ impl TextControlElement for HTMLTextAreaElement {
                 self.changed_by_user_while_focused.set(true);
                 self.value_dirty.set(true);
                 self.handle_text_content_changed(cx);
+                self.maybe_update_shared_selection();
+            },
+            KeyReaction::DispatchCompositionEnd(text) => {
+                self.queue_composition_event(atom!("compositionend"), text);
                 self.maybe_update_shared_selection();
             },
             KeyReaction::RedrawSelection => {
@@ -615,6 +624,7 @@ impl HTMLTextAreaElement {
     pub(crate) fn clear(&self) {
         self.value_dirty.set(false);
         self.text_input.borrow_mut().set_content(DOMString::new());
+        self.maybe_queue_compositionend_event_for_interrupted_composition();
     }
 
     pub(crate) fn set_user_validity(&self, no_gc: &NoGC, value: bool) {

@@ -1187,6 +1187,10 @@ impl TextControlElement for HTMLInputElement {
         )
     }
 
+    fn has_active_composition(&self) -> bool {
+        self.is_textual_or_password() && self.text_input.borrow().has_active_composition()
+    }
+
     // https://html.spec.whatwg.org/multipage/#concept-input-apply
     //
     // Defines input types to which the select() IDL method applies. These are a superset of the
@@ -1269,6 +1273,7 @@ impl TextControlElement for HTMLInputElement {
         self.update_placeholder_shown_state(cx.no_gc());
         self.upcast::<Node>()
             .dirty(cx.no_gc(), NodeDamage::ContentOrHeritage);
+        self.maybe_queue_compositionend_event_for_interrupted_composition();
     }
 
     fn handle_key_reaction(&self, cx: &mut JSContext, action: KeyReaction) {
@@ -1280,6 +1285,10 @@ impl TextControlElement for HTMLInputElement {
                 self.queue_input_event(text, input_type);
                 self.value_dirty.set(true);
                 self.handle_text_content_changed(cx);
+                self.maybe_update_shared_selection();
+            },
+            KeyReaction::DispatchCompositionEnd(text) => {
+                self.queue_composition_event(atom!("compositionend"), text);
                 self.maybe_update_shared_selection();
             },
             KeyReaction::RedrawSelection => {
@@ -2387,6 +2396,7 @@ impl HTMLInputElement {
         if self.upcast::<Node>().is_connected() {
             self.input_type().as_specific().update_shadow_tree(cx, self);
         }
+        self.maybe_queue_compositionend_event_for_interrupted_composition();
     }
 
     /// Fire the events a value change asks for, in spec order.
@@ -2469,12 +2479,11 @@ impl HTMLInputElement {
     }
 
     fn handle_focus_event(&self, cx: &mut JSContext, event: &FocusEvent) {
-        let event_type = event.upcast::<Event>().type_();
-        let document = self.owner_document();
-
         // This hides the control if the input element has lost focus, but doesn't do this for
         // file selection dialogs, which are often modal dialogs that may be represented as
         // separate windows.
+        let event_type = event.upcast::<Event>().type_();
+        let document = self.owner_document();
         if *event_type == *"blur" && !matches!(&*self.input_type(), InputType::File(..)) {
             document
                 .embedder_controls()
@@ -2698,6 +2707,7 @@ impl VirtualMethods for HTMLInputElement {
                 self.update_default_state_indirectly(cx.no_gc());
                 element.set_focusring_state(cx.no_gc(), element.focus_state());
                 self.update_required_and_optional_state(cx.no_gc());
+                self.maybe_queue_compositionend_event_for_interrupted_composition();
             },
             local_name!("value") if !self.value_dirty.get() => {
                 // This is only run when the `value` or `defaultValue` attribute is set. It
@@ -2711,6 +2721,7 @@ impl VirtualMethods for HTMLInputElement {
                     .safe_borrow_mut(cx.no_gc())
                     .set_content(value);
                 self.update_placeholder_shown_state(cx.no_gc());
+                self.maybe_queue_compositionend_event_for_interrupted_composition();
             },
             local_name!("maxlength") if self.does_minmaxlength_apply() => match *attr.value() {
                 AttrValue::Int(_, value) => {

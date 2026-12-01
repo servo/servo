@@ -369,12 +369,14 @@ impl Rope {
             final_line_offset
     }
 
-    /// Convert a byte offset from the start of the content into a [`RopeIndex`].
+    /// Convert a byte offset from the start of the content into a [`RopeIndex`]. This returns a
+    /// normalized index, so if the UTF-8 offset is greater than the length of the text or falls
+    /// inside of a code point, then it will be clamped appropriately.
     pub fn utf8_offset_to_rope_index(&self, utf8_offset: Utf8CodeUnits) -> RopeIndex {
         let mut current_utf8_offset = usize::from(utf8_offset);
         for (line_index, line) in self.lines.iter().enumerate() {
             if current_utf8_offset == 0 || current_utf8_offset < line.len() {
-                return RopeIndex::new(line_index, current_utf8_offset);
+                return self.normalize_index(RopeIndex::new(line_index, current_utf8_offset));
             }
             current_utf8_offset -= line.len();
         }

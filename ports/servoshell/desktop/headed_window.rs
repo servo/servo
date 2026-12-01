@@ -787,35 +787,22 @@ impl HeadedWindow {
                     });
                 },
                 WindowEvent::Ime(ime) => match ime {
-                    Ime::Enabled => {
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::Start,
-                                data: String::new(),
-                            },
-                        )));
-                    },
-                    Ime::Preedit(text, _) => {
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::Update,
-                                data: text,
-                            },
-                        )));
+                    Ime::Enabled => {},
+                    Ime::Preedit(text, range) => {
+                        // TODO: this naively filters out empty preedits. We have to do this because
+                        // winit sends an empty preedit before a commit, which we don't want to send
+                        // to the webview. However, empty preedits are also used for cancelations,
+                        // which we do want to send to Servo. Right now, winit provides no means to
+                        // distinguish synthetic, pre-commit preedits and actual cancelations. This
+                        // should be resolved in winit 0.31.0
+                        // See: https://github.com/rust-windowing/winit/pull/4768
+                        if !text.is_empty() {
+                            webview
+                                .notify_input_event(InputEvent::Ime(ImeEvent::Update(text, range)));
+                        }
                     },
                     Ime::Commit(text) => {
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::Update,
-                                data: text.clone(),
-                            },
-                        )));
-                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Composition(
-                            servo::CompositionEvent {
-                                state: servo::CompositionState::End,
-                                data: text,
-                            },
-                        )));
+                        webview.notify_input_event(InputEvent::Ime(ImeEvent::Commit(text)));
                     },
                     Ime::Disabled => {
                         // There are two reasons we receive this message from winit:
