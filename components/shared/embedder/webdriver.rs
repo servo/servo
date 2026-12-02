@@ -228,7 +228,7 @@ pub enum WebDriverScriptCommand {
     GetKnownShadowRoot(String, GenericSender<Result<(), ErrorStatus>>),
     GetKnownWindow(String, GenericSender<Result<(), ErrorStatus>>),
     GetActiveElement(GenericSender<Option<String>>),
-    GetComputedLabel(String, GenericSender<Result<Option<String>, ErrorStatus>>),
+    GetComputedLabel(String, GenericSender<Result<String, ErrorStatus>>),
     GetComputedRole(String, GenericSender<Result<Option<String>, ErrorStatus>>),
     GetCookie(
         String,
