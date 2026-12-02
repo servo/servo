@@ -27,7 +27,7 @@ promise_test(function() {
 }, "Test: Installing Service Worker ScriptURL property");
 
 promise_test(function() {
-  return register_sw('sw.js').then(function(sw_reg) {
+  return register_sw('resources/sw.js').then(function(sw_reg) {
     assert_class_string(sw_reg, "ServiceWorkerRegistration");
     assert_class_string(sw_reg.active, "ServiceWorker");
     assert_class_string(navigator.serviceWorker.controller, "ServiceWorker");
@@ -35,7 +35,7 @@ promise_test(function() {
 }, "Test: Asserts Active Service Worker and its Registration");
 
 promise_test(function() {
-  return register_sw('sw.js').then(function(sw_reg) {
+  return register_sw('resources/sw.js').then(function(sw_reg) {
     assert_class_string(sw_reg, "ServiceWorkerRegistration");
     assert_class_string(sw_reg.installing, "ServiceWorker");
   });
@@ -59,7 +59,7 @@ promise_test(function (p) {
 }, "Test: Throws Error when Invalid Url Path");
 
 promise_test(function (p) {
-  return promise_rejects_js(p, TypeError, register_sw('sw.js', './mal%5fformed/sco%5Cpe/'));
+  return promise_rejects_js(p, TypeError, register_sw('resources/sw.js', './mal%5fformed/sco%5Cpe/'));
 }, "Test: Throws Error when Invalid Scope");
 
 </script>
