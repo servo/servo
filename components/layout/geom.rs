@@ -17,7 +17,6 @@ use style::values::computed::{CSSPixelLength, LengthPercentage};
 use style::values::generics::length::GenericLengthPercentageOrAuto as AutoOr;
 use style_traits::CSSPixel;
 
-use crate::containing_block::ContainingBlock;
 use crate::sizing::Size;
 
 pub type PhysicalPoint<U> = euclid::Point2D<U, CSSPixel>;
@@ -557,99 +556,67 @@ fn flip(start: Au, size: Au, container_size: Au, flipped: bool) -> Au {
 }
 
 impl LogicalRect<Au> {
-    fn from_physical_inner(
-        rect: PhysicalRect<Au>,
-        writing_mode: WritingMode,
-        container_inline_size: Au,
-        container_block_size: Option<Au>,
-    ) -> LogicalRect<Au> {
-        let inline_start;
-        let mut block_start;
-        let inline_size;
-        let block_size;
-        if writing_mode.is_vertical() {
-            inline_start = rect.origin.y;
-            block_start = rect.origin.x;
-            inline_size = rect.size.height;
-            block_size = rect.size.width;
-        } else {
-            inline_start = rect.origin.x;
-            block_start = rect.origin.y;
-            inline_size = rect.size.width;
-            block_size = rect.size.height;
-        }
-
-        let inline_start = flip(
-            inline_start,
-            inline_size,
-            container_inline_size,
-            writing_mode.is_inline_flipped(),
-        );
-        if writing_mode.is_block_flipped() &&
-            let Some(container_block_size) = container_block_size
-        {
-            block_start = flip(block_start, block_size, container_block_size, true);
-        }
-
-        Self {
-            start_corner: LogicalVec2 {
-                inline: inline_start,
-                block: block_start,
-            },
-            size: LogicalVec2 {
-                inline: inline_size,
-                block: block_size,
-            },
-        }
-    }
-
     pub(crate) fn from_physical(
         rect: PhysicalRect<Au>,
         writing_mode: WritingMode,
         container_size: LogicalVec2<Au>,
     ) -> Self {
-        Self::from_physical_inner(
-            rect,
-            writing_mode,
+        let mut rect = if writing_mode.is_vertical() {
+            Self {
+                start_corner: LogicalVec2 {
+                    inline: rect.origin.y,
+                    block: rect.origin.x,
+                },
+                size: LogicalVec2 {
+                    inline: rect.size.height,
+                    block: rect.size.width,
+                },
+            }
+        } else {
+            Self {
+                start_corner: LogicalVec2 {
+                    inline: rect.origin.x,
+                    block: rect.origin.y,
+                },
+                size: LogicalVec2 {
+                    inline: rect.size.width,
+                    block: rect.size.height,
+                },
+            }
+        };
+
+        rect.start_corner.inline = flip(
+            rect.start_corner.inline,
+            rect.size.inline,
             container_size.inline,
-            Some(container_size.block),
-        )
+            writing_mode.is_inline_flipped(),
+        );
+        rect.start_corner.block = flip(
+            rect.start_corner.block,
+            rect.size.block,
+            container_size.block,
+            writing_mode.is_block_flipped(),
+        );
+        rect
     }
 
-    pub(crate) fn from_physical_deprecated(
-        rect: PhysicalRect<Au>,
-        containing_block: &ContainingBlock,
-    ) -> Self {
-        Self::from_physical_inner(
-            rect,
-            containing_block.style.writing_mode,
-            containing_block.inline_size(),
-            None,
-        )
-    }
-
-    fn as_physical_inner(
-        &self,
+    pub(crate) fn to_physical(
+        self,
         writing_mode: WritingMode,
-        container_inline_size: Au,
-        container_block_size: Option<Au>,
+        container_size: LogicalVec2<Au>,
     ) -> PhysicalRect<Au> {
         let inline_offset = flip(
             self.start_corner.inline,
             self.size.inline,
-            container_inline_size,
+            container_size.inline,
             writing_mode.is_inline_flipped(),
         );
-        let block_offset = container_block_size
-            .map(|container_block_size| {
-                flip(
-                    self.start_corner.block,
-                    self.size.block,
-                    container_block_size,
-                    writing_mode.is_block_flipped(),
-                )
-            })
-            .unwrap_or(self.start_corner.block);
+        let block_offset = flip(
+            self.start_corner.block,
+            self.size.block,
+            container_size.block,
+            writing_mode.is_block_flipped(),
+        );
 
         if writing_mode.is_vertical() {
             PhysicalRect::new(
@@ -662,29 +629,6 @@ impl LogicalRect<Au> {
                 PhysicalSize::new(self.size.inline, self.size.block),
             )
         }
-    }
-
-    pub(crate) fn as_physical(
-        &self,
-        writing_mode: WritingMode,
-        container_size: LogicalVec2<Au>,
-    ) -> PhysicalRect<Au> {
-        self.as_physical_inner(
-            writing_mode,
-            container_size.inline,
-            Some(container_size.block),
-        )
-    }
-
-    pub(crate) fn as_physical_deprecated(
-        &self,
-        containing_block: &ContainingBlock<'_>,
-    ) -> PhysicalRect<Au> {
-        self.as_physical_inner(
-            containing_block.style.writing_mode,
-            containing_block.inline_size(),
-            None,
-        )
     }
 }
 
@@ -835,7 +779,7 @@ fn test_rectangle_logical_physical_conversion() {
     };
 
     let assert_conversion = |expected_rect: PhysicalRect<Au>, writing_mode| {
-        let converted = test_rectangle.as_physical(writing_mode, container_size);
+        let converted = test_rectangle.to_physical(writing_mode, container_size);
         assert_eq!(converted, expected_rect);
         let converted_back = LogicalRect::from_physical(converted, writing_mode, container_size);
         assert_eq!(converted_back, test_rectangle);

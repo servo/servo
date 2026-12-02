@@ -1640,26 +1640,22 @@ impl<'a> TableLayout<'a> {
                 );
                 let WithLogicalRect {
                     fragment: grid_fragment,
-                    logical_rect: mut grid_fragment_rect,
+                    logical_rect: mut grid_content_rect,
                 } = grid_fragment;
 
                 // Take the baseline of the grid fragment, after adjusting it to be in the coordinate system
                 // of the table wrapper.
-                let logical_grid_content_rect = LogicalRect::from_physical_deprecated(
-                    grid_fragment.content_rect(),
-                    &containing_block_for_logical_conversion,
-                );
                 let grid_pbm = LogicalSides::from_physical(
                     &grid_fragment.padding_border_margin(),
                     table_writing_mode,
                 );
                 table_layout.baselines = grid_fragment.baselines(table_writing_mode).offset(
                     current_block_offset +
-                        logical_grid_content_rect.start_corner.block +
+                        grid_content_rect.start_corner.block +
                         grid_pbm.block_start,
                 );
 
-                grid_fragment_rect.start_corner = LogicalVec2 {
+                grid_content_rect.start_corner = LogicalVec2 {
                     inline: offset_from_wrapper.inline_start + grid_pbm.inline_start,
                     block: current_block_offset + grid_pbm.block_start,
                 };
@@ -1669,20 +1665,20 @@ impl<'a> TableLayout<'a> {
                     table_writing_mode,
                 )
                 .block;
-                if logical_grid_content_rect.size.inline < self.table_width {
+                if grid_content_rect.size.inline < self.table_width {
                     // This can happen when collapsing columns
                     table_layout.content_inline_size_for_table =
-                        Some(logical_grid_content_rect.size.inline);
+                        Some(grid_content_rect.size.inline);
                 }
 
                 positioning_context.adjust_static_position_of_hoisted_fragments(
-                    &grid_fragment_rect,
+                    &grid_content_rect,
                     containing_block_for_logical_conversion.style.writing_mode,
                     original_positioning_context_length,
                 );
                 table_layout_fragments.push(FragmentAndLogicalRect::new(
                     Fragment::Box(grid_fragment.into()),
-                    grid_fragment_rect,
+                    grid_content_rect,
                 ));
             } else {
                 let caption_fragments = self.table.captions.iter().filter_map(|caption| {
@@ -1694,7 +1690,7 @@ impl<'a> TableLayout<'a> {
                     let original_positioning_context_length = positioning_context.len();
                     let WithLogicalRect {
                         fragment: caption_fragment,
-                        logical_rect,
+                        logical_rect: mut logical_caption_rect,
                     } = self.layout_caption(&caption, layout_context, positioning_context);
 
                     // The caption is not placed yet. Construct a rectangle for it in the adjusted containing block
@@ -1712,23 +1708,17 @@ impl<'a> TableLayout<'a> {
                         _ => LogicalVec2::zero(),
                     };
 
-                    let logical_caption_rect = LogicalRect {
-                        start_corner: LogicalVec2 {
-                            inline: offset_from_wrapper.inline_start + caption_pbm.inline_start,
-                            block: current_block_offset + caption_pbm.block_start,
-                        } + caption_relative_offset,
-                        size: logical_rect.size,
-                    };
-                    caption_fragment.base.set_rect(
-                        logical_caption_rect
-                            .as_physical_deprecated(&containing_block_for_logical_conversion),
-                    );
+                    logical_caption_rect.start_corner = LogicalVec2 {
+                        inline: offset_from_wrapper.inline_start + caption_pbm.inline_start,
+                        block: current_block_offset + caption_pbm.block_start,
+                    } + caption_relative_offset;
 
-                    current_block_offset += LogicalVec2::from_physical_size(
-                        &caption_fragment.margin_rect().size,
-                        table_writing_mode,
-                    )
-                    .block;
+                    current_block_offset += logical_caption_rect.size.block +
+                        LogicalSides::from_physical(
+                            &caption_fragment.padding_border_margin(),
+                            table_writing_mode,
+                        )
+                        .block_sum();
 
                     let caption_fragment = Fragment::Box(caption_fragment.into());
                     positioning_context.adjust_static_position_of_hoisted_fragments(

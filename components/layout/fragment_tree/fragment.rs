@@ -599,7 +599,7 @@ impl TextFragment {
                 block: size.block,
             },
         }
-        .as_physical(writing_mode, size)
+        .to_physical(writing_mode, size)
         .translate(rect.origin.to_vector())
     }
 
@@ -735,7 +735,7 @@ impl FragmentChildren {
                 fragment_and_logical_rect.fragment.set_rect(
                     fragment_and_logical_rect
                         .logical_rect
-                        .as_physical(writing_mode, container_size),
+                        .to_physical(writing_mode, container_size),
                 );
                 fragment_and_logical_rect.fragment
             })
