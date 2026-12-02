@@ -860,14 +860,11 @@ impl<'dom> ::selectors::Element for ServoDangerousStyleElement<'dom> {
         match self.as_node().node.type_id_for_layout() {
             // https://html.spec.whatwg.org/multipage/#selector-link
             NodeTypeId::Element(ElementTypeId::HTMLElement(
-                HTMLElementTypeId::HTMLAnchorElement,
-            )) |
-            NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLAreaElement)) |
-            NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLLinkElement)) => {
-                self.element
-                    .get_attr_val_for_layout(&ns!(), &local_name!("href"))
-                    .is_some()
-            },
+                HTMLElementTypeId::HTMLAnchorElement | HTMLElementTypeId::HTMLAreaElement,
+            )) => self
+                .element
+                .get_attr_val_for_layout(&ns!(), &local_name!("href"))
+                .is_some(),
             _ => false,
         }
     }
