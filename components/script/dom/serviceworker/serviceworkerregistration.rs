@@ -151,6 +151,8 @@ impl ServiceWorkerRegistration {
         let devtools_chan = global.devtools_chan().cloned();
         let init = prepare_workerscope_init(
             global,
+            global.is_secure_context(),
+            global.origin().immutable().clone(),
             #[cfg(feature = "devtools")]
             None,
             Some(worker_id),
