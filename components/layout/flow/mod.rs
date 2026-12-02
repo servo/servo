@@ -545,7 +545,7 @@ impl BlockFormattingContext {
                     get_font_for_first_font_for_style(style, &layout_context.font_context)?;
                 let line_height = line_height(
                     style,
-                    font_ref.metrics(),
+                    font_ref.horizontal_metrics(),
                     &InlineContainerStateFlags::empty(),
                 );
                 let rows = i32::try_from(textarea_size.rows).unwrap_or(i32::MAX);

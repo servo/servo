@@ -295,11 +295,11 @@ impl PlatformFontMethods for PlatformFont {
                 .unwrap_or(max_advance);
         }
 
-        let zero_horizontal_advance = self
+        let zero_advance = self
             .glyph_index('0')
             .and_then(|idx| self.glyph_h_advance(idx))
             .map(Au::from_f64_px);
-        let ic_horizontal_advance = self
+        let ic_advance = self
             .glyph_index('\u{6C34}')
             .and_then(|idx| self.glyph_h_advance(idx))
             .map(Au::from_f64_px);
@@ -320,9 +320,9 @@ impl PlatformFontMethods for PlatformFont {
             descent: Au::from_f64_px(max_descent),
             max_advance: Au::from_f64_px(max_advance),
             average_advance: Au::from_f64_px(average_advance),
-            line_gap: Au::from_f64_px(line_height),
-            zero_horizontal_advance,
-            ic_horizontal_advance,
+            line_height: Au::from_f64_px(line_height),
+            zero_advance,
+            ic_advance,
             space_advance: Au::from_f64_px(space_advance),
         }
     }

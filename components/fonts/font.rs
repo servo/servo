@@ -13,7 +13,7 @@ use atomic_refcell::AtomicRef;
 use bitflags::bitflags;
 use euclid::default::Rect;
 use euclid::num::Zero;
-use font_types::{BigEndian, NameId};
+use font_types::{BigEndian, F48Dot16, NameId};
 use fonts_traits::tag::{CBDT, COLR, ITAL, SBIX, SLNT, WDTH, WGHT};
 use fonts_traits::{FontDescriptor, SkrifaFont};
 use hashlink::LruCache;
@@ -70,6 +70,13 @@ const MAXIMUM_SHAPE_CACHE_STRING_BYTE_LENGTH: usize = 4096;
 /// The maximum number of entries to keep in the shape cache. Before changing this
 /// value you should ensure that the change does not regress Speedometer.
 const MAXIMUM_SHAPE_CACHE_ENTRIES: usize = 4096;
+
+/// The orientation of a requested [`FontMetrics`]: either horizontal or vertical.
+#[derive(Clone, Copy)]
+pub enum FontMetricsType {
+    Horizontal,
+    Vertical,
+}
 
 // PlatformFont encapsulates access to the platform's font API,
 // e.g. quartz, FreeType. It provides access to metrics and tables
@@ -169,9 +176,10 @@ pub struct FontMetrics {
     pub descent: Au,
     pub max_advance: Au,
     pub average_advance: Au,
-    pub line_gap: Au,
-    pub zero_horizontal_advance: Option<Au>,
-    pub ic_horizontal_advance: Option<Au>,
+    /// The full height of a line, which is ascent + descent + leading.
+    pub line_height: Au,
+    pub zero_advance: Option<Au>,
+    pub ic_advance: Option<Au>,
     /// The advance of the space character (' ') in this font or if there is no space,
     /// the average char advance.
     pub space_advance: Au,
@@ -190,7 +198,7 @@ impl FontMetrics {
     pub fn block_metrics_meaningfully_differ(&self, other: &Self) -> bool {
         self.ascent != other.ascent ||
             self.descent != other.descent ||
-            self.line_gap != other.line_gap
+            self.line_height != other.line_height
     }
 }
 
@@ -232,7 +240,8 @@ impl malloc_size_of::MallocSizeOf for CachedShapeData {
 pub struct Font {
     pub(crate) handle: PlatformFont,
     pub(crate) template: FontTemplateRef,
-    pub metrics: OnceLock<Arc<FontMetrics>>,
+    horizontal_metrics: OnceLock<Arc<FontMetrics>>,
+    vertical_metrics: OnceLock<Arc<FontMetrics>>,
     pub descriptor: FontDescriptor,
 
     /// The data for this font. And the index of the font within the data (in case it's a TTC)
@@ -288,8 +297,17 @@ impl malloc_size_of::MallocSizeOf for Font {
         // TODO: Collect memory usage for platform fonts and for shapers.
         // This skips the template, because they are already stored in the template cache.
 
-        let metrics_size = self.metrics.get().map_or(0, |metrics| metrics.size_of(ops));
+        let metrics_size = self
+            .horizontal_metrics
+            .get()
+            .map_or(0, |metrics| metrics.size_of(ops));
+
+        let vertical_metrics_size = self
+            .vertical_metrics
+            .get()
+            .map_or(0, |metrics| metrics.size_of(ops));
         metrics_size +
+            vertical_metrics_size +
             self.descriptor.size_of(ops) +
             self.cached_shape_data.read().size_of(ops) +
             self.font_instance_key
@@ -356,7 +374,8 @@ impl Font {
         Ok(Font {
             handle,
             template,
-            metrics: OnceLock::new(),
+            horizontal_metrics: OnceLock::new(),
+            vertical_metrics: OnceLock::new(),
             descriptor,
             data_and_index,
             skrifa_font,
@@ -375,8 +394,155 @@ impl Font {
         self.template.identifier()
     }
 
-    pub fn metrics(&self) -> &Arc<FontMetrics> {
-        self.metrics.get_or_init(|| Arc::new(self.handle.metrics()))
+    /// Return either the horizontal or vertical metrics for this font.
+    pub fn metrics(&self, metrics_type: FontMetricsType) -> &Arc<FontMetrics> {
+        match metrics_type {
+            FontMetricsType::Horizontal => self.horizontal_metrics(),
+            FontMetricsType::Vertical => self.vertical_metrics(),
+        }
+    }
+
+    /// Return the horizontal metrics of this font. The ascent and descent are measured from the
+    /// alphabetic baseline of the font.
+    pub fn horizontal_metrics(&self) -> &Arc<FontMetrics> {
+        self.horizontal_metrics
+            .get_or_init(|| Arc::new(self.handle.metrics()))
+    }
+
+    /// Return the vertical metrics of this font, synthesizing when necessary. The ascent and
+    /// descent are measured from the central baseline of the font.
+    ///
+    /// Note: The bulk of this code is ported directly from Gecko's
+    /// [`gfxFont::CreateVerticalMetrics()`].
+    ///
+    /// [`gfxFont::CreateVerticalMetrics()`]: https://searchfox.org/firefox-main/rev/9524b5d509db43918c44aec3edaf5b9e09fc6a04/gfx/thebes/gfxFont.cpp#4887
+    pub fn vertical_metrics(&self) -> &Arc<FontMetrics> {
+        self.vertical_metrics.get_or_init(|| {
+            let horizontal_metrics = self.horizontal_metrics();
+            let skrifa_font = self.skrifa_font();
+            let skrifa_metrics = skrifa_font.metrics();
+
+            let em_size = horizontal_metrics.em_size.to_f64_px();
+            let half_em_size = em_size / 2.0;
+            let scale = em_size / skrifa_font.units_per_em() as f64;
+            let horizontal_ascent = horizontal_metrics.ascent.to_f64_px();
+            let horizontal_descent = horizontal_metrics.descent.to_f64_px();
+            let to_px = |value: F48Dot16| value.to_f64() * scale;
+
+            // When getting the average advance, the typographic line metrics (from the OS/2 table)
+            // take precedence, and then the `hhea` line metrics. If neither of those two work, we
+            // synthesize a value from horizontal metrics. Vertical ascent and descent are always
+            // equal, centering the glyph on the central baseline.
+            let (average_advance, half_extent) =
+                match (skrifa_metrics.typo_line, skrifa_metrics.hhea_line) {
+                    (Some(typo_line), _) => {
+                        let average_advance =
+                            (to_px(typo_line.ascender) - to_px(typo_line.descender)).max(em_size);
+                        let half_extent =
+                            skrifa_metrics.average_char_width.map(|average_char_width| {
+                                (to_px(average_char_width) / 2.0).max(half_em_size)
+                            });
+                        (average_advance, half_extent)
+                    },
+                    (None, Some(hhea_line)) => {
+                        let advance = to_px(hhea_line.ascender) - to_px(hhea_line.descender);
+                        (advance, Some(advance / 2.0))
+                    },
+                    (None, None) => (horizontal_ascent + horizontal_descent, None),
+                };
+
+            // If the `vhea` table exists (and has reasonable values), it should take precedence
+            // over everything above when determining the ascent and descent (half extent). Some
+            // bogus fonts have ascent and descent set to zero in `vhea`.
+            let mut half_extent = half_extent.unwrap_or(half_em_size);
+            let vhea_line = skrifa_metrics
+                .vhea_line
+                .filter(|vhea_line| vhea_line.ascender > vhea_line.descender);
+            if let Some(vhea_line) = vhea_line {
+                half_extent = (to_px(vhea_line.ascender) - to_px(vhea_line.descender)) / 2.0;
+            }
+
+            // Synthesize the internal leading of the vertical font from the horizontal metrics, and
+            // distribute it evenly to both the vertical ascent and descent.
+            let half_extent =
+                half_extent + (horizontal_ascent + horizontal_descent - em_size).max(0.0) / 2.0;
+            let ascent = half_extent;
+            let descent = half_extent;
+
+            // If we can get vertical leading from the `vhea` table use that, otherwise fall back
+            // to the horizontal leading.
+            let leading = if let Some(vhea_line) = vhea_line {
+                Au::from_f64_px(to_px(vhea_line.line_gap))
+            } else {
+                horizontal_metrics.leading
+            };
+
+            let max_advance = skrifa_metrics
+                .max_v_advance
+                .map_or(0.0, to_px)
+                .max(average_advance);
+
+            let x_height = synthesize_vertical_metric_from_horizontal(
+                horizontal_metrics.x_height.to_f64_px(),
+                horizontal_metrics,
+                half_extent,
+            )
+            .unwrap_or_default();
+
+            let style_metrics = skrifa_font.style_metrics();
+            let (underline_offset, underline_size) = style_metrics
+                .underline
+                .map(|underline| (to_px(underline.position), to_px(underline.thickness)))
+                .unwrap_or_default();
+            let underline_offset = Au::from_f64_px(underline_offset);
+            let underline_size = Au::from_f64_px(underline_size.max(1.0));
+
+            let strikeout_size = style_metrics
+                .strike_through
+                .map(|strike_through| to_px(strike_through.thickness))
+                .filter(|thickness| *thickness > 0.0)
+                .map(|thickness| Au::from_f64_px(thickness.max(1.0)))
+                .unwrap_or(underline_size);
+            // The strikeout for vertical text will be centered on the central baseline
+            // and this is the offset from that position.
+            let strikeout_offset = strikeout_size.scale_by(-0.5);
+
+            // Only get the metrics for these glyph advances when the font has a usable `vhea`
+            // table. Otherwise, the layout code will fall back to find the first font that
+            // can provide these metrics.
+            let (zero_advance, ic_advance) = if vhea_line.is_some() {
+                let charmap = skrifa_font.charmap();
+                let zero_glyph = charmap.map_unicode('0');
+                let water_glyph = charmap.map_unicode('\u{6C34}');
+                let glyph_metrics = skrifa_font.glyph_metrics();
+                let zero_advance =
+                    zero_glyph.map(|glyph_id| to_px(glyph_metrics.v_advance_exact(glyph_id)));
+                let ic_advance =
+                    water_glyph.map(|glyph_id| to_px(glyph_metrics.v_advance_exact(glyph_id)));
+                (zero_advance, ic_advance)
+            } else {
+                (None, None)
+            };
+
+            Arc::new(FontMetrics {
+                underline_size,
+                underline_offset,
+                strikeout_size,
+                strikeout_offset,
+                leading,
+                x_height: Au::from_f64_px(x_height),
+                em_size: horizontal_metrics.em_size,
+                ascent: Au::from_f64_px(ascent),
+                descent: Au::from_f64_px(descent),
+                max_advance: Au::from_f64_px(max_advance),
+                average_advance: Au::from_f64_px(average_advance),
+                line_height: Au::from_f64_px(ascent + descent) + leading,
+                zero_advance: zero_advance.map(Au::from_f64_px),
+                ic_advance: ic_advance.map(Au::from_f64_px),
+                // This is from Gecko, which admits that the value chosen is a bit arbitrary.
+                space_advance: Au::from_f64_px(average_advance),
+            })
+        })
     }
 
     /// Return a reference to the [`SkrifaFont`] for this [`Font`].
@@ -432,6 +598,26 @@ impl Font {
     pub(crate) fn variations(&self) -> &[FontVariation] {
         self.handle.variations()
     }
+}
+
+/// This is a port of `SynthesizeVerticalMetricFromHorizontalMetric` from Gecko.
+///
+/// <https://searchfox.org/firefox-main/rev/9524b5d509db43918c44aec3edaf5b9e09fc6a04/gfx/thebes/gfxFont.cpp#4818>
+fn synthesize_vertical_metric_from_horizontal(
+    value: f64,
+    horizontal_metrics: &FontMetrics,
+    vertical_half_extent: f64,
+) -> Option<f64> {
+    let horizontal_descent = horizontal_metrics.descent.to_f64_px();
+    let horizontal_ascent_descent = horizontal_metrics.ascent.to_f64_px() + horizontal_descent;
+    // Avoid a division by zero.
+    if horizontal_ascent_descent == 0.0 {
+        return None;
+    }
+    Some(
+        (value + horizontal_descent) / horizontal_ascent_descent * (vertical_half_extent * 2.0) -
+            vertical_half_extent,
+    )
 }
 
 bitflags! {

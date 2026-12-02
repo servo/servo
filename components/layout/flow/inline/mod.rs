@@ -1800,7 +1800,7 @@ impl InlineFormattingContextLayout<'_> {
         // If the metrics of this font don't match the default font, we are likely using another
         // font from the font list or a fallback and should incorporate its block size into the block
         // size of the container.
-        let font_metrics = info.font_info.font.metrics();
+        let font_metrics = info.font_info.font.horizontal_metrics();
         if current_inline_container_state
             .font_metrics
             .block_metrics_meaningfully_differ(font_metrics)
@@ -2556,7 +2556,7 @@ impl InlineFormattingContext {
 
             // Each "space" character in the tab is considered both a letter and a word separator for
             // the purposes of applying word spacing and letter spacing.
-            font.metrics().space_advance + word_spacing + letter_spacing
+            font.horizontal_metrics().space_advance + word_spacing + letter_spacing
         });
 
         let tab_stop_advance = match style.get_inherited_text().tab_size {
@@ -2577,9 +2577,9 @@ impl InlineFormattingContext {
         // > In the cases where it is impossible or impractical to determine the measure of the “0”
         // > glyph, it must be assumed to be 0.5em wide by 1em tall.
         let half_ch_advance = font
-            .metrics()
-            .zero_horizontal_advance
-            .unwrap_or(font.metrics().em_size.scale_by(0.5))
+            .horizontal_metrics()
+            .zero_advance
+            .unwrap_or(font.horizontal_metrics().em_size.scale_by(0.5))
             .scale_by(0.5);
         let number_of_tab_stops =
             (current_inline_advance + half_ch_advance).to_f32_px() / tab_stop_advance.to_f32_px();
@@ -2614,7 +2614,7 @@ impl InlineContainerState {
     ) -> Self {
         let font_metrics = default_font
             .as_ref()
-            .map(|font| font.metrics().clone())
+            .map(|font| font.horizontal_metrics().clone())
             .unwrap_or_else(FontMetrics::empty);
         let mut baseline_offset = Au::zero();
         let mut strut_block_sizes = {
@@ -2686,7 +2686,7 @@ impl InlineContainerState {
         let mut descent = font_metrics.descent;
         if style.get_font().line_height == LineHeight::Normal {
             let half_leading_from_line_gap =
-                (font_metrics.line_gap - descent - ascent).scale_by(0.5);
+                (font_metrics.line_height - descent - ascent).scale_by(0.5);
             ascent += half_leading_from_line_gap;
             descent += half_leading_from_line_gap;
         }
@@ -3038,7 +3038,7 @@ pub(super) fn line_height(
     let font = parent_style.get_font();
     let font_size = font.font_size.computed_size();
     let mut line_height = match font.line_height {
-        LineHeight::Normal => font_metrics.line_gap,
+        LineHeight::Normal => font_metrics.line_height,
         LineHeight::Number(number) => (font_size * number.0).into(),
         LineHeight::Length(length) => length.0.into(),
     };
@@ -3047,7 +3047,7 @@ pub(super) fn line_height(
     // the size of `normal`.
     // <https://html.spec.whatwg.org/multipage/#the-input-element-as-a-text-entry-widget>
     if flags.contains(InlineContainerStateFlags::IS_SINGLE_LINE_TEXT_INPUT) {
-        line_height.max_assign(font_metrics.line_gap);
+        line_height.max_assign(font_metrics.line_height);
     }
 
     line_height

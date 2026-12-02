@@ -459,7 +459,7 @@ impl LineItemLayout<'_, '_> {
                 block: if self.is_phantom_line {
                     Au::zero()
                 } else {
-                    inline_box_state.base.font_metrics.line_gap
+                    inline_box_state.base.font_metrics.line_height
                 },
             },
         };
@@ -520,7 +520,7 @@ impl LineItemLayout<'_, '_> {
         };
         let font_metrics = &inline_box_state.base.font_metrics;
         let style = &inline_box_state.base.style;
-        let line_gap = font_metrics.line_gap;
+        let line_gap = font_metrics.line_height;
 
         // The baseline offset that we have in `Self::baseline_offset` is relative to the line
         // baseline, so we need to make it relative to the line block start.
@@ -568,7 +568,7 @@ impl LineItemLayout<'_, '_> {
         // The block start of the TextRun is often zero (meaning it has the same font metrics as the
         // inline box's strut), but for children of the inline formatting context root or for
         // fallback fonts that use baseline relative alignment, it might be different.
-        let font_metrics = text_item.info.font_info.font.metrics();
+        let font_metrics = text_item.info.font_info.font.horizontal_metrics();
         let start_corner = LogicalVec2 {
             inline: self.current_state.inline_advance,
             block: self.current_state.baseline_offset -
@@ -578,7 +578,7 @@ impl LineItemLayout<'_, '_> {
         let content_rect = LogicalRect {
             start_corner,
             size: LogicalVec2 {
-                block: font_metrics.line_gap,
+                block: font_metrics.line_height,
                 inline: inline_advance,
             },
         };

@@ -17,8 +17,8 @@ mod system_font_service_proxy;
 
 // These items are not meant to be part of the public API but are used for integration tests
 pub use font::{
-    Font, FontBaseline, FontFamilyDescriptor, FontGroup, FontMetrics, FontRef, FontSearchScope,
-    LAST_RESORT_GLYPH_ADVANCE, PlatformFontMethods, ShapingFlags, ShapingOptions,
+    Font, FontBaseline, FontFamilyDescriptor, FontGroup, FontMetrics, FontMetricsType, FontRef,
+    FontSearchScope, LAST_RESORT_GLYPH_ADVANCE, PlatformFontMethods, ShapingFlags, ShapingOptions,
 };
 pub use font_context::{
     CspViolationHandler, FinishedWebFontLoad, FontContext, FontContextWebFontMethods,

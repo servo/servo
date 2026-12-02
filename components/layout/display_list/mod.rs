@@ -1611,7 +1611,7 @@ impl Fragment {
             fragment_origin,
             Size2D::new(
                 INSERTION_POINT_LOGICAL_WIDTH,
-                fragment.font_metrics.line_gap,
+                fragment.font_metrics.line_height,
             ),
         )
         .to_webrender();
