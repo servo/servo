@@ -682,12 +682,12 @@ impl TracedDOMString {
     }
 
     pub fn parse<T: FromStr>(&self) -> Result<T, <T as FromStr>::Err> {
-        self.str().parse::<T>()
+        self.with_str_reference(|s| s.parse::<T>())
     }
 
     /// <https://html.spec.whatwg.org/multipage/#rules-for-parsing-floating-point-number-values>
     pub fn parse_floating_point_number(&self) -> Option<f64> {
-        parse_floating_point_number(&self.str())
+        self.with_str_reference(parse_floating_point_number)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#best-representation-of-the-number-as-a-floating-point-number>
@@ -701,11 +701,11 @@ impl TracedDOMString {
     }
 
     pub fn to_lowercase(&self) -> String {
-        self.str().to_lowercase()
+        self.with_str_reference(|s| s.to_lowercase())
     }
 
     pub fn to_uppercase(&self) -> String {
-        self.str().to_uppercase()
+        self.with_str_reference(|s| s.to_uppercase())
     }
 
     pub fn strip_newlines(&mut self) {
@@ -750,15 +750,15 @@ impl TracedDOMString {
     }
 
     pub fn starts_with_str(&self, needle: &str) -> bool {
-        self.str().starts_with(needle)
+        self.with_str_reference(|s| s.starts_with(needle))
     }
 
     pub fn ends_with_str(&self, needle: &str) -> bool {
-        self.str().ends_with(needle)
+        self.with_str_reference(|s| s.ends_with(needle))
     }
 
     pub fn contains(&self, needle: &str) -> bool {
-        self.str().contains(needle)
+        self.with_str_reference(|s| s.contains(needle))
     }
 
     /// Returns whether this [`DOMString`] is an ASCII case-insensitive match for `other`,
@@ -914,7 +914,7 @@ impl TracedDOMString {
 
     /// Call the callback with a `&str` reference of the string stored in this [`DOMString`]. Note
     /// that if the [`DOMString`] cannot be interpreted as a Rust string a conversion will be done.
-    fn with_str_reference<Result>(&self, callback: fn(&str) -> Result) -> Result {
+    fn with_str_reference<Result>(&self, callback: impl Fn(&str) -> Result) -> Result {
         // This is safe as the bytes do not leave this function and no GC can happen. The result always has a
         // different lifetime which is enforced by creating the no_gc in this scope.
         let no_gc = unsafe { NoGC::new() };
