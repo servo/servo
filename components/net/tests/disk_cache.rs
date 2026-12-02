@@ -120,6 +120,7 @@ fn disk_restore_cache_temp() {
 
     servo_config::prefs::set(Preferences {
         network_http_cache_size: 1,
+        network_http_disk_cache: "test".into(),
 
         ..Default::default()
     });
