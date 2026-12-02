@@ -364,6 +364,11 @@ impl<T: ClipboardProvider> TextInput<T> {
         let rope = &self.rope;
         let start = self.selection_start();
         let end = self.selection_end();
+
+        if start == rope.first_index() && start == end {
+            return RangeAny::collapsed_at(Utf32CodeUnits(0));
+        }
+
         let start = (start != rope.first_index()).then(|| rope.index_to_character_offset(start));
         let end = (end != rope.last_index()).then(|| rope.index_to_character_offset(end));
         RangeAny::new(start, end)

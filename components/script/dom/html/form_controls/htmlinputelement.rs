@@ -1124,8 +1124,16 @@ impl<'dom> LayoutDom<'dom, HTMLInputElement> {
         if !element.is_textual_or_password.get() {
             return None;
         }
-        let text_input = element.text_input.borrow_mut();
-        text_input.selection_for_layout
+
+        let selection = element.text_input.borrow().selection_for_layout;
+        selection.map(|selection| {
+            let state = self.upcast::<Element>().get_state_for_layout();
+            if state.contains(ElementState::PLACEHOLDER_SHOWN) {
+                RangeAny::collapsed_at(Utf32CodeUnits(0))
+            } else {
+                selection
+            }
+        })
     }
 
     pub(crate) fn width(self) -> LengthOrPercentageOrAuto {

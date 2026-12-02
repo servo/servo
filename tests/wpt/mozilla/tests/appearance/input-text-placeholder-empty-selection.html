@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+
+<html class="reftest-wait">
+
+<style>
+input:focus-visible { outline: none !important; }
+    input {
+        caret-animation: manual;
+        caret-color: transparent;
+    }
+</style>
+<link rel="match" href="input-text-placeholder-empty-selection-ref.html">
+
+<body>
+    <input id="input" placeholder="placeholder">
+</body>
+
+<script>
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        input.focus();
+        requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait"));
+    }));
+</script>
+
+</html>
