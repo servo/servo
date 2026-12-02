@@ -186,6 +186,7 @@ use crate::dom::selection::Selection;
 use crate::dom::selection_range::RootedSelectionBoundary;
 use crate::dom::serviceworker::cachestorage::CacheStorage;
 use crate::dom::shadowroot::shadowroot::ShadowRoot;
+use crate::dom::speech::speechsynthesis::SpeechSynthesis;
 use crate::dom::storage::Storage;
 #[cfg(feature = "bluetooth")]
 use crate::dom::testrunner::TestRunner;
@@ -330,6 +331,7 @@ pub(crate) struct Window {
     local_storage: MutNullableDom<Storage>,
     /// <https://cookiestore.spec.whatwg.org/#globals>
     cookie_store: MutNullableDom<CookieStore>,
+    speech_synthesis: MutNullableDom<SpeechSynthesis>,
     status: DomRefCell<TracedDOMString>,
     trusted_types: MutNullableDom<TrustedTypePolicyFactory>,
 
@@ -1729,6 +1731,12 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
     fn CookieStore(&self, cx: &mut JSContext) -> DomRoot<CookieStore> {
         self.cookie_store
             .or_init(|| CookieStore::new(cx, self.upcast::<GlobalScope>()))
+    }
+
+    /// <https://webaudio.github.io/web-speech-api/#dom-window-speechsynthesis>
+    fn SpeechSynthesis(&self, cx: &mut JSContext) -> DomRoot<SpeechSynthesis> {
+        self.speech_synthesis
+            .or_init(|| SpeechSynthesis::new(cx, self))
     }
 
     /// <https://dvcs.w3.org/hg/webcrypto-api/raw-file/tip/spec/Overview.html#dfn-GlobalCrypto>
@@ -4284,6 +4292,7 @@ impl Window {
             session_storage: Default::default(),
             local_storage: Default::default(),
             cookie_store: Default::default(),
+            speech_synthesis: Default::default(),
             status: DomRefCell::new(DOMString::new().traced()),
             parent_info,
             dom_static: GlobalStaticData::new(),
