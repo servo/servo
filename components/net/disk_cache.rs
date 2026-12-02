@@ -91,18 +91,14 @@ struct StorageDirectory {
 }
 
 /// Get the storage path out of `network_http_disk_cache` preference and `temporary_storage` option.
+/// We treat an empty disk_cache_storage as signal that disk_cache is disabled.
 // We need to return a file because a tempdir will otherwise close before we open the database
 fn storage_dir() -> Option<StorageDirectory> {
     let disk_storage_path = pref!(network_http_disk_cache);
-    match (
-        servo_config::opts::get().temporary_storage,
-        disk_storage_path.is_empty(),
-    ) {
-        (false, false) => Some(StorageDirectory {
-            path: disk_storage_path.into(),
-            temp_dir: None,
-        }),
-        (true, true) => {
+    if disk_storage_path.is_empty() {
+        None
+    } else {
+        if servo_config::opts::get().temporary_storage {
             let tmp_dir = tempfile::tempdir().unwrap();
             let mut path = tmp_dir.path().to_path_buf();
 
@@ -111,14 +107,12 @@ fn storage_dir() -> Option<StorageDirectory> {
                 path,
                 temp_dir: Some(tmp_dir),
             })
-        },
-        (true, false) => {
-            error!(
-                "Temporary storage cannot be set with explicit disk storage path. Disabling http_disk_cache"
-            );
-            None
-        },
-        (false, true) => None,
+        } else {
+            Some(StorageDirectory {
+                path: disk_storage_path.into(),
+                temp_dir: None,
+            })
+        }
     }
 }
 
