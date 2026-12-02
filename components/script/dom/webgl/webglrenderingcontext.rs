@@ -64,7 +64,6 @@ use crate::dom::bindings::str::DOMString;
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
 #[cfg(feature = "webgl_backtrace")]
 use crate::dom::globalscope::GlobalScope;
-use crate::dom::node::NodeTraits;
 #[cfg(feature = "webxr")]
 use crate::dom::promise::Promise;
 use crate::dom::webgl::extensions::WebGLExtensions;
@@ -819,21 +818,12 @@ impl WebGLRenderingContext {
                 )
             },
             TexImageSource::HTMLImageElement(image) => {
-                let document = match self.canvas {
-                    HTMLCanvasElementOrOffscreenCanvas::HTMLCanvasElement(ref canvas) => {
-                        canvas.owner_document()
-                    },
-                    HTMLCanvasElementOrOffscreenCanvas::OffscreenCanvas(ref _canvas) => {
-                        // TODO: Support retrieving image pixels here for OffscreenCanvas
-                        return Ok(None);
-                    },
-                };
                 // `same_origin` is false for an image that has not loaded yet.
                 if !image.is_usable().is_ok_and(|usable| usable) {
                     return Ok(None);
                 }
 
-                if !image.same_origin(&document.origin()) {
+                if !image.same_origin(&self.global().origin()) {
                     return Err(Error::Security(None));
                 }
 
@@ -1108,6 +1098,40 @@ impl WebGLRenderingContext {
             pixel_format: pixels.pixel_format,
             data: pixels.data.into(),
         });
+    }
+
+    /// Validates the call and uploads the block of `pixels` at `source_origin` to the validated
+    /// region at `offset`. `pixels` must have packed rows, as a `TexImageSource` gives.
+    pub(crate) fn upload_tex_sub_image_2d(
+        &self,
+        validator: TexImage2DValidator,
+        offset: Point2D<i32>,
+        source_origin: Point2D<u32>,
+        pixels: TexPixels,
+    ) {
+        let TexImage2DValidatorResult {
+            texture,
+            target,
+            width,
+            height,
+            level,
+            format,
+            data_type,
+            ..
+        } = match validator.validate() {
+            Ok(result) => result,
+            Err(_) => return, // NB: The validator sets the correct error for us.
+        };
+
+        let Some(pixels) = pixels.sub_rect(source_origin, Size2D::new(width, height)) else {
+            self.webgl_error(InvalidOperation);
+            return;
+        };
+
+        // UNPACK_ALIGNMENT does not apply to TexImageSource uploads, whose rows are packed.
+        self.tex_sub_image_2d(
+            texture, target, level, offset.x, offset.y, format, data_type, 1, pixels,
+        );
     }
 
     fn get_gl_extensions(&self) -> String {
@@ -5198,11 +5222,9 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
         data_type: u32,
         source: TexImageSource,
     ) -> ErrorResult {
-        let pixels = match self.get_image_pixels(no_gc, source)? {
-            Some(pixels) => pixels,
-            None => return Ok(()),
+        let Some(pixels) = self.get_image_pixels(no_gc, source)? else {
+            return Ok(());
         };
-
         let validator = TexImage2DValidator::new_sub_image(
             self,
             target,
@@ -5212,20 +5234,11 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
             format,
             data_type,
         );
-        let TexImage2DValidatorResult {
-            texture,
-            target,
-            level,
-            format,
-            data_type,
-            ..
-        } = match validator.validate() {
-            Ok(result) => result,
-            Err(_) => return Ok(()), // NB: The validator sets the correct error for us.
-        };
-
-        self.tex_sub_image_2d(
-            texture, target, level, xoffset, yoffset, format, data_type, 1, pixels,
+        self.upload_tex_sub_image_2d(
+            validator,
+            Point2D::new(xoffset, yoffset),
+            Point2D::zero(),
+            pixels,
         );
         Ok(())
     }
