@@ -586,6 +586,8 @@ impl BlockFormattingContext {
                 return;
             }
 
+            flow_layout.baselines = Baselines::offset(&flow_layout.baselines, align_offset);
+
             // Create an `AnonymousFragment` that contains the fragments of the contents,
             // and place it as desired.
             let align_fragment_size = LogicalVec2 {
