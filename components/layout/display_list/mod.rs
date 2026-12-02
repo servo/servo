@@ -1193,7 +1193,7 @@ impl Fragment {
         // shadows, underline, overline, text, text-emphasis, and then line-through.
         let rect = fragment.base.rect().translate(state.origin.to_vector());
         let mut baseline_origin = rect.origin;
-        baseline_origin.y += fragment.font_metrics.ascent;
+        baseline_origin.y += fragment.font.horizontal_metrics().ascent;
 
         let (largest_advance, entirely_white_space) = collect_glyphs(
             &mut builder.glyph_buffer,
@@ -1247,7 +1247,7 @@ impl Fragment {
                 &parent_style,
                 builder,
                 rect,
-                &fragment.font_metrics,
+                fragment.font.horizontal_metrics(),
                 decoration,
             );
         }
@@ -1310,7 +1310,7 @@ impl Fragment {
             &parent_style,
             builder,
             rect,
-            &fragment.font_metrics,
+            fragment.font.horizontal_metrics(),
             TextDecorationLine::LINE_THROUGH,
         );
 
@@ -1611,7 +1611,7 @@ impl Fragment {
             fragment_origin,
             Size2D::new(
                 INSERTION_POINT_LOGICAL_WIDTH,
-                fragment.font_metrics.line_height,
+                fragment.font.horizontal_metrics().line_height,
             ),
         )
         .to_webrender();
