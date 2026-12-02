@@ -933,7 +933,7 @@ impl Document {
             .remove(&Dom::from_ref(element));
     }
 
-    pub(crate) fn clean_up_media_elements(&self, no_gc: &NoGC) {
+    fn clean_up_media_elements(&self, no_gc: &NoGC) {
         let media_elements: Vec<DomRoot<HTMLMediaElement>> = self
             .active_media_elements
             .borrow()
@@ -959,14 +959,13 @@ impl Document {
     }
 
     /// <https://webaudio.github.io/web-audio-api/#unloading-a-document>
-    pub(crate) fn clean_up_audio_contexts(&self, cx: &mut JSContext) {
+    fn clean_up_audio_contexts(&self, cx: &mut JSContext) {
         let audio_contexts: Vec<DomRoot<BaseAudioContext>> = self
             .audio_contexts
-            .borrow()
-            .iter()
-            .map(|ctx| DomRoot::from_ref(&**ctx))
+            .borrow_mut()
+            .drain()
+            .map(|ctx| DomRoot::from_ref(&*ctx))
             .collect();
-        self.audio_contexts.borrow_mut().clear();
         for context in audio_contexts {
             context.close_from_document_unload(cx);
         }

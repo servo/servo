@@ -287,19 +287,13 @@ impl BaseAudioContext {
         // Step 2. Stop all decoding threads.
         //
         // Reject any pending decodeAudioData() promises and clear the decode resolvers.
-        let keys: Vec<String> = self
+        let decode_promises: Vec<RootedPromise> = self
             .decode_resolvers
             .safe_borrow_mut(cx.no_gc())
-            .keys()
-            .cloned()
+            .drain()
+            .map(|(_, resolver)| resolver.promise.root(cx))
             .collect();
-        for key in keys {
-            rooted!(&in(cx) let resolver = self
-                .decode_resolvers
-                .safe_borrow_mut(cx.no_gc())
-                .remove(&key)
-                .expect("resolver should exist"));
-            let promise = resolver.promise.root(cx);
+        for promise in &decode_promises {
             promise.reject_error(
                 cx,
                 Error::InvalidState(Some(

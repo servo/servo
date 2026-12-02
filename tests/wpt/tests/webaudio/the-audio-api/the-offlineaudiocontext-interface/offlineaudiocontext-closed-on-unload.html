@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>OfflineAudioContext is closed when document unloads</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+promise_test(async () => {
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    const ctx = new iframe.contentWindow.OfflineAudioContext(1, 44100, 44100);
+    assert_not_equals(ctx.state, "closed");
+    iframe.remove();
+    assert_equals(ctx.state, "closed");
+}, "OfflineAudioContext is closed when iframe is removed");
+</script>
+</body>
