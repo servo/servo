@@ -1234,7 +1234,8 @@ impl Painter {
         data: Arc<GenericSharedMemory>,
         index: u32,
     ) {
-        // This does not copy as it only clones the GenericSharedMemory which has cheap clones.
+        // In single process mode, this avoids a copy, as it only clones the
+        // GenericSharedMemory which has cheap clones.
         let data = Arc::unwrap_or_clone(data).into_arc_vec();
         let mut transaction = Transaction::new();
         transaction.update_resources(vec![ResourceUpdate::AddFont(webrender::AddFont::Raw(
