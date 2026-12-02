@@ -104,7 +104,7 @@ impl SharedWorkerThreadControl {
         self.resumed.notify_all();
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#run-a-worker>
+    /// onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
     fn set_suspended(&self, suspended: bool) {
         let mut execution = self
             .execution
@@ -113,17 +113,13 @@ impl SharedWorkerThreadControl {
         if self.closing.load(Ordering::SeqCst) || execution.suspended == suspended {
             return;
         }
-        // Step 8 of onComplete. Suspending workers: Start monitoring worker global scope,
-        // such that whenever worker global scope's closing flag is false and it is
-        // suspendable, the user agent suspends execution of script in worker global scope
-        // until such time as either the closing flag switches to true or worker global
-        // scope stops being suspendable.
+        // Step 8. Suspending workers: Start monitoring worker global scope, such that whenever worker global scope's closing flag is false and it is suspendable, the user agent suspends execution of script in worker global scope until such time as either the closing flag switches to true or worker global scope stops being suspendable.
         execution.suspended = suspended;
         Self::wake_contexts(&execution, suspended);
         self.resumed.notify_all();
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#run-a-worker>
+    /// Step 8 of onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>.
     pub(crate) fn wait_until_resumed(
         &self,
         closing: &AtomicBool,
@@ -136,9 +132,7 @@ impl SharedWorkerThreadControl {
         let is_closing = || closing.load(Ordering::SeqCst) || self.closing.load(Ordering::SeqCst);
         if execution.suspended && !is_closing() {
             // <https://html.spec.whatwg.org/multipage/#run-steps-after-a-timeout>
-            // Step 4.1. Otherwise, global is a WorkerGlobalScope object; wait until
-            // milliseconds milliseconds have passed with the worker not suspended
-            // (not necessarily consecutively).
+            // Step 4.1. If global is a Window object, wait until global's associated Document has been fully active for a further milliseconds milliseconds (not necessarily consecutively). Otherwise, global is a WorkerGlobalScope object; wait until milliseconds milliseconds have passed with the worker not suspended (not necessarily consecutively).
             if let Some(timers) = timers {
                 timers.suspend();
             }

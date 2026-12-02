@@ -587,8 +587,7 @@ impl DedicatedWorkerGlobalScope {
                     dedicated_worker_global_scope.upcast::<WorkerGlobalScope>();
                 if let Some(control) = shared_worker_control {
                     // <https://html.spec.whatwg.org/multipage/#active-needed-worker>
-                    // Step 2.2. If owner is a WorkerGlobalScope that is actively
-                    // needed, then return true.
+                    // Step 2.2. If owner is a WorkerGlobalScope that is actively needed, then return true.
                     worker_global_scope.set_shared_worker_control(control);
                 }
                 let global_scope = dedicated_worker_global_scope.upcast::<GlobalScope>();

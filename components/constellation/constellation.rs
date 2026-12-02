@@ -169,9 +169,8 @@ use servo_constellation_traits::{
     ScreenshotReadinessResponse, ScriptToConstellationMessage, ScrollStateUpdate,
     ServiceWorkerAlgorithm, ServiceWorkerManagerFactory, ServiceWorkerManagerMsg, ServiceWorkerMsg,
     SessionHistoryTraversalRequest, SharedWorkerClientMessage, SharedWorkerConnect,
-    SharedWorkerManagerMessage, SharedWorkerManagerSenders, StructuredSerializedData,
-    TargetSnapshotParams, TraversalDirection, UserContentManagerAction, WindowSizeType,
-    WorkerAnimationFrameTick,
+    SharedWorkerManagerMessage, StructuredSerializedData, TargetSnapshotParams, TraversalDirection,
+    UserContentManagerAction, WindowSizeType, WorkerAnimationFrameTick,
 };
 use servo_url::{Host, ImmutableOrigin, ServoUrl};
 use storage_traits::StorageThreads;
@@ -195,7 +194,7 @@ use crate::event_loop::EventLoop;
 use crate::pipeline::Pipeline;
 use crate::serviceworker::ServiceWorkerUnprivilegedContent;
 use crate::session_history::{NeedsToReload, SessionHistoryChange, SessionHistoryDiff};
-use crate::sharedworker::SharedWorkerUnprivilegedContent;
+use crate::sharedworker::{SharedWorkerManagerHost, SharedWorkerUnprivilegedContent};
 
 struct PendingApprovalNavigation {
     load_data: LoadData,
@@ -436,8 +435,9 @@ pub struct Constellation<STF, SWF> {
         (ImmutableOrigin, bool),
         (ScriptEventLoopId, GenericSender<SharedWorkerManagerMessage>),
     >,
-    shared_worker_manager_threads: Vec<JoinHandle<()>>,
-    shared_worker_manager_lifelines: Vec<(ScriptEventLoopId, RoutedReceiver<()>)>,
+    shared_worker_manager_hosts: HashMap<ScriptEventLoopId, SharedWorkerManagerHost>,
+    shared_worker_exit_sender: Sender<ScriptEventLoopId>,
+    shared_worker_exit_receiver: Receiver<ScriptEventLoopId>,
     shared_worker_owner_activity: HashMap<PipelineId, bool>,
     shared_worker_has_loading_document: bool,
 
@@ -670,6 +670,7 @@ where
                 let (sw_manager_sender, sw_manager_ipc_receiver) =
                     generic_channel::channel().expect("ipc channel failure");
                 let sw_manager_receiver = sw_manager_ipc_receiver.route_preserving_errors();
+                let (shared_worker_exit_sender, shared_worker_exit_receiver) = unbounded();
 
                 // If we are in multiprocess mode,
                 // a dedicated per-process hang monitor will be initialized later inside the content process.
@@ -713,8 +714,9 @@ where
                     sw_manager_sender,
                     sw_manager_receiver,
                     shared_worker_managers: Default::default(),
-                    shared_worker_manager_threads: Vec::new(),
-                    shared_worker_manager_lifelines: Vec::new(),
+                    shared_worker_manager_hosts: HashMap::new(),
+                    shared_worker_exit_sender,
+                    shared_worker_exit_receiver,
                     shared_worker_owner_activity: Default::default(),
                     shared_worker_has_loading_document: false,
                     service_workers_pending_update: Default::default(),
@@ -831,7 +833,7 @@ where
     fn run(&mut self) {
         while !self.shutting_down ||
             !self.pipelines.is_empty() ||
-            !self.shared_worker_manager_lifelines.is_empty()
+            !self.shared_worker_manager_hosts.is_empty()
         {
             // Randomly close a pipeline if --random-pipeline-closure-probability is set
             // This is for testing the hardening of the constellation.
@@ -1196,7 +1198,7 @@ where
         #[derive(Debug)]
         enum Request {
             ServiceWorkerManager(ServiceWorkerManagerMsg),
-            SharedWorkerManagerExited(usize),
+            SharedWorkerManagerExited(ScriptEventLoopId),
             PipelineNamespace(PipelineNamespaceRequest),
             Script((WebViewId, PipelineId, ScriptToConstellationMessage)),
             BackgroundHangMonitor(HangAlert),
@@ -1221,10 +1223,7 @@ where
         sel.recv(&self.script_receiver);
         sel.recv(&self.background_hang_monitor_receiver);
         sel.recv(&self.embedder_to_constellation_receiver);
-        for (_, receiver) in &self.shared_worker_manager_lifelines {
-            sel.recv(receiver);
-        }
-        let process_start = 5 + self.shared_worker_manager_lifelines.len();
+        sel.recv(&self.shared_worker_exit_receiver);
 
         #[cfg(feature = "multiprocess")]
         self.process_manager.register(&mut sel);
@@ -1257,14 +1256,13 @@ where
                     oper.recv(&self.embedder_to_constellation_receiver)
                         .expect("Unexpected embedder channel panic in constellation"),
                 )),
-                index if index < process_start => {
-                    let manager_index = index - 5;
-                    let _ = oper.recv(&self.shared_worker_manager_lifelines[manager_index].1);
-                    Ok(Request::SharedWorkerManagerExited(manager_index))
-                },
+                5 => Ok(Request::SharedWorkerManagerExited(
+                    oper.recv(&self.shared_worker_exit_receiver)
+                        .expect("Unexpected shared worker exit channel disconnect"),
+                )),
                 _ => {
                     // This can only be a error reading on a closed lifeline receiver.
-                    let process_index = index - process_start;
+                    let process_index = index - 6;
                     #[cfg(feature = "multiprocess")]
                     let _ = oper.recv(self.process_manager.receiver_at(process_index));
                     Ok(Request::RemoveProcess(process_index))
@@ -1278,10 +1276,22 @@ where
         };
 
         match request {
-            Request::SharedWorkerManagerExited(index) => {
-                let (manager_id, _) = self.shared_worker_manager_lifelines.swap_remove(index);
-                self.shared_worker_managers
-                    .retain(|_, (id, _)| *id != manager_id);
+            Request::SharedWorkerManagerExited(manager_id) => {
+                if let Some(host) = self.shared_worker_manager_hosts.remove(&manager_id) {
+                    self.shared_worker_managers
+                        .retain(|_, (id, _)| *id != manager_id);
+                    match host {
+                        SharedWorkerManagerHost::Thread(handle) => {
+                            if handle.join().is_err() {
+                                error!("Failed to join SharedWorker manager");
+                            }
+                        },
+                        #[cfg(feature = "multiprocess")]
+                        SharedWorkerManagerHost::Process(process) => {
+                            self.process_manager.reap(process)
+                        },
+                    }
+                }
             },
             Request::ServiceWorkerManager(message) => {
                 self.handle_request_from_service_worker_manager(message);
@@ -2224,7 +2234,8 @@ where
         }
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#shared-worker-manager>
+    /// <https://html.spec.whatwg.org/multipage/#shared-worker-managerr>
+    /// Implementations could use one per origin; that would not be observably different and enables more concurrency.
     fn connect_shared_worker(
         &mut self,
         webview_id: WebViewId,
@@ -2235,7 +2246,10 @@ where
             self.reject_shared_worker_connection(*request);
             return;
         };
-        if self.shutting_down || pipeline.webview_id != webview_id {
+        if self.shutting_down ||
+            pipeline.webview_id != webview_id ||
+            request.creation.init.inherited_secure_context.is_none()
+        {
             self.reject_shared_worker_connection(*request);
             return;
         }
@@ -2259,52 +2273,26 @@ where
         request.creation.webview_id = webview_id;
         request.creation.browsing_context_id = pipeline.browsing_context_id;
         if !self.shared_worker_managers.contains_key(&key) {
-            let Some((sender, receiver)) = generic_channel::channel() else {
-                self.reject_shared_worker_connection(*request);
-                return;
-            };
-            let Some((lifeline_sender, lifeline_receiver)) = generic_channel::channel() else {
-                self.reject_shared_worker_connection(*request);
-                return;
-            };
-            let lifeline_receiver = lifeline_receiver.route_preserving_errors();
             let manager_id = ScriptEventLoopId::new();
-            let senders = SharedWorkerManagerSenders {
+            let (sender, host) = match SharedWorkerUnprivilegedContent::spawn(
+                self,
+                origin,
                 resource_threads,
-                paint_api: self.paint_proxy.cross_process_paint_api.clone(),
-                system_font_service_sender: self.system_font_service.to_sender(),
-                receiver,
-                lifeline_sender: Some(lifeline_sender),
-                namespace_request_sender: self.namespace_ipc_sender.clone(),
+                manager_id,
+                self.shared_worker_exit_sender.clone(),
+            ) {
+                Ok(manager) => manager,
+                Err(error) => {
+                    warn!("Failed to start SharedWorker manager: {error}");
+                    self.reject_shared_worker_connection(*request);
+                    return;
+                },
             };
-            #[cfg(feature = "multiprocess")]
-            if opts::get().multiprocess {
-                let content = SharedWorkerUnprivilegedContent::new(senders, origin);
-                match content.spawn_multiprocess() {
-                    Ok(process) => self.process_manager.add(lifeline_receiver.clone(), process),
-                    Err(error) => {
-                        warn!("Failed to spawn SharedWorker manager process: {error}");
-                        self.reject_shared_worker_connection(*request);
-                        return;
-                    },
-                }
-            } else {
-                self.shared_worker_manager_threads.push(
-                    SharedWorkerUnprivilegedContent::new(senders, origin)
-                        .start::<STF>(self.image_cache_factory.clone()),
-                );
-            }
-            #[cfg(not(feature = "multiprocess"))]
-            self.shared_worker_manager_threads.push(
-                SharedWorkerUnprivilegedContent::new(senders, origin)
-                    .start::<STF>(self.image_cache_factory.clone()),
-            );
             let _ = sender.send(self.shared_worker_owner_state());
             let _ = sender.send(SharedWorkerManagerMessage::SetNetworkOnlineState(
                 self.online,
             ));
-            self.shared_worker_manager_lifelines
-                .push((manager_id, lifeline_receiver));
+            self.shared_worker_manager_hosts.insert(manager_id, host);
             self.shared_worker_managers
                 .insert(key.clone(), (manager_id, sender));
         }
@@ -3063,11 +3051,6 @@ where
             }
         }
 
-        for handle in self.shared_worker_manager_threads.drain(..) {
-            if handle.join().is_err() {
-                error!("Failed to join SharedWorker manager");
-            }
-        }
         self.mem_profiler_chan.send(mem::ProfilerMsg::Exit);
 
         // In single process mode, join on the background hang monitor worker thread.

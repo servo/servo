@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use content_security_policy::Violation;
 use crossbeam_channel::{Receiver, Sender, select, unbounded};
-use fonts::FontContext;
+use fonts::{FontContext, SystemFontServiceProxy};
 use net_traits::image_cache::ImageCacheFactory;
 use net_traits::pub_domains::Site;
 use paint_api::CrossProcessPaintApi;
@@ -54,7 +54,7 @@ struct WorkerKey {
 struct Connection {
     owner: PipelineId,
     caller_is_secure: bool,
-    enable_port: bool,
+    is_initial: bool,
     port_id: MessagePortId,
     entangled_port_id: Option<MessagePortId>,
     port: Option<MessagePortImpl>,
@@ -124,12 +124,12 @@ impl SharedWorkerManager {
         thread::Builder::new()
             .name("SharedWorkerManager".to_owned())
             .spawn(move || {
-                let _lifeline = senders.lifeline_sender;
+                let _lifeline = senders.lifeline;
                 PipelineNamespace::set_installer_sender(senders.namespace_request_sender);
                 PipelineNamespace::auto_install();
                 let (event_sender, events) = unbounded();
                 let font_context = Arc::new(FontContext::new(
-                    Arc::new(senders.system_font_service_sender.to_proxy()),
+                    SystemFontServiceProxy::new(&senders.system_font_service_sender),
                     senders.paint_api.clone(),
                     senders.resource_threads,
                 ));
@@ -215,7 +215,7 @@ impl SharedWorkerManager {
         let connection = Connection {
             owner,
             caller_is_secure: caller_is_secure.unwrap_or(false),
-            enable_port: false,
+            is_initial: false,
             port_id: *request.port.message_port_id(),
             entangled_port_id: request.port.entangled_port_id(),
             port: Some(request.port),
@@ -227,44 +227,37 @@ impl SharedWorkerManager {
                 pipeline_id: owner,
             },
         };
+        debug_assert_eq!(
+            origin, self.origin,
+            "Constellation routed a connection to the wrong origin"
+        );
+        debug_assert!(
+            caller_is_secure.is_some(),
+            "Constellation forwarded a connection without a secure-context flag"
+        );
         if origin != self.origin || caller_is_secure.is_none() {
             connection.reply(SharedWorkerClientMessage::Error);
             connection.close();
             return;
         }
-        // Step 11.2.1. If all of the following are true:
-        // scope's constructor storage key equals outsideStorageKey;
-        // scope's closing flag is false;
-        // scope's constructor URL equals urlRecord; and
-        // scope's name equals options["name"],
-        let existing = self.keys.get(&key).copied().filter(|id| {
-            self.workers
-                .get(id)
-                .is_some_and(|worker| !worker.thread.is_closing())
+        // Step 11.2.1. If all of the following are true: scope's constructor storage key equals outsideStorageKey; scope's closing flag is false; scope's constructor URL equals urlRecord; and scope's name equals options["name"], then:
+        let existing = self.keys.get(&key).and_then(|id| {
+            let worker = self.workers.get_mut(id);
+            debug_assert!(
+                worker.is_some(),
+                "SharedWorker key must refer to a registered worker"
+            );
+            worker
+                .filter(|worker| !worker.thread.is_closing())
+                .map(|worker| (*id, worker))
         });
-        if let Some(id) = existing {
-            let worker = self
-                .workers
-                .get_mut(&id)
-                .expect("SharedWorker key must exist");
-            // Step 11.4. If workerGlobalScope is not null, and any of the following are true:
-            // workerGlobalScope's type is not equal to options["type"];
-            // workerGlobalScope's credentials is not equal to options["credentials"]; or
-            // workerGlobalScope's extended lifetime is not equal to options["extendedLifetime"],
+        if let Some((id, worker)) = existing {
+            // Step 11.4. If workerGlobalScope is not null, and any of the following are true: workerGlobalScope's type is not equal to options["type"]; workerGlobalScope's credentials is not equal to options["credentials"]; or workerGlobalScope's extended lifetime is not equal to options["extendedLifetime"], then:
             if worker.options != request.creation.options {
                 // Step 11.4.1. Queue a global task on the DOM manipulation task source given worker's relevant global object to fire an event named error at worker.
                 connection.reply(SharedWorkerClientMessage::Error);
                 connection.close();
-                return;
-            }
-            // Step 11.5.3. If workerIsSecureContext is not callerIsSecureContext:
-            if worker
-                .secure_context
-                .is_some_and(|secure| secure != connection.caller_is_secure)
-            {
-                // Step 11.5.3.1. Queue a global task on the DOM manipulation task source given worker's relevant global object to fire an event named error at worker.
-                connection.reply(SharedWorkerClientMessage::Error);
-                connection.close();
+                // Step 11.4.2. Abort these steps.
                 return;
             }
             worker.connections.push_back((connection_id, connection));
@@ -317,12 +310,13 @@ impl SharedWorkerManager {
                 thread,
                 secure_context: None,
                 loaded: false,
+                // Step 9 of run a worker. Append owner to worker global scope's owner set.
                 owners: HashMap::from([(owner, None)]),
                 owner_set_empty_since: None,
                 connections: VecDeque::from([(
                     connection_id,
                     Connection {
-                        enable_port: true,
+                        is_initial: true,
                         ..connection
                     },
                 )]),
@@ -344,16 +338,27 @@ impl SharedWorkerManager {
         worker
             .connections
             .retain_mut(|(connection_id, connection)| {
-                if secure != connection.caller_is_secure {
+                let Some(port) = connection.port.take() else {
+                    return true;
+                };
+                // Step 11.5.3. If workerIsSecureContext is not callerIsSecureContext:
+                if !connection.is_initial && secure != connection.caller_is_secure {
+                    // Step 11.5.3.1. Queue a global task on the DOM manipulation task source given worker's relevant global object to fire an event named error at worker.
                     connection.reply(SharedWorkerClientMessage::Error);
                     connection.close();
+                    // Step 11.5.3.2. Abort these steps.
                     return false;
                 }
-                // Step 11.5.8. Append the relevant owner to add given outsideSettings to workerGlobalScope's owner set.
-                worker.owners.entry(connection.owner).or_insert(None);
-                worker.owner_set_empty_since = None;
-                if let Some(port) = connection.port.take() {
-                    failed |= !worker.thread.connect(*connection_id, port);
+                // <https://html.spec.whatwg.org/multipage/#dom-sharedworker>
+                // Step 11.5.7. Queue a global task on the DOM manipulation task source given workerGlobalScope to fire an event named connect at workerGlobalScope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing only insidePort, and the source attribute initialized to insidePort.
+                // onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
+                // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
+                if !worker.thread.connect(*connection_id, port) {
+                    failed = true;
+                } else if !connection.is_initial {
+                    // Step 11.5.8. Append the relevant owner to add given outsideSettings to workerGlobalScope's owner set.
+                    worker.owners.entry(connection.owner).or_insert(None);
+                    worker.owner_set_empty_since = None;
                 }
                 true
             });
@@ -402,7 +407,7 @@ impl SharedWorkerManager {
                     return true;
                 }
                 connection.reply(SharedWorkerClientMessage::Connected {
-                    enable_port: connection.enable_port,
+                    enable_port: connection.is_initial,
                 });
                 false
             });
@@ -485,8 +490,7 @@ impl SharedWorkerManager {
                 stop.push(*id);
                 continue;
             }
-            // Step 8 of onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
-            // Suspending workers: Start monitoring worker global scope, such that whenever worker global scope's closing flag is false and it is suspendable, the user agent suspends execution of script in worker global scope until such time as either the closing flag switches to true or worker global scope stops being suspendable.
+            // Step 8 of onComplete. Suspending workers: Start monitoring worker global scope, such that whenever worker global scope's closing flag is false and it is suspendable, the user agent suspends execution of script in worker global scope until such time as either the closing flag switches to true or worker global scope stops being suspendable.
             worker.thread.set_suspended(
                 worker.secure_context.is_none() || (!actively_needed && permissible),
             );

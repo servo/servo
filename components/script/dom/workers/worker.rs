@@ -253,6 +253,8 @@ impl WorkerMethods<crate::DomTypeHolder> for Worker {
             .and_then(|window| window.webgl_chan());
         let init = prepare_workerscope_init(
             global,
+            global.is_secure_context(),
+            global.origin().immutable().clone(),
             #[cfg(feature = "devtools")]
             Some(devtools_sender),
             Some(worker_id),

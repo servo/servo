@@ -270,9 +270,7 @@ impl SharedWorkerGlobalScope {
             DevtoolScriptControlMsg,
         >,
     ) {
-        // Step 4. Let agent be the result of obtaining a dedicated/shared worker agent
-        // given outside settings and is shared. Run the rest of these steps in that
-        // agent.
+        // Step 4. Let agent be the result of obtaining a dedicated/shared worker agent given outside settings and is shared. Run the rest of these steps in that agent.
         thread_state::initialize(ThreadState::SCRIPT | ThreadState::IN_WORKER);
         ScriptEventLoopId::install(start.event_loop_id);
         let creation = start.creation;
@@ -392,8 +390,7 @@ impl SharedWorkerGlobalScope {
             return;
         }
         // <https://html.spec.whatwg.org/multipage/#run-a-worker>
-        // Step 11. Let destination be "sharedworker" if is shared is true, and
-        // "worker" otherwise.
+        // Step 11. Let destination be "sharedworker" if is shared is true, and "worker" otherwise.
         // Step 12. Obtain script by switching on options["type"]:
         match worker_type {
             WorkerType::Classic => fetch_a_classic_worker_script(
@@ -474,8 +471,7 @@ impl SharedWorkerGlobalScope {
 
     /// Step 1.1 of onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
     pub(crate) fn forward_simple_error_at_worker(&self) {
-        // Step 1.1. Queue a global task on the DOM manipulation task source given
-        // worker's relevant global object to fire an event named error at worker.
+        // Step 1.1. Queue a global task on the DOM manipulation task source given worker's relevant global object to fire an event named error at worker.
         self.send_event(SharedWorkerEvent::ScriptLoadFailed);
     }
 
@@ -492,9 +488,11 @@ impl SharedWorkerGlobalScope {
         self.send_event(SharedWorkerEvent::Closing);
     }
 
-    /// Step 3 of onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
+    /// onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker> and
+    /// <https://html.spec.whatwg.org/multipage/#dom-sharedworker>
     fn handle_connect(&self, port: MessagePortImpl, cx: &mut JSContext) -> DomRoot<MessagePort> {
-        // Let inside port be a new MessagePort object in inside settings's realm.
+        // Step 3. Let inside port be a new MessagePort object in inside settings's realm.
+        // Step 11.5.5. Let insidePort be a new MessagePort in insideSettings's realm.
         let inside_port = MessagePort::new_transferred(
             cx,
             self.upcast::<GlobalScope>(),
@@ -506,11 +504,13 @@ impl SharedWorkerGlobalScope {
         inside_port
     }
 
-    /// Step 13 of onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
-    // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
+    /// onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker> and
+    /// <https://html.spec.whatwg.org/multipage/#dom-sharedworker>
     fn dispatch_connect_event(&self, inside_port: &MessagePort) {
         let worker_global = Trusted::new(self);
         let inside_port = Trusted::new(inside_port);
+        // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
+        // Step 11.5.7. Queue a global task on the DOM manipulation task source given workerGlobalScope to fire an event named connect at workerGlobalScope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing only insidePort, and the source attribute initialized to insidePort.
         self.upcast::<GlobalScope>().task_manager().dom_manipulation_task_source().queue(
             task!(sharedworker_connect_event: move |cx| {
                 let worker_global = worker_global.root();
@@ -535,7 +535,7 @@ impl SharedWorkerGlobalScope {
         );
     }
 
-    pub(crate) fn fire_pending_connect(&self, _cx: &mut JSContext) {
+    pub(crate) fn queue_pending_connect_events(&self) {
         loop {
             let port = self
                 .pending_connect
@@ -548,7 +548,6 @@ impl SharedWorkerGlobalScope {
             if self.workerglobalscope.is_closing() {
                 return;
             }
-            // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
             self.dispatch_connect_event(&port);
         }
     }
@@ -565,10 +564,8 @@ impl SharedWorkerGlobalScope {
                 let port = self.handle_connect(port, cx);
                 self.send_event(SharedWorkerEvent::PortReceived(connection_id));
                 if self.workerglobalscope.is_execution_ready() {
-                    // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
                     self.dispatch_connect_event(&port);
                 } else {
-                    // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
                     self.pending_connect
                         .borrow_mut()
                         .push_back(Dom::from_ref(&*port));

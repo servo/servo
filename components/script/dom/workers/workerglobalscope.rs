@@ -49,7 +49,7 @@ use servo_base::id::{PipelineId, PipelineNamespace, WorkerId};
 #[cfg(feature = "webgl")]
 use servo_canvas_traits::webgl::WebGLChan;
 use servo_constellation_traits::WorkerGlobalScopeInit;
-use servo_url::{MutableOrigin, ServoUrl};
+use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
 use style::Atom;
 use timers::TimerScheduler;
 use uuid::Uuid;
@@ -131,6 +131,8 @@ pub(crate) type WorkerDebuggerGlobalScope = ();
 /// <https://html.spec.whatwg.org/multipage/#animation-frames>
 pub(crate) fn prepare_workerscope_init(
     global: &GlobalScope,
+    caller_is_secure_context: bool,
+    origin: ImmutableOrigin,
     #[cfg(feature = "devtools")] devtools_sender: Option<GenericSender<DevtoolScriptControlMsg>>,
     worker_id: Option<WorkerId>,
     #[cfg(feature = "webgl")] webgl_chan: Option<WebGLChan>,
@@ -161,8 +163,8 @@ pub(crate) fn prepare_workerscope_init(
         worker_id: worker_id.unwrap_or_else(|| WorkerId(Uuid::new_v4())),
         animation_frame_provider_supported,
         pipeline_id: global.pipeline_id(),
-        origin: global.origin().immutable().clone(),
-        inherited_secure_context: Some(global.is_secure_context()),
+        origin,
+        inherited_secure_context: Some(caller_is_secure_context),
         inherited_upgrade_insecure_navigations_set: global
             .upgrade_insecure_navigations_set()
             .clone(),
@@ -793,7 +795,8 @@ impl WorkerGlobalScope {
             } else if let Some(shared) = self.downcast::<SharedWorkerGlobalScope>() {
                 // Step 11. Enable outside port's port message queue.
                 shared.enable_outside_port_message_queue();
-                shared.fire_pending_connect(cx);
+                // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
+                shared.queue_pending_connect_events();
             }
         }
     }

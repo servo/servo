@@ -84,5 +84,5 @@ pub struct SharedWorkerManagerSenders {
     pub system_font_service_sender: SystemFontServiceProxySender,
     pub receiver: GenericReceiver<SharedWorkerManagerMessage>,
     pub namespace_request_sender: GenericSender<PipelineNamespaceRequest>,
-    pub lifeline_sender: Option<GenericSender<()>>,
+    pub lifeline: GenericCallback<()>,
 }

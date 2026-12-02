@@ -101,19 +101,14 @@ impl SharedWorkerMethods<crate::DomTypeHolder> for SharedWorker {
         script_url: TrustedScriptURLOrUSVString,
         options: StringOrSharedWorkerOptions,
     ) -> Fallible<DomRoot<SharedWorker>> {
-        let global = window.upcast::<GlobalScope>();
-        // Step 1. Let compliantScriptURL be the result of invoking the get trusted type
-        // compliant string algorithm with TrustedScriptURL, this's relevant global object,
-        // scriptURL, "SharedWorker constructor", and "script".
+        // Step 1. Let compliantScriptURL be the result of invoking the get trusted type compliant string algorithm with TrustedScriptURL, this's relevant global object, scriptURL, "SharedWorker constructor", and "script".
         let compliant_script_url = TrustedScriptURL::get_trusted_type_compliant_string(
             cx,
-            global,
+            window.upcast(),
             script_url,
             "SharedWorker constructor",
         )?;
-        // Step 2. If options is a DOMString, set options to a new SharedWorkerOptions
-        // dictionary whose name member is set to the value of options and whose other
-        // members are set to their default values.
+        // Step 2. If options is a DOMString, set options to a new SharedWorkerOptions dictionary whose name member is set to the value of options and whose other members are set to their default values.
         let options = match options {
             StringOrSharedWorkerOptions::String(name) => {
                 let mut options = SharedWorkerOptions::empty();
@@ -123,24 +118,27 @@ impl SharedWorkerMethods<crate::DomTypeHolder> for SharedWorker {
             StringOrSharedWorkerOptions::SharedWorkerOptions(options) => options,
         };
         // Step 3. Let outsideSettings be this's relevant settings object.
-        // Step 4. Let urlRecord be the result of encoding-parsing a URL given
-        // compliantScriptURL, relative to outsideSettings.
+        let outside_settings = window.upcast::<GlobalScope>();
+        // Step 4. Let urlRecord be the result of encoding-parsing a URL given compliantScriptURL, relative to outsideSettings.
+        let url_record = outside_settings.encoding_parse_a_url(&compliant_script_url.str());
         // Step 5. If urlRecord is failure, then throw a "SyntaxError" DOMException.
-        let Ok(url) = global
-            .encoding_parse_a_url(&compliant_script_url.str())
-            .map(|url| ensure_blob_referenced_by_url_is_kept_alive(global, url))
-        else {
-            return Err(Error::Syntax(None));
-        };
+        let url_record = url_record.map_err(|_| Error::Syntax(None))?;
+        let url = ensure_blob_referenced_by_url_is_kept_alive(outside_settings, url_record);
 
         // Step 6. Let outsidePort be a new MessagePort in outsideSettings's realm.
-        let outside_port = MessagePort::new(cx, global);
-        global.track_message_port(&outside_port, None);
+        let outside_port = MessagePort::new(cx, outside_settings);
+        outside_settings.track_message_port(&outside_port, None);
         // Step 7. Set this's port to outsidePort.
+        let this = Self::new(outside_settings, proto, &outside_port, cx);
+        // Step 8. Let callerIsSecureContext be true if outsideSettings is a secure context; otherwise, false.
+        let caller_is_secure_context = outside_settings.is_secure_context();
+        // Step 9. Let outsideStorageKey be the result of running obtain a storage key for non-storage purposes given outsideSettings.
+        let outside_storage_key = outside_settings.obtain_storage_key_for_non_storage_purposes();
         // Step 10. Let worker be this.
-        let worker = Self::new(global, proto, &outside_port, cx);
-        let port = Self::create_entangled_inside_port(cx, global, &outside_port)?;
-        let task_source = global
+        let worker = this;
+
+        let port = Self::create_entangled_inside_port(cx, outside_settings, &outside_port)?;
+        let task_source = outside_settings
             .task_manager()
             .dom_manipulation_task_source()
             .to_sendable();
@@ -153,8 +151,8 @@ impl SharedWorkerMethods<crate::DomTypeHolder> for SharedWorker {
                 match message {
                     Ok(SharedWorkerClientMessage::Connected { enable_port }) => {
                         if enable_port {
-                            // Step 11 of onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
-                            // Enable outside port's port message queue.
+                            // onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
+                            // Step 11. Enable outside port's port message queue.
                             global.start_message_port(cx, worker.port.message_port_id());
                         }
                     },
@@ -178,26 +176,24 @@ impl SharedWorkerMethods<crate::DomTypeHolder> for SharedWorker {
             Ok(reply) => reply,
             Err(error) => {
                 error!("Failed to create SharedWorker reply channel: {error}");
-                global.disentangle_port(cx, &outside_port);
+                outside_settings.disentangle_port(cx, &outside_port);
                 worker.queue_simple_error();
                 return Ok(worker);
             },
         };
 
         let worker_id = WorkerId(Uuid::new_v4());
-        // Step 8. Let callerIsSecureContext be true if outsideSettings is a secure
-        // context; otherwise, false.
-        // Step 9. Let outsideStorageKey be the result of running obtain a storage
-        // key for non-storage purposes given outsideSettings.
         let init = prepare_workerscope_init(
-            global,
+            outside_settings,
+            caller_is_secure_context,
+            outside_storage_key,
             #[cfg(feature = "devtools")]
             None,
             Some(worker_id),
             #[cfg(feature = "webgl")]
             window.webgl_chan(),
         );
-        let referrer = match global.get_referrer() {
+        let referrer = match outside_settings.get_referrer() {
             Referrer::Client(url) => Referrer::ReferrerUrl(url),
             referrer => referrer,
         };
@@ -221,21 +217,21 @@ impl SharedWorkerMethods<crate::DomTypeHolder> for SharedWorker {
                 },
                 url: url.into_transfer(),
                 referrer,
-                policy_container: global.policy_container(),
-                insecure_requests_policy: global.insecure_requests_policy(),
-                has_trustworthy_ancestor_origin: global.has_trustworthy_ancestor_origin(),
-                is_nested_browsing_context: global.is_nested_browsing_context(),
+                policy_container: outside_settings.policy_container(),
+                insecure_requests_policy: outside_settings.insecure_requests_policy(),
+                has_trustworthy_ancestor_origin: outside_settings.has_trustworthy_ancestor_origin(),
+                is_nested_browsing_context: outside_settings.is_nested_browsing_context(),
             },
         };
         let blob_transfer = request.creation.url.transfer_guard();
         // Step 11. Enqueue the following steps to the shared worker manager:
-        match global.script_to_constellation_chan().send(
+        match outside_settings.script_to_constellation_chan().send(
             ScriptToConstellationMessage::ConnectSharedWorker(Box::new(request)),
         ) {
             Ok(()) => blob_transfer.commit(),
             Err(error) => {
                 error!("Failed to request SharedWorker connection: {error}");
-                global.disentangle_port(cx, &outside_port);
+                outside_settings.disentangle_port(cx, &outside_port);
                 worker.queue_simple_error();
             },
         }
