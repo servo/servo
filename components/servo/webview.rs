@@ -24,7 +24,7 @@ use paint_api::WebViewTrait;
 use paint_api::rendering_context::RenderingContext;
 use servo_base::Epoch;
 use servo_base::generic_channel::GenericSender;
-use servo_base::id::WebViewId;
+use servo_base::id::{MessagePortId, WebViewId};
 use servo_config::pref;
 use servo_constellation_traits::{
     EmbedderToConstellationMessage, HistoryTraversalSource, SessionHistoryTraversalRequest,
@@ -40,6 +40,7 @@ use crate::clipboard_delegate::{ClipboardDelegate, DefaultClipboardDelegate};
 #[cfg(feature = "gamepad")]
 use crate::gamepad_delegate::{DefaultGamepadDelegate, GamepadDelegate};
 use crate::geolocation_delegate::{DefaultGeolocationDelegate, GeolocationDelegate};
+use crate::message_port::MessagePort;
 use crate::responders::AutomaticResponder;
 use crate::servo::PendingHandledInputEvent;
 use crate::webview_delegate::{
@@ -146,6 +147,8 @@ pub(crate) struct WebViewInner {
 
     /// The current opened context menu.
     open_context_menu: Cell<Option<EmbedderControlId>>,
+
+    message_ports: RefCell<Vec<Rc<MessagePort>>>,
 }
 
 impl Drop for WebViewInner {
@@ -196,6 +199,7 @@ impl WebView {
             back_forward_list_index: 0,
             user_content_manager: builder.user_content_manager.clone(),
             open_context_menu: Default::default(),
+            message_ports: Default::default(),
         })));
 
         let viewport_details = webview.viewport_details();
@@ -657,6 +661,25 @@ impl WebView {
         event_id
     }
 
+    pub fn extract_message_port(&self, value: JSValue) -> Option<Rc<MessagePort>> {
+        let servo = &self.inner().servo;
+        let JSValue::MessagePort { id, entangled, .. } = value else {
+            return None;
+        };
+        let message_port = Rc::new(MessagePort::new(
+            id,
+            entangled,
+            servo.constellation_proxy().clone(),
+            servo.embedder_proxy(),
+            self.id(),
+        ));
+        self.inner()
+            .message_ports
+            .borrow_mut()
+            .push(message_port.clone());
+        Some(message_port)
+    }
+
     /// Notify this [`WebView`] about a media session event (e.g. play, pause, next track).
     pub fn notify_media_session_action_event(&self, event: MediaSessionActionType) {
         self.servo()
@@ -1095,6 +1118,23 @@ impl WebView {
         self.servo().constellation_proxy().send(
             EmbedderToConstellationMessage::ClearSessionHistory(self.id()),
         );
+    }
+
+    pub(crate) fn process_message_port_message(&self, port_id: MessagePortId, data: JSValue) {
+        let Some(message_port) = self.message_port(port_id) else {
+            return;
+        };
+        self.delegate()
+            .notify_message_port_message(self.clone(), message_port, data);
+    }
+
+    pub(crate) fn message_port(&self, port_id: MessagePortId) -> Option<Rc<MessagePort>> {
+        self.inner()
+            .message_ports
+            .borrow()
+            .iter()
+            .find(|message_port| message_port.id() == port_id)
+            .cloned()
     }
 }
 

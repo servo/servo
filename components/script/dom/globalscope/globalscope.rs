@@ -65,7 +65,7 @@ use servo_base::id::{
 use servo_config::pref;
 use servo_constellation_traits::{
     BlobData, BlobImpl, BroadcastChannelMsg, ConstellationInterest, FileBlob, MessagePortImpl,
-    PortMessageTask, ScriptToConstellationChan, ScriptToConstellationMessage,
+    PortMessageTask, PostMessageData, ScriptToConstellationChan, ScriptToConstellationMessage,
     ScriptToConstellationSender, ServiceWorkerState,
 };
 use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
@@ -940,6 +940,19 @@ impl GlobalScope {
         }
     }
 
+    pub(crate) fn mark_port_special(&self, port_id: MessagePortId) {
+        if let MessagePortState::Managed(_id, message_ports) =
+            &mut *self.message_port_state.borrow_mut()
+        {
+            match message_ports.get_mut(&port_id) {
+                None => panic!("called on an unknown port."),
+                Some(managed_port) => managed_port.dom_port.require_serialized_data(),
+            }
+        } else {
+            panic!("unknown port id!")
+        }
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#message-port-post-message-steps>
     // Steps 6 and 7
     pub(crate) fn post_messageport_msg(&self, port_id: MessagePortId, task: PortMessageTask) {
@@ -1165,6 +1178,7 @@ impl GlobalScope {
         task: PortMessageTask,
     ) {
         rooted!(&in(cx) let mut cross_realm_transform = None);
+        debug!("attempting to deliver port message task");
 
         let should_dispatch = if let MessagePortState::Managed(_id, message_ports) =
             &mut *self.message_port_state.borrow_mut()
@@ -1199,6 +1213,7 @@ impl GlobalScope {
 
         // Let finalTargetPort be the MessagePort in whose port message queue the task now finds itself.
         if let Some((dom_port, PortMessageTask { origin, data })) = should_dispatch {
+            debug!("handling port message task");
             // Let messageEventTarget be finalTargetPort's message event target.
             let message_event_target = dom_port.upcast();
 
@@ -1221,8 +1236,22 @@ impl GlobalScope {
                 // consisting of all MessagePort objects in deserializeRecord.[[TransferredValues]],
                 // if any, maintaining their relative order.
                 // Note: both done in `structuredclone::read`.
-                if let Ok(ports) = structuredclone::read(cx, self, data, message_clone.handle_mut())
-                {
+                let structured_clone_result = match data {
+                    PostMessageData::StructuredClone(data) => {
+                        structuredclone::read(cx, self, data, message_clone.handle_mut())
+                    },
+                    PostMessageData::Serialized(data) => {
+                        let ports = crate::embedder_js::jsvalue_to_jsval(
+                            cx,
+                            self,
+                            &data,
+                            message_clone.handle_mut(),
+                        );
+                        Ok(ports)
+                    },
+                };
+                if let Ok(ports) = structured_clone_result {
+                    debug!("deserialized");
                     // Note: if this port is used to transfer a stream, we handle the events in Rust.
                     if let Some(transform) = cross_realm_transform.deref().as_ref() {
                         match transform {
@@ -1243,6 +1272,8 @@ impl GlobalScope {
                             },
                         }
                     } else {
+                        debug!("firing message event");
+
                         // Fire an event named message at messageEventTarget,
                         // using MessageEvent,
                         // with the data attribute initialized to messageClone

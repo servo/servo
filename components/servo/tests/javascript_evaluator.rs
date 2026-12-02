@@ -17,6 +17,32 @@ use servo::{JSValue, JavaScriptEvaluationError, WebViewBuilder};
 use crate::common::{ServoTest, WebViewDelegateImpl, evaluate_javascript};
 
 #[test]
+fn test_evaluate_javascript_message_port() {
+    env_logger::init();
+    let servo_test = ServoTest::new();
+    let delegate = Rc::new(WebViewDelegateImpl::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(delegate.clone())
+        .build();
+
+    let result = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "let channel = new MessageChannel(); channel.port1.onmessageerror = () => console.log('error!'); channel.port1.onmessage = data => { console.log('script got ' + data.data); channel.port1.postMessage(data.data) }; channel.port2.onmessage = () => console.error('oh no'); channel.port2",
+    );
+    assert!(matches!(result, Ok(JSValue::MessagePort { .. })));
+    let port = webview.extract_message_port(result.unwrap()).unwrap();
+    port.post_message(JSValue::Number(42.0));
+
+    servo_test.spin(|| delegate.last_message.borrow().is_none());
+
+    assert_eq!(
+        delegate.last_message.borrow().as_ref().unwrap(),
+        &JSValue::Number(42.0)
+    );
+}
+
+#[test]
 fn test_evaluate_javascript_basic() {
     let servo_test = ServoTest::new();
     let delegate = Rc::new(WebViewDelegateImpl::default());

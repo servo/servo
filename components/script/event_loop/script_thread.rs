@@ -4608,7 +4608,7 @@ impl ScriptThread {
             return;
         };
 
-        let result = jsval_to_webdriver(cx, global_scope, return_value.handle());
+        let result = jsval_to_webdriver(cx, global_scope, return_value.handle(), true);
         let _ = self.senders.pipeline_to_constellation_sender.send((
             webview_id,
             pipeline_id,

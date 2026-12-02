@@ -85,6 +85,9 @@ mod from_embedder {
                 Self::ClearSessionHistory(..) => target!("ClearHistory"),
                 Self::SetNetworkOnlineState(..) => target!("SetNetworkOnlineState"),
                 Self::StoreCacheToDisk(..) => target!("StoreCacheToDisk"),
+                Self::PostMessageToMessagePort(..) => target!("PostMessageToMessagePort"),
+                Self::NewMessagePortRouter(..) => target!("NewMessagePortRouter"),
+                Self::CompleteMessagePortTransfer(..) => target!("CompleteMessagePortTransfer"),
             }
         }
     }

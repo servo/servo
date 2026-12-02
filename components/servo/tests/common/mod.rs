@@ -13,7 +13,7 @@ use embedder_traits::EventLoopWaker;
 use paint_api::rendering_context::{RenderingContext, SoftwareRenderingContext};
 use servo::{
     ConsoleLogLevel, DeviceIntRect, EmbedderControl, InputEvent, InputEventId, InputEventResult,
-    JSValue, JavaScriptEvaluationError, LoadStatus, MouseButton, MouseButtonAction,
+    JSValue, JavaScriptEvaluationError, LoadStatus, MessagePort, MouseButton, MouseButtonAction,
     MouseButtonEvent, MouseMoveEvent, Preferences, Servo, ServoBuilder, SimpleDialog, WebView,
     WebViewDelegate,
 };
@@ -99,6 +99,7 @@ pub(crate) struct WebViewDelegateImpl {
     pub(crate) fullscreen: Cell<bool>,
     pub(crate) crashes: Cell<usize>,
     pub(crate) input_event_result: RefCell<Option<InputEventResult>>,
+    pub(crate) last_message: RefCell<Option<JSValue>>,
 }
 
 #[allow(dead_code)] // Used by some tests and not others
@@ -188,6 +189,7 @@ impl WebViewDelegate for WebViewDelegateImpl {
     }
 
     fn show_console_message(&self, _webview: WebView, level: ConsoleLogLevel, message: String) {
+        println!("{level:?} {message}");
         self.console_messages.borrow_mut().push((level, message));
     }
 
@@ -206,6 +208,15 @@ impl WebViewDelegate for WebViewDelegateImpl {
         result: InputEventResult,
     ) {
         *self.input_event_result.borrow_mut() = Some(result);
+    }
+
+    fn notify_message_port_message(
+        &self,
+        _webview: WebView,
+        _message_port: Rc<MessagePort>,
+        data: JSValue,
+    ) {
+        *self.last_message.borrow_mut() = Some(data);
     }
 }
 

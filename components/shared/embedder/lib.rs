@@ -36,7 +36,7 @@ use servo_base::Epoch;
 use servo_base::generic_channel::{
     GenericCallback, GenericSender, GenericSharedMemory, SendResult,
 };
-use servo_base::id::{PipelineId, WebViewId};
+use servo_base::id::{MessagePortId, PipelineId, WebViewId};
 use servo_geometry::{DeviceIndependentIntRect, DeviceIndependentIntSize};
 use servo_url::ServoUrl;
 use strum::{EnumMessage, IntoStaticStr};
@@ -572,6 +572,9 @@ pub enum EmbedderMsg {
     InputEventsHandled(WebViewId, Vec<InputEventOutcome>),
     /// Send the embedder an accessibility tree update.
     AccessibilityTreeUpdate(WebViewId, TreeUpdate, Epoch),
+    /// Inform the embedding layer that a MessagePort has posted a message to
+    /// an entanged MessagePort owned by the embedder.
+    PostMessage(WebViewId, MessagePortId, JSValue),
 }
 
 impl Debug for EmbedderMsg {
@@ -1061,7 +1064,7 @@ impl Display for FocusSequenceNumber {
 pub struct JavaScriptEvaluationId(pub usize);
 
 /// A JavaScript value produced by evaluation of a script.
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, MallocSizeOf, PartialEq, Serialize)]
 pub enum JSValue {
     Undefined,
     Null,
@@ -1074,6 +1077,11 @@ pub enum JSValue {
     Window(String),
     Array(Vec<JSValue>),
     Object(HashMap<String, JSValue>),
+    MessagePort {
+        webview_id: WebViewId,
+        id: MessagePortId,
+        entangled: MessagePortId,
+    },
 }
 
 /// Information about a JavaScript error that occured during the evaluation of a script.

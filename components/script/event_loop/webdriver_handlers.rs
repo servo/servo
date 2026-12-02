@@ -80,12 +80,14 @@ use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
+use crate::dom::bindings::transferable::Transferable;
 use crate::dom::css::cssstyledeclaration::CSSStyleDeclaration;
 use crate::dom::document::Document;
 use crate::dom::domrect::DOMRect;
 use crate::dom::element::Element;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
+use crate::dom::globalscope::messageport::MessagePort;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::form_controls::input_type::InputType;
 use crate::dom::html::htmlbodyelement::HTMLBodyElement;
@@ -376,11 +378,12 @@ pub(crate) fn jsval_to_webdriver(
     cx: &mut CurrentRealm,
     global_scope: &GlobalScope,
     val: HandleValue,
+    allow_messageport: bool,
 ) -> WebDriverJSResult {
     run_a_script::<DomTypeHolder, _, _>(cx, global_scope, |cx| {
         // The values in `seen` are rooted, so they stay correct if a GC moves objects.
         rooted_vec!(let mut seen);
-        let result = jsval_to_webdriver_inner(cx, global_scope, val, &mut seen);
+        let result = jsval_to_webdriver_inner(cx, global_scope, val, &mut seen, allow_messageport);
 
         if result.is_err() {
             report_pending_exception(cx);
@@ -396,6 +399,7 @@ fn jsval_to_webdriver_inner(
     global_scope: &GlobalScope,
     val: HandleValue,
     seen: &mut RootedVec<'_, Box<Heap<JSVal>>>,
+    allow_messageport: bool,
 ) -> WebDriverJSResult {
     if val.get().is_undefined() {
         Ok(JSValue::Undefined)
@@ -415,7 +419,18 @@ fn jsval_to_webdriver_inner(
             _ => unreachable!(),
         });
 
-        if let Ok(element) = unsafe { root_from_object::<Element>(cx, *object) } {
+        if let Ok(message_port) = unsafe { root_from_object::<MessagePort>(cx, *object) } &&
+            allow_messageport
+        {
+            let (_, message_port_impl) = message_port.transfer(cx).unwrap();
+            let entangled_id = message_port_impl.entangled_port_id().unwrap();
+            global_scope.mark_port_special(entangled_id);
+            Ok(JSValue::MessagePort {
+                webview_id: global_scope.webview_id().unwrap(),
+                id: *message_port_impl.message_port_id(),
+                entangled: entangled_id,
+            })
+        } else if let Ok(element) = unsafe { root_from_object::<Element>(cx, *object) } {
             // If the element is stale, return error with error code stale element reference.
             if is_stale(&element) {
                 Err(JavaScriptEvaluationError::SerializationError(
@@ -473,6 +488,7 @@ fn jsval_to_webdriver_inner(
                     global_scope,
                     value.handle(),
                     seen,
+                    allow_messageport,
                 )?)
             } else {
                 throw_dom_exception(cx, global_scope, Error::JSFailed);
@@ -481,7 +497,14 @@ fn jsval_to_webdriver_inner(
                 ))
             }
         } else {
-            clone_an_object(cx, global_scope, val, seen, object.handle())
+            clone_an_object(
+                cx,
+                global_scope,
+                val,
+                seen,
+                object.handle(),
+                allow_messageport,
+            )
         }
     } else {
         Err(JavaScriptEvaluationError::SerializationError(
@@ -497,6 +520,7 @@ fn clone_an_object(
     val: HandleValue,
     seen: &mut RootedVec<'_, Box<Heap<JSVal>>>,
     object_handle: HandleObject,
+    allow_messageport: bool,
 ) -> WebDriverJSResult {
     // Step 1. If value is in `seen`, return error with error code javascript error.
     if seen
@@ -510,41 +534,20 @@ fn clone_an_object(
     // Step 2. Append value to `seen`.
     seen.push(Heap::boxed(val.get()));
 
-    let return_val = if is_array_like::<crate::DomTypeHolder>(cx, val) ||
-        is_arguments_object(object_handle)
-    {
-        let mut result: Vec<JSValue> = Vec::new();
+    let return_val =
+        if is_array_like::<crate::DomTypeHolder>(cx, val) || is_arguments_object(object_handle) {
+            let mut result: Vec<JSValue> = Vec::new();
 
-        let get_property_result =
-            get_property::<u32>(cx, object_handle, c"length", ConversionBehavior::Default);
-        let length = match get_property_result {
-            Ok(length) => match length {
-                Some(length) => length,
-                _ => {
-                    return Err(JavaScriptEvaluationError::SerializationError(
-                        JavaScriptEvaluationResultSerializationError::UnknownType,
-                    ));
-                },
-            },
-            Err(error) => {
-                throw_dom_exception(cx, global_scope, error);
-                return Err(JavaScriptEvaluationError::SerializationError(
-                    JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
-                ));
-            },
-        };
-        // Step 4. For each enumerable property in value, run the following substeps:
-        for i in 0..length {
-            rooted!(&in(cx) let mut item = UndefinedValue());
-            let cname = CString::new(i.to_string()).unwrap();
             let get_property_result =
-                get_property_jsval(cx, object_handle, &cname, item.handle_mut());
-            match get_property_result {
-                Ok(_) => {
-                    let converted_item =
-                        jsval_to_webdriver_inner(cx, global_scope, item.handle(), seen)?;
-
-                    result.push(converted_item);
+                get_property::<u32>(cx, object_handle, c"length", ConversionBehavior::Default);
+            let length = match get_property_result {
+                Ok(length) => match length {
+                    Some(length) => length,
+                    _ => {
+                        return Err(JavaScriptEvaluationError::SerializationError(
+                            JavaScriptEvaluationResultSerializationError::UnknownType,
+                        ));
+                    },
                 },
                 Err(error) => {
                     throw_dom_exception(cx, global_scope, error);
@@ -552,60 +555,91 @@ fn clone_an_object(
                         JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
                     ));
                 },
+            };
+            // Step 4. For each enumerable property in value, run the following substeps:
+            for i in 0..length {
+                rooted!(&in(cx) let mut item = UndefinedValue());
+                let cname = CString::new(i.to_string()).unwrap();
+                let get_property_result =
+                    get_property_jsval(cx, object_handle, &cname, item.handle_mut());
+                match get_property_result {
+                    Ok(_) => {
+                        let converted_item = jsval_to_webdriver_inner(
+                            cx,
+                            global_scope,
+                            item.handle(),
+                            seen,
+                            allow_messageport,
+                        )?;
+
+                        result.push(converted_item);
+                    },
+                    Err(error) => {
+                        throw_dom_exception(cx, global_scope, error);
+                        return Err(JavaScriptEvaluationError::SerializationError(
+                            JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
+                        ));
+                    },
+                }
             }
-        }
-        Ok(JSValue::Array(result))
-    } else {
-        let mut result = HashMap::new();
+            Ok(JSValue::Array(result))
+        } else {
+            let mut result = HashMap::new();
 
-        let mut ids = IdVector::new(cx);
-        let succeeded = GetPropertyKeys(cx, object_handle, JSITER_OWNONLY, ids.handle_mut());
-        if !succeeded {
-            return Err(JavaScriptEvaluationError::SerializationError(
-                JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
-            ));
-        }
-        for id in ids.iter() {
-            rooted!(&in(cx) let id = *id);
-            rooted!(&in(cx) let mut desc = PropertyDescriptor::default());
-
-            let mut is_none = false;
-            let succeeded = JS_GetOwnPropertyDescriptorById(
-                cx,
-                object_handle,
-                id.handle(),
-                desc.handle_mut(),
-                &mut is_none,
-            );
+            let mut ids = IdVector::new(cx);
+            let succeeded = GetPropertyKeys(cx, object_handle, JSITER_OWNONLY, ids.handle_mut());
             if !succeeded {
                 return Err(JavaScriptEvaluationError::SerializationError(
                     JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
                 ));
             }
+            for id in ids.iter() {
+                rooted!(&in(cx) let id = *id);
+                rooted!(&in(cx) let mut desc = PropertyDescriptor::default());
 
-            rooted!(&in(cx) let mut property = UndefinedValue());
-            let succeeded =
-                JS_GetPropertyById(cx, object_handle, id.handle(), property.handle_mut());
-            if !succeeded {
-                return Err(JavaScriptEvaluationError::SerializationError(
-                    JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
-                ));
-            }
-
-            if !property.is_undefined() {
-                let name = jsid_to_string(cx, id.handle());
-                let Some(name) = name else {
+                let mut is_none = false;
+                let succeeded = JS_GetOwnPropertyDescriptorById(
+                    cx,
+                    object_handle,
+                    id.handle(),
+                    desc.handle_mut(),
+                    &mut is_none,
+                );
+                if !succeeded {
                     return Err(JavaScriptEvaluationError::SerializationError(
                         JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
                     ));
-                };
+                }
 
-                let value = jsval_to_webdriver_inner(cx, global_scope, property.handle(), seen)?;
-                result.insert(name.into(), value);
+                rooted!(&in(cx) let mut property = UndefinedValue());
+                let succeeded =
+                    JS_GetPropertyById(cx, object_handle, id.handle(), property.handle_mut());
+                if !succeeded {
+                    return Err(JavaScriptEvaluationError::SerializationError(
+                        JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
+                    ));
+                }
+
+                if !property.is_undefined() {
+                    let name = jsid_to_string(cx, id.handle());
+                    let Some(name) = name else {
+                        return Err(JavaScriptEvaluationError::SerializationError(
+                            JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
+                        ));
+                    };
+
+                    let value = jsval_to_webdriver_inner(
+                        cx,
+                        global_scope,
+                        property.handle(),
+                        seen,
+                        allow_messageport,
+                    )?;
+                    result.insert(name.into(), value);
+                }
             }
-        }
-        Ok(JSValue::Object(result))
-    };
+            Ok(JSValue::Object(result))
+        };
     // Step 5. Remove the last element of `seen`.
     seen.pop();
     // Step 6. Return success with data `result`.
@@ -621,7 +655,7 @@ struct WebDriverExecuteScriptFulfillmentHandler {
 impl Callback for WebDriverExecuteScriptFulfillmentHandler {
     fn callback(&self, cx: &mut CurrentRealm, return_value: HandleValue) {
         let global_scope = GlobalScope::from_current_realm(cx);
-        let result = jsval_to_webdriver(cx, &global_scope, return_value);
+        let result = jsval_to_webdriver(cx, &global_scope, return_value, false);
         let _ = self.reply_sender.send(result);
     }
 }
@@ -1778,9 +1812,11 @@ pub(crate) fn handle_get_property(
                     &cname,
                     property.handle_mut(),
                 ) {
-                    Ok(_) => match jsval_to_webdriver(cx, &element.global(), property.handle()) {
-                        Ok(property) => property,
-                        Err(_) => JSValue::Undefined,
+                    Ok(_) => {
+                        match jsval_to_webdriver(cx, &element.global(), property.handle(), false) {
+                            Ok(property) => property,
+                            Err(_) => JSValue::Undefined,
+                        }
                     },
                     Err(error) => {
                         throw_dom_exception(cx, &element.global(), error);

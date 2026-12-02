@@ -17,7 +17,7 @@ use script_bindings::js::JS_NewObject;
 use script_bindings::reflector::reflect_weak_referenceable_dom_object;
 use script_bindings::structuredclone::StructuredData;
 use servo_base::id::{MessagePortId, MessagePortIndex};
-use servo_constellation_traits::{MessagePortImpl, PortMessageTask};
+use servo_constellation_traits::{MessagePortImpl, PortMessageTask, PostMessageData};
 
 use crate::dom::bindings::codegen::Bindings::EventHandlerBinding::EventHandlerNonNull;
 use crate::dom::bindings::codegen::Bindings::MessagePortBinding::{
@@ -33,6 +33,8 @@ use crate::dom::bindings::transferable::Transferable;
 use crate::dom::bindings::utils::set_dictionary_property;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
+use crate::event_loop::webdriver_handlers::jsval_to_webdriver;
+use crate::realms::enter_auto_realm;
 
 #[dom_struct]
 /// The MessagePort used in the DOM.
@@ -43,6 +45,7 @@ pub(crate) struct MessagePort {
     #[no_trace]
     entangled_port: RefCell<Option<MessagePortId>>,
     detached: Cell<bool>,
+    serialize_data: Cell<bool>,
 }
 
 impl MessagePort {
@@ -52,6 +55,7 @@ impl MessagePort {
             entangled_port: RefCell::new(None),
             detached: Cell::new(false),
             message_port_id,
+            serialize_data: Cell::new(false),
         }
     }
 
@@ -79,9 +83,14 @@ impl MessagePort {
                 eventtarget: EventTarget::new_inherited(),
                 detached: Cell::new(false),
                 entangled_port: RefCell::new(entangled_port),
+                serialize_data: Cell::new(false),
             }),
             owner,
         )
+    }
+
+    pub(crate) fn require_serialized_data(&self) {
+        self.serialize_data.set(true);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#entangle>
@@ -154,9 +163,21 @@ impl MessagePort {
         }
 
         // Step 5
-        let data = structuredclone::write(cx, message, Some(transfer))?;
+        let data = if self.serialize_data.get() {
+            debug!("serializing data for posting");
+            let mut realm = enter_auto_realm(cx, self);
+            let mut cx = realm.current_realm();
+            PostMessageData::Serialized(
+                jsval_to_webdriver(&mut cx, &self.global(), message, true)
+                    .map_err(|_| Error::InvalidState(None))?,
+            )
+        } else {
+            debug!("structured clone for posting");
+            PostMessageData::StructuredClone(structuredclone::write(cx, message, Some(transfer))?)
+        };
 
         if doomed {
+            debug!("doomed!");
             // TODO: The spec says to optionally report such a case to a dev console.
             return Ok(());
         }

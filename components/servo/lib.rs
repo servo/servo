@@ -53,6 +53,7 @@ mod geolocation_delegate;
 ))]
 mod gstreamer_plugins;
 mod javascript_evaluator;
+mod message_port;
 mod network_manager;
 mod proxies;
 mod responders;
@@ -112,6 +113,7 @@ pub use crate::gamepad_delegate::{
     GamepadDelegate, GamepadHapticEffectRequest, GamepadHapticEffectRequestType,
 };
 pub use crate::geolocation_delegate::{GeolocationDelegate, PositionRequest, PositionWatch};
+pub use crate::message_port::MessagePort;
 pub use crate::network_manager::{CacheEntry, NetworkManager};
 #[cfg(feature = "multiprocess")]
 pub use crate::servo::run_content_process;
