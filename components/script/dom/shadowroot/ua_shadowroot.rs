@@ -33,11 +33,6 @@ pub(crate) trait UAShadowRoot<ShadowTree> {
             .ok()
             .expect("UA shadow tree was not created")
     }
-
-    /// TODO: Remove this method and fix the media element controls to properly be clickable
-    fn should_mark_as_ua_widget(&self) -> bool {
-        true
-    }
 }
 
 pub(crate) trait CreateUAShadowRootForSelf<ShadowTree>:
@@ -124,10 +119,7 @@ impl<T: ?Sized + UAShadowRoot<ShadowTree>, ShadowTree> UAShadowRootHelpers<Shado
                 SlotAssignmentMode::Manual,
             )
             .expect("Attaching UA shadow root failed");
-
-        if self.should_mark_as_ua_widget() {
-            root.upcast::<Node>().mark_in_ua_widget();
-        }
+        root.upcast::<Node>().mark_in_ua_widget();
         root
     }
 

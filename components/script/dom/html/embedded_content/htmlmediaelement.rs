@@ -393,11 +393,6 @@ impl UAShadowRoot<ShadowTree> for HTMLMediaElement {
     fn borrow_for_shadow_tree(&self) -> Ref<'_, Option<ShadowTree>> {
         self.shadow_tree.borrow()
     }
-
-    // TODO: Remove this and properly implement controls in the UA shadow root
-    fn should_mark_as_ua_widget(&self) -> bool {
-        false
-    }
 }
 
 impl HTMLMediaElement {
