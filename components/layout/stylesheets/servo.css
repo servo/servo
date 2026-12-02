@@ -244,6 +244,7 @@ input[type="range"]::slider-fill {
 input[type="range"]::slider-track {
   inline-size: 100%;
   block-size: 4px;
+  box-sizing: border-box;
   background-color: ButtonFace;
   border-color: ButtonBorder;
 }
@@ -259,6 +260,7 @@ input[type="range"]:active::slider-track {
 
 input[type="range"]::slider-fill {
   block-size: 4px;
+  box-sizing: border-box;
   background-color: #007aff;
   border-color: #007aff;
 }
