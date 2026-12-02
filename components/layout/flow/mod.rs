@@ -586,8 +586,6 @@ impl BlockFormattingContext {
                 return;
             }
 
-            flow_layout.baselines = Baselines::offset(&flow_layout.baselines, align_offset);
-
             // Create an `AnonymousFragment` that contains the fragments of the contents,
             // and place it as desired.
             let align_fragment_size = LogicalVec2 {
@@ -612,6 +610,7 @@ impl BlockFormattingContext {
                 std::mem::take(&mut flow_layout.fragments),
                 false, /* is_line_box */
             );
+            flow_layout.baselines = flow_layout.baselines.offset(align_offset);
             flow_layout.fragments = FragmentChildren(vec![WithLogicalRect::new(
                 Fragment::Positioning(align_fragment),
                 align_fragment_rect,
