@@ -2851,9 +2851,8 @@ dependencies = [
 
 [[package]]
 name = "fontsan"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cff76797a10ce7f8439f6e0a5ed06783e26e60d97e28c8c1c623a608ca67cff9"
+version = "0.8.0"
+source = "git+https://github.com/servo/fontsan.git?rev=refs%2Fpull%2F50%2Fhead#9b437d39028561ad725749e713739fe08a54cbf5"
 dependencies = [
  "cc",
  "glob",
@@ -8720,6 +8719,7 @@ version = "0.9.0"
 dependencies = [
  "atomic_refcell",
  "dwrote",
+ "fontsan",
  "harfrust",
  "log",
  "malloc_size_of_derive",
