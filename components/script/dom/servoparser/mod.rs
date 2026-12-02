@@ -655,11 +655,11 @@ impl ServoParser {
         self.document.browsing_context().is_some()
     }
 
-    fn push_string_input_chunk(&self, cx: &mut JSContext, chunk: String) {
+    fn push_string_input_chunk(&self, no_gc: &NoGC, chunk: String) {
         // The input has already been decoded as a string, so doesn't need
         // to be decoded by the network decoder again.
         let chunk = StrTendril::from(chunk);
-        self.push_tendril_input_chunk(cx, chunk);
+        self.push_tendril_input_chunk(no_gc, chunk);
     }
 
     fn parse_sync(&self, cx: &mut JSContext) {
