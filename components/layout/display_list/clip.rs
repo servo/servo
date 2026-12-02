@@ -9,11 +9,13 @@ use malloc_size_of_derive::MallocSizeOf;
 use servo_base::id::ScrollTreeNodeId;
 use style::values::computed::basic_shape::{BasicShape, ClipPath};
 use style::values::computed::position::Position;
-use style::values::computed::{Length, LengthPercentage};
-use style::values::generics::basic_shape::{GenericShapeRadius, ShapeBox, ShapeGeometryBox};
+use style::values::computed::{FillRule as ComputedFillRule, Length, LengthPercentage};
+use style::values::generics::basic_shape::{
+    GenericPolygon, GenericShapeRadius, ShapeBox, ShapeGeometryBox,
+};
 use style::values::generics::position::GenericPositionOrAuto;
-use webrender_api::BorderRadius;
 use webrender_api::units::{LayoutPoint, LayoutRect, LayoutSideOffsets, LayoutSize};
+use webrender_api::{BorderRadius, FillRule, Path, PathBuilder};
 
 use super::{BuilderForBoxFragment, compute_margin_box_radius};
 use crate::fragment_tree::BoxFragmentWithStyle;
@@ -35,14 +37,89 @@ impl Default for ClipId {
     }
 }
 
+#[derive(Clone, MallocSizeOf)]
+pub(crate) enum ClipKind {
+    /// Rounded-rectangular clips, also used to represent rectangle, circular and ellipse clips.
+    Rect {
+        rect: LayoutRect,
+        radii: BorderRadius,
+    },
+    /// Clip path representation required by WebRender. Supporting CSS clip-path.
+    Path {
+        fill_rule: FillRule,
+        /// The rect that contains the path, in spatial node's coordinate space. Clips the content
+        /// outside of the rect.
+        path_containing_rect: LayoutRect,
+        /// The clip path, in the coordinate space of the path_containing_rect.
+        path: Path,
+    },
+}
+
+impl ClipKind {
+    fn from_css_polygon(
+        polygon: &GenericPolygon<LengthPercentage>,
+        layout_box: LayoutRect,
+    ) -> Self {
+        let box_height = Length::new(layout_box.height());
+        let box_width = Length::new(layout_box.width());
+
+        // Pre-emptively snap to device-pixel when calculating the origin of the layout box.
+        // This allow us to place the path clip properly after the snap within WebRender.
+        // TODO: should round to nearest device-pixel considering the DPR.
+        let offset_to_containing_block = layout_box.min.to_vector().round();
+        let vertices = polygon
+            .coordinates
+            .iter()
+            .map(|coordinate| {
+                LayoutPoint::new(
+                    coordinate.0.resolve(box_width).px(),
+                    coordinate.1.resolve(box_height).px(),
+                ) + offset_to_containing_block
+            })
+            .collect::<Vec<_>>();
+
+        // Follows Firefox by inflating the rectangle so that it doesn't clip the path's
+        // anti-aliasing.
+        // TODO: should inflate by one device-pixel considering the DPR.
+        let path_containing_rect = LayoutRect::from_points(vertices.clone()).inflate(1.0, 1.0);
+
+        // Returning zero clip for safety, note that stylo should prevent this from happening.
+        let Some(first_vertex) = vertices.first().cloned() else {
+            return ClipKind::Rect {
+                rect: LayoutRect::zero(),
+                radii: BorderRadius::zero(),
+            };
+        };
+
+        let origin = path_containing_rect.min;
+        let mut path_builder = PathBuilder::new();
+
+        path_builder.begin(first_vertex - origin.to_vector());
+        for vertex in &vertices[1..] {
+            path_builder.line_to(*vertex - origin.to_vector());
+        }
+        path_builder.end(true);
+
+        let fill_rule = match polygon.fill {
+            ComputedFillRule::Nonzero => FillRule::Nonzero,
+            ComputedFillRule::Evenodd => FillRule::Evenodd,
+        };
+
+        ClipKind::Path {
+            fill_rule,
+            path_containing_rect,
+            path: path_builder.build(),
+        }
+    }
+}
+
 /// All the information needed to create a clip on a WebRender display list. These are created at
 /// two times: during `StackingContextTree` creation and during WebRender display list construction.
 /// Only the former are stored in a [`ClipStore`].
 #[derive(Clone, MallocSizeOf)]
 pub(crate) struct Clip {
     pub id: ClipId,
-    pub radii: BorderRadius,
-    pub rect: LayoutRect,
+    pub clip_kind: ClipKind,
     pub parent_scroll_node_id: ScrollTreeNodeId,
     pub parent_clip_id: ClipId,
 }
@@ -58,7 +135,7 @@ impl StackingContextTreeClipStore {
         &self.0[clip_id.0]
     }
 
-    pub(crate) fn add(
+    pub(crate) fn add_rectangular_clip(
         &mut self,
         radii: webrender_api::BorderRadius,
         rect: LayoutRect,
@@ -68,8 +145,23 @@ impl StackingContextTreeClipStore {
         let id = ClipId(self.0.len());
         self.0.push(Clip {
             id,
-            radii,
-            rect,
+            clip_kind: ClipKind::Rect { rect, radii },
+            parent_scroll_node_id,
+            parent_clip_id,
+        });
+        id
+    }
+
+    pub(crate) fn add_clip(
+        &mut self,
+        clip_kind: ClipKind,
+        parent_scroll_node_id: ScrollTreeNodeId,
+        parent_clip_id: ClipId,
+    ) -> ClipId {
+        let id = ClipId(self.0.len());
+        self.0.push(Clip {
+            id,
+            clip_kind,
             parent_scroll_node_id,
             parent_clip_id,
         });
@@ -85,11 +177,14 @@ impl StackingContextTreeClipStore {
         containing_block_origin: PhysicalPoint<Au>,
     ) -> Option<ClipId> {
         let geometry_box = match clip_path {
-            ClipPath::Shape(_, ShapeGeometryBox::ShapeBox(shape_box)) => *shape_box,
-            ClipPath::Shape(_, ShapeGeometryBox::ElementDependent) => ShapeBox::BorderBox,
-            ClipPath::Box(ShapeGeometryBox::ShapeBox(shape_box)) => *shape_box,
-            ClipPath::Box(ShapeGeometryBox::ElementDependent) => ShapeBox::BorderBox,
-            _ => return None,
+            ClipPath::Shape(_, shape_geometry_box) => {
+                resolve_geometry_box_for_css_layout_box(shape_geometry_box)
+            },
+            ClipPath::Box(shape_geometry_box) => {
+                resolve_geometry_box_for_css_layout_box(shape_geometry_box)
+            },
+            // TODO: url clip source would need SVG <clipPath> supports in layout.
+            ClipPath::Url(_) | ClipPath::None => return None,
         };
         let fragment_builder = BuilderForBoxFragment::new(box_fragment, containing_block_origin);
         let layout_rect = match geometry_box {
@@ -100,17 +195,19 @@ impl StackingContextTreeClipStore {
         };
         if let ClipPath::Shape(shape, _) = clip_path {
             match **shape {
-                BasicShape::Circle(_) | BasicShape::Ellipse(_) | BasicShape::Rect(_) => self
-                    .add_for_basic_shape(
-                        shape,
-                        layout_rect,
-                        parent_scroll_node_id,
-                        parent_clip_chain_id,
-                    ),
-                BasicShape::Polygon(_) | BasicShape::PathOrShape(_) => None,
+                BasicShape::Circle(_) |
+                BasicShape::Ellipse(_) |
+                BasicShape::Rect(_) |
+                BasicShape::Polygon(_) => self.add_for_basic_shape(
+                    shape,
+                    layout_rect,
+                    parent_scroll_node_id,
+                    parent_clip_chain_id,
+                ),
+                BasicShape::PathOrShape(_) => None,
             }
         } else {
-            Some(self.add(
+            Some(self.add_rectangular_clip(
                 match geometry_box {
                     ShapeBox::MarginBox => compute_margin_box_radius(
                         fragment_builder.border_radius(),
@@ -166,8 +263,12 @@ impl StackingContextTreeClipStore {
                     top_right: corner(&rect.round.top_right),
                     bottom_left: corner(&rect.round.bottom_left),
                     bottom_right: corner(&rect.round.bottom_right),
+                    shape_top_left: 1.0,
+                    shape_top_right: 1.0,
+                    shape_bottom_left: 1.0,
+                    shape_bottom_right: 1.0,
                 };
-                Some(self.add(
+                Some(self.add_rectangular_clip(
                     radii,
                     shape_rect,
                     parent_scroll_node_id,
@@ -197,10 +298,19 @@ impl StackingContextTreeClipStore {
                     top_right: radius,
                     bottom_left: radius,
                     bottom_right: radius,
+                    shape_top_left: 1.0,
+                    shape_top_right: 1.0,
+                    shape_bottom_left: 1.0,
+                    shape_bottom_right: 1.0,
                 };
                 let start = center.add_size(&-radius);
                 let rect = LayoutRect::from_origin_and_size(start, radius * 2.);
-                Some(self.add(radii, rect, parent_scroll_node_id, parent_clip_chain_id))
+                Some(self.add_rectangular_clip(
+                    radii,
+                    rect,
+                    parent_scroll_node_id,
+                    parent_clip_chain_id,
+                ))
             },
             BasicShape::Ellipse(ellipse) => {
                 let center = match &ellipse.position {
@@ -225,12 +335,25 @@ impl StackingContextTreeClipStore {
                     top_right: radius,
                     bottom_left: radius,
                     bottom_right: radius,
+                    shape_top_left: 1.0,
+                    shape_top_right: 1.0,
+                    shape_bottom_left: 1.0,
+                    shape_bottom_right: 1.0,
                 };
                 let start = center.add_size(&-radius);
                 let rect = LayoutRect::from_origin_and_size(start, radius * 2.);
-                Some(self.add(radii, rect, parent_scroll_node_id, parent_clip_chain_id))
+                Some(self.add_rectangular_clip(
+                    radii,
+                    rect,
+                    parent_scroll_node_id,
+                    parent_clip_chain_id,
+                ))
             },
-            _ => None,
+            BasicShape::Polygon(polygon) => {
+                let clip_kind = ClipKind::from_css_polygon(polygon, layout_box);
+                Some(self.add_clip(clip_kind, parent_scroll_node_id, parent_clip_chain_id))
+            },
+            BasicShape::PathOrShape(_shape) => None,
         }
     }
 }
@@ -319,4 +442,18 @@ fn compute_shape_radius_for_ellipse(
         },
     };
     LayoutSize::new(radius_x, radius_y)
+}
+
+/// Resolve geometry box for element with associated CSS layout box.
+fn resolve_geometry_box_for_css_layout_box(shape_geometry_box: &ShapeGeometryBox) -> ShapeBox {
+    match shape_geometry_box {
+        ShapeGeometryBox::ElementDependent => ShapeBox::BorderBox,
+        ShapeGeometryBox::ShapeBox(shape_box) => *shape_box,
+
+        // From <https://drafts.csswg.org/css-masking-1/#the-clip-path>
+        // > For elements with associated CSS layout box, the used value for fill-box is content-box
+        // > and for stroke-box and view-box is border-box.
+        ShapeGeometryBox::FillBox => ShapeBox::ContentBox,
+        ShapeGeometryBox::StrokeBox | ShapeGeometryBox::ViewBox => ShapeBox::BorderBox,
+    }
 }
