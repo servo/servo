@@ -33,6 +33,7 @@ use crate::positioned::{
     AbsolutelyPositionedBox, PositioningContext, PositioningContextLength, StaticPositionRect,
     relative_adjustement,
 };
+use crate::style_ext::ComputedValuesExt;
 
 pub(super) struct LineMetrics {
     /// The block offset of the line start in the containing
@@ -569,7 +570,13 @@ impl LineItemLayout<'_, '_> {
         // The block start of the TextRun is often zero (meaning it has the same font metrics as the
         // inline box's strut), but for children of the inline formatting context root or for
         // fallback fonts that use baseline relative alignment, it might be different.
-        let font_metrics = text_item.info.font_info.font.horizontal_metrics();
+        let metrics_type = text_item
+            .text_fragment_run_data
+            .inline_styles
+            .style
+            .borrow()
+            .font_metrics_type();
+        let font_metrics = text_item.info.font_info.font.metrics(metrics_type);
         let start_corner = LogicalVec2 {
             inline: self.current_state.inline_advance,
             block: self.current_state.baseline_offset -
