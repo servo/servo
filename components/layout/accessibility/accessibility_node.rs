@@ -1016,9 +1016,21 @@ impl DirtyState {
 
 static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLock::new(|| {
     [
+        (local_name!("abbr"), Role::Abbr),
+        (local_name!("address"), Role::Group),
         (local_name!("article"), Role::Article),
+        // TODO(#50403): role for <aside> depends on context.
         (local_name!("aside"), Role::Complementary),
+        (local_name!("blockquote"), Role::Blockquote),
         (local_name!("body"), Role::RootWebArea),
+        (local_name!("code"), Role::Code),
+        (local_name!("dd"), Role::Definition),
+        (local_name!("del"), Role::ContentDeletion),
+        (local_name!("dfn"), Role::Term),
+        (local_name!("dl"), Role::DescriptionList),
+        (local_name!("dt"), Role::Term),
+        (local_name!("em"), Role::Emphasis),
+        // TODO(#50403): role for <footer> depends on context.
         (local_name!("footer"), Role::ContentInfo),
         (local_name!("h1"), Role::Heading),
         (local_name!("h2"), Role::Heading),
@@ -1026,11 +1038,20 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
         (local_name!("h4"), Role::Heading),
         (local_name!("h5"), Role::Heading),
         (local_name!("h6"), Role::Heading),
+        // TODO(#50403): role for <header> depends on context.
         (local_name!("header"), Role::Banner),
+        // NOTE(#50406): <hgroup> may affect role of descendant elements.
+        (local_name!("hgroup"), Role::Group),
         (local_name!("hr"), Role::Splitter),
+        (local_name!("ins"), Role::ContentInsertion),
         (local_name!("main"), Role::Main),
         (local_name!("nav"), Role::Navigation),
         (local_name!("p"), Role::Paragraph),
+        (local_name!("s"), Role::ContentDeletion),
+        // TODO(#50408): role for <section> depends on accessible name.
+        (local_name!("section"), Role::Region),
+        (local_name!("strong"), Role::Strong),
+        (local_name!("time"), Role::Time),
     ]
     .into_iter()
     .collect()
