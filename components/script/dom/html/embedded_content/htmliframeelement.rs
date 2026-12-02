@@ -18,7 +18,7 @@ use net_traits::request::Destination;
 use profile_traits::generic_channel::channel;
 use script_bindings::cell::DomRefCell;
 use script_bindings::domstring::TracedDOMString;
-use script_traits::{NewPipelineInfo, UpdatePipelineIdReason};
+use script_traits::UpdatePipelineIdReason;
 use servo_base::id::{BrowsingContextId, PipelineId, WebViewId};
 use servo_constellation_traits::{
     IFrameLoadInfo, IFrameLoadInfoWithData, LoadData, LoadOrigin, NavigationHistoryBehavior,
@@ -28,6 +28,9 @@ use servo_url::ServoUrl;
 use style::attr::{AttrValue, LengthOrPercentageOrAuto};
 use stylo_atoms::Atom;
 
+use crate::browsing_context::{
+    InitialBrowsingContextDetails, create_a_new_browsing_context_and_document,
+};
 use crate::dom::bindings::codegen::Bindings::HTMLIFrameElementBinding::HTMLIFrameElementMethods;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::Window_Binding::WindowMethods;
 use crate::dom::bindings::codegen::UnionTypes::TrustedHTMLOrString;
@@ -49,18 +52,12 @@ use crate::dom::performance::performanceresourcetiming::InitiatorType;
 use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
 use crate::dom::windowproxy::WindowProxy;
 use crate::event_loop::document_loader::{LoadBlocker, LoadType};
-use crate::event_loop::script_thread::{ScriptThread, with_script_thread};
+use crate::event_loop::script_thread::ScriptThread;
 use crate::event_loop::script_window_proxies::ScriptWindowProxies;
 use crate::fetch::network_listener::ResourceTimingListener;
 use crate::navigation::{
     determine_creation_sandboxing_flags, determine_iframe_element_referrer_policy,
 };
-
-#[derive(PartialEq)]
-enum PipelineType {
-    InitialAboutBlank,
-    Navigation,
-}
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum ProcessingMode {
@@ -207,7 +204,6 @@ impl HTMLIFrameElement {
         self.start_new_pipeline(
             cx,
             load_data,
-            PipelineType::Navigation,
             history_handling,
             mode,
             target_snapshot_params,
@@ -218,7 +214,6 @@ impl HTMLIFrameElement {
         &self,
         cx: &mut JSContext,
         mut load_data: LoadData,
-        pipeline_type: PipelineType,
         history_handling: NavigationHistoryBehavior,
         mode: ProcessingMode,
         target_snapshot_params: TargetSnapshotParams,
@@ -238,13 +233,7 @@ impl HTMLIFrameElement {
         }
 
         if load_data.url.scheme() != "javascript" {
-            self.continue_navigation(
-                cx,
-                load_data,
-                pipeline_type,
-                history_handling,
-                target_snapshot_params,
-            );
+            self.continue_navigation(cx, load_data, history_handling, target_snapshot_params);
             return;
         }
 
@@ -276,7 +265,7 @@ impl HTMLIFrameElement {
                     }
                     load_data.about_base_url = doc.root().about_base_url();
                 }
-                this.continue_navigation(cx, load_data, pipeline_type, history_handling, target_snapshot_params);
+                this.continue_navigation(cx, load_data, history_handling, target_snapshot_params);
             }));
     }
 
@@ -293,7 +282,6 @@ impl HTMLIFrameElement {
         &self,
         cx: &mut JSContext,
         load_data: LoadData,
-        pipeline_type: PipelineType,
         history_handling: NavigationHistoryBehavior,
         target_snapshot_params: TargetSnapshotParams,
     ) {
@@ -331,56 +319,19 @@ impl HTMLIFrameElement {
                 ..Default::default()
             });
 
-        match pipeline_type {
-            PipelineType::InitialAboutBlank => {
-                self.about_blank_pipeline_id.set(Some(new_pipeline_id));
-
-                let load_info = IFrameLoadInfoWithData {
-                    info: load_info,
-                    load_data: load_data.clone(),
-                    old_pipeline_id,
-                    viewport_details,
-                };
-                window
-                    .as_global_scope()
-                    .script_to_constellation_chan()
-                    .send(ScriptToConstellationMessage::ScriptNewIFrame(load_info))
-                    .unwrap();
-
-                let new_pipeline_info = NewPipelineInfo {
-                    webview_state: (*window.webview_state()).clone(),
-                    parent_info: Some(window.pipeline_id()),
-                    new_pipeline_id,
-                    browsing_context_id,
-                    opener: None,
-                    load_data,
-                    viewport_details,
-                    user_content_manager_id: None,
-                    target_snapshot_params,
-                    frame_name: self.frame_name(),
-                };
-
-                self.pipeline_id.set(Some(new_pipeline_id));
-                with_script_thread(|script_thread| {
-                    script_thread.spawn_pipeline(cx, new_pipeline_info);
-                });
-            },
-            PipelineType::Navigation => {
-                let load_info = IFrameLoadInfoWithData {
-                    info: load_info,
-                    load_data,
-                    old_pipeline_id,
-                    viewport_details,
-                };
-                window
-                    .as_global_scope()
-                    .script_to_constellation_chan()
-                    .send(ScriptToConstellationMessage::ScriptLoadedURLInIFrame(
-                        load_info,
-                    ))
-                    .unwrap();
-            },
-        }
+        let load_info = IFrameLoadInfoWithData {
+            info: load_info,
+            load_data,
+            old_pipeline_id,
+            viewport_details,
+        };
+        window
+            .as_global_scope()
+            .script_to_constellation_chan()
+            .send(ScriptToConstellationMessage::ScriptLoadedURLInIFrame(
+                load_info,
+            ))
+            .unwrap();
     }
 
     /// When an iframe is first inserted into the document,
@@ -623,9 +574,26 @@ impl HTMLIFrameElement {
     /// Synchronously create a new browsing context; this is not a navigation.
     fn create_nested_browsing_context(&self, cx: &mut JSContext) {
         // Step 1. Let parentNavigable be element's node navigable.
-        let document = self.owner_document();
+        let creator_document = self.owner_document();
         let window = self.owner_window();
-        let pipeline_id = Some(window.pipeline_id());
+        let pipeline_id = window.pipeline_id();
+
+        let browsing_context_id = BrowsingContextId::new();
+        let webview_id = window.window_proxy().webview_id();
+        let new_pipeline_id = PipelineId::new();
+        self.pending_pipeline_id.set(Some(new_pipeline_id));
+        self.pipeline_id.set(Some(new_pipeline_id));
+        self.about_blank_pipeline_id.set(Some(new_pipeline_id));
+        self.webview_id.set(Some(webview_id));
+        self.browsing_context_id.set(Some(browsing_context_id));
+
+        let viewport_details = window
+            .get_iframe_viewport_details_if_known(cx, browsing_context_id)
+            .unwrap_or_else(|| ViewportDetails {
+                hidpi_scale_factor: window.device_pixel_ratio(),
+                ..Default::default()
+            });
+
         // Step 4. Let targetName be null.
         // Step 5. If element has a name content attribute,
         // then set targetName to the value of that attribute.
@@ -633,54 +601,92 @@ impl HTMLIFrameElement {
             .upcast::<Element>()
             .get_name()
             .map(TracedDOMString::from);
+
+        let inherited_upgrade_insecure_navigations_set = window
+            .as_global_scope()
+            .upgrade_insecure_navigations_set()
+            .clone();
+
         // Step 6. Let documentState be a new document state, with
         let mut load_data = LoadData::new(
             // > initiator origin
             // >     document's origin
-            LoadOrigin::Script(document.origin().snapshot()),
+            LoadOrigin::Script(creator_document.origin().snapshot()),
             ServoUrl::parse("about:blank").unwrap(),
             // > about base URL
             // >     document's about base URL
-            Some(document.base_url()),
-            pipeline_id,
+            creator_document.about_base_url(),
+            Some(pipeline_id),
             window.as_global_scope().get_referrer(),
-            document.get_referrer_policy(),
+            creator_document.get_referrer_policy(),
             Some(window.as_global_scope().is_secure_context()),
-            Some(document.insecure_requests_policy()),
-            window
-                .as_global_scope()
-                .upgrade_insecure_navigations_set()
-                .clone(),
-            document.has_trustworthy_ancestor_or_current_origin(),
+            Some(creator_document.insecure_requests_policy()),
+            inherited_upgrade_insecure_navigations_set.clone(),
+            creator_document.has_trustworthy_ancestor_or_current_origin(),
             self.sandboxing_flag_set(),
         );
         load_data.is_initial_about_blank = true;
         load_data.destination = Destination::IFrame;
         load_data.policy_container = Some(window.as_global_scope().policy_container());
 
-        // Step 7. Let navigable be a new navigable.
-        let browsing_context_id = BrowsingContextId::new();
-        let webview_id = window.window_proxy().webview_id();
-        self.pipeline_id.set(None);
-        self.pending_pipeline_id.set(None);
-        self.webview_id.set(Some(webview_id));
-        self.browsing_context_id.set(Some(browsing_context_id));
-        // Step 8. Initialize the navigable navigable given documentState and parentNavigable.
-        self.start_new_pipeline(
-            cx,
+        let load_info = IFrameLoadInfo {
+            parent_pipeline_id: pipeline_id,
+            browsing_context_id,
+            webview_id,
+            new_pipeline_id,
+            is_private: false, // FIXME
+            inherited_secure_context: load_data.inherited_secure_context,
+            history_handling: NavigationHistoryBehavior::Push,
+            target_snapshot_params: snapshot_self(self),
+            name: self
+                .frozen_name
+                .borrow()
+                .as_ref()
+                .map(TracedDOMString::str)
+                .as_deref()
+                .map(ToString::to_string),
+        };
+
+        let load_info = IFrameLoadInfoWithData {
+            info: load_info,
             load_data,
-            PipelineType::InitialAboutBlank,
-            NavigationHistoryBehavior::Push,
-            ProcessingMode::FirstTime,
-            snapshot_self(self),
+            old_pipeline_id: None,
+            viewport_details,
+        };
+        window
+            .as_global_scope()
+            .script_to_constellation_chan()
+            .send(ScriptToConstellationMessage::ScriptNewIFrame(load_info))
+            .unwrap();
+
+        // Step 3. Let browsingContext and document be the result of creating a new browsing context
+        //   and document given element's node document, element, and group.
+        let details = InitialBrowsingContextDetails {
+            webview_state: window.webview_state(),
+            parent_info: Some(pipeline_id),
+            viewport_details,
+            opener: None,
+            inherited_secure_context: Some(window.as_global_scope().is_secure_context()),
+            frame_name: self.frozen_name.borrow().clone().map(TracedDOMString::root),
+            frame_element: Some(self),
+            new_pipeline_id,
+            browsing_context_id,
+            user_content_manager_id: None,
+            inherited_upgrade_insecure_navigations_set,
+            has_trustworthy_ancestor_origin: creator_document
+                .has_trustworthy_ancestor_or_current_origin(),
+            inherited_insecure_requests_policy: Some(creator_document.insecure_requests_policy()),
+        };
+        let _document = create_a_new_browsing_context_and_document(
+            cx,
+            Some(&creator_document),
+            Some(self.upcast()),
+            details,
         );
-        // > navigable target name
-        // >     targetName
-        if let Some(window) = self.GetContentWindow() &&
-            let Some(window_name) = &*self.frozen_name.borrow()
-        {
-            window.set_name(window_name);
-        }
+
+        // Step 7. Let navigable be a new navigable.
+        // Step 8. Initialize the navigable navigable given documentState and parentNavigable.
+        // TODO
     }
 
     fn destroy_nested_browsing_context(&self) {

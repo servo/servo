@@ -177,10 +177,10 @@ use crate::scripting::fetching_options::ScriptFetchOptions;
 use crate::scripting::script_execution::{RethrowErrors, ScriptOptions};
 use crate::tasks::task_queue::TaskQueue;
 
-struct RealmPrerequisites {
-    user_scripts: Rc<Vec<UserScript>>,
-    layout_config: LayoutConfig,
-    image_cache: Arc<dyn ImageCache>,
+pub(crate) struct RealmPrerequisites {
+    pub(crate) user_scripts: Rc<Vec<UserScript>>,
+    pub(crate) layout_config: LayoutConfig,
+    pub(crate) image_cache: Arc<dyn ImageCache>,
 }
 
 thread_local!(static SCRIPT_THREAD_ROOT: Cell<Option<*const ScriptThread>> = const { Cell::new(None) });
@@ -3191,8 +3191,12 @@ impl ScriptThread {
 
     /// Window was resized, but this script was not active, so don't reflow yet
     fn handle_resize_inactive_msg(&self, id: PipelineId, new_viewport_details: ViewportDetails) {
-        let window = self.documents.borrow().find_window(id)
-            .expect("ScriptThread: received a resize msg for a pipeline not in this script thread. This is a bug.");
+        let Some(window) = self.documents.borrow().find_window(id) else {
+            // This can happen when a navigation away from about:blank begins
+            // and the iframe is resized.
+            warn!("ScriptThread: received a resize msg for a pipeline not in this script thread.");
+            return;
+        };
         window.set_viewport_details(new_viewport_details);
     }
 
@@ -3636,22 +3640,7 @@ impl ScriptThread {
             },
         };
 
-        #[cfg(feature = "devtools")]
-        {
-            if self.senders.devtools_server_sender.is_some() &&
-                let Some(debugger_global) = &self.debugger_global
-            {
-                debugger_global.fire_add_debuggee(
-                    cx,
-                    window.upcast(),
-                    incomplete.pipeline_id,
-                    None,
-                );
-            }
-
-            self.devtools_state
-                .notify_pipeline_created(incomplete.pipeline_id);
-        }
+        self.post_create_realm(cx, incomplete.pipeline_id, &window);
 
         let mut realm = enter_auto_realm(cx, &*window);
         let cx = &mut realm;
@@ -4721,7 +4710,16 @@ impl ScriptThread {
         with_script_thread(|script_thread| script_thread.online.get())
     }
 
-    fn realm_prerequisites(
+    pub(crate) fn track_document(document: &Document) {
+        with_script_thread(|script_thread| {
+            script_thread
+                .documents
+                .borrow_mut()
+                .insert(document.pipeline_id(), document)
+        });
+    }
+
+    pub(crate) fn realm_prerequisites(
         &self,
         webview_state: &WebViewState,
         new_pipeline_id: PipelineId,
@@ -4798,7 +4796,7 @@ impl ScriptThread {
     /// creating a new realm given agent and the following customizations:
     /// > For the global object, create a new Window object.
     /// > For the global this binding, use browsingContext's WindowProxy object.
-    fn create_window_and_browsing_context(
+    pub(crate) fn create_window_and_browsing_context(
         &self,
         cx: &mut JSContext,
         webview_state: Rc<WebViewState>,
@@ -4881,6 +4879,24 @@ impl ScriptThread {
         }
 
         window
+    }
+
+    pub(crate) fn post_create_realm(
+        &self,
+        cx: &mut JSContext,
+        pipeline_id: PipelineId,
+        window: &Window,
+    ) {
+        #[cfg(feature = "devtools")]
+        {
+            if self.senders.devtools_server_sender.is_some() &&
+                let Some(debugger_global) = &self.debugger_global
+            {
+                debugger_global.fire_add_debuggee(cx, window.upcast(), pipeline_id, None);
+            }
+
+            self.devtools_state.notify_pipeline_created(pipeline_id);
+        }
     }
 }
 

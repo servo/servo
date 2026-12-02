@@ -2540,7 +2540,7 @@ impl Document {
     }
 
     /// <https://html.spec.whatwg.org/multipage/#completely-finish-loading>
-    fn completely_finish_loading(&self) {
+    pub(crate) fn completely_finish_loading(&self) {
         // Step 1. Assert: document's browsing context is non-null.
         // TODO: Adding this assert fails a lot of tests
 
@@ -2715,6 +2715,12 @@ impl Document {
             self.current_the_end_loading_phase
                 .set(TheEndLoadingPhase::ProcessingDeferredScripts);
         }
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#ready-for-post-load-tasks>
+    pub(crate) fn mark_ready_for_post_load_tasks(&self) {
+        self.current_the_end_loading_phase
+            .set(TheEndLoadingPhase::Done);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#pending-parsing-blocking-script>
