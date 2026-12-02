@@ -3190,9 +3190,9 @@ impl ScriptThread {
     /// Window was resized, but this script was not active, so don't reflow yet
     fn handle_resize_inactive_msg(&self, id: PipelineId, new_viewport_details: ViewportDetails) {
         let Some(window) = self.documents.borrow().find_window(id) else {
-            warn!(
-                "ScriptThread: received a resize msg for a pipeline not in this script thread. This is a bug."
-            );
+            // This can happen when a navigation away from about:blank begins
+            // and the iframe is resized.
+            warn!("ScriptThread: received a resize msg for a pipeline not in this script thread.");
             return;
         };
         window.set_viewport_details(new_viewport_details);
