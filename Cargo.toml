@@ -30,8 +30,8 @@ publish = true
 rust-version = "1.88.0"
 
 [workspace.dependencies]
-accesskit = { version = "0.24.0", features = ["serde"] }
-accesskit_consumer = "0.35.0"
+accesskit = { version = "0.25", features = ["serde"] }
+accesskit_consumer = "0.39"
 aes = { version = "0.9", features = ["zeroize"] }
 aes-gcm = { version = "0.11", features = ["hazmat", "zeroize"] }
 aes-kw = { version = "0.3", features = ["zeroize"] }
@@ -79,9 +79,9 @@ dwrote = "0.11.5"
 ecdsa = "0.17"
 ed25519-dalek = { version = "3.0", features = ["alloc", "pkcs8", "rand_core", "zeroize"] }
 ed448-goldilocks = "=0.14.0-pre.15"
-egui = "0.34.3"
-egui-winit = { version = "0.34.3", default-features = false }
-egui_glow = "0.34.3"
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
+egui-winit = { version = "0.38", default-features = false }
+egui_glow = "0.38"
 elliptic-curve = { version = "0.14", features = ["pkcs8"] }
 encoding_rs = { version = "0.8", features = ["serde"] }
 env_filter = "0.1.4"

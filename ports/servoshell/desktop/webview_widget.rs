@@ -29,7 +29,7 @@ impl WebViewWidget {
         can_take_focus: bool,
     ) -> Self {
         Self {
-            id: egui::Id::new(webview.id()),
+            id: egui::Id::unique(webview.id()),
             webview,
             scale_factor,
             available_rect,
