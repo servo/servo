@@ -632,12 +632,9 @@ fn offset_parent_fragments(node: ServoLayoutNode<'_>) -> Option<OffsetParentFrag
     while let Some(parent_node) = maybe_parent_node {
         maybe_parent_node = unsafe { parent_node.dangerous_dom_parent() };
 
-        if let Some(parent_fragment) =
-            parent_node.with_fragments(|fragments| fragments.first().cloned())
-        {
-            let Some(parent_fragment) = parent_fragment.retrieve_box_fragment() else {
-                continue;
-            };
+        if let Some(offset_parent_fragments) = parent_node.with_fragments(|fragments| {
+            let parent_fragment = fragments.first()?;
+            let parent_fragment = parent_fragment.retrieve_box_fragment()?;
 
             let grandparent_fragment = maybe_parent_node
                 .and_then(|node| node.with_fragments(|fragments| fragments.first().cloned()));
@@ -659,6 +656,10 @@ fn offset_parent_fragments(node: ServoLayoutNode<'_>) -> Option<OffsetParentFrag
                     grandparent: grandparent_fragment,
                 });
             }
+
+            None
+        }) {
+            return Some(offset_parent_fragments);
         }
     }
 
