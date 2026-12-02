@@ -3,21 +3,13 @@
     <head>
         <link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
         <style>
-          *{
-            font-size: 20px;
-            font-family: 'ahem';
-            line-height: 1;
+          #test{
+            font: 20px/1 Ahem;
+            padding-top: 40px;
+            display: inline-block;
           }
-            div {
-                display: inline-block;
-                height: 60px; border: solid;
-                padding: 40px 0 0 0;
-                /*
-                100/2 - 20/2 = 40
-                100 - 40 = 60
-                */
-            }
         </style>
     </head>
-    foo<div>bar</div>
+    <p>Test passes if the 2 "Filler text" are both on the same line</p>
+    Filler text<div id="test">Filler text</div>
 </html>
