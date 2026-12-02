@@ -9,10 +9,11 @@ use std::mem;
 use std::time::{Duration, Instant};
 
 use embedder_traits::{
-    Cursor, CursorMetadata, EditingAction, EmbedderMsg, ImeEvent, InputEvent, InputEventId, InputEventOutcome,
-    InputEventResult, KeyboardEvent as EmbedderKeyboardEvent, MouseButton, MouseButtonAction,
-    MouseButtonEvent, MouseLeftViewportEvent, MouseMoveEvent, TouchEvent as EmbedderTouchEvent, TouchEventType,
-    TouchId, TouchPointerType, UntrustedNodeAddress, WheelEvent as EmbedderWheelEvent,
+    Cursor, CursorMetadata, EditingAction, EmbedderMsg, ImeEvent, InputEvent, InputEventId,
+    InputEventOutcome, InputEventResult, KeyboardEvent as EmbedderKeyboardEvent, MouseButton,
+    MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent, MouseMoveEvent,
+    TouchEvent as EmbedderTouchEvent, TouchEventType, TouchId, TouchPointerType,
+    UntrustedNodeAddress, WheelEvent as EmbedderWheelEvent,
 };
 #[cfg(feature = "gamepad")]
 use embedder_traits::{
@@ -27,8 +28,7 @@ use keyboard_types::{
 use layout_api::{HitTestFlags, ScrollContainerQueryFlags, node_id_from_scroll_id};
 use log::warn;
 use net_traits::image_cache::{
-    Image, ImageCacheResponseCallback, ImageCacheResult, ImageLoadListener,
-    ImageOrMetadataAvailable, ImageResponse, PendingImageId,
+    Image, ImageCacheResult, ImageOrMetadataAvailable, ImageResponse, PendingImageId,
 };
 use net_traits::request::InternalRequest;
 use pixels::PixelFormat;
@@ -82,8 +82,8 @@ use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::inputevent::HitTestResult;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
-use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElementTraits;
 use crate::dom::layout_image::fetch_image_for_layout;
+use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElementTraits;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{self, Node, NodeTraits};
 use crate::dom::pointerevent::{PointerEvent, PointerId};
@@ -643,7 +643,7 @@ impl DocumentEventHandler {
     ) -> Option<Cursor> {
         let cache_result = self.window.image_cache().get_cached_image_status(
             ServoUrl::from_url((*url).clone()),
-            self.window.origin().immutable().clone(),
+            self.window.origin().immutable(),
             None,
         );
         match cache_result {
@@ -655,29 +655,14 @@ impl DocumentEventHandler {
                 // If there are no cursor image callbacks associated with this pending image id,
                 // register a callback and add a listener for the image load response.
                 if !self.cursor_callback_registered.borrow().contains(&id) {
-                    let sender = self.register_cursor_image_cache_callback(id, cursor_metadata);
-                    self.window
-                        .image_cache()
-                        .add_listener(ImageLoadListener::new(
-                            sender,
-                            self.window.pipeline_id(),
-                            id,
-                        ));
+                    self.register_cursor_image_cache_callback(id, cursor_metadata);
                 }
                 None
             },
             ImageCacheResult::ReadyForRequest(id) => {
                 // If the result is ReadyForRequest, then there are no pending loads for this image
                 // id. Register a callback and add a listener, then trigger the fetch job.
-                let sender = self.register_cursor_image_cache_callback(id, cursor_metadata);
-                self.window
-                    .image_cache()
-                    .add_listener(ImageLoadListener::new(
-                        sender,
-                        self.window.pipeline_id(),
-                        id,
-                    ));
-
+                self.register_cursor_image_cache_callback(id, cursor_metadata);
                 fetch_image_for_layout(
                     (*url).clone().into(),
                     node,
@@ -695,7 +680,7 @@ impl DocumentEventHandler {
         &self,
         id: PendingImageId,
         cursor_metadata: CursorMetadata,
-    ) -> ImageCacheResponseCallback {
+    ) {
         let document = self.window.Document();
         // Add the image id to the set of images with a pending cursor callback.
         {
@@ -703,7 +688,7 @@ impl DocumentEventHandler {
             pending_image_ids.insert(id);
         }
         self.window
-            .register_image_cache_listener(id, move |response, _| {
+            .register_image_cache_listener(id, move |response, cx| {
                 let cursor_metadata = cursor_metadata.clone();
                 let ImageResponse::Loaded(image, _) = response.response else {
                     // We're only listening for fully loaded rasterized images
@@ -716,7 +701,7 @@ impl DocumentEventHandler {
                     .remove(&id);
                 event_handler.process_cursor_image_response(image, cursor_metadata);
                 // Trigger a new hit test to update the cursor, if necessary
-                event_handler.handle_refresh_cursor();
+                event_handler.handle_refresh_cursor(cx);
             })
     }
 

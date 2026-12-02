@@ -623,22 +623,3 @@ pub struct LCPCandidateID(pub u64);
 /// [`ContainerTimingRecord::root_element`]: ../../layout_api/struct.ContainerTimingRecord.html
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
 pub struct ContainerTimingID(pub u64);
-
-/// A unique identifier for a custom cursor icon, generated after resolving the cursor icon image.
-#[derive(
-    Clone, Copy, Debug, Default, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize, Hash,
-)]
-pub struct CursorId(usize);
-
-impl CursorId {
-    pub fn new(id: usize) -> CursorId {
-        CursorId(id)
-    }
-}
-
-impl Deref for CursorId {
-    type Target = usize;
-    fn deref(&self) -> &usize {
-        &self.0
-    }
-}
