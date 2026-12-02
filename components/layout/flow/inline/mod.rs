@@ -89,7 +89,7 @@ use app_units::{Au, MAX_AU};
 use atomic_refcell::AtomicRef;
 use bitflags::bitflags;
 use construct::InlineFormattingContextBuilder;
-use fonts::{FontMetrics, FontRef, ShapedTextSlice};
+use fonts::{FontMetrics, FontMetricsType, FontRef, ShapedTextSlice};
 use icu_locale_core::LanguageIdentifier;
 use icu_properties::props::{EnumeratedProperty, LineBreak as ICULineBreak};
 use icu_segmenter::options::{LineBreakOptions, LineBreakStrictness, LineBreakWordOption};
@@ -1800,7 +1800,8 @@ impl InlineFormattingContextLayout<'_> {
         // If the metrics of this font don't match the default font, we are likely using another
         // font from the font list or a fallback and should incorporate its block size into the block
         // size of the container.
-        let font_metrics = info.font_info.font.horizontal_metrics();
+        let metrics_type = current_inline_container_state.style.font_metrics_type();
+        let font_metrics = info.font_info.font.metrics(metrics_type);
         if current_inline_container_state
             .font_metrics
             .block_metrics_meaningfully_differ(font_metrics)
@@ -2612,9 +2613,10 @@ impl InlineContainerState {
         parent_container: Option<&InlineContainerState>,
         default_font: Option<FontRef>,
     ) -> Self {
+        let metrics_type = style.font_metrics_type();
         let font_metrics = default_font
             .as_ref()
-            .map(|font| font.horizontal_metrics().clone())
+            .map(|font| font.metrics(metrics_type).clone())
             .unwrap_or_else(FontMetrics::empty);
         let mut baseline_offset = Au::zero();
         let mut strut_block_sizes = {
@@ -2755,8 +2757,7 @@ impl InlineContainerState {
                 // The `baseline` keyword uses the dominant baseline choice of the parent.
                 let baseline = match self.style.get_dominant_baseline() {
                     DominantBaseline::Auto
-                        if self.style.writing_mode.is_horizontal() ||
-                            self.style.writing_mode.is_sideways() =>
+                        if self.style.font_metrics_type() == FontMetricsType::Horizontal =>
                     {
                         AlignmentBaseline::Alphabetic
                     },
@@ -2792,9 +2793,9 @@ impl InlineContainerState {
                 self.font_metrics.descent - child_block_size.size_for_baseline_positioning.descent
             },
             AlignmentBaseline::Central => {
-                // FIXME: This is just a heuristic, halfway between text-top and text-bottom.
-                // It should be between ideographic-over and ideographic-under, assigned to
-                // bsln value 1 in TrueType AAT.
+                // FIXME: This is just a heuristic for horizontal orientation, halfway between
+                // text-top and text-bottom. It should be between ideographic-over and
+                // ideographic-under, assigned to bsln value 1 in TrueType AAT.
                 (child_block_size.size_for_baseline_positioning.ascent - self.font_metrics.ascent +
                     self.font_metrics.descent -
                     child_block_size.size_for_baseline_positioning.descent)

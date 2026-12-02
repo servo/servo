@@ -72,7 +72,7 @@ const MAXIMUM_SHAPE_CACHE_STRING_BYTE_LENGTH: usize = 4096;
 const MAXIMUM_SHAPE_CACHE_ENTRIES: usize = 4096;
 
 /// The orientation of a requested [`FontMetrics`]: either horizontal or vertical.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum FontMetricsType {
     Horizontal,
     Vertical,

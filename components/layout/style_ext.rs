@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use app_units::Au;
+use fonts::FontMetricsType;
 use layout_api::{AxesOverflow, LayoutElementType, LayoutNode, LayoutNodeType};
 use malloc_size_of_derive::MallocSizeOf;
 use servo_config::pref;
@@ -397,6 +398,8 @@ pub(crate) trait ComputedValuesExt {
     /// Whether or not this style causes conditional hanging in inline layout
     /// i.e. if it is `white-space-collapse: preserve` and `text-wrap-mode: wrap`.
     fn white_space_may_hang_conditionally(&self) -> bool;
+    /// Get the [`FontMetricsType`] for these [`ComputedValues`] based on the writing mode.
+    fn font_metrics_type(&self) -> FontMetricsType;
 }
 
 impl ComputedValuesExt for ComputedValues {
@@ -1201,6 +1204,14 @@ impl ComputedValuesExt for ComputedValues {
     fn white_space_may_hang_conditionally(&self) -> bool {
         *self.get_white_space_collapse() == WhiteSpaceCollapse::Preserve &&
             *self.get_text_wrap_mode() == TextWrapMode::Wrap
+    }
+
+    fn font_metrics_type(&self) -> FontMetricsType {
+        if self.writing_mode.is_horizontal() || self.writing_mode.is_sideways() {
+            FontMetricsType::Horizontal
+        } else {
+            FontMetricsType::Vertical
+        }
     }
 }
 
