@@ -67,7 +67,7 @@ fn api(device: &RefMut<Device>, context: &RefMut<Context>) -> servo::MediaGlApi 
     let major = attributes.version.major;
     let minor = attributes.version.minor;
     match device.connection().gl_api() {
-        GLApi::GL if major >= 3 && minor >= 2 => MediaGlApi::OpenGL3,
+        GLApi::GL if (major, minor) >= (3, 2) => MediaGlApi::OpenGL3,
         GLApi::GL => MediaGlApi::OpenGL,
         GLApi::GLES if major > 1 => MediaGlApi::Gles2,
         GLApi::GLES => MediaGlApi::Gles1,
