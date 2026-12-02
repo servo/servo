@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::any::Any;
 use std::sync::Arc;
 
 use fft_convolver::FFTConvolver;
@@ -289,4 +290,8 @@ impl AudioNodeEngine for ConvolverNode {
     make_message_handler!(
         ConvolverNode: handle_convolver_message
     );
+
+    fn into_any(self: Box<Self>) -> Box<dyn Any> {
+        self
+    }
 }
