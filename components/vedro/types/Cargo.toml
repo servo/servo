@@ -1,0 +1,22 @@
+[package]
+name = "vedro-types"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Types shared between storage backends and their users."
+
+[lib]
+path = "lib.rs"
+
+[features]
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { workspace = true, features = ["derive"], optional = true }
+
+[lints]
+workspace = true
