@@ -517,7 +517,7 @@ impl ReplacedContents {
         let (object_fit_size, mut rect) = self.calculate_fragment_rect(style, size);
         let clip = PhysicalRect::new(PhysicalPoint::origin(), size);
 
-        let base = BaseFragment::new(self.base_fragment_info, PhysicalRect::default());
+        let base = BaseFragment::new(self.base_fragment_info, PhysicalSize::default());
         let logical_rect = |rect| {
             LogicalRect::from_physical(
                 rect,
@@ -796,11 +796,7 @@ impl ReplacedContents {
             // The result doesn't depend on `containing_block_for_children.size.block`,
             // but it depends on `lazy_block_size`, which is probably tied to that.
             depends_on_block_constraints: true,
-            fragments: FragmentChildren::Logical(self.make_fragments(
-                layout_context,
-                &base.style,
-                size,
-            )),
+            fragments: FragmentChildren(self.make_fragments(layout_context, &base.style, size)),
             specific_layout_info: None,
         }
     }

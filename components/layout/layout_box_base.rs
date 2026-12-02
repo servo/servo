@@ -326,8 +326,6 @@ impl LayoutBoxBase {
             physical_origin +=
                 relative_adjustement.to_physical_offset(containing_block.style.writing_mode)
         }
-        // FIXME: this uses interior mutability through an `Arc` and modifies data
-        // shared with the cache. Multiple cache hits probably overwrite each other here.
         fragment.base.set_rect_origin(physical_origin);
 
         Some(WithLogicalRect::new(fragment, logical_rect))
