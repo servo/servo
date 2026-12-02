@@ -9,7 +9,7 @@ use std::sync::atomic::AtomicBool;
 use app_units::Au;
 use atomic_refcell::AtomicRef;
 use euclid::{Point2D, Rect, Size2D};
-use fonts::{FontMetrics, ShapedTextSlice};
+use fonts::{FontRef, ShapedTextSlice};
 use layout_api::BoxAreaType;
 use malloc_size_of_derive::MallocSizeOf;
 use servo_arc::Arc as ServoArc;
@@ -125,8 +125,7 @@ pub(crate) struct TextFragment {
     pub base: BaseFragment,
     #[conditional_malloc_size_of]
     pub run_data: Arc<SharedTextRunData>,
-    #[conditional_malloc_size_of]
-    pub font_metrics: Arc<FontMetrics>,
+    pub font: FontRef,
     pub font_key: FontInstanceKey,
     #[conditional_malloc_size_of]
     pub glyphs: Vec<Arc<ShapedTextSlice>>,

@@ -583,7 +583,8 @@ impl LineItemLayout<'_, '_> {
             },
         };
 
-        let font_key = text_item.info.font_info.font.key(
+        let font = text_item.info.font_info.font.clone();
+        let font_key = font.key(
             self.layout.layout_context.painter_id,
             &self.layout.layout_context.font_context,
         );
@@ -595,7 +596,7 @@ impl LineItemLayout<'_, '_> {
                 Fragment::Text(Arc::new(TextFragment {
                     base: BaseFragment::new(text_item.base_fragment_info, PhysicalRect::zero()),
                     run_data: text_item.text_fragment_run_data,
-                    font_metrics: font_metrics.clone(),
+                    font,
                     font_key,
                     glyphs: text_item.text,
                     justification_adjustment: self.justification_adjustment,
