@@ -82,7 +82,7 @@ impl StaticPositionRect {
         );
         let physical_rect = self
             .rect
-            .as_physical(self.writing_mode, size_in_old_writing_mode);
+            .to_physical(self.writing_mode, size_in_old_writing_mode);
 
         Self {
             writing_mode: parent_writing_mode,
@@ -618,7 +618,7 @@ impl HoistedAbsolutelyPositionedBox {
         hoisted_absolutes_from_children.extend(positioning_context.absolutes);
 
         box_fragment.base.set_rect(
-            adjusted_content_rect.as_physical(containing_block_writing_mode, containing_block_size),
+            adjusted_content_rect.to_physical(containing_block_writing_mode, containing_block_size),
         );
 
         let fragment = Fragment::Box(box_fragment);
@@ -1253,7 +1253,7 @@ impl LayoutRootLayoutInputs {
 
         box_fragment.base.set_rect(
             content_rect
-                .as_physical(
+                .to_physical(
                     self.containing_block_style.writing_mode,
                     self.containing_block_size,
                 )

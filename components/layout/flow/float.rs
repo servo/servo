@@ -1127,16 +1127,12 @@ impl SequentialLayoutState {
             block: new_position_in_bfc.block - block_start_of_containing_block_in_bfc,
         };
 
-        let rect = LogicalRect {
+        LogicalRect {
             start_corner: new_position_in_containing_block,
             size: LogicalVec2::from_physical_size(
                 &box_fragment.content_rect().size,
                 container_writing_mode,
             ),
-        };
-        box_fragment
-            .base
-            .set_rect(rect.as_physical_deprecated(containing_block));
-        rect
+        }
     }
 }
