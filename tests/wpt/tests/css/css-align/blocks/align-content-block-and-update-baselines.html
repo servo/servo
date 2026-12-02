@@ -1,22 +1,28 @@
 <!DOCTYPE html>
 <html>
-    <head>
-        <meta charset="utf-8">
-        <link rel="match" href="align-content-block-and-update-baselines-ref.html">
-        <link rel="help" href="https://drafts.csswg.org/css-align/#distribution-block">
-        <link rel="author" title="Hunain Ahmed" href="https://www.github.com/hunxjunedo">
-        <style>
-          #test{
+
+<head>
+    <meta charset="utf-8">
+    <link rel="match" href="align-content-block-and-update-baselines-ref.html">
+    <link rel="help" href="https://drafts.csswg.org/css-align/#distribution-block">
+    <link rel="help" href="https://github.com/servo/servo/issues/50451">
+    <link rel="author" title="Hunain Ahmed" href="https://www.github.com/hunxjunedo">
+    <style>
+        #test {
             font-size: 20px;
             line-height: 20px;
-          }
-            div {
-                display: inline-block;
-                height: 100px;
-                align-content: center;
-            }
-        </style>
-    </head>
-    <p>Test passes if the 2 "Filler text" are both on the same line</p>
-    Filler text<div id="test">Filler text</div>
+        }
+
+        #align-content {
+            display: inline-block;
+            height: 100px;
+            align-content: center;
+        }
+    </style>
+</head>
+<p>Test passes if the 2 "Filler text" are both <strong>on the same line</strong></p>
+<div id="test">
+    Filler text <div id="align-content">Filler text</div>
+</div>
+
 </html>
