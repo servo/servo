@@ -2,16 +2,18 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::any::Any;
 use std::sync::mpsc::Sender;
 
 use malloc_size_of_derive::MallocSizeOf;
 
-use crate::audio_node::{AudioNodeEngine, AudioNodeMessage, AudioNodeType, BlockInfo, ChannelInfo};
+use crate::audio_node::{AudioNodeEngine, AudioNodeType, BlockInfo, ChannelInfo};
 use crate::block::{Chunk, FRAMES_PER_BLOCK_USIZE, Tick};
 use crate::delay_node::{DelayNode, DelayNodeOptions};
 use crate::param::{Param, ParamType};
 
-// Delay time (in seconds).
+// <https://webaudio.github.io/web-audio-api/#DynamicsCompressorOptions-processing>
+// > const delay = new DelayNode(context, {delayTime: 0.006});
 const DELAY_TIME: f64 = 0.006;
 
 #[derive(Clone, Debug, MallocSizeOf)]
@@ -107,6 +109,21 @@ impl DynamicsCompressorNode {
             makeup_gain_updated ||
             release_updated
     }
+
+    fn handle_dynamics_compressor_message(
+        &self,
+        message: DynamicsCompressorNodeMessage,
+        _sample_rate: f32,
+    ) {
+        match message {
+            DynamicsCompressorNodeMessage::GetAutomaticMakeupGain(tx) => {
+                let _ = tx.send(self.automatic_makeup_gain);
+            },
+            DynamicsCompressorNodeMessage::GetReduction(tx) => {
+                let _ = tx.send(self.reduction);
+            },
+        }
+    }
 }
 
 impl AudioNodeEngine for DynamicsCompressorNode {
@@ -114,6 +131,11 @@ impl AudioNodeEngine for DynamicsCompressorNode {
         AudioNodeType::DynamicsCompressorNode
     }
 
+    // TODO: This is not doing any compression.
+    // Due to lack of WPT tests for the DynamicsCompressorNode, this PR will be focused on
+    // implementing the API.
+    // The dynamic compression processing will be implemented in a subsequent PR,
+    // with more robust testing included.
     fn process(&mut self, inputs: Chunk, info: &BlockInfo) -> Chunk {
         debug_assert!(inputs.len() == 1);
 
@@ -158,17 +180,11 @@ impl AudioNodeEngine for DynamicsCompressorNode {
         }
     }
 
-    fn message_specific(&mut self, message: AudioNodeMessage, sample_rate: f32) {
-        match message {
-            AudioNodeMessage::DynamicsCompressorNode(message) => match message {
-                DynamicsCompressorNodeMessage::GetAutomaticMakeupGain(tx) => {
-                    let _ = tx.send(self.automatic_makeup_gain);
-                },
-                DynamicsCompressorNodeMessage::GetReduction(tx) => {
-                    let _ = tx.send(self.reduction);
-                },
-            },
-            _ => self.message(message, sample_rate),
-        }
+    fn into_any(self: Box<Self>) -> Box<dyn Any> {
+        self
     }
+
+    make_message_handler!(
+        DynamicsCompressorNode: handle_dynamics_compressor_message
+    );
 }

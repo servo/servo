@@ -41,10 +41,6 @@ pub(crate) struct DynamicsCompressorNode {
     knee: Dom<AudioParam>,
     /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-ratio>
     ratio: Dom<AudioParam>,
-    /*
-    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-reduction>
-    reduction: Finite<f32>,
-    */
     /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-attack>
     attack: Dom<AudioParam>,
     /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-makeupgain>
@@ -212,18 +208,22 @@ impl DynamicsCompressorNodeMethods<crate::DomTypeHolder> for DynamicsCompressorN
         ))
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-threshold>
     fn Threshold(&self) -> DomRoot<AudioParam> {
         DomRoot::from_ref(&self.threshold)
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-knee>
     fn Knee(&self) -> DomRoot<AudioParam> {
         DomRoot::from_ref(&self.knee)
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-ratio>
     fn Ratio(&self) -> DomRoot<AudioParam> {
         DomRoot::from_ref(&self.ratio)
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-reduction>
     fn Reduction(&self) -> Finite<f32> {
         let (tx, rx) = mpsc::channel();
         self.source_node
@@ -233,16 +233,19 @@ impl DynamicsCompressorNodeMethods<crate::DomTypeHolder> for DynamicsCompressorN
         Finite::wrap(rx.recv().unwrap())
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-attack>
     fn Attack(&self) -> DomRoot<AudioParam> {
         DomRoot::from_ref(&self.attack)
     }
 
-    fn Release(&self) -> DomRoot<AudioParam> {
-        DomRoot::from_ref(&self.release)
-    }
-
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-makeupgain>
     fn MakeupGain(&self) -> DomRoot<AudioParam> {
         DomRoot::from_ref(&self.makeup_gain)
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-dynamicscompressornode-release>
+    fn Release(&self) -> DomRoot<AudioParam> {
+        DomRoot::from_ref(&self.release)
     }
 }
 
