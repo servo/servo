@@ -23,7 +23,6 @@ use style::servo::selector_parser::PseudoElement;
 use style::values::computed::{AlignmentBaseline, BaselineShift};
 use style::values::generics::box_::BaselineShiftKeyword;
 use style::values::specified::align::AlignFlags;
-use style::values::specified::length::compute_unitless_value_as_servo_character_width;
 use style::values::specified::{Display, TextAlignKeyword};
 
 use crate::cell::ArcRefCell;
@@ -772,10 +771,14 @@ impl ComputeInlineContentSizes for BlockFormattingContext {
         constraint_space: &ConstraintSpace,
     ) -> InlineContentSizesResult {
         let from_input_size = |size: u32| {
-            let intrinsic_size = compute_unitless_value_as_servo_character_width(
-                size as f32,
-                constraint_space.style.get_font().font_size.computed_size(),
-            );
+            // This applies the *converting a character width to pixels* algorithm
+            // as specified in HTML5 § 14.5.4.
+            // FIXME(#4378): Implement the calculation of average character width for
+            //               textual input correctly.
+            let reference_font_size = constraint_space.style.get_font().font_size.computed_size();
+            let average_advance = reference_font_size * 0.5;
+            let max_advance = reference_font_size;
+            let intrinsic_size = (average_advance * (size as f32 - 1.0) + max_advance).finite();
             InlineContentSizesResult {
                 sizes: Au::from(intrinsic_size).into(),
                 depends_on_block_constraints: false,
