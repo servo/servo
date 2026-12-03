@@ -689,7 +689,7 @@ impl PermissionAlgorithm for Bluetooth {
             {
                 continue;
             }
-            let device_id = String::from(allowed_device.deviceId.str());
+            let device_id = String::from(allowed_device.deviceId.clone());
 
             // Step 6.2.
             if let Some(ref filters) = descriptor.filters {

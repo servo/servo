@@ -652,7 +652,7 @@ impl HTMLScriptElement {
             return;
         }
         // Step 5a. Let source text be el’s script text value.
-        let text: Cow<'_, str> = Cow::Owned(String::from(self.script_text.borrow().str()));
+        let text: Cow<'_, str> = Cow::Owned(String::from(self.script_text.borrow().clone()));
         // Step 6. If el has no src attribute, and source text is the empty string, then return.
         if text.is_empty() && !element.has_attribute(&local_name!("src")) {
             return;
