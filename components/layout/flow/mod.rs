@@ -610,6 +610,7 @@ impl BlockFormattingContext {
                 std::mem::take(&mut flow_layout.fragments),
                 false, /* is_line_box */
             );
+            flow_layout.baselines = flow_layout.baselines.offset(align_offset);
             flow_layout.fragments = FragmentChildren(vec![WithLogicalRect::new(
                 Fragment::Positioning(align_fragment),
                 align_fragment_rect,
