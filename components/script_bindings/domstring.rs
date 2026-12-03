@@ -701,7 +701,7 @@ impl TracedDOMString {
     }
 
     pub fn to_lowercase(&self) -> String {
-        self.with_str_reference(|s| s.to_lowercase())
+        self.with_str_reference(str::to_lowercase)
     }
 
     pub fn to_uppercase(&self) -> String {
@@ -750,15 +750,15 @@ impl TracedDOMString {
     }
 
     pub fn starts_with_str(&self, needle: &str) -> bool {
-        self.with_str_reference(|s| s.starts_with(needle))
+        self.with_str_reference(|string| string.starts_with(needle))
     }
 
     pub fn ends_with_str(&self, needle: &str) -> bool {
-        self.with_str_reference(|s| s.ends_with(needle))
+        self.with_str_reference(|string| string.ends_with(needle))
     }
 
     pub fn contains(&self, needle: &str) -> bool {
-        self.with_str_reference(|s| s.contains(needle))
+        self.with_str_reference(|string| string.contains(needle))
     }
 
     /// Returns whether this [`DOMString`] is an ASCII case-insensitive match for `other`,
