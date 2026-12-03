@@ -184,7 +184,10 @@ impl SVGElementMethods<crate::DomTypeHolder> for SVGElement {
 
     /// <https://svgwg.org/svg2-draft/types.html#__svg__SVGElement__ownerSVGElement>
     fn GetOwnerSVGElement(&self, no_gc: &NoGC) -> Option<DomRoot<SVGSVGElement>> {
-        let mut ancestor = self.upcast::<Node>().parent_in_flat_tree(no_gc).into_parent();
+        let mut ancestor = self
+            .upcast::<Node>()
+            .parent_in_flat_tree(no_gc)
+            .into_parent();
         while let Some(node) = ancestor {
             let element = node.downcast::<Element>()?;
             if element.namespace() != &ns!(svg) ||
