@@ -1422,6 +1422,7 @@ impl IndexedDBManager {
         let Some(db) = self.databases.get_mut(key) else {
             return debug_assert!(false, "Db should have been created");
         };
+        db.finish_transaction(upgrade.transaction);
         let res = db.set_version(upgrade.old);
         debug_assert!(res.is_ok(), "Setting a db version should not fail.");
 
@@ -1487,32 +1488,37 @@ impl IndexedDBManager {
             for id in ids.iter() {
                 self.remove_connection(&key, id);
             }
-            {
-                let is_empty = {
-                    let Some(queue) = self.connection_queues.get_mut(&key) else {
-                        continue;
-                    };
-                    queue.retain_mut(|open_request| {
-                        if ids.contains(&open_request.get_id()) {
-                            let upgrade = open_request.abort();
-                            if upgrade_to_revert.is_none() &&
-                                let Some(upgrade) = upgrade
-                            {
-                                upgrade_to_revert = Some(upgrade);
-                            }
-                            false
-                        } else {
-                            true
-                        }
-                    });
-                    queue.is_empty()
+            let (front_removed, queue_has_remaining) = {
+                let Some(queue) = self.connection_queues.get_mut(&key) else {
+                    continue;
                 };
+                let front_removed = queue
+                    .front()
+                    .is_some_and(|open_request| ids.contains(&open_request.get_id()));
+                queue.retain_mut(|open_request| {
+                    if ids.contains(&open_request.get_id()) {
+                        let upgrade = open_request.abort();
+                        if upgrade_to_revert.is_none() &&
+                            let Some(upgrade) = upgrade
+                        {
+                            upgrade_to_revert = Some(upgrade);
+                        }
+                        false
+                    } else {
+                        true
+                    }
+                });
+                let is_empty = queue.is_empty();
                 if is_empty {
                     self.connection_queues.remove(&key);
                 }
-            }
+                (front_removed, !is_empty)
+            };
             if let Some(upgrade) = upgrade_to_revert {
                 self.revert_aborted_upgrade(&key, &upgrade, &proxy_map);
+            }
+            if front_removed && queue_has_remaining {
+                self.advance_connection_queue(key);
             }
         }
     }
