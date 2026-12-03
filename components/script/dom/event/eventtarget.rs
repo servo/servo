@@ -855,7 +855,7 @@ impl EventTarget {
         self.handlers
             .borrow()
             .as_ref()
-            .is_some_and(|handlers| !handlers.is_empty())
+            .is_some_and(|handlers| handlers.values().any(EventListeners::has_listeners))
     }
 
     /// <https://dom.spec.whatwg.org/#concept-event-fire>
