@@ -432,9 +432,12 @@ impl From<&StyleSize> for Size<LengthPercentage> {
             StyleSize::FitContent => Size::FitContent,
             StyleSize::FitContentFunction(lp) => Size::FitContentFunction(lp.0.clone()),
             StyleSize::Stretch | StyleSize::WebkitFillAvailable => Size::Stretch,
-            StyleSize::AnchorSizeFunction(_) | StyleSize::AnchorContainingCalcFunction(_) => {
-                unreachable!("anchor-size() should be disabled")
+            // TODO(#50272): Resolve anchors and use anchor size
+            StyleSize::AnchorSizeFunction(function) => {
+                function.fallback.as_ref().map_or(Size::Initial, Self::from)
             },
+            // TODO(#50272): Resolve anchors and use anchor size in calculation
+            StyleSize::AnchorContainingCalcFunction(_) => Size::Initial,
         }
     }
 }
@@ -449,9 +452,12 @@ impl From<&StyleMaxSize> for Size<LengthPercentage> {
             StyleMaxSize::FitContent => Size::FitContent,
             StyleMaxSize::FitContentFunction(lp) => Size::FitContentFunction(lp.0.clone()),
             StyleMaxSize::Stretch | StyleMaxSize::WebkitFillAvailable => Size::Stretch,
-            StyleMaxSize::AnchorSizeFunction(_) | StyleMaxSize::AnchorContainingCalcFunction(_) => {
-                unreachable!("anchor-size() should be disabled")
+            // TODO(#50272): Resolve anchors and use anchor size
+            StyleMaxSize::AnchorSizeFunction(function) => {
+                function.fallback.as_ref().map_or(Size::Initial, Self::from)
             },
+            // TODO(#50272): Resolve anchors and use anchor size in calculation
+            StyleMaxSize::AnchorContainingCalcFunction(_) => Size::Initial,
         }
     }
 }
