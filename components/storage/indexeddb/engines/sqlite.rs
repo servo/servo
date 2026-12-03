@@ -372,6 +372,22 @@ impl SqliteEngine {
         }
     }
 
+    fn rename_store(
+        connection: &Connection,
+        store_name: &str,
+        new_name: &str,
+    ) -> Result<(), Error> {
+        let result = connection.execute(
+            "UPDATE object_store SET name = ? WHERE name = ?",
+            params![new_name, store_name],
+        )?;
+        if result == 0 {
+            Err(Error::QueryReturnedNoRows)
+        } else {
+            Ok(())
+        }
+    }
+
     fn create_index(
         connection: &Connection,
         store_name: &str,
@@ -480,6 +496,10 @@ impl KvsEngine for SqliteEngine {
 
     fn delete_store(&self, store_name: &str) -> Result<(), Self::Error> {
         Self::delete_store(&self.connection, store_name)
+    }
+
+    fn rename_store(&self, store_name: &str, new_name: &str) -> Result<(), Self::Error> {
+        Self::rename_store(&self.connection, store_name, new_name)
     }
 
     fn close_store(&self, _store_name: &str) -> Result<(), Self::Error> {
@@ -710,6 +730,11 @@ impl KvsEngine for SqliteEngine {
                             let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
                         }
                     },
+                    AsyncOperation::Schema(AsyncSchemaOperation::RenameObjectStore { callback, new_name }) => {
+                        if let Err(error) = Self::rename_store(&connection, &request.store_name, &new_name) {
+                            let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
+                        }
+                    },
                     AsyncOperation::Schema(AsyncSchemaOperation::DeleteObjectStore { callback }) => {
                         if let Err(error) = Self::delete_store(&connection, &request.store_name) {
                             let _ = callback.send(BackendError::DbErr(format!("{error:?}")));
@@ -791,6 +816,14 @@ impl KvsEngine for SqliteEngine {
     fn object_store_names(&self) -> Result<Vec<String>, Self::Error> {
         let mut stmt = self.connection.prepare("SELECT name FROM object_store")?;
         stmt.query_map([], |row| row.get(0))?
+            .collect::<Result<Vec<_>, _>>()
+    }
+
+    fn object_store_ids(&self) -> Result<Vec<(i64, String)>, Self::Error> {
+        let mut stmt = self
+            .connection
+            .prepare("SELECT id, name FROM object_store")?;
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<Vec<_>, _>>()
     }
 
