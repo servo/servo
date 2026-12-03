@@ -2858,7 +2858,7 @@ impl IndependentFormattingContext {
             fragment:
                 WithLogicalRect {
                     mut fragment,
-                    logical_rect: _, // TODO: should this be used here?
+                    logical_rect,
                 },
             baselines,
             pbm_sums,
@@ -2876,10 +2876,6 @@ impl IndependentFormattingContext {
 
         // Offset the content rectangle by the physical offset of the padding, border, and margin.
         let container_writing_mode = layout.containing_block().style.writing_mode;
-        let pbm_physical_offset = pbm_sums
-            .start_offset()
-            .to_physical_size(container_writing_mode);
-        fragment.base.translate_rect(pbm_physical_offset);
 
         // Apply baselines.
         fragment = fragment.with_baselines(baselines);
@@ -2902,8 +2898,7 @@ impl IndependentFormattingContext {
             layout.process_soft_wrap_opportunity();
         }
 
-        let size = pbm_sums.sum() +
-            LogicalVec2::from_physical_size(&fragment.base.rect().size, container_writing_mode);
+        let size = pbm_sums.sum() + logical_rect.size;
         let baseline_offset = self
             .pick_baseline(&fragment.baselines(container_writing_mode))
             .map(|baseline| pbm_sums.block_start + baseline)

@@ -2359,9 +2359,6 @@ impl<'container> PlacementState<'container> {
                     block: self.current_margin.solve() + self.current_block_direction_position,
                 };
                 fragment.logical_rect.start_corner += offset;
-                box_fragment.base.translate_rect(
-                    offset.to_physical_size(self.containing_block.style.writing_mode),
-                );
 
                 if fragment_block_margins.collapsed_through {
                     // `fragment_block_size` is typically zero when collapsing through,

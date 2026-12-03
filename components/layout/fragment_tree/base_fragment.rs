@@ -103,16 +103,6 @@ impl BaseFragment {
         self.rect.set(new_rect);
     }
 
-    #[inline]
-    pub(crate) fn translate_rect(&self, offset: PhysicalSize<Au>) {
-        self.rect.translate(offset)
-    }
-
-    #[inline]
-    pub(crate) fn set_rect_origin(&self, offset: PhysicalPoint<Au>) {
-        self.rect.set_origin(offset)
-    }
-
     pub(crate) fn is_anonymous(&self) -> bool {
         self.tag.is_none()
     }

@@ -279,11 +279,6 @@ impl PositioningContext {
         if base.style.get_box().position == Position::Relative {
             let relative_adjustement = relative_adjustement(&base.style, containing_block);
             new_fragment.logical_rect.start_corner += relative_adjustement;
-            new_fragment.fragment.base.translate_rect(
-                relative_adjustement
-                    .to_physical_offset(containing_block.style.writing_mode)
-                    .into(),
-            );
         }
 
         new_fragment
