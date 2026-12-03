@@ -47,10 +47,12 @@ pub fn dimension(value: &stylo::Size) -> taffy::Dimension {
         stylo::Size::FitContent => taffy::Dimension::fit_content(),
         stylo::Size::FitContentFunction(limit) => fit_content_function(&limit.0),
         stylo::Size::Stretch | stylo::Size::WebkitFillAvailable => taffy::Dimension::stretch(),
+        // TODO(#50272): Resolve anchors and use anchor size
         stylo::Size::AnchorSizeFunction(function) => function
             .fallback
             .as_ref()
             .map_or(taffy::Dimension::AUTO, dimension),
+        // TODO(#50272): Resolve anchors and use anchor size in calculation
         stylo::Size::AnchorContainingCalcFunction(_) => taffy::Dimension::AUTO,
     }
 }
@@ -69,10 +71,12 @@ pub fn min_size(value: &stylo::Size) -> taffy::LengthPercentageAuto {
         stylo::Size::Stretch | stylo::Size::WebkitFillAvailable => {
             taffy::LengthPercentageAuto::AUTO
         },
+        // TODO(#50272): Resolve anchors and use anchor size
         stylo::Size::AnchorSizeFunction(function) => function
             .fallback
             .as_ref()
             .map_or(taffy::LengthPercentageAuto::AUTO, min_size),
+        // TODO(#50272): Resolve anchors and use anchor size in calculation
         stylo::Size::AnchorContainingCalcFunction(_) => taffy::LengthPercentageAuto::AUTO,
     }
 }
@@ -91,10 +95,12 @@ pub fn max_size(value: &stylo::MaxSize) -> taffy::LengthPercentageAuto {
         stylo::MaxSize::Stretch | stylo::MaxSize::WebkitFillAvailable => {
             taffy::LengthPercentageAuto::AUTO
         },
+        // TODO(#50272): Resolve anchors and use anchor size
         stylo::MaxSize::AnchorSizeFunction(function) => function
             .fallback
             .as_ref()
             .map_or(taffy::LengthPercentageAuto::AUTO, max_size),
+        // TODO(#50272): Resolve anchors and use anchor size in calculation
         stylo::MaxSize::AnchorContainingCalcFunction(_) => taffy::LengthPercentageAuto::AUTO,
     }
 }
@@ -104,10 +110,12 @@ pub fn margin(val: &stylo::MarginVal) -> taffy::LengthPercentageAuto {
     match val {
         stylo::MarginVal::Auto => taffy::LengthPercentageAuto::AUTO,
         stylo::MarginVal::LengthPercentage(val) => length_percentage(val).into(),
+        // TODO(#50272): Resolve anchors and use anchor size
         stylo::MarginVal::AnchorSizeFunction(function) => function
             .fallback
             .as_ref()
             .map_or(taffy::LengthPercentageAuto::ZERO, margin),
+        // TODO(#50272): Resolve anchors and use anchor size in calculation
         stylo::MarginVal::AnchorContainingCalcFunction(_) => taffy::LengthPercentageAuto::ZERO,
     }
 }
@@ -117,14 +125,17 @@ pub fn inset(val: &stylo::InsetVal) -> taffy::LengthPercentageAuto {
     match val {
         stylo::InsetVal::Auto => taffy::LengthPercentageAuto::AUTO,
         stylo::InsetVal::LengthPercentage(val) => length_percentage(val).into(),
+        // TODO(#50272): Resolve anchors and use anchor position
         stylo::InsetVal::AnchorFunction(function) => function
             .fallback
             .as_ref()
             .map_or(taffy::LengthPercentageAuto::AUTO, inset),
+        // TODO(#50272): Resolve anchors and use anchor size
         stylo::InsetVal::AnchorSizeFunction(function) => function
             .fallback
             .as_ref()
             .map_or(taffy::LengthPercentageAuto::AUTO, inset),
+        // TODO(#50272): Resolve anchors and use anchor size in calculation
         stylo::InsetVal::AnchorContainingCalcFunction(_) => taffy::LengthPercentageAuto::AUTO,
     }
 }

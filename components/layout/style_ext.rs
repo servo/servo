@@ -407,14 +407,17 @@ impl ComputedValuesExt for ComputedValues {
             match inset {
                 Inset::LengthPercentage(v) => LengthPercentageOrAuto::LengthPercentage(v),
                 Inset::Auto => LengthPercentageOrAuto::Auto,
+                // TODO(#50272): Resolve anchors and use anchor position
                 Inset::AnchorFunction(function) => function
                     .fallback
                     .as_ref()
                     .map_or(LengthPercentageOrAuto::Auto, convert),
+                // TODO(#50272): Resolve anchors and use anchor size
                 Inset::AnchorSizeFunction(function) => function
                     .fallback
                     .as_ref()
                     .map_or(LengthPercentageOrAuto::Auto, convert),
+                // TODO(#50272): Resolve anchors and use anchor size in calculation
                 Inset::AnchorContainingCalcFunction(_) => LengthPercentageOrAuto::Auto,
             }
         }
@@ -533,10 +536,12 @@ impl ComputedValuesExt for ComputedValues {
             match inset {
                 Margin::LengthPercentage(v) => LengthPercentageOrAuto::LengthPercentage(v),
                 Margin::Auto => LengthPercentageOrAuto::Auto,
+                // TODO(#50272): Resolve anchors and use anchor size
                 Margin::AnchorSizeFunction(function) => function
                     .fallback
                     .as_ref()
                     .map_or_else(|| LengthPercentageOrAuto::LengthPercentage(&ZERO), convert),
+                // TODO(#50272): Resolve anchors and use anchor size in calculation
                 Margin::AnchorContainingCalcFunction(_) => {
                     LengthPercentageOrAuto::LengthPercentage(&ZERO)
                 },
