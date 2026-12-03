@@ -1723,6 +1723,15 @@ impl KnownFontFaceRules {
             if let Some(index_of_existing_entry_for_this_rule) =
                 index_of_existing_entry_for_this_rule
             {
+                // The same `@font-face` rule can appear more than once in the cascade when
+                // stylesheets share their parsed contents. If this rule was already handled
+                // earlier in this update, this copy changes nothing.
+                if known_font_faces_for_family[index_of_existing_entry_for_this_rule].generation ==
+                    self.generation
+                {
+                    continue;
+                }
+
                 // This @font-face rule was already present in the cascade prior to this update.
                 // But if during this update we inserted a rule with higher priority that overrides this one
                 // then we should not update its generation so it will be dropped at the end.
