@@ -1720,6 +1720,15 @@ impl KnownFontFaceRules {
                 }
             }
 
+            // The same `@font-face` rule can appear more than once in the cascade when
+            // stylesheets share their parsed contents. If this rule was already handled
+            // earlier in this update, this copy changes nothing.
+            if index_of_existing_entry_for_this_rule.is_some_and(|index| {
+                known_font_faces_for_family[index].generation == self.generation
+            }) {
+                continue;
+            }
+
             if let Some(index_of_existing_entry_for_this_rule) =
                 index_of_existing_entry_for_this_rule
             {
