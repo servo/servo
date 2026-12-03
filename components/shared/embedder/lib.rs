@@ -956,13 +956,13 @@ impl UntrustedNodeAddress {
 }
 
 /// A simplified representation of the CSS `touch-action` property, used by the
-/// compositor to decide how a touch gesture may scroll a given node.
+/// paint side to decide how a touch gesture may scroll a given node.
 ///
 /// NOTE: Directional variants (`pan-left`/`pan-right`/...) are not supported in Stylo at all.
 /// Firefox also fails the parsing.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize)]
 pub enum TouchAction {
-    /// `touch-action: auto` (and `manipulation`, `pan-x pan-y`). The compositor
+    /// `touch-action: auto` (and `manipulation`, `pan-x pan-y`). The paint side
     /// applies the scroll-chaining axis lock: lock to the dominant axis only
     /// when the hit node cannot scroll that axis.
     #[default]

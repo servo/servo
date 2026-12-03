@@ -532,7 +532,7 @@ impl ScrollTree {
 
     /// Look up the [`TouchAction`] and the structurally scrollable axes
     /// for the scroll node with the given [`ExternalScrollId`].
-    /// Used by the compositor at pan-start to decide the axis-lock policy.
+    /// Used by the paint side at pan-start to decide the axis-lock policy.
     pub fn touch_action_and_scrollable_axes_for(
         &self,
         external_id: ExternalScrollId,
