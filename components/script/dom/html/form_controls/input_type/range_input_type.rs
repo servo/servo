@@ -533,7 +533,7 @@ impl SpecificShadowTree<HTMLInputElement, RangeInputType> for RangeInputShadowTr
         self.slider_fill.set_attribute(
             cx,
             &local_name!("style"),
-            AttrValue::String(format!("width: {percentage}% !important;")),
+            AttrValue::String(format!("inline-size: {percentage}% !important;")),
         );
     }
 }
