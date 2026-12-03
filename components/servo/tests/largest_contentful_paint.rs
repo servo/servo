@@ -212,8 +212,31 @@ fn test_largest_contentful_paint_js_api_with_mouse_click_and_reload() {
     }
     assert_eq!(lcp_entry_count(&servo_test, &webview), 1);
 
+    // Input events are delivered asynchronously, so make the page report when
+    // it has actually received the click.
+    if let Err(error) = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "window.mouseDownDispatched = false; \
+         window.addEventListener('mousedown', () => { \
+             window.mouseDownDispatched = true; \
+         }, { once: true });",
+    ) {
+        panic!("Failed to install mousedown listener: {:?}", error);
+    }
+
     // Simulate a click, which should halt LCP calculation.
     click_at_point(&webview, Point2D::new(1., 1.), MouseButton::Primary);
+
+    // Wait for the click to be dispatched before appending the larger image.
+    while evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "window.mouseDownDispatched === true;",
+    ) != Ok(JSValue::Boolean(true))
+    {
+        sleep(Duration::from_millis(1));
+    }
 
     // Append a larger image; it should not be reported because LCP is halted.
     if let Err(err) = evaluate_javascript(&servo_test, webview.clone(), APPEND_LARGER_IMAGE_SCRIPT)
