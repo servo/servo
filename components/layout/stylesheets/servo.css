@@ -214,13 +214,10 @@ input::color-swatch {
 
 /* Range inputs */
 input[type="range"] {
-  /* The thumb's inline size, referenced by the thumb's positioning so that the
-     two stay in sync. Authors can resize the thumb by overriding this. */
-  --slider-thumb-inline-size: 16px;
-  margin-inline: 8px;
   inline-size: 100px;
   min-block-size: 16px;
   padding: 0px;
+  margin: 2px;
   position: relative;
   background: initial;
   border: initial;
@@ -234,6 +231,13 @@ input[type="range"]::slider-thumb {
 }
 
 input[type="range"]::slider-track,
+input[type="range"]::slider-thumb {
+  /* Center the track and thumb in the input's block axis */
+  inset-block: 0;
+  margin-block: auto;
+}
+
+input[type="range"]::slider-track,
 input[type="range"]::slider-fill {
    border-radius: 5px;
    border-width: 1px;
@@ -241,12 +245,8 @@ input[type="range"]::slider-fill {
 }
 
 input[type="range"]::slider-track {
-  inline-size: 100%;
   block-size: 4px;
-  /* Center the track in the input's block axis, offsetting by half the
-     track's own 4px block size. */
-  inset-block-start: calc(50% - 2px);
-  inset-inline-start: 0;
+  inset-inline: 0;
   box-sizing: border-box;
   background-color: ButtonFace;
   border-color: ButtonBorder;
@@ -272,12 +272,12 @@ input[type="range"]::slider-fill {
 }
 
 input[type="range"]::slider-thumb {
-  inline-size: var(--slider-thumb-inline-size);
-  inset-block: 0;
+  inline-size: 16px;
+  block-size: 16px;
   /* Center the thumb on the range value: the inline-start edge is placed at
      `progress` fraction of the space left over after subtracting the thumb's
      inline size */
-  inset-inline-start: calc(var(--progress) * (100% - var(--slider-thumb-inline-size)));
+  inset-inline-start: calc(var(--progress) * (100% - 16px));
   box-sizing: border-box;
   border-radius: 50%;
   background: #007aff;
