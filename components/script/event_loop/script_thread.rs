@@ -4915,7 +4915,7 @@ impl ScriptThread {
             self.devtools_state.notify_pipeline_created(pipeline_id);
         }
     }
-    
+
     pub(crate) fn get_pointer_lock_element(&self, id: WebViewId) -> Option<DomRoot<Element>> {
         self.pointer_lock_states
             .borrow()
