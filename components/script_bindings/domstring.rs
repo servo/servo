@@ -682,7 +682,7 @@ impl TracedDOMString {
     }
 
     pub fn parse<T: FromStr>(&self) -> Result<T, <T as FromStr>::Err> {
-        self.with_str_reference(|s| s.parse::<T>())
+        self.with_str_reference(|string| string.parse::<T>())
     }
 
     /// <https://html.spec.whatwg.org/multipage/#rules-for-parsing-floating-point-number-values>
