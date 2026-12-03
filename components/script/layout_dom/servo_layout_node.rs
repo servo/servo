@@ -11,6 +11,7 @@ use atomic_refcell::AtomicRef;
 use layout_api::{
     GenericLayoutData, HTMLCanvasData, HTMLMediaData, LayoutDataTrait, LayoutElement, LayoutNode,
     LayoutNodeType, PseudoElementChain, SVGElementData, TextAreaSize, TrustedNodeAddress,
+    WidgetPaintingType,
 };
 use net_traits::image_cache::Image;
 use pixels::ImageMetadata;
@@ -24,6 +25,7 @@ use style::context::SharedStyleContext;
 use style::dom::{LayoutIterator, NodeInfo};
 use style::properties::ComputedValues;
 use style::selector_parser::PseudoElement;
+use stylo_dom::ElementState;
 
 use super::ServoLayoutElement;
 use crate::dom::bindings::root::LayoutDom;
@@ -329,6 +331,22 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
         self.node
             .downcast::<Element>()
             .and_then(|element| element.get_rowspan())
+    }
+
+    fn state(&self) -> Option<ElementState> {
+        self.node
+            .downcast::<Element>()
+            .map(|element| element.get_state_for_layout())
+    }
+
+    fn widget_painting_type(&self) -> Option<WidgetPaintingType> {
+        if self.pseudo_element_chain().is_empty() {
+            self.node
+                .downcast::<Element>()
+                .and_then(|element| element.widget_painting_type())
+        } else {
+            None
+        }
     }
 
     fn textarea_size(&self) -> Option<TextAreaSize> {

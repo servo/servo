@@ -12,7 +12,7 @@ pub(crate) use clip::ClipId;
 use euclid::{Box2D, Point2D, Rect, Scale, SideOffsets2D, Size2D, UnknownUnit, Vector2D};
 use fonts::{FontMetrics, ShapedTextSlice};
 use gradient::WebRenderGradient;
-use layout_api::ReflowStatistics;
+use layout_api::{ReflowStatistics, WidgetPaintingType};
 use paint_api::display_list::{PaintDisplayListInfo, SpatialTreeNodeInfo};
 use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
@@ -42,6 +42,7 @@ use style::values::generics::color::ColorOrAuto;
 use style::values::generics::rect::Rect as StyleRect;
 use style::values::specified::text::TextDecorationLine;
 use style_traits::{CSSPixel as StyloCSSPixel, DevicePixel as StyloDevicePixel};
+use stylo_dom::ElementState;
 use webrender_api::units::{
     DeviceIntSize, DevicePixel, LayoutPixel, LayoutPoint, LayoutRect, LayoutSideOffsets, LayoutSize,
 };
@@ -95,6 +96,30 @@ const INSERTION_POINT_LOGICAL_WIDTH: Au = Au(AU_PER_PX);
 /// TODO: This should eventually come from the system theme.
 static UNFOCUSED_SELECTION_COLOR: LazyLock<AbsoluteColor> =
     LazyLock::new(|| AbsoluteColor::srgb_legacy(200, 200, 200, 1.0));
+
+/// The accent color for native widgets. Same value as stylo's light-scheme `AccentColor`
+/// system color.
+// TODO: This should eventually come from the system theme.
+static WIDGET_ACCENT_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(0, 102, 204, 1.0));
+
+/// The background color for native text-field-like widgets. Same value as stylo's
+/// light-scheme `Field` system color.
+// TODO: This should eventually come from the system theme.
+static WIDGET_FIELD_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(255, 255, 255, 1.0));
+
+/// The border color for native widgets. Same value as stylo's light-scheme `ButtonBorder`
+/// system color.
+// TODO: This should eventually come from the system theme.
+static WIDGET_BORDER_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(169, 169, 169, 1.0));
+
+/// The accent color for a disabled native widget. Same value as Chromium's light-scheme
+/// `kColorWebNativeControlAccentDisabled`.
+// TODO: This should eventually come from the system theme.
+static WIDGET_DISABLED_ACCENT_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(118, 118, 118, 77.0 / 255.0));
 
 pub(crate) struct DisplayListBuilder<'a> {
     /// The [`FragmentTree`] that we are building a display list for.
@@ -440,6 +465,20 @@ impl DisplayListBuilder<'_> {
         Some(self.add_clip_to_display_list(&Clip {
             id: ClipId(self.clip_map.len()),
             clip_kind: ClipKind::Rect { rect, radii },
+            parent_scroll_node_id: state.spatial_id,
+            parent_clip_id: state.clip_id,
+        }))
+    }
+
+    // TODO: this depends on the fate of clip-path polygon PR.
+    fn maybe_create_path_clip(
+        &mut self,
+        state: &TraversalState,
+        clip_kind: ClipKind,
+    ) -> Option<ClipChainId> {
+        Some(self.add_clip_to_display_list(&Clip {
+            id: ClipId(self.clip_map.len()),
+            clip_kind,
             parent_scroll_node_id: state.spatial_id,
             parent_clip_id: state.clip_id,
         }))
@@ -1790,11 +1829,28 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
 
+        let widget_painting_state = self.fragment.box_fragment.widget_painting_state();
+        let is_native_checkbox_widget = widget_painting_state
+            .as_ref()
+            .is_some_and(|state| state.widget_type == WidgetPaintingType::Checkbox);
+
+        // TODO: determine the appropriate branching path of checkbox.
         self.build_backdrop_filter(builder, state);
-        self.build_background(builder, state);
+        if !is_native_checkbox_widget {
+            self.build_background(builder, state);
+        }
         self.build_box_shadow(builder, state);
-        if !self.fragment.is_table_grid_with_collapsed_borders() {
+        if !self.fragment.is_table_grid_with_collapsed_borders() && !is_native_checkbox_widget {
             self.build_border(builder, state);
+        }
+
+        if is_native_checkbox_widget {
+            // TODO: recheck the layering of the build checkbox widget
+            self.build_native_checkbox_widget(
+                builder,
+                state,
+                widget_painting_state.expect("TODO").state,
+            );
         }
 
         let overflow = self
@@ -2536,6 +2592,140 @@ impl<'a> BuilderForBoxFragment<'a> {
             );
         }
     }
+
+    /// Paint a checkbox with native appearance.
+    // TODO: move this to separate theme painter file
+    fn build_native_checkbox_widget(
+        &self,
+        builder: &mut DisplayListBuilder,
+        state: &TraversalState,
+        element_state: ElementState,
+    ) {
+        let border_rect = self.border_rect; // TODO: is border rect correct?
+
+        // Find the largest square that fits within the padding rect and center it.
+        let side = border_rect.width().min(border_rect.height());
+        let checkbox_rect = border_rect.inflate(
+            -(border_rect.width() - side) / 2.0,
+            -(border_rect.height() - side) / 2.0,
+        );
+        if checkbox_rect.is_empty() {
+            return;
+        }
+
+        // Matching Firefox's radius.
+        let zoom = self.fragment.style().effective_zoom;
+        let computed_radius = zoom.zoom(2.0).min(side / 7.0);
+        let border_radius = wr::BorderRadius::uniform(computed_radius);
+
+        let checked_or_indeterminate =
+            element_state.intersects(ElementState::CHECKED | ElementState::INDETERMINATE);
+        // TODO: determine the color of Hover and Active state as well.
+        let background_color = if checked_or_indeterminate {
+            if element_state.intersects(ElementState::DISABLED) {
+                *WIDGET_DISABLED_ACCENT_COLOR
+            } else {
+                *WIDGET_ACCENT_COLOR
+            }
+        } else {
+            *WIDGET_FIELD_COLOR
+        };
+
+        // Paint rounded background by using rounded clip rect.
+        let mut common = builder.common_properties(state, checkbox_rect, self.fragment.style());
+        if let Some(clip_chain_id) =
+            builder.maybe_create_clip(state, border_radius, checkbox_rect, false)
+        {
+            common.clip_chain_id = clip_chain_id;
+        }
+        builder
+            .wr()
+            .push_rect(&common, checkbox_rect, rgba(background_color));
+
+        if !checked_or_indeterminate {
+            // Border width are matched from Firefox's.
+            let border_width = zoom.zoom(1.0);
+
+            let common = builder.common_properties(state, checkbox_rect, self.fragment.style());
+            let side = wr::BorderSide {
+                color: rgba(*WIDGET_BORDER_COLOR),
+                style: wr::BorderStyle::Solid,
+            };
+            let details = wr::BorderDetails::Normal(wr::NormalBorder {
+                top: side,
+                right: side,
+                bottom: side,
+                left: side,
+                radius: border_radius,
+                do_aa: true, // When do we need to do aa and when not
+                inset: SideOffsets2D::zero(),
+            });
+            builder.wr().push_border(
+                &common,
+                checkbox_rect,
+                SideOffsets2D::new_all_same(border_width),
+                details,
+                &[],
+            );
+        } else if element_state.intersects(ElementState::INDETERMINATE) {
+            // Ratio from dash rect to checkbox rect are 2x8 to 14x14.
+            let dash_rect = checkbox_rect.inflate(
+                -3.0 * checkbox_rect.width() / 14.0,
+                -6.0 * checkbox_rect.width() / 14.0,
+            );
+            let dash_radius = dash_rect.height() / 2.0;
+
+            let mut common = builder.common_properties(state, dash_rect, self.fragment.style());
+            if let Some(clip_chain_id) = builder.maybe_create_clip(
+                state,
+                wr::BorderRadius::uniform(dash_radius),
+                dash_rect,
+                false,
+            ) {
+                common.clip_chain_id = clip_chain_id;
+            }
+            builder
+                .wr()
+                .push_rect(&common, dash_rect, rgba(*WIDGET_FIELD_COLOR)); // TODO COLOR
+        } else if element_state.intersects(ElementState::CHECKED) {
+            let unit = side / 14.0;
+            let points = [
+                (1.5, 7.5),
+                (3.5, 5.5),
+                (5.5, 7.5),
+                (10.5, 2.5),
+                (12.5, 4.5),
+                (5.5, 11.5),
+            ];
+
+            // Origin snapped to the device pixel rect.
+            let dppx = builder.device_pixel_ratio.0;
+            let polygon_origin = snap_point_to_device_pixel(checkbox_rect.min, dppx).to_vector();
+            let vertices = points
+                .iter()
+                .map(|(x, y)| LayoutPoint::new(x * unit, y * unit) + polygon_origin)
+                .collect();
+            let path_clip_kind = ClipKind::from_polygon_vertices(vertices, wr::FillRule::Nonzero);
+
+            // TODO paint checkmark with clip path
+            // Paint rounded background by using rounded clip rect.
+            let mut common = builder.common_properties(state, checkbox_rect, self.fragment.style());
+            if let Some(clip_chain_id) = builder.maybe_create_path_clip(state, path_clip_kind) {
+                common.clip_chain_id = clip_chain_id;
+            }
+            builder
+                .wr()
+                .push_rect(&common, checkbox_rect, rgba(*WIDGET_FIELD_COLOR)); // TODO COLOR
+        }
+    }
+}
+
+// TODO: ensure that this is equivalent to webrender snapping.
+fn snap_point_to_device_pixel(point: LayoutPoint, dppx: f32) -> LayoutPoint {
+    LayoutPoint::new(
+        (point.x * dppx + 0.5).floor() / dppx,
+        (point.y * dppx + 0.5).floor() / dppx,
+    )
 }
 
 fn rgba(color: AbsoluteColor) -> wr::ColorF {

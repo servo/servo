@@ -445,6 +445,7 @@ impl SameFormattingContextBlock {
             content_size.to_physical_size(containing_block_writing_mode),
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             flow_layout.specific_layout_info,
+            /* widget_painting_state */ None,
         )
         .with_baselines(flow_layout.baselines)
         .with_block_level_layout_info(block_margins_collapsed_with_children, clearance);

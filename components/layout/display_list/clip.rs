@@ -111,6 +111,37 @@ impl ClipKind {
             path: path_builder.build(),
         }
     }
+
+    // TODO: this depend on the fate of clip-path polygon PR.
+    pub(crate) fn from_polygon_vertices(vertices: Vec<LayoutPoint>, fill_rule: FillRule) -> Self {
+        // Follows Firefox by inflating the rectangle so that it doesn't clip the path's
+        // anti-aliasing.
+        // TODO: should inflate by one device-pixel considering the DPR.
+        let path_containing_rect = LayoutRect::from_points(vertices.clone()).inflate(1.0, 1.0);
+
+        // Returning zero clip for safety, note that stylo should prevent this from happening.
+        let Some(first_vertex) = vertices.first().cloned() else {
+            return ClipKind::Rect {
+                rect: LayoutRect::zero(),
+                radii: BorderRadius::zero(),
+            };
+        };
+
+        let origin = path_containing_rect.min;
+        let mut path_builder = PathBuilder::new();
+
+        path_builder.begin(first_vertex - origin.to_vector());
+        for vertex in &vertices[1..] {
+            path_builder.line_to(*vertex - origin.to_vector());
+        }
+        path_builder.end(true);
+
+        ClipKind::Path {
+            fill_rule,
+            path_containing_rect,
+            path: path_builder.build(),
+        }
+    }
 }
 
 /// All the information needed to create a clip on a WebRender display list. These are created at

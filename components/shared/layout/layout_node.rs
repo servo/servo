@@ -19,12 +19,13 @@ use style::context::SharedStyleContext;
 use style::dom::{NodeInfo, OpaqueNode, TNode};
 use style::properties::ComputedValues;
 use style::selector_parser::PseudoElement;
+use stylo_dom::ElementState;
 
 use crate::layout_dom::{DangerousStyleNodeOf, LayoutElementOf, LayoutNodeOf};
 use crate::pseudo_element_chain::PseudoElementChain;
 use crate::{
     GenericLayoutData, HTMLCanvasData, HTMLMediaData, LayoutDataTrait, LayoutDomTypeBundle,
-    LayoutNodeType, SVGElementData, TextAreaSize,
+    LayoutNodeType, SVGElementData, TextAreaSize, WidgetPaintingType,
 };
 
 /// A trait that exposes a DOM nodes to layout. Implementors of this trait must abide by certain
@@ -240,6 +241,13 @@ pub trait LayoutNode<'dom>: Copy + Debug + NodeInfo + Send + Sync {
 
     /// Return the table rowspan property if it is an element that supports it.
     fn table_rowspan(&self) -> Option<u32>;
+
+    /// Return the element state if it is an element that supports it.
+    // TODO: note that we need arc to handle this
+    fn state(&self) -> Option<ElementState>;
+
+    /// Return the native widget painting type if it is an element of that kind.
+    fn widget_painting_type(&self) -> Option<WidgetPaintingType>;
 
     /// Return the textarea rows and cols properties if it is an element that supports it.
     fn textarea_size(&self) -> Option<TextAreaSize>;

@@ -285,6 +285,10 @@ impl FlexLineItem<'_> {
                 container_writing_mode,
             ),
             self.layout_result.specific_layout_info,
+            self.item
+                .box_
+                .independent_formatting_context
+                .widget_painting_state(),
         );
 
         // If this flex item establishes a containing block for absolutely-positioned

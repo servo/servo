@@ -4,6 +4,7 @@
 
 use layout_api::LayoutNode;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use script::layout_dom::ServoLayoutNode;
 use servo_arc::Arc;
 use style::properties::ComputedValues;
 use style::properties::longhands::list_style_position::computed_value::T as ListStylePosition;
@@ -31,7 +32,7 @@ use crate::flow::{
 use crate::formatting_contexts::{
     IndependentFormattingContext, IndependentFormattingContextContents,
 };
-use crate::fragment_tree::FragmentFlags;
+use crate::fragment_tree::{FragmentFlags, WidgetPaintingState};
 use crate::layout_box_base::LayoutBoxBase;
 use crate::positioned::AbsolutelyPositionedBox;
 use crate::style_ext::{ComputedValuesExt, DisplayGeneratingBox, DisplayInside, DisplayOutside};
@@ -49,18 +50,30 @@ impl BlockFormattingContext {
         Self::from_block_container(
             BlockContainer::construct(context, info, contents, propagated_data, is_list_item),
             kind,
+            Self::widget_painting_state(&info.node),
         )
+    }
+
+    fn widget_painting_state(node: &ServoLayoutNode) -> Option<WidgetPaintingState> {
+        let widget_type = node.widget_painting_type();
+        let state = node.state();
+
+        widget_type
+            .zip(state)
+            .map(|(widget_type, state)| WidgetPaintingState { widget_type, state })
     }
 
     pub(crate) fn from_block_container(
         contents: BlockContainer,
         kind: BlockFormattingContextKind,
+        widget_painting_state: Option<WidgetPaintingState>,
     ) -> Self {
         let contains_floats = contents.contains_floats();
         Self {
             contents,
             contains_floats,
             kind,
+            widget_painting_state,
         }
     }
 }
@@ -821,6 +834,7 @@ impl BlockLevelJob<'_> {
                     contents: block_container,
                     contains_floats: false,
                     kind: BlockFormattingContextKind::new(info),
+                    widget_painting_state: None,
                 };
                 ArcRefCell::new(BlockLevelBox::OutsideMarker(OutsideMarker {
                     context: IndependentFormattingContext::new(

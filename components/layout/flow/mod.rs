@@ -41,7 +41,7 @@ use crate::formatting_contexts::{Baselines, IndependentFormattingContext};
 use crate::fragment_tree::{
     BaseFragmentInfo, BlockLevelLayoutInfo, BoxFragment, CollapsedBlockMargins, CollapsedMargin,
     Fragment, FragmentAndLogicalRect, FragmentChildren, FragmentFlags, PhysicalBoxSides,
-    PositioningFragment, WithLogicalRect,
+    PositioningFragment, WidgetPaintingState, WithLogicalRect,
 };
 use crate::geom::{AuOrAuto, LogicalRect, LogicalSides, LogicalSides1D, LogicalVec2};
 use crate::layout_box_base::{IndependentFormattingContextLayoutResult, LayoutBoxBase};
@@ -69,6 +69,7 @@ pub(crate) struct BlockFormattingContext {
     pub contents: BlockContainer,
     pub contains_floats: bool,
     pub kind: BlockFormattingContextKind,
+    pub widget_painting_state: Option<WidgetPaintingState>,
 }
 
 // This enum is private in order to require using the `BlockFormattingContextKind`
@@ -481,6 +482,7 @@ impl OutsideMarker {
                 content_size.to_physical_size(containing_block.style.writing_mode),
                 PhysicalBoxSides::zero(),
                 layout.specific_layout_info,
+                None,
             )
             .into(),
         );
@@ -1447,6 +1449,7 @@ impl IndependentFormattingContext {
             content_size.to_physical_size(containing_block_writing_mode),
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             layout.specific_layout_info,
+            self.widget_painting_state(),
         )
         .with_baselines(layout.baselines)
         .with_block_level_layout_info(block_margins_collapsed_with_children, None);
@@ -1828,6 +1831,7 @@ impl IndependentFormattingContext {
             content_size.to_physical_size(containing_block_writing_mode),
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             layout.specific_layout_info,
+            self.widget_painting_state(),
         )
         .with_baselines(layout.baselines)
         .with_block_level_layout_info(CollapsedBlockMargins::from_margin(&margin), clearance);
@@ -2634,6 +2638,7 @@ impl IndependentFormattingContext {
             content_size,
             PhysicalBoxSides::from_pbm(pbm, margin, container_writing_mode),
             specific_layout_info,
+            self.widget_painting_state(),
         );
 
         IndependentFloatOrAtomicLayoutResult {

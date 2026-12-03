@@ -475,6 +475,7 @@ impl LineItemLayout<'_, '_> {
             content_size.to_physical_size(containing_block_writing_mode),
             PhysicalBoxSides::from_logical(padding, border, margin, containing_block_writing_mode),
             None, /* specific_layout_info */
+            None, /* widget_painting_state */
             containing_block_writing_mode,
         );
         if self.for_block_level {

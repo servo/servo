@@ -43,7 +43,7 @@ use smallvec::SmallVec;
 use style_traits::CSSPixel;
 use webrender::{
     GlBackendConfig, GpuBackendConfig, MemoryReport, ONE_TIME_USAGE_HINT, RenderApi,
-    RenderBackendHooks, ResourceUpdate, SceneBuilderHooks, ShaderPrecacheFlags, Transaction, 
+    RenderBackendHooks, ResourceUpdate, SceneBuilderHooks, ShaderPrecacheFlags, Transaction,
     UploadMethod,
 };
 use webrender_api::units::{
