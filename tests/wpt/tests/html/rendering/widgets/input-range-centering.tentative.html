@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>Range control centers its contents along the block axis</title>
+<link rel="author" title="Oriol Brufau" href="obrufau@igalia.com">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#the-input-element-as-a-range-control">
+<link rel="help" href="https://github.com/servo/servo/issues/50481">
+<link rel="match" href="input-range-centering-ref.tentative.html">
+<meta name="assert" content="The contents of a range control get centered along the block axis.">
+
+<style>
+  div {
+    float: left;
+  }
+  input {
+    display: block;
+    block-size: 100px;
+    box-sizing: border-box;
+    margin: 0;
+  }
+</style>
+
+<div>
+  <input type="range">
+</div>
+<div style="writing-mode: vertical-lr">
+  <input type="range">
+</div>
