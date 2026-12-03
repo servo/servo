@@ -1408,7 +1408,7 @@ impl InlineFormattingContextLayout<'_> {
 
         let fragment = Fragment::Positioning(PositioningFragment::new_anonymous(
             self.root_nesting_level.style.clone(),
-            line_size.to_physical_size(containing_block_writing_mode),
+            line_size,
             FragmentChildren(fragments),
             true, /* is_line_box */
         ));
@@ -1538,6 +1538,7 @@ impl InlineFormattingContextLayout<'_> {
             state.current_containing_block_offset();
         float.fragment.logical_rect = state.place_float_fragment(
             &float.fragment.fragment,
+            &float.fragment.logical_rect,
             self.placement_state.containing_block,
             CollapsedMargin::zero(),
             block_offset_from_containining_block_top,

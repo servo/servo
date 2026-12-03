@@ -1660,11 +1660,7 @@ impl<'a> TableLayout<'a> {
                     block: current_block_offset + grid_pbm.block_start,
                 };
 
-                current_block_offset += LogicalVec2::from_physical_size(
-                    &grid_fragment.border_rect().size,
-                    table_writing_mode,
-                )
-                .block;
+                current_block_offset += grid_content_rect.size.block + grid_pbm.block_sum();
                 if grid_content_rect.size.inline < self.table_width {
                     // This can happen when collapsing columns
                     table_layout.content_inline_size_for_table =
@@ -2905,9 +2901,7 @@ impl TableSlotCell {
         };
         let align_fragment = PositioningFragment::new_anonymous(
             cell_style.clone(),
-            cell_content_rect
-                .size
-                .to_physical_size(cell_style.writing_mode),
+            cell_content_rect.size,
             layout.layout.fragments,
             false, /* is_line_box */
         );
