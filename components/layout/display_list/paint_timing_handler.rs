@@ -24,11 +24,11 @@ use super::painted_region::PaintedRegion;
 use crate::fragment_tree::{BaseFragment, FragmentFlags, Tag};
 use crate::query::transform_f32_rectangle;
 
-/// <https://w3c.github.io/paint-timing/#pending-image-record>
+/// <https://www.w3.org/TR/paint-timing/#pending-image-record>
 /// Different struct from spec, but fulfulling the same purpose.
 struct PendingImageRecord {
     /// The image element this record belongs to.
-    /// for <https://w3c.github.io/paint-timing/#pending-image-record-element>
+    /// for <https://www.w3.org/TR/paint-timing/#pending-image-record-element>
     tag: Option<Tag>,
     /// The image rect (adjusted for object-fit/object-position).
     bounds: LayoutRect,
@@ -38,7 +38,7 @@ struct PendingImageRecord {
     transform: FastLayoutTransform,
     /// The image URL, if the image has one.
     url: Option<ServoUrl>,
-    /// <https://w3c.github.io/paint-timing/#pending-image-record-loadtime>
+    /// <https://www.w3.org/TR/paint-timing/#pending-image-record-loadtime>
     load_time: Option<CrossProcessInstant>,
     /// Intrinsic width, used for upscaling normalization.
     natural_width: Option<Au>,
@@ -46,7 +46,7 @@ struct PendingImageRecord {
     natural_height: Option<Au>,
 }
 
-/// <https://w3c.github.io/paint-timing/#sec-recording-paint-timing>
+/// <https://www.w3.org/TR/paint-timing/#sec-recording-paint-timing>
 /// > Each Element has a set of owned text nodes, which is an ordered set of
 /// > Text nodes, initially empty.
 ///
@@ -55,7 +55,7 @@ struct PendingImageRecord {
 struct TextRecord {
     /// The tag of containing box fragment these texts belongs to.
     tag: Tag,
-    /// <https://w3c.github.io/paint-timing/#set-of-owned-text-nodes>
+    /// <https://www.w3.org/TR/paint-timing/#set-of-owned-text-nodes>
     /// Collection of border_boxes of all Text nodes accumulated
     border_boxes: Vec<LayoutRect>,
     /// The containing element's computed style
@@ -710,10 +710,6 @@ impl PaintTimingHandler {
     }
 
     /// <https://www.w3.org/TR/paint-timing/#mark-paint-timing>
-    ///
-    /// Note: Step 10 is not in the current version of the specifications.
-    /// Refer <https://github.com/w3c/paint-timing/issues/122> for details on
-    /// the issue and for the modified steps yet to be merged.
     #[servo_tracing::instrument(name = "Mark Paint Timing", skip_all, fields(halt_lcp = halt_lcp))]
     pub(crate) fn mark_paint_timing(
         &mut self,
@@ -761,34 +757,29 @@ impl PaintTimingHandler {
                 .filter(|(node, _record)| self.elements_with_rendered_text.insert(*node))
                 .collect();
 
-        // Step 7. Let reportedPaints be the document’s set of previously
-        // reported paints. (Directly accessing)
+        // TODO Step 7. Let frameTimingInfo be document’s current frame timing info.
+        // TODO Step 8. Set document’s current frame timing info to null.
 
-        // TODO Step 8. Let frameTimingInfo be document’s current frame timing info.
-        // TODO Step 9. Set document’s current frame timing info to null.
-
-        // Step 10. Let flushPaintTimings be the following steps:
+        // Step 9. Let flushPaintTimings be the following steps:
 
         // Note: A new PaintTimingReport to accumulate the paints.
         let mut paint_timing_report = PaintTimingReport::default();
 
-        // Step 10.1. If document should report first paint, then:
-        // Note: This step is not in the current version of the specifications,
-        // are waiting to be merged at w3c/paint-timing#123.
+        // Step 9.1. If document should report first paint, then:
         if self.should_report_first_paint() {
-            // Step 10.1.1. Report paint timing given document, "first-paint",
+            // Step 9.1.1. Report paint timing given document, "first-paint",
             // and paintTimingInfo.
             paint_timing_report.insert(PaintTimingReport::FirstPaint);
         }
 
-        // Step 10.2. If document should report first contentful paint, then:
+        // Step 9.2. If document should report first contentful paint, then:
         if self.should_report_first_contentful_paint() {
-            // Step 10.2.1. Report paint timing given document,
+            // Step 9.2.1. Report paint timing given document,
             // "first-contentful-paint", and paintTimingInfo.
             paint_timing_report.insert(PaintTimingReport::FirstContentfulPaint);
         }
 
-        // Step 10.3. Report largest contentful paint given document,
+        // Step 9.3. Report largest contentful paint given document,
         // paintTimingInfo, paintedImages and paintedTextNodes.
         self.report_largest_contentful_paint(halt_lcp, painted_images, painted_text_nodes);
 
