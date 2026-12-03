@@ -436,18 +436,18 @@ impl HTMLCollectionMethods<crate::DomTypeHolder> for HTMLCollection {
     fn Item(&self, cx: &JSContext, index: u32) -> Option<DomRoot<Element>> {
         self.validate_cache();
 
-        if let Some(element) = self.cached_cursor_element.get() {
+        if let Some(element) = self.cached_cursor_element.get_unrooted(cx.no_gc()) {
             // Cache hit, the cursor element is set
             if let Some(cached_index) = self.cached_cursor_index.get().to_option() {
                 if cached_index == index {
                     // The cursor is the element we're looking for.
-                    return Some(element);
+                    return Some(element.as_rooted());
                 }
 
                 // Cursor-relative traversal is only possible for filter-based
                 // collections, where elements follow tree order.
                 if let CollectionKind::Filter(ref filter) = self.kind {
-                    let node: DomRoot<Node> = DomRoot::upcast(element);
+                    let node: UnrootedDom<'_, Node> = UnrootedDom::upcast(element);
                     return if cached_index < index {
                         // Iterate forwards from the cursor.
                         let offset = index - (cached_index + 1);
