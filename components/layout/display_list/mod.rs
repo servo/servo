@@ -976,7 +976,7 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
                 // When an image request's state is either partially available or completely available,
                 // the image request is said to be available.
                 // Hence, Skip Broken Images.
-                if !fragment.showing_broken_image_icon {
+                if !fragment.drawing_broken_image_border {
                     self.mark_is_contentful();
 
                     self.collect_image_record(
@@ -1003,7 +1003,7 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             }
         }
 
-        if fragment.showing_broken_image_icon {
+        if fragment.drawing_broken_image_border {
             Fragment::build_display_list_for_broken_image_border(self, &containing_block, &common);
         }
 
