@@ -58,9 +58,10 @@ typedef struct {
     // `step` is not atomic since it is modified by the delegate
     // callbacks that are run on the main thread during spin.
     test_step_t step;
-    // Whether a frame was rendered, which mouse and wheel events need since
-    // they are hit tested against the page's display list.
-    int frame_ready;
+    // Whether the rendered scene is up to date with the loaded page, which
+    // mouse and wheel events need since they are hit tested against it.
+    // It is 1 when it is, and -1 when taking the screenshot failed.
+    int scene_ready;
     input_event_t events[MAX_INPUT_EVENTS];
     int event_count;
     int unknown_event_count;
@@ -97,10 +98,26 @@ static void on_load_status_changed(struct WebView* webview, int32_t load_status,
 
 static void on_new_frame_ready(struct WebView* webview, void* user_data)
 {
+    (void)user_data;
     log("  [delegate] new_frame_ready\n");
-    test_state_t* state = (test_state_t*)user_data;
-    state->frame_ready = 1;
     servo_webview_paint(webview);
+}
+
+// A screenshot is only taken once the rendered scene is up to date with the
+// page, so its completion tells that the page can be hit tested.
+static void on_screenshot(const uint8_t* data, uint32_t width, uint32_t height,
+    int32_t error, void* user_data)
+{
+    (void)width;
+    (void)height;
+    test_state_t* state = (test_state_t*)user_data;
+    if (!data) {
+        log("  [screenshot] failed with error=%d\n", error);
+        state->scene_ready = -1;
+        return;
+    }
+    log("  [screenshot] scene is up to date\n");
+    state->scene_ready = 1;
 }
 
 static void on_input_event_handled(struct WebView* webview, ServoInputEventId event_id,
@@ -221,7 +238,7 @@ int test_webview_input_events(void)
         int poll_ms = 15;
         while (elapsed_ms < 30000) {
             servo_spin_event_loop(servo);
-            if (state.step == TEST_STEP_LOAD_COMPLETE && state.frame_ready) {
+            if (state.step == TEST_STEP_LOAD_COMPLETE) {
                 break;
             }
             sleep_ms(poll_ms);
@@ -232,8 +249,20 @@ int test_webview_input_events(void)
         log("  FAIL: page never finished loading (step=%d)\n", (int)state.step);
         goto cleanup;
     }
-    if (!state.frame_ready) {
-        log("  FAIL: no frame was rendered\n");
+
+    // Wait for the rendered scene to be up to date with the loaded page.
+    servo_webview_take_screenshot(webview, on_screenshot, &state);
+    {
+        int elapsed_ms = 0;
+        int poll_ms = 15;
+        while (elapsed_ms < 30000 && !state.scene_ready) {
+            servo_spin_event_loop(servo);
+            sleep_ms(poll_ms);
+            elapsed_ms += poll_ms;
+        }
+    }
+    if (state.scene_ready != 1) {
+        log("  FAIL: the rendered scene never got up to date\n");
         goto cleanup;
     }
 
