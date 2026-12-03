@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<link rel="help" href="https://github.com/servo/servo/issues/47603">
+<meta name="assert" content="Sniffing MP4 ftyp boxes with box_size < 16 must not panic.">
+<body></body>
+<script>
+onload = () => {
+  const queries = [
+    "size=12&brand=isom",
+    "size=12&brand=isom&content_type=",
+    "size=12&brand=isom&content_type=application/unknown",
+    "size=8&brand=isom",
+    "size=4&brand=isom",
+    "size=0&brand=isom",
+    "size=12&brand=isom&extra=8",
+    "size=16&brand=isom&extra=4",
+  ];
+
+  Promise.all(
+    queries.map(
+      (query) =>
+        new Promise((resolve) => {
+          const iframe = document.createElement("iframe");
+          iframe.onload = resolve;
+          iframe.src = `resources/mp4-undersized-box.py?${query}`;
+          document.body.appendChild(iframe);
+        })
+    )
+  ).then(() => {
+    document.documentElement.classList.remove("test-wait");
+  });
+};
+</script>
