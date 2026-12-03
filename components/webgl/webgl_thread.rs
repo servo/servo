@@ -1691,7 +1691,7 @@ impl WebGLImpl {
                 ref data,
             } => {
                 let pixels = prepare_pixels(
-                    internal_format,
+                    format,
                     data_type,
                     size,
                     unpacking_alignment,
@@ -1732,7 +1732,7 @@ impl WebGLImpl {
                 ref data,
             } => {
                 let pixels = prepare_pixels(
-                    internal_format,
+                    format,
                     data_type,
                     size,
                     unpacking_alignment,
@@ -3119,7 +3119,7 @@ fn map_dot_separated<F: Fn(&str, &mut String)>(s: &str, f: F) -> String {
 
 #[expect(clippy::too_many_arguments)]
 fn prepare_pixels(
-    internal_format: TexFormat,
+    format: TexFormat,
     data_type: TexDataType,
     size: Size2D<u32>,
     unpacking_alignment: u32,
@@ -3137,7 +3137,7 @@ fn prepare_pixels(
                 }
                 premultiply_inplace(TexFormat::RGBA, TexDataType::UnsignedByte, pixels.to_mut());
             } else {
-                premultiply_inplace(internal_format, data_type, pixels.to_mut());
+                premultiply_inplace(format, data_type, pixels.to_mut());
             }
         },
         Some(AlphaTreatment::Unmultiply) => {
@@ -3148,19 +3148,14 @@ fn prepare_pixels(
     }
 
     if let Some(pixel_format) = pixel_format {
-        pixels = image_to_tex_image_data(
-            pixel_format,
-            internal_format,
-            data_type,
-            pixels.into_owned(),
-        )
-        .into();
+        pixels =
+            image_to_tex_image_data(pixel_format, format, data_type, pixels.into_owned()).into();
     }
 
     if y_axis_treatment == YAxisTreatment::Flipped {
         // FINISHME: Consider doing premultiply and flip in a single mutable Vec.
         pixels = flip_pixels_y(
-            internal_format,
+            format,
             data_type,
             size.width as usize,
             size.height as usize,
@@ -3192,9 +3187,9 @@ fn image_to_tex_image_data(
 
     match (format, data_type) {
         (TexFormat::RGBA, TexDataType::UnsignedByte) |
-        (TexFormat::RGBA8, TexDataType::UnsignedByte) => pixels,
+        (TexFormat::RGBAInteger, TexDataType::UnsignedByte) => pixels,
         (TexFormat::RGB, TexDataType::UnsignedByte) |
-        (TexFormat::RGB8, TexDataType::UnsignedByte) => {
+        (TexFormat::RGBInteger, TexDataType::UnsignedByte) => {
             for i in 0..pixel_count {
                 let rgb = {
                     let rgb = &pixels[i * 4..i * 4 + 3];
@@ -3213,7 +3208,9 @@ fn image_to_tex_image_data(
             pixels.truncate(pixel_count);
             pixels
         },
-        (TexFormat::Luminance, TexDataType::UnsignedByte) => {
+        (TexFormat::Luminance, TexDataType::UnsignedByte) |
+        (TexFormat::Red, TexDataType::UnsignedByte) |
+        (TexFormat::RedInteger, TexDataType::UnsignedByte) => {
             for i in 0..pixel_count {
                 let p = pixels[i * 4];
                 pixels[i] = p;
@@ -3229,6 +3226,19 @@ fn image_to_tex_image_data(
                 };
                 pixels[i * 2] = lum;
                 pixels[i * 2 + 1] = a;
+            }
+            pixels.truncate(pixel_count * 2);
+            pixels
+        },
+        (TexFormat::RG, TexDataType::UnsignedByte) |
+        (TexFormat::RGInteger, TexDataType::UnsignedByte) => {
+            for i in 0..pixel_count {
+                let (r, g) = {
+                    let rgba = &pixels[i * 4..i * 4 + 4];
+                    (rgba[0], rgba[1])
+                };
+                pixels[i * 2] = r;
+                pixels[i * 2 + 1] = g;
             }
             pixels.truncate(pixel_count * 2);
             pixels
@@ -3274,7 +3284,7 @@ fn image_to_tex_image_data(
             pixels.truncate(pixel_count * 2);
             pixels
         },
-        (TexFormat::RGBA, TexDataType::Float) | (TexFormat::RGBA32f, TexDataType::Float) => {
+        (TexFormat::RGBA, TexDataType::Float) => {
             let mut rgbaf32 = Vec::<u8>::with_capacity(pixel_count * 16);
             for rgba8 in pixels.chunks(4) {
                 rgbaf32.write_f32::<NativeEndian>(rgba8[0] as f32).unwrap();
@@ -3285,7 +3295,7 @@ fn image_to_tex_image_data(
             rgbaf32
         },
 
-        (TexFormat::RGB, TexDataType::Float) | (TexFormat::RGB32f, TexDataType::Float) => {
+        (TexFormat::RGB, TexDataType::Float) => {
             let mut rgbf32 = Vec::<u8>::with_capacity(pixel_count * 12);
             for rgba8 in pixels.chunks(4) {
                 rgbf32.write_f32::<NativeEndian>(rgba8[0] as f32).unwrap();
@@ -3295,7 +3305,7 @@ fn image_to_tex_image_data(
             rgbf32
         },
 
-        (TexFormat::Alpha, TexDataType::Float) | (TexFormat::Alpha32f, TexDataType::Float) => {
+        (TexFormat::Alpha, TexDataType::Float) => {
             for rgba8 in pixels.chunks_mut(4) {
                 let p = rgba8[3] as f32;
                 NativeEndian::write_f32(rgba8, p);
@@ -3303,8 +3313,7 @@ fn image_to_tex_image_data(
             pixels
         },
 
-        (TexFormat::Luminance, TexDataType::Float) |
-        (TexFormat::Luminance32f, TexDataType::Float) => {
+        (TexFormat::Luminance, TexDataType::Float) => {
             for rgba8 in pixels.chunks_mut(4) {
                 let p = rgba8[0] as f32;
                 NativeEndian::write_f32(rgba8, p);
@@ -3312,8 +3321,7 @@ fn image_to_tex_image_data(
             pixels
         },
 
-        (TexFormat::LuminanceAlpha, TexDataType::Float) |
-        (TexFormat::LuminanceAlpha32f, TexDataType::Float) => {
+        (TexFormat::LuminanceAlpha, TexDataType::Float) => {
             let mut data = Vec::<u8>::with_capacity(pixel_count * 8);
             for rgba8 in pixels.chunks(4) {
                 data.write_f32::<NativeEndian>(rgba8[0] as f32).unwrap();
@@ -3322,8 +3330,7 @@ fn image_to_tex_image_data(
             data
         },
 
-        (TexFormat::RGBA, TexDataType::HalfFloat) |
-        (TexFormat::RGBA16f, TexDataType::HalfFloat) => {
+        (TexFormat::RGBA, TexDataType::HalfFloat) => {
             let mut rgbaf16 = Vec::<u8>::with_capacity(pixel_count * 8);
             for rgba8 in pixels.chunks(4) {
                 rgbaf16
@@ -3342,7 +3349,7 @@ fn image_to_tex_image_data(
             rgbaf16
         },
 
-        (TexFormat::RGB, TexDataType::HalfFloat) | (TexFormat::RGB16f, TexDataType::HalfFloat) => {
+        (TexFormat::RGB, TexDataType::HalfFloat) => {
             let mut rgbf16 = Vec::<u8>::with_capacity(pixel_count * 6);
             for rgba8 in pixels.chunks(4) {
                 rgbf16
@@ -3357,8 +3364,7 @@ fn image_to_tex_image_data(
             }
             rgbf16
         },
-        (TexFormat::Alpha, TexDataType::HalfFloat) |
-        (TexFormat::Alpha16f, TexDataType::HalfFloat) => {
+        (TexFormat::Alpha, TexDataType::HalfFloat) => {
             for i in 0..pixel_count {
                 let p = f16::from_f32(pixels[i * 4 + 3] as f32).to_bits();
                 NativeEndian::write_u16(&mut pixels[i * 2..i * 2 + 2], p);
@@ -3366,8 +3372,7 @@ fn image_to_tex_image_data(
             pixels.truncate(pixel_count * 2);
             pixels
         },
-        (TexFormat::Luminance, TexDataType::HalfFloat) |
-        (TexFormat::Luminance16f, TexDataType::HalfFloat) => {
+        (TexFormat::Luminance, TexDataType::HalfFloat) => {
             for i in 0..pixel_count {
                 let p = f16::from_f32(pixels[i * 4] as f32).to_bits();
                 NativeEndian::write_u16(&mut pixels[i * 2..i * 2 + 2], p);
@@ -3375,8 +3380,7 @@ fn image_to_tex_image_data(
             pixels.truncate(pixel_count * 2);
             pixels
         },
-        (TexFormat::LuminanceAlpha, TexDataType::HalfFloat) |
-        (TexFormat::LuminanceAlpha16f, TexDataType::HalfFloat) => {
+        (TexFormat::LuminanceAlpha, TexDataType::HalfFloat) => {
             for rgba8 in pixels.chunks_mut(4) {
                 let lum = f16::from_f32(rgba8[0] as f32).to_bits();
                 let a = f16::from_f32(rgba8[3] as f32).to_bits();
@@ -3434,15 +3438,15 @@ fn premultiply_inplace(format: TexFormat, data_type: TexDataType, pixels: &mut [
 
 /// Flips the pixels in the Vec on the Y axis.
 fn flip_pixels_y(
-    internal_format: TexFormat,
+    format: TexFormat,
     data_type: TexDataType,
     width: usize,
     height: usize,
     unpacking_alignment: usize,
     pixels: Vec<u8>,
 ) -> Vec<u8> {
-    let cpp = (data_type.element_size() * internal_format.components() /
-        data_type.components_per_element()) as usize;
+    let cpp = (data_type.element_size() * format.components() / data_type.components_per_element())
+        as usize;
 
     let stride = (width * cpp + unpacking_alignment - 1) & !(unpacking_alignment - 1);
 
