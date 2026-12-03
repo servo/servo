@@ -1117,8 +1117,6 @@ impl<'dom> LayoutDom<'dom, HTMLInputElement> {
     /// <https://html.spec.whatwg.org/multipage/#the-input-element-as-domain-specific-widgets>
     // FIXME(stevennovaryo): Implement the calculation of default preferred size
     //                       for domain specific input widgets correctly.
-    // FIXME(#4378): Implement the calculation of average character width for
-    //               textual input correctly.
     pub(crate) fn size_for_layout(self) -> Option<u32> {
         let element = self.unsafe_get();
         if !element.is_textual_or_password.get() {
