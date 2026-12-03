@@ -3,5 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 pub(crate) mod speechsynthesis;
+pub(crate) mod speechsynthesiserrorevent;
+pub(crate) mod speechsynthesisevent;
 pub(crate) mod speechsynthesisutterance;
 pub(crate) mod speechsynthesisvoice;

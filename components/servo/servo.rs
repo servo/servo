@@ -111,6 +111,7 @@ use crate::proxies::ConstellationProxy;
 use crate::responders::ServoErrorChannel;
 use crate::servo_delegate::{DefaultServoDelegate, ServoDelegate, ServoError};
 use crate::site_data_manager::{CookieOperationResponse, SiteDataManager};
+use crate::speech_synthesis_delegate::UtteranceRequest;
 use crate::webview::{MINIMUM_WEBVIEW_SIZE, WebView, WebViewInner};
 use crate::webview_delegate::{
     AllowOrDenyRequest, AuthenticationRequest, BluetoothDeviceSelectionRequest, EmbedderControl,
@@ -288,6 +289,8 @@ struct ServoInner {
     /// Geolocation watches that have been handed to a GeolocationDelegate grouped by the pipeline
     /// that asked for them.
     geolocation_watches: RefCell<FxHashMap<PipelineId, Vec<GeolocationWatchId>>>,
+    /// The utterance most recently handed to a SpeechSynthesisDelegate keyed by each pipeline.
+    speech_synthesis_utterances: RefCell<FxHashMap<PipelineId, SpeechSynthesisRequestId>>,
 }
 
 impl ServoInner {
@@ -323,6 +326,20 @@ impl ServoInner {
             webview
                 .geolocation_delegate()
                 .stop_watch(webview.clone(), watch_id);
+        }
+    }
+
+    /// Tell the SpeechSynthesisDelegate to stop speaking an utterance.
+    fn cancel_utterance(&self, id: SpeechSynthesisRequestId) {
+        let mut utterances = self.speech_synthesis_utterances.borrow_mut();
+        if utterances.get(&id.pipeline_id) == Some(&id) {
+            utterances.remove(&id.pipeline_id);
+        }
+        drop(utterances);
+        if let Some(webview) = self.get_webview_handle(id.webview_id) {
+            webview
+                .speech_synthesis_delegate()
+                .cancel(webview.clone(), id);
         }
     }
 
@@ -724,6 +741,39 @@ impl ServoInner {
             EmbedderMsg::StopGeolocationWatch(watch_id) => {
                 self.stop_geolocation_watch(&watch_id);
             },
+            EmbedderMsg::GetSpeechSynthesisVoices(webview_id, callback) => {
+                let voices = self
+                    .get_webview_handle(webview_id)
+                    .map(|webview| webview.speech_synthesis_delegate().voices(webview.clone()))
+                    .unwrap_or_default();
+                let _ = callback.send(voices);
+            },
+            EmbedderMsg::SpeakUtterance(id, utterance, progress_sender) => {
+                if let Some(webview) = self.get_webview_handle(id.webview_id) {
+                    self.speech_synthesis_utterances
+                        .borrow_mut()
+                        .insert(id.pipeline_id, id);
+                    webview.speech_synthesis_delegate().speak(
+                        webview.clone(),
+                        UtteranceRequest::new(id, utterance, progress_sender),
+                    );
+                }
+            },
+            EmbedderMsg::PauseUtterance(id) => {
+                if let Some(webview) = self.get_webview_handle(id.webview_id) {
+                    webview
+                        .speech_synthesis_delegate()
+                        .pause(webview.clone(), id);
+                }
+            },
+            EmbedderMsg::ResumeUtterance(id) => {
+                if let Some(webview) = self.get_webview_handle(id.webview_id) {
+                    webview
+                        .speech_synthesis_delegate()
+                        .resume(webview.clone(), id);
+                }
+            },
+            EmbedderMsg::CancelUtterance(id) => self.cancel_utterance(id),
             EmbedderMsg::OnDevtoolsStarted(port, token) => match port {
                 Ok(port) => self
                     .delegate
@@ -954,6 +1004,14 @@ impl ServoInner {
                 for watch_id in orphaned {
                     self.stop_geolocation_watch(&watch_id);
                 }
+                let utterance = self
+                    .speech_synthesis_utterances
+                    .borrow()
+                    .get(&pipeline_id)
+                    .copied();
+                if let Some(id) = utterance {
+                    self.cancel_utterance(id);
+                }
             },
             ConstellationToEmbedderMsg::MediaSessionEvent(webview_id, media_session_event) => {
                 if let Some(webview) = self.get_webview_handle(webview_id) {
@@ -1151,6 +1209,7 @@ impl Servo {
             pending_handled_input_events: Default::default(),
             event_loop_waker,
             geolocation_watches: Default::default(),
+            speech_synthesis_utterances: Default::default(),
         }))
     }
 
