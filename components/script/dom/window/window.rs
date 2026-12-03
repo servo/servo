@@ -80,6 +80,7 @@ use selectors::Parser;
 use selectors::attr::CaseSensitivity;
 use selectors::parser::is_css2_pseudo_element;
 use servo_arc::Arc as ServoArc;
+use servo_base::Epoch;
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::{self, GenericCallback, GenericSender};
 use servo_base::id::{BrowsingContextId, PipelineId, WebViewId};
@@ -3362,8 +3363,11 @@ impl Window {
         cx: &mut JSContext,
         element: TrustedNodeAddress,
     ) -> Option<accesskit::Node> {
+        debug_assert!(pref!(accessibility_enabled));
+        self.layout()
+            .set_accessibility_active(true, Epoch::default());
         self.layout_reflow(cx, QueryMsg::AccessKitNodeQuery);
-        self.layout.borrow().query_accesskit_node(element)
+        self.layout().query_accesskit_node(element)
     }
 
     /// If the given |browsing_context_id| refers to an `<iframe>` that is an element

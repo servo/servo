@@ -6030,12 +6030,30 @@ impl Element {
         !document.is_fully_active() || (!self.is::<HTMLAnchorElement>() && !self.is_connected())
     }
 
-    pub(crate) fn get_computed_role(&self, cx: &mut JSContext) -> Option<DOMString> {
-        let accesskit_node = self
+    pub(crate) fn get_computed_label(&self, cx: &mut JSContext) -> String {
+        let Some(accesskit_node) = self
             .owner_window()
-            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())?;
-        let aria_role = ACCESSKIT_ROLE_TO_ARIA_ROLE.get(&accesskit_node.role())?;
-        Some(TracedDOMString::from(aria_role.clone()).root())
+            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())
+        else {
+            warn!("No accesskit node found for {self:?}");
+            return String::default();
+        };
+
+        accesskit_node.label().map(String::from).unwrap_or_default()
+    }
+
+    pub(crate) fn get_computed_role(&self, cx: &mut JSContext) -> Option<String> {
+        let Some(accesskit_node) = self
+            .owner_window()
+            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())
+        else {
+            warn!("No accesskit node found for {self:?}");
+            return None;
+        };
+
+        ACCESSKIT_ROLE_TO_ARIA_ROLE
+            .get(&accesskit_node.role())
+            .map(|atom| atom.to_string())
     }
 }
 
