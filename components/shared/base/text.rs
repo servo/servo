@@ -97,6 +97,17 @@ impl<T> RangeAny<T> {
         })
     }
 
+    /// Return a zero-length range collapsed at the given index.
+    pub fn collapsed_at(index: T) -> Self
+    where
+        T: Copy,
+    {
+        Self(RangeAnyInner::Range {
+            start: index,
+            end: index,
+        })
+    }
+
     /// Returns a `RangeAny` that represents the range from the start to the given end.
     pub fn from_start_to(end: T) -> Self {
         Self(RangeAnyInner::RangeTo { end })
