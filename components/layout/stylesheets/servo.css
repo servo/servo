@@ -517,6 +517,10 @@ meter {
   inline-size: 100px;
   block-size: 12px;
   border-radius: 6px;
+  /* TODO: This gradient (and the ones for `::-moz-meter-bar`) uses the `to bottom` default,
+   * but vertical writing modes would need `to block-end`, which doesn't exist yet.
+   * See the discussion in https://github.com/w3c/csswg-drafts/issues/1724
+   */
   background: linear-gradient(#e6e6e6, #e6e6e6, #eeeeee 20%, #cccccc 45%, #cccccc 55%);
   overflow: clip;
 }

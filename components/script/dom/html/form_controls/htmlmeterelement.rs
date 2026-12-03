@@ -151,7 +151,7 @@ impl HTMLMeterElement {
         // Update the visual width of the meter
         let shadow_tree = self.shadow_tree(cx);
         let position = (value - min) / (max - min) * 100.0;
-        let style = format!("width: {position}%");
+        let style = format!("inline-size: {position}%");
         shadow_tree
             .meter_value
             .set_string_attribute(cx, &local_name!("style"), style.into());

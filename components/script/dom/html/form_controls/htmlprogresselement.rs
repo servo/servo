@@ -106,7 +106,7 @@ impl HTMLProgressElement {
     fn update_state(&self, cx: &mut JSContext) {
         let shadow_tree = self.shadow_tree(cx);
         let position = (*self.Value() / *self.Max()) * 100.0;
-        let style = format!("width: {}%", position);
+        let style = format!("inline-size: {}%", position);
 
         shadow_tree
             .progress_bar
