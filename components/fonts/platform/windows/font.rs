@@ -14,7 +14,7 @@ use std::sync::Arc;
 use app_units::Au;
 use dwrote::{
     DWRITE_FONT_AXIS_VALUE, DWRITE_FONT_SIMULATIONS_BOLD, DWRITE_FONT_SIMULATIONS_NONE,
-    FontCollection, FontFace, FontFile, FontSimulations,
+    DWRITE_FONT_SIMULATIONS_OBLIQUE, FontCollection, FontFace, FontFile, FontSimulations,
 };
 use euclid::default::{Point2D, Rect, Size2D};
 use fonts_traits::{FontData, LocalFontIdentifier, SkrifaFont};
@@ -206,6 +206,14 @@ impl PlatformFontMethods for PlatformFont {
         Self::new(font_face, Some(Au::from_f32_px(self.em_size * 16.)), vec![])
     }
 
+    fn copy_with_synthetic_oblique(mut self) -> Result<Self, &'static str> {
+        let font_face = self
+            .face
+            .0
+            .create_font_face_with_simulations(DWRITE_FONT_SIMULATIONS_OBLIQUE);
+        Self::new(font_face, Some(Au::from_f32_px(self.em_size * 16.)), vec![])
+    }
+
     fn glyph_index(&self, codepoint: char) -> Option<GlyphId> {
         let Ok(glyphs) = self.face.glyph_indices(&[codepoint as u32]) else {
             return None;
@@ -331,6 +339,10 @@ impl PlatformFontMethods for PlatformFont {
 
     fn variations(&self) -> &[FontVariation] {
         &self.variations
+    }
+
+    fn synthetic_oblique(&self) -> bool {
+        self.synthetic_oblique
     }
 
     fn create_skrifa_font(&self) -> Option<Arc<SkrifaFont>> {

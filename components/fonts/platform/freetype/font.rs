@@ -57,6 +57,7 @@ pub struct PlatformFont {
     actual_face_size: Au,
     variations: Vec<FontVariation>,
     synthetic_bold: bool,
+    synthetic_oblique: bool,
     /// A member that allows using `skrifa` to read values from this font.
     /// Eventually, this should be eliminated in favor of reading the shared
     /// `SkrifaFont` from the `Font` itself.
@@ -84,6 +85,7 @@ impl PlatformFontMethods for PlatformFont {
             actual_face_size,
             variations: vec![],
             synthetic_bold: false,
+            synthetic_oblique: false,
             data_and_index: FontDataAndIndex {
                 data: font_data.clone(),
                 index: 0,
@@ -122,6 +124,7 @@ impl PlatformFontMethods for PlatformFont {
             actual_face_size,
             variations: vec![],
             synthetic_bold: false,
+            synthetic_oblique: false,
             data_and_index: FontDataAndIndex {
                 data: FontData::MemoryMapped(memory_mapped_font_data),
                 index: font_identifier.index(),
@@ -147,6 +150,11 @@ impl PlatformFontMethods for PlatformFont {
 
     fn copy_with_synthetic_bold(mut self) -> Result<Self, &'static str> {
         self.synthetic_bold = true;
+        Ok(self)
+    }
+
+    fn copy_with_synthetic_oblique(mut self) -> Result<Self, &'static str> {
+        self.synthetic_oblique = true;
         Ok(self)
     }
 
@@ -383,6 +391,10 @@ impl PlatformFontMethods for PlatformFont {
 
     fn variations(&self) -> &[FontVariation] {
         &self.variations
+    }
+
+    fn synthetic_oblique(&self) -> bool {
+        self.synthetic_oblique
     }
 }
 

@@ -60,6 +60,7 @@ pub struct PlatformFont {
     pub(crate) ctfont: CFRetained<CTFont>,
     variations: Vec<FontVariation>,
     pub(crate) synthetic_bold: bool,
+    pub(crate) synthetic_oblique: bool,
 }
 
 // From https://developer.apple.com/documentation/coretext:
@@ -86,6 +87,7 @@ impl PlatformFont {
             ctfont,
             variations,
             synthetic_bold: false,
+            synthetic_oblique: false,
         }
     }
 
@@ -281,6 +283,11 @@ impl PlatformFontMethods for PlatformFont {
         Ok(self)
     }
 
+    fn copy_with_synthetic_oblique(mut self) -> Result<Self, &'static str> {
+        self.synthetic_oblique = true;
+        Ok(self)
+    }
+
     fn glyph_index(&self, codepoint: char) -> Option<GlyphId> {
         // CTFontGetGlyphsForCharacters takes UniChar, which are UTF-16 encoded characters. We are taking
         // a char here which is a 32bit Unicode character. This will encode into a maximum of two
@@ -449,6 +456,10 @@ impl PlatformFontMethods for PlatformFont {
 
     fn variations(&self) -> &[FontVariation] {
         &self.variations
+    }
+
+    fn synthetic_oblique(&self) -> bool {
+        self.synthetic_oblique
     }
 
     fn create_skrifa_font(&self) -> Option<Arc<SkrifaFont>> {
