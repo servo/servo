@@ -23,7 +23,9 @@ use crate::context::LayoutContext;
 use crate::dom::{LayoutBox, NodeExt};
 use crate::dom_traversal::{Contents, NodeAndStyleInfo};
 use crate::flow::float::FloatBox;
-use crate::flow::{BlockContainer, BlockFormattingContext, BlockLevelBox};
+use crate::flow::{
+    BlockContainer, BlockFormattingContext, BlockFormattingContextKind, BlockLevelBox,
+};
 use crate::formatting_contexts::IndependentFormattingContext;
 use crate::fragment_tree::{FragmentFlags, FragmentTree};
 use crate::geom::{LogicalVec2, PhysicalSize};
@@ -65,7 +67,8 @@ impl BoxTree {
         let contents = BlockContainer::BlockLevelBoxes(boxes);
         Self {
             root: BlockFormattingContext::from_block_container(
-                contents, /* is_table_cell = */ false, /* textarea_size = */ None,
+                contents,
+                BlockFormattingContextKind::root(),
             ),
             // From https://www.w3.org/TR/css-overflow-3/#overflow-propagation:
             // > If visible is applied to the viewport, it must be interpreted as auto.

@@ -32,6 +32,7 @@ use crate::containing_block::{
 };
 use crate::context::LayoutContext;
 use crate::dom::WeakLayoutBox;
+use crate::dom_traversal::NodeAndStyleInfo;
 use crate::flow::float::{Clear, FloatBox, FloatSide, PlacementAmongFloats, SequentialLayoutState};
 use crate::flow::inline::text_run::get_font_for_first_font_for_style;
 use crate::flow::inline::{InlineContainerStateFlags, line_height};
@@ -67,11 +68,59 @@ pub(crate) use root::BoxTree;
 pub(crate) struct BlockFormattingContext {
     pub contents: BlockContainer,
     pub contains_floats: bool,
-    pub is_table_cell: bool,
-    /// This currently drives layouts for textareas as they require sizing based
-    /// on their number of rows. This is only Some for <textarea>s, otherwise it
-    /// is always None.
-    pub textarea_size: Option<TextAreaSize>,
+    pub kind: BlockFormattingContextKind,
+}
+
+// This enum is private in order to require using the `BlockFormattingContextKind`
+// methods. This ensures the right variant gets chosen.
+#[derive(Debug, MallocSizeOf)]
+enum BlockFormattingContextKindInner {
+    /// Block formatting context without special behavior.
+    Normal,
+    /// Block formatting context established by a table cell element
+    /// (`display: table-cell`, not necessarily `<td>` or `<th>`).
+    /// Note the used `display` value for widgets like `<textarea>` and `<input>`
+    /// can't be `table-cell`, so there is no overlap with the other options.
+    TableCell,
+    /// Block formatting context established by a `<textarea>` HTML element.
+    TextArea(TextAreaSize),
+    /// Block formatting context established by an `<input>` HTML element
+    /// with a `type` that suports the `size` attribute.
+    /// The argument is the size determined from that attribute.
+    SizableInput(u32),
+}
+
+#[derive(Debug, MallocSizeOf)]
+pub(crate) struct BlockFormattingContextKind(BlockFormattingContextKindInner);
+
+impl BlockFormattingContextKind {
+    /// Determines the correct kind from the provided info.
+    /// Do not use this for table cells, use [`Self::table_cell()`] instead.
+    #[inline]
+    pub(crate) fn new(info: &NodeAndStyleInfo) -> Self {
+        if let Some(input_size) = info.node.input_size() {
+            Self(BlockFormattingContextKindInner::SizableInput(input_size))
+        } else if let Some(textarea_size) = info.node.textarea_size() {
+            Self(BlockFormattingContextKindInner::TextArea(textarea_size))
+        } else {
+            Self(BlockFormattingContextKindInner::Normal)
+        }
+    }
+
+    /// The block formatting context of a table cell.
+    #[inline]
+    pub(crate) fn table_cell() -> Self {
+        Self(BlockFormattingContextKindInner::TableCell)
+    }
+
+    /// The root formatting context of the document, into which the root element
+    /// participates as a block-level.
+    #[inline]
+    pub(crate) fn root() -> Self {
+        // We don't have any special behavior for the root, so just pick Normal.
+        // However, this method should only be used for the root.
+        Self(BlockFormattingContextKindInner::Normal)
+    }
 }
 
 #[derive(Debug, MallocSizeOf)]
@@ -527,10 +576,8 @@ impl BlockFormattingContext {
             flow_layout.collapsible_margins_in_children.end.solve() +
             clearance.unwrap_or_default();
 
-        let intrinsic_block_size = self
-            .textarea_size
-            .as_ref()
-            .and_then(|textarea_size| {
+        let intrinsic_block_size = (|| match &self.kind.0 {
+            BlockFormattingContextKindInner::TextArea(textarea_size) => {
                 // Use the "textarea effective height" as the intrinsic block size.
                 //
                 // <https://html.spec.whatwg.org/multipage/#textarea-effective-height>
@@ -549,13 +596,15 @@ impl BlockFormattingContext {
                 );
                 let rows = i32::try_from(textarea_size.rows).unwrap_or(i32::MAX);
                 Some(line_height * rows)
-            })
-            .unwrap_or(content_block_size);
+            },
+            _ => None,
+        })()
+        .unwrap_or(content_block_size);
 
         let mut apply_align_content = || {
             // Don't handle `align-content` for table cells, since at this point we still
             // don't know how tall they will be. It's instead handled during table layout.
-            if self.is_table_cell {
+            if self.is_table_cell() {
                 return;
             }
             // Also no need to do anything for the initial containing block.
@@ -645,7 +694,7 @@ impl BlockFormattingContext {
             // - On buttons, it behaves as `safe center`.
             //   See <https://github.com/w3c/csswg-drafts/issues/14190>.
             // - Otherwise behaves as `start`.
-            AlignFlags::NORMAL if self.is_table_cell => match base.style.get_baseline_shift() {
+            AlignFlags::NORMAL if self.is_table_cell() => match base.style.get_baseline_shift() {
                 BaselineShift::Keyword(BaselineShiftKeyword::Top) => ContentAlignment::Start,
                 BaselineShift::Keyword(BaselineShiftKeyword::Bottom) => ContentAlignment::SafeEnd,
                 _ => match base.style.get_alignment_baseline() {
@@ -709,6 +758,11 @@ impl BlockFormattingContext {
     pub(crate) fn inline_formatting_context(&self) -> Option<&InlineFormattingContext> {
         self.contents.inline_formatting_context()
     }
+
+    #[inline]
+    pub(crate) fn is_table_cell(&self) -> bool {
+        matches!(self.kind.0, BlockFormattingContextKindInner::TableCell)
+    }
 }
 
 impl ComputeInlineContentSizes for BlockFormattingContext {
@@ -717,23 +771,30 @@ impl ComputeInlineContentSizes for BlockFormattingContext {
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
     ) -> InlineContentSizesResult {
-        if let Some(textarea_size) = &self.textarea_size {
+        let from_input_size = |size: u32| {
+            let intrinsic_size = compute_unitless_value_as_servo_character_width(
+                size as f32,
+                constraint_space.style.get_font().font_size.computed_size(),
+            );
+            InlineContentSizesResult {
+                sizes: Au::from(intrinsic_size).into(),
+                depends_on_block_constraints: false,
+            }
+        };
+        match self.kind.0 {
+            BlockFormattingContextKindInner::SizableInput(size) => from_input_size(size),
             // TODO(mttr) ServoCharacterWidth uses the size math for <input type="text">, but
             // the math for <textarea> is a little different since we need to take
             // scrollbar size into consideration (but we don't have a scrollbar yet!)
             //
             // <https://html.spec.whatwg.org/multipage/#textarea-effective-width>
-            let effective_width = compute_unitless_value_as_servo_character_width(
-                textarea_size.columns as f32,
-                constraint_space.style.get_font().font_size.computed_size(),
-            );
-            return InlineContentSizesResult {
-                sizes: Au::from(effective_width).into(),
-                depends_on_block_constraints: false,
-            };
+            BlockFormattingContextKindInner::TextArea(ref textarea_size) => {
+                from_input_size(textarea_size.columns)
+            },
+            _ => self
+                .contents
+                .compute_inline_content_sizes(layout_context, constraint_space),
         }
-        self.contents
-            .compute_inline_content_sizes(layout_context, constraint_space)
     }
 }
 

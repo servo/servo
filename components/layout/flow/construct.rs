@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use layout_api::{LayoutNode, TextAreaSize};
+use layout_api::LayoutNode;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 use servo_arc::Arc;
 use style::properties::ComputedValues;
@@ -25,7 +25,9 @@ use crate::dom_traversal::{
 };
 use crate::flow::float::FloatBox;
 use crate::flow::same_formatting_context_block::SameFormattingContextBlock;
-use crate::flow::{BlockContainer, BlockFormattingContext, BlockLevelBox};
+use crate::flow::{
+    BlockContainer, BlockFormattingContext, BlockFormattingContextKind, BlockLevelBox,
+};
 use crate::formatting_contexts::{
     IndependentFormattingContext, IndependentFormattingContextContents,
 };
@@ -42,26 +44,23 @@ impl BlockFormattingContext {
         contents: NonReplacedContents,
         propagated_data: PropagatedBoxTreeData,
         is_list_item: bool,
-        is_table_cell: bool,
+        kind: BlockFormattingContextKind,
     ) -> Self {
         Self::from_block_container(
             BlockContainer::construct(context, info, contents, propagated_data, is_list_item),
-            is_table_cell,
-            info.node.textarea_size(),
+            kind,
         )
     }
 
     pub(crate) fn from_block_container(
         contents: BlockContainer,
-        is_table_cell: bool,
-        textarea_size: Option<TextAreaSize>,
+        kind: BlockFormattingContextKind,
     ) -> Self {
         let contains_floats = contents.contains_floats();
         Self {
             contents,
             contains_floats,
-            is_table_cell,
-            textarea_size,
+            kind,
         }
     }
 }
@@ -821,8 +820,7 @@ impl BlockLevelJob<'_> {
                 let block_formatting_context = BlockFormattingContext {
                     contents: block_container,
                     contains_floats: false,
-                    is_table_cell: false,
-                    textarea_size: None,
+                    kind: BlockFormattingContextKind::new(info),
                 };
                 ArcRefCell::new(BlockLevelBox::OutsideMarker(OutsideMarker {
                     context: IndependentFormattingContext::new(
