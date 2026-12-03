@@ -542,7 +542,7 @@ impl Request {
         // We only perform this check on input_body. However, we already
         // processed the input body. Therefore, we check it all the way
         // above and throw the error at the last possible moment
-        if input_body_is_unusable {
+        if !init_body_is_non_null && input_body_is_unusable {
             return Err(Error::Type(c"Input body is unusable".to_owned()));
         }
 
