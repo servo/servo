@@ -31,9 +31,10 @@ use js::realm::{AutoRealm, CurrentRealm};
 use js::rust::wrappers2::{
     AppendToIdVector, Call, GetObjectProto, GetRealmKeyObject, GetWeakMapEntry, GetWellKnownSymbol,
     JS_AlreadyHasOwnPropertyById, JS_AtomizeAndPinString, JS_AtomizeUCStringN, JS_DefineFunctions,
-    JS_DefineProperties, JS_DefinePropertyById, JS_DeletePropertyById, JS_ValueToSource,
-    JS_WrapObject, JS_WrapValue, NewWeakMapObject, RUST_INTERNED_STRING_TO_JSID, RUST_JSID_IS_VOID,
-    SetDataPropertyDescriptor, SetPropertyIgnoringNamedGetter, SetWeakMapEntry, int_to_jsid,
+    JS_DefineProperties, JS_DefinePropertyById, JS_DeletePropertyById, JS_StringToId,
+    JS_ValueToSource, JS_WrapObject, JS_WrapValue, NewWeakMapObject, RUST_INTERNED_STRING_TO_JSID,
+    RUST_JSID_IS_VOID, SetDataPropertyDescriptor, SetPropertyIgnoringNamedGetter, SetWeakMapEntry,
+    int_to_jsid,
 };
 use js::rust::{
     Handle, HandleId, HandleObject, HandleValue, IntoHandle, MutableHandle, MutableHandleObject,
@@ -1034,14 +1035,13 @@ where
         if let Some(properties) = config.supported_named_properties {
             for name in properties(unwrapped_proxy, &mut cx) {
                 let name: Vec<u16> = name.str().encode_utf16().collect();
-                let jsstring = JS_AtomizeUCStringN(&cx, name.as_ptr(), name.len());
-                rooted!(&in(cx) let rooted = jsstring);
+                rooted!(&in(cx) let rooted = JS_AtomizeUCStringN(&cx, name.as_ptr(), name.len()));
                 rooted!(&in(cx) let mut rooted_jsid: jsid);
-                RUST_INTERNED_STRING_TO_JSID(
-                    &mut cx,
-                    rooted.handle().get(),
-                    rooted_jsid.handle_mut(),
-                );
+                if rooted.is_null() ||
+                    !JS_StringToId(&mut cx, rooted.handle(), rooted_jsid.handle_mut())
+                {
+                    return false;
+                }
                 AppendToIdVector(props, rooted_jsid.handle());
             }
         }
