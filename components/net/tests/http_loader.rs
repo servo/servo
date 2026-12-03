@@ -2427,7 +2427,7 @@ fn test_backpressure_following_redirect() {
             let expected = self.expected_next.try_lock().unwrap().take();
             assert_eq!(Some(&frame_string), expected.as_ref());
 
-            if Some(frame_string.as_str()) == Some(FIRST_HALF) {
+            if frame_string.as_str() == FIRST_HALF {
                 let expected_next = self.expected_next.clone();
                 let backpressure_sender = self.backpressure_sender.clone();
                 spawn_task(async move {

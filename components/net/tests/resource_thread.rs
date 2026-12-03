@@ -228,26 +228,30 @@ fn test_backpressure_end_to_end() {
         match msg.unwrap() {
             FetchResponseMsg::ProcessResponseChunk(request_id, chunk) => {
                 bytes_received += chunk.len();
-                if !requesting_more_bytes {
-                    assert!(bytes_received <= 9);
-                    if bytes_received == 9 {
-                        requesting_more_bytes = true;
-                        let resource_thread = resource_thread.take().unwrap();
-                        let expecting_remaining_bytes = expecting_remaining_bytes.clone();
-                        spawn_task(async move {
-                            tokio::time::sleep(Duration::from_millis(500)).await;
-                            expecting_remaining_bytes.store(true, Ordering::Release);
-                            resource_thread
-                                .send(CoreResourceMsg::SetResponseBackpressure(
-                                    request_id,
-                                    u64::MAX,
-                                ))
-                                .unwrap();
-                        });
-                    }
-                } else if !expecting_remaining_bytes.load(Ordering::Acquire) {
-                    panic!("Chunk arrived too early!")
+                if requesting_more_bytes {
+                    assert!(
+                        expecting_remaining_bytes.load(Ordering::Acquire),
+                        "Chunk arrived too early!"
+                    );
+                    continue;
                 }
+                assert!(bytes_received <= 9);
+                if bytes_received != 9 {
+                    continue;
+                }
+                requesting_more_bytes = true;
+                let resource_thread = resource_thread.take().unwrap();
+                let expecting_remaining_bytes = expecting_remaining_bytes.clone();
+                spawn_task(async move {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    expecting_remaining_bytes.store(true, Ordering::Release);
+                    resource_thread
+                        .send(CoreResourceMsg::SetResponseBackpressure(
+                            request_id,
+                            u64::MAX,
+                        ))
+                        .unwrap();
+                });
             },
             FetchResponseMsg::ProcessResponseEOF(_, result, _) => {
                 assert_eq!(bytes_received, 12);
