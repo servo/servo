@@ -38,7 +38,6 @@ use crate::flow::inline::text_run::get_font_for_first_font_for_style;
 use crate::flow::inline::{InlineContainerStateFlags, line_height};
 use crate::flow::same_formatting_context_block::SameFormattingContextBlock;
 use crate::formatting_contexts::{Baselines, IndependentFormattingContext};
-use crate::fragment_tree::FragmentChildren::Logical;
 use crate::fragment_tree::{
     BaseFragmentInfo, BlockLevelLayoutInfo, BoxFragment, CollapsedBlockMargins, CollapsedMargin,
     Fragment, FragmentAndLogicalRect, FragmentChildren, FragmentFlags, PhysicalBoxSides,
@@ -1100,7 +1099,7 @@ fn layout_block_level_children(
     let mut placement_state =
         PlacementState::new(collapsible_with_parent_start_margin, containing_block);
 
-    let fragments = match sequential_layout_state {
+    let mut fragments = match sequential_layout_state {
         Some(ref mut sequential_layout_state) => layout_block_level_children_sequentially(
             layout_context,
             positioning_context,
@@ -1126,17 +1125,16 @@ fn layout_block_level_children(
         })
     });
 
-    let Logical(mut fragments_vec) = fragments;
-    if fragments_vec.len() > 0 {
-        let potential_marker = &mut fragments_vec[0];
+    // todo: what happens if marker is bigger than the content in the list ?
+    // first fragment might be a marker, move_fragment_if_marker() will decide that and work accordingly
+    if let Some(potential_marker) = fragments.0.first_mut() {
         placement_state.move_fragment_if_marker(potential_marker);
     }
 
-    // todo: what happens if marker is bigger than the content in the list ?
     let (content_block_size, collapsible_margins_in_children, baselines) = placement_state.finish();
     // should the returned baselines include that of the marker ? No for now, only keep it to internal use
     IndependentFormattingContextLayoutResult {
-        fragments: Logical(fragments_vec),
+        fragments,
         content_block_size,
         collapsible_margins_in_children,
         baselines,
@@ -2506,36 +2504,29 @@ impl<'container> PlacementState<'container> {
     }
 
     ///check if a fragment is a marker. If it is, use the data available through PlacementState to move the marker to the correct position.
-    fn move_fragment_if_marker(&self, marker_fragment: &mut FragmentAndLogicalRect) {
+    fn move_fragment_if_marker(&self, potential_marker_fragment: &mut FragmentAndLogicalRect) {
         //<li>:
         // placement state is updated to have all the baselines. We also have the baseline of the initial baseline if the marker
         let marker_baseline = self.marker_initial_baseline;
         let first_baseline = self.inflow_baselines.first;
-        match &marker_fragment.fragment {
-            Fragment::Box(..) => {
-                let box_fragment = marker_fragment
-                    .fragment
-                    .retrieve_box_fragment()
-                    .expect("Should be guaranteed by surrounding condition");
-                let is_marker = OutsideMarker::is_fragment_an_outside_marker(&box_fragment);
-                if is_marker &&
-                    let Some(first_baseline) = first_baseline &&
-                    let Some(marker_initial_baseline) = marker_baseline
-                {
-                    // update its position
-                    let offset = LogicalVec2 {
-                        inline: Au::zero(),
-                        block: first_baseline - marker_initial_baseline,
-                    };
-                    marker_fragment.logical_rect.start_corner += offset;
-                    box_fragment.base.translate_rect(
-                        offset.to_physical_size(self.containing_block.style.writing_mode),
-                    );
-                };
-            },
-            _ => {
-                // we do nothing if what we got is not a box, since every marker has to be a box
-            },
+        if !matches!(&potential_marker_fragment.fragment, Fragment::Box(_)) {
+            return;
+        }
+        let marker_fragment_box = potential_marker_fragment
+            .fragment
+            .retrieve_box_fragment()
+            .expect("Should be guaranteed by surrounding condition");
+        let is_marker = OutsideMarker::is_fragment_an_outside_marker(&marker_fragment_box);
+        if is_marker &&
+            let Some(first_baseline) = first_baseline &&
+            let Some(marker_initial_baseline) = marker_baseline
+        {
+            // update its position
+            let offset = LogicalVec2 {
+                inline: Au::zero(),
+                block: first_baseline - marker_initial_baseline,
+            };
+            potential_marker_fragment.logical_rect.start_corner += offset;
         };
     }
 
