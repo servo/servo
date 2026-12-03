@@ -214,6 +214,9 @@ input::color-swatch {
 
 /* Range inputs */
 input[type="range"] {
+  /* The thumb's inline size, referenced by the thumb's positioning so that the
+     two stay in sync. Authors can resize the thumb by overriding this. */
+  --slider-thumb-inline-size: 16px;
   margin-inline: 8px;
   inline-size: 100px;
   min-block-size: 16px;
@@ -226,10 +229,6 @@ input[type="range"] {
 input[type="range"]::slider-track,
 input[type="range"]::slider-fill,
 input[type="range"]::slider-thumb {
-  /* All slider elements are centered vertically and use the default cursor. */
-  /* FIXME: This doesn't work in vertical writing modes. Use align-content? */
-  top: 50%;
-  transform: translateY(-50%);
   position: absolute;
   cursor: default;
 }
@@ -244,6 +243,11 @@ input[type="range"]::slider-fill {
 input[type="range"]::slider-track {
   inline-size: 100%;
   block-size: 4px;
+  /* Center the track in the input's block axis, offsetting by half the
+     track's own 4px block size. */
+  inset-block-start: calc(50% - 2px);
+  inset-inline-start: 0;
+  box-sizing: border-box;
   background-color: ButtonFace;
   border-color: ButtonBorder;
 }
@@ -258,20 +262,25 @@ input[type="range"]:active::slider-track {
 }
 
 input[type="range"]::slider-fill {
-  block-size: 4px;
+  /* Fill the track's block axis completely, extending 1px over the track's
+     border on each side so that the fill covers it. */
+  inset-block: -1px;
+  inset-inline-start: 0;
+  box-sizing: border-box;
   background-color: #007aff;
   border-color: #007aff;
 }
 
 input[type="range"]::slider-thumb {
-  width: 16px;
-  height: 16px;
+  inline-size: var(--slider-thumb-inline-size);
+  inset-block: 0;
+  /* Center the thumb on the range value: the inline-start edge is placed at
+     `progress` fraction of the space left over after subtracting the thumb's
+     inline size */
+  inset-inline-start: calc(var(--progress) * (100% - var(--slider-thumb-inline-size)));
+  box-sizing: border-box;
   border-radius: 50%;
   background: #007aff;
-
-  /* The thumb is placed by setting `inset-inline-start` to the value's position within the
-     input's padding box. Adjust inline direction by width so thumb is centered on range value. */
-  margin-inline-start: -8px;
 }
 
 input[type="range"]:disabled::slider-fill,
