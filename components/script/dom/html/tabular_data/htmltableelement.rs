@@ -482,6 +482,36 @@ impl HTMLTableElementMethods<crate::DomTypeHolder> for HTMLTableElement {
     // <https://html.spec.whatwg.org/multipage/#dom-table-cellspacing>
     make_setter!(SetCellSpacing, "cellspacing");
     make_getter!(CellSpacing, "cellspacing");
+
+    // <https://html.spec.whatwg.org/multipage/#dom-table-border>
+    make_getter!(Border, "border");
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-table-border>
+    fn SetBorder(&self, cx: &mut JSContext, value: DOMString) {
+        self.upcast::<Element>().set_attribute(
+            cx,
+            &local_name!("border"),
+            AttrValue::from_u32(value.into(), 1),
+        );
+    }
+
+    // <https://html.spec.whatwg.org/multipage/#dom-table-frame>
+    make_getter!(Frame, "frame");
+
+    // <https://html.spec.whatwg.org/multipage/#dom-table-frame>
+    make_setter!(SetFrame, "frame");
+
+    // <https://html.spec.whatwg.org/multipage/#dom-table-rules>
+    make_getter!(Rules, "rules");
+
+    // <https://html.spec.whatwg.org/multipage/#dom-table-rules>
+    make_setter!(SetRules, "rules");
+
+    // <https://html.spec.whatwg.org/multipage/#dom-table-summary>
+    make_getter!(Summary, "summary");
+
+    // <https://html.spec.whatwg.org/multipage/#dom-table-summary>
+    make_setter!(SetSummary, "summary");
 }
 
 impl LayoutDom<'_, HTMLTableElement> {
