@@ -699,11 +699,14 @@ impl XMLHttpRequestMethods<crate::DomTypeHolder> for XMLHttpRequest {
                 .map_or(0, |e| e.total_bytes.unwrap_or(0)),
         );
 
-        // Step 5. If one or more event listeners are registered on this’s upload object,
-        // then set this’s upload listener flag.
-        // If we dont have data to upload, we dont want to emit events
-        let has_handlers = self.upload.upcast::<EventTarget>().has_handlers();
-        self.upload_listener.set(has_handlers && data.is_some());
+        // Step 5. If this’s synchronous is false, this’s request body is non-null, and one or more
+        // event listeners are registered on this’s upload object, then set this’s upload listener to true.
+        if !self.sync.get() &&
+            extracted_or_serialized.is_some() &&
+            self.upload.upcast::<EventTarget>().has_handlers()
+        {
+            self.upload_listener.set(true);
+        }
 
         // todo preserved headers?
 
