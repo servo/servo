@@ -12,6 +12,7 @@ pub mod embedder_controls;
 pub mod geolocation;
 pub mod input_events;
 pub mod resources;
+pub mod speech_synthesis;
 pub mod user_contents;
 pub mod webdriver;
 
@@ -53,6 +54,7 @@ use webrender_api::units::{
 pub use crate::embedder_controls::*;
 pub use crate::geolocation::*;
 pub use crate::input_events::*;
+pub use crate::speech_synthesis::*;
 use crate::user_contents::UserContentManagerId;
 pub use crate::webdriver::*;
 
@@ -543,6 +545,21 @@ pub enum EmbedderMsg {
     ),
     /// Stop delivering updates for a watch started by [`EmbedderMsg::StartGeolocationWatch`].
     StopGeolocationWatch(GeolocationWatchId),
+    /// Request the voices available for speech synthesis.
+    GetSpeechSynthesisVoices(WebViewId, GenericCallback<Vec<SpeechSynthesisVoiceData>>),
+    /// Speak an utterance. The callback is invoked as the utterance progresses, until it reports
+    /// [`SpeechSynthesisProgress::Ended`] or [`SpeechSynthesisProgress::Error`].
+    SpeakUtterance(
+        SpeechSynthesisRequestId,
+        SpeechSynthesisUtteranceData,
+        GenericCallback<SpeechSynthesisProgress>,
+    ),
+    /// Pause an utterance.
+    PauseUtterance(SpeechSynthesisRequestId),
+    /// Resume an utterance.
+    ResumeUtterance(SpeechSynthesisRequestId),
+    /// Stop speaking an utterance.
+    CancelUtterance(SpeechSynthesisRequestId),
     /// Report the status of Devtools Server with a token that can be used to bypass the permission prompt.
     OnDevtoolsStarted(Result<u16, ()>, String),
     /// Ask the user to allow a devtools client to connect.

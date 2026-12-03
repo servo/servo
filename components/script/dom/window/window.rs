@@ -577,6 +577,9 @@ impl Window {
 
     fn clear_js_runtime_common(&self) {
         self.stop_geolocation_watches();
+        if let Some(speech_synthesis) = self.speech_synthesis.get() {
+            speech_synthesis.shutdown();
+        }
         self.as_global_scope()
             .remove_web_messaging_and_dedicated_workers_infra();
         self.current_state.set(WindowState::Zombie);
