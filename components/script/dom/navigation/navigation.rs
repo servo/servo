@@ -372,14 +372,15 @@ impl Navigation {
             debug_assert!(navigation.ongoing_navigate_event.get().as_deref() == Some(&*event));
             // Step 4.4. Set navigation's ongoing navigate event to null.
             navigation.ongoing_navigate_event.set(None);
-            // Step 4.5. Finish event given true.
-            event.finish(cx, true);
             // Step 4.6. If apiMethodTracker is non-null, then resolve the finished promise for
             // apiMethodTracker.
+            // Reordered per <https://github.com/whatwg/html/pull/12622>.
             let tracker = navigation.ongoing_api_method_tracker.borrow().clone();
             if let Some(tracker) = tracker {
                 navigation.resolve_the_finished_promise(cx, &tracker);
             }
+            // Step 4.5. Finish event given true.
+            event.finish(cx, true);
             // Step 4.7. Fire an event named navigatesuccess at navigation.
             navigation
                 .upcast::<EventTarget>()
@@ -474,6 +475,14 @@ impl Navigation {
         // Step 1. Let navigation be event's relevant global object's navigation API.
         // Step 2. Set navigation's ongoing navigate event to null.
         self.ongoing_navigate_event.set(None);
+        // Step 5. Let apiMethodTracker be navigation's ongoing API method tracker.
+        // Step 6. If apiMethodTracker is non-null, then reject the finished promise for
+        // apiMethodTracker with reason.
+        // Reordered per <https://github.com/whatwg/html/pull/12622>.
+        let tracker = self.ongoing_api_method_tracker.borrow().clone();
+        if let Some(tracker) = tracker {
+            self.reject_the_finished_promise(cx, &tracker, reason);
+        }
         // Step 3. Signal abort on event's abort controller given reason.
         let global = self.global();
         if let Some(abort_controller) = event.abort_controller() {
@@ -482,13 +491,6 @@ impl Navigation {
         }
         // Step 4. Let errorInfo be the result of extracting error information from reason.
         let error_info = ErrorInfo::from_value(cx, reason);
-        // Step 5. Let apiMethodTracker be navigation's ongoing API method tracker.
-        // Step 6. If apiMethodTracker is non-null, then reject the finished promise for
-        // apiMethodTracker with reason.
-        let tracker = self.ongoing_api_method_tracker.borrow().clone();
-        if let Some(tracker) = tracker {
-            self.reject_the_finished_promise(cx, &tracker, reason);
-        }
         // Step 7. Fire an event named navigateerror at navigation using ErrorEvent, with
         // additional attributes initialized according to errorInfo.
         ErrorEvent::new(
