@@ -24,7 +24,7 @@ use style::properties::ComputedValues;
 use style_traits::CSSPixel;
 use webrender_api::{FontInstanceKey, ImageKey};
 
-use super::{BaseFragment, BoxFragment, HoistedSharedFragment, PositioningFragment, Tag};
+use super::{BaseFragment, BoxFragment, HoistedSharedFragment, PositioningFragment};
 use crate::SharedStyle;
 use crate::cell::{ArcRefCell, RefOrAtomicRef};
 use crate::flow::inline::text_run::SharedTextRunData;
@@ -200,10 +200,6 @@ impl Fragment {
             Fragment::Image(..) |
             Fragment::IFrame(..) => {},
         }
-    }
-
-    pub fn tag(&self) -> Option<Tag> {
-        self.base().and_then(|base| base.tag)
     }
 
     pub fn print(&self, tree: &mut PrintTree) {
