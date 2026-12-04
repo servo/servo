@@ -334,6 +334,13 @@ impl AccessibilityNode {
 
         let mut local_damage = LocalAccessibilityDamage::empty();
 
+        // An empty ID is equivalent to the element having no ID.
+        // See https://dom.spec.whatwg.org/#concept-id
+        match element.attribute(&ns!(), &local_name!("id")) {
+            Some(id) if !id.is_empty() => self.set_html_id(id),
+            _ => self.clear_html_id(),
+        }
+
         let role = if let Some(aria_role) = role_from_role_attribute(element) {
             // Role from `role` attribute takes precedence.
             Some(aria_role)
@@ -713,6 +720,22 @@ impl AccessibilityNode {
         self.dirty_state |= DirtyState::Updated;
     }
 
+    fn set_html_id(&mut self, html_id: &str) {
+        if Some(html_id) == self.accesskit_node.html_id() {
+            return;
+        }
+        self.accesskit_node.set_html_id(html_id);
+        self.dirty_state |= DirtyState::Updated;
+    }
+
+    fn clear_html_id(&mut self) {
+        if self.accesskit_node.html_id().is_none() {
+            return;
+        }
+        self.accesskit_node.clear_html_id();
+        self.dirty_state |= DirtyState::Updated;
+    }
+
     fn value(&self) -> Option<&str> {
         self.accesskit_node.value()
     }
@@ -902,6 +925,9 @@ impl Debug for AccessibilityNode {
         }
         if let Some(html_tag) = self.html_tag() {
             write!(f, " (html_tag: {html_tag:?})")?;
+        }
+        if let Some(html_id) = self.accesskit_node.html_id() {
+            write!(f, " (html_id: {html_id:?})")?;
         }
         if let Some(label) = self.label() {
             write!(f, "\nlabel: ")?;

@@ -5339,6 +5339,8 @@ impl VirtualMethods for Element {
                         },
                     }
                 }
+
+                node.add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Node);
             },
             local_name!("name") => {
                 // Keep the name in rare data for fast access
