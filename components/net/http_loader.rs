@@ -4,12 +4,15 @@
 
 use std::collections::HashSet;
 use std::iter::FromIterator;
+use std::pin::Pin;
 use std::sync::Arc as StdArc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use async_recursion::async_recursion;
 use content_security_policy::percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
+#[cfg(feature = "devtools")]
+use devtools_traits::DevtoolsControlMsg;
 #[cfg(feature = "devtools")]
 use devtools_traits::HttpResponseBody as DevtoolsHttpResponseBody;
 use embedder_traits::{AuthenticationResponse, GenericEmbedderProxy};
@@ -44,8 +47,8 @@ use net_traits::http_status::HttpStatus;
 use net_traits::policy_container::{EmbedderPolicyValue, RequestPolicyContainer};
 use net_traits::pub_domains::{is_same_site, reg_suffix};
 use net_traits::request::{
-    BodyChunkRequest, BodyChunkResponse, CacheMode, CredentialsMode, Destination, Initiator,
-    Origin, RedirectMode, Referrer, Request, RequestBuilder, RequestClient, RequestMode,
+    BackpressureMode, BodyChunkRequest, BodyChunkResponse, CacheMode, CredentialsMode, Destination,
+    Initiator, Origin, RedirectMode, Referrer, Request, RequestBuilder, RequestClient, RequestMode,
     ResponseTainting, ServiceWorkersMode, TraversableForUserPrompts, get_cors_unsafe_header_names,
     is_cors_non_wildcard_request_header_name, is_cors_safelisted_method,
     is_cors_safelisted_request_header,
@@ -63,15 +66,18 @@ use profile_traits::path;
 #[cfg(feature = "tracing")]
 use profile_traits::trace_span;
 use rustc_hash::FxHashMap;
+use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::GenericSharedMemory;
 use servo_base::id::HistoryStateId;
 use servo_config::pref;
 use servo_url::{ImmutableOrigin, ServoUrl};
+use tokio::sync::futures::OwnedNotified;
 use tokio::sync::mpsc::{
     Receiver as TokioReceiver, Sender as TokioSender, UnboundedReceiver, UnboundedSender, channel,
     unbounded_channel,
 };
+use tokio::sync::oneshot;
 use tokio_stream::wrappers::ReceiverStream;
 #[cfg(feature = "tracing")]
 use tracing::Instrument;
@@ -96,7 +102,10 @@ use crate::embedder::NetToEmbedderMsg;
 use crate::fetch::cors_cache::CorsCache;
 use crate::fetch::fetch_params::FetchParams;
 use crate::fetch::headers::{SecFetchDest, SecFetchMode, SecFetchSite, SecFetchUser};
-use crate::fetch::methods::{Data, DoneChannel, FetchContext, Target, fetch, main_fetch};
+use crate::fetch::methods::{
+    BackpressureListener, CancellationListener, Data, DoneChannel, FetchContext, Target, fetch,
+    main_fetch,
+};
 use crate::hsts::HstsList;
 use crate::http_cache::{
     CacheKey, CachedResourcesOrGuard, HttpCache, ValidationStatus, construct_response,
@@ -2015,7 +2024,8 @@ async fn wait_for_inflight_requests(done_chan: &mut DoneChannel, response: &mut 
 
         loop {
             match ch.1.recv().await {
-                Some(Data::ContentLength(_)) | Some(Data::Payload(_)) | Some(Data::Error(_)) => {},
+                Some(Data::ContentLength(_)) | Some(Data::Payload(_, _)) | Some(Data::Error(_)) => {
+                },
                 Some(Data::Done) => break, // Return the full response as if it was initially cached as such.
                 Some(Data::Cancelled) => {
                     // The response was cancelled while the fetch was ongoing.
@@ -2370,26 +2380,19 @@ async fn http_network_fetch(
     }
 
     #[cfg(feature = "devtools")]
-    let (devtools_request, status, headers, devtools_chan) = {
+    let devtools_context = {
         if let Some(ref sender) = context.devtools_chan &&
             let Some(msg) = msg
         {
             send_request_to_devtools(msg, sender);
         }
-        (
-            request.clone(),
-            response.status.clone(),
-            response.headers.clone(),
-            context.devtools_chan.clone(),
-        )
+        ResponseDevtoolsContext {
+            request: request.clone(),
+            status: response.status.clone(),
+            headers: response.headers.clone(),
+            devtools_chan: context.devtools_chan.clone(),
+        }
     };
-
-    let done_sender2 = done_sender.clone();
-    let done_sender3 = done_sender.clone();
-    let timing_ptr2 = fetch_params.timing_info.clone();
-    let timing_ptr3 = fetch_params.timing_info.clone();
-    let url1 = request.url();
-    let url2 = url1.clone();
 
     let prealloc_size: usize = if let Some(possible_length) = response_stream
         .headers()
@@ -2413,81 +2416,45 @@ async fn http_network_fetch(
     .min(pref!(network_max_content_length) as usize);
     let _ = done_sender.send(Data::ContentLength(prealloc_size));
     *response_body.lock() = ResponseBody::Receiving(Vec::with_capacity(prealloc_size));
-    let response_body2 = response_body.clone();
 
-    spawn_task(
-        response_stream
-            .into_body()
-            .try_fold(response_body, move |response_body_accumulator, chunk| {
-                if cancellation_listener.cancelled() {
-                    *response_body_accumulator.lock() = ResponseBody::Done(vec![]);
-                    let _ = done_sender.send(Data::Cancelled);
-                    return future::ready(Err(std::io::Error::new(
-                        std::io::ErrorKind::Interrupted,
-                        "Fetch aborted",
-                    )));
-                }
-                if let ResponseBody::Receiving(ref mut body) = *response_body_accumulator.lock() {
-                    body.extend_from_slice(&chunk);
-                    let _ = done_sender.send(Data::Payload(chunk));
-                }
-                future::ready(Ok(response_body_accumulator))
-            })
-            .and_then(move |complete_response_body| {
-                debug!("successfully finished response for {:?}", url1);
-                let mut body = complete_response_body.lock();
-                let mut completed_body = match *body {
-                    ResponseBody::Receiving(ref mut body) => std::mem::take(body),
-                    _ => vec![],
-                };
-                // This allocation may be retained by the http-cache.
-                completed_body.shrink_to_fit();
-                // If devtools is disabled avoid cloning, since the result would
-                // be unused anyway.
-                #[cfg(feature = "devtools")]
-                let devtools_response_body = if devtools_chan.is_some() {
-                    let (data, truncated, content_size) = body_for_devtools(&completed_body);
-                    Some(DevtoolsHttpResponseBody {
-                        data: data.into(),
-                        truncated,
-                        content_size,
-                    })
-                } else {
-                    None
-                };
-                *body = ResponseBody::Done(completed_body);
-                #[cfg(feature = "devtools")]
-                send_response_values_to_devtools(
-                    Some(headers),
-                    status,
-                    devtools_response_body,
-                    CacheState::None,
-                    &devtools_request,
-                    devtools_chan,
-                );
-                timing_ptr2.set_attribute(ResourceAttribute::ResponseEnd);
-                let _ = done_sender2.send(Data::Done);
-                future::ready(Ok(()))
-            })
-            .map_err(move |error| {
-                if let std::io::ErrorKind::InvalidData = error.kind() {
-                    debug!("Content decompression error for {:?}", url2);
-                    let _ = done_sender3.send(Data::Error(NetworkError::DecompressionError));
-                    let mut body = response_body2.lock();
+    let backpressure_state: Option<BackpressureState> =
+        if let (Some(backpressure_receiver), BackpressureMode::Controlled { initial_bytes }) = (
+            context.backpressure_listener.as_ref(),
+            request.backpressure_mode,
+        ) {
+            let cancellation_notified =
+                Box::pin(cancellation_listener.clone().cancellation_notified());
 
-                    *body = ResponseBody::Done(vec![]);
-                }
-                debug!("finished response for {:?}", url2);
-                let mut body = response_body2.lock();
-                let completed_body = match *body {
-                    ResponseBody::Receiving(ref mut body) => std::mem::take(body),
-                    _ => vec![],
-                };
-                *body = ResponseBody::Done(completed_body);
-                timing_ptr3.set_attribute(ResourceAttribute::ResponseEnd);
-                let _ = done_sender3.send(Data::Done);
-            }),
-    );
+            let (guard, guard_receiver) = BackpressureGuard::new();
+
+            Some(BackpressureState {
+                cancellation_notified,
+                backpressure_receiver: backpressure_receiver.clone(),
+                byte_limit: initial_bytes,
+                bytes_received: 0,
+                guard: Some(guard),
+                guard_receiver,
+            })
+        } else {
+            None
+        };
+
+    let timing_ptr2 = fetch_params.timing_info.clone();
+    let url2 = request.url();
+    spawn_task(async move {
+        handle_response_stream(
+            response_stream,
+            url2,
+            done_sender,
+            response_body,
+            cancellation_listener,
+            backpressure_state,
+            timing_ptr2,
+            #[cfg(feature = "devtools")]
+            devtools_context,
+        )
+        .await
+    });
 
     // TODO these substeps aren't possible yet
     // Substep 1
@@ -2530,6 +2497,191 @@ async fn http_network_fetch(
     // Ensure we don't override "responseEnd" on successful return of this function
     response_end_timer.neuter();
     response
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn handle_response_stream(
+    response_stream: http::Response<Decoder>,
+    url: ServoUrl,
+    done_sender: UnboundedSender<Data>,
+    response_body: ServoArc<Mutex<ResponseBody>>,
+    cancellation_listener: StdArc<CancellationListener>,
+    mut backpressure_state: Option<BackpressureState>,
+    timing_ptr: ResourceFetchTimingContainer,
+    #[cfg(feature = "devtools")] devtools_context: ResponseDevtoolsContext,
+) {
+    let mut body_stream = response_stream.into_body();
+
+    let response_body2 = response_body.clone();
+    let done_sender2 = done_sender.clone();
+    let _ = async move {
+        while let Some(chunk) = body_stream.try_next().await? {
+            if cancellation_listener.cancelled() {
+                *response_body2.lock() = ResponseBody::Done(vec![]);
+                let _ = done_sender2.send(Data::Cancelled);
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Interrupted,
+                    "Fetch aborted",
+                ));
+            }
+
+            if let Some(backpressure) = backpressure_state.as_mut() {
+                backpressure.bytes_received += chunk.len() as u64;
+            }
+
+            if let ResponseBody::Receiving(ref mut body) = *response_body2.lock() {
+                body.extend_from_slice(&chunk);
+                let guard = backpressure_state
+                    .as_mut()
+                    .and_then(|s| s.guard.take());
+                let _ = done_sender2.send(Data::Payload(chunk, guard));
+            }
+
+            if let Some(backpressure) = backpressure_state.as_mut() {
+                while backpressure.bytes_received >= backpressure.byte_limit {
+                    let abort_reason: Option<&str> = tokio::select! {
+                        biased;
+                        new_limit = backpressure.backpressure_receiver.changed() => {
+                            match new_limit {
+                                Ok(_) => {
+                                    backpressure.byte_limit = *backpressure.backpressure_receiver
+                                        .borrow_and_update();
+                                    None
+                                },
+                                Err(_) => Some("Backpressure sender closed (should not happen)")
+                            }
+                        }
+                        _ = (&mut backpressure.cancellation_notified) => {
+                            Some("Fetch aborted")
+                        }
+                        result = &mut backpressure.guard_receiver, if !backpressure.guard_receiver.is_terminated() => {
+                            if result.is_ok() {
+                                // Target did not accept responsibility when presented with the first chunk
+                                backpressure.byte_limit = u64::MAX;
+                            }
+                            None
+                        }
+                        _ = done_sender2.closed() => {
+                            // No point in backpressure if there is no receiver
+                            backpressure.byte_limit = u64::MAX;
+                            None
+                        }
+                    };
+
+                    if let Some(abort_reason) = abort_reason {
+                        *response_body2.lock() = ResponseBody::Done(vec![]);
+                        let _ = done_sender2.send(Data::Cancelled);
+                        return Err(std::io::Error::new(
+                            std::io::ErrorKind::Interrupted,
+                            abort_reason,
+                        ));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }.await.map(|_| {
+        debug!("successfully finished response for {:?}", url);
+        let mut body = response_body.lock();
+        let mut completed_body = match *body {
+            ResponseBody::Receiving(ref mut body) => std::mem::take(body),
+            _ => vec![],
+        };
+        // This allocation may be retained by the http-cache.
+        completed_body.shrink_to_fit();
+        // If devtools is disabled avoid cloning, since the result would
+        // be unused anyway.
+        #[cfg(feature = "devtools")]
+        let devtools_response_body = if devtools_context.devtools_chan.is_some() {
+            let (data, truncated, content_size) = body_for_devtools(&completed_body);
+            Some(DevtoolsHttpResponseBody {
+                data: data.into(),
+                truncated,
+                content_size,
+            })
+        } else {
+            None
+        };
+        *body = ResponseBody::Done(completed_body);
+        #[cfg(feature = "devtools")]
+        send_response_values_to_devtools(
+            Some(devtools_context.headers),
+            devtools_context.status,
+            devtools_response_body,
+            CacheState::None,
+            &devtools_context.request,
+            devtools_context.devtools_chan,
+        );
+        timing_ptr.set_attribute(ResourceAttribute::ResponseEnd);
+        let _ = done_sender.send(Data::Done);
+    }).map_err(|error| {
+        if let std::io::ErrorKind::InvalidData = error.kind() {
+            debug!("Content decompression error for {:?}", url);
+            let _ = done_sender.send(Data::Error(NetworkError::DecompressionError));
+            let mut body = response_body.lock();
+
+            *body = ResponseBody::Done(vec![]);
+        }
+        debug!("finished response for {:?}", url);
+        let mut body = response_body.lock();
+        let completed_body = match *body {
+            ResponseBody::Receiving(ref mut body) => std::mem::take(body),
+            _ => vec![],
+        };
+        *body = ResponseBody::Done(completed_body);
+        timing_ptr.set_attribute(ResourceAttribute::ResponseEnd);
+        let _ = done_sender.send(Data::Done);
+    });
+}
+
+struct BackpressureState {
+    cancellation_notified: Pin<Box<OwnedNotified>>,
+    backpressure_receiver: BackpressureListener,
+    byte_limit: u64,
+    bytes_received: u64,
+    guard: Option<BackpressureGuard>,
+    guard_receiver: oneshot::Receiver<()>,
+}
+
+#[cfg(feature = "devtools")]
+struct ResponseDevtoolsContext {
+    request: Request,
+    status: HttpStatus,
+    headers: HeaderMap,
+    devtools_chan: Option<crossbeam_channel::Sender<DevtoolsControlMsg>>,
+}
+
+/// Dropping this guard without invoking [`BackpressureGuard::disarm()`] indicates that a consumer
+/// of [Data] is unwilling or unprepared to accept requested backpressure. This will cause bytes to
+/// be received as fast as possible. State is shared between clones, and all clones must be dropped
+/// before the guard takes effect.
+#[derive(Clone)]
+pub struct BackpressureGuard {
+    arc: StdArc<Mutex<Option<oneshot::Sender<()>>>>,
+}
+
+impl BackpressureGuard {
+    fn new() -> (Self, oneshot::Receiver<()>) {
+        let (sender, receiver) = oneshot::channel();
+        (
+            Self {
+                arc: StdArc::new(Mutex::new(Some(sender))),
+            },
+            receiver,
+        )
+    }
+
+    pub fn disarm(self) {
+        *self.arc.lock() = None;
+    }
+}
+
+impl Drop for BackpressureGuard {
+    fn drop(&mut self) {
+        if let Some(sender) = StdArc::get_mut(&mut self.arc).and_then(|m| m.lock().take()) {
+            let _ = sender.send(());
+        }
+    }
 }
 
 /// [CORS preflight fetch](https://fetch.spec.whatwg.org#cors-preflight-fetch)
