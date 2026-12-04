@@ -351,7 +351,6 @@ impl AccessibilityNode {
 
         let name_from_author = name_from_author(element);
 
-
         match local_name {
             local_name!("a") => {
                 local_damage.insert(self.set_properties_from_anchor_element(element, aria_role));
@@ -689,7 +688,6 @@ impl AccessibilityNode {
         html_element_role: Role,
     ) -> LocalAccessibilityDamage {
         let role = aria_role.unwrap_or(html_element_role);
-
         if role == self.accesskit_node.role() {
             return LocalAccessibilityDamage::empty();
         }
@@ -1139,7 +1137,7 @@ static HTML_ELEMENT_ROLE_MAPPINGS: LazyLock<FxHashMap<LocalName, Role>> = LazyLo
 static NAME_FROM_CONTENTS_ROLES: LazyLock<FxHashSet<Role>> =
     LazyLock::new(|| [(Role::Heading), (Role::Link)].into_iter().collect());
 
-/// https://www.w3.org/TR/wai-aria/#namefromauthor
+/// <https://www.w3.org/TR/wai-aria/#namefromauthor>
 static NAME_FROM_AUTHOR_ROLES: LazyLock<FxHashSet<Role>> = LazyLock::new(|| {
     [
         (Role::Article),
