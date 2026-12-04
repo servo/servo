@@ -334,6 +334,8 @@ impl AccessibilityNode {
 
         let mut local_damage = LocalAccessibilityDamage::empty();
 
+        // An empty ID is equivalent to the element having no ID.
+        // See https://dom.spec.whatwg.org/#concept-id
         match element.attribute(&ns!(), &local_name!("id")) {
             Some(id) if !id.is_empty() => self.set_html_id(id),
             _ => self.clear_html_id(),
