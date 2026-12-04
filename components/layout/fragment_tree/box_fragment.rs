@@ -20,6 +20,7 @@ use style::computed_values::border_collapse::T as BorderCollapse;
 use style::computed_values::overflow_x::T as ComputedOverflow;
 use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
+use style::values::computed::OutlineStyle;
 
 use super::{BaseFragment, BaseFragmentInfo, CollapsedBlockMargins, Fragment, FragmentFlags};
 use crate::SharedStyle;
@@ -846,6 +847,8 @@ impl<'a> BoxFragmentWithStyle<'a> {
     pub(crate) fn has_outline(&self) -> bool {
         let style = self.style();
         let outline = style.get_outline();
-        !outline.outline_style.none_or_hidden() && !outline.outline_width.0.is_zero()
+        !outline.outline_style.none_or_hidden() &&
+            (matches!(outline.outline_style, OutlineStyle::Auto) ||
+                !outline.outline_width.0.is_zero())
     }
 }

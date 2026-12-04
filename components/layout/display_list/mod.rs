@@ -95,6 +95,19 @@ const INSERTION_POINT_LOGICAL_WIDTH: Au = Au(AU_PER_PX);
 static UNFOCUSED_SELECTION_COLOR: LazyLock<AbsoluteColor> =
     LazyLock::new(|| AbsoluteColor::srgb_legacy(200, 200, 200, 1.0));
 
+/// The color to use for `outline: auto`.
+///
+/// TODO: We should expose `AccentColor` somehow from stylo and use that instead.
+static OUTLINE_AUTO_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(0, 96, 223, 1.0));
+
+/// The width of the border to use for `outline: auto`.
+const OUTLINE_AUTO_WIDTH: f32 = 2.0;
+
+/// The width of the border radius to use for `outline: auto` when the element does
+/// not already have a border radius.
+const OUTLINE_AUTO_BORDER_RADIUS: f32 = 2.0;
+
 pub(crate) struct DisplayListBuilder<'a> {
     /// The [`FragmentTree`] that we are building a display list for.
     fragment_tree: &'a FragmentTree,
@@ -2411,9 +2424,21 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
         let width = outline.outline_width.0.to_f32_px();
+        let (width, border_style, color) = match outline.outline_style {
+            // The user agent gets to decide how `outline: auto` is rendered and this code
+            // tries to emulate other browsers.
+            OutlineStyle::Auto => (OUTLINE_AUTO_WIDTH, BorderStyle::Solid, *OUTLINE_AUTO_COLOR),
+            OutlineStyle::BorderStyle(border_style) => (
+                width,
+                border_style,
+                style.resolve_color(&outline.outline_color),
+            ),
+        };
+
         if width == 0.0 {
             return;
         }
+
         // <https://drafts.csswg.org/css-ui-3/#outline-offset>
         // > Negative values must cause the outline to shrink into the border box. Both
         // > the height and the width of outside of the shape drawn by the outline should
@@ -2422,31 +2447,47 @@ impl<'a> BuilderForBoxFragment<'a> {
         // > negative values. User agents should apply this constraint independently in
         // > each dimension. If the outline is drawn as multiple disconnected shapes, this
         // > constraint applies to each shape separately.
-        let offset = outline.outline_offset.to_f32_px() + width;
+        let offset_from_style = outline.outline_offset.to_f32_px();
+        let offset = offset_from_style + width;
         let outline_rect = self.border_rect.inflate(
             offset.max(-self.border_rect.width() / 2.0 + width),
             offset.max(-self.border_rect.height() / 2.0 + width),
         );
         let common = builder.common_properties(state, outline_rect, style);
-        let widths = SideOffsets2D::new_all_same(width);
-        let border_style = match outline.outline_style {
-            // TODO: treating 'auto' as 'solid' is allowed by the spec,
-            // but we should do something better.
-            OutlineStyle::Auto => BorderStyle::Solid,
-            OutlineStyle::BorderStyle(s) => s,
-        };
         let side = self.build_border_side(BorderStyleColor {
             style: border_style,
-            color: style.resolve_color(&outline.outline_color),
+            color,
         });
+
+        let mut radius = offset_radii(self.border_radius(), SideOffsets2D::new_all_same(offset));
+        if matches!(outline.outline_style, OutlineStyle::Auto) &&
+            radius.top_left.is_empty() &&
+            radius.top_right.is_empty() &&
+            radius.bottom_left.is_empty() &&
+            radius.bottom_right.is_empty()
+        {
+            // This is attempting to have a 2px outer radius and a 0px inner radius.
+            let radius_value = if offset_from_style > 0.0 {
+                OUTLINE_AUTO_BORDER_RADIUS
+            } else {
+                (OUTLINE_AUTO_BORDER_RADIUS + offset_from_style).max(0.0)
+            };
+
+            radius.top_left = Size2D::new(radius_value, radius_value);
+            radius.top_right = Size2D::new(radius_value, radius_value);
+            radius.bottom_left = Size2D::new(radius_value, radius_value);
+            radius.bottom_right = Size2D::new(radius_value, radius_value);
+        }
+
         let details = wr::BorderDetails::Normal(wr::NormalBorder {
             top: side,
             right: side,
             bottom: side,
             left: side,
-            radius: offset_radii(self.border_radius(), SideOffsets2D::new_all_same(offset)),
+            radius,
             do_aa: true,
         });
+        let widths = SideOffsets2D::new_all_same(width);
         builder
             .wr()
             .push_border(&common, outline_rect, widths, details)
