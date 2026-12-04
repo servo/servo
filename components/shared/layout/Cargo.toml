@@ -42,6 +42,7 @@ servo-constellation-traits = { workspace = true }
 servo-url = { workspace = true }
 servo_arc = { workspace = true }
 stylo = { workspace = true }
+stylo_dom = { workspace = true }
 stylo_traits = { workspace = true }
 webrender_api = { workspace = true }
 

@@ -9,6 +9,7 @@ use app_units::{Au, MAX_AU, MIN_AU};
 use atomic_refcell::{AtomicRef, AtomicRefCell, AtomicRefMut};
 use euclid::Rect;
 use itertools::Itertools;
+use layout_api::WidgetPaintingType;
 use malloc_size_of_derive::MallocSizeOf;
 use once_cell::race::OnceBox;
 use servo_arc::Arc as ServoArc;
@@ -20,6 +21,7 @@ use style::computed_values::border_collapse::T as BorderCollapse;
 use style::computed_values::overflow_x::T as ComputedOverflow;
 use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
+use stylo_dom::ElementState;
 
 use super::{BaseFragment, BaseFragmentInfo, CollapsedBlockMargins, Fragment, FragmentFlags};
 use crate::SharedStyle;
@@ -93,22 +95,44 @@ pub(crate) struct BoxFragmentRareData {
     /// If the associated [`BoxFragment`] establishes a spatial node via CSS this holds the
     /// [`ScrollTreeNodeId`] for the generated node set during stacking context tree construction.
     pub generated_scroll_tree_node_id: Option<ScrollTreeNodeId>,
+
+    /// Widgets that needs a specific display list build mechanism to ensure correct appearance.
+    pub widget_painting_state: Option<WidgetPaintingState>,
+}
+
+#[derive(Clone, Debug, MallocSizeOf)]
+pub struct WidgetPaintingState {
+    pub widget_type: WidgetPaintingType,
+    pub state: ElementState, // TODO: need to make this use arc for dynamic update
+}
+
+impl Default for WidgetPaintingState {
+    fn default() -> Self {
+        Self {
+            widget_type: WidgetPaintingType::default(),
+            state: ElementState::empty(),
+        }
+    }
 }
 
 impl BoxFragmentRareData {
     /// Create a new rare data based on information given to the fragment. Ideally, We should
     /// avoid creating rare data as much as possible to reduce the memory cost.
-    fn new(specific_layout_info: Option<SpecificLayoutInfo>) -> OnceBox<AtomicRefCell<Self>> {
-        specific_layout_info
-            .map(|info| {
-                OnceBox::with_value(Box::new(AtomicRefCell::new(BoxFragmentRareData {
-                    resolved_sticky_insets: None,
-                    specific_layout_info: Some(info),
-                    generated_clip_id: None,
-                    generated_scroll_tree_node_id: None,
-                })))
-            })
-            .unwrap_or_default()
+    fn new(
+        specific_layout_info: Option<SpecificLayoutInfo>,
+        widget_painting_state: Option<WidgetPaintingState>,
+    ) -> OnceBox<AtomicRefCell<Self>> {
+        if specific_layout_info.is_some() || widget_painting_state.is_some() {
+            OnceBox::with_value(Box::new(AtomicRefCell::new(BoxFragmentRareData {
+                resolved_sticky_insets: None,
+                specific_layout_info,
+                generated_clip_id: None,
+                generated_scroll_tree_node_id: None,
+                widget_painting_state,
+            })))
+        } else {
+            Default::default()
+        }
     }
 }
 
@@ -224,6 +248,7 @@ impl BoxFragment {
         content_size: PhysicalSize<Au>,
         sides: PhysicalBoxSides,
         specific_layout_info: Option<SpecificLayoutInfo>,
+        widget_painting_state: Option<WidgetPaintingState>, //TODO: recheck whether this is necessary
     ) -> Self {
         let writing_mode = style.writing_mode;
         Self::new_with_writing_mode_override(
@@ -233,6 +258,7 @@ impl BoxFragment {
             content_size,
             sides,
             specific_layout_info,
+            widget_painting_state,
             writing_mode,
         )
     }
@@ -244,9 +270,10 @@ impl BoxFragment {
         content_size: PhysicalSize<Au>,
         sides: PhysicalBoxSides,
         specific_layout_info: Option<SpecificLayoutInfo>,
+        widget_painting_state: Option<WidgetPaintingState>, //TODO: recheck whether this is necessary
         writing_mode: WritingMode,
     ) -> Self {
-        let rare_data = BoxFragmentRareData::new(specific_layout_info);
+        let rare_data = BoxFragmentRareData::new(specific_layout_info, widget_painting_state);
         let children = children.into_physical_fragments(
             writing_mode,
             LogicalVec2::from_physical_size(&content_size, writing_mode),
@@ -338,6 +365,14 @@ impl BoxFragment {
 
         AtomicRef::filter_map(rare_data, |rare_data| {
             rare_data.specific_layout_info.as_ref()
+        })
+    }
+
+    pub(crate) fn widget_painting_state(&self) -> Option<AtomicRef<'_, WidgetPaintingState>> {
+        let rare_data = self.rare_data.get()?.borrow();
+
+        AtomicRef::filter_map(rare_data, |rare_data| {
+            rare_data.widget_painting_state.as_ref()
         })
     }
 

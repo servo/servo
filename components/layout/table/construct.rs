@@ -1211,6 +1211,7 @@ impl<'style, 'builder, 'dom, 'a> TableRowBuilder<'style, 'builder, 'dom, 'a> {
                     BlockFormattingContext::from_block_container(
                         block_container,
                         BlockFormattingContextKind::table_cell(),
+                        /* widget_painting_state = */ None,
                     ),
                 ),
                 propagated_data,

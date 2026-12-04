@@ -416,6 +416,7 @@ pub(crate) struct IndependentFormattingContextLayoutResult {
 
     /// Additional information of this layout that could be used by Javascripts and devtools.
     pub specific_layout_info: Option<SpecificLayoutInfo>,
+    // pub widget_painting_state: Option<WidgetPaintingState>, // TODO: might be not necessary
 }
 
 /// A collection of layout inputs and a cached layout result for an IndependentFormattingContext for

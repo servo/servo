@@ -1782,6 +1782,7 @@ impl<'a> TableLayout<'a> {
                 content_size,
                 PhysicalBoxSides::from_pbm(&self.pbm, LogicalSides::zero(), table_writing_mode),
                 self.specific_layout_info_for_grid(),
+                None,
             );
             return WithLogicalRect::new(fragment, logical_content_rect);
         }
@@ -1902,6 +1903,7 @@ impl<'a> TableLayout<'a> {
             content_size,
             PhysicalBoxSides::from_pbm(&self.pbm, LogicalSides::zero(), table_writing_mode),
             self.specific_layout_info_for_grid(),
+            None,
         )
         .with_baselines(baselines);
         WithLogicalRect::new(fragment, logical_content_rect)
@@ -2345,6 +2347,7 @@ impl<'a> RowFragmentLayout<'a> {
                 .to_physical_size(containing_block_for_logical_conversion.style.writing_mode),
             PhysicalBoxSides::zero(),
             None, /* specific_layout_info */
+            None, /* widget_painting_state */
             containing_block_for_logical_conversion.style.writing_mode,
         );
         row_fragment.set_does_not_paint_background();
@@ -2417,6 +2420,7 @@ impl RowGroupFragmentLayout {
                 .to_physical_size(containing_block_for_logical_conversion.style.writing_mode),
             PhysicalBoxSides::zero(),
             None, /* specific_layout_info */
+            None, /* widget_painting_state */
             containing_block_for_logical_conversion.style.writing_mode,
         );
         row_group_fragment.set_does_not_paint_background();
@@ -2949,6 +2953,7 @@ impl TableSlotCell {
                 table_style.writing_mode,
             ),
             specific_layout_info,
+            None,
         )
         .with_baselines(layout.layout.baselines)
     }

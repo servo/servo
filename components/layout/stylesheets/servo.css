@@ -290,7 +290,6 @@ input[type="range"]:disabled::slider-thumb {
 }
 
 /* Checkbox and radio button inputs */
-input[type="checkbox"],
 input[type="radio"] {
   margin-inline: 4px 2px;
 
@@ -301,50 +300,17 @@ input[type="radio"] {
   position: relative;
 }
 
-input[type="checkbox"] {
-  border: 1px solid grey;
-}
-
-input[type="checkbox"]:disabled {
-  border-color: lightgrey;
-}
-
-input[type="checkbox"] {
-  display: inline-block;
-  position: relative;
+input[type="checkbox" i] {
+  background-color: initial;
+  cursor: default;
+  appearance: auto;
+  box-sizing: border-box;
+  margin: 3px 3px 3px 4px; /* or 3px 0.5ex depending on version */
+  padding: initial;
+  border: initial;
 
   width: 14px;
   height: 14px;
-  max-width: 14px;
-  max-height: 14px;
-  min-width: 14px;
-  min-height: 14px;
-
-  border-radius: 2px;
-
-  /* This prevents the baseline from escaping and changing the baseline of the containing line. */
-  overflow: hidden;
-}
-
-input[type="checkbox"]::before {
-  content: "";
-  font-size: 12px;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-
-input[type="checkbox"]:disabled::before {
-  color: grey;
-}
-
-input[type="checkbox"]:checked::before {
-  content: "✔";
-}
-
-input[type="checkbox"]:indeterminate::before {
-  content: "—";
 }
 
 input[type="radio"] {

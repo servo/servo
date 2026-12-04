@@ -601,6 +601,8 @@ impl TaffyContainer {
                         fragment_info
                             .flags
                             .insert(FragmentFlags::IS_FLEX_OR_GRID_ITEM);
+
+                        let widget_painting_state = independent_box.widget_painting_state();
                         let mut box_fragment = BoxFragment::new(
                             fragment_info,
                             independent_box.style().clone(),
@@ -612,6 +614,7 @@ impl TaffyContainer {
                                 margin,
                             },
                             child_specific_layout_info,
+                            widget_painting_state,
                         )
                         .with_baselines(Baselines {
                             first: child.taffy_baselines.first.map(|baseline| {

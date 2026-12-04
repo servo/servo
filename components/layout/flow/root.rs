@@ -69,6 +69,7 @@ impl BoxTree {
             root: BlockFormattingContext::from_block_container(
                 contents,
                 BlockFormattingContextKind::root(),
+                /* widget_painting_state = */ None,
             ),
             // From https://www.w3.org/TR/css-overflow-3/#overflow-propagation:
             // > If visible is applied to the viewport, it must be interpreted as auto.

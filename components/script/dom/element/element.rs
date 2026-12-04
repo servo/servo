@@ -31,7 +31,7 @@ use js::realm::CurrentRealm;
 use js::rust::HandleObject;
 use layout_api::{
     ACCESSKIT_ROLE_TO_ARIA_ROLE, AccessibilityDamage, LayoutDamage, QueryMsg,
-    ScrollContainerQueryFlags, StyleData, with_layout_state,
+    ScrollContainerQueryFlags, StyleData, WidgetPaintingType, with_layout_state,
 };
 use net_traits::ReferrerPolicy;
 use net_traits::request::{CorsSettings, CredentialsMode};
@@ -1827,6 +1827,17 @@ impl<'dom> LayoutDom<'dom, Element> {
                 // FIXME: This creates new atoms whenever it is called, which is not optimal.
                 callback(&AtomIdent::from(&*state.str()));
             }
+        }
+    }
+
+    pub(crate) fn widget_painting_type(self) -> Option<WidgetPaintingType> {
+        if self.unsafe_get().local_name() == &local_name!("input") &&
+            self.get_attr_val_for_layout(&ns!(), &local_name!("type")) ==
+                Some(&atom!("checkbox"))
+        {
+            Some(WidgetPaintingType::Checkbox)
+        } else {
+            None
         }
     }
 }

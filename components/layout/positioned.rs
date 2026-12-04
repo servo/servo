@@ -874,6 +874,7 @@ impl IndependentFormattingContext {
             physical_content_size,
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             specific_layout_info,
+            self.widget_painting_state(),
         );
 
         // This is an absolutely positioned element, which means it also establishes a

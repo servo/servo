@@ -102,6 +102,7 @@ impl<'dom> ModernContainerJob<'dom> {
                 let block_formatting_context = BlockFormattingContext::from_block_container(
                     BlockContainer::InlineFormattingContext(inline_formatting_context),
                     BlockFormattingContextKind::new(builder.info),
+                    /* widget_painting_state = */ None,
                 );
 
                 let info = builder.anonymous_info();

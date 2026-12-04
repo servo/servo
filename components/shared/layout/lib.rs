@@ -168,6 +168,13 @@ pub enum LayoutElementType {
     SVGSVGElement,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, MallocSizeOf)]
+pub enum WidgetPaintingType {
+    // TODO: Need a better name.
+    #[default]
+    Checkbox,
+}
+
 pub struct HTMLCanvasData {
     pub image_key: Option<ImageKey>,
     pub width: u32,

@@ -12,7 +12,7 @@ pub(crate) use clip::ClipId;
 use euclid::{Box2D, Point2D, Rect, Scale, SideOffsets2D, Size2D, UnknownUnit, Vector2D};
 use fonts::{FontMetrics, ShapedTextSlice};
 use gradient::WebRenderGradient;
-use layout_api::ReflowStatistics;
+use layout_api::{ReflowStatistics, WidgetPaintingType};
 use paint_api::display_list::{PaintDisplayListInfo, SpatialTreeNodeInfo};
 use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
@@ -42,20 +42,22 @@ use style::values::generics::color::ColorOrAuto;
 use style::values::generics::rect::Rect as StyleRect;
 use style::values::specified::text::TextDecorationLine;
 use style_traits::{CSSPixel as StyloCSSPixel, DevicePixel as StyloDevicePixel};
+use stylo_dom::ElementState;
 use webrender_api::units::{
     DeviceIntSize, DevicePixel, LayoutPixel, LayoutPoint, LayoutRect, LayoutSideOffsets, LayoutSize,
 };
 use webrender_api::{
-    self as wr, BorderDetails, BorderRadius, BorderSide, BoxShadowClipMode, BuiltDisplayList,
-    ClipChainId, ClipMode, ColorF, CommonItemProperties, ComplexClipRegion, GlyphInstance,
-    MixBlendMode, NinePatchBorder, NinePatchBorderSource, NormalBorder, PrimitiveFlags,
-    PropertyBinding, PropertyBindingKey, RasterSpace, SpatialId, StackingContextFlags,
-    TransformStyle, units,
+    self as wr, AlphaMode, BorderDetails, BorderRadius, BorderSide, BoxShadowClipMode,
+    BuiltDisplayList, ClipChainId, ClipMode, ColorF, CommonItemProperties, ComplexClipRegion,
+    GlyphInstance, MixBlendMode, NinePatchBorder, NinePatchBorderSource, NormalBorder,
+    PrimitiveFlags, PropertyBinding, PropertyBindingKey, RasterSpace, SpatialId,
+    StackingContextFlags, TransformStyle, units,
 };
 use wr::units::LayoutVector2D;
 
 use crate::context::{ImageResolver, ResolvedImage};
 use crate::display_list::background::BackgroundPainter;
+use crate::display_list::clip::ClipKind;
 use crate::display_list::conversions::FilterToWebRender;
 pub(crate) use crate::display_list::conversions::ToWebRender;
 use crate::display_list::paint_traversal::{PaintTraversal, PaintTraversalHandler, TraversalState};
@@ -94,6 +96,30 @@ const INSERTION_POINT_LOGICAL_WIDTH: Au = Au(AU_PER_PX);
 /// TODO: This should eventually come from the system theme.
 static UNFOCUSED_SELECTION_COLOR: LazyLock<AbsoluteColor> =
     LazyLock::new(|| AbsoluteColor::srgb_legacy(200, 200, 200, 1.0));
+
+/// The accent color for native widgets. Same value as stylo's light-scheme `AccentColor`
+/// system color.
+// TODO: This should eventually come from the system theme.
+static WIDGET_ACCENT_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(0, 102, 204, 1.0));
+
+/// The background color for native text-field-like widgets. Same value as stylo's
+/// light-scheme `Field` system color.
+// TODO: This should eventually come from the system theme.
+static WIDGET_FIELD_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(255, 255, 255, 1.0));
+
+/// The border color for native widgets. Same value as stylo's light-scheme `ButtonBorder`
+/// system color.
+// TODO: This should eventually come from the system theme.
+static WIDGET_BORDER_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(169, 169, 169, 1.0));
+
+/// The accent color for a disabled native widget. Same value as Chromium's light-scheme
+/// `kColorWebNativeControlAccentDisabled`.
+// TODO: This should eventually come from the system theme.
+static WIDGET_DISABLED_ACCENT_COLOR: LazyLock<AbsoluteColor> =
+    LazyLock::new(|| AbsoluteColor::srgb_legacy(118, 118, 118, 77.0 / 255.0));
 
 pub(crate) struct DisplayListBuilder<'a> {
     /// The [`FragmentTree`] that we are building a display list for.
@@ -212,7 +238,7 @@ impl DisplayListBuilder<'_> {
         let pipeline_id = paint_info.pipeline_id;
         let mut webrender_display_list_builder =
             webrender_api::DisplayListBuilder::new(pipeline_id);
-        webrender_display_list_builder.begin();
+        webrender_display_list_builder.begin(AU_PER_PX as f32);
 
         // `dump_serialized_display_list` doesn't actually print anything. It sets up
         // the display list for printing the serialized version when `finalize()` is called.
@@ -331,17 +357,13 @@ impl DisplayListBuilder<'_> {
                 .expect("Should add spatial nodes to display list in order");
 
             mapping.push(match &node.info {
-                SpatialTreeNodeInfo::ReferenceFrame(info) => {
-                    let spatial_id = self.wr().push_reference_frame(
-                        info.origin,
-                        *parent_spatial_node_id,
-                        info.transform_style,
-                        PropertyBinding::Value(*info.transform.to_transform()),
-                        info.kind,
-                    );
-                    self.wr().pop_reference_frame();
-                    spatial_id
-                },
+                SpatialTreeNodeInfo::ReferenceFrame(info) => self.wr().define_reference_frame(
+                    info.origin,
+                    *parent_spatial_node_id,
+                    info.transform_style,
+                    PropertyBinding::Value(*info.transform.to_transform()),
+                    info.kind,
+                ),
                 SpatialTreeNodeInfo::Scroll(info) => {
                     self.wr().define_scroll_frame(
                         *parent_spatial_node_id,
@@ -386,17 +408,29 @@ impl DisplayListBuilder<'_> {
         );
 
         let spatial_id = self.spatial_id(clip.parent_scroll_node_id);
-        let new_clip_id = if clip.radii.is_zero() {
-            self.wr().define_clip_rect(spatial_id, clip.rect)
-        } else {
-            self.wr().define_clip_rounded_rect(
-                spatial_id,
-                ComplexClipRegion {
-                    rect: clip.rect,
-                    radii: clip.radii,
-                    mode: ClipMode::Clip,
-                },
-            )
+        let new_clip_id = match &clip.clip_kind {
+            ClipKind::Rect { rect, radii } => {
+                if radii.is_zero() {
+                    self.wr().define_clip_rect(spatial_id, *rect)
+                } else {
+                    self.wr().define_clip_rounded_rect(
+                        spatial_id,
+                        ComplexClipRegion {
+                            rect: *rect,
+                            radii: *radii,
+                            mode: ClipMode::Clip,
+                            inset: SideOffsets2D::zero(),
+                        },
+                    )
+                }
+            },
+            ClipKind::Path {
+                fill_rule,
+                path,
+                path_containing_rect: rect,
+            } => self
+                .wr()
+                .define_clip_path(spatial_id, path, *rect, *fill_rule),
         };
 
         // WebRender has two different ways of expressing "no clip." ClipChainId::INVALID should be
@@ -430,8 +464,21 @@ impl DisplayListBuilder<'_> {
 
         Some(self.add_clip_to_display_list(&Clip {
             id: ClipId(self.clip_map.len()),
-            radii,
-            rect,
+            clip_kind: ClipKind::Rect { rect, radii },
+            parent_scroll_node_id: state.spatial_id,
+            parent_clip_id: state.clip_id,
+        }))
+    }
+
+    // TODO: this depends on the fate of clip-path polygon PR.
+    fn maybe_create_path_clip(
+        &mut self,
+        state: &TraversalState,
+        clip_kind: ClipKind,
+    ) -> Option<ClipChainId> {
+        Some(self.add_clip_to_display_list(&Clip {
+            id: ClipId(self.clip_map.len()),
+            clip_kind,
             parent_scroll_node_id: state.spatial_id,
             parent_clip_id: state.clip_id,
         }))
@@ -676,6 +723,7 @@ impl DisplayListBuilder<'_> {
                         left: border_style,
                         radius: webrender_api::BorderRadius::default(),
                         do_aa: true,
+                        inset: SideOffsets2D::zero(),
                     });
 
                     let common = wr::CommonItemProperties {
@@ -684,7 +732,7 @@ impl DisplayListBuilder<'_> {
                         clip_chain_id: highlight.clip_chain_id,
                         flags: wr::PrimitiveFlags::default(),
                     };
-                    self.wr().push_border(&common, bounds, widths, details)
+                    self.wr().push_border(&common, bounds, widths, details, &[]);
                 };
 
             paint_highlight(
@@ -1486,7 +1534,9 @@ impl Fragment {
                 bottom: border_side,
                 radius: BorderRadius::zero(),
                 do_aa: true,
+                inset: SideOffsets2D::zero(),
             }),
+            &[],
         );
     }
 
@@ -1779,11 +1829,28 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
 
+        let widget_painting_state = self.fragment.box_fragment.widget_painting_state();
+        let is_native_checkbox_widget = widget_painting_state
+            .as_ref()
+            .is_some_and(|state| state.widget_type == WidgetPaintingType::Checkbox);
+
+        // TODO: determine the appropriate branching path of checkbox.
         self.build_backdrop_filter(builder, state);
-        self.build_background(builder, state);
+        if !is_native_checkbox_widget {
+            self.build_background(builder, state);
+        }
         self.build_box_shadow(builder, state);
-        if !self.fragment.is_table_grid_with_collapsed_borders() {
+        if !self.fragment.is_table_grid_with_collapsed_borders() && !is_native_checkbox_widget {
             self.build_border(builder, state);
+        }
+
+        if is_native_checkbox_widget {
+            // TODO: recheck the layering of the build checkbox widget
+            self.build_native_checkbox_widget(
+                builder,
+                state,
+                widget_painting_state.expect("TODO").state,
+            );
         }
 
         let overflow = self
@@ -2010,31 +2077,34 @@ impl<'a> BuilderForBoxFragment<'a> {
                     match resolved_image {
                         ResolvedImage::Gradient(gradient) => {
                             match gradient::build(style, gradient, layer.tile_size, builder) {
-                                WebRenderGradient::Linear(linear_gradient) => {
+                                WebRenderGradient::Linear(linear_gradient, stops) => {
                                     builder.wr().push_gradient(
                                         &layer.common,
                                         layer.bounds,
                                         linear_gradient,
                                         layer.tile_size,
                                         layer.tile_spacing,
+                                        &stops,
                                     )
                                 },
-                                WebRenderGradient::Radial(radial_gradient) => {
+                                WebRenderGradient::Radial(radial_gradient, stops) => {
                                     builder.wr().push_radial_gradient(
                                         &layer.common,
                                         layer.bounds,
                                         radial_gradient,
                                         layer.tile_size,
                                         layer.tile_spacing,
+                                        &stops,
                                     )
                                 },
-                                WebRenderGradient::Conic(conic_gradient) => {
+                                WebRenderGradient::Conic(conic_gradient, stops) => {
                                     builder.wr().push_conic_gradient(
                                         &layer.common,
                                         layer.bounds,
                                         conic_gradient,
                                         layer.tile_size,
                                         layer.tile_spacing,
+                                        &stops,
                                     )
                                 },
                             }
@@ -2212,6 +2282,7 @@ impl<'a> BuilderForBoxFragment<'a> {
                     bottom: self.build_border_side(bottom_border.style_color.clone()),
                     radius,
                     do_aa: true,
+                    inset: SideOffsets2D::zero(),
                 });
                 let mut border_widths = PhysicalSides::new(
                     top_border.width,
@@ -2245,6 +2316,7 @@ impl<'a> BuilderForBoxFragment<'a> {
                     border_rect,
                     border_widths.to_webrender(),
                     details,
+                    &[],
                 );
                 row_sum += *row_size;
             }
@@ -2280,11 +2352,12 @@ impl<'a> BuilderForBoxFragment<'a> {
             left: self.build_border_side(style_color.left),
             radius: self.border_radius(),
             do_aa: true,
+            inset: SideOffsets2D::zero(),
         });
         let common = builder.common_properties(state, self.border_rect, style);
         builder
             .wr()
-            .push_border(&common, self.border_rect, border_widths, details)
+            .push_border(&common, self.border_rect, border_widths, details, &[])
     }
 
     /// Add a display item for image borders if necessary.
@@ -2311,11 +2384,10 @@ impl<'a> BuilderForBoxFragment<'a> {
         let border_image_slice = &border_style_struct.border_image_slice.offsets;
         let common = builder.common_properties(state, border_image_area.to_box2d(), style);
 
-        let stops = Vec::new();
         let mut width = border_image_size.width;
         let mut height = border_image_size.height;
         let node = self.fragment.base.tag.map(|tag| tag.node);
-        let source = match builder
+        let (source, stops) = match builder
             .image_resolver
             .resolve_image(node, &border.border_image_source)
         {
@@ -2345,18 +2417,21 @@ impl<'a> BuilderForBoxFragment<'a> {
                 width = size.width;
                 height = size.height;
                 let image_rendering = style.get_image_rendering().to_webrender();
-                NinePatchBorderSource::Image(key, image_rendering)
+                (
+                    NinePatchBorderSource::Image(key, image_rendering),
+                    Vec::new(),
+                )
             },
             Ok(ResolvedImage::Gradient(gradient)) => {
                 match gradient::build(style, gradient, border_image_size, builder) {
-                    WebRenderGradient::Linear(gradient) => {
-                        NinePatchBorderSource::Gradient(gradient)
+                    WebRenderGradient::Linear(gradient, stops) => {
+                        (NinePatchBorderSource::Gradient(gradient), stops)
                     },
-                    WebRenderGradient::Radial(gradient) => {
-                        NinePatchBorderSource::RadialGradient(gradient)
+                    WebRenderGradient::Radial(gradient, stops) => {
+                        (NinePatchBorderSource::RadialGradient(gradient), stops)
                     },
-                    WebRenderGradient::Conic(gradient) => {
-                        NinePatchBorderSource::ConicGradient(gradient)
+                    WebRenderGradient::Conic(gradient, stops) => {
+                        (NinePatchBorderSource::ConicGradient(gradient), stops)
                     },
                 }
             },
@@ -2364,16 +2439,17 @@ impl<'a> BuilderForBoxFragment<'a> {
                 // NinePatchBorderSource doesn't support a lone color, so pretend that
                 // its a linear gradient.
                 let color = rgba(style.resolve_color(color));
-                let gradient = builder.wr().create_gradient(
-                    Point2D::zero(),
-                    Point2D::zero(),
+                let (gradient, stops) = builder.wr().create_gradient(
+                    Vector2D::zero(),
+                    Vector2D::zero(),
                     vec![
                         wr::GradientStop { offset: 0.0, color },
                         wr::GradientStop { offset: 1.0, color },
                     ],
                     wr::ExtendMode::Clamp,
+                    AlphaMode::Premultiplied,
                 );
-                NinePatchBorderSource::Gradient(gradient)
+                (NinePatchBorderSource::Gradient(gradient), stops)
             },
         };
 
@@ -2399,8 +2475,8 @@ impl<'a> BuilderForBoxFragment<'a> {
             border_image_area.to_box2d(),
             border_image_widths,
             details,
+            &stops,
         );
-        builder.wr().push_stops(&stops);
         true
     }
 
@@ -2446,10 +2522,11 @@ impl<'a> BuilderForBoxFragment<'a> {
             left: side,
             radius: offset_radii(self.border_radius(), SideOffsets2D::new_all_same(offset)),
             do_aa: true,
+            inset: SideOffsets2D::zero(),
         });
         builder
             .wr()
-            .push_border(&common, outline_rect, widths, details)
+            .push_border(&common, outline_rect, widths, details, &[])
     }
 
     fn build_box_shadow(&self, builder: &mut DisplayListBuilder, state: &TraversalState) {
@@ -2515,6 +2592,140 @@ impl<'a> BuilderForBoxFragment<'a> {
             );
         }
     }
+
+    /// Paint a checkbox with native appearance.
+    // TODO: move this to separate theme painter file
+    fn build_native_checkbox_widget(
+        &self,
+        builder: &mut DisplayListBuilder,
+        state: &TraversalState,
+        element_state: ElementState,
+    ) {
+        let border_rect = self.border_rect; // TODO: is border rect correct?
+
+        // Find the largest square that fits within the padding rect and center it.
+        let side = border_rect.width().min(border_rect.height());
+        let checkbox_rect = border_rect.inflate(
+            -(border_rect.width() - side) / 2.0,
+            -(border_rect.height() - side) / 2.0,
+        );
+        if checkbox_rect.is_empty() {
+            return;
+        }
+
+        // Matching Firefox's radius.
+        let zoom = self.fragment.style().effective_zoom;
+        let computed_radius = zoom.zoom(2.0).min(side / 7.0);
+        let border_radius = wr::BorderRadius::uniform(computed_radius);
+
+        let checked_or_indeterminate =
+            element_state.intersects(ElementState::CHECKED | ElementState::INDETERMINATE);
+        // TODO: determine the color of Hover and Active state as well.
+        let background_color = if checked_or_indeterminate {
+            if element_state.intersects(ElementState::DISABLED) {
+                *WIDGET_DISABLED_ACCENT_COLOR
+            } else {
+                *WIDGET_ACCENT_COLOR
+            }
+        } else {
+            *WIDGET_FIELD_COLOR
+        };
+
+        // Paint rounded background by using rounded clip rect.
+        let mut common = builder.common_properties(state, checkbox_rect, self.fragment.style());
+        if let Some(clip_chain_id) =
+            builder.maybe_create_clip(state, border_radius, checkbox_rect, false)
+        {
+            common.clip_chain_id = clip_chain_id;
+        }
+        builder
+            .wr()
+            .push_rect(&common, checkbox_rect, rgba(background_color));
+
+        if !checked_or_indeterminate {
+            // Border width are matched from Firefox's.
+            let border_width = zoom.zoom(1.0);
+
+            let common = builder.common_properties(state, checkbox_rect, self.fragment.style());
+            let side = wr::BorderSide {
+                color: rgba(*WIDGET_BORDER_COLOR),
+                style: wr::BorderStyle::Solid,
+            };
+            let details = wr::BorderDetails::Normal(wr::NormalBorder {
+                top: side,
+                right: side,
+                bottom: side,
+                left: side,
+                radius: border_radius,
+                do_aa: true, // When do we need to do aa and when not
+                inset: SideOffsets2D::zero(),
+            });
+            builder.wr().push_border(
+                &common,
+                checkbox_rect,
+                SideOffsets2D::new_all_same(border_width),
+                details,
+                &[],
+            );
+        } else if element_state.intersects(ElementState::INDETERMINATE) {
+            // Ratio from dash rect to checkbox rect are 2x8 to 14x14.
+            let dash_rect = checkbox_rect.inflate(
+                -3.0 * checkbox_rect.width() / 14.0,
+                -6.0 * checkbox_rect.width() / 14.0,
+            );
+            let dash_radius = dash_rect.height() / 2.0;
+
+            let mut common = builder.common_properties(state, dash_rect, self.fragment.style());
+            if let Some(clip_chain_id) = builder.maybe_create_clip(
+                state,
+                wr::BorderRadius::uniform(dash_radius),
+                dash_rect,
+                false,
+            ) {
+                common.clip_chain_id = clip_chain_id;
+            }
+            builder
+                .wr()
+                .push_rect(&common, dash_rect, rgba(*WIDGET_FIELD_COLOR)); // TODO COLOR
+        } else if element_state.intersects(ElementState::CHECKED) {
+            let unit = side / 14.0;
+            let points = [
+                (1.5, 7.5),
+                (3.5, 5.5),
+                (5.5, 7.5),
+                (10.5, 2.5),
+                (12.5, 4.5),
+                (5.5, 11.5),
+            ];
+
+            // Origin snapped to the device pixel rect.
+            let dppx = builder.device_pixel_ratio.0;
+            let polygon_origin = snap_point_to_device_pixel(checkbox_rect.min, dppx).to_vector();
+            let vertices = points
+                .iter()
+                .map(|(x, y)| LayoutPoint::new(x * unit, y * unit) + polygon_origin)
+                .collect();
+            let path_clip_kind = ClipKind::from_polygon_vertices(vertices, wr::FillRule::Nonzero);
+
+            // TODO paint checkmark with clip path
+            // Paint rounded background by using rounded clip rect.
+            let mut common = builder.common_properties(state, checkbox_rect, self.fragment.style());
+            if let Some(clip_chain_id) = builder.maybe_create_path_clip(state, path_clip_kind) {
+                common.clip_chain_id = clip_chain_id;
+            }
+            builder
+                .wr()
+                .push_rect(&common, checkbox_rect, rgba(*WIDGET_FIELD_COLOR)); // TODO COLOR
+        }
+    }
+}
+
+// TODO: ensure that this is equivalent to webrender snapping.
+fn snap_point_to_device_pixel(point: LayoutPoint, dppx: f32) -> LayoutPoint {
+    LayoutPoint::new(
+        (point.x * dppx + 0.5).floor() / dppx,
+        (point.y * dppx + 0.5).floor() / dppx,
+    )
 }
 
 fn rgba(color: AbsoluteColor) -> wr::ColorF {
@@ -2769,6 +2980,10 @@ pub(super) fn compute_margin_box_radius(
             layout_rect,
             Size2D::new(margin.right, margin.bottom),
         ),
+        shape_top_left: 1.0,
+        shape_top_right: 1.0,
+        shape_bottom_left: 1.0,
+        shape_bottom_right: 1.0,
     }
 }
 
@@ -2799,6 +3014,10 @@ impl BoxFragment {
             top_right: corner(&border.border_top_right_radius),
             bottom_right: corner(&border.border_bottom_right_radius),
             bottom_left: corner(&border.border_bottom_left_radius),
+            shape_top_left: 1.0,
+            shape_top_right: 1.0,
+            shape_bottom_left: 1.0,
+            shape_bottom_right: 1.0,
         };
 
         normalize_radii(&border_rect.to_webrender(), &mut radius);
