@@ -406,8 +406,21 @@ pub(crate) fn generate_pseudo_element_content(
                                         )
                                     })
                                 },
+                                // <https://drafts.csswg.org/css-content/#valdef-quotes-auto>
+                                // > A typographically appropriate quotation mark system is automatically chosen
+                                // > by the UA based on the content language of the parent (or, if there is no
+                                // > parent, of the element itself).
+                                //
+                                // Note that "parent" is a bit ambiguous, here we use the parent of the ultimate
+                                // originating element. See <https://github.com/w3c/csswg-drafts/issues/14944>.
                                 Quotes::Auto => {
-                                    let lang = &pseudo_element_info.style.get_font()._x_lang;
+                                    let parent_style = pseudo_element_info
+                                        .node
+                                        .parent_element_style(&context.style_context);
+                                    let lang = parent_style
+                                        .as_ref()
+                                        .unwrap_or(&pseudo_element_info.style)
+                                        .get__x_lang();
                                     let quotes = quotes_for_lang(lang.0.as_ref(), 0);
                                     Some(get_quote_from_pair(
                                         item,

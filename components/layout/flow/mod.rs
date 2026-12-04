@@ -492,7 +492,9 @@ impl OutsideMarker {
         node: &ServoLayoutNode,
         new_style: &ServoArc<ComputedValues>,
     ) {
-        self.list_item_style = node.parent_style(context);
+        self.list_item_style = node
+            .parent_style(context)
+            .expect("::marker must have an originatign element");
         self.context.repair_style(context, node, new_style);
     }
 }
