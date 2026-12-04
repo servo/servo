@@ -230,6 +230,9 @@ pub(crate) trait ServoImageDecoder<'a>: Sized + std::fmt::Debug {
 impl<'a> ServoImageDecoder<'a> for DefaultImageDecoder<'a> {
     fn make_decoder(format: ImageFormat, buffer: &'a [u8]) -> ImageResult<Self> {
         let reader = Cursor::new(buffer);
+        // TODO: We should allow for passing in optional limits, ie. size limits.
+        // Limits can be set for a particular image being decoded.
+        // For example, cursor icons have smaller size limit
         let decoder = match format {
             ImageFormat::Png => {
                 let limits = Limits::default();

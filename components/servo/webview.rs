@@ -442,18 +442,6 @@ impl WebView {
         );
     }
 
-    /// Updates the metadata (the hotspot coordinates) for an existing custom cursor in the cursor registry.
-    pub(crate) fn update_cursor_metadata(self, cursor_id: CursorId, metadata: CursorMetadata) {
-        let cursor_registry = &mut self.inner_mut().cursor_registry;
-        let Some(current_image) = cursor_registry.get_mut(&cursor_id) else {
-            warn!("No cursor image registered for cursor id {:?}", cursor_id);
-            return;
-        };
-        if let Cursor::Image(image) = current_image {
-            image.set_hotspot(metadata.hotspot);
-        }
-    }
-
     pub(crate) fn set_cursor(self, internal_cursor: CursorInternal) {
         let cursor = match internal_cursor {
             CursorInternal::Named(cursor) => Cursor::Named(cursor),
@@ -1326,10 +1314,6 @@ impl CustomCursorImage {
 
     pub fn metadata(&self) -> Ref<'_, CursorMetadata> {
         self.metadata.borrow()
-    }
-
-    pub fn set_hotspot(&mut self, hotspot: Option<(f32, f32)>) {
-        self.metadata.borrow_mut().hotspot = hotspot;
     }
 }
 

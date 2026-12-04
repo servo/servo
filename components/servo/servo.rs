@@ -655,11 +655,6 @@ impl ServoInner {
                     webview.set_favicon(image);
                 }
             },
-            EmbedderMsg::UpdateCursorMetadata(webview_id, cursor_id, metadata) => {
-                if let Some(webview) = self.get_webview_handle(webview_id) {
-                    webview.update_cursor_metadata(cursor_id, metadata);
-                }
-            },
             EmbedderMsg::ClearCursors(webview_id, cursor_ids) => {
                 if let Some(webview) = self.get_webview_handle(webview_id) {
                     webview.clear_cursors(cursor_ids);

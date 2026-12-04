@@ -373,7 +373,7 @@ impl HeadedWindow {
                         custom_cursor
                             .metadata()
                             .hotspot
-                            .map(|(x, y)| (x as u16, y as u16)),
+                            .map(|(x, y)| (x.to_px() as u16, y.to_px() as u16)),
                     )
                 };
                 // If the cursor matches the current cached custom cursor, use that.

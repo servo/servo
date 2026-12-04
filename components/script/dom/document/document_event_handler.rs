@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 use std::mem;
 use std::time::{Duration, Instant};
 
+use app_units::Au;
 use embedder_traits::{
     Cursor, CursorMetadata, EditingAction, EmbedderMsg, ImeEvent, InputEvent, InputEventId,
     InputEventOutcome, InputEventResult, KeyboardEvent as EmbedderKeyboardEvent, MouseButton,
@@ -32,7 +33,7 @@ use net_traits::image_cache::{
 };
 use net_traits::request::InternalRequest;
 use pixels::PixelFormat;
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::DocumentBinding::DocumentMethods;
 use script_bindings::codegen::GenericBindings::ElementBinding::ScrollLogicalPosition;
@@ -221,8 +222,12 @@ struct PendingInputEvents {
     coalesced_wheel_event_ids: Vec<InputEventId>,
 }
 
-// The CursorId and hotspot coordinates of a custom cursor.
-type CursorRegistryMetadata = (CursorId, Option<(f32, f32)>);
+#[derive(MallocSizeOf)]
+enum CursorFetchResult {
+    Fail,
+    Pending,
+    Loaded(CursorId),
+}
 
 /// The [`DocumentEventHandler`] is a structure responsible for handling input events for
 /// the [`crate::Document`] and storing data related to event handling. It exists to
@@ -261,10 +266,7 @@ pub(crate) struct DocumentEventHandler {
     /// The insertion order generates the CursorId.
     /// The cursor image data is sent to the embedder for storage.
     #[no_trace]
-    cursor_registry: DomRefCell<FxHashMap<Url, CursorRegistryMetadata>>,
-    /// Set of image ids with a pending cursor image cache callback.
-    #[no_trace]
-    cursor_callback_registered: DomRefCell<FxHashSet<PendingImageId>>,
+    cursor_registry: DomRefCell<FxHashMap<CursorMetadata, CursorFetchResult>>,
     /// <http://w3c.github.io/touch-events/#dfn-active-touch-point>
     active_touch_points: DomRefCell<Vec<Dom<Touch>>>,
     /// Whether the current touch sequence may still generate compatibility mouse events.
@@ -305,7 +307,6 @@ impl DocumentEventHandler {
             most_recent_mousemove_point: Default::default(),
             current_cursor: Default::default(),
             cursor_registry: Default::default(),
-            cursor_callback_registered: Default::default(),
             active_touch_points: Default::default(),
             touch_sequence_click_allowed: Cell::new(true),
             active_keyboard_modifiers: Default::default(),
@@ -375,12 +376,12 @@ impl DocumentEventHandler {
 
     fn insert_cursor(
         &self,
-        cursor_id: CursorId,
-        cursor_metadata: CursorMetadata,
-    ) -> Option<CursorRegistryMetadata> {
+        cursor_fetch_result: CursorFetchResult,
+        cursor_metadata: &CursorMetadata,
+    ) -> Option<CursorFetchResult> {
         self.cursor_registry
             .borrow_mut()
-            .insert(cursor_metadata.url, (cursor_id, cursor_metadata.hotspot))
+            .insert(cursor_metadata.clone(), cursor_fetch_result)
     }
 
     pub(crate) fn alternate_action_keyboard_modifier_active(&self) -> bool {
@@ -581,7 +582,13 @@ impl DocumentEventHandler {
             .cursor_registry
             .borrow_mut()
             .drain()
-            .map(|(_, (cursor_id, _))| cursor_id)
+            .filter_map(|(_, cursor_fetch_status)| {
+                if let CursorFetchResult::Loaded(cursor_id) = cursor_fetch_status {
+                    Some(cursor_id)
+                } else {
+                    None
+                }
+            })
             .collect::<Vec<_>>();
         self.window
             .send_to_embedder(EmbedderMsg::ClearCursors(self.window.webview_id(), cursors));
@@ -598,10 +605,12 @@ impl DocumentEventHandler {
                     return None;
                 };
 
-                let url = url.url()?;
-
+                let url = url.url().unwrap();
                 let hotspot = if cursor_image.has_hotspot {
-                    Some((cursor_image.hotspot_x, cursor_image.hotspot_y))
+                    Some((
+                        Au::from_f32_px(cursor_image.hotspot_x),
+                        Au::from_f32_px(cursor_image.hotspot_y),
+                    ))
                 } else {
                     None
                 };
@@ -611,26 +620,16 @@ impl DocumentEventHandler {
                     hotspot,
                 };
 
-                if let Some((cursor_id, registry_hotspot)) = self
-                    .cursor_registry
-                    .borrow_mut()
-                    .get_mut(&cursor_metadata.url)
+                if let Some(cursor_fetch_result) =
+                    self.cursor_registry.borrow_mut().get(&cursor_metadata)
                 {
-                    if registry_hotspot != &cursor_metadata.hotspot {
-                        // Update the hotspot in the registry
-                        *registry_hotspot = hotspot;
-                        // Notify embedder of the new hotspot coordinates
-                        self.window
-                            .send_to_embedder(EmbedderMsg::UpdateCursorMetadata(
-                                self.window.webview_id(),
-                                *cursor_id,
-                                cursor_metadata,
-                            ));
+                    match cursor_fetch_result {
+                        CursorFetchResult::Fail | CursorFetchResult::Pending => None,
+                        CursorFetchResult::Loaded(cursor_id) => Some(Cursor::Image(*cursor_id)),
                     }
-                    return Some(Cursor::Image(*cursor_id));
+                } else {
+                    self.handle_cursor_url(&hit_test_result.node, url, cursor_metadata)
                 }
-
-                self.handle_cursor_url(&hit_test_result.node, url, cursor_metadata)
             })
             .unwrap_or(Cursor::Named(hit_test_result.cursor))
     }
@@ -654,9 +653,7 @@ impl DocumentEventHandler {
             ImageCacheResult::Pending(id) => {
                 // If there are no cursor image callbacks associated with this pending image id,
                 // register a callback and add a listener for the image load response.
-                if !self.cursor_callback_registered.borrow().contains(&id) {
-                    self.register_cursor_image_cache_callback(id, cursor_metadata);
-                }
+                self.register_cursor_image_cache_callback(id, cursor_metadata);
                 None
             },
             ImageCacheResult::ReadyForRequest(id) => {
@@ -672,7 +669,10 @@ impl DocumentEventHandler {
                 );
                 None
             },
-            ImageCacheResult::FailedToLoadOrDecode => None,
+            ImageCacheResult::FailedToLoadOrDecode => {
+                self.insert_cursor(CursorFetchResult::Fail, &cursor_metadata);
+                None
+            },
         }
     }
 
@@ -681,12 +681,8 @@ impl DocumentEventHandler {
         id: PendingImageId,
         cursor_metadata: CursorMetadata,
     ) {
+        self.insert_cursor(CursorFetchResult::Pending, &cursor_metadata);
         let document = self.window.Document();
-        // Add the image id to the set of images with a pending cursor callback.
-        {
-            let mut pending_image_ids = self.cursor_callback_registered.borrow_mut();
-            pending_image_ids.insert(id);
-        }
         self.window
             .register_image_cache_listener(id, move |response, cx| {
                 let cursor_metadata = cursor_metadata.clone();
@@ -695,10 +691,6 @@ impl DocumentEventHandler {
                     return;
                 };
                 let event_handler = document.event_handler();
-                event_handler
-                    .cursor_callback_registered
-                    .borrow_mut()
-                    .remove(&id);
                 event_handler.process_cursor_image_response(image, cursor_metadata);
                 // Trigger a new hit test to update the cursor, if necessary
                 event_handler.handle_refresh_cursor(cx);
@@ -709,11 +701,10 @@ impl DocumentEventHandler {
     fn process_cursor_image_response(
         &self,
         image: Image,
-        cursor_metadata: CursorMetadata,
+        mut cursor_metadata: CursorMetadata,
     ) -> Option<Cursor> {
         let send_rasterized_cursor_image_to_embedder =
             |raster_image: &pixels::RasterImage| -> Cursor {
-                let cursor_metadata = cursor_metadata.clone();
                 let frame = raster_image.first_frame();
                 let format = match raster_image.format {
                     PixelFormat::K8 => embedder_traits::PixelFormat::K8,
@@ -733,7 +724,17 @@ impl DocumentEventHandler {
                     format,
                 );
                 let cursor_id = CursorId::new();
-                let _ = self.insert_cursor(cursor_id, cursor_metadata.clone());
+                let _ = self.insert_cursor(CursorFetchResult::Loaded(cursor_id), &cursor_metadata);
+                // Check if the cursor hotspot coordinates need to be clamped.
+                // If so, send the clamped coordinates to the embedder.
+                // CursorId in the document event handler side will still be mapped to the original
+                // unclamped coordinates because those will be returned by the hit tests.
+                cursor_metadata.hotspot = cursor_metadata.hotspot.map(|(x, y)| {
+                    (
+                        x.min(Au::new(embedder_image.width as i32)),
+                        y.min(Au::new(embedder_image.height as i32)),
+                    )
+                });
                 // Register the cursor in the embedder
                 self.window.send_to_embedder(EmbedderMsg::RegisterCursor(
                     self.window.webview_id(),

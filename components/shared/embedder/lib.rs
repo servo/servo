@@ -193,7 +193,7 @@ pub enum ShutdownState {
 
 /// Metadata for custom cursor images
 /// <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/cursor>
-#[derive(Clone, Debug, Deserialize, PartialEq, MallocSizeOf, Serialize)]
+#[derive(Clone, Debug, Deserialize, Hash, Eq, PartialEq, MallocSizeOf, Serialize)]
 pub struct CursorMetadata {
     /// URL used to retrieve the image.
     pub url: Url,
@@ -201,7 +201,7 @@ pub struct CursorMetadata {
     /// the precise position within the cursor that is being pointed to.
     /// The numbers are in units of image pixels.
     /// They are relative to the top left corner of the image, which corresponds to (0,0)
-    pub hotspot: Option<(f32, f32)>,
+    pub hotspot: Option<(Au, Au)>,
 }
 
 #[repr(u8)]
@@ -548,8 +548,6 @@ pub enum EmbedderMsg {
     /// Inform the embedder that a new favicon was set for the current top-level frame. In the case
     /// that there is no favicon, `None` is sent.
     SetFavicon(WebViewId, Option<Image>),
-    /// Update the cursor image's metadata
-    UpdateCursorMetadata(WebViewId, CursorId, CursorMetadata),
     /// Clears the cursors from the embedder registry
     ClearCursors(WebViewId, Vec<CursorId>),
     /// Get the device independent window rectangle.

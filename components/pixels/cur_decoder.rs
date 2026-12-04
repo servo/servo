@@ -10,6 +10,10 @@ use image::metadata::LoopCount;
 use image::{AnimationDecoder, ImageError, ImageResult};
 use log::debug;
 
+// <https://github.com/mozilla-firefox/firefox/blob/main/widget/windows/nsWindow.cpp#L3054>
+const MAX_PIXELS_WIDTH: u32 = 128;
+const MAX_PIXELS_HEIGHT: u32 = 128;
+
 // rust-ico decoder for cur files
 #[derive(Debug)]
 pub struct RustIcoDecoder {
@@ -20,11 +24,14 @@ impl RustIcoDecoder {
     pub fn new<R: BufRead + Seek>(r: R) -> ImageResult<Self> {
         let icon_dir = IconDir::read(r).map_err(ImageError::IoError)?;
         // Following convention established by image::ico decoder, we pick the "best" icon entry to decode.
-        // Best is defined as largest size by pixels
+        // Best is defined as largest size by pixels within the specified max cursor size
         // TODO: Handle .cur hotspot coordinates, multiple image entries for cur and ico files
         let mut best_entry = None;
         let mut best_score = 0;
         for entry in icon_dir.entries() {
+            if entry.width() > MAX_PIXELS_WIDTH || entry.height() > MAX_PIXELS_HEIGHT {
+                continue;
+            }
             let score = entry.width() * entry.height();
             if score > best_score {
                 best_score = score;
