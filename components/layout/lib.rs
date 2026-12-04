@@ -36,10 +36,11 @@ mod style_ext;
 pub mod table;
 mod traversal;
 
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use atomic_refcell::{AtomicRef, AtomicRefCell};
+use atomic_refcell::AtomicRefCell;
 pub use cell::ArcRefCell;
 pub(crate) use flow::BoxTree;
 pub(crate) use fragment_tree::FragmentTree;
@@ -50,7 +51,25 @@ use style::properties::ComputedValues;
 
 use crate::display_list::DisplayListBuilder;
 
+#[non_exhaustive]
+#[derive(Clone)]
+/// Token used to proof that the caller originated from [`DisplayListBuilder`] and, hence,
+/// never mutates the Style Refcells.
+pub(crate) struct DisplayListBuilderToken {
+    phantom: PhantomData<*mut ()>,
+}
+
+impl DisplayListBuilderToken {
+    /// Can only be constructed with a valid [`DisplayListBuilder`] struct.
+    fn new(_builder: &DisplayListBuilder) -> Self {
+        DisplayListBuilderToken {
+            phantom: PhantomData,
+        }
+    }
+}
+
 #[derive(Debug, Clone, MallocSizeOf)]
+/// Similar to `Arc<AtomicRefCell>` except that a fast path for [`DisplayListBuilder`] exists.
 pub(crate) struct DisplayListBuilderArcRefCell<T>(
     #[conditional_malloc_size_of] Arc<AtomicRefCell<T>>,
 );
@@ -64,10 +83,11 @@ impl<T> Deref for DisplayListBuilderArcRefCell<T> {
 }
 
 impl<T> DisplayListBuilderArcRefCell<T> {
-    fn inner_for_displaylistbuilder(&self, _builder: &DisplayListBuilder) -> &T {
+    fn inner_for_displaylistbuilder(&self, _token: &DisplayListBuilderToken) -> &T {
+        debug_assert!(self.0.try_borrow().is_ok());
         #[expect(unsafe_code)]
         unsafe {
-            self.0.as_ptr().as_ref_unchecked()
+            self.0.as_ptr().as_ref().unwrap()
         }
     }
 

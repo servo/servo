@@ -22,7 +22,7 @@ use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
 
 use super::{BaseFragment, BaseFragmentInfo, CollapsedBlockMargins, Fragment, FragmentFlags};
-use crate::display_list::{ClipId, DisplayListBuilder, ToWebRender};
+use crate::display_list::{ClipId, ToWebRender};
 use crate::formatting_contexts::Baselines;
 use crate::fragment_tree::debug::{PrintableRect, PrintableSides};
 use crate::fragment_tree::{CumulativeContentRectCalculation, FragmentChildren};
@@ -33,7 +33,7 @@ use crate::geom::{
 use crate::style_ext::{ComputedValuesExt, PaddingBorderMargin};
 use crate::table::SpecificTableGridInfo;
 use crate::taffy::SpecificTaffyGridInfo;
-use crate::{DisplayListBuilderArcRefCell, SharedStyle};
+use crate::{DisplayListBuilderArcRefCell, DisplayListBuilderToken, SharedStyle};
 
 /// Describes how a [`BoxFragment`] paints its background.
 #[derive(Clone, MallocSizeOf)]
@@ -279,7 +279,7 @@ impl BoxFragment {
 
     pub(crate) fn style_for_displaylist_builder(
         &self,
-        builder: &DisplayListBuilder,
+        builder: &DisplayListBuilderToken,
     ) -> &ServoArc<ComputedValues> {
         self.style.inner_for_displaylistbuilder(builder)
     }
