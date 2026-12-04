@@ -234,6 +234,7 @@ ohos-pasteboard = { workspace = true, optional = true }
 
 [dev-dependencies]
 accesskit_consumer = { workspace = true }
+base64 = { workspace = true }
 content-security-policy = { workspace = true }
 gleam = { workspace = true }
 glow = { workspace = true }
