@@ -74,6 +74,7 @@ use style::context::QuirksMode;
 use style::data::ElementDataWrapper;
 use style::device::Device;
 use style::dom::OpaqueNode;
+use style::invalidation::element::invalidation_map::TSStateForInvalidation;
 use style::invalidation::element::restyle_hints::RestyleHint;
 use style::logical_geometry::WritingMode;
 use style::properties::style_structs::Font;
@@ -327,6 +328,14 @@ pub trait Layout {
 
     /// Requests a reflow.
     fn reflow(&mut self, reflow_request: ReflowRequest) -> Option<ReflowResult>;
+
+    /// Invalidate the style of any element whose relative selectors may be affected by the given
+    /// change to `element`. Returns the elements that should be marked as dirty.
+    fn invalidate_relative_selectors(
+        &self,
+        element: TrustedNodeAddress,
+        mutation: RelativeSelectorMutation,
+    ) -> Vec<UntrustedNodeAddress>;
 
     /// Do not request a reflow, but ensure that any previous reflow completes building a stacking
     /// context tree so that it is ready to query the final size of any elements in script.
@@ -731,6 +740,17 @@ pub struct ReflowStatistics {
     pub nodes_updated_bounds: u32,
     /// A count of the number of accessibility nodes actually serialized to the TreeUpdate.
     pub nodes_in_tree_update: u32,
+}
+
+/// A change to an element that may affect the result of relative selectors.
+#[derive(Clone, Copy, Debug)]
+pub enum RelativeSelectorMutation {
+    /// The element was inserted into the tree.
+    Insertion,
+    /// The element is about to be removed from the tree.
+    Removal,
+    /// The tree-structural pseudo-classes that the element matches may have changed.
+    TreeStructuralChange(TSStateForInvalidation),
 }
 
 /// Information needed for a script-initiated reflow that requires a restyle
