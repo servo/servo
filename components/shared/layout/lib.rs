@@ -375,7 +375,8 @@ pub trait Layout {
         &self,
         node: TrustedNodeAddress,
         area: BoxAreaType,
-        exclude_transform_and_inline: bool,
+        exclude_transform: bool,
+        exclude_inline: bool,
     ) -> Option<Rect<Au, CSSPixel>>;
     fn query_box_areas(&self, node: TrustedNodeAddress, area: BoxAreaType) -> CSSPixelRectVec;
     fn query_client_rect(&self, node: TrustedNodeAddress) -> Rect<i32, CSSPixel>;
