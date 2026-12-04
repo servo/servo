@@ -386,6 +386,11 @@ pub enum AsyncSchemaOperation {
         key_path: Option<KeyPath>,
         auto_increment: bool,
     },
+    /// Rename an existing object store in the database
+    RenameObjectStore {
+        callback: GenericCallback<BackendError>,
+        new_name: String,
+    },
     /// Delete an existing object store in the database
     DeleteObjectStore {
         callback: GenericCallback<BackendError>,
@@ -398,9 +403,8 @@ impl AsyncSchemaOperation {
             AsyncSchemaOperation::CreateIndex { .. } |
             AsyncSchemaOperation::RenameIndex { .. } |
             AsyncSchemaOperation::DeleteIndex { .. } => {},
-            AsyncSchemaOperation::CreateObjectStore { callback, .. } => {
-                let _ = callback.send(error);
-            },
+            AsyncSchemaOperation::CreateObjectStore { callback, .. } |
+            AsyncSchemaOperation::RenameObjectStore { callback, .. } |
             AsyncSchemaOperation::DeleteObjectStore { callback, .. } => {
                 let _ = callback.send(error);
             },
