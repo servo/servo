@@ -12,7 +12,7 @@ use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::{BrowsingContextId, WebViewId};
 use servo_url::ImmutableOrigin;
 use storage_traits::client_storage::{
-    ClientStorageErrorr, ClientStorageThreadHandle, ClientStorageThreadMessage, Mode,
+    ClientStorageError, ClientStorageThreadHandle, ClientStorageThreadMessage, Mode,
     StorageIdentifier, StorageProxyMap, StorageType,
 };
 use uuid::Uuid;
@@ -29,12 +29,12 @@ trait RegistryEngine {
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(PathBuf, bool), ClientStorageErrorr<Self::Error>>;
+    ) -> Result<(PathBuf, bool), ClientStorageError<Self::Error>>;
     fn delete_database(
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(), ClientStorageErrorr<Self::Error>>;
+    ) -> Result<(), ClientStorageError<Self::Error>>;
     fn obtain_a_storage_bottle_map(
         &mut self,
         storage_type: StorageType,
@@ -42,7 +42,7 @@ trait RegistryEngine {
         storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
         sender: &GenericSender<ClientStorageThreadMessage>,
-    ) -> Result<StorageProxyMap, ClientStorageErrorr<Self::Error>>;
+    ) -> Result<StorageProxyMap, ClientStorageError<Self::Error>>;
     fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String>;
     fn persist(
         &mut self,
@@ -428,7 +428,7 @@ impl RegistryEngine for SqliteEngine {
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(PathBuf, bool), ClientStorageErrorr<Self::Error>> {
+    ) -> Result<(PathBuf, bool), ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
         // TODO: combine this into a single query (utilizing WITH and a join).
@@ -440,7 +440,7 @@ impl RegistryEngine for SqliteEngine {
                 (bottle_id, name),
                 |row| row.get(0),
             )
-            .map_err(ClientStorageErrorr::Internal)?;
+            .map_err(ClientStorageError::Internal)?;
 
         let existing_path: Option<String> = tx
             .query_row(
@@ -449,7 +449,7 @@ impl RegistryEngine for SqliteEngine {
                 |row| row.get(0),
             )
             .optional()
-            .map_err(ClientStorageErrorr::Internal)?;
+            .map_err(ClientStorageError::Internal)?;
 
         if let Some(p) = existing_path {
             // If it exists, we don't need the transaction anymore
@@ -465,7 +465,7 @@ impl RegistryEngine for SqliteEngine {
             .join(dir);
 
         let path_str = path.to_str().ok_or_else(|| {
-            ClientStorageErrorr::Internal(rusqlite::Error::InvalidParameterName(String::from(
+            ClientStorageError::Internal(rusqlite::Error::InvalidParameterName(String::from(
                 "path",
             )))
         })?;
@@ -474,11 +474,11 @@ impl RegistryEngine for SqliteEngine {
             "INSERT INTO directories (database_id, path) VALUES (?1, ?2);",
             (database_id, path_str),
         )
-        .map_err(ClientStorageErrorr::Internal)?;
+        .map_err(ClientStorageError::Internal)?;
 
-        tx.commit().map_err(ClientStorageErrorr::Internal)?;
+        tx.commit().map_err(ClientStorageError::Internal)?;
 
-        std::fs::create_dir_all(&path).map_err(|_| ClientStorageErrorr::DirectoryCreationFailed)?;
+        std::fs::create_dir_all(&path).map_err(|_| ClientStorageError::DirectoryCreationFailed)?;
 
         Ok((path, true))
     }
@@ -488,7 +488,7 @@ impl RegistryEngine for SqliteEngine {
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(), ClientStorageErrorr<Self::Error>> {
+    ) -> Result<(), ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
         let database_id: i64 = tx.query_row(
@@ -509,7 +509,7 @@ impl RegistryEngine for SqliteEngine {
         )?;
 
         if tx.changes() == 0 {
-            return Err(ClientStorageErrorr::DatabaseDoesNotExist);
+            return Err(ClientStorageError::DatabaseDoesNotExist);
         }
         // Note: directory deleted through SQL cascade.
 
@@ -518,7 +518,7 @@ impl RegistryEngine for SqliteEngine {
         // Delete the directory on disk.
         // Note: on Windows this needs to be done outside of the transaction,
         // because the transaction holds a file lock.
-        std::fs::remove_dir_all(&path).map_err(|_| ClientStorageErrorr::DirectoryDeletionFailed)?;
+        std::fs::remove_dir_all(&path).map_err(|_| ClientStorageError::DirectoryDeletionFailed)?;
 
         Ok(())
     }
@@ -531,7 +531,7 @@ impl RegistryEngine for SqliteEngine {
         storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
         sender: &GenericSender<ClientStorageThreadMessage>,
-    ) -> Result<StorageProxyMap, ClientStorageErrorr<Self::Error>> {
+    ) -> Result<StorageProxyMap, ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
         // Step 1. Let shed be null.
@@ -545,7 +545,7 @@ impl RegistryEngine for SqliteEngine {
                 // Step 3.1: Assert: type is "session".
                 let Some(webview) = webview else {
                     debug_assert!(false, "Session storage is only available on Window.");
-                    return Err(ClientStorageErrorr::SessionStorageRequiresWindow);
+                    return Err(ClientStorageError::SessionStorageRequiresWindow);
                 };
 
                 // Step 3.2: Set shed to environment’s global object’s associated Document’s
