@@ -52,4 +52,24 @@
         values.sort();  // Storage order is implementation-defined.
         assert_array_equals(values, ["alpha", "bar", "beta", "quux"]);
     }, name + ": test enumeration of numeric and non-numeric keys");
+
+    test(function() {
+        const storage = window[name];
+        storage.clear();
+
+        storage.setItem("ascii", "a");
+        storage.setItem("caf\u00e9", "b");
+        storage.setItem("test\u{1F603}", "c");
+
+        const keys = Object.keys(storage);
+        keys.sort();  // Storage order is implementation-defined.
+        assert_array_equals(keys, ["ascii", "caf\u00e9", "test\u{1F603}"]);
+
+        for (const key of keys)
+            assert_equals(storage[key], storage.getItem(key));
+
+        const values = Object.values(storage);
+        values.sort();  // Storage order is implementation-defined.
+        assert_array_equals(values, ["a", "b", "c"]);
+    }, name + ": test enumeration of non-ASCII keys");
 });
