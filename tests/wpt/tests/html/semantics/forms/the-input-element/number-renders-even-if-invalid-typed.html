@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+
+<html class="reftest-wait">
+
+<style>
+    input { caret-animation: manual; }
+</style>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<link rel="mismatch" href="number-empty-ref.html">
+
+<body>
+    <input id="input" type="number">
+</body>
+
+<script>
+  (async() => {
+    input.focus();
+    await test_driver.send_keys(input, "123e");
+    // Make sure we don't focus the input anymore so we don't always pass this test since
+    // the input has a focus ring.
+    input.blur();
+    requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait"));
+  })();
+</script>
+
+</html>
