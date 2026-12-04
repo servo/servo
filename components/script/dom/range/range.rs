@@ -156,15 +156,15 @@ impl Range {
     /// <https://dom.spec.whatwg.org/#concept-range-root>
     ///
     /// > The root of a live range is the root of its start node.
-    pub(crate) fn root(&self) -> DomRoot<Node> {
-        self.start_container().GetRootNode(&Default::default())
+    fn root<'a>(&self, no_gc: &'a NoGC) -> UnrootedDom<'a, Node> {
+        self.start_container().root_node_unrooted(no_gc)
     }
 
     /// <https://dom.spec.whatwg.org/#contained>
     pub(crate) fn contains(&self, no_gc: &NoGC, node: &Node) -> bool {
         // > A node node is contained in a live range range if node’s root is range’s root,
         // > and (node, 0) is after range’s start, and (node, node’s length) is before range’s end.
-        node.GetRootNode(&Default::default()) == self.root() &&
+        node.root_node_unrooted(no_gc) == self.root(no_gc) &&
             matches!(
                 (
                     bp_position(no_gc, node, 0, &self.start_container(), self.start_offset()),
@@ -273,7 +273,7 @@ impl Range {
     fn compare_point(&self, no_gc: &NoGC, node: &Node, offset: u32) -> Fallible<Ordering> {
         // Step 1. If node’s root is not this’s root, then throw a "WrongDocumentError"
         // DOMException.
-        if node.GetRootNode(&Default::default()) != self.root() {
+        if node.root_node_unrooted(no_gc) != self.root(no_gc) {
             return Err(Error::WrongDocument(Some(
                 "Node is not in the same tree as the range".into(),
             )));
@@ -447,7 +447,7 @@ impl Range {
             StartOrEnd::Start => {
                 // Step 4.1. If range’s root is not equal to node’s root, or if bp is after
                 // the range’s end, set range’s end to bp.
-                if self.root() != node.GetRootNode(&Default::default()) ||
+                if self.root(no_gc) != node.root_node_unrooted(no_gc) ||
                     bp_position(
                         no_gc,
                         node,
@@ -469,7 +469,7 @@ impl Range {
             StartOrEnd::End => {
                 // Step 4.1. If range’s root is not equal to node’s root, or if bp is
                 // before the range’s start, set range’s start to bp.
-                if self.root() != node.GetRootNode(&Default::default()) ||
+                if self.root(no_gc) != node.root_node_unrooted(no_gc) ||
                     bp_position(
                         no_gc,
                         node,
@@ -658,7 +658,7 @@ impl RangeMethods<crate::DomTypeHolder> for Range {
         }
         // Step 2. If this’s root is not sourceRange’s root, then throw a
         // "WrongDocumentError" DOMException.
-        if self.root() != source_range.root() {
+        if self.root(no_gc) != source_range.root(no_gc) {
             return Err(Error::WrongDocument(Some(
                 "Ranges are not in the same tree".into(),
             )));
@@ -736,7 +736,7 @@ impl RangeMethods<crate::DomTypeHolder> for Range {
     /// <https://dom.spec.whatwg.org/#dom-range-intersectsnode>
     fn IntersectsNode(&self, no_gc: &NoGC, node: &Node) -> bool {
         // Step 1. If node’s root is not this’s root, then return false.
-        if self.root() != node.GetRootNode(&Default::default()) {
+        if self.root(no_gc) != node.root_node_unrooted(no_gc) {
             return false;
         }
         // Step 2. Let parent be node’s parent.

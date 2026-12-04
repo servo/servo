@@ -3912,6 +3912,29 @@ impl Node {
             Ordering::Less
         }
     }
+
+    /// <https://dom.spec.whatwg.org/#dom-node-getrootnode>
+    ///
+    /// > The getRootNode(options) method steps are to return
+    /// > this’s shadow-including root if options["composed"] is true;
+    /// > otherwise this’s root.
+    ///
+    /// Since options["composed"] is by default false, this assumes that
+    /// no GetRootNodeOptions are passed from JS. Therefore, only use this
+    /// method internally when you know it does not need to be composed.
+    pub(crate) fn root_node_unrooted<'a>(&self, no_gc: &'a NoGC) -> UnrootedDom<'a, Node> {
+        if let Some(shadow_root) = self.containing_shadow_root_unrooted(no_gc) {
+            return UnrootedDom::upcast::<Node>(shadow_root);
+        }
+
+        if self.is_connected() {
+            UnrootedDom::upcast::<Node>(self.owner_document_unrooted(no_gc))
+        } else {
+            self.inclusive_ancestors_unrooted(no_gc, ShadowIncluding::Yes)
+                .last()
+                .unwrap()
+        }
+    }
 }
 
 impl NodeMethods<crate::DomTypeHolder> for Node {
@@ -4516,9 +4539,8 @@ impl NodeMethods<crate::DomTypeHolder> for Node {
         // DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC, and either
         // DOCUMENT_POSITION_PRECEDING or DOCUMENT_POSITION_FOLLOWING, with the constraint
         // that this is to be consistent, together.
-        let options = GetRootNodeOptions { composed: false };
-        let node1_root = node1.map(|node| node.GetRootNode(&options));
-        let node2_root = node2.map(|node| node.GetRootNode(&options));
+        let node1_root = node1.map(|node| node.root_node_unrooted(no_gc));
+        let node2_root = node2.map(|node| node.root_node_unrooted(no_gc));
         if node1_root.is_none() || node2_root.is_none() || node1_root != node2_root {
             // Auto-deref and compare the addresses of GC-owned `&Node`s,
             // more stable than addresses of SmallVec-owned `&Root<Dom<Node>>`
