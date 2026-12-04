@@ -315,7 +315,7 @@ fn traverse_pseudo_element_contents<'dom>(
     }
 }
 
-fn check_img_alt_text(node: ServoLayoutNode<>) -> Option<String> {
+fn check_img_alt_text(node: ServoLayoutNode) -> Option<String> {
     node.as_image()?;
     node.as_element()?
         .attribute_as_str(&ns!(), &local_name!("alt"))
