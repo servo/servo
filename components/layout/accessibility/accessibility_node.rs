@@ -349,8 +349,6 @@ impl AccessibilityNode {
         // the element's tag name with no other computation.
         let html_element_role = HTML_ELEMENT_ROLE_MAPPINGS.get(&local_name).cloned();
 
-        let name_from_author = name_from_author(element);
-
         match local_name {
             local_name!("a") => {
                 local_damage.insert(self.set_properties_from_anchor_element(element, aria_role));
@@ -371,7 +369,7 @@ impl AccessibilityNode {
         }
 
         if NAME_FROM_AUTHOR_ROLES.contains(&self.role()) {
-            self.set_name_from_author(name_from_author.as_deref());
+            self.set_name_from_author(name_from_author(element).as_deref());
         }
 
         local_damage
