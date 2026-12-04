@@ -632,7 +632,12 @@ impl<'dom> NodeExt<'dom> for ServoLayoutNode<'dom> {
 
     fn as_video(&self) -> Option<(VideoInfo, Option<PhysicalSize<f64>>)> {
         let data = self.media_data()?;
-        let natural_size = if let Some(frame) = data.current_frame {
+        let natural_size = if let Some(source) = &data.encoded_poster {
+            Some(PhysicalSize::new(
+                source.metadata.width.into(),
+                source.metadata.height.into(),
+            ))
+        } else if let Some(frame) = data.current_frame {
             Some(PhysicalSize::new(frame.width.into(), frame.height.into()))
         } else {
             data.metadata
@@ -640,6 +645,7 @@ impl<'dom> NodeExt<'dom> for ServoLayoutNode<'dom> {
         };
         Some((
             VideoInfo {
+                encoded_poster: data.encoded_poster,
                 image_key: data.current_frame.map(|frame| frame.image_key),
                 poster_or_src_url: data.poster_or_src_url,
             },
