@@ -5,7 +5,9 @@
 use std::ffi::c_void;
 
 pub use servo_api::LoadStatus;
-use servo_api::{WebView, WebViewDelegate};
+use servo_api::{InputEventId, InputEventResult, WebView, WebViewDelegate};
+
+use crate::input::{ServoInputEventId, input_event_result_to_c};
 
 /// The delegate that receives notifications about `WebView` events.
 ///
@@ -59,6 +61,21 @@ pub struct ServoWebViewDelegate {
     /// call `servo_webview_paint` to update the rendering context.
     pub notify_new_frame_ready:
         Option<unsafe extern "C" fn(webview: *mut WebView, user_data: *mut c_void)>,
+
+    /// Called when Servo has handled an input event sent with one of the
+    /// `servo_webview_notify_*` input functions.
+    ///
+    /// `event_id` is the id returned by the function that sent the event.
+    /// `result` is a combination of the `SERVO_INPUT_EVENT_RESULT_*`
+    /// constants.
+    pub notify_input_event_handled: Option<
+        unsafe extern "C" fn(
+            webview: *mut WebView,
+            event_id: ServoInputEventId,
+            result: u32,
+            user_data: *mut c_void,
+        ),
+    >,
 }
 
 impl WebViewDelegate for ServoWebViewDelegate {
@@ -86,5 +103,29 @@ impl WebViewDelegate for ServoWebViewDelegate {
         //
         // The `webview` raw pointer is derived from a valid `webview` handle.
         unsafe { callback(&mut webview as *mut WebView, self.user_data) };
+    }
+
+    fn notify_input_event_handled(
+        &self,
+        mut webview: WebView,
+        event_id: InputEventId,
+        result: InputEventResult,
+    ) {
+        let Some(callback) = self.notify_input_event_handled else {
+            return;
+        };
+
+        // SAFETY: The embedder is assumed to uphold the safety requirements of the
+        // `ServoWebViewDelegate` struct.
+        //
+        // The `webview` raw pointer is derived from a valid `webview` handle.
+        unsafe {
+            callback(
+                &mut webview as *mut WebView,
+                event_id.into(),
+                input_event_result_to_c(result),
+                self.user_data,
+            )
+        };
     }
 }
