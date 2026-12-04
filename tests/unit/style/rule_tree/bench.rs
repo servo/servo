@@ -52,7 +52,7 @@ impl<'a> Drop for AutoGCRuleTree<'a> {
     fn drop(&mut self) {
         const DEBUG: bool = false;
         unsafe {
-            self.0.gc();
+            self.0.root().gc();
             if DEBUG {
                 let guard = self.1.read();
                 self.0.dump_stdout(&StylesheetGuards::same(&guard));
