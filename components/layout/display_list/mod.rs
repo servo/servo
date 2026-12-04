@@ -445,7 +445,7 @@ impl DisplayListBuilder<'_> {
             return false;
         };
 
-        let style = fragment.style();
+        let style = fragment.style_for_displaylist_builder(&self);
         let transform_style = style
             .used_transform_style(fragment.base.flags)
             .to_webrender();
@@ -492,7 +492,10 @@ impl DisplayListBuilder<'_> {
 
         let mut is_blend_container = stacking_context.children.iter().any(|child| {
             child.fragment().is_some_and(|fragment| {
-                fragment.style().get_mix_blend_mode() != &ComputedMixBlendMode::Normal
+                fragment
+                    .style_for_displaylist_builder(&self)
+                    .get_mix_blend_mode() !=
+                    &ComputedMixBlendMode::Normal
             })
         });
 
@@ -501,7 +504,7 @@ impl DisplayListBuilder<'_> {
         let mut stacking_context_flags = StackingContextFlags::empty();
         match &stacking_context.fragment {
             StackingContextFragments::Fragment(fragment) => {
-                let style = fragment.style();
+                let style = fragment.style_for_displaylist_builder(&self);
                 let effects = style.get_effects();
 
                 mix_blend_mode = effects.mix_blend_mode.to_webrender();
@@ -873,7 +876,12 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             self.inspector_highlight = Some(inspector_highlight);
         }
 
-        if fragment.style().get_inherited_box().visibility != Visibility::Visible {
+        if fragment
+            .style_for_displaylist_builder(&self)
+            .get_inherited_box()
+            .visibility !=
+            Visibility::Visible
+        {
             return;
         };
 
@@ -1037,7 +1045,7 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
     ) {
         fragment.base.visit_fragment(self);
 
-        let style = fragment.style();
+        let style = fragment.style_for_displaylist_builder(self);
         if style.get_inherited_box().visibility != Visibility::Visible {
             return;
         }
@@ -1065,13 +1073,13 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             // > background-color is transparent, user agents must instead propagate the computed
             // > values of the background properties from that element’s first HTML BODY or XHTML body
             // > child element.
-            let root_fragment_style = fragment.style();
+            let root_fragment_style = fragment.style_for_displaylist_builder(self);
             if root_fragment_style.background_is_transparent() {
                 let body_fragment = self.fragment_tree.body_fragment();
                 self.paint_body_background = body_fragment.is_none();
                 body_fragment
-                    .map(|body_fragment| body_fragment.style().clone())
-                    .unwrap_or(fragment.style().clone())
+                    .map(|body_fragment| body_fragment.style_for_displaylist_builder(self).clone())
+                    .unwrap_or(fragment.style_for_displaylist_builder(self).clone())
             } else {
                 root_fragment_style.clone()
             }
@@ -1124,7 +1132,12 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
 
     fn visit_box_for_outline(&mut self, state: &TraversalState, fragment: &Arc<BoxFragment>) {
         let fragment = fragment.with_style();
-        if fragment.style().get_inherited_box().visibility != Visibility::Visible {
+        if fragment
+            .style_for_displaylist_builder(self)
+            .get_inherited_box()
+            .visibility !=
+            Visibility::Visible
+        {
             return;
         };
         BuilderForBoxFragment::new(&fragment, state.origin).build_outline(self, state)
@@ -1135,7 +1148,12 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
         state: &TraversalState,
         fragment: &BoxFragmentWithStyle<'_>,
     ) {
-        if fragment.style().get_inherited_box().visibility != Visibility::Visible {
+        if fragment
+            .style_for_displaylist_builder(self)
+            .get_inherited_box()
+            .visibility !=
+            Visibility::Visible
+        {
             return;
         };
         BuilderForBoxFragment::new(fragment, state.origin)
@@ -1206,7 +1224,7 @@ impl Fragment {
             return;
         }
 
-        let parent_style = fragment.style();
+        let parent_style = fragment.style_for_displaylist_builder(builder);
         // Gecko gets the text bounding box based on the ink overflow bounds. Since
         // we don't need to calculate this yet (as we do not implement `contain:
         // paint`), we just need to make sure these boundaries are big enough to
@@ -1570,7 +1588,7 @@ impl Fragment {
         let fragment_origin =
             (state.origin + fragment_rect.origin.to_vector()) + Vector2D::new(start_x, Au::zero());
 
-        let parent_style = fragment.style();
+        let parent_style = fragment.style_for_displaylist_builder(builder);
         if !selection_character_range.is_empty() {
             let selection_rect = Rect::new(
                 Point2D::new(fragment_origin.x, line_box_rect.min_y()),
@@ -1788,12 +1806,15 @@ impl<'a> BuilderForBoxFragment<'a> {
 
         let overflow = self
             .fragment
-            .style()
+            .style_for_displaylist_builder(builder)
             .effective_overflow(self.fragment.base.flags);
         let scrolls_via_user_input =
             |overflow| matches!(overflow, ComputedOverflow::Scroll | ComputedOverflow::Auto);
         if (scrolls_via_user_input(overflow.x) || scrolls_via_user_input(overflow.y)) &&
-            self.fragment.style().get_inherited_ui().pointer_events !=
+            self.fragment
+                .style_for_displaylist_builder(builder)
+                .get_inherited_ui()
+                .pointer_events !=
                 style::computed_values::pointer_events::T::None
         {
             let mut inner_state = state.clone();
@@ -1824,7 +1845,11 @@ impl<'a> BuilderForBoxFragment<'a> {
             .paint_info
             .external_scroll_id_for_scroll_tree_node(state.spatial_id);
 
-        let common = builder.common_properties(state, rect, self.fragment.style());
+        let common = builder.common_properties(
+            state,
+            rect,
+            self.fragment.style_for_displaylist_builder(builder),
+        );
         builder.wr().push_hit_test(
             common.clip_rect,
             common.clip_chain_id,
@@ -1877,7 +1902,7 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
 
-        let style = self.fragment.style();
+        let style = self.fragment.style_for_displaylist_builder(builder);
         let effects = style.get_effects();
         if effects.backdrop_filter.0.is_empty() {
             return;
@@ -1937,7 +1962,7 @@ impl<'a> BuilderForBoxFragment<'a> {
         }
 
         let painter = BackgroundPainter {
-            style: self.fragment.style(),
+            style: self.fragment.style_for_displaylist_builder(builder),
             painting_area_override: None,
             positioning_area_override: None,
         };
@@ -2194,8 +2219,11 @@ impl<'a> BuilderForBoxFragment<'a> {
         else {
             return;
         };
-        let mut common =
-            builder.common_properties(state, units::LayoutRect::default(), self.fragment.style());
+        let mut common = builder.common_properties(
+            state,
+            units::LayoutRect::default(),
+            self.fragment.style_for_displaylist_builder(builder),
+        );
         let radius = wr::BorderRadius::default();
         let mut column_sum = Au::zero();
         for (x, column_size) in table_info.track_sizes.x.iter().enumerate() {
@@ -2259,7 +2287,7 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
 
-        let style = self.fragment.style();
+        let style = self.fragment.style_for_displaylist_builder(builder);
         let border = style.get_border();
         let border_widths = self.fragment.border().to_webrender();
 
@@ -2295,7 +2323,7 @@ impl<'a> BuilderForBoxFragment<'a> {
         border: &Border,
         border_widths: SideOffsets2D<f32, LayoutPixel>,
     ) -> bool {
-        let style = self.fragment.style();
+        let style = self.fragment.style_for_displaylist_builder(builder);
         let border_style_struct = style.get_border();
         let border_image_outset =
             resolve_border_image_outset(border_style_struct.border_image_outset, border_widths);
@@ -2405,7 +2433,7 @@ impl<'a> BuilderForBoxFragment<'a> {
     }
 
     fn build_outline(&self, builder: &mut DisplayListBuilder, state: &TraversalState) {
-        let style = self.fragment.style();
+        let style = self.fragment.style_for_displaylist_builder(builder);
         let outline = style.get_outline();
         if outline.outline_style.none_or_hidden() {
             return;
@@ -2453,7 +2481,7 @@ impl<'a> BuilderForBoxFragment<'a> {
     }
 
     fn build_box_shadow(&self, builder: &mut DisplayListBuilder, state: &TraversalState) {
-        let style = self.fragment.style();
+        let style = self.fragment.style_for_displaylist_builder(builder);
         let box_shadows = &style.get_effects().box_shadow.0;
         if box_shadows.is_empty() {
             return;
