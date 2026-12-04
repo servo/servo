@@ -295,6 +295,7 @@ impl WorkerMethods<crate::DomTypeHolder> for Worker {
             global.insecure_requests_policy(),
             global.policy_container(),
             Arc::new(global.font_context().new_for_worker()),
+            global.image_cache().codec(),
         );
 
         let context = context_receiver
