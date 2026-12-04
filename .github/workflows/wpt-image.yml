@@ -1,0 +1,73 @@
+name: Build and Publish WPT Docker Image
+on:
+  push:
+    branches:
+      - main
+      - 'release/**'
+    # Rebuild the image only if something changed
+    paths: &wpt-image-paths
+      - '.python-version'
+      - 'etc/ci/wpt-image/Dockerfile'
+      - 'etc/ci/wpt-image/Dockerfile.dockerignore'
+      - 'etc/ci/wpt-image/tag.sh'
+      - 'python/servo/platform/linux_packages/generate_pkg_list.sh'
+      - 'python/servo/platform/linux_packages/apt/apt_wpt.txt'
+      - '.github/workflows/wpt-image.yml'
+      - '.github/workflows/wpt-image-build.yml'
+  pull_request:
+    paths: *wpt-image-paths
+  # Note: Publishing is skipped on forks.
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/wpt-image-build.yml
+    with:
+      artifact-name: wpt-image.tar.zst
+
+  publish:
+    needs: build
+    if: >-
+      needs.build.outputs.artifact && (github.repository_owner == 'servo') &&
+        (github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' &&
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))))
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    concurrency:
+      group: wpt-image-${{ needs.build.outputs.image }}
+      cancel-in-progress: false
+    env:
+      IMAGE: ${{ needs.build.outputs.image }}
+      ARTIFACT: ${{ needs.build.outputs.artifact }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: wpt-image
+
+      - name: Log in to registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Due to the Merge Queue, multiple commits can be merged to main in fast succession.
+      # In this case CI will start running for both, the `build` job can run for both and determine
+      # that the required image is unpublished yet. We have a `concurrency` guard on this job, so
+      # this job can't run concurrently with the same job from other commits, hence the check here works
+      # and can't race.
+      - name: Check for existing image
+        id: existing
+        run: |
+          if output=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo "$IMAGE already exists"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          elif ! grep -q -E ': not found$' <<< "$output"; then
+            echo "$output"
+            exit 1
+          fi
+      - name: Push image
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          zstd -dc "wpt-image/$ARTIFACT" | docker load
+          docker push "$IMAGE"
