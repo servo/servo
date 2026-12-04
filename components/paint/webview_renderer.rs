@@ -644,8 +644,8 @@ impl WebViewRenderer {
             touch_id,
         } = pending_touch_input_event;
 
-        // A touch is left to the compositor only if neither script nor a user agent widget
-        // process it.
+        // A touch is left to the paint side only if neither script nor a
+        // user agent widget processed it.
         if result.intersects(InputEventResult::DefaultPrevented | InputEventResult::Consumed) {
             debug!(
                 "Touch event {:?} in sequence {:?} prevented or consumed",
