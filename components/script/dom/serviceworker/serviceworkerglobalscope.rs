@@ -26,7 +26,7 @@ use net_traits::request::{
 use rand::random;
 use script_bindings::interfaces::HasOrigin;
 use servo_base::generic_channel::{GenericReceiver, GenericSend, GenericSender, RoutedReceiver};
-use servo_base::id::{PipelineId, ServiceWorkerId};
+use servo_base::id::{PipelineId, ScriptEventLoopId, ServiceWorkerId};
 use servo_config::pref;
 use servo_constellation_traits::{
     ScopeThings, ServiceWorkerMsg, WorkerGlobalScopeInit, WorkerScriptLoadOrigin,
@@ -346,6 +346,7 @@ impl ServiceWorkerGlobalScope {
             .name(format!("SW:{}", script_url.debug_compact()))
             .spawn(move || {
                 thread_state::initialize(ThreadState::SCRIPT | ThreadState::IN_WORKER);
+                ScriptEventLoopId::install(ScriptEventLoopId::new());
                 let runtime = Runtime::new(None);
                 // SAFETY: We are in a new thread, so this first cx.
                 // It is OK to have it separated of runtime here,
