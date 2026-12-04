@@ -1195,16 +1195,23 @@ impl Fragment {
         let mut baseline_origin = rect.origin;
         baseline_origin.y += fragment.font.horizontal_metrics().ascent;
 
-        let (largest_advance, entirely_white_space) = collect_glyphs(
-            &mut builder.glyph_buffer,
-            &fragment.glyphs,
-            baseline_origin,
-            fragment.justification_adjustment,
-        );
+        let shaped_text_slice = fragment.shaped_text_slice.as_ref();
+        let largest_advance = shaped_text_slice
+            .map(|shaped_text_slice| {
+                collect_glyphs(
+                    &mut builder.glyph_buffer,
+                    shaped_text_slice,
+                    baseline_origin,
+                    fragment.justification_adjustment,
+                )
+            })
+            .unwrap_or_default();
 
-        if builder.glyph_buffer.is_empty() && !fragment.is_empty_for_text_cursor {
+        Self::build_display_list_for_text_selection(fragment, builder, state, line_box_rect);
+
+        let Some(shaped_text_slice) = shaped_text_slice else {
             return;
-        }
+        };
 
         let parent_style = fragment.style();
         // Gecko gets the text bounding box based on the ink overflow bounds. Since
@@ -1233,8 +1240,6 @@ impl Fragment {
                 true, /* should_inflate */
             );
         }
-
-        Self::build_display_list_for_text_selection(fragment, builder, state, line_box_rect);
 
         for decoration in [
             TextDecorationLine::UNDERLINE,
@@ -1274,7 +1279,7 @@ impl Fragment {
             // An element target is contentful when one or more of the following apply:
             // > target has a text node child, representing non-empty text, and the node’s
             // > used opacity is greater than zero.
-            if !entirely_white_space && *parent_style.get_opacity() > 0. {
+            if !shaped_text_slice.all_white_space() && *parent_style.get_opacity() > 0. {
                 builder.mark_is_contentful();
 
                 builder.collect_container_timing_record(
@@ -1530,23 +1535,8 @@ impl Fragment {
         let mut current_advance = Au::zero();
         let mut start_advance = None;
         let mut end_advance = None;
-        for glyph_store in fragment.glyphs.iter() {
-            let glyph_store_character_count = glyph_store.character_count();
-            if current_character_index + glyph_store_character_count <
-                selection_character_range.start
-            {
-                current_advance += glyph_store.total_advance() +
-                    (fragment.justification_adjustment *
-                        glyph_store.total_word_separators() as i32);
-                current_character_index += glyph_store_character_count;
-                continue;
-            }
-
-            if current_character_index >= selection_character_range.end {
-                break;
-            }
-
-            for glyph in glyph_store.glyphs() {
+        if let Some(shaped_text_slice) = &fragment.shaped_text_slice {
+            for glyph in shaped_text_slice.glyphs() {
                 if current_character_index >= selection_character_range.start {
                     start_advance = start_advance.or(Some(current_advance));
                 }
@@ -2528,44 +2518,36 @@ fn rgba(color: AbsoluteColor) -> wr::ColorF {
 }
 
 /// Clear `glyphs` and fill it with a [`GlyphInstance`] for every glyph in the given
-/// `shaped_text_slices`. Return a tuple that contains:
-///
-/// - The measure of the largest advance
-/// - A boolean which is true if the slices only contained white space.
+/// `shaped_text_slice`. Return the largest advance encountered.
 fn collect_glyphs(
     glyphs: &mut Vec<GlyphInstance>,
-    shaped_text_slices: &[Arc<ShapedTextSlice>],
+    shaped_text_slice: &ShapedTextSlice,
     mut baseline_origin: PhysicalPoint<Au>,
     justification_adjustment: Au,
-) -> (Au, bool) {
+) -> Au {
     glyphs.clear();
     let mut largest_advance = Au::zero();
-    let mut entirely_white_space = true;
+    for glyph in shaped_text_slice.glyphs() {
+        let glyph_offset = glyph.offset().unwrap_or(Point2D::zero());
+        let point = LayoutPoint::new(
+            baseline_origin.x.to_f32_px() + glyph_offset.x.to_f32_px(),
+            baseline_origin.y.to_f32_px() + glyph_offset.y.to_f32_px(),
+        );
+        let glyph_instance = GlyphInstance {
+            index: glyph.id(),
+            point,
+        };
+        glyphs.push(glyph_instance);
 
-    for shaped_text_slice in shaped_text_slices {
-        entirely_white_space &= shaped_text_slice.all_white_space();
-        for glyph in shaped_text_slice.glyphs() {
-            let glyph_offset = glyph.offset().unwrap_or(Point2D::zero());
-            let point = LayoutPoint::new(
-                baseline_origin.x.to_f32_px() + glyph_offset.x.to_f32_px(),
-                baseline_origin.y.to_f32_px() + glyph_offset.y.to_f32_px(),
-            );
-            let glyph_instance = GlyphInstance {
-                index: glyph.id(),
-                point,
-            };
-            glyphs.push(glyph_instance);
-
-            if glyph.char_is_word_separator() {
-                baseline_origin.x += justification_adjustment;
-            }
-
-            let advance = glyph.advance();
-            baseline_origin.x += advance;
-            largest_advance.max_assign(advance);
+        if glyph.char_is_word_separator() {
+            baseline_origin.x += justification_adjustment;
         }
+
+        let advance = glyph.advance();
+        baseline_origin.x += advance;
+        largest_advance.max_assign(advance);
     }
-    (largest_advance, entirely_white_space)
+    largest_advance
 }
 
 /// The position of an underline relative to the top of the text fragment box.
