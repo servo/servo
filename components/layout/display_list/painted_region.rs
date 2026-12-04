@@ -45,26 +45,21 @@ impl PaintedRegion {
 
         // Only existing rects that overlap `rect` can take anything away from it. For
         // typical content (e.g. a page of text), new fragments rarely overlap what is
-        // already painted, so this is usually empty and `rect` can be added as is,
-        // without any allocation.
-        let overlapping: Vec<_> = self
-            .rects
-            .iter()
-            .copied()
-            .filter(|existing| existing.intersects(&rect))
-            .collect();
+        // already painted, so `overlapping` usually stays empty and never allocates.
+        let mut overlapping = Vec::new();
+        for existing in &self.rects {
+            // A single existing rect fully containing the new one is the common
+            // overlapping case (the same fragment, unchanged, revisited on an
+            // unrelated repaint).
+            if existing.contains_box(&rect) {
+                return;
+            }
+            if existing.intersects(&rect) {
+                overlapping.push(*existing);
+            }
+        }
         if overlapping.is_empty() {
             self.rects.push(rect);
-            return;
-        }
-
-        // Fast path: a single existing rect fully containing the new one is the
-        // common overlapping case (the same fragment, unchanged, revisited on an
-        // unrelated repaint).
-        if overlapping
-            .iter()
-            .any(|existing| existing.contains_box(&rect))
-        {
             return;
         }
         self.rects.extend(subtract_all(rect, &overlapping));
@@ -104,37 +99,37 @@ fn subtract_one(
     b: Box2D<f32, LayoutPixel>,
     out: &mut Vec<Box2D<f32, LayoutPixel>>,
 ) {
-    let Some(i) = a.intersection(&b) else {
+    let Some(intersection) = a.intersection(&b) else {
         out.push(a);
         return;
     };
-    if i.is_empty() {
+    if intersection.is_empty() {
         out.push(a);
         return;
     }
 
-    if i.min.y > a.min.y {
+    if intersection.min.y > a.min.y {
         out.push(Box2D::new(
             Point2D::new(a.min.x, a.min.y),
-            Point2D::new(a.max.x, i.min.y),
+            Point2D::new(a.max.x, intersection.min.y),
         ));
     }
-    if i.max.y < a.max.y {
+    if intersection.max.y < a.max.y {
         out.push(Box2D::new(
-            Point2D::new(a.min.x, i.max.y),
+            Point2D::new(a.min.x, intersection.max.y),
             Point2D::new(a.max.x, a.max.y),
         ));
     }
-    if i.min.x > a.min.x {
+    if intersection.min.x > a.min.x {
         out.push(Box2D::new(
-            Point2D::new(a.min.x, i.min.y),
-            Point2D::new(i.min.x, i.max.y),
+            Point2D::new(a.min.x, intersection.min.y),
+            Point2D::new(intersection.min.x, intersection.max.y),
         ));
     }
-    if i.max.x < a.max.x {
+    if intersection.max.x < a.max.x {
         out.push(Box2D::new(
-            Point2D::new(i.max.x, i.min.y),
-            Point2D::new(a.max.x, i.max.y),
+            Point2D::new(intersection.max.x, intersection.min.y),
+            Point2D::new(a.max.x, intersection.max.y),
         ));
     }
 }
