@@ -48,14 +48,6 @@ impl CSSPositionTryDescriptors {
             window,
         )
     }
-
-    pub(crate) fn update_property_declaration_block(
-        &self,
-        block: &Arc<Locked<PropertyDeclarationBlock>>,
-    ) {
-        self.style_declaration
-            .update_property_declaration_block(block);
-    }
 }
 
 /// <https://drafts.csswg.org/cssom/#dom-cssstyleproperties-camel-cased-attribute>.

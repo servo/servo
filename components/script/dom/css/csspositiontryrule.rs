@@ -66,7 +66,9 @@ impl CSSPositionTryRule {
     pub(crate) fn update_rule(&self, positiontryrule: Arc<Locked<PositionTryRule>>) {
         if let Some(descriptors) = self.descriptors.get() {
             let guard = self.css_rule.shared_lock().read();
-            descriptors.update_property_declaration_block(&positiontryrule.read_with(&guard).block);
+            descriptors
+                .upcast::<CSSStyleDeclaration>()
+                .update_property_declaration_block(&positiontryrule.read_with(&guard).block);
         }
         *self.position_try_rule.borrow_mut() = positiontryrule;
     }
