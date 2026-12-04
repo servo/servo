@@ -185,11 +185,12 @@ impl ReplacedContents {
 
         let (kind, natural_size) = {
             if let Some((image_info, natural_size_in_dots)) = node.as_image() {
-                let has_alt = node
-                    .as_element()
-                    .is_some_and(|el| el.attribute_as_str(&ns!(), &local_name!("alt")).is_some());
+                let has_non_empty_alt = node.as_element().is_some_and(|el| {
+                    el.attribute_as_str(&ns!(), &local_name!("alt"))
+                        .is_some_and(|alt| !alt.is_empty())
+                });
 
-                if image_info.showing_broken_image_icon && has_alt {
+                if image_info.showing_broken_image_icon && has_non_empty_alt {
                     return None;
                 }
 
