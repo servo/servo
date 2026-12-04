@@ -219,6 +219,63 @@ fn test_accessibility_basic_role_from_attribute() {
 }
 
 #[test]
+fn test_accessibility_html_id_from_attribute() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <div id='div-id'></div>\
+               <h1 id='heading-id'>Servo</h1>\
+               <p>No id</p>\
+               <div id=''>Empty id</div>";
+    let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let children: Vec<_> = root.children().collect();
+    assert_eq!(children.len(), 4);
+    assert_eq!(children[0].data().html_id(), Some("div-id"));
+    assert_eq!(children[1].data().html_id(), Some("heading-id"));
+    assert_eq!(children[2].data().html_id(), None);
+    // An empty id must be treated the same as no ID.
+    assert_eq!(children[3].data().html_id(), None);
+}
+
+#[test]
+fn test_accessibility_html_id_mutations() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <div id='div1'></div>\
+               <h1 id='h1'>This is an h1</h1>\
+               <p id='p1'></p>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let children: Vec<_> = root.children().collect();
+    assert_eq!(children.len(), 3);
+    assert_eq!(children[0].data().html_id(), Some("div1"));
+    assert_eq!(children[1].data().html_id(), Some("h1"));
+    assert_eq!(children[2].data().html_id(), Some("p1"));
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "div1.id = 'div-new-id'; h1.removeAttribute('id'); p1.id = '';",
+    );
+
+    let update = expect_single_update(&servo_test, delegate);
+    assert_eq!(update.nodes.len(), 3);
+    let div = find_node_matching(&update, |_id, node| node.html_tag() == Some("div"));
+    assert_eq!(div.html_id(), Some("div-new-id"));
+    let heading = find_node_matching(&update, |_id, node| node.html_tag() == Some("h1"));
+    assert_eq!(heading.html_id(), None);
+    let paragraph = find_node_matching(&update, |_id, node| node.html_tag() == Some("p"));
+    assert_eq!(paragraph.html_id(), None);
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let children: Vec<_> = root.children().collect();
+    assert_eq!(children.len(), 3);
+    assert_eq!(children[0].data().html_id(), Some("div-new-id"));
+    assert_eq!(children[1].data().html_id(), None);
+    assert_eq!(children[2].data().html_id(), None);
+}
+
+#[test]
 fn test_accessibility_basic_name_from_contents() {
     let url = "data:text/html,<!DOCTYPE html><h1>Servo</h1>";
     let (_servo_test, _delegate, _webview, tree) = build_webview_and_tree(url);
