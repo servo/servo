@@ -82,7 +82,7 @@ pub use paint::WebRenderDebugOption;
 pub use paint_api::rendering_context::{
     OffscreenRenderingContext, RenderingContext, SoftwareRenderingContext, WindowRenderingContext,
 };
-pub use pixels::{DecodedRasterImage, ImageCodec};
+pub use pixels::{DecodedRasterImage, ImageCodec, ImageFrame, ImageMetadata, PixelFormat};
 // Expose our profile traits for servoshell, so we can instrument code there, but don't
 // add it as an official API.
 #[doc(hidden)]
