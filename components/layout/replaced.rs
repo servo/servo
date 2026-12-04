@@ -30,7 +30,7 @@ use style::values::computed::image::Image as ComputedImage;
 use style::values::generics::counters::{GenericContentItem, GenericContentItems};
 use style::values::specified::length::LengthPercentage;
 use url::Url;
-use web_atoms::local_name;
+use web_atoms::{local_name, ns};
 use webrender_api::ImageKey;
 
 use crate::SharedStyle;
@@ -189,7 +189,7 @@ impl ReplacedContents {
                     .as_element()
                     .is_some_and(|el| el.attribute_as_str(&ns!(), &local_name!("alt")).is_some());
 
-                if image_info.showing_broken_image_icon && has_alt  {
+                if image_info.showing_broken_image_icon && has_alt {
                     return None;
                 }
 
@@ -433,7 +433,10 @@ impl ReplacedContents {
         }
     }
 
-    pub(crate) fn broken_image_icon(node: ServoLayoutNode<'_>, context: &LayoutContext) -> Option<Self> {
+    pub(crate) fn broken_image_icon(
+        node: ServoLayoutNode<'_>,
+        context: &LayoutContext,
+    ) -> Option<Self> {
         let (mut image_info, natural_size_in_dots) = node.as_image()?;
         if !image_info.showing_broken_image_icon || image_info.image.is_none() {
             return None;
@@ -580,7 +583,8 @@ impl ReplacedContents {
                             clip,
                             image_key: Some(image_key),
                             showing_broken_image_icon: image_info.showing_broken_image_icon,
-                            drawing_broken_image_border: image_info.showing_broken_image_icon && !image_info.is_alt_text_icon,
+                            drawing_broken_image_border: image_info.showing_broken_image_icon &&
+                                !image_info.is_alt_text_icon,
                             url: image_info.url.clone(),
                             load_time: image_info.load_time,
                             natural_width: self.natural_size.width,
