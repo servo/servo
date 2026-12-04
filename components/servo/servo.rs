@@ -1547,7 +1547,7 @@ pub fn run_content_process(token: String, parameters: ContentProcessParameters) 
             media_platform::init();
             content
                 .start::<script::ScriptThread>(Arc::new(ImageCacheFactoryImpl::new(
-                    Arc::new(DefaultImageCodec),
+                    parameters.image_decoder,
                     resources::read_bytes(resources::Resource::BrokenImageIcon),
                 )))
                 .join()
