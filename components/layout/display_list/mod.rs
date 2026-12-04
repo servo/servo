@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::{OnceCell, RefCell};
+use std::ops::Range;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock};
 
@@ -17,6 +18,7 @@ use paint_api::display_list::{PaintDisplayListInfo, SpatialTreeNodeInfo};
 use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::id::{PipelineId, ScrollTreeNodeId};
+use servo_base::text::Utf32CodeUnits;
 use servo_config::opts::{DiagnosticsLogging, DiagnosticsLoggingOption};
 use servo_config::{pref, prefs};
 use servo_url::ServoUrl;
@@ -1495,8 +1497,6 @@ impl Fragment {
         );
     }
 
-    // TODO: This caret/text selection implementation currently does not account for vertical text
-    // and RTL text properly.
     fn build_display_list_for_text_selection(
         fragment: &TextFragment,
         builder: &mut DisplayListBuilder<'_>,
@@ -1531,106 +1531,17 @@ impl Fragment {
             return;
         }
 
-        let mut current_character_index = fragment.character_range_in_dom_node.start;
-        let mut current_advance = Au::zero();
-        let mut start_advance = None;
-        let mut end_advance = None;
-        if let Some(shaped_text_slice) = &fragment.shaped_text_slice {
-            for glyph in shaped_text_slice.glyphs() {
-                if current_character_index >= selection_character_range.start {
-                    start_advance = start_advance.or(Some(current_advance));
-                }
-
-                current_character_index += glyph.character_count();
-                current_advance += glyph.advance();
-                if glyph.char_is_word_separator() {
-                    current_advance += fragment.justification_adjustment;
-                }
-
-                if current_character_index <= selection_character_range.end {
-                    end_advance = Some(current_advance);
-                }
-            }
-        }
-
-        let start_x = start_advance.unwrap_or(current_advance);
-        let end_x = end_advance.unwrap_or(current_advance);
-
-        let fragment_rect = fragment.base.rect();
-        let fragment_origin =
-            (state.origin + fragment_rect.origin.to_vector()) + Vector2D::new(start_x, Au::zero());
-
-        let parent_style = fragment.style();
+        // TODO: This caret/text selection implementation currently does not account for vertical text.
         if !selection_character_range.is_empty() {
-            let selection_rect = Rect::new(
-                Point2D::new(fragment_origin.x, line_box_rect.min_y()),
-                Size2D::new(end_x - start_x, line_box_rect.height()),
-            )
-            .to_webrender();
-
-            let unfocused_color = *UNFOCUSED_SELECTION_COLOR;
-            let selected_style = fragment.selected_style();
-            let selection_color = if builder.frame_focused {
-                selected_style
-                    .get_background_color()
-                    .as_absolute()
-                    .unwrap_or(&unfocused_color)
-            } else {
-                &unfocused_color
-            };
-
-            let selection_common = builder.common_properties(state, selection_rect, &parent_style);
-            builder
-                .wr()
-                .push_rect(&selection_common, selection_rect, rgba(*selection_color));
-
-            return;
-        }
-
-        if !fragment.run_data.paints_caret.load(Ordering::Relaxed) {
-            return;
-        }
-
-        // Never paint a caret when the WebView does not have system focus. This matches
-        // the behavior of other browsers.
-        if !builder.frame_focused {
-            return;
-        }
-
-        let insertion_point_rect = Rect::new(
-            fragment_origin,
-            Size2D::new(
-                INSERTION_POINT_LOGICAL_WIDTH,
-                fragment.font.horizontal_metrics().line_height,
-            ),
-        )
-        .to_webrender();
-
-        let caret_color = match parent_style.get_caret_color().0 {
-            ColorOrAuto::Color(ref caret_color) => parent_style.resolve_color(caret_color),
-            ColorOrAuto::Auto => *parent_style.get_color(),
-        };
-        let insertion_point_common =
-            builder.common_properties(state, insertion_point_rect, &parent_style);
-
-        let caret_color = rgba(caret_color);
-        let property_binding = if prefs::get().editing_caret_blink_time().is_some() {
-            // It's okay to always use the same property binding key for this pipeline, as
-            // there is currently only a single thing that animates in this way (the caret).
-            // This code should be updated if we ever add more paint-side animations.
-            let pipeline_id: PipelineId = builder.paint_info.pipeline_id.into();
-            let property_binding_key = PropertyBindingKey::new(pipeline_id.into());
-            builder.paint_info.caret_property_binding = Some((property_binding_key, caret_color));
-            PropertyBinding::Binding(property_binding_key, caret_color)
+            fragment.build_text_selection_rectangle(
+                builder,
+                state,
+                selection_character_range,
+                line_box_rect,
+            );
         } else {
-            PropertyBinding::Value(caret_color)
-        };
-
-        builder.wr().push_rect_with_animation(
-            &insertion_point_common,
-            insertion_point_rect,
-            property_binding,
-        );
+            fragment.build_text_selection_caret(builder, state, selection_character_range.start)
+        }
     }
 }
 
@@ -2805,5 +2716,114 @@ impl BaseFragment {
             },
             FragmentStatus::Clean => {},
         }
+    }
+}
+
+impl TextFragment {
+    fn inline_advance_of_selection_offset(&self, selection_character_offset: Utf32CodeUnits) -> Au {
+        let Some(shaped_text_slice) = &self.shaped_text_slice else {
+            return Au::zero();
+        };
+        let is_rtl = shaped_text_slice.is_rtl();
+        shaped_text_slice
+            .glyph_character_range_and_offsets(
+                self.character_range_in_dom_node.start,
+                self.justification_adjustment,
+            )
+            .filter(|(character_range, _)| match is_rtl {
+                true => character_range.start >= selection_character_offset,
+                false => character_range.end <= selection_character_offset,
+            })
+            .map(|(_, advance)| advance)
+            .sum()
+    }
+
+    fn build_text_selection_rectangle(
+        &self,
+        builder: &mut DisplayListBuilder<'_>,
+        state: &TraversalState,
+        selection_character_range: Range<Utf32CodeUnits>,
+        line_box_rect: &PhysicalRect<Au>,
+    ) {
+        if self.shaped_text_slice.is_none() {
+            return;
+        };
+
+        let inline_start = self.inline_advance_of_selection_offset(selection_character_range.start);
+        let inline_end = self.inline_advance_of_selection_offset(selection_character_range.end);
+        let fragment_rect = self.base.rect().translate(state.origin.to_vector());
+        let selection_rect = Box2D::from_points([
+            Point2D::new(fragment_rect.min_x() + inline_start, line_box_rect.min_y()),
+            Point2D::new(fragment_rect.min_x() + inline_end, line_box_rect.max_y()),
+        ])
+        .to_webrender();
+
+        let unfocused_color = *UNFOCUSED_SELECTION_COLOR;
+        let selected_style = self.selected_style();
+        let selection_color = if builder.frame_focused {
+            selected_style
+                .get_background_color()
+                .as_absolute()
+                .unwrap_or(&unfocused_color)
+        } else {
+            &unfocused_color
+        };
+
+        let style = &self.style();
+        let selection_common = builder.common_properties(state, selection_rect, style);
+        builder
+            .wr()
+            .push_rect(&selection_common, selection_rect, rgba(*selection_color));
+    }
+
+    fn build_text_selection_caret(
+        &self,
+        builder: &mut DisplayListBuilder<'_>,
+        state: &TraversalState,
+        selection_offset: Utf32CodeUnits,
+    ) {
+        // Never paint a caret when the WebView does not have system focus. This matches
+        // the behavior of other browsers.
+        if !self.run_data.paints_caret.load(Ordering::Relaxed) || !builder.frame_focused {
+            return;
+        }
+
+        let fragment_rect = self.base.rect().translate(state.origin.to_vector());
+        let inline_offset = self.inline_advance_of_selection_offset(selection_offset);
+        let origin = fragment_rect.origin + Vector2D::new(inline_offset, Au::zero());
+        let insertion_point_rect = Box2D::from_points([
+            origin,
+            Point2D::new(
+                origin.x + INSERTION_POINT_LOGICAL_WIDTH,
+                fragment_rect.max_y(),
+            ),
+        ])
+        .to_webrender();
+
+        let style = &self.style();
+        let caret_color = match style.get_caret_color().0 {
+            ColorOrAuto::Color(ref caret_color) => style.resolve_color(caret_color),
+            ColorOrAuto::Auto => *style.get_color(),
+        };
+        let insertion_point_common = builder.common_properties(state, insertion_point_rect, style);
+
+        let caret_color = rgba(caret_color);
+        let property_binding = if prefs::get().editing_caret_blink_time().is_some() {
+            // It's okay to always use the same property binding key for this pipeline, as
+            // there is currently only a single thing that animates in this way (the caret).
+            // This code should be updated if we ever add more paint-side animations.
+            let pipeline_id: PipelineId = builder.paint_info.pipeline_id.into();
+            let property_binding_key = PropertyBindingKey::new(pipeline_id.into());
+            builder.paint_info.caret_property_binding = Some((property_binding_key, caret_color));
+            PropertyBinding::Binding(property_binding_key, caret_color)
+        } else {
+            PropertyBinding::Value(caret_color)
+        };
+
+        builder.wr().push_rect_with_animation(
+            &insertion_point_common,
+            insertion_point_rect,
+            property_binding,
+        );
     }
 }

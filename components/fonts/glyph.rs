@@ -673,6 +673,38 @@ impl ShapedTextSlice {
         self.shaped_text.glyph_slice(self.glyph_range.clone())
     }
 
+    /// An iterator that walks through each glyph in this [`ShapedTextSlice`], producing the
+    /// character range and the advance of the glyph. This takes a `character_start`
+    /// which is added to every character offset produced by the iterator.
+    pub fn glyph_character_range_and_offsets(
+        &self,
+        character_start: Utf32CodeUnits,
+        justification_adjustment: Au,
+    ) -> impl Iterator<Item = (Range<Utf32CodeUnits>, Au)> {
+        let is_ltr = !self.is_rtl();
+        let mut current_character_offset = if is_ltr {
+            character_start
+        } else {
+            character_start + self.character_count
+        };
+
+        self.glyphs().map(move |glyph| {
+            let character_count = glyph.character_count();
+            let character_range = if is_ltr {
+                current_character_offset += character_count;
+                current_character_offset - character_count..current_character_offset
+            } else {
+                current_character_offset -= character_count;
+                current_character_offset..current_character_offset + character_count
+            };
+            let mut advance = glyph.advance();
+            if glyph.char_is_word_separator() {
+                advance += justification_adjustment;
+            }
+            (character_range, advance)
+        })
+    }
+
     fn split_off_count(&mut self, trimmed_glyph_count: usize) -> Arc<Self> {
         let glyph_range = if self.shaped_text.is_rtl {
             self.glyph_range.start + trimmed_glyph_count..self.glyph_range.end
