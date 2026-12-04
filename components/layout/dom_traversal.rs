@@ -376,6 +376,7 @@ where
 }
 
 /// <https://www.w3.org/TR/CSS2/generate.html#propdef-content>
+#[expect(unsafe_code)]
 pub(crate) fn generate_pseudo_element_content(
     pseudo_element_info: &NodeAndStyleInfo,
     context: &LayoutContext,
@@ -406,8 +407,22 @@ pub(crate) fn generate_pseudo_element_content(
                                         )
                                     })
                                 },
+                                // <https://drafts.csswg.org/css-content/#valdef-quotes-auto>
+                                // > A typographically appropriate quotation mark system is automatically chosen
+                                // > by the UA based on the content language of the parent (or, if there is no
+                                // > parent, of the element itself).
+                                //
+                                // Note that "parent" is a bit ambiguous, here we use the parent of the ultimate
+                                // originating element. See <https://github.com/w3c/csswg-drafts/issues/14944>.
                                 Quotes::Auto => {
-                                    let lang = &pseudo_element_info.style.get_font()._x_lang;
+                                    let parent = unsafe {
+                                        pseudo_element_info.node.dangerous_flat_tree_parent()
+                                    };
+                                    let reference_style = match parent {
+                                        Some(parent) => &parent.style(&context.style_context),
+                                        None => &pseudo_element_info.style,
+                                    };
+                                    let lang = reference_style.get__x_lang();
                                     let quotes = quotes_for_lang(lang.0.as_ref(), 0);
                                     Some(get_quote_from_pair(
                                         item,
