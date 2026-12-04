@@ -4748,6 +4748,10 @@ class FakeArgument:
     def identifier(self) -> Any:
         raise NotImplementedError("FakeArgument identifier has not been implemented")
 
+    @property
+    def location(self) -> Any:
+        raise NotImplementedError("FakeArgument location has not been implemented")
+
 
 class CGSetterCall(CGPerSignatureCall):
     """
