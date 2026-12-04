@@ -1430,11 +1430,13 @@ impl HTMLImageElement {
         // then return the width and height of element's content box, in CSS pixels. [CSS]
         // Transforms don't change the content box size, only map it to a new coordinate system.
         // <https://drafts.csswg.org/css-transforms-1/#transform-rendering>
-        if let Some(content_box) =
-            element
-                .owner_window()
-                .box_area_query(cx, element.upcast(), BoxAreaType::Content, true)
-        {
+        if let Some(content_box) = element.owner_window().box_area_query(
+            cx,
+            element.upcast(),
+            BoxAreaType::Content,
+            true,
+            false,
+        ) {
             return (
                 content_box.size.width.to_px() as u32,
                 content_box.size.height.to_px() as u32,
