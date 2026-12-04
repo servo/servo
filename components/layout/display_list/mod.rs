@@ -57,6 +57,7 @@ use webrender_api::{
 use wr::LineOrientation;
 use wr::units::LayoutVector2D;
 
+use crate::DisplayListBuilderToken;
 use crate::context::{ImageResolver, ResolvedImage};
 use crate::display_list::background::BackgroundPainter;
 use crate::display_list::conversions::FilterToWebRender;
@@ -171,6 +172,9 @@ pub(crate) struct DisplayListBuilder<'a> {
     /// Glyphs of the text fragment being built, reused across fragments to avoid
     /// an allocation per fragment.
     glyph_buffer: Vec<GlyphInstance>,
+
+    /// Proof that we are in a [`DisplayListBuilder`] call.
+    token: Option<DisplayListBuilderToken>,
 }
 
 struct InspectorHighlight {
@@ -269,7 +273,11 @@ impl DisplayListBuilder<'_> {
             shell_background_color,
             frame_focused,
             glyph_buffer: Vec::new(),
+            token: None,
         };
+
+        let token = DisplayListBuilderToken::new(&builder);
+        builder.token = Some(token);
 
         // Clear any caret color from previous display list constructions.
         builder.paint_info.caret_property_binding = None;
@@ -293,7 +301,12 @@ impl DisplayListBuilder<'_> {
             (0, 0), /* tag */
         );
 
-        PaintTraversal::traverse(&stacking_context_tree.root_stacking_context, &mut builder);
+        let token = builder.token.clone();
+        PaintTraversal::traverse(
+            &stacking_context_tree.root_stacking_context,
+            &mut builder,
+            token.as_ref(),
+        );
         builder.paint_dom_inspector_highlight();
 
         webrender_display_list_builder.end().1
@@ -462,7 +475,7 @@ impl DisplayListBuilder<'_> {
             return false;
         };
 
-        let style = fragment.style();
+        let style = fragment.style_for_displaylist_builder(self.token.as_ref().unwrap());
         let transform_style = style
             .used_transform_style(fragment.base.flags)
             .to_webrender();
@@ -509,7 +522,10 @@ impl DisplayListBuilder<'_> {
 
         let mut is_blend_container = stacking_context.children.iter().any(|child| {
             child.fragment().is_some_and(|fragment| {
-                fragment.style().get_mix_blend_mode() != &ComputedMixBlendMode::Normal
+                fragment
+                    .style_for_displaylist_builder(self.token.as_ref().unwrap())
+                    .get_mix_blend_mode() !=
+                    &ComputedMixBlendMode::Normal
             })
         });
 
@@ -518,7 +534,7 @@ impl DisplayListBuilder<'_> {
         let mut stacking_context_flags = StackingContextFlags::empty();
         match &stacking_context.fragment {
             StackingContextFragments::Fragment(fragment) => {
-                let style = fragment.style();
+                let style = fragment.style_for_displaylist_builder(self.token.as_ref().unwrap());
                 let effects = style.get_effects();
 
                 mix_blend_mode = effects.mix_blend_mode.to_webrender();
@@ -548,7 +564,7 @@ impl DisplayListBuilder<'_> {
                     .filter
                     .0
                     .iter()
-                    .map(|filter| FilterToWebRender::to_webrender(filter, &style))
+                    .map(|filter| FilterToWebRender::to_webrender(filter, style))
                     .collect();
                 if effects.opacity != 1.0 {
                     filters.push(wr::FilterOp::Opacity(
@@ -890,7 +906,12 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             self.inspector_highlight = Some(inspector_highlight);
         }
 
-        if fragment.style().get_inherited_box().visibility != Visibility::Visible {
+        if fragment
+            .style_for_displaylist_builder(self.token.as_ref().unwrap())
+            .get_inherited_box()
+            .visibility !=
+            Visibility::Visible
+        {
             return;
         };
 
@@ -1054,7 +1075,7 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
     ) {
         fragment.base.visit_fragment(self);
 
-        let style = fragment.style();
+        let style = fragment.style_for_displaylist_builder(self.token.as_ref().unwrap());
         if style.get_inherited_box().visibility != Visibility::Visible {
             return;
         }
@@ -1082,13 +1103,22 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             // > background-color is transparent, user agents must instead propagate the computed
             // > values of the background properties from that element’s first HTML BODY or XHTML body
             // > child element.
-            let root_fragment_style = fragment.style();
+            let root_fragment_style =
+                fragment.style_for_displaylist_builder(self.token.as_ref().unwrap());
             if root_fragment_style.background_is_transparent() {
                 let body_fragment = self.fragment_tree.body_fragment();
                 self.paint_body_background = body_fragment.is_none();
                 body_fragment
-                    .map(|body_fragment| body_fragment.style().clone())
-                    .unwrap_or(fragment.style().clone())
+                    .map(|body_fragment| {
+                        body_fragment
+                            .style_for_displaylist_builder(self.token.as_ref().unwrap())
+                            .clone()
+                    })
+                    .unwrap_or(
+                        fragment
+                            .style_for_displaylist_builder(self.token.as_ref().unwrap())
+                            .clone(),
+                    )
             } else {
                 root_fragment_style.clone()
             }
@@ -1141,7 +1171,12 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
 
     fn visit_box_for_outline(&mut self, state: &TraversalState, fragment: &Arc<BoxFragment>) {
         let fragment = fragment.with_style();
-        if fragment.style().get_inherited_box().visibility != Visibility::Visible {
+        if fragment
+            .style_for_displaylist_builder(self.token.as_ref().unwrap())
+            .get_inherited_box()
+            .visibility !=
+            Visibility::Visible
+        {
             return;
         };
         BuilderForBoxFragment::new(&fragment, state.origin).build_outline(self, state)
@@ -1152,7 +1187,12 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
         state: &TraversalState,
         fragment: &BoxFragmentWithStyle<'_>,
     ) {
-        if fragment.style().get_inherited_box().visibility != Visibility::Visible {
+        if fragment
+            .style_for_displaylist_builder(self.token.as_ref().unwrap())
+            .get_inherited_box()
+            .visibility !=
+            Visibility::Visible
+        {
             return;
         };
         BuilderForBoxFragment::new(fragment, state.origin)
@@ -1210,7 +1250,7 @@ impl Fragment {
         state: &TraversalState,
         line_box_rect: &PhysicalRect<Au>,
     ) {
-        let parent_style = fragment.style();
+        let parent_style = fragment.style_for_displaylist_builder(builder.token.as_ref().unwrap());
         let typographic_mode = parent_style.typographic_mode();
         let metrics = fragment.font.metrics(typographic_mode);
         let rect = fragment.base.rect().translate(state.origin.to_vector());
@@ -1282,7 +1322,7 @@ impl Fragment {
         let glyph_bounds = rect
             .inflate(inflation.x.abs(), inflation.y.abs())
             .to_webrender();
-        let common = builder.common_properties(state, glyph_bounds, &parent_style);
+        let common = builder.common_properties(state, glyph_bounds, parent_style);
 
         // Shadows. According to CSS-BACKGROUNDS, text shadows render in *reverse* order (front to
         // back).
@@ -1364,7 +1404,7 @@ impl Fragment {
                         tag,
                         rect.to_webrender(),
                         transform,
-                        &parent_style,
+                        parent_style,
                     );
                 }
             }
@@ -1598,12 +1638,15 @@ impl<'a> BuilderForBoxFragment<'a> {
 
         let overflow = self
             .fragment
-            .style()
+            .style_for_displaylist_builder(builder.token.as_ref().unwrap())
             .effective_overflow(self.fragment.base.flags);
         let scrolls_via_user_input =
             |overflow| matches!(overflow, ComputedOverflow::Scroll | ComputedOverflow::Auto);
         if (scrolls_via_user_input(overflow.x) || scrolls_via_user_input(overflow.y)) &&
-            self.fragment.style().get_inherited_ui().pointer_events !=
+            self.fragment
+                .style_for_displaylist_builder(builder.token.as_ref().unwrap())
+                .get_inherited_ui()
+                .pointer_events !=
                 style::computed_values::pointer_events::T::None
         {
             let mut inner_state = state.clone();
@@ -1634,7 +1677,12 @@ impl<'a> BuilderForBoxFragment<'a> {
             .paint_info
             .external_scroll_id_for_scroll_tree_node(state.spatial_id);
 
-        let common = builder.common_properties(state, rect, self.fragment.style());
+        let common = builder.common_properties(
+            state,
+            rect,
+            self.fragment
+                .style_for_displaylist_builder(builder.token.as_ref().unwrap()),
+        );
         builder.wr().push_hit_test(
             common.clip_rect,
             common.clip_chain_id,
@@ -1687,7 +1735,9 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
 
-        let style = self.fragment.style();
+        let style = self
+            .fragment
+            .style_for_displaylist_builder(builder.token.as_ref().unwrap());
         let effects = style.get_effects();
         if effects.backdrop_filter.0.is_empty() {
             return;
@@ -1747,7 +1797,9 @@ impl<'a> BuilderForBoxFragment<'a> {
         }
 
         let painter = BackgroundPainter {
-            style: self.fragment.style(),
+            style: self
+                .fragment
+                .style_for_displaylist_builder(builder.token.as_ref().unwrap()),
             painting_area_override: None,
             positioning_area_override: None,
         };
@@ -2004,8 +2056,12 @@ impl<'a> BuilderForBoxFragment<'a> {
         else {
             return;
         };
-        let mut common =
-            builder.common_properties(state, units::LayoutRect::default(), self.fragment.style());
+        let mut common = builder.common_properties(
+            state,
+            units::LayoutRect::default(),
+            self.fragment
+                .style_for_displaylist_builder(builder.token.as_ref().unwrap()),
+        );
         let radius = wr::BorderRadius::default();
         let mut column_sum = Au::zero();
         for (x, column_size) in table_info.track_sizes.x.iter().enumerate() {
@@ -2069,7 +2125,9 @@ impl<'a> BuilderForBoxFragment<'a> {
             return;
         }
 
-        let style = self.fragment.style();
+        let style = self
+            .fragment
+            .style_for_displaylist_builder(builder.token.as_ref().unwrap());
         let border = style.get_border();
         let border_widths = self.fragment.border().to_webrender();
 
@@ -2105,7 +2163,9 @@ impl<'a> BuilderForBoxFragment<'a> {
         border: &Border,
         border_widths: SideOffsets2D<f32, LayoutPixel>,
     ) -> bool {
-        let style = self.fragment.style();
+        let style = self
+            .fragment
+            .style_for_displaylist_builder(builder.token.as_ref().unwrap());
         let border_style_struct = style.get_border();
         let border_image_outset =
             resolve_border_image_outset(border_style_struct.border_image_outset, border_widths);
@@ -2215,7 +2275,9 @@ impl<'a> BuilderForBoxFragment<'a> {
     }
 
     fn build_outline(&self, builder: &mut DisplayListBuilder, state: &TraversalState) {
-        let style = self.fragment.style();
+        let style = self
+            .fragment
+            .style_for_displaylist_builder(builder.token.as_ref().unwrap());
         let outline = style.get_outline();
         if outline.outline_style.none_or_hidden() {
             return;
@@ -2291,7 +2353,9 @@ impl<'a> BuilderForBoxFragment<'a> {
     }
 
     fn build_box_shadow(&self, builder: &mut DisplayListBuilder, state: &TraversalState) {
-        let style = self.fragment.style();
+        let style = self
+            .fragment
+            .style_for_displaylist_builder(builder.token.as_ref().unwrap());
         let box_shadows = &style.get_effects().box_shadow.0;
         if box_shadows.is_empty() {
             return;
