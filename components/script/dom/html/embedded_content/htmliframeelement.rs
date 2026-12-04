@@ -663,7 +663,7 @@ impl HTMLIFrameElement {
         // Step 3. Let browsingContext and document be the result of creating a new browsing context
         //   and document given element's node document, element, and group.
         let details = InitialBrowsingContextDetails {
-            webview_state: window.webview_state(),
+            webview_state: &window.webview_state(),
             parent_info: Some(pipeline_id),
             viewport_details,
             opener: None,

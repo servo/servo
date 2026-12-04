@@ -375,16 +375,17 @@ impl WindowProxy {
 
         let response = response_receiver.recv().unwrap()?;
         let new_browsing_context_id = BrowsingContextId::from(response.new_webview_id);
+        let webview_state = WebViewState {
+            id: response.new_webview_id,
+            // Use the current `WebView`'s theme initially, but the embedder may change
+            // this later.
+            theme: Cell::new(window.webview_theme()),
+            // WebViews start focused by default for now.
+            has_system_focus: Cell::new(true),
+        };
+
         let details = InitialBrowsingContextDetails {
-            webview_state: WebViewState {
-                id: response.new_webview_id,
-                // Use the current `WebView`'s theme initially, but the embedder may change
-                // this later.
-                theme: Cell::new(window.webview_theme()),
-                // WebViews start focused by default for now.
-                has_system_focus: Cell::new(true),
-            }
-            .into(),
+            webview_state: &webview_state,
             parent_info: None,
             viewport_details: window.viewport_details(),
             opener: (!noopener).then_some(self.browsing_context_id),

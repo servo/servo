@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::collections::HashSet;
-use std::rc::Rc;
 
 use content_security_policy::sandboxing_directive::SandboxingFlagSet;
 use embedder_traits::ViewportDetails;
@@ -32,15 +31,15 @@ use crate::navigation::{
     determine_iframe_element_referrer_policy, determine_the_origin,
 };
 
-pub(crate) struct InitialBrowsingContextDetails<'a> {
-    pub(crate) webview_state: Rc<WebViewState>,
+pub(crate) struct InitialBrowsingContextDetails<'state, 'frame> {
+    pub(crate) webview_state: &'state WebViewState,
     pub(crate) parent_info: Option<PipelineId>,
     pub(crate) viewport_details: ViewportDetails,
     pub(crate) opener: Option<BrowsingContextId>,
     pub(crate) inherited_secure_context: Option<bool>,
     pub(crate) inherited_insecure_requests_policy: Option<InsecureRequestsPolicy>,
     pub(crate) frame_name: Option<DOMString>,
-    pub(crate) frame_element: Option<&'a HTMLIFrameElement>,
+    pub(crate) frame_element: Option<&'frame HTMLIFrameElement>,
     pub(crate) new_pipeline_id: PipelineId,
     pub(crate) browsing_context_id: BrowsingContextId,
     pub(crate) user_content_manager_id: Option<UserContentManagerId>,
@@ -54,7 +53,7 @@ pub(crate) fn create_a_new_browsing_context_and_document(
     cx: &mut JSContext,
     creator: Option<&Document>,
     embedder: Option<&Element>,
-    details: InitialBrowsingContextDetails,
+    details: InitialBrowsingContextDetails<'_, '_>,
 ) -> DomRoot<Document> {
     // Step 1. Let browsingContext be a new browsing context.
     // TODO
@@ -117,7 +116,7 @@ pub(crate) fn create_a_new_browsing_context_and_document(
             layout_config,
             image_cache,
         } = script_thread.realm_prerequisites(
-            &details.webview_state,
+            details.webview_state,
             details.new_pipeline_id,
             about_blank.clone(),
             details.parent_info.is_some(),
