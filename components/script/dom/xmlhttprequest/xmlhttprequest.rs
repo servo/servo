@@ -1624,6 +1624,10 @@ impl XMLHttpRequest {
         headers
     }
 
+    /// <https://fetch.spec.whatwg.org/#concept-network-error>
+    /// > A network error is a response whose type is "error", status is 0, status message is the
+    /// > empty byte sequence, header list is « », body is null, and body info is a new response
+    /// > body info.
     fn set_response_to_network_error(&self, no_gc: &NoGC) {
         *self.status.safe_borrow_mut(no_gc) = HttpStatus::new_error();
         self.response.safe_borrow_mut(no_gc).clear();
