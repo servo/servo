@@ -124,6 +124,9 @@ pub(crate) struct PerformanceEntry {
     /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-duration>
     #[no_trace]
     duration: Duration,
+
+    /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-navigationid>
+    navigation_id: u64,
 }
 
 impl PerformanceEntry {
@@ -139,6 +142,7 @@ impl PerformanceEntry {
         entry_type: EntryType,
         start_time: Option<CrossProcessInstant>,
         duration: Duration,
+        navigation_id: u64,
     ) -> PerformanceEntry {
         PerformanceEntry {
             reflector_: Reflector::new(),
@@ -146,6 +150,7 @@ impl PerformanceEntry {
             entry_type,
             start_time,
             duration,
+            navigation_id,
         }
     }
 
@@ -179,6 +184,11 @@ impl PerformanceEntryMethods<crate::DomTypeHolder> for PerformanceEntry {
     /// <https://w3c.github.io/performance-timeline/#dom-performanceentry-entrytype>
     fn EntryType(&self) -> DOMString {
         DOMString::from(self.entry_type.as_str())
+    }
+
+    /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-navigationid>
+    fn NavigationId(&self) -> u64 {
+        self.navigation_id
     }
 
     /// <https://w3c.github.io/performance-timeline/#dom-performanceentry-starttime>

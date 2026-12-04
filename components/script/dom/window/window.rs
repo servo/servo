@@ -326,6 +326,12 @@ pub(crate) struct Window {
     performance: MutNullableDom<Performance>,
     #[no_trace]
     navigation_start: Cell<CrossProcessInstant>,
+    /// <https://w3c.github.io/performance-timeline/#dfn-current-navigation-id>
+    ///
+    /// TODO: Implement incrementing the current navigation id when Servo
+    /// supports BFCache or soft navigations.
+    /// <https://w3c.github.io/performance-timeline/#dfn-increment-the-current-navigation-id>
+    current_navigation_id: Cell<u64>,
     screen: MutNullableDom<Screen>,
     session_storage: MutNullableDom<Storage>,
     local_storage: MutNullableDom<Storage>,
@@ -3909,6 +3915,11 @@ impl Window {
         self.navigation_start.get()
     }
 
+    /// <https://w3c.github.io/performance-timeline/#dfn-current-navigation-id>
+    pub(crate) fn current_navigation_id(&self) -> u64 {
+        self.current_navigation_id.get()
+    }
+
     pub(crate) fn set_last_activation_timestamp(&self, time: UserActivationTimestamp) {
         self.last_activation_timestamp.set(time);
     }
@@ -4291,6 +4302,10 @@ impl Window {
             document: Default::default(),
             performance: Default::default(),
             navigation_start: Cell::new(navigation_start),
+            // <https://w3c.github.io/performance-timeline/#dfn-current-navigation-id>
+            //
+            // ... initially set to a random integer between 100 and 10000 (inclusive)
+            current_navigation_id: Cell::new(rand::random_range(100..=10000)),
             screen: Default::default(),
             session_storage: Default::default(),
             local_storage: Default::default(),

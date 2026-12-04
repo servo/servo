@@ -35,6 +35,7 @@ impl PerformanceMark {
         name: DOMString,
         start_time: CrossProcessInstant,
         duration: Duration,
+        navigation_id: u64,
     ) -> PerformanceMark {
         PerformanceMark {
             entry: PerformanceEntry::new_inherited(
@@ -42,6 +43,7 @@ impl PerformanceMark {
                 EntryType::Mark,
                 Some(start_time),
                 duration,
+                navigation_id,
             ),
             detail: Default::default(),
         }
@@ -61,7 +63,12 @@ impl PerformanceMark {
     ) -> DomRoot<PerformanceMark> {
         reflect_dom_object_with_proto(
             cx,
-            Box::new(PerformanceMark::new_inherited(name, start_time, duration)),
+            Box::new(PerformanceMark::new_inherited(
+                name,
+                start_time,
+                duration,
+                global.navigation_id(),
+            )),
             global,
             proto,
         )

@@ -30,6 +30,7 @@ impl PerformanceMeasure {
         name: DOMString,
         start_time: CrossProcessInstant,
         duration: Duration,
+        navigation_id: u64,
     ) -> PerformanceMeasure {
         PerformanceMeasure {
             entry: PerformanceEntry::new_inherited(
@@ -37,6 +38,7 @@ impl PerformanceMeasure {
                 EntryType::Measure,
                 Some(start_time),
                 duration,
+                navigation_id,
             ),
             detail: Default::default(),
         }
@@ -52,7 +54,10 @@ impl PerformanceMeasure {
         reflect_dom_object(
             cx,
             Box::new(PerformanceMeasure::new_inherited(
-                name, start_time, duration,
+                name,
+                start_time,
+                duration,
+                global.navigation_id(),
             )),
             global,
         )

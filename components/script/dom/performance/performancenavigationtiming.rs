@@ -34,6 +34,7 @@ impl PerformanceNavigationTiming {
                 document.url(),
                 InitiatorType::Navigation,
                 TimingSourceRef::Document(document),
+                document.window().current_navigation_id(),
             ),
             document: Dom::from_ref(document),
             nav_type: NavigationTimingType::Navigate,

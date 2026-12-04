@@ -29,6 +29,7 @@ impl PerformancePaintTiming {
     fn new_inherited(
         metric_type: ProgressiveWebMetricType,
         paint_timing_info: PaintTimingInfo,
+        navigation_id: u64,
     ) -> PerformancePaintTiming {
         let name = match metric_type {
             ProgressiveWebMetricType::FirstPaint => DOMString::from_static("first-paint"),
@@ -47,6 +48,7 @@ impl PerformancePaintTiming {
                 // timestamp given paintTimingInfo.
                 Some(paint_timing_info.default_paint_timestamp()),
                 Duration::ZERO,
+                navigation_id,
             ),
             paint_timing_info,
         }
@@ -59,7 +61,11 @@ impl PerformancePaintTiming {
         metric_type: ProgressiveWebMetricType,
         paint_timing_info: PaintTimingInfo,
     ) -> DomRoot<PerformancePaintTiming> {
-        let entry = PerformancePaintTiming::new_inherited(metric_type, paint_timing_info);
+        let entry = PerformancePaintTiming::new_inherited(
+            metric_type,
+            paint_timing_info,
+            global.navigation_id(),
+        );
         reflect_dom_object(cx, Box::new(entry), global)
     }
 }
