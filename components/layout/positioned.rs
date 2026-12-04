@@ -30,7 +30,7 @@ use crate::fragment_tree::{
     PhysicalBoxSides, WithLogicalRect,
 };
 use crate::geom::{
-    AuOrAuto, LogicalRect, LogicalSides, LogicalSides1D, LogicalVec2, PhysicalPoint, PhysicalRect,
+    AuOrAuto, LogicalRect, LogicalSides, LogicalSides1D, LogicalVec2, PhysicalRect,
     PhysicalSize, PhysicalVec,
 };
 use crate::layout_box_base::{IndependentFormattingContextLayoutResult, LayoutBoxBase};
@@ -273,7 +273,7 @@ impl PositioningContext {
 
         // Lay out all of the absolutely positioned children for this fragment, and, if it
         // isn't a containing block for fixed elements, then pass those up to the parent.
-        new_context.layout_collected_children(layout_context, &mut new_fragment.fragment);
+        new_context.layout_collected_children(layout_context, &mut new_fragment.fragment, &new_fragment.logical_rect.size);
         self.append(new_context);
 
         if base.style.get_box().position == Position::Relative {
@@ -338,6 +338,7 @@ impl PositioningContext {
         &mut self,
         layout_context: &LayoutContext,
         new_fragment: &mut BoxFragment,
+        new_fragment_content_box_size: &LogicalVec2<Au>,
     ) {
         if self.absolutes.is_empty() {
             return;
@@ -380,6 +381,7 @@ impl PositioningContext {
                 &mut children,
                 &mut self.absolutes,
                 &AbsoluteContainingBlock::Fragment(new_fragment),
+                new_fragment_content_box_size,
             );
 
             self.take_boxes_for_fragment(
@@ -436,6 +438,7 @@ impl PositioningContext {
                         .to_physical_size(initial_containing_block.style.writing_mode),
                     initial_containing_block.style,
                 ),
+                &initial_containing_block.size
             )
         }
     }
@@ -494,6 +497,7 @@ impl HoistedAbsolutelyPositionedBox {
         fragments: &mut Vec<Fragment>,
         for_nearest_containing_block_for_all_descendants: &mut Vec<HoistedAbsolutelyPositionedBox>,
         absolute_containing_block: &AbsoluteContainingBlock,
+        absolute_containing_block_content_box_size: &LogicalVec2<Au>,
     ) {
         let job_sizes = boxes.iter().map(|hoisted_box| {
             hoisted_box
@@ -514,6 +518,7 @@ impl HoistedAbsolutelyPositionedBox {
                         layout_context,
                         &mut new_hoisted_boxes,
                         absolute_containing_block,
+                        absolute_containing_block_content_box_size,
                     );
                     (new_fragment, new_hoisted_boxes)
                 })
@@ -528,6 +533,7 @@ impl HoistedAbsolutelyPositionedBox {
                     layout_context,
                     for_nearest_containing_block_for_all_descendants,
                     absolute_containing_block,
+                    absolute_containing_block_content_box_size,
                 )
             }))
         }
@@ -538,12 +544,13 @@ impl HoistedAbsolutelyPositionedBox {
         layout_context: &LayoutContext,
         hoisted_absolutes_from_children: &mut Vec<HoistedAbsolutelyPositionedBox>,
         absolute_containing_block: &AbsoluteContainingBlock,
+        absolute_containing_block_content_box_size: &LogicalVec2<Au>,
     ) -> Fragment {
         let absolutely_positioned_box = self.absolutely_positioned_box.borrow();
         let independent_formatting_context = &absolutely_positioned_box.context;
 
         let containing_block_rect =
-            absolute_containing_block.rect_for_item(independent_formatting_context.style());
+            absolute_containing_block.rect_for_item(independent_formatting_context.style(), absolute_containing_block_content_box_size);
         let containing_block_style = absolute_containing_block.style();
         let containing_block = DefiniteContainingBlock {
             size: LogicalVec2::from_physical_size(
@@ -561,10 +568,7 @@ impl HoistedAbsolutelyPositionedBox {
         // containers is the box's grid area. For all other containers, the containing block is just
         // the padding box of the box that established it.
         let containing_block_writing_mode = containing_block_style.writing_mode;
-        let containing_block_size = LogicalVec2::from_physical_size(
-            &absolute_containing_block.content_box_size(),
-            containing_block_writing_mode,
-        );
+        let containing_block_size = *absolute_containing_block_content_box_size;
         // https://drafts.csswg.org/css-position-4/#top-styling
         // > Unless overridden by another specification, its static position for left, right, and top is zero.
         let static_position_rect = if self.in_top_layer() {
@@ -852,14 +856,12 @@ impl IndependentFormattingContext {
             size: content_size,
         };
 
-        let physical_content_size = content_size.to_physical_size(containing_block_writing_mode);
-
         if is_cached &&
             let Some(old_fragment) = self.base.fragments().first() &&
             let Some(old_box_fragment) = old_fragment
                 .retrieve_box_fragment()
                 .map(|fragment| fragment.clone()) &&
-            physical_content_size == old_box_fragment.content_rect().size
+            content_size.to_physical_size(containing_block_writing_mode) == old_box_fragment.content_rect().size
         {
             // Drain the nested absolutes for which we are a containing block.
             // However, we are reusing the fragment, so no need to lay them out again.
@@ -871,7 +873,7 @@ impl IndependentFormattingContext {
             self.base_fragment_info(),
             style,
             fragments,
-            physical_content_size,
+            content_size,
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             specific_layout_info,
         );
@@ -879,7 +881,7 @@ impl IndependentFormattingContext {
         // This is an absolutely positioned element, which means it also establishes a
         // containing block for absolutes. We lay out any absolutely positioned children
         // here and pass the rest to `hoisted_absolutes_from_children.`
-        positioning_context.layout_collected_children(layout_context, &mut new_box_fragment);
+        positioning_context.layout_collected_children(layout_context, &mut new_box_fragment, &content_size);
         (new_box_fragment.into(), content_rect, positioning_context)
     }
 }
@@ -1266,21 +1268,15 @@ enum AbsoluteContainingBlock<'a> {
 }
 
 impl<'a> AbsoluteContainingBlock<'a> {
-    fn rect_for_item(&self, item_style: &ComputedValues) -> PhysicalRect<Au> {
+    fn rect_for_item(&self, item_style: &ComputedValues, content_size: &LogicalVec2<Au>) -> PhysicalRect<Au> {
         match self {
             AbsoluteContainingBlock::Fragment(box_fragment) => {
-                box_fragment.containing_block_rect_for_absolute(item_style)
+                let content_size = content_size.to_physical_size(box_fragment.style().writing_mode);
+                box_fragment.containing_block_rect_for_absolute(item_style, content_size)
             },
             AbsoluteContainingBlock::InitialContainingBlock(size, _) => {
-                PhysicalRect::new(PhysicalPoint::zero(), *size)
+                PhysicalRect::from_size(*size)
             },
-        }
-    }
-
-    fn content_box_size(&self) -> PhysicalSize<Au> {
-        match self {
-            AbsoluteContainingBlock::Fragment(box_fragment) => box_fragment.content_rect().size,
-            AbsoluteContainingBlock::InitialContainingBlock(size, ..) => *size,
         }
     }
 

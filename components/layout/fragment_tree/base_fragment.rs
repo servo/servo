@@ -21,7 +21,7 @@ use web_atoms::{LocalName, local_name, ns};
 use crate::dom::NodeExt;
 use crate::dom_traversal::NodeAndStyleInfo;
 use crate::fragment_tree::debug::PrintableRect;
-use crate::geom::{PhysicalPoint, PhysicalRect, PhysicalSize, SyncPhysicalRectAu};
+use crate::geom::{PhysicalRect, SyncPhysicalRectAu};
 
 /// The Container Timing attributes aren't static atoms, so intern them once.
 static CONTAINERTIMING_ATTRIBUTE: LazyLock<LocalName> =
@@ -80,15 +80,14 @@ impl std::fmt::Debug for BaseFragment {
 }
 
 impl BaseFragment {
-    pub(crate) fn new(base_fragment_info: BaseFragmentInfo, size: PhysicalSize<Au>) -> Self {
+    pub(crate) fn new(base_fragment_info: BaseFragmentInfo) -> Self {
         // The entire rect will be overwritten later by `FragmentChildren::into_physical_fragments`
-        // when this fragment is set as a child of its parent fragment, but the size may be used
-        // during layout such as if a child of this fragment has a different writing mode.
-        let origin = PhysicalPoint::zero();
+        // when this fragment is set as a child of its parent fragment, so just use the default here.
+        let rect = SyncPhysicalRectAu::default();
         Self {
             tag: base_fragment_info.tag,
             flags: base_fragment_info.flags,
-            rect: SyncPhysicalRectAu::new(PhysicalRect::new(origin, size)),
+            rect,
             status: AtomicU8::new(FragmentStatus::New as u8),
         }
     }

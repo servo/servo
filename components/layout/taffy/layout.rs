@@ -548,16 +548,6 @@ impl TaffyContainer {
                     PhysicalSides::new(rect.top, rect.right, rect.bottom, rect.left)
                 }
 
-                fn size_and_pos_to_physical_rect<T: Default>(
-                    position: taffy::Point<T>,
-                    size: taffy::Size<T>,
-                ) -> PhysicalRect<T> {
-                    PhysicalRect::new(
-                        PhysicalPoint::new(position.x, position.y),
-                        PhysicalSize::new(size.width, size.height),
-                    )
-                }
-
                 let layout = &child.taffy_layout;
 
                 let padding = rect_to_physical_sides(layout.padding.map(Au::from_f32_px));
@@ -568,28 +558,32 @@ impl TaffyContainer {
                 //
                 // For the x/y position we have to correct for the difference between the
                 // content box and the border box for both the parent and the child.
-                let content_rect = size_and_pos_to_physical_rect(
-                    taffy::Point {
-                        x: Au::from_f32_px(
+                let physical_content_rect = PhysicalRect::new(
+                    PhysicalPoint::new(
+                        Au::from_f32_px(
                             layout.location.x + layout.padding.left + layout.border.left,
                         ) - content_box_offset.x,
-                        y: Au::from_f32_px(
+                        Au::from_f32_px(
                             layout.location.y + layout.padding.top + layout.border.top,
                         ) - content_box_offset.y,
-                    },
-                    taffy::Size {
-                        width: layout.size.width -
+                    ),
+                    PhysicalSize::new(
+                        Au::from_f32_px(layout.size.width -
                             layout.padding.left -
                             layout.padding.right -
                             layout.border.left -
-                            layout.border.right,
-                        height: layout.size.height -
+                            layout.border.right),
+                        Au::from_f32_px(layout.size.height -
                             layout.padding.top -
                             layout.padding.bottom -
                             layout.border.top -
-                            layout.border.bottom,
-                    }
-                    .map(Au::from_f32_px),
+                            layout.border.bottom),
+                    ),
+                );
+                let content_rect = LogicalRect::from_physical(
+                    physical_content_rect,
+                    container_style.writing_mode,
+                    container_content_size,
                 );
 
                 let child_specific_layout_info: Option<SpecificLayoutInfo> =
@@ -625,17 +619,12 @@ impl TaffyContainer {
                         child.positioning_context.layout_collected_children(
                             container_ctx.layout_context,
                             &mut box_fragment,
-                        );
-
-                        let logical_content_rect = LogicalRect::from_physical(
-                            content_rect,
-                            container_style.writing_mode,
-                            container_content_size,
+                            &content_rect.size,
                         );
                         child
                             .positioning_context
                             .adjust_static_position_of_hoisted_fragments(
-                                &logical_content_rect,
+                                &content_rect,
                                 container_style.writing_mode,
                                 PositioningContextLength::zero(),
                             );
@@ -645,7 +634,7 @@ impl TaffyContainer {
 
                         FragmentAndLogicalRect::new(
                             Fragment::Box(box_fragment.into()),
-                            logical_content_rect,
+                            content_rect,
                         )
                     },
                     TaffyItemBoxInner::OutOfFlowAbsolutelyPositionedBox(abs_pos_box) => {

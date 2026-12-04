@@ -160,7 +160,7 @@ pub fn process_client_rect_request(node: ServoLayoutNode<'_>) -> Rect<i32, CSSPi
     node.with_fragments(|fragments| {
         fragments
             .first()
-            .map(Fragment::client_rect)
+            .map(|v| Fragment::client_rect(v))
             .unwrap_or_default()
     })
 }
@@ -1646,7 +1646,7 @@ impl BoxFragment {
     ) -> Option<PhysicalSides<AuOrAuto>> {
         let insets = style.physical_box_offsets();
         let containing_block_rect = containing_block_fragment(node, self)
-            .map(|fragment| fragment.containing_block_rect_for_absolute(style))
+            .map(|fragment| fragment.containing_block_rect_for_absolute(style, fragment.content_rect().size))
             .unwrap_or(*initial_containing_block);
 
         let margin_rect = self.margin_rect();

@@ -142,7 +142,7 @@ use crate::fragment_tree::{
     CollapsedMargin, Fragment, FragmentChildren, FragmentFlags, PositioningFragment,
     WithLogicalRect,
 };
-use crate::geom::{LogicalRect, LogicalSides1D, LogicalVec2};
+use crate::geom::{LogicalRect, LogicalSides, LogicalSides1D, LogicalVec2};
 use crate::layout_box_base::LayoutBoxBase;
 use crate::positioned::{AbsolutelyPositionedBox, PositioningContext};
 use crate::sizing::{ComputeInlineContentSizes, ContentSizes, InlineContentSizesResult};
@@ -1561,11 +1561,8 @@ impl InlineFormattingContextLayout<'_> {
     ) {
         let containing_block = self.containing_block();
         let float_fragment = &float_item.fragment;
-        let logical_margin_rect_size = LogicalVec2::from_physical_size(
-            &float_fragment.fragment.margin_rect().size,
-            containing_block.style.writing_mode,
-        );
-        let inline_size = logical_margin_rect_size.inline.max(Au::zero());
+        let pbm = LogicalSides::from_physical(&float_fragment.fragment.padding_border_margin(), containing_block.style.writing_mode);
+        let inline_size = Au::zero().max(float_fragment.logical_rect.size.inline + pbm.inline_sum());
 
         let available_inline_size = match self.current_line.placement_among_floats.get() {
             Some(placement_among_floats) => placement_among_floats.size.inline,
@@ -2883,7 +2880,7 @@ impl IndependentFormattingContext {
             .establishes_containing_block_for_absolute_descendants(fragment.base.flags)
         {
             child_positioning_context
-                .layout_collected_children(layout.layout_context, &mut fragment);
+                .layout_collected_children(layout.layout_context, &mut fragment, &logical_rect.size);
         }
 
         if layout.text_wrap_mode == TextWrapMode::Wrap &&
@@ -2896,7 +2893,7 @@ impl IndependentFormattingContext {
 
         let size = pbm_sums.sum() + logical_rect.size;
         let baseline_offset = self
-            .pick_baseline(&fragment.baselines(container_writing_mode))
+            .pick_baseline(&fragment.baselines(container_writing_mode, &logical_rect.size))
             .map(|baseline| pbm_sums.block_start + baseline)
             .unwrap_or(size.block);
 

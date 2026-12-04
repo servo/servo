@@ -28,7 +28,7 @@ use crate::fragment_tree::{
     BaseFragment, BaseFragmentInfo, BoxFragment, Fragment, FragmentAndLogicalRect,
     FragmentChildren, FragmentFlags, PhysicalBoxSides, TextFragment, WithLogicalRect,
 };
-use crate::geom::{LogicalRect, LogicalSides, LogicalVec2, PhysicalSize};
+use crate::geom::{LogicalRect, LogicalSides, LogicalVec2};
 use crate::positioned::{
     AbsolutelyPositionedBox, PositioningContext, PositioningContextLength, StaticPositionRect,
     relative_adjustement,
@@ -472,7 +472,7 @@ impl LineItemLayout<'_, '_> {
             FragmentChildren(inner_state.fragments_and_logical_rect),
             // Previously all the fragment's children were positioned relative to the linebox,
             // but they need to be made relative to this fragment.
-            content_size.to_physical_size(containing_block_writing_mode),
+            content_size,
             PhysicalBoxSides::from_logical(padding, border, margin, containing_block_writing_mode),
             None, /* specific_layout_info */
             containing_block_writing_mode,
@@ -484,7 +484,7 @@ impl LineItemLayout<'_, '_> {
         match inner_state.positioning_context_or_start_offset_in_parent {
             Either::Left(mut positioning_context) => {
                 positioning_context
-                    .layout_collected_children(self.layout.layout_context, &mut fragment);
+                    .layout_collected_children(self.layout.layout_context, &mut fragment, &content_size);
                 positioning_context.adjust_static_position_of_hoisted_fragments(
                     &content_rect,
                     containing_block_writing_mode,
@@ -603,7 +603,7 @@ impl LineItemLayout<'_, '_> {
             .fragments_and_logical_rect
             .push(FragmentAndLogicalRect::new(
                 Fragment::Text(Arc::new(TextFragment {
-                    base: BaseFragment::new(text_item.base_fragment_info, PhysicalSize::zero()),
+                    base: BaseFragment::new(text_item.base_fragment_info),
                     run_data: text_item.text_fragment_run_data,
                     font,
                     font_key,
