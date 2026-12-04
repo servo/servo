@@ -33,7 +33,6 @@ use url::Url;
 use web_atoms::local_name;
 use webrender_api::ImageKey;
 
-use crate::SharedStyle;
 use crate::containing_block::{ConstraintSpace, ContainingBlock};
 use crate::context::{LayoutContext, LayoutImageCacheResult};
 use crate::dom::NodeExt;
@@ -47,6 +46,7 @@ use crate::sizing::{
     ComputeInlineContentSizes, InlineContentSizesResult, LazySize, SizeConstraint,
 };
 use crate::style_ext::{AspectRatio, Clamp, ComputedValuesExt, LayoutStyle};
+use crate::{DisplayListBuilderArcRefCell, SharedStyle};
 
 #[derive(Debug, MallocSizeOf)]
 pub(crate) struct ReplacedContents {
@@ -546,7 +546,7 @@ impl ReplacedContents {
                     FragmentAndLogicalRect::new(
                         Fragment::Image(Arc::new(ImageFragment {
                             base,
-                            style: style.clone().into(),
+                            style: DisplayListBuilderArcRefCell::new(style.clone()),
                             selected_style: self.selected_style.clone(),
                             clip,
                             image_key: Some(image_key),
@@ -566,7 +566,7 @@ impl ReplacedContents {
                 vec![FragmentAndLogicalRect::new(
                     Fragment::Image(Arc::new(ImageFragment {
                         base,
-                        style: style.clone().into(),
+                        style: DisplayListBuilderArcRefCell::new(style.clone()),
                         selected_style: self.selected_style.clone(),
                         clip,
                         image_key: video_info.image_key,
@@ -599,7 +599,7 @@ impl ReplacedContents {
                 vec![FragmentAndLogicalRect::new(
                     Fragment::IFrame(Arc::new(IFrameFragment {
                         base,
-                        style: style.clone().into(),
+                        style: DisplayListBuilderArcRefCell::new(style.clone()),
                         pipeline_id: iframe.pipeline_id,
                     })),
                     logical_rect(rect),
@@ -619,7 +619,7 @@ impl ReplacedContents {
                 vec![FragmentAndLogicalRect::new(
                     Fragment::Image(Arc::new(ImageFragment {
                         base,
-                        style: style.clone().into(),
+                        style: DisplayListBuilderArcRefCell::new(style.clone()),
                         selected_style: self.selected_style.clone(),
                         clip,
                         image_key: Some(image_key),
@@ -677,7 +677,7 @@ impl ReplacedContents {
                         FragmentAndLogicalRect::new(
                             Fragment::Image(Arc::new(ImageFragment {
                                 base,
-                                style: style.clone().into(),
+                                style: DisplayListBuilderArcRefCell::new(style.clone()),
                                 selected_style: self.selected_style.clone(),
                                 clip,
                                 image_key: Some(image_key),

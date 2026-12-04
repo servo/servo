@@ -668,7 +668,7 @@ impl Layout for LayoutThread {
             self.stacking_context_tree
                 .borrow_mut()
                 .as_mut()
-                .map(|tree| HitTest::run(flags, tree, point))
+                .map(|tree| HitTest::run(flags, tree, point, None))
                 .unwrap_or_default()
         })
     }
