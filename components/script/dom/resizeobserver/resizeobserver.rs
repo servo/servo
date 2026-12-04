@@ -413,7 +413,7 @@ fn calculate_box_size(
             // but the spec will expand to cover all fragments.
             let content_box = target
                 .owner_window()
-                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Content, true)
+                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Content, true, true)
                 .unwrap_or_else(Rect::zero);
 
             (
@@ -426,7 +426,7 @@ fn calculate_box_size(
             // but the spec will expand to cover all fragments.
             let border_box = target
                 .owner_window()
-                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Border, true)
+                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Border, true, true)
                 .unwrap_or_else(Rect::zero);
             (
                 border_box.size.width.to_f64_px(),
@@ -437,7 +437,7 @@ fn calculate_box_size(
             let device_pixel_ratio = target.owner_window().device_pixel_ratio().get() as f64;
             let content_box = target
                 .owner_window()
-                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Content, true)
+                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Content, true, true)
                 .unwrap_or_else(Rect::zero);
             // This code is snapping both edges of the rect to device pixels and then calculating
             // the width. This gives the exact number of device pixels the rectangle takes up on
