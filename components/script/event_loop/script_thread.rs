@@ -2796,7 +2796,10 @@ impl ScriptThread {
             .get(&new_state.id)
             .and_then(Weak::upgrade)
         else {
-            warn!("trying to update unknown webview state for {:?}", new_state.id);
+            warn!(
+                "trying to update unknown webview state for {:?}",
+                new_state.id
+            );
             return;
         };
 
