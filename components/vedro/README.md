@@ -21,12 +21,13 @@ logic apart from how requests reach it.
 - `sql` (`vedro-sql`): a small SQL API that the backend uses instead of a
   specific SQL library. It follows rusqlite, plain SQL with bound parameters.
   The crate documentation has examples.
+- `backends/sqlite` (`vedro-sqlite`): the default implementation of
+  `vedro-sql`, on top of rusqlite.
 
 ## Status
 
 Backend code is moving here from `components/storage` step by step, with small
-cleanups before and after each move to keep it easy to review. Next comes a
-lower-level SQL abstraction, `vedro-sql`, with a default SQLite implementation
-and possibly one for OpenHarmony's RDB, and the registry will be changed to use
-it. The IndexedDB backend will follow the same path.
+cleanups before and after each move to keep it easy to review. The registry
+will be changed to use `vedro-sql`, and an implementation for OpenHarmony's RDB
+may follow. The IndexedDB backend will follow the same path.
 See [#50077](https://github.com/servo/servo/issues/50077) for the plan.

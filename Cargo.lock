@@ -11613,6 +11613,14 @@ name = "vedro-sql"
 version = "0.9.0"
 
 [[package]]
+name = "vedro-sqlite"
+version = "0.9.0"
+dependencies = [
+ "rusqlite",
+ "vedro-sql",
+]
+
+[[package]]
 name = "vedro-types"
 version = "0.9.0"
 dependencies = [
