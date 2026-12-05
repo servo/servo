@@ -288,6 +288,8 @@ pub(crate) mod mimetype;
 pub(crate) use self::mimetype::*;
 pub(crate) mod mutationobserver;
 pub(crate) use self::mutationobserver::*;
+pub(crate) mod navigation;
+pub(crate) use self::navigation::*;
 pub(crate) mod navigator;
 pub(crate) use self::navigator::*;
 pub(crate) mod node;

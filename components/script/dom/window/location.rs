@@ -22,7 +22,7 @@ use crate::dom::domstringlist::DOMStringList;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::urlhelper::UrlHelper;
 use crate::dom::window::Window;
-use crate::navigation::navigate;
+use crate::navigation::{NavigateOptions, UserNavigationInvolvement, navigate};
 
 #[derive(PartialEq)]
 pub(crate) enum NavigationType {
@@ -128,7 +128,14 @@ impl Location {
             history_handling
         };
         // Step 4. Navigate navigable to url using sourceDocument, with exceptionsEnabled set to true and historyHandling set to historyHandling.
-        navigate(cx, navigable, history_handling, false, load_data);
+        navigate(
+            cx,
+            navigable,
+            history_handling,
+            false,
+            load_data,
+            NavigateOptions::default(),
+        );
     }
 
     /// Navigate the relevant `Document`'s browsing context.
@@ -205,7 +212,23 @@ impl Location {
             source_document.has_trustworthy_ancestor_origin(),
             source_document.creation_sandboxing_flag_set_considering_parent_iframe(),
         );
-        navigate(cx, window, history_handling, reload_triggered, load_data);
+        let user_involvement = match navigation_type {
+            NavigationType::ReloadByConstellation => UserNavigationInvolvement::BrowserUI,
+            NavigationType::Normal | NavigationType::ReloadByScript => {
+                UserNavigationInvolvement::None
+            },
+        };
+        navigate(
+            cx,
+            window,
+            history_handling,
+            reload_triggered,
+            load_data,
+            NavigateOptions {
+                user_involvement,
+                ..Default::default()
+            },
+        );
     }
 
     /// Get if this `Location`'s [relevant `Document`][1] is non-null.
