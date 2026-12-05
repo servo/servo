@@ -683,7 +683,7 @@ impl AccessibilityNode {
     pub(super) fn set_role(
         &mut self,
         aria_role: Option<Role>,
-        html_element_role: Role,
+        implicit_role: Role,
     ) -> LocalAccessibilityDamage {
         let role = aria_role.unwrap_or(html_element_role);
         if role == self.accesskit_node.role() {
@@ -1086,7 +1086,7 @@ impl DirtyState {
 
 bitflags! {
     /// Flags which may be used in this or future updates to compute serialized properties for a
-    /// given AccessibilityNode.
+    /// given [`AccessibilityNode`].
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
     struct Flags: u16 {
         /// Whether the label for this node was computed from an author-provided name (e.g.
