@@ -351,7 +351,7 @@ impl HTMLButtonElement {
         self.validity_state(cx)
             .perform_validation_and_update(cx, ValidationFlags::all());
 
-        if let Some(form) = self.form_owner() {
+        if let Some(form) = self.form_owner_unrooted(cx.no_gc()) {
             form.invalidate_default_button(cx.no_gc());
         }
     }
@@ -555,7 +555,11 @@ impl Activatable for HTMLButtonElement {
         }
 
         // Step 2. If element's node document is not fully active, then return.
-        if !self.upcast::<Node>().owner_document().is_fully_active() {
+        if !self
+            .upcast::<Node>()
+            .owner_document_unrooted(cx.no_gc())
+            .is_fully_active()
+        {
             return;
         }
 

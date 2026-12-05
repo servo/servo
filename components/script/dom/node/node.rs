@@ -2465,7 +2465,7 @@ impl Node {
         };
 
         // Step 5. If node has a form owner:
-        if button.form_owner().is_some() {
+        if button.form_owner_unrooted(cx.no_gc()).is_some() {
             // Step 5.1. If element is a submit button, then return null.
             if button.is_submit_button() {
                 return None;

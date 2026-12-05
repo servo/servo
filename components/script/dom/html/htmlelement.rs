@@ -1042,12 +1042,11 @@ impl HTMLElement {
         }
 
         // 3. If node has a form owner and node is a submit button, then return null.
-        if self
-            .downcast::<HTMLButtonElement>()
-            .is_some_and(|button| button.form_owner().is_some() && button.is_submit_button()) ||
-            self.downcast::<HTMLInputElement>()
-                .is_some_and(|input| input.form_owner().is_some() && input.is_submit_button())
-        {
+        if self.downcast::<HTMLButtonElement>().is_some_and(|button| {
+            button.form_owner_unrooted(cx.no_gc()).is_some() && button.is_submit_button()
+        }) || self.downcast::<HTMLInputElement>().is_some_and(|input| {
+            input.form_owner_unrooted(cx.no_gc()).is_some() && input.is_submit_button()
+        }) {
             return None;
         }
 

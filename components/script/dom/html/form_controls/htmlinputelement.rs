@@ -2157,7 +2157,7 @@ impl HTMLInputElement {
 
     /// This updates the default state via the form owner in order to determine if this is the default button.
     fn update_default_state_indirectly(&self, no_gc: &NoGC) {
-        match self.form_owner() {
+        match self.form_owner_unrooted(no_gc) {
             Some(form) => form.invalidate_default_button(no_gc),
             None => self.update_default_state(false, no_gc),
         }
@@ -3151,7 +3151,9 @@ impl Activatable for HTMLInputElement {
 
         // Step 3. If element has a form owner and element's type attribute
         // is not in the Button state, then return.
-        if self.form_owner().is_some() && !matches!(*self.input_type(), InputType::Button(_)) {
+        if self.form_owner_unrooted(cx.no_gc()).is_some() &&
+            !matches!(*self.input_type(), InputType::Button(_))
+        {
             return;
         }
 
