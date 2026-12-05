@@ -21,6 +21,7 @@ use crate::dom::css::csspositiontryrule::CSSPositionTryRule;
 use crate::dom::css::cssstyledeclaration::{
     CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner,
 };
+use crate::dom::css::cssstyleproperties::css_properties;
 use crate::dom::window::Window;
 
 /// <https://drafts.csswg.org/css-anchor-position/#csspositiontrydescriptors>
@@ -50,311 +51,425 @@ impl CSSPositionTryDescriptors {
     }
 }
 
-/// <https://drafts.csswg.org/cssom/#dom-cssstyleproperties-camel-cased-attribute>.
-macro_rules! property {
-    ($getter:ident, $setter:ident, $id:path) => {
-        fn $getter(&self, no_gc: &NoGC) -> DOMString {
-            self.style_declaration
-                .get_property_value(no_gc, PropertyId::NonCustom($id.into()))
-        }
-
-        fn $setter(&self, cx: &mut JSContext, value: DOMString) -> ErrorResult {
-            self.style_declaration.set_property(
-                cx,
-                PropertyId::NonCustom($id.into()),
-                value,
-                DOMString::new(),
-            )
-        }
-    };
-}
-
 impl CSSPositionTryDescriptorsMethods<crate::DomTypeHolder> for CSSPositionTryDescriptors {
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin>
-    property!(Margin, SetMargin, ShorthandId::Margin);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margintop>
-    property!(MarginTop, SetMarginTop, LonghandId::MarginTop);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginright>
-    property!(MarginRight, SetMarginRight, LonghandId::MarginRight);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginbottom>
-    property!(MarginBottom, SetMarginBottom, LonghandId::MarginBottom);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginleft>
-    property!(MarginLeft, SetMarginLeft, LonghandId::MarginLeft);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginblock>
-    property!(MarginBlock, SetMarginBlock, ShorthandId::MarginBlock);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginblockstart>
-    property!(
-        MarginBlockStart,
-        SetMarginBlockStart,
-        LonghandId::MarginBlockStart
+    css_properties!(
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin>
+        [
+            Margin,
+            SetMargin,
+            PropertyId::NonCustom(ShorthandId::Margin.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margintop>
+        [
+            MarginTop,
+            SetMarginTop,
+            PropertyId::NonCustom(LonghandId::MarginTop.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginright>
+        [
+            MarginRight,
+            SetMarginRight,
+            PropertyId::NonCustom(LonghandId::MarginRight.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginbottom>
+        [
+            MarginBottom,
+            SetMarginBottom,
+            PropertyId::NonCustom(LonghandId::MarginBottom.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginleft>
+        [
+            MarginLeft,
+            SetMarginLeft,
+            PropertyId::NonCustom(LonghandId::MarginLeft.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginblock>
+        [
+            MarginBlock,
+            SetMarginBlock,
+            PropertyId::NonCustom(ShorthandId::MarginBlock.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginblockstart>
+        [
+            MarginBlockStart,
+            SetMarginBlockStart,
+            PropertyId::NonCustom(LonghandId::MarginBlockStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginblockend>
+        [
+            MarginBlockEnd,
+            SetMarginBlockEnd,
+            PropertyId::NonCustom(LonghandId::MarginBlockEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margininline>
+        [
+            MarginInline,
+            SetMarginInline,
+            PropertyId::NonCustom(ShorthandId::MarginInline.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margininlinestart>
+        [
+            MarginInlineStart,
+            SetMarginInlineStart,
+            PropertyId::NonCustom(LonghandId::MarginInlineStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margininlineend>
+        [
+            MarginInlineEnd,
+            SetMarginInlineEnd,
+            PropertyId::NonCustom(LonghandId::MarginInlineEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-top>
+        [
+            Margin_top,
+            SetMargin_top,
+            PropertyId::NonCustom(LonghandId::MarginTop.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-right>
+        [
+            Margin_right,
+            SetMargin_right,
+            PropertyId::NonCustom(LonghandId::MarginRight.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-bottom>
+        [
+            Margin_bottom,
+            SetMargin_bottom,
+            PropertyId::NonCustom(LonghandId::MarginBottom.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-left>
+        [
+            Margin_left,
+            SetMargin_left,
+            PropertyId::NonCustom(LonghandId::MarginLeft.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-block>
+        [
+            Margin_block,
+            SetMargin_block,
+            PropertyId::NonCustom(ShorthandId::MarginBlock.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-block-start>
+        [
+            Margin_block_start,
+            SetMargin_block_start,
+            PropertyId::NonCustom(LonghandId::MarginBlockStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-block-end>
+        [
+            Margin_block_end,
+            SetMargin_block_end,
+            PropertyId::NonCustom(LonghandId::MarginBlockEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-inline>
+        [
+            Margin_inline,
+            SetMargin_inline,
+            PropertyId::NonCustom(ShorthandId::MarginInline.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-inline-start>
+        [
+            Margin_inline_start,
+            SetMargin_inline_start,
+            PropertyId::NonCustom(LonghandId::MarginInlineStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-inline-end>
+        [
+            Margin_inline_end,
+            SetMargin_inline_end,
+            PropertyId::NonCustom(LonghandId::MarginInlineEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset>
+        [
+            Inset,
+            SetInset,
+            PropertyId::NonCustom(ShorthandId::Inset.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetblock>
+        [
+            InsetBlock,
+            SetInsetBlock,
+            PropertyId::NonCustom(ShorthandId::InsetBlock.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetblockstart>
+        [
+            InsetBlockStart,
+            SetInsetBlockStart,
+            PropertyId::NonCustom(LonghandId::InsetBlockStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetblockend>
+        [
+            InsetBlockEnd,
+            SetInsetBlockEnd,
+            PropertyId::NonCustom(LonghandId::InsetBlockEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetinline>
+        [
+            InsetInline,
+            SetInsetInline,
+            PropertyId::NonCustom(ShorthandId::InsetInline.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetinlinestart>
+        [
+            InsetInlineStart,
+            SetInsetInlineStart,
+            PropertyId::NonCustom(LonghandId::InsetInlineStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetinlineend>
+        [
+            InsetInlineEnd,
+            SetInsetInlineEnd,
+            PropertyId::NonCustom(LonghandId::InsetInlineEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-top>
+        [Top, SetTop, PropertyId::NonCustom(LonghandId::Top.into())],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-left>
+        [
+            Left,
+            SetLeft,
+            PropertyId::NonCustom(LonghandId::Left.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-right>
+        [
+            Right,
+            SetRight,
+            PropertyId::NonCustom(LonghandId::Right.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-bottom>
+        [
+            Bottom,
+            SetBottom,
+            PropertyId::NonCustom(LonghandId::Bottom.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-block>
+        [
+            Inset_block,
+            SetInset_block,
+            PropertyId::NonCustom(ShorthandId::InsetBlock.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-block-start>
+        [
+            Inset_block_start,
+            SetInset_block_start,
+            PropertyId::NonCustom(LonghandId::InsetBlockStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-block-end>
+        [
+            Inset_block_end,
+            SetInset_block_end,
+            PropertyId::NonCustom(LonghandId::InsetBlockEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-inline>
+        [
+            Inset_inline,
+            SetInset_inline,
+            PropertyId::NonCustom(ShorthandId::InsetInline.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-inline-start>
+        [
+            Inset_inline_start,
+            SetInset_inline_start,
+            PropertyId::NonCustom(LonghandId::InsetInlineStart.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-inline-end>
+        [
+            Inset_inline_end,
+            SetInset_inline_end,
+            PropertyId::NonCustom(LonghandId::InsetInlineEnd.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-width>
+        [
+            Width,
+            SetWidth,
+            PropertyId::NonCustom(LonghandId::Width.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-minwidth>
+        [
+            MinWidth,
+            SetMinWidth,
+            PropertyId::NonCustom(LonghandId::MinWidth.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxwidth>
+        [
+            MaxWidth,
+            SetMaxWidth,
+            PropertyId::NonCustom(LonghandId::MaxWidth.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-height>
+        [
+            Height,
+            SetHeight,
+            PropertyId::NonCustom(LonghandId::Height.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-minheight>
+        [
+            MinHeight,
+            SetMinHeight,
+            PropertyId::NonCustom(LonghandId::MinHeight.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxheight>
+        [
+            MaxHeight,
+            SetMaxHeight,
+            PropertyId::NonCustom(LonghandId::MaxHeight.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-blocksize>
+        [
+            BlockSize,
+            SetBlockSize,
+            PropertyId::NonCustom(LonghandId::BlockSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-minblocksize>
+        [
+            MinBlockSize,
+            SetMinBlockSize,
+            PropertyId::NonCustom(LonghandId::MinBlockSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxblocksize>
+        [
+            MaxBlockSize,
+            SetMaxBlockSize,
+            PropertyId::NonCustom(LonghandId::MaxBlockSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inlinesize>
+        [
+            InlineSize,
+            SetInlineSize,
+            PropertyId::NonCustom(LonghandId::InlineSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-mininlinesize>
+        [
+            MinInlineSize,
+            SetMinInlineSize,
+            PropertyId::NonCustom(LonghandId::MinInlineSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxinlinesize>
+        [
+            MaxInlineSize,
+            SetMaxInlineSize,
+            PropertyId::NonCustom(LonghandId::MaxInlineSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-width>
+        [
+            Min_width,
+            SetMin_width,
+            PropertyId::NonCustom(LonghandId::MinWidth.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-width>
+        [
+            Max_width,
+            SetMax_width,
+            PropertyId::NonCustom(LonghandId::MaxWidth.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-height>
+        [
+            Min_height,
+            SetMin_height,
+            PropertyId::NonCustom(LonghandId::MinHeight.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-height>
+        [
+            Max_height,
+            SetMax_height,
+            PropertyId::NonCustom(LonghandId::MaxHeight.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-block-size>
+        [
+            Block_size,
+            SetBlock_size,
+            PropertyId::NonCustom(LonghandId::BlockSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-block-size>
+        [
+            Min_block_size,
+            SetMin_block_size,
+            PropertyId::NonCustom(LonghandId::MinBlockSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-block-size>
+        [
+            Max_block_size,
+            SetMax_block_size,
+            PropertyId::NonCustom(LonghandId::MaxBlockSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inline-size>
+        [
+            Inline_size,
+            SetInline_size,
+            PropertyId::NonCustom(LonghandId::InlineSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-inline-size>
+        [
+            Min_inline_size,
+            SetMin_inline_size,
+            PropertyId::NonCustom(LonghandId::MinInlineSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-inline-size>
+        [
+            Max_inline_size,
+            SetMax_inline_size,
+            PropertyId::NonCustom(LonghandId::MaxInlineSize.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-placeself>
+        [
+            PlaceSelf,
+            SetPlaceSelf,
+            PropertyId::NonCustom(ShorthandId::PlaceSelf.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-alignself>
+        [
+            AlignSelf,
+            SetAlignSelf,
+            PropertyId::NonCustom(LonghandId::AlignSelf.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-justifyself>
+        [
+            JustifySelf,
+            SetJustifySelf,
+            PropertyId::NonCustom(LonghandId::JustifySelf.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-place-self>
+        [
+            Place_self,
+            SetPlace_self,
+            PropertyId::NonCustom(ShorthandId::PlaceSelf.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-align-self>
+        [
+            Align_self,
+            SetAlign_self,
+            PropertyId::NonCustom(LonghandId::AlignSelf.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-justify-self>
+        [
+            Justify_self,
+            SetJustify_self,
+            PropertyId::NonCustom(LonghandId::JustifySelf.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-positionanchor>
+        [
+            PositionAnchor,
+            SetPositionAnchor,
+            PropertyId::NonCustom(LonghandId::PositionAnchor.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-position-anchor>
+        [
+            Position_anchor,
+            SetPosition_anchor,
+            PropertyId::NonCustom(LonghandId::PositionAnchor.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-positionarea>
+        [
+            PositionArea,
+            SetPositionArea,
+            PropertyId::NonCustom(LonghandId::PositionArea.into())
+        ],
+        // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-position-area>
+        [
+            Position_area,
+            SetPosition_area,
+            PropertyId::NonCustom(LonghandId::PositionArea.into())
+        ],
     );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-marginblockend>
-    property!(
-        MarginBlockEnd,
-        SetMarginBlockEnd,
-        LonghandId::MarginBlockEnd
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margininline>
-    property!(MarginInline, SetMarginInline, ShorthandId::MarginInline);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margininlinestart>
-    property!(
-        MarginInlineStart,
-        SetMarginInlineStart,
-        LonghandId::MarginInlineStart
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margininlineend>
-    property!(
-        MarginInlineEnd,
-        SetMarginInlineEnd,
-        LonghandId::MarginInlineEnd
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-top>
-    property!(Margin_top, SetMargin_top, LonghandId::MarginTop);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-right>
-    property!(Margin_right, SetMargin_right, LonghandId::MarginRight);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-bottom>
-    property!(Margin_bottom, SetMargin_bottom, LonghandId::MarginBottom);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-left>
-    property!(Margin_left, SetMargin_left, LonghandId::MarginLeft);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-block>
-    property!(Margin_block, SetMargin_block, ShorthandId::MarginBlock);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-block-start>
-    property!(
-        Margin_block_start,
-        SetMargin_block_start,
-        LonghandId::MarginBlockStart
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-block-end>
-    property!(
-        Margin_block_end,
-        SetMargin_block_end,
-        LonghandId::MarginBlockEnd
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-inline>
-    property!(Margin_inline, SetMargin_inline, ShorthandId::MarginInline);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-inline-start>
-    property!(
-        Margin_inline_start,
-        SetMargin_inline_start,
-        LonghandId::MarginInlineStart
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-margin-inline-end>
-    property!(
-        Margin_inline_end,
-        SetMargin_inline_end,
-        LonghandId::MarginInlineEnd
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset>
-    property!(Inset, SetInset, ShorthandId::Inset);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetblock>
-    property!(InsetBlock, SetInsetBlock, ShorthandId::InsetBlock);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetblockstart>
-    property!(
-        InsetBlockStart,
-        SetInsetBlockStart,
-        LonghandId::InsetBlockStart
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetblockend>
-    property!(InsetBlockEnd, SetInsetBlockEnd, LonghandId::InsetBlockEnd);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetinline>
-    property!(InsetInline, SetInsetInline, ShorthandId::InsetInline);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetinlinestart>
-    property!(
-        InsetInlineStart,
-        SetInsetInlineStart,
-        LonghandId::InsetInlineStart
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-insetinlineend>
-    property!(
-        InsetInlineEnd,
-        SetInsetInlineEnd,
-        LonghandId::InsetInlineEnd
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-top>
-    property!(Top, SetTop, LonghandId::Top);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-left>
-    property!(Left, SetLeft, LonghandId::Left);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-right>
-    property!(Right, SetRight, LonghandId::Right);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-bottom>
-    property!(Bottom, SetBottom, LonghandId::Bottom);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-block>
-    property!(Inset_block, SetInset_block, ShorthandId::InsetBlock);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-block-start>
-    property!(
-        Inset_block_start,
-        SetInset_block_start,
-        LonghandId::InsetBlockStart
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-block-end>
-    property!(
-        Inset_block_end,
-        SetInset_block_end,
-        LonghandId::InsetBlockEnd
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-inline>
-    property!(Inset_inline, SetInset_inline, ShorthandId::InsetInline);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-inline-start>
-    property!(
-        Inset_inline_start,
-        SetInset_inline_start,
-        LonghandId::InsetInlineStart
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inset-inline-end>
-    property!(
-        Inset_inline_end,
-        SetInset_inline_end,
-        LonghandId::InsetInlineEnd
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-width>
-    property!(Width, SetWidth, LonghandId::Width);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-minwidth>
-    property!(MinWidth, SetMinWidth, LonghandId::MinWidth);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxwidth>
-    property!(MaxWidth, SetMaxWidth, LonghandId::MaxWidth);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-height>
-    property!(Height, SetHeight, LonghandId::Height);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-minheight>
-    property!(MinHeight, SetMinHeight, LonghandId::MinHeight);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxheight>
-    property!(MaxHeight, SetMaxHeight, LonghandId::MaxHeight);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-blocksize>
-    property!(BlockSize, SetBlockSize, LonghandId::BlockSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-minblocksize>
-    property!(MinBlockSize, SetMinBlockSize, LonghandId::MinBlockSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxblocksize>
-    property!(MaxBlockSize, SetMaxBlockSize, LonghandId::MaxBlockSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inlinesize>
-    property!(InlineSize, SetInlineSize, LonghandId::InlineSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-mininlinesize>
-    property!(MinInlineSize, SetMinInlineSize, LonghandId::MinInlineSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-maxinlinesize>
-    property!(MaxInlineSize, SetMaxInlineSize, LonghandId::MaxInlineSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-width>
-    property!(Min_width, SetMin_width, LonghandId::MinWidth);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-width>
-    property!(Max_width, SetMax_width, LonghandId::MaxWidth);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-height>
-    property!(Min_height, SetMin_height, LonghandId::MinHeight);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-height>
-    property!(Max_height, SetMax_height, LonghandId::MaxHeight);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-block-size>
-    property!(Block_size, SetBlock_size, LonghandId::BlockSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-block-size>
-    property!(Min_block_size, SetMin_block_size, LonghandId::MinBlockSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-block-size>
-    property!(Max_block_size, SetMax_block_size, LonghandId::MaxBlockSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-inline-size>
-    property!(Inline_size, SetInline_size, LonghandId::InlineSize);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-min-inline-size>
-    property!(
-        Min_inline_size,
-        SetMin_inline_size,
-        LonghandId::MinInlineSize
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-max-inline-size>
-    property!(
-        Max_inline_size,
-        SetMax_inline_size,
-        LonghandId::MaxInlineSize
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-placeself>
-    property!(PlaceSelf, SetPlaceSelf, ShorthandId::PlaceSelf);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-alignself>
-    property!(AlignSelf, SetAlignSelf, LonghandId::AlignSelf);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-justifyself>
-    property!(JustifySelf, SetJustifySelf, LonghandId::JustifySelf);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-place-self>
-    property!(Place_self, SetPlace_self, ShorthandId::PlaceSelf);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-align-self>
-    property!(Align_self, SetAlign_self, LonghandId::AlignSelf);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-justify-self>
-    property!(Justify_self, SetJustify_self, LonghandId::JustifySelf);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-positionanchor>
-    property!(
-        PositionAnchor,
-        SetPositionAnchor,
-        LonghandId::PositionAnchor
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-position-anchor>
-    property!(
-        Position_anchor,
-        SetPosition_anchor,
-        LonghandId::PositionAnchor
-    );
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-positionarea>
-    property!(PositionArea, SetPositionArea, LonghandId::PositionArea);
-
-    // <https://drafts.csswg.org/css-anchor-position/#dom-csspositiontrydescriptors-position-area>
-    property!(Position_area, SetPosition_area, LonghandId::PositionArea);
 
     fn Length(&self, cx: &JSContext) -> u32 {
         self.style_declaration.Length(cx.no_gc())

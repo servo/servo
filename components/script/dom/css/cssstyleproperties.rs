@@ -44,6 +44,7 @@ macro_rules! css_properties(
         )*
     );
 );
+pub(crate) use css_properties;
 
 impl CSSStyleProperties {
     #[cfg_attr(crown, expect(crown::unrooted_must_root))]
