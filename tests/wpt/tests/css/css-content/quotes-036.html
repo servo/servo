@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Generated Content test: quotes</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#quotes">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/5478#issuecomment-701507076">
+<link rel="help" href="https://github.com/servo/servo/issues/50516">
+<link rel="match" href="reference/quotes-036-ref.html">
+<meta name="assert" content="
+  `quotes: auto` chooses quotes using the language of the parent of the originating element,
+  not the language of the originating element itself.
+">
+
+<style>
+  body {
+    font: 32px/1.5 Arial, Helvetica, Noto Sans, DejaVu Sans, FreeSans, sans-serif;
+  }
+  div::before {
+    content: open-quote close-quote;
+  }
+  div > div {
+    border-top: 1px solid #ccc; /* Just decorative */
+  }
+</style>
+
+<body lang="en">
+  <div lang="fr">
+    <div lang="de">
+      <div lang="sv">
+        <div lang="nl">
+          <div lang="ja">
+            <div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>

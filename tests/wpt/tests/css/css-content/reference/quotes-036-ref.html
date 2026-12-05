@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Generated Content reference: quotes</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+
+<style>
+  body {
+    font: 32px/1.5 Arial, Helvetica, Noto Sans, DejaVu Sans, FreeSans, sans-serif;
+  }
+  .quote::before {
+    content: open-quote close-quote;
+  }
+  div .quote {
+    border-top: 1px solid #ccc; /* Just decorative */
+  }
+</style>
+
+<body lang="en">
+  <div class="quote"></div>
+  <div lang="fr">
+    <div class="quote"></div>
+    <div lang="de">
+      <div class="quote"></div>
+      <div lang="sv">
+        <div class="quote"></div>
+        <div lang="nl">
+          <div class="quote"></div>
+          <div lang="ja">
+            <div class="quote"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
