@@ -9528,7 +9528,6 @@ dependencies = [
  "servo-script-traits",
  "servo-script-webcrypto",
  "servo-script-webgpu",
- "servo-speech-traits",
  "servo-storage-traits",
  "servo-timers",
  "servo-tracing",
@@ -9727,14 +9726,6 @@ dependencies = [
  "servo-webgpu-traits",
  "stylo_atoms",
  "trait-set",
-]
-
-[[package]]
-name = "servo-speech-traits"
-version = "0.9.0"
-dependencies = [
- "malloc_size_of_derive",
- "servo-malloc-size-of",
 ]
 
 [[package]]
