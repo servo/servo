@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "components/media/examples",
     "components/svg",
+    "components/vedro/sql",
     "components/xpath",
     "ffi/capi",
     "ports/servoshell",
@@ -378,6 +379,7 @@ speech_traits = { package = "servo-speech-traits", version = "=0.9.0", path = "c
 storage_traits = { package = "servo-storage-traits", version = "=0.9.0", path = "components/shared/storage" }
 timers = { package = "servo-timers", version = "=0.9.0", path = "components/timers" }
 vedro = { version = "=0.9.0", path = "components/vedro/vedro" }
+vedro-sql = { version = "=0.9.0", path = "components/vedro/sql" }
 vedro-types = { version = "=0.9.0", path = "components/vedro/types" }
 webdriver_server = { package = "servo-webdriver-server", version = "=0.9.0", path = "components/webdriver_server" }
 webgl = { package = "servo-webgl", version = "=0.9.0", path = "components/webgl", default-features = false }

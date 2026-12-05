@@ -18,6 +18,9 @@ logic apart from how requests reach it.
 - `vedro` (`vedro`): the backend itself. It currently contains the client
   storage registry, which keeps track of sheds, shelves, buckets and bottles in
   SQLite.
+- `sql` (`vedro-sql`): a small SQL API that the backend uses instead of a
+  specific SQL library. It follows rusqlite, plain SQL with bound parameters.
+  The crate documentation has examples.
 
 ## Status
 
