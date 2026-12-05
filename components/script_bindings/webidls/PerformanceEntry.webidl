@@ -8,6 +8,7 @@
 
 [Exposed=(Window,Worker)]
 interface PerformanceEntry {
+  readonly attribute unsigned long long  id;
   readonly attribute DOMString           name;
   readonly attribute DOMString           entryType;
   readonly attribute DOMHighResTimeStamp startTime;

@@ -121,9 +121,14 @@ struct PerformanceObserver {
 #[dom_struct]
 pub(crate) struct Performance {
     eventtarget: EventTarget,
+    /// <https://www.w3.org/TR/performance-timeline/#dfn-performance-entry-buffer-map>
     buffer: DomRefCell<PerformanceEntryList>,
+    /// <https://www.w3.org/TR/performance-timeline/#dfn-list-of-registered-performance-observer-objects>
     observers: DomRefCell<Vec<PerformanceObserver>>,
+    /// <https://www.w3.org/TR/performance-timeline/#dfn-performance-observer-task-queued-flag>
     pending_notification_observers_task: Cell<bool>,
+    /// <https://www.w3.org/TR/performance-timeline/#dfn-last-performance-entry-id>
+    last_performance_entry_id: Cell<u64>,
     #[no_trace]
     /// The `timeOrigin` as described in
     /// <https://html.spec.whatwg.org/multipage/#concept-settings-object-time-origin>.
@@ -158,6 +163,10 @@ impl Performance {
             buffer: DomRefCell::new(PerformanceEntryList::new(Vec::new())),
             observers: DomRefCell::new(Vec::new()),
             pending_notification_observers_task: Cell::new(false),
+            // From: <https://www.w3.org/TR/performance-timeline/#dfn-last-performance-entry-id>
+            // An integer last performance entry id that is initially set to a random
+            // integer between 100 and 10000.
+            last_performance_entry_id: Cell::new(rand::random::<u64>() % 9901 + 100),
             time_origin,
             resource_timing_buffer_size_limit: Cell::new(250),
             resource_timing_buffer_current_size: Cell::new(0),
@@ -314,6 +323,25 @@ impl Performance {
             }));
     }
 
+    /// <https://www.w3.org/TR/performance-timeline/#dfn-generate-an-id>
+    ///
+    /// > When asked to generate an id for a PerformanceEntry entry, run the
+    /// > following steps:
+    /// >
+    /// > 1. Let relevantGlobal be entry's relevant global object.
+    /// > 2. Increase relevantGlobal's last performance entry id by a small number
+    /// >    chosen by the user agent.
+    /// > 3. Return relevantGlobal's last performance entry id.
+    pub(crate) fn generate_performance_entry_id(&self) -> u64 {
+        // `self` is the Performance object of the entry's relevant global object.
+        // Step 2. Increase the last performance entry id by a small number chosen
+        // by the user agent.
+        let id = self.last_performance_entry_id.get() + 1;
+        self.last_performance_entry_id.set(id);
+        // Step 3. Return the last performance entry id.
+        id
+    }
+
     /// Queue a notification for each performance observer interested in
     /// this type of performance entry and queue a low priority task to
     /// notify the observers if no other notification task is already queued.
@@ -323,6 +351,13 @@ impl Performance {
     /// Also this algorithm has been extented according to :
     /// <https://w3c.github.io/resource-timing/#sec-extensions-performance-interface>
     pub(crate) fn queue_entry(&self, entry: &PerformanceEntry) {
+        // From: <https://www.w3.org/TR/performance-timeline/#queue-a-performanceentry>
+        // Step 1. If newEntry's id is unset, set newEntry's id to the result of
+        // running generate an id for newEntry.
+        if entry.id().is_none() {
+            entry.set_id(self.generate_performance_entry_id());
+        }
+
         // https://w3c.github.io/performance-timeline/#dfn-determine-eligibility-for-adding-a-performance-entry
         if entry.entry_type() == EntryType::Resource && !self.should_queue_resource_entry(entry) {
             return;
@@ -355,6 +390,14 @@ impl Performance {
     /// <https://w3c.github.io/navigation-timing/#dfn-create-the-navigation-timing-entry>
     pub(crate) fn add_navigation_entry(&self, entry: &PerformanceEntry) {
         debug_assert!(entry.entry_type() == EntryType::Navigation);
+
+        // From: <https://www.w3.org/TR/performance-timeline/#queue-a-navigation-performanceentry>
+        // Step 1. Let id be the result of running generate an id for newEntry.
+        let id = self.generate_performance_entry_id();
+        // Step 2. Let relevantGlobal be newEntry's relevant global object. This is
+        // `self.global()`.
+        // Step 3. Set newEntry's id to id.
+        entry.set_id(id);
 
         let index = {
             let mut buffer = self.buffer.borrow_mut();

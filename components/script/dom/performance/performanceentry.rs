@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
@@ -124,6 +124,9 @@ pub(crate) struct PerformanceEntry {
     /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-duration>
     #[no_trace]
     duration: Duration,
+
+    /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-id>
+    id: Cell<Option<u64>>,
 }
 
 impl PerformanceEntry {
@@ -146,7 +149,20 @@ impl PerformanceEntry {
             entry_type,
             start_time,
             duration,
+            id: Cell::new(None),
         }
+    }
+
+    /// The id of this [`PerformanceEntry`], if it has been generated yet.
+    ///
+    /// <https://www.w3.org/TR/performance-timeline/#dfn-generate-an-id>
+    pub(crate) fn id(&self) -> Option<u64> {
+        self.id.get()
+    }
+
+    /// Set the id of this [`PerformanceEntry`].
+    pub(crate) fn set_id(&self, id: u64) {
+        self.id.set(Some(id));
     }
 
     /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-name>
@@ -161,6 +177,11 @@ impl PerformanceEntry {
 }
 
 impl PerformanceEntryMethods<crate::DomTypeHolder> for PerformanceEntry {
+    /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-id>
+    fn Id(&self) -> u64 {
+        self.id.get().unwrap_or(0)
+    }
+
     /// <https://w3c.github.io/performance-timeline/#dom-performanceentry-name>
     fn Name(&self) -> DOMString {
         {
