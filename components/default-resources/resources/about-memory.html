@@ -160,7 +160,7 @@
           window.gcButton.disabled = false;
         };
 
-        window.startButton.onclick = async () => {
+        async function measure() {
           let content = await navigator.servo.reportMemory();
           let reports = JSON.parse(content);
           if (reports.error) {
@@ -176,7 +176,14 @@
           }
 
           reports.forEach(reportsForProcess);
-        };
+        }
+
+        window.startButton.onclick = measure;
+
+        let params = new URLSearchParams(window.location.search);
+        if (params.get("report") === "1") {
+          measure();
+        }
       }
     </script>
     <style>
