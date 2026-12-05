@@ -266,7 +266,7 @@ struct ServoInner {
     site_data_manager: SiteDataManager,
     /// A struct that tracks ongoing JavaScript evaluations and is responsible for
     /// calling the callback when the evaluation is complete.
-    javascript_evaluator: Rc<RefCell<JavaScriptEvaluator>>,
+    javascript_evaluator: Rc<JavaScriptEvaluator>,
     /// Tracks whether we are in the process of shutting down, or have shut down.
     /// This is shared with `WebView`s and the `ServoRenderer`.
     shutdown_state: Rc<Cell<ShutdownState>>,
@@ -288,7 +288,6 @@ struct ServoInner {
     /// Geolocation watches that have been handed to a GeolocationDelegate grouped by the pipeline
     /// that asked for them.
     geolocation_watches: RefCell<FxHashMap<PipelineId, Vec<GeolocationWatchId>>>,
-    embedder_proxy: EmbedderProxy,
 }
 
 impl ServoInner {
@@ -865,12 +864,6 @@ impl ServoInner {
                     webview.process_accessibility_tree_update(tree_update, epoch);
                 }
             },
-            EmbedderMsg::PostMessage(webview_id, message_port_id, data) => {
-                let Some(webview) = self.get_webview_handle(webview_id) else {
-                    return;
-                };
-                webview.process_message_port_message(message_port_id, data);
-            },
         }
     }
 
@@ -904,7 +897,6 @@ impl ServoInner {
             },
             ConstellationToEmbedderMsg::FinishJavaScriptEvaluation(evaluation_id, result) => {
                 self.javascript_evaluator
-                    .borrow_mut()
                     .finish_evaluation(evaluation_id, result);
             },
             ConstellationToEmbedderMsg::InputEventsHandled(webview_id, event_outcomes) => {
@@ -968,6 +960,10 @@ impl ServoInner {
                         .delegate()
                         .notify_media_session_event(webview, media_session_event);
                 }
+            },
+            ConstellationToEmbedderMsg::PostMessage(message_port_id, data) => {
+                self.javascript_evaluator
+                    .handle_post_message(message_port_id, data);
             },
         }
     }
@@ -1108,7 +1104,7 @@ impl Servo {
         create_constellation(
             embedder_to_constellation_receiver,
             &paint.borrow(),
-            embedder_proxy.clone(),
+            embedder_proxy,
             constellation_embedder_proxy,
             paint_proxy,
             time_profiler_chan,
@@ -1144,9 +1140,7 @@ impl Servo {
                 public_storage_threads,
                 private_storage_threads,
             ),
-            javascript_evaluator: Rc::new(RefCell::new(JavaScriptEvaluator::new(
-                constellation_proxy.clone(),
-            ))),
+            javascript_evaluator: Rc::new(JavaScriptEvaluator::new(constellation_proxy.clone())),
             constellation_proxy,
             embedder_receiver,
             net_embedder_receiver,
@@ -1158,12 +1152,7 @@ impl Servo {
             pending_handled_input_events: Default::default(),
             event_loop_waker,
             geolocation_watches: Default::default(),
-            embedder_proxy,
         }))
-    }
-
-    pub(crate) fn embedder_proxy(&self) -> EmbedderProxy {
-        self.0.embedder_proxy.clone()
     }
 
     pub fn delegate(&self) -> Rc<dyn ServoDelegate> {
@@ -1263,8 +1252,8 @@ impl Servo {
         &self.0.constellation_proxy
     }
 
-    pub(crate) fn javascript_evaluator_mut<'a>(&'a self) -> RefMut<'a, JavaScriptEvaluator> {
-        self.0.javascript_evaluator.borrow_mut()
+    pub(crate) fn javascript_evaluator(&self) -> &JavaScriptEvaluator {
+        &self.0.javascript_evaluator
     }
 
     pub(crate) fn add_pending_handled_input_event(&self, residue_event: PendingHandledInputEvent) {

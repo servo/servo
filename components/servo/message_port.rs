@@ -2,73 +2,115 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use embedder_traits::{EmbedderMsg, EmbedderProxy, JSValue};
-use servo_base::generic_channel::GenericCallback;
-use servo_base::id::{MessagePortId, MessagePortRouterId, WebViewId};
-use servo_constellation_traits::{EmbedderToConstellationMessage, MessagePortMsg, PostMessageData};
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
 
-use crate::proxies::ConstellationProxy;
+use embedder_traits::SerializedMessagePort;
+use servo_base::id::MessagePortId;
+use servo_constellation_traits::EmbedderToConstellationMessage;
 
-pub struct MessagePort {
+use crate::javascript_evaluator::{JavaScriptEvaluator, JavaScriptValue};
+
+type MessagePortCallback = Box<dyn FnMut(JavaScriptValue)>;
+
+pub(crate) struct MessagePortInner {
+    javascript_evaluator: Rc<JavaScriptEvaluator>,
     port_id: MessagePortId,
-    entangled: MessagePortId,
-    constellation_proxy: ConstellationProxy,
+    entangled_port_id: MessagePortId,
+    pending_messages: RefCell<Vec<JavaScriptValue>>,
+    callback: RefCell<Option<MessagePortCallback>>,
+    shipped: Cell<bool>,
+}
+
+impl Drop for MessagePortInner {
+    fn drop(&mut self) {
+        if !self.shipped.get() {
+            self.javascript_evaluator.constellation_proxy().send(
+                EmbedderToConstellationMessage::MessagePortDropped(self.port_id),
+            );
+        }
+        self.javascript_evaluator.remove_message_port(self.port_id);
+    }
+}
+
+impl MessagePortInner {
+    pub(crate) fn handle_message(&self, message: JavaScriptValue) {
+        // Taking the callback prevents a double borrow issue if the callback tries to replace the
+        // callback in this MessagePort.
+        let Some(mut callback) = self.callback.borrow_mut().take() else {
+            self.pending_messages.borrow_mut().push(message);
+            return;
+        };
+        (callback)(message);
+        self.callback.borrow_mut().get_or_insert(callback);
+    }
+}
+
+#[derive(Clone)]
+pub struct MessagePort(Rc<MessagePortInner>);
+
+impl PartialEq for MessagePort {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.port_id == other.0.port_id
+    }
+}
+
+impl std::fmt::Debug for MessagePort {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MessagePort")
+            .field("port_id", &self.0.port_id)
+            .finish()
+    }
+}
+
+impl From<MessagePort> for SerializedMessagePort {
+    fn from(port: MessagePort) -> Self {
+        port.0.shipped.set(true);
+        Self {
+            id: port.0.port_id,
+            entangled_id: port.0.entangled_port_id,
+        }
+    }
 }
 
 impl MessagePort {
     pub(crate) fn new(
+        javascript_evaluator: Rc<JavaScriptEvaluator>,
         port_id: MessagePortId,
-        entangled: MessagePortId,
-        constellation_proxy: ConstellationProxy,
-        embedder_proxy: EmbedderProxy,
-        webview_id: WebViewId,
+        entangled_port_id: MessagePortId,
     ) -> MessagePort {
-        let port_control_callback = GenericCallback::new(move |message| match message {
-            Ok(message) => match message {
-                MessagePortMsg::CompleteTransfer(..) => {},
-                MessagePortMsg::CompletePendingTransfer(..) => {},
-                MessagePortMsg::CompleteDisentanglement(..) => unreachable!(),
-                MessagePortMsg::NewTask(message_port_id, task) => {
-                    let data = match task.data {
-                        PostMessageData::StructuredClone(..) => unreachable!(),
-                        PostMessageData::Serialized(data) => data,
-                    };
-                    let _ = embedder_proxy.send(EmbedderMsg::PostMessage(
-                        webview_id,
-                        message_port_id,
-                        data,
-                    ));
-                },
-            },
-            Err(err) => log::warn!("Error receiving a MessagePortMsg: {:?}", err),
-        })
-        .expect("could not create callback");
-
-        let router_id = MessagePortRouterId::new();
-        constellation_proxy.send(EmbedderToConstellationMessage::NewMessagePortRouter(
-            router_id,
-            port_control_callback,
-        ));
-        constellation_proxy.send(EmbedderToConstellationMessage::CompleteMessagePortTransfer(
-            router_id, port_id,
-        ));
-
-        MessagePort {
+        Self(Rc::new(MessagePortInner {
+            javascript_evaluator,
             port_id,
-            entangled,
-            constellation_proxy,
+            entangled_port_id,
+            pending_messages: Default::default(),
+            callback: Default::default(),
+            shipped: Default::default(),
+        }))
+    }
+
+    pub(crate) fn downgrade(&self) -> Weak<MessagePortInner> {
+        Rc::downgrade(&self.0)
+    }
+
+    pub fn post_message(&self, value: JavaScriptValue) {
+        if self.0.shipped.get() {
+            return;
         }
+
+        self.0.javascript_evaluator.constellation_proxy().send(
+            EmbedderToConstellationMessage::PostMessageFromMessagePort(
+                self.0.port_id,
+                value.convert(&SerializedMessagePort::from),
+            ),
+        );
     }
 
-    pub(crate) fn id(&self) -> MessagePortId {
-        self.port_id
-    }
-
-    pub fn post_message(&self, value: JSValue) {
-        self.constellation_proxy
-            .send(EmbedderToConstellationMessage::PostMessageToMessagePort(
-                self.entangled,
-                value,
-            ));
+    pub fn attach_callback(&self, mut callback: impl FnMut(JavaScriptValue) + 'static) {
+        let pending_messages = std::mem::take(&mut *self.0.pending_messages.borrow_mut());
+        for pending_message in pending_messages {
+            (callback)(pending_message);
+        }
+        *self.0.callback.borrow_mut() = Some(Box::new(callback));
     }
 }

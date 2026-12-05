@@ -7,7 +7,7 @@ mod common;
 
 use std::rc::Rc;
 
-use servo::{JSValue, WebViewBuilder};
+use servo::{JavaScriptValue, WebViewBuilder};
 use servo_config::prefs::Preferences;
 use url::Url;
 
@@ -41,7 +41,7 @@ fn test_paint_timing_js_api() {
         webview.clone(),
         "performance.getEntriesByType('paint').length;",
     );
-    assert_eq!(paint_entries, Ok(JSValue::Number(2.0)));
+    assert_eq!(paint_entries, Ok(JavaScriptValue::Number(2.0)));
 
     let first_paint = evaluate_javascript(
         &servo_test,
@@ -49,20 +49,20 @@ fn test_paint_timing_js_api() {
         "performance.getEntriesByName('first-paint')[0].toJSON();",
     );
 
-    if let Ok(JSValue::Object(obj)) = first_paint {
+    if let Ok(JavaScriptValue::Object(obj)) = first_paint {
         assert_eq!(
             obj.get("name"),
-            Some(JSValue::String("first-paint".to_string())).as_ref()
+            Some(JavaScriptValue::String("first-paint".to_string())).as_ref()
         );
         assert_eq!(
             obj.get("entryType"),
-            Some(JSValue::String("paint".to_string())).as_ref()
+            Some(JavaScriptValue::String("paint".to_string())).as_ref()
         );
         assert!(obj.get("startTime").is_some());
-        assert_eq!(obj.get("duration"), Some(JSValue::Number(0.0)).as_ref());
-        assert!(matches!(obj.get("paintTime"), Some(JSValue::Number(value)) if *value >= 0.0));
+        assert_eq!(obj.get("duration"), Some(JavaScriptValue::Number(0.0)).as_ref());
+        assert!(matches!(obj.get("paintTime"), Some(JavaScriptValue::Number(value)) if *value >= 0.0));
         assert!(
-            matches!(obj.get("presentationTime"), Some(JSValue::Number(value)) if *value >= 0.0)
+            matches!(obj.get("presentationTime"), Some(JavaScriptValue::Number(value)) if *value >= 0.0)
         );
     } else {
         panic!("first-paint entry is not an object");
@@ -74,20 +74,20 @@ fn test_paint_timing_js_api() {
         "performance.getEntriesByName('first-contentful-paint')[0].toJSON();",
     );
 
-    if let Ok(JSValue::Object(obj)) = first_contentful_paint {
+    if let Ok(JavaScriptValue::Object(obj)) = first_contentful_paint {
         assert_eq!(
             obj.get("name"),
-            Some(JSValue::String("first-contentful-paint".to_string())).as_ref()
+            Some(JavaScriptValue::String("first-contentful-paint".to_string())).as_ref()
         );
         assert_eq!(
             obj.get("entryType"),
-            Some(JSValue::String("paint".to_string())).as_ref()
+            Some(JavaScriptValue::String("paint".to_string())).as_ref()
         );
         assert!(obj.get("startTime").is_some());
-        assert_eq!(obj.get("duration"), Some(JSValue::Number(0.0)).as_ref());
-        assert!(matches!(obj.get("paintTime"), Some(JSValue::Number(value)) if *value >= 0.0));
+        assert_eq!(obj.get("duration"), Some(JavaScriptValue::Number(0.0)).as_ref());
+        assert!(matches!(obj.get("paintTime"), Some(JavaScriptValue::Number(value)) if *value >= 0.0));
         assert!(
-            matches!(obj.get("presentationTime"), Some(JSValue::Number(value)) if *value >= 0.0)
+            matches!(obj.get("presentationTime"), Some(JavaScriptValue::Number(value)) if *value >= 0.0)
         );
     } else {
         panic!("first-contentful-paint entry is not an object");
@@ -112,7 +112,7 @@ fn verify_first_paint(servo_test: &ServoTest, data_url: &str, expected_fp: i32) 
          });
          observer.observe({ type: 'paint', buffered: true });",
     );
-    assert_eq!(store_result, Ok(JSValue::Undefined));
+    assert_eq!(store_result, Ok(JavaScriptValue::Undefined));
 
     if expected_fp == 0 {
         let frame_store_result = evaluate_javascript(
@@ -132,7 +132,7 @@ fn verify_first_paint(servo_test: &ServoTest, data_url: &str, expected_fp: i32) 
              }
              frame();",
         );
-        assert_eq!(frame_store_result, Ok(JSValue::Undefined));
+        assert_eq!(frame_store_result, Ok(JavaScriptValue::Undefined));
     }
 
     loop {
@@ -143,7 +143,7 @@ fn verify_first_paint(servo_test: &ServoTest, data_url: &str, expected_fp: i32) 
         )
         .expect("error evaluating JS");
 
-        if entries_available == JSValue::Boolean(true) {
+        if entries_available == JavaScriptValue::Boolean(true) {
             break;
         }
     }
@@ -153,7 +153,7 @@ fn verify_first_paint(servo_test: &ServoTest, data_url: &str, expected_fp: i32) 
         webview.clone(),
         "performance.getEntriesByType('paint').length;",
     );
-    assert_eq!(paint_entries, Ok(JSValue::Number(expected_fp as f64)));
+    assert_eq!(paint_entries, Ok(JavaScriptValue::Number(expected_fp as f64)));
 
     if expected_fp > 0 {
         let first_paint = evaluate_javascript(
@@ -162,10 +162,10 @@ fn verify_first_paint(servo_test: &ServoTest, data_url: &str, expected_fp: i32) 
             "performance.getEntriesByName('first-paint')[0].toJSON();",
         );
 
-        if let Ok(JSValue::Object(obj)) = first_paint {
+        if let Ok(JavaScriptValue::Object(obj)) = first_paint {
             assert_eq!(
                 obj.get("name"),
-                Some(JSValue::String("first-paint".to_string())).as_ref()
+                Some(JavaScriptValue::String("first-paint".to_string())).as_ref()
             );
         } else {
             panic!("first-paint entry is not an object");

@@ -22,10 +22,9 @@ use hyper::{Request as HyperRequest, Response as HyperResponse};
 use image::RgbaImage;
 use itertools::Itertools;
 use net::test_util::{make_body, make_server, replace_host_table};
-use servo::JSValue::Boolean;
 use servo::profile_traits::mem::MemoryReportResult;
 use servo::{
-    CreateNewWebViewRequest, Cursor, EmbedderControl, InputEvent, InputMethodType, JSValue,
+    CreateNewWebViewRequest, Cursor, EmbedderControl, InputEvent, InputMethodType, JavaScriptValue,
     LoadStatus, MouseButton, MouseLeftViewportEvent, MouseMoveEvent, PrefValue, RenderingContext,
     Scroll, SimpleDialog, Theme, WebView, WebViewBuilder, WebViewDelegate, WebViewPoint,
     WebViewVector,
@@ -307,12 +306,12 @@ fn test_theme_change() {
 
     // The default theme is "light".
     let result = evaluate_javascript(&servo_test, webview.clone(), is_dark_theme_script);
-    assert_eq!(result, Ok(JSValue::Boolean(false)));
+    assert_eq!(result, Ok(JavaScriptValue::Boolean(false)));
 
     // Changing the theme updates the current page.
     webview.notify_theme_change(Theme::Dark);
     let result = evaluate_javascript(&servo_test, webview.clone(), is_dark_theme_script);
-    assert_eq!(result, Ok(JSValue::Boolean(true)));
+    assert_eq!(result, Ok(JavaScriptValue::Boolean(true)));
 
     delegate.reset();
     webview.load(Url::parse("data:text/html,page two").unwrap());
@@ -320,7 +319,7 @@ fn test_theme_change() {
 
     // The theme persists after a navigation.
     let result = evaluate_javascript(&servo_test, webview.clone(), is_dark_theme_script);
-    assert_eq!(result, Ok(JSValue::Boolean(true)));
+    assert_eq!(result, Ok(JavaScriptValue::Boolean(true)));
 
     // Now test the same thing, but setting the theme immediately after creating the WebView.
     let delegate = Rc::new(WebViewDelegateImpl::default());
@@ -330,7 +329,7 @@ fn test_theme_change() {
         .build();
     webview.notify_theme_change(Theme::Dark);
     let result = evaluate_javascript(&servo_test, webview.clone(), is_dark_theme_script);
-    assert_eq!(result, Ok(JSValue::Boolean(true)));
+    assert_eq!(result, Ok(JavaScriptValue::Boolean(true)));
 }
 
 #[test]
@@ -358,19 +357,19 @@ fn test_theme_change_media_query_event() {
 
     show_webview_and_wait_for_rendering_to_be_ready(&servo_test, &webview, &delegate);
     let result = evaluate_javascript(&servo_test, webview.clone(), "mediaQueryChanges");
-    assert_eq!(result, Ok(JSValue::Number(0.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(0.0)));
 
     webview.notify_theme_change(Theme::Dark);
 
     show_webview_and_wait_for_rendering_to_be_ready(&servo_test, &webview, &delegate);
     let result = evaluate_javascript(&servo_test, webview.clone(), "mediaQueryChanges");
-    assert_eq!(result, Ok(JSValue::Number(1.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(1.0)));
 
     webview.notify_theme_change(Theme::Light);
 
     show_webview_and_wait_for_rendering_to_be_ready(&servo_test, &webview, &delegate);
     let result = evaluate_javascript(&servo_test, webview.clone(), "mediaQueryChanges");
-    assert_eq!(result, Ok(JSValue::Number(2.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(2.0)));
 }
 
 #[test]
@@ -628,13 +627,15 @@ fn test_viewport_meta_tag_initial_scale() {
 
     // devicePixelRatio should be unaffected by Meta Tag.
     assert_eq!(
-        Ok(JSValue::Number(webview.hidpi_scale_factor().get() as f64)),
+        Ok(JavaScriptValue::Number(
+            webview.hidpi_scale_factor().get() as f64
+        )),
         evaluate_javascript(&servo_test, webview.clone(), "window.devicePixelRatio;")
     );
 
     // Meta Tag should affect VisualViewport Scale.
     assert_eq!(
-        Ok(JSValue::Number(initial_scale)),
+        Ok(JavaScriptValue::Number(initial_scale)),
         evaluate_javascript(&servo_test, webview.clone(), "window.visualViewport.scale;")
     );
 }
@@ -804,7 +805,7 @@ fn test_pinch_zoom_update_dom_visual_viewport() {
         webview.clone(),
         format!("window.visualViewport.{}", attribute),
     ) {
-        Ok(JSValue::Number(number)) => Some(number),
+        Ok(JavaScriptValue::Number(number)) => Some(number),
         _ => None,
     };
 
@@ -970,9 +971,9 @@ fn test_preferences_change() {
         // The backdrop-filter style is feature flagged by the layout_css_backdrop_filter_enabled
         // preference, so when it is disabled, the backdrop-filter style specified in the
         // stylesheet won't parse and the computed value undefined
-        Ok(JSValue::Array(vec![
-            JSValue::String(String::new()),
-            JSValue::String(String::new())
+        Ok(JavaScriptValue::Array(vec![
+            JavaScriptValue::String(String::new()),
+            JavaScriptValue::String(String::new())
         ])),
         evaluate_javascript(
             &servo_test,
@@ -993,9 +994,9 @@ fn test_preferences_change() {
     assert_eq!(
         // When layout_css_backdrop_filter_enabled is enabled, the backdrop-filter style specified
         // in the stylesheet will parse and the computed value will be that value
-        Ok(JSValue::Array(vec![
-            JSValue::String("sepia(1)".to_string()),
-            JSValue::String("opacity(0.5)".to_string())
+        Ok(JavaScriptValue::Array(vec![
+            JavaScriptValue::String("sepia(1)".to_string()),
+            JavaScriptValue::String("opacity(0.5)".to_string())
         ])),
         evaluate_javascript(
             &servo_test,
@@ -1229,9 +1230,9 @@ fn test_about_memory_page_loads() {
         )
         .expect("failed to evaluate javascript")
         {
-            Boolean(true) => false,
-            Boolean(false) => true,
-            value => panic!("unexpected JSValue: {value:?}"),
+            JavaScriptValue::Boolean(true) => false,
+            JavaScriptValue::Boolean(false) => true,
+            value => panic!("unexpected JavaScriptValue: {value:?}"),
         }
     });
 }

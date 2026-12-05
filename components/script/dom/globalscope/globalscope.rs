@@ -711,9 +711,9 @@ impl GlobalScope {
         // Fire an event named close at otherPort.
         dom_port.upcast().fire_event(cx, atom!("close"));
 
-        let res = self.script_to_constellation_chan().send(
-            ScriptToConstellationMessage::DisentanglePorts(port_id, None),
-        );
+        let res = self
+            .script_to_constellation_chan()
+            .send(ScriptToConstellationMessage::DisentanglePort(port_id));
         if res.is_err() {
             warn!("Sending DisentanglePorts failed");
         }
@@ -825,7 +825,7 @@ impl GlobalScope {
             .queue(task!(post_message: move || {
                 // Note: we do this in a task to ensure it doesn't affect messages that are still to be routed,
                 // see the task queueing in `post_messageport_msg`.
-                let res = chan.send(ScriptToConstellationMessage::DisentanglePorts(initiator_port, Some(other_port)));
+                let res = chan.send(ScriptToConstellationMessage::DisentanglePort(initiator_port));
                 if res.is_err() {
                     warn!("Sending DisentanglePorts failed");
                 }
@@ -913,9 +913,9 @@ impl GlobalScope {
                 // Fire an event named close at otherPort.
                 dom_port.upcast().fire_event(cx, atom!("close"));
 
-                let res = self.script_to_constellation_chan().send(
-                    ScriptToConstellationMessage::DisentanglePorts(*port_id, None),
-                );
+                let res = self
+                    .script_to_constellation_chan()
+                    .send(ScriptToConstellationMessage::DisentanglePort(*port_id));
                 if res.is_err() {
                     warn!("Sending DisentanglePorts failed");
                 }
@@ -1238,7 +1238,7 @@ impl GlobalScope {
                 // Note: both done in `structuredclone::read`.
                 let structured_clone_result = match data {
                     PostMessageData::StructuredClone(data) => {
-                        structuredclone::read(cx, self, data, message_clone.handle_mut())
+                        structuredclone::read(cx, self, *data, message_clone.handle_mut())
                     },
                     PostMessageData::Serialized(data) => {
                         let ports = crate::embedder_js::jsvalue_to_jsval(

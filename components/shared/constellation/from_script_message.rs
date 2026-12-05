@@ -693,12 +693,9 @@ pub enum ScriptToConstellationMessage {
     MessagePortShipped(MessagePortId),
     /// Entangle two message-ports.
     EntanglePorts(MessagePortId, MessagePortId),
-    /// Disentangle two message-ports.
-    /// The first is the initiator, the second the other port,
-    /// unless the message is sent to complete a disentanglement,
-    /// in which case the first one is the other port,
-    /// and the second is none.
-    DisentanglePorts(MessagePortId, Option<MessagePortId>),
+    /// Disentangle a MessagePort from any other MessagePort that it is entangled with.
+    /// The port argument is 'initiatorPort' from the specification.
+    DisentanglePort(MessagePortId),
     /// A global has started managing broadcast-channels.
     NewBroadcastChannelRouter(
         BroadcastChannelRouterId,

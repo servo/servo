@@ -28,27 +28,27 @@ pub(crate) fn jsvalue_to_jsval(
     match data {
         JSValue::Undefined => ().to_jsval(cx, out),
         JSValue::Null => out.set(NullValue()),
-        JSValue::Boolean(b) => b.to_jsval(cx, out),
-        JSValue::Number(n) => n.to_jsval(cx, out),
-        JSValue::String(s) => s.to_jsval(cx, out),
+        JSValue::Boolean(value) => value.to_jsval(cx, out),
+        JSValue::Number(value) => value.to_jsval(cx, out),
+        JSValue::String(value) => value.to_jsval(cx, out),
         JSValue::Element(..) |
         JSValue::ShadowRoot(..) |
         JSValue::Frame(..) |
         JSValue::Window(..) => todo!(),
-        JSValue::Array(a) => {
+        JSValue::Array(array) => {
             rooted_vec!(let mut values);
-            for v in a {
-                rooted!(&in(cx) let mut value: JSVal);
-                let inner_ports = jsvalue_to_jsval(cx, global, v, value.handle_mut());
-                values.push(Heap::boxed(value.get()));
+            for value in array {
+                rooted!(&in(cx) let mut js_value: JSVal);
+                let inner_ports = jsvalue_to_jsval(cx, global, value, js_value.handle_mut());
+                values.push(Heap::boxed(js_value.get()));
                 ports.extend(inner_ports);
             }
             values.to_jsval(cx, out);
         },
-        JSValue::Object(o) => {
-            rooted!(&in(cx) let mut obj = JS_NewObject(cx, None));
-            assert!(!obj.handle().is_null());
-            for (key, value) in o {
+        JSValue::Object(object) => {
+            rooted!(&in(cx) let mut js_object = JS_NewObject(cx, None));
+            assert!(!js_object.handle().is_null());
+            for (key, value) in object {
                 let Ok(key) = CString::new(key.as_bytes()) else {
                     continue;
                 };
@@ -56,7 +56,7 @@ pub(crate) fn jsvalue_to_jsval(
                 let inner_ports = jsvalue_to_jsval(cx, global, value, js_value.handle_mut());
                 assert!(JS_DefineProperty(
                     cx,
-                    obj.handle(),
+                    js_object.handle(),
                     &key,
                     js_value.handle(),
                     PropertyFlags::ENUMERABLE,
@@ -64,12 +64,13 @@ pub(crate) fn jsvalue_to_jsval(
                 ports.extend(inner_ports);
             }
         },
-        JSValue::MessagePort { id, entangled, .. } => {
-            let mut port_impl = MessagePortImpl::new(*id);
-            port_impl.entangle(*entangled);
-            port_impl.start();
+        JSValue::MessagePort(serialized_message_port) => {
+            let message_port_id = serialized_message_port.id;
+            let mut port_impl = MessagePortImpl::new(serialized_message_port.id);
+            port_impl.entangle(serialized_message_port.entangled_id);
             port_impl.set_has_been_shipped();
-            let port = MessagePort::transfer_receive(cx, global, *id, port_impl).unwrap();
+            let port =
+                MessagePort::transfer_receive(cx, global, message_port_id, port_impl).unwrap();
             port.to_jsval(cx, out);
             ports.push(port);
         },

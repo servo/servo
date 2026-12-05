@@ -10,8 +10,8 @@ use std::rc::Rc;
 
 use servo::{
     ClipboardDelegate, ContextMenu, ContextMenuAction, ContextMenuElementInformation,
-    ContextMenuElementInformationFlags, ContextMenuItem, EmbedderControl, JSValue, MouseButton,
-    StringRequest, WebView, WebViewBuilder,
+    ContextMenuElementInformationFlags, ContextMenuItem, EmbedderControl, JavaScriptValue,
+    MouseButton, StringRequest, WebView, WebViewBuilder,
 };
 use url::Url;
 use webrender_api::units::DevicePoint;
@@ -333,7 +333,7 @@ fn test_contextual_context_menu_select_all_and_copy() {
          selection.focusOffset == 1 && \
          selection.focusNode == document.body",
     );
-    assert_eq!(result, Ok(JSValue::Boolean(true)));
+    assert_eq!(result, Ok(JavaScriptValue::Boolean(true)));
 
     let context_menu = test.open_context_menu(DevicePoint::new(25.0, 25.0));
     assert_context_menu_items(
@@ -393,7 +393,10 @@ impl ContextMenuTest {
             webview,
             "document.querySelector('iframe').contentDocument.querySelector('a').href",
         );
-        assert_eq!(result, Ok(JSValue::String("https://servo.org/".into())));
+        assert_eq!(
+            result,
+            Ok(JavaScriptValue::String("https://servo.org/".into()))
+        );
         test
     }
 }

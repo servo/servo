@@ -14,7 +14,9 @@ use dpi::PhysicalSize;
 use embedder_traits::RefreshDriver;
 use euclid::default::Size2D as UntypedSize2D;
 use image::RgbaImage;
-use servo::{InputEvent, JSValue, MouseMoveEvent, RenderingContext, WebView, WebViewBuilder};
+use servo::{
+    InputEvent, JavaScriptValue, MouseMoveEvent, RenderingContext, WebView, WebViewBuilder,
+};
 use surfman::{Error, Surface, SurfaceTexture};
 use url::Url;
 use webrender_api::units::{DeviceIntRect, DevicePoint};
@@ -156,7 +158,7 @@ impl<'a> AnimatingWebView<'a> {
 
     fn frames_run(&self) -> f64 {
         match evaluate_javascript(self.servo_test, self.webview.clone(), "frames_run") {
-            Ok(JSValue::Number(frames_run)) => frames_run,
+            Ok(JavaScriptValue::Number(frames_run)) => frames_run,
             result => panic!("Could not read the number of frames run: {result:?}"),
         }
     }

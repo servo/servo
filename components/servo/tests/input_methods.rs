@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use embedder_traits::InputMethodType;
 use servo::{
-    EmbedderControl, ImeEvent, InputEvent, JSValue, Key, KeyState, KeyboardEvent, WebView,
+    EmbedderControl, ImeEvent, InputEvent, JavaScriptValue, Key, KeyState, KeyboardEvent, WebView,
     WebViewBuilder,
 };
 use url::Url;
@@ -87,7 +87,7 @@ impl InputMethodTest {
             self.webview.clone(),
             format!("document.activeElement === document.getElementById('{id}')"),
         );
-        let Ok(JSValue::Boolean(focused)) = value else {
+        let Ok(JavaScriptValue::Boolean(focused)) = value else {
             panic!("Should get a boolean from JS");
         };
         focused
@@ -120,7 +120,7 @@ impl InputMethodTest {
             self.webview.clone(),
             format!("document.getElementById('{id}').value"),
         );
-        let Ok(JSValue::String(content)) = value else {
+        let Ok(JavaScriptValue::String(content)) = value else {
             panic!("Should get a string from JS");
         };
         content
@@ -132,7 +132,7 @@ impl InputMethodTest {
             self.webview.clone(),
             format!("document.getElementById('{id}').selectionStart"),
         );
-        let Ok(JSValue::Number(start)) = start else {
+        let Ok(JavaScriptValue::Number(start)) = start else {
             panic!("Should get a string from JS");
         };
         let end = evaluate_javascript(
@@ -140,7 +140,7 @@ impl InputMethodTest {
             self.webview.clone(),
             format!("document.getElementById('{id}').selectionEnd"),
         );
-        let Ok(JSValue::Number(end)) = end else {
+        let Ok(JavaScriptValue::Number(end)) = end else {
             panic!("Should get a string from JS");
         };
         (start as usize, end as usize)
@@ -165,26 +165,27 @@ impl InputMethodTest {
         )
         .expect("JS evaluation should not fail");
         let js_events = match raw_events {
-            JSValue::Array(values) => values,
+            JavaScriptValue::Array(values) => values,
             _ => return Vec::new(),
         };
         js_events
             .into_iter()
             .filter_map(|js_value| {
-                let JSValue::Object(mut object) = js_value else {
+                let JavaScriptValue::Object(mut object) = js_value else {
                     panic!("Should not put non-object into window.input_method_test_received");
                 };
-                let Some(JSValue::String(name)) = object.remove("name") else {
+                let Some(JavaScriptValue::String(name)) = object.remove("name") else {
                     panic!("name should be a string");
                 };
                 let event = match name.as_str() {
                     "beforeinput" | "input" => {
-                        let Some(JSValue::String(input_type)) = object.remove("inputType") else {
+                        let Some(JavaScriptValue::String(input_type)) = object.remove("inputType")
+                        else {
                             panic!("inputType should be a string");
                         };
                         let data = match object.remove("data").unwrap() {
-                            JSValue::String(data) => Some(data),
-                            JSValue::Null => None,
+                            JavaScriptValue::String(data) => Some(data),
+                            JavaScriptValue::Null => None,
                             _ => panic!("data should be null or a string"),
                         };
                         if name == "beforeinput" {
@@ -194,7 +195,7 @@ impl InputMethodTest {
                         }
                     },
                     "compositionstart" | "compositionupdate" | "compositionend" => {
-                        let Some(JSValue::String(data)) = object.remove("data") else {
+                        let Some(JavaScriptValue::String(data)) = object.remove("data") else {
                             panic!("data should be a string");
                         };
                         match name.as_str() {

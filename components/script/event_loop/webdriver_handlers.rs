@@ -9,7 +9,8 @@ use std::ptr::NonNull;
 use cookie::Cookie;
 use embedder_traits::{
     CustomHandlersAutomationMode, JSValue, JavaScriptEvaluationError,
-    JavaScriptEvaluationResultSerializationError, WebDriverFrameId, WebDriverJSResult,
+    JavaScriptEvaluationResultSerializationError, SerializedMessagePort, WebDriverFrameId,
+    WebDriverJSResult,
 };
 use euclid::default::{Point2D, Rect, Size2D};
 use hyper_serde::Serde;
@@ -422,14 +423,22 @@ fn jsval_to_webdriver_inner(
         if let Ok(message_port) = unsafe { root_from_object::<MessagePort>(cx, *object) } &&
             allow_messageport
         {
+            if message_port.disentangled() {
+                return Err(JavaScriptEvaluationError::SerializationError(
+                    JavaScriptEvaluationResultSerializationError::OtherJavaScriptError,
+                ));
+            }
+
             let (_, message_port_impl) = message_port.transfer(cx).unwrap();
-            let entangled_id = message_port_impl.entangled_port_id().unwrap();
+            let entangled_id = message_port_impl
+                .entangled_port_id()
+                .expect("Guaranteed by entangled check above");
+
             global_scope.mark_port_special(entangled_id);
-            Ok(JSValue::MessagePort {
-                webview_id: global_scope.webview_id().unwrap(),
+            Ok(JSValue::MessagePort(SerializedMessagePort {
                 id: *message_port_impl.message_port_id(),
-                entangled: entangled_id,
-            })
+                entangled_id,
+            }))
         } else if let Ok(element) = unsafe { root_from_object::<Element>(cx, *object) } {
             // If the element is stale, return error with error code stale element reference.
             if is_stale(&element) {

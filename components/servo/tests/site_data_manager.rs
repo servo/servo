@@ -17,7 +17,7 @@ use hyper::{Request as HyperRequest, Response as HyperResponse};
 use net::test_util::{Server, make_body, make_server, replace_host_table};
 use net_traits::CookieSource;
 use net_traits::blob_url_store::UrlWithBlobClaim;
-use servo::{JSValue, Servo, ServoUrl, SiteData, StorageType, WebView, WebViewBuilder};
+use servo::{JavaScriptValue, Servo, ServoUrl, SiteData, StorageType, WebView, WebViewBuilder};
 
 use crate::common::{ServoTest, WebViewDelegateImpl, evaluate_javascript};
 
@@ -607,13 +607,15 @@ fn test_clear_cookies() {
     );
     assert_eq!(
         result,
-        Ok(JSValue::String("foo1=bar1; foo2=bar2; foo3=bar3".into()))
+        Ok(JavaScriptValue::String(
+            "foo1=bar1; foo2=bar2; foo3=bar3".into()
+        ))
     );
 
     servo_test.servo().site_data_manager().clear_cookies(None);
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "document.cookie");
-    assert_eq!(result, Ok(JSValue::String(String::new())));
+    assert_eq!(result, Ok(JavaScriptValue::String(String::new())));
 }
 
 #[test]

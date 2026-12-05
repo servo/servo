@@ -572,9 +572,6 @@ pub enum EmbedderMsg {
     InputEventsHandled(WebViewId, Vec<InputEventOutcome>),
     /// Send the embedder an accessibility tree update.
     AccessibilityTreeUpdate(WebViewId, TreeUpdate, Epoch),
-    /// Inform the embedding layer that a MessagePort has posted a message to
-    /// an entanged MessagePort owned by the embedder.
-    PostMessage(WebViewId, MessagePortId, JSValue),
 }
 
 impl Debug for EmbedderMsg {
@@ -1063,9 +1060,11 @@ impl Display for FocusSequenceNumber {
 #[derive(Clone, Copy, Deserialize, Eq, Hash, PartialEq, Serialize)]
 pub struct JavaScriptEvaluationId(pub usize);
 
-/// A JavaScript value produced by evaluation of a script.
+/// The Servo-private JavaScript value produced by evaluation of a script. This is
+/// converted in the embedding layer into a public-facing value so that the `MessagePort`
+/// variant can be turned into an API struct.
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, PartialEq, Serialize)]
-pub enum JSValue {
+pub enum GenericJavaScriptValue<MessagePortType> {
     Undefined,
     Null,
     Boolean(bool),
@@ -1075,13 +1074,62 @@ pub enum JSValue {
     ShadowRoot(String),
     Frame(String),
     Window(String),
-    Array(Vec<JSValue>),
-    Object(HashMap<String, JSValue>),
-    MessagePort {
-        webview_id: WebViewId,
-        id: MessagePortId,
-        entangled: MessagePortId,
-    },
+    Array(Vec<GenericJavaScriptValue<MessagePortType>>),
+    Object(HashMap<String, GenericJavaScriptValue<MessagePortType>>),
+    MessagePort(MessagePortType),
+}
+
+impl<MessagePortType> GenericJavaScriptValue<MessagePortType> {
+    pub fn convert<OtherMessagePortType>(
+        self,
+        conversion: &impl Fn(MessagePortType) -> OtherMessagePortType,
+    ) -> GenericJavaScriptValue<OtherMessagePortType> {
+        match self {
+            Self::Undefined => GenericJavaScriptValue::Undefined,
+            Self::Null => GenericJavaScriptValue::Null,
+            Self::Boolean(value) => GenericJavaScriptValue::Boolean(value),
+            Self::Number(value) => GenericJavaScriptValue::Number(value),
+            Self::String(value) => GenericJavaScriptValue::String(value),
+            Self::Element(value) => GenericJavaScriptValue::Element(value),
+            Self::ShadowRoot(value) => GenericJavaScriptValue::ShadowRoot(value),
+            Self::Frame(value) => GenericJavaScriptValue::Frame(value),
+            Self::Window(value) => GenericJavaScriptValue::Window(value),
+            Self::Array(values) => GenericJavaScriptValue::Array(
+                values
+                    .into_iter()
+                    .map(|value| value.convert(conversion))
+                    .collect(),
+            ),
+            Self::Object(values) => GenericJavaScriptValue::Object(
+                values
+                    .into_iter()
+                    .map(|(key, value)| (key, value.convert(conversion)))
+                    .collect(),
+            ),
+            Self::MessagePort(message_port) => {
+                GenericJavaScriptValue::MessagePort(conversion(message_port))
+            },
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, MallocSizeOf, PartialEq, Serialize)]
+pub struct SerializedMessagePort {
+    pub id: MessagePortId,
+    pub entangled_id: MessagePortId,
+}
+
+pub type JSValue = GenericJavaScriptValue<SerializedMessagePort>;
+
+impl JSValue {
+    pub fn message_port_ids(&self) -> Vec<MessagePortId> {
+        match self {
+            Self::Array(values) => values.iter().flat_map(Self::message_port_ids).collect(),
+            Self::Object(values) => values.values().flat_map(Self::message_port_ids).collect(),
+            Self::MessagePort(message_port) => vec![message_port.id],
+            _ => vec![],
+        }
+    }
 }
 
 /// Information about a JavaScript error that occured during the evaluation of a script.

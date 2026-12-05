@@ -7,7 +7,7 @@ mod common;
 
 use std::rc::Rc;
 
-use servo::{JSValue, WebViewBuilder};
+use servo::{JavaScriptValue, WebViewBuilder};
 use servo_config::prefs::Preferences;
 use url::Url;
 
@@ -125,7 +125,7 @@ fn test_vertex_array_objects_and_buffers_collected_together() {
         .build();
 
     let result = evaluate_javascript(&servo_test, webview.clone(), CREATE_SCENES);
-    let Ok(JSValue::Object(status)) = &result else {
+    let Ok(JavaScriptValue::Object(status)) = &result else {
         panic!("Setting up the WebGL scenes failed: {result:?}");
     };
     eprintln!("WebGL setup: {status:?}");
@@ -133,14 +133,14 @@ fn test_vertex_array_objects_and_buffers_collected_together() {
     // the same VertexArrayObject code and is only exercised when available.
     assert_eq!(
         status.get("webgl2"),
-        Some(&JSValue::String("ok".into())),
+        Some(&JavaScriptValue::String("ok".into())),
         "WebGL 2 is needed to reproduce the three.js case",
     );
 
     // The page must still answer after the mid-page collection.
     assert_eq!(
         evaluate_javascript(&servo_test, webview.clone(), "true"),
-        Ok(JSValue::Boolean(true)),
+        Ok(JavaScriptValue::Boolean(true)),
     );
     assert_eq!(
         delegate.crashes.get(),

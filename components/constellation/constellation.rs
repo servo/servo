@@ -205,9 +205,10 @@ type PendingApprovalNavigations = FxHashMap<PipelineId, PendingApprovalNavigatio
 #[derive(Debug)]
 /// The state used by MessagePortInfo to represent the various states the port can be in.
 enum TransferState {
-    /// The port is currently managed by a given global,
-    /// identified by its router id.
+    /// The port is currently managed by a given global, identified by its router id.
     Managed(MessagePortRouterId),
+    /// The port is currently managed by the embedder.
+    Embedder,
     /// The port is currently in-transfer,
     /// and incoming tasks should be buffered until it becomes managed again.
     TransferInProgress(VecDeque<PortMessageTask>),
@@ -226,9 +227,9 @@ enum TransferState {
 }
 
 #[derive(Debug)]
-/// Info related to a message-port tracked by the constellation.
+/// Info related to a MessagePort tracked by the constellation.
 struct MessagePortInfo {
-    /// The current state of the messageport.
+    /// The current state of the MessagePort.
     state: TransferState,
 
     /// The id of the entangled port, if any.
@@ -1521,53 +1522,12 @@ where
             EmbedderToConstellationMessage::StoreCacheToDisk(sender) => {
                 self.public_resource_threads.store_cache_to_disk(sender);
             },
-            EmbedderToConstellationMessage::PostMessageToMessagePort(port_id, data) => {
-                self.process_any_message_ports(&data);
-                let task = PortMessageTask {
-                    origin: ImmutableOrigin::new_opaque(),
-                    data: PostMessageData::Serialized(data),
-                };
-                self.handle_reroute_messageport(port_id, task);
+            EmbedderToConstellationMessage::PostMessageFromMessagePort(port_id, data) => {
+                self.handle_embedder_post_message_from_message_port(port_id, data);
             },
-            EmbedderToConstellationMessage::NewMessagePortRouter(router_id, callback) => {
-                self.handle_new_messageport_router(router_id, callback)
+            EmbedderToConstellationMessage::MessagePortDropped(message_port_id) => {
+                self.handle_disentangle_message_port(message_port_id);
             },
-            EmbedderToConstellationMessage::CompleteMessagePortTransfer(
-                router_id,
-                message_port_id,
-            ) => {
-                self.handle_complete_message_port_transfer(router_id, vec![message_port_id]);
-                self.handle_message_port_transfer_completed(Some(router_id), vec![message_port_id]);
-            },
-        }
-    }
-
-    fn process_any_message_ports(&mut self, data: &JSValue) {
-        fn extract_port_ids(value: &JSValue) -> Vec<MessagePortId> {
-            match value {
-                JSValue::Undefined |
-                JSValue::Null |
-                JSValue::Boolean(..) |
-                JSValue::Number(..) |
-                JSValue::String(..) |
-                JSValue::Element(..) |
-                JSValue::ShadowRoot(..) |
-                JSValue::Frame(..) |
-                JSValue::Window(..) => vec![],
-                JSValue::Array(array) => array
-                    .iter()
-                    .flat_map(|value| extract_port_ids(value))
-                    .collect(),
-                JSValue::Object(object) => object
-                    .values()
-                    .flat_map(|value| extract_port_ids(value))
-                    .collect(),
-                JSValue::MessagePort { id, .. } => vec![*id],
-            }
-        }
-
-        for port_id in extract_port_ids(data) {
-            self.handle_messageport_shipped(port_id);
         }
     }
 
@@ -1719,25 +1679,25 @@ where
                 self.handle_message_port_transfer_failed(failed);
             },
             ScriptToConstellationMessage::RerouteMessagePort(port_id, task) => {
-                self.handle_reroute_messageport(port_id, task);
+                self.handle_reroute_message_port(port_id, task);
             },
             ScriptToConstellationMessage::MessagePortShipped(port_id) => {
-                self.handle_messageport_shipped(port_id);
+                self.handle_message_port_shipped(port_id);
             },
             ScriptToConstellationMessage::NewMessagePortRouter(router_id, callback) => {
-                self.handle_new_messageport_router(router_id, callback);
+                self.handle_new_message_port_router(router_id, callback);
             },
             ScriptToConstellationMessage::RemoveMessagePortRouter(router_id) => {
-                self.handle_remove_messageport_router(router_id);
+                self.handle_remove_message_port_router(router_id);
             },
             ScriptToConstellationMessage::NewMessagePort(router_id, port_id) => {
-                self.handle_new_messageport(router_id, port_id);
+                self.handle_new_message_port(router_id, port_id);
             },
             ScriptToConstellationMessage::EntanglePorts(port1, port2) => {
-                self.handle_entangle_messageports(port1, port2);
+                self.handle_entangle_message_ports(port1, port2);
             },
-            ScriptToConstellationMessage::DisentanglePorts(port1, port2) => {
-                self.handle_disentangle_messageports(port1, port2);
+            ScriptToConstellationMessage::DisentanglePort(port1) => {
+                self.handle_disentangle_message_port(port1);
             },
             ScriptToConstellationMessage::NewBroadcastChannelRouter(
                 router_id,
@@ -2502,7 +2462,33 @@ where
     }
 
     #[servo_tracing::instrument(skip_all)]
-    fn handle_reroute_messageport(&mut self, port_id: MessagePortId, task: PortMessageTask) {
+    fn handle_embedder_post_message_from_message_port(
+        &mut self,
+        source_message_port_id: MessagePortId,
+        data: JSValue,
+    ) {
+        let Some(entangled_with) = self
+            .message_ports
+            .get(&source_message_port_id)
+            .and_then(|info| info.entangled_with)
+        else {
+            // If the port on the other side has closed, then we don't have to do anything, but
+            // maybe we should inform the emedder somehow.
+            return;
+        };
+
+        for port_id in data.message_port_ids() {
+            self.handle_message_port_shipped(port_id);
+        }
+        let task = PortMessageTask {
+            origin: ImmutableOrigin::new_opaque(),
+            data: PostMessageData::Serialized(data),
+        };
+        self.handle_reroute_message_port(entangled_with, task);
+    }
+
+    #[servo_tracing::instrument(skip_all)]
+    fn handle_reroute_message_port(&mut self, port_id: MessagePortId, task: PortMessageTask) {
         let Some(info) = self.message_ports.get_mut(&port_id) else {
             return warn!(
                 "Constellation asked to re-route msg to unknown messageport {:?}",
@@ -2520,6 +2506,7 @@ where
                     warn!("No message-port sender for {:?}", router_id);
                 }
             },
+            TransferState::Embedder => self.send_message_port_message_to_embedder(port_id, task),
             TransferState::TransferInProgress(queue) => queue.push_back(task),
             TransferState::CompletionFailed(queue) => queue.push_back(task),
             TransferState::CompletionRequested(_, queue) => queue.push_back(task),
@@ -2527,10 +2514,10 @@ where
     }
 
     #[servo_tracing::instrument(skip_all)]
-    fn handle_messageport_shipped(&mut self, port_id: MessagePortId) {
+    fn handle_message_port_shipped(&mut self, port_id: MessagePortId) {
         if let Some(info) = self.message_ports.get_mut(&port_id) {
             match info.state {
-                TransferState::Managed(_) => {
+                TransferState::Managed(_) | TransferState::Embedder => {
                     // If shipped while managed, note the start of a transfer.
                     info.state = TransferState::TransferInProgress(VecDeque::new());
                 },
@@ -2551,7 +2538,7 @@ where
         }
     }
 
-    fn handle_new_messageport_router(
+    fn handle_new_message_port_router(
         &mut self,
         router_id: MessagePortRouterId,
         message_port_callbacks: GenericCallback<MessagePortMsg>,
@@ -2560,11 +2547,11 @@ where
             .insert(router_id, message_port_callbacks);
     }
 
-    fn handle_remove_messageport_router(&mut self, router_id: MessagePortRouterId) {
+    fn handle_remove_message_port_router(&mut self, router_id: MessagePortRouterId) {
         self.message_port_routers.remove(&router_id);
     }
 
-    fn handle_new_messageport(&mut self, router_id: MessagePortRouterId, port_id: MessagePortId) {
+    fn handle_new_message_port(&mut self, router_id: MessagePortRouterId, port_id: MessagePortId) {
         match self.message_ports.entry(port_id) {
             // If it's a new port, we should not know about it.
             Entry::Occupied(_) => warn!(
@@ -2582,7 +2569,7 @@ where
     }
 
     #[servo_tracing::instrument(skip_all)]
-    fn handle_entangle_messageports(&mut self, port1: MessagePortId, port2: MessagePortId) {
+    fn handle_entangle_message_ports(&mut self, port1: MessagePortId, port2: MessagePortId) {
         if let Some(info) = self.message_ports.get_mut(&port1) {
             info.entangled_with = Some(port2);
         } else {
@@ -2601,51 +2588,82 @@ where
         }
     }
 
+    fn handle_message_port_sent_to_embedder(&mut self, port_id: MessagePortId) {
+        let Some(message_port) = self.message_ports.get_mut(&port_id) else {
+            return warn!("Unknown message port sent to embedder");
+        };
+        if !matches!(&message_port.state, TransferState::TransferInProgress(..)) {
+            return warn!("MessagePort in unexpected state.");
+        };
+        let previous_state = std::mem::replace(&mut message_port.state, TransferState::Embedder);
+
+        if let TransferState::TransferInProgress(tasks) = previous_state {
+            for task in tasks {
+                self.send_message_port_message_to_embedder(port_id, task);
+            }
+        }
+    }
+
     #[servo_tracing::instrument(skip_all)]
-    /// <https://html.spec.whatwg.org/multipage/#disentangle>
-    fn handle_disentangle_messageports(
+    fn send_message_port_message_to_embedder(
         &mut self,
-        port1: MessagePortId,
-        port2: Option<MessagePortId>,
+        port_id: MessagePortId,
+        task: PortMessageTask,
     ) {
-        // Disentangle initiatorPort and otherPort,
-        // so that they are no longer entangled or associated with each other.
-        // Note: If `port2` is some, then this is the first message
-        // and `port1` is the initiatorPort, `port2` is the otherPort.
-        // We can immediately remove the initiator.
-        let _ = self.message_ports.remove(&port1);
+        match task.data {
+            PostMessageData::StructuredClone(..) => {
+                warn!("Sending structured clone data to the embedder is unsupported")
+            },
+            PostMessageData::Serialized(value) => {
+                for sent_port_id in value.message_port_ids() {
+                    self.handle_message_port_sent_to_embedder(sent_port_id);
+                }
+                self.constellation_to_embedder_proxy
+                    .send(ConstellationToEmbedderMsg::PostMessage(port_id, value));
+            },
+        }
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#disentangle>
+    #[servo_tracing::instrument(skip_all)]
+    fn handle_disentangle_message_port(&mut self, initiator_port: MessagePortId) {
+        // Disentangle initiatorPort and otherPort, so that they are no longer entangled or
+        // associated with each other.
+        let Some(info) = self.message_ports.remove(&initiator_port) else {
+            return;
+        };
 
         // Note: the none case is when otherPort sent this message
         // in response to completing its own local disentanglement.
-        let Some(port2) = port2 else {
+        let Some(other_port) = info.entangled_with else {
+            return;
+        };
+        let Some(info) = self.message_ports.get_mut(&other_port) else {
+            warn!("Constellation asked to disentangle unknown messageport: {other_port:?}");
             return;
         };
 
         // Start disentanglement of the other port.
-        if let Some(info) = self.message_ports.get_mut(&port2) {
-            info.entangled_with = None;
-            match &mut info.state {
-                TransferState::Managed(router_id) |
-                TransferState::CompletionInProgress(router_id) => {
-                    // We try to disentangle the other port now,
-                    // and if it has been transfered out by the time the message is received,
-                    // it will be ignored,
-                    // and disentanglement will be completed as part of the transfer.
-                    if let Some(ipc_sender) = self.message_port_routers.get(router_id) {
-                        let _ = ipc_sender.send(MessagePortMsg::CompleteDisentanglement(port2));
-                    } else {
-                        warn!("No message-port sender for {:?}", router_id);
-                    }
-                },
-                _ => {
-                    // Note: the port is in transfer, disentanglement will complete along with it.
-                },
-            }
-        } else {
-            warn!(
-                "Constellation asked to disentangle unknown messageport: {:?}",
-                port2
-            );
+        info.entangled_with = None;
+        match &mut info.state {
+            TransferState::Managed(router_id) | TransferState::CompletionInProgress(router_id) => {
+                // We try to disentangle the other port now,
+                // and if it has been transfered out by the time the message is received,
+                // it will be ignored,
+                // and disentanglement will be completed as part of the transfer.
+                if let Some(ipc_sender) = self.message_port_routers.get(router_id) {
+                    let _ = ipc_sender.send(MessagePortMsg::CompleteDisentanglement(other_port));
+                } else {
+                    warn!("No message-port sender for {:?}", router_id);
+                }
+            },
+            TransferState::Embedder => {
+                // TODO: This could eventually inform the embedder that the API version of the
+                // MessagePort has been disconnected.
+            },
+            _ => {
+                // Note: the port is in transfer, disentanglement will complete along with it.
+            },
         }
     }
 
@@ -3634,9 +3652,15 @@ where
         evaluation_id: JavaScriptEvaluationId,
         result: Result<JSValue, JavaScriptEvaluationError>,
     ) {
+        let port_ids = result.as_ref().map(|value| value.message_port_ids()).ok();
         self.constellation_to_embedder_proxy.send(
             ConstellationToEmbedderMsg::FinishJavaScriptEvaluation(evaluation_id, result),
         );
+        if let Some(port_ids) = port_ids {
+            for port_id in port_ids {
+                self.handle_message_port_sent_to_embedder(port_id);
+            }
+        }
     }
 
     #[servo_tracing::instrument(skip_all)]

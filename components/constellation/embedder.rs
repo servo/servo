@@ -7,7 +7,7 @@ use embedder_traits::{
     MediaSessionEvent, NewWebViewDetails, TraversalId,
 };
 use servo_base::generic_channel::GenericSender;
-use servo_base::id::{PipelineId, WebViewId};
+use servo_base::id::{MessagePortId, PipelineId, WebViewId};
 use servo_url::ServoUrl;
 
 /// Messages sent from the `Constellation` to the embedder.
@@ -42,4 +42,7 @@ pub enum ConstellationToEmbedderMsg {
     HistoryChanged(WebViewId, Vec<ServoUrl>, usize),
     /// A pipeline exited, whether cleanly or because its content process died.
     PipelineExited(PipelineId),
+    /// Inform the embedder that a MessagePort has posted a message to an entanged MessagePort owned
+    /// by the embedder.
+    PostMessage(MessagePortId, JSValue),
 }

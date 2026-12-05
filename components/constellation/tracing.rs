@@ -85,9 +85,8 @@ mod from_embedder {
                 Self::ClearSessionHistory(..) => target!("ClearHistory"),
                 Self::SetNetworkOnlineState(..) => target!("SetNetworkOnlineState"),
                 Self::StoreCacheToDisk(..) => target!("StoreCacheToDisk"),
-                Self::PostMessageToMessagePort(..) => target!("PostMessageToMessagePort"),
-                Self::NewMessagePortRouter(..) => target!("NewMessagePortRouter"),
-                Self::CompleteMessagePortTransfer(..) => target!("CompleteMessagePortTransfer"),
+                Self::PostMessageFromMessagePort(..) => target!("PostMessageToMessagePort"),
+                Self::MessagePortDropped(..) => target!("MessagePortDropped"),
             }
         }
     }
@@ -137,7 +136,7 @@ mod from_script {
                 Self::RerouteMessagePort(..) => target!("RerouteMessagePort"),
                 Self::MessagePortShipped(..) => target!("MessagePortShipped"),
                 Self::EntanglePorts(..) => target!("EntanglePorts"),
-                Self::DisentanglePorts(..) => target!("DisentanglePorts"),
+                Self::DisentanglePort(..) => target!("DisentanglePort"),
                 Self::NewBroadcastChannelRouter(..) => target!("NewBroadcastChannelRouter"),
                 Self::RemoveBroadcastChannelRouter(..) => target!("RemoveBroadcastChannelRouter"),
                 Self::NewBroadcastChannelNameInRouter(..) => {

@@ -14,7 +14,7 @@ mod common;
 use std::rc::Rc;
 
 use common::{ServoTest, WebViewDelegateImpl, evaluate_javascript};
-use servo::{JSValue, WebViewBuilder, run_content_process};
+use servo::{JavaScriptValue, WebViewBuilder, run_content_process};
 use servo_config::{opts, prefs};
 
 fn test_multiprocess_preference_observer() {
@@ -30,7 +30,7 @@ fn test_multiprocess_preference_observer() {
         .build();
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "window.ServoTestUtils");
-    assert_eq!(result, Ok(JSValue::Undefined));
+    assert_eq!(result, Ok(JavaScriptValue::Undefined));
 
     let mut prefs = prefs::get().clone();
     prefs.dom_servo_helpers_enabled = true;
@@ -41,7 +41,7 @@ fn test_multiprocess_preference_observer() {
     servo_test.spin(move || !delegate.load_status_changed.get());
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "window.ServoTestUtils");
-    assert!(matches!(result, Ok(JSValue::Object(..))));
+    assert!(matches!(result, Ok(JavaScriptValue::Object(..))));
 }
 
 fn main() {

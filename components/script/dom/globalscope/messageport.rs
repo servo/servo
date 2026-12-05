@@ -173,7 +173,11 @@ impl MessagePort {
             )
         } else {
             debug!("structured clone for posting");
-            PostMessageData::StructuredClone(structuredclone::write(cx, message, Some(transfer))?)
+            PostMessageData::StructuredClone(Box::new(structuredclone::write(
+                cx,
+                message,
+                Some(transfer),
+            )?))
         };
 
         if doomed {

@@ -13,7 +13,7 @@ use embedder_traits::EventLoopWaker;
 use paint_api::rendering_context::{RenderingContext, SoftwareRenderingContext};
 use servo::{
     ConsoleLogLevel, DeviceIntRect, EmbedderControl, InputEvent, InputEventId, InputEventResult,
-    JSValue, JavaScriptEvaluationError, LoadStatus, MessagePort, MouseButton, MouseButtonAction,
+    JavaScriptEvaluationError, JavaScriptValue, LoadStatus, MouseButton, MouseButtonAction,
     MouseButtonEvent, MouseMoveEvent, Preferences, Servo, ServoBuilder, SimpleDialog, WebView,
     WebViewDelegate,
 };
@@ -99,7 +99,6 @@ pub(crate) struct WebViewDelegateImpl {
     pub(crate) fullscreen: Cell<bool>,
     pub(crate) crashes: Cell<usize>,
     pub(crate) input_event_result: RefCell<Option<InputEventResult>>,
-    pub(crate) last_message: RefCell<Option<JSValue>>,
 }
 
 #[allow(dead_code)] // Used by some tests and not others
@@ -209,15 +208,6 @@ impl WebViewDelegate for WebViewDelegateImpl {
     ) {
         *self.input_event_result.borrow_mut() = Some(result);
     }
-
-    fn notify_message_port_message(
-        &self,
-        _webview: WebView,
-        _message_port: Rc<MessagePort>,
-        data: JSValue,
-    ) {
-        *self.last_message.borrow_mut() = Some(data);
-    }
 }
 
 // Used by some unit tests only. Since they compile into different binaries,
@@ -245,7 +235,7 @@ pub(crate) fn evaluate_javascript(
     servo_test: &ServoTest,
     webview: WebView,
     script: impl ToString,
-) -> Result<JSValue, JavaScriptEvaluationError> {
+) -> Result<JavaScriptValue, JavaScriptEvaluationError> {
     let _ = servo_test.spin(|| {
         !matches!(
             webview.load_status(),

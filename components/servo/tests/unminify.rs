@@ -9,7 +9,7 @@ use http_body_util::combinators::BoxBody;
 use hyper::body::{Bytes, Incoming};
 use hyper::{Request as HyperRequest, Response as HyperResponse};
 use net::test_util::{make_body, make_server};
-use servo::{JSValue, WebViewBuilder};
+use servo::{JavaScriptValue, WebViewBuilder};
 use servo_config::opts;
 
 #[expect(dead_code)]
@@ -70,13 +70,13 @@ loaded = false;
     servo_test.spin(|| !delegate.load_status_changed.get());
 
     let loaded = evaluate_javascript(&servo_test, webview.clone(), "loaded");
-    assert_eq!(loaded, Ok(JSValue::Boolean(true)));
+    assert_eq!(loaded, Ok(JavaScriptValue::Boolean(true)));
 
     let classic = evaluate_javascript(&servo_test, webview.clone(), "success");
-    assert_eq!(classic, Ok(JSValue::Boolean(true)));
+    assert_eq!(classic, Ok(JavaScriptValue::Boolean(true)));
 
     let module = evaluate_javascript(&servo_test, webview.clone(), "success2");
-    assert_eq!(module, Ok(JSValue::Boolean(true)));
+    assert_eq!(module, Ok(JavaScriptValue::Boolean(true)));
 
     server.close();
 }

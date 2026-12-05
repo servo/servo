@@ -10,7 +10,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use euclid::Point2D;
-use servo::{InputEvent, JSValue, MouseButton, MouseMoveEvent, WebView, WebViewBuilder};
+use servo::{InputEvent, JavaScriptValue, MouseButton, MouseMoveEvent, WebView, WebViewBuilder};
 use servo_config::prefs::Preferences;
 use url::Url;
 use webrender_api::units::DevicePoint;
@@ -55,7 +55,7 @@ fn lcp_entry_count(servo_test: &ServoTest, webview: &WebView) -> usize {
     match evaluate_javascript(&servo_test, webview.clone(), "window.lcpEntries.length;")
         .expect("Should always be able to get LCP count")
     {
-        JSValue::Number(number) => return number as usize,
+        JavaScriptValue::Number(number) => return number as usize,
         value => unreachable!("Got an unexpected lcpEntries value: {value:?}"),
     }
 }
@@ -93,21 +93,24 @@ fn test_largest_contentful_paint_js_api() {
         webview.clone(),
         "window.lcpEntries[0].toJSON();",
     );
-    if let Ok(JSValue::Object(obj)) = lcp {
+    if let Ok(JavaScriptValue::Object(obj)) = lcp {
         assert_eq!(
             obj.get("name"),
-            Some(JSValue::String(String::new())).as_ref()
+            Some(JavaScriptValue::String(String::new())).as_ref()
         );
-        assert_eq!(obj.get("duration"), Some(JSValue::Number(0.0)).as_ref());
+        assert_eq!(
+            obj.get("duration"),
+            Some(JavaScriptValue::Number(0.0)).as_ref()
+        );
         assert_eq!(
             obj.get("entryType"),
-            Some(JSValue::String("largest-contentful-paint".into())).as_ref()
+            Some(JavaScriptValue::String("largest-contentful-paint".into())).as_ref()
         );
-        assert_eq!(obj.get("size"), Some(JSValue::Number(4.0)).as_ref());
+        assert_eq!(obj.get("size"), Some(JavaScriptValue::Number(4.0)).as_ref());
         assert!(obj.get("renderTime").is_some());
         assert!(obj.get("loadTime").is_some());
         // The entry's element should be present while the image is attached.
-        assert!(obj.get("element") != Some(JSValue::Null).as_ref());
+        assert!(obj.get("element") != Some(JavaScriptValue::Null).as_ref());
     } else {
         panic!("No entries for Largest Contentful Paint were recorded.");
     }
@@ -127,7 +130,7 @@ fn test_largest_contentful_paint_js_api() {
             webview.clone(),
             "window.lcpEntries[0].element === null;"
         ),
-        Ok(JSValue::Boolean(true))
+        Ok(JavaScriptValue::Boolean(true))
     );
 }
 
@@ -172,7 +175,7 @@ fn test_largest_contentful_paint_js_api_with_mouse_move() {
     // Wait for the larger image to load and a rendering update to happen.
     loop {
         if evaluate_javascript(&servo_test, webview.clone(), "window.image2Done === true;") ==
-            Ok(JSValue::Boolean(true))
+            Ok(JavaScriptValue::Boolean(true))
         {
             break;
         }
@@ -224,7 +227,7 @@ fn test_largest_contentful_paint_js_api_with_mouse_click_and_reload() {
     // Wait for the larger image to load and a rendering update to happen.
     loop {
         if evaluate_javascript(&servo_test, webview.clone(), "window.image2Done === true;") ==
-            Ok(JSValue::Boolean(true))
+            Ok(JavaScriptValue::Boolean(true))
         {
             break;
         }

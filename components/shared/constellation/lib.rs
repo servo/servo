@@ -33,8 +33,7 @@ use serde::{Deserialize, Serialize};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::GenericCallback;
 use servo_base::id::{
-    ContainerTimingID, LCPCandidateID, MessagePortId, MessagePortRouterId, PipelineId,
-    ScriptEventLoopId, WebViewId,
+    ContainerTimingID, LCPCandidateID, MessagePortId, PipelineId, ScriptEventLoopId, WebViewId,
 };
 use servo_canvas_traits::webgl::GenericSender;
 use servo_config::prefs::PrefValue;
@@ -132,9 +131,10 @@ pub enum EmbedderToConstellationMessage {
     StoreCacheToDisk(GenericSender<()>),
     /// Post an arbitrary JS value to the provided message port. The event
     /// received will be treated as a postMessage operation from the entangled port.
-    PostMessageToMessagePort(MessagePortId, JSValue),
-    NewMessagePortRouter(MessagePortRouterId, GenericCallback<MessagePortMsg>),
-    CompleteMessagePortTransfer(MessagePortRouterId, MessagePortId),
+    PostMessageFromMessagePort(MessagePortId, JSValue),
+    /// Inform the Constellation that the given message port has been dropped and it should be
+    /// disentangled.
+    MessagePortDropped(MessagePortId),
 }
 
 pub enum UserContentManagerAction {
@@ -247,7 +247,7 @@ pub struct PortMessageTask {
 
 #[derive(Debug, Deserialize, MallocSizeOf, Serialize)]
 pub enum PostMessageData {
-    StructuredClone(StructuredSerializedData),
+    StructuredClone(Box<StructuredSerializedData>),
     Serialized(JSValue),
 }
 
@@ -264,7 +264,6 @@ pub struct PortTransferInfo {
 
 /// Messages for communication between the constellation and a global managing ports.
 #[derive(Debug, Deserialize, Serialize)]
-#[expect(clippy::large_enum_variant)]
 pub enum MessagePortMsg {
     /// Complete the transfer for a batch of ports.
     CompleteTransfer(FxHashMap<MessagePortId, PortTransferInfo>),

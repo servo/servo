@@ -11,7 +11,7 @@ use std::rc::Rc;
 use net::test_util::{make_body, make_server};
 use servo::user_contents::UserStyleSheet;
 use servo::{
-    CreateNewWebViewRequest, JSValue, LoadStatus, RenderingContext, Servo, UserContentManager,
+    CreateNewWebViewRequest, JavaScriptValue, LoadStatus, RenderingContext, Servo, UserContentManager,
     UserScript, WebView, WebViewBuilder, WebViewDelegate,
 };
 use url::Url;
@@ -28,7 +28,7 @@ fn test_user_content_manager_empty() {
         .build();
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "window.fromUserContentScript");
-    assert_eq!(result, Ok(JSValue::Undefined));
+    assert_eq!(result, Ok(JavaScriptValue::Undefined));
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn test_user_content_manager_user_script() {
         .build();
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "window.fromUserContentScript");
-    assert_eq!(result, Ok(JSValue::Number(42.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(42.0)));
 
     // Add a second user script to the `UserContentManager`.
     let second_user_script = Rc::new(UserScript::from("window.fromSecondUserContentScript = 32;"));
@@ -68,7 +68,7 @@ fn test_user_content_manager_user_script() {
         new_webview,
         "window.fromSecondUserContentScript",
     );
-    assert_eq!(result, Ok(JSValue::Number(32.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(32.0)));
 
     // The existing page in the first webview must not be affected since we haven't reloaded yet.
     let result = evaluate_javascript(
@@ -76,7 +76,7 @@ fn test_user_content_manager_user_script() {
         webview.clone(),
         "window.fromSecondUserContentScript",
     );
-    assert_eq!(result, Ok(JSValue::Undefined));
+    assert_eq!(result, Ok(JavaScriptValue::Undefined));
 
     // Now trigger a reload and ensure the second user script has effect on the page.
     webview.reload();
@@ -87,7 +87,7 @@ fn test_user_content_manager_user_script() {
         "window.fromSecondUserContentScript",
     );
 
-    assert_eq!(result, Ok(JSValue::Number(32.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(32.0)));
 
     // Test that removing the user script works. Trigger a reload and ensure the second user script
     // no longer has effect on the page.
@@ -96,7 +96,7 @@ fn test_user_content_manager_user_script() {
 
     let result = evaluate_javascript(&servo_test, webview, "window.fromSecondUserContentScript");
 
-    assert_eq!(result, Ok(JSValue::Undefined));
+    assert_eq!(result, Ok(JavaScriptValue::Undefined));
 }
 
 #[test]
@@ -168,9 +168,9 @@ fn test_user_content_manager_for_auxiliary_webviews() {
     );
     assert_eq!(
         result,
-        Ok(JSValue::Array(vec![
-            JSValue::Number(42.0),
-            JSValue::Undefined
+        Ok(JavaScriptValue::Array(vec![
+            JavaScriptValue::Number(42.0),
+            JavaScriptValue::Undefined
         ]))
     );
 
@@ -188,9 +188,9 @@ fn test_user_content_manager_for_auxiliary_webviews() {
 
     assert_eq!(
         result,
-        Ok(JSValue::Array(vec![
-            JSValue::Undefined,
-            JSValue::Number(32.0),
+        Ok(JavaScriptValue::Array(vec![
+            JavaScriptValue::Undefined,
+            JavaScriptValue::Number(32.0),
         ]))
     );
 }
@@ -233,15 +233,15 @@ fn test_user_content_manager_for_user_stylesheets() {
     );
     assert_eq!(
         result,
-        Ok(JSValue::Array(vec![
+        Ok(JavaScriptValue::Array(vec![
             // `div` elements uses the rules from the user stylesheet since the author stylesheet doesn't
             // have any rules that match `div`s.
-            JSValue::Number(100.0),
-            JSValue::Number(50.0),
+            JavaScriptValue::Number(100.0),
+            JavaScriptValue::Number(50.0),
             // `p` element uses the rules from author stylesheet as they have precendece over user
             // rules from user stylesheets.
-            JSValue::Number(300.0),
-            JSValue::Number(300.0),
+            JavaScriptValue::Number(300.0),
+            JavaScriptValue::Number(300.0),
         ]))
     );
 
@@ -251,5 +251,5 @@ fn test_user_content_manager_for_user_stylesheets() {
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "div1.offsetHeight");
 
-    assert_eq!(result, Ok(JSValue::Number(0.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(0.0)));
 }

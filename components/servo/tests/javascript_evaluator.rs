@@ -5,6 +5,7 @@
 //! Javascript Evaluator API unit tests.
 mod common;
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use http::{HeaderName, HeaderValue};
@@ -12,35 +13,9 @@ use http_body_util::combinators::BoxBody;
 use hyper::body::{Bytes, Incoming};
 use hyper::{Request as HyperRequest, Response as HyperResponse};
 use net::test_util::{make_body, make_server};
-use servo::{JSValue, JavaScriptEvaluationError, WebViewBuilder};
+use servo::{JavaScriptEvaluationError, JavaScriptValue, WebViewBuilder};
 
 use crate::common::{ServoTest, WebViewDelegateImpl, evaluate_javascript};
-
-#[test]
-fn test_evaluate_javascript_message_port() {
-    env_logger::init();
-    let servo_test = ServoTest::new();
-    let delegate = Rc::new(WebViewDelegateImpl::default());
-    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
-        .delegate(delegate.clone())
-        .build();
-
-    let result = evaluate_javascript(
-        &servo_test,
-        webview.clone(),
-        "let channel = new MessageChannel(); channel.port1.onmessageerror = () => console.log('error!'); channel.port1.onmessage = data => { console.log('script got ' + data.data); channel.port1.postMessage(data.data) }; channel.port2.onmessage = () => console.error('oh no'); channel.port2",
-    );
-    assert!(matches!(result, Ok(JSValue::MessagePort { .. })));
-    let port = webview.extract_message_port(result.unwrap()).unwrap();
-    port.post_message(JSValue::Number(42.0));
-
-    servo_test.spin(|| delegate.last_message.borrow().is_none());
-
-    assert_eq!(
-        delegate.last_message.borrow().as_ref().unwrap(),
-        &JSValue::Number(42.0)
-    );
-}
 
 #[test]
 fn test_evaluate_javascript_basic() {
@@ -51,58 +26,58 @@ fn test_evaluate_javascript_basic() {
         .build();
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "undefined");
-    assert_eq!(result, Ok(JSValue::Undefined));
+    assert_eq!(result, Ok(JavaScriptValue::Undefined));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "null");
-    assert_eq!(result, Ok(JSValue::Null));
+    assert_eq!(result, Ok(JavaScriptValue::Null));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "42");
-    assert_eq!(result, Ok(JSValue::Number(42.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(42.0)));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "3 + 4");
-    assert_eq!(result, Ok(JSValue::Number(7.0)));
+    assert_eq!(result, Ok(JavaScriptValue::Number(7.0)));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "'abc' + 'def'");
-    assert_eq!(result, Ok(JSValue::String("abcdef".into())));
+    assert_eq!(result, Ok(JavaScriptValue::String("abcdef".into())));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "let foo = {blah: 123}; foo");
-    assert!(matches!(result, Ok(JSValue::Object(_))));
-    if let Ok(JSValue::Object(values)) = result {
+    assert!(matches!(result, Ok(JavaScriptValue::Object(_))));
+    if let Ok(JavaScriptValue::Object(values)) = result {
         assert_eq!(values.len(), 1);
-        assert_eq!(values.get("blah"), Some(&JSValue::Number(123.0)));
+        assert_eq!(values.get("blah"), Some(&JavaScriptValue::Number(123.0)));
     }
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "[1, 2, 3, 4]");
-    let expected = JSValue::Array(vec![
-        JSValue::Number(1.0),
-        JSValue::Number(2.0),
-        JSValue::Number(3.0),
-        JSValue::Number(4.0),
+    let expected = JavaScriptValue::Array(vec![
+        JavaScriptValue::Number(1.0),
+        JavaScriptValue::Number(2.0),
+        JavaScriptValue::Number(3.0),
+        JavaScriptValue::Number(4.0),
     ]);
     assert_eq!(result, Ok(expected));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "window");
-    assert!(matches!(result, Ok(JSValue::Window(..))));
+    assert!(matches!(result, Ok(JavaScriptValue::Window(..))));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "document.body");
-    assert!(matches!(result, Ok(JSValue::Element(..))));
+    assert!(matches!(result, Ok(JavaScriptValue::Element(..))));
 
     let result = evaluate_javascript(
         &servo_test,
         webview.clone(),
         "document.body.attachShadow({mode: 'open'})",
     );
-    assert!(matches!(result, Ok(JSValue::ShadowRoot(..))));
+    assert!(matches!(result, Ok(JavaScriptValue::ShadowRoot(..))));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "document.body.shadowRoot");
-    assert!(matches!(result, Ok(JSValue::ShadowRoot(..))));
+    assert!(matches!(result, Ok(JavaScriptValue::ShadowRoot(..))));
 
     let result = evaluate_javascript(
         &servo_test,
         webview.clone(),
         "document.body.innerHTML += '<iframe>'; frames[0]",
     );
-    assert!(matches!(result, Ok(JSValue::Frame(..))));
+    assert!(matches!(result, Ok(JavaScriptValue::Frame(..))));
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "lettt badsyntax = 123");
     assert_eq!(result, Err(JavaScriptEvaluationError::CompilationFailure));
@@ -124,7 +99,7 @@ fn test_evaluate_javascript_panic() {
 
     let input = "location";
     let result = evaluate_javascript(&servo_test, webview.clone(), input);
-    assert!(matches!(result, Ok(JSValue::Object(..))));
+    assert!(matches!(result, Ok(JavaScriptValue::Object(..))));
 }
 
 #[test]
@@ -153,5 +128,42 @@ fn runs_in_csp_restricted() {
     server.close();
 
     let result = evaluate_javascript(&servo_test, webview.clone(), "document.readyState");
-    assert_eq!(result, Ok(JSValue::String("complete".into())));
+    assert_eq!(result, Ok(JavaScriptValue::String("complete".into())));
+}
+
+#[test]
+fn test_evaluate_javascript_message_port() {
+    env_logger::init();
+    let servo_test = ServoTest::new();
+    let delegate = Rc::new(WebViewDelegateImpl::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(delegate.clone())
+        .build();
+
+    let result = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "let channel = new MessageChannel(); \
+        channel.port1.onmessageerror = () => console.log('error!'); \
+        channel.port1.onmessage = data => { console.log('script got ' + data.data); \
+        channel.port1.postMessage(data.data) }; \
+        channel.port2.onmessage = () => console.error('oh no'); channel.port2",
+    );
+
+    let JavaScriptValue::MessagePort(message_port) = result.unwrap() else {
+        unreachable!("Expected MessagePort form JavaScript execution.");
+    };
+    message_port.post_message(JavaScriptValue::Number(42.0));
+
+    let message: Rc<RefCell<Option<JavaScriptValue>>> = Default::default();
+    let message_clone = message.clone();
+    message_port.attach_callback(move |value| {
+        *message_clone.borrow_mut() = Some(value);
+    });
+
+    servo_test.spin(|| message.borrow().is_none());
+    assert_eq!(
+        message.borrow().as_ref().unwrap(),
+        &JavaScriptValue::Number(42.0)
+    );
 }
