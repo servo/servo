@@ -163,10 +163,10 @@ impl HTMLLabelElementMethods<crate::DomTypeHolder> for HTMLLabelElement {
         }?;
 
         // Only return the element matching `for` if it's labelable.
-        if let Some(for_html_element) = for_element.downcast::<HTMLElement>() &&
+        if let Some(for_html_element) = DomRoot::downcast::<HTMLElement>(for_element) &&
             (*for_html_element).is_labelable_element()
         {
-            return Some(DomRoot::from_ref(for_html_element));
+            return Some(for_html_element);
         }
         None
     }
