@@ -77,9 +77,8 @@ impl WGPU {
                         fence_behavior: wgpu_types::GlFenceBehavior::Normal,
                         debug_fns: wgpu_types::GlDebugFns::Auto,
                     },
-                    dx12: wgpu_types::Dx12BackendOptions {
-                        ..Default::default()
-                    },
+                    dx12: wgpu_types::Dx12BackendOptions::default(),
+                    vulkan: wgpu_types::VulkanBackendOptions::default(),
                     noop: wgpu_types::NoopBackendOptions::default(),
                 },
 
