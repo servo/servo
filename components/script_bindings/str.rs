@@ -20,7 +20,7 @@ use js::rust::{
     HandleValue as SafeHandleValue, MutableHandleString as SafeMutableHandleString, ToString,
 };
 
-pub use crate::domstring::DOMString;
+pub use crate::domstring::{BorrowedDOMString, DOMString};
 use crate::error::Error;
 
 /// Encapsulates the IDL `ByteString` type.

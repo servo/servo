@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DOM methods that borrow their string arguments convert them like the others</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="root">
+  <p class="item"></p><p class="é"></p><p class="Ã©"></p><p class="日本"></p>
+</div>
+<script>
+const root = document.getElementById("root");
+const fragment = document.createDocumentFragment();
+fragment.append(...[...root.children].map(child => child.cloneNode()));
+
+// Check that `selector` matches the child of the root at `index`, and only it.
+function assertMatches(selector, index, description) {
+  const element = root.children[index];
+  const fragmentElement = fragment.children[index];
+  for (const child of root.children) {
+    assert_equals(child.matches(selector), child == element, `matches() with ${description}`);
+    assert_equals(child.webkitMatchesSelector(selector), child == element,
+                  `webkitMatchesSelector() with ${description}`);
+    assert_equals(child.closest(selector), child == element ? element : null,
+                  `closest() with ${description}`);
+  }
+  assert_equals(root.querySelector(selector), element,
+                `Element.querySelector() with ${description}`);
+  assert_array_equals(root.querySelectorAll(selector), [element],
+                      `Element.querySelectorAll() with ${description}`);
+  assert_equals(document.querySelector(selector), element,
+                `Document.querySelector() with ${description}`);
+  assert_array_equals(document.querySelectorAll(selector), [element],
+                      `Document.querySelectorAll() with ${description}`);
+  assert_equals(fragment.querySelector(selector), fragmentElement,
+                `DocumentFragment.querySelector() with ${description}`);
+  assert_array_equals(fragment.querySelectorAll(selector), [fragmentElement],
+                      `DocumentFragment.querySelectorAll() with ${description}`);
+}
+
+function assertThrows(error, selector, description) {
+  const element = root.firstElementChild;
+  assert_throws_js(error, () => element.matches(selector), `matches() with ${description}`);
+  assert_throws_js(error, () => element.webkitMatchesSelector(selector),
+                   `webkitMatchesSelector() with ${description}`);
+  assert_throws_js(error, () => element.closest(selector), `closest() with ${description}`);
+  assert_throws_js(error, () => root.querySelector(selector),
+                   `Element.querySelector() with ${description}`);
+  assert_throws_js(error, () => root.querySelectorAll(selector),
+                   `Element.querySelectorAll() with ${description}`);
+  assert_throws_js(error, () => document.querySelector(selector),
+                   `Document.querySelector() with ${description}`);
+  assert_throws_js(error, () => document.querySelectorAll(selector),
+                   `Document.querySelectorAll() with ${description}`);
+  assert_throws_js(error, () => fragment.querySelector(selector),
+                   `DocumentFragment.querySelector() with ${description}`);
+  assert_throws_js(error, () => fragment.querySelectorAll(selector),
+                   `DocumentFragment.querySelectorAll() with ${description}`);
+}
+
+test(() => {
+  assertMatches(".item", 0, "an ASCII string");
+  assertMatches(".é", 1, "a Latin-1 string");
+  // The Latin-1 bytes of ".Ã©" are the UTF-8 bytes of ".é".
+  assertMatches(".Ã©", 2, "a Latin-1 string whose bytes are valid UTF-8");
+  assertMatches(".日本", 3, "a two-byte string");
+}, "Strings of each encoding");
+
+test(() => {
+  const longClass = "a".repeat(40) + "b".repeat(40);
+  root.children[0].classList.add(longClass);
+  fragment.children[0].classList.add(longClass);
+  assertMatches("." + longClass, 0, "a concatenated string");
+}, "Concatenated strings");
+
+test(() => {
+  assertMatches({ toString() { return ".item"; } }, 0, "an object");
+}, "Objects are converted with toString()");
+
+test(() => {
+  assertThrows(TypeError, Symbol(".item"), "a symbol");
+}, "Symbols throw a TypeError");
+
+test(() => {
+  assertThrows(RangeError, { toString() { throw new RangeError("toString"); } },
+               "an object whose toString() throws");
+}, "Exceptions of toString() are propagated");
+</script>
