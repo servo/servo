@@ -12,7 +12,7 @@ use std::str::FromStr;
 
 use rusqlite::{Connection, OptionalExtension, Transaction};
 use uuid::Uuid;
-use vedro_types::{Mode, StorageIdentifier, StorageType};
+use vedro_types::{BucketMode, StorageIdentifier, StorageType};
 
 use crate::ClientStorageError;
 
@@ -235,7 +235,7 @@ fn create_a_storage_bucket(
             "INSERT INTO buckets (mode, shelf_id) VALUES (?1, ?2)
              ON CONFLICT(shelf_id) DO UPDATE SET shelf_id = excluded.shelf_id
              RETURNING id;",
-            [Mode::default().as_str(), &shelf_id.to_string()],
+            [BucketMode::default().as_str(), &shelf_id.to_string()],
             |row| row.get(0),
         )?
     } else {
@@ -334,22 +334,26 @@ fn obtain_a_local_storage_shelf(origin: &str, tx: &Transaction) -> Result<Storag
 ///
 /// A local storage bucket has a mode, which is "best-effort" or "persistent". It is initially
 /// "best-effort".
-fn bucket_mode(bucket_id: i64, tx: &Transaction) -> rusqlite::Result<Mode> {
+fn bucket_mode(bucket_id: i64, tx: &Transaction) -> rusqlite::Result<BucketMode> {
     let mode: String = tx.query_row(
         "SELECT mode FROM buckets WHERE id = ?1;",
         [bucket_id],
         |row| row.get(0),
     )?;
-    Ok(Mode::from_str(&mode).unwrap_or_default())
+    Ok(BucketMode::from_str(&mode).unwrap_or_default())
 }
 
 /// <https://storage.spec.whatwg.org/#dom-storagemanager-persist>
 ///
 /// Set bucket’s mode to "persistent".
-fn set_bucket_mode(bucket_id: i64, mode: Mode, tx: &Transaction) -> rusqlite::Result<()> {
+fn set_bucket_mode(bucket_id: i64, mode: BucketMode, tx: &Transaction) -> rusqlite::Result<()> {
     tx.execute(
         "UPDATE buckets SET mode = ?1, persisted = ?2 WHERE id = ?3;",
-        (mode.as_str(), matches!(mode, Mode::Persistent), bucket_id),
+        (
+            mode.as_str(),
+            matches!(mode, BucketMode::Persistent),
+            bucket_id,
+        ),
     )?;
     Ok(())
 }
@@ -573,7 +577,7 @@ impl RegistryEngine for SqliteEngine {
         // otherwise false.
         // It will be false when there’s an internal error.
         let persisted = bucket_mode(shelf.default_bucket_id, &tx)
-            .is_ok_and(|mode| mode == Mode::Persistent) &&
+            .is_ok_and(|mode| mode == BucketMode::Persistent) &&
             tx.commit().is_ok();
 
         Ok(persisted)
@@ -595,13 +599,14 @@ impl RegistryEngine for SqliteEngine {
 
         // Let persisted be true if bucket’s mode is "persistent"; otherwise false.
         // It will be false when there’s an internal error.
-        let mut persisted = bucket_mode(bucket_id, &tx).is_ok_and(|mode| mode == Mode::Persistent);
+        let mut persisted =
+            bucket_mode(bucket_id, &tx).is_ok_and(|mode| mode == BucketMode::Persistent);
 
         // If persisted is false and permission is "granted", then:
         // Set bucket’s mode to "persistent".
         // If there was no internal error, then set persisted to true.
         if !persisted && permission_granted {
-            persisted = set_bucket_mode(bucket_id, Mode::Persistent, &tx).is_ok();
+            persisted = set_bucket_mode(bucket_id, BucketMode::Persistent, &tx).is_ok();
         }
 
         if tx.commit().is_err() {
