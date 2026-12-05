@@ -14,10 +14,10 @@ use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
 
 use super::{BaseFragment, BaseFragmentInfo, Fragment};
-use crate::SharedStyle;
 use crate::fragment_tree::debug::PrintableRect;
 use crate::fragment_tree::{CumulativeContentRectCalculation, FragmentChildren};
 use crate::geom::{LogicalVec2, PhysicalRect, PhysicalSize, SyncPhysicalRectAu};
+use crate::{DisplayListBuilderArcRefCell, SharedStyle};
 
 /// Can contain child fragments with relative coordinates, but does not contribute to painting
 /// itself. [`PositioningFragment`]s may be completely anonymous, or just non-painting Fragments
@@ -110,7 +110,7 @@ impl PositioningFragment {
     ) -> Arc<Self> {
         Arc::new(Self {
             base: BaseFragment::new(base_fragment_info, content_size),
-            style: style.into(),
+            style: DisplayListBuilderArcRefCell::new(style),
             children,
             scrollable_overflow: Default::default(),
             scrollable_overflow_is_up_to_date: AtomicBool::new(false),
