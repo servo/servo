@@ -647,10 +647,7 @@ impl LineItemLayout<'_, '_> {
             // after the inline box is processed to find a final physical rectangle.
             LogicalRect {
                 start_corner: atomic_offset,
-                size: LogicalVec2::from_physical_size(
-                    &atomic_fragment.content_rect().size,
-                    ifc_writing_mode,
-                ),
+                size: atomic.size - padding_border_margin_sides.sum(),
             }
         };
 
