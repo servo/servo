@@ -139,9 +139,7 @@ pub(crate) fn bp_position(
     b_offset: u32,
 ) -> Ordering {
     // Step 1: Assert: nodeA and nodeB have the same root.
-    debug_assert!(
-        a_node.GetRootNode(&Default::default()) == b_node.GetRootNode(&Default::default())
-    );
+    debug_assert!(a_node.root_node_unrooted(no_gc) == b_node.root_node_unrooted(no_gc));
 
     // Step 2: If nodeA is nodeB, then return equal if offsetA is offsetB, before if
     // offsetA is less than offsetB, and after if offsetA is greater than offsetB.
