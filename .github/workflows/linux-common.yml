@@ -159,6 +159,7 @@ jobs:
 
       - name: Build (${{ inputs.profile }})
         env:
+          # RUSTFLAGS should be synced with the unit-tests below, otherwise everything will be invalidated.
           RUSTFLAGS: ${{ inputs.profile == 'checked-release' && '-D warnings' || '' }}
         run: |
           ./mach build --use-crown --locked --profile ${{ inputs.profile }} ${{ inputs.build-args }}
@@ -172,6 +173,7 @@ jobs:
         if: ${{ inputs.unit-tests }}
         env:
           NEXTEST_RETRIES: 2 # https://github.com/servo/servo/issues/30683
+          RUSTFLAGS: ${{ inputs.profile == 'checked-release' && '-D warnings' || '' }}
           LANG: en-US
         run: |
           ./mach test-unit --profile ${{ inputs.profile }} --nextest-profile ci
