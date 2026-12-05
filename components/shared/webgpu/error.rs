@@ -49,11 +49,10 @@ impl fmt::Display for Error {
 
 impl From<wgpu_types::error::Error> for Error {
     fn from(error: wgpu_types::error::Error) -> Self {
-        match error.webgpu_error_type() {
-            ErrorType::Internal => Error::Internal(error.to_string()),
-            ErrorType::OutOfMemory => Error::OutOfMemory(error.to_string()),
-            ErrorType::Validation => Error::Validation(error.to_string()),
-            ErrorType::DeviceLost => unreachable!(),
+        match error {
+            wgpu_types::error::Error::OutOfMemory { .. } => Error::OutOfMemory(error.to_string()),
+            wgpu_types::error::Error::Validation { .. } => Error::Validation(error.to_string()),
+            wgpu_types::error::Error::Internal { .. } => Error::Internal(error.to_string()),
         }
     }
 }
@@ -82,18 +81,6 @@ impl Error {
             Error::Validation(m) => m,
             Error::OutOfMemory(m) => m,
             Error::Internal(m) => m,
-        }
-    }
-
-    /// Converts a wgpu's errors into a (GPU)Error if possible.
-    /// Returns `None` if device is lost,
-    /// as those need to be ignored in validation as they are handled by device lost callback
-    pub fn from_wgpu_error<E: WebGpuError>(error: E) -> Option<Self> {
-        match error.webgpu_error_type() {
-            ErrorType::Validation => Some(Self::Validation(error.to_string())),
-            ErrorType::OutOfMemory => Some(Self::OutOfMemory(error.to_string())),
-            ErrorType::Internal => Some(Self::Internal(error.to_string())),
-            ErrorType::DeviceLost => None,
         }
     }
 }
