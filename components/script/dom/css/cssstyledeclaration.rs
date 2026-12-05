@@ -19,7 +19,7 @@ use style::properties::{
 };
 use style::selector_parser::PseudoElement;
 use style::shared_lock::Locked;
-use style::stylesheets::{CssRuleType, Origin, StylesheetInDocument, UrlExtraData};
+use style::stylesheets::{CssRuleType, CssRuleTypes, Origin, StylesheetInDocument, UrlExtraData};
 use style_traits::ParsingMode;
 
 use super::cssrule::CSSRule;
@@ -317,6 +317,19 @@ impl CSSStyleDeclaration {
         self.set_property_inner(cx, PotentiallyParsedPropertyId::Parsed(id), value, priority)
     }
 
+    fn rule_type(&self) -> CssRuleType {
+        match &self.owner {
+            CSSStyleOwner::CSSRule(rule, _)
+                if CssRuleTypes::from(rule.rule_type()).allows_declarations() =>
+            {
+                rule.rule_type()
+            },
+            CSSStyleOwner::CSSRule(_, _) | CSSStyleOwner::Element(_) | CSSStyleOwner::Null => {
+                CssRuleType::Style
+            },
+        }
+    }
+
     /// <https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty>
     ///
     /// This function receives a `PotentiallyParsedPropertyId` instead of a `DOMString` in case
@@ -350,6 +363,12 @@ impl CSSStyleDeclaration {
                 }
             },
         };
+
+        // Ignore properties that are not allowed in the specific rule type
+        if !id.allowed_in_rule(self.rule_type().into()) {
+            return Ok(());
+        }
+
         let base_url = UrlExtraData(self.owner.base_url().get_arc());
         self.owner.mutate_associated_block(cx, |pdb, changed| {
             // Step 3. If value is the empty string, invoke removeProperty()
@@ -383,7 +402,7 @@ impl CSSStyleDeclaration {
                 Some(window.css_error_reporter()),
                 ParsingMode::DEFAULT,
                 quirks_mode,
-                CssRuleType::Style,
+                self.rule_type(),
             );
 
             // Step 6
@@ -601,7 +620,7 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
                 &base_url,
                 Some(window.css_error_reporter()),
                 quirks_mode,
-                CssRuleType::Style,
+                self.rule_type(),
             );
         });
 
