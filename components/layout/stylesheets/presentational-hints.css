@@ -35,9 +35,9 @@ table[align=center i] { margin-inline: auto; }
 :is(thead, tbody, tfoot, tr, td, th)[align=absmiddle i] {
   text-align: center;
 }
-:is(thead, tbody, tfoot, tr, td, th):is([align=center i], [align=middle i]) { text-align: center; }
-:is(thead, tbody, tfoot, tr, td, th)[align=left i] { text-align: left; }
-:is(thead, tbody, tfoot, tr, td, th)[align=right i] { text-align: right; }
+:is(thead, tbody, tfoot, tr, td, th):is([align=center i], [align=middle i]) { text-align: -moz-center; }
+:is(thead, tbody, tfoot, tr, td, th)[align=left i] { text-align: -moz-left; }
+:is(thead, tbody, tfoot, tr, td, th)[align=right i] { text-align: -moz-right; }
 :is(thead, tbody, tfoot, tr, td, th)[align=justify i] { text-align: justify; }
 
 caption[align=bottom i] { caption-side: bottom; }
