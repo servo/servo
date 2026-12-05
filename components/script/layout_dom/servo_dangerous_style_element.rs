@@ -18,7 +18,7 @@ use script_bindings::root::DomRoot;
 use selectors::Element as _;
 use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
 use selectors::bloom::{BLOOM_HASH_MASK, BloomFilter};
-use selectors::matching::{ElementSelectorFlags, MatchingContext, VisitedHandlingMode};
+use selectors::matching::{ElementSelectorFlags, MatchingContext};
 use selectors::sink::Push;
 use servo_arc::{Arc, ArcBorrow};
 use style::CaseSensitivityExt;
@@ -432,11 +432,8 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
         self.element.is_body_element_of_html_element_root()
     }
 
-    fn synthesize_presentational_hints_for_legacy_attributes<'a, V>(
-        &self,
-        _visited_handling: VisitedHandlingMode,
-        hints: &mut V,
-    ) where
+    fn synthesize_presentational_hints_for_legacy_attributes<'a, V>(&self, hints: &mut V)
+    where
         V: Push<ApplicableDeclarationBlock<'a>>,
     {
         self.element
