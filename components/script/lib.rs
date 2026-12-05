@@ -34,6 +34,7 @@ mod fetch;
 mod dom;
 pub(crate) use dom::canvas_context;
 mod drag;
+mod embedder_js;
 mod engine;
 mod event_loop;
 pub mod layout_dom;

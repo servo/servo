@@ -297,6 +297,7 @@ struct ServoInner {
     /// Geolocation watches that have been handed to a GeolocationDelegate grouped by the pipeline
     /// that asked for them.
     geolocation_watches: RefCell<FxHashMap<PipelineId, Vec<GeolocationWatchId>>>,
+    embedder_proxy: EmbedderProxy,
 }
 
 impl ServoInner {
@@ -873,6 +874,12 @@ impl ServoInner {
                     webview.process_accessibility_tree_update(tree_update, epoch);
                 }
             },
+            EmbedderMsg::PostMessage(webview_id, message_port_id, data) => {
+                let Some(webview) = self.get_webview_handle(webview_id) else {
+                    return;
+                };
+                webview.process_message_port_message(message_port_id, data);
+            },
         }
     }
 
@@ -1122,7 +1129,7 @@ impl Servo {
         create_constellation(
             embedder_to_constellation_receiver,
             &paint.borrow(),
-            embedder_proxy,
+            embedder_proxy.clone(),
             constellation_embedder_proxy,
             paint_proxy,
             time_profiler_chan,
@@ -1175,7 +1182,12 @@ impl Servo {
             pending_handled_input_events: Default::default(),
             event_loop_waker,
             geolocation_watches: Default::default(),
+            embedder_proxy,
         }))
+    }
+
+    pub(crate) fn embedder_proxy(&self) -> EmbedderProxy {
+        self.0.embedder_proxy.clone()
     }
 
     pub fn delegate(&self) -> Rc<dyn ServoDelegate> {

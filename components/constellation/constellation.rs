@@ -165,7 +165,7 @@ use servo_constellation_traits::{
     AuxiliaryWebViewCreationRequest, AuxiliaryWebViewCreationResponse, ConstellationInterest,
     EmbedderToConstellationMessage, HistoryTraversalSource, IFrameLoadInfo, IFrameLoadInfoWithData,
     IFrameSizeMsg, LoadData, LogEntry, MessagePortMsg, NavigationHistoryBehavior, PaintMetricEvent,
-    PortMessageTask, PortTransferInfo, RemoteFocusOperation, SWManagerSenders,
+    PortMessageTask, PortTransferInfo, PostMessageData, RemoteFocusOperation, SWManagerSenders,
     ScreenshotReadinessResponse, ScriptToConstellationMessage, ScrollStateUpdate,
     ServiceWorkerAlgorithm, ServiceWorkerManagerFactory, ServiceWorkerManagerMsg, ServiceWorkerMsg,
     SessionHistoryTraversalRequest, SharedWorkerClientMessage, SharedWorkerConnect,
@@ -1568,6 +1568,53 @@ where
             EmbedderToConstellationMessage::StoreCacheToDisk(sender) => {
                 self.public_resource_threads.store_cache_to_disk(sender);
             },
+            EmbedderToConstellationMessage::PostMessageToMessagePort(port_id, data) => {
+                self.process_any_message_ports(&data);
+                let task = PortMessageTask {
+                    origin: ImmutableOrigin::new_opaque(),
+                    data: PostMessageData::Serialized(data),
+                };
+                self.handle_reroute_messageport(port_id, task);
+            },
+            EmbedderToConstellationMessage::NewMessagePortRouter(router_id, callback) => {
+                self.handle_new_messageport_router(router_id, callback)
+            },
+            EmbedderToConstellationMessage::CompleteMessagePortTransfer(
+                router_id,
+                message_port_id,
+            ) => {
+                self.handle_complete_message_port_transfer(router_id, vec![message_port_id]);
+                self.handle_message_port_transfer_completed(Some(router_id), vec![message_port_id]);
+            },
+        }
+    }
+
+    fn process_any_message_ports(&mut self, data: &JSValue) {
+        fn extract_port_ids(value: &JSValue) -> Vec<MessagePortId> {
+            match value {
+                JSValue::Undefined |
+                JSValue::Null |
+                JSValue::Boolean(..) |
+                JSValue::Number(..) |
+                JSValue::String(..) |
+                JSValue::Element(..) |
+                JSValue::ShadowRoot(..) |
+                JSValue::Frame(..) |
+                JSValue::Window(..) => vec![],
+                JSValue::Array(array) => array
+                    .iter()
+                    .flat_map(|value| extract_port_ids(value))
+                    .collect(),
+                JSValue::Object(object) => object
+                    .values()
+                    .flat_map(|value| extract_port_ids(value))
+                    .collect(),
+                JSValue::MessagePort { id, .. } => vec![*id],
+            }
+        }
+
+        for port_id in extract_port_ids(data) {
+            self.handle_messageport_shipped(port_id);
         }
     }
 

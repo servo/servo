@@ -20,7 +20,7 @@ use embedder_traits::user_contents::{
     UserContentManagerId, UserScript, UserScriptId, UserStyleSheet, UserStyleSheetId,
 };
 use embedder_traits::{
-    EmbedderControlId, EmbedderControlResponse, InputEventAndId, JavaScriptEvaluationId,
+    EmbedderControlId, EmbedderControlResponse, InputEventAndId, JSValue, JavaScriptEvaluationId,
     MediaSessionActionType, NewWebViewDetails, PaintHitTestResult, Theme, TraversalId, UrlRequest,
     ViewportDetails, WebDriverCommandMsg,
 };
@@ -34,7 +34,8 @@ use serde::{Deserialize, Serialize};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::generic_channel::GenericCallback;
 use servo_base::id::{
-    ContainerTimingID, LCPCandidateID, MessagePortId, PipelineId, ScriptEventLoopId, WebViewId,
+    ContainerTimingID, LCPCandidateID, MessagePortId, MessagePortRouterId, PipelineId,
+    ScriptEventLoopId, WebViewId,
 };
 use servo_canvas_traits::webgl::GenericSender;
 use servo_config::prefs::PrefValue;
@@ -131,6 +132,11 @@ pub enum EmbedderToConstellationMessage {
     SetNetworkOnlineState(bool),
     /// Stores the http cache to disk and sends a message back when it is done.
     StoreCacheToDisk(GenericSender<()>),
+    /// Post an arbitrary JS value to the provided message port. The event
+    /// received will be treated as a postMessage operation from the entangled port.
+    PostMessageToMessagePort(MessagePortId, JSValue),
+    NewMessagePortRouter(MessagePortRouterId, GenericCallback<MessagePortMsg>),
+    CompleteMessagePortTransfer(MessagePortRouterId, MessagePortId),
 }
 
 pub enum UserContentManagerAction {
@@ -238,7 +244,13 @@ pub struct PortMessageTask {
     /// The origin of this task.
     pub origin: ImmutableOrigin,
     /// A data-holder for serialized data and transferred objects.
-    pub data: StructuredSerializedData,
+    pub data: PostMessageData,
+}
+
+#[derive(Debug, Deserialize, MallocSizeOf, Serialize)]
+pub enum PostMessageData {
+    StructuredClone(StructuredSerializedData),
+    Serialized(JSValue),
 }
 
 /// The information needed by a global to process the transfer of a port.
