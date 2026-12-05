@@ -11,7 +11,7 @@ use servo_base::generic_channel::{
 };
 use servo_base::id::WebViewId;
 use servo_url::ImmutableOrigin;
-pub use vedro_types::{Mode, StorageIdentifier, StorageType};
+pub use vedro_types::{BucketMode, StorageIdentifier, StorageType};
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct ClientStorageThreadHandle {

@@ -34,30 +34,30 @@ impl StorageType {
 /// <https://storage.spec.whatwg.org/#bucket-mode>
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
-pub enum Mode {
+pub enum BucketMode {
     /// It is initially "best-effort".
     #[default]
     BestEffort,
     Persistent,
 }
 
-impl Mode {
+impl BucketMode {
     pub fn as_str(&self) -> &str {
         match self {
-            Mode::BestEffort => "best-effort",
-            Mode::Persistent => "persistent",
+            BucketMode::BestEffort => "best-effort",
+            BucketMode::Persistent => "persistent",
         }
     }
 }
 
-impl FromStr for Mode {
+impl FromStr for BucketMode {
     type Err = ();
 
     /// <https://storage.spec.whatwg.org/#bucket-mode>
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
-            "best-effort" => Ok(Mode::BestEffort),
-            "persistent" => Ok(Mode::Persistent),
+            "best-effort" => Ok(BucketMode::BestEffort),
+            "persistent" => Ok(BucketMode::Persistent),
             _ => Err(()),
         }
     }
