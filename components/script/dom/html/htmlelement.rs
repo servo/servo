@@ -2549,6 +2549,13 @@ impl FormControl for HTMLElement {
             .and_then(|e| e.form_owner())
     }
 
+    fn form_owner_unrooted<'a>(&self, no_gc: &'a NoGC) -> Option<UnrootedDom<'a, HTMLFormElement>> {
+        debug_assert!(self.is_form_associated_custom_element());
+        self.element
+            .get_element_internals()
+            .and_then(|e| e.form_owner_unrooted(no_gc))
+    }
+
     fn set_form_owner(&self, cx: &mut JSContext, form: Option<&HTMLFormElement>) {
         debug_assert!(self.is_form_associated_custom_element());
         self.ensure_element_internals(cx).set_form_owner(form);
