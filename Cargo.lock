@@ -11617,6 +11617,7 @@ name = "vedro-sqlite"
 version = "0.9.0"
 dependencies = [
  "rusqlite",
+ "tempfile",
  "vedro-sql",
 ]
 

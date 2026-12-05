@@ -145,3 +145,17 @@ impl ToSql for SqliteParam<'_, '_> {
         }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use vedro_sql::conformance;
+
+    use super::SqliteProvider;
+
+    #[test]
+    fn conformance() {
+        let dir = tempfile::tempdir().unwrap();
+        let report = conformance::run(&SqliteProvider, dir.path());
+        assert!(report.passed(), "{report}");
+    }
+}

@@ -57,6 +57,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub mod backend;
+pub mod conformance;
 mod error;
 mod types;
 

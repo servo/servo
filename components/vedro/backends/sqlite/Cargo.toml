@@ -16,5 +16,8 @@ path = "lib.rs"
 rusqlite = { workspace = true }
 vedro-sql = { workspace = true }
 
+[dev-dependencies]
+tempfile = { workspace = true }
+
 [lints]
 workspace = true
