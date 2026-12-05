@@ -150,6 +150,7 @@ keccak = "0.2"
 keyboard-types = { version = "0.8.3", features = ["serde", "webdriver"] }
 kurbo = { version = "0.13.1", features = ["euclid"] }
 libc = "0.2"
+libwebrtc = "0.4.2"
 log = "0.4.32"
 mach2 = "0.7"
 malloc_size_of_derive = "0.1"
@@ -382,6 +383,7 @@ webdriver_server = { package = "servo-webdriver-server", version = "=0.9.0", pat
 webgl = { package = "servo-webgl", version = "=0.9.0", path = "components/webgl", default-features = false }
 webgpu = { package = "servo-webgpu", version = "=0.9.0", path = "components/webgpu" }
 webgpu_traits = { package = "servo-webgpu-traits", version = "=0.9.0", path = "components/shared/webgpu" }
+webrtc = { package = "servo-webrtc", version = "=0.9.0", path = "components/webrtc" }
 webxr = { package = "servo-webxr", version = "=0.9.0", path = "components/webxr" }
 webxr-api = { package = "servo-webxr-api", version = "=0.9.0", path = "components/shared/webxr" }
 xpath = { package = "servo-xpath", version = "=0.9.0", path = "components/xpath" }

@@ -289,6 +289,10 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.msrv.outputs.rust_version }}
+      - uses: $/.github/actions/setup-ci
+        timeout-minutes: 30
+        with:
+          llvm: true
       - name: Virtual Audio Devices
         run: |
           jackd -d dummy &

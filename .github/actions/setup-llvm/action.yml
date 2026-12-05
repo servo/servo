@@ -6,7 +6,7 @@ runs:
     - name: Install LLVM and Clang
       uses: KyleMayes/install-llvm-action@v2
       with:
-        version: '20.1'
+        version: '21.1'
         directory: ${{ runner.temp }}/llvm
     - name: Set LIBCLANG_PATH (Linux and macOS)
       if: ${{ runner.os != 'Windows' }}
