@@ -5,9 +5,10 @@
 use rustc_ast::ast::{Ty, TyKind};
 use rustc_ast::node_id::NodeId;
 use rustc_ast::visit::FnKind;
-use rustc_lint::{EarlyContext, EarlyLintPass, Lint, LintContext, LintPass, LintStore};
+use rustc_lint::{
+    declare_tool_lint, EarlyContext, EarlyLintPass, Lint, LintContext, LintPass, LintStore,
+};
 use rustc_macros::Diagnostic;
-use rustc_session::declare_tool_lint;
 use rustc_span::symbol::Symbol;
 use rustc_span::Span;
 

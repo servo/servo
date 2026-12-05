@@ -236,9 +236,9 @@ impl AnalysisEngine {
             let mut sum_real = 0.;
             let mut sum_imaginary = 0.;
             let factor = -2. * PI * k as f32 / self.fft_size as f32;
-            for n in 0..(self.fft_size) {
-                sum_real += self.windowed[n] * (factor * n as f32).cos();
-                sum_imaginary += self.windowed[n] * (factor * n as f32).sin();
+            for (n, sample) in self.windowed.iter().enumerate() {
+                sum_real += sample * (factor * n as f32).cos();
+                sum_imaginary += sample * (factor * n as f32).sin();
             }
             let sum_real = sum_real / self.fft_size as f32;
             let sum_imaginary = sum_imaginary / self.fft_size as f32;

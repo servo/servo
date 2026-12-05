@@ -671,7 +671,7 @@ impl Gui {
                     .is_none_or(|tree_id| self.sent_webview_accesskit_trees.contains(&tree_id));
                 let can_take_focus = webview_active && webview.focused() && tree_id_sent;
                 let panel = WebViewWidget::new(
-                    webview.clone(),
+                    webview,
                     scale_factor,
                     webview_rect,
                     webview_contains_focus,

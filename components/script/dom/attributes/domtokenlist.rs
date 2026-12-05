@@ -87,10 +87,7 @@ impl DOMTokenList {
             )),
             Some(supported_tokens) => {
                 let token = Atom::from(token).to_ascii_lowercase();
-                if supported_tokens.contains(&token) {
-                    return Ok(true);
-                }
-                Ok(false)
+                Ok(supported_tokens.contains(&token))
             },
         }
     }

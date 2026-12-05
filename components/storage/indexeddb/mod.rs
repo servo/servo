@@ -1525,7 +1525,7 @@ impl IndexedDBManager {
         for (name, ids) in pending_upgrades.into_iter() {
             let mut upgrade_to_revert: Option<VersionUpgrade> = None;
             let key = IndexedDBDescription {
-                name: name.clone(),
+                name,
                 origin: origin.clone(),
             };
             for id in ids.iter() {

@@ -468,11 +468,7 @@ impl ReadableStreamDefaultController {
         // Assert: desiredSize is not null.
         let desired_size = self.get_desired_size().expect("desiredSize is not null.");
 
-        if desired_size > 0. {
-            return true;
-        }
-
-        false
+        desired_size > 0.
     }
 
     /// <https://streams.spec.whatwg.org/#readable-stream-default-controller-call-pull-if-needed>
