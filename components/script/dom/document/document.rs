@@ -5018,15 +5018,14 @@ impl Document {
             vtable_for(el.upcast()).attribute_affects_presentational_hints(attr);
         if affects_presentational_hints {
             el.dirty_presentational_hints();
+            entry.hint.insert(RestyleHint::RESTYLE_PRES_HINTS);
         }
-        if affects_presentational_hints ||
-            el.check_style_on_self_or_eager_pseudos(|style| {
-                if let Some(ref attribute_references) = style.attribute_references {
-                    return attribute_references.contains_key(attr.local_name());
-                }
-                false
-            })
-        {
+        if el.check_style_on_self_or_eager_pseudos(|style| {
+            if let Some(ref attribute_references) = style.attribute_references {
+                return attribute_references.contains_key(attr.local_name());
+            }
+            false
+        }) {
             entry.hint.insert(RestyleHint::RESTYLE_SELF);
         }
 
