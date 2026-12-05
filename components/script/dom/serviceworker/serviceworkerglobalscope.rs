@@ -346,6 +346,9 @@ impl ServiceWorkerGlobalScope {
             .name(format!("SW:{}", script_url.debug_compact()))
             .spawn(move || {
                 thread_state::initialize(ThreadState::SCRIPT | ThreadState::IN_WORKER);
+                // There is no parent event loop to inherit from:
+                // the service worker manager thread has none installed,
+                // so each service worker gets its own, like shared workers do.
                 ScriptEventLoopId::install(ScriptEventLoopId::new());
                 let runtime = Runtime::new(None);
                 // SAFETY: We are in a new thread, so this first cx.
