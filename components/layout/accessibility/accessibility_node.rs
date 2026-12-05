@@ -181,7 +181,7 @@ impl AccessibilityNode {
         }
         for node in self.ancestors() {
             let mut node = node.borrow_mut();
-            node.update_node_local(LocalAccessibilityDamage::SubtreeChanged, update);
+            let _ = node.update_node_local(LocalAccessibilityDamage::SubtreeChanged, update);
             node.dirty_state -= DirtyState::DescendantHasDamage;
             if node.dirty_state.updated() {
                 update.add(&mut node);
@@ -1049,6 +1049,7 @@ bitflags! {
     /// Damage which was caused by changes to the accessibility tree. These changes can cause other
     /// properties to need to be re-computed based on the updated values, either on the same node or
     /// on other nodes.
+    #[must_use]
     #[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
     pub(super) struct LocalAccessibilityDamage: u16 {
         /// This node's children changed, and/or any node in its subtree changed.
