@@ -2104,18 +2104,20 @@ impl ScriptThread {
                 reason,
                 msg,
             } => {
-                let global = self.documents.borrow().find_global(pipeline_id).unwrap();
-                let _ac = enter_auto_realm(cx, &*global);
-                global.gpu_device_lost(device, reason, msg);
+                if let Some(global) = self.documents.borrow().find_global(pipeline_id) {
+                    let _ac = enter_auto_realm(cx, &*global);
+                    global.gpu_device_lost(device, reason, msg);
+                } // page can already be destroyed
             },
             WebGPUMsg::UncapturedError {
                 device,
                 pipeline_id,
                 error,
             } => {
-                let global = self.documents.borrow().find_global(pipeline_id).unwrap();
-                let _ac = enter_auto_realm(cx, &*global);
-                global.handle_uncaptured_gpu_error(device, error);
+                if let Some(global) = self.documents.borrow().find_global(pipeline_id) {
+                    let _ac = enter_auto_realm(cx, &*global);
+                    global.handle_uncaptured_gpu_error(device, error);
+                } // page can already be destroyed
             },
             _ => {},
         }
