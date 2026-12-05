@@ -26,7 +26,7 @@ use crate::dom::window::Window;
 #[dom_struct]
 pub(crate) struct CSSPositionTryRule {
     css_rule: CSSRule,
-    #[ignore_malloc_size_of = "Stylo"]
+    #[conditional_malloc_size_of]
     #[no_trace]
     position_try_rule: RefCell<Arc<Locked<PositionTryRule>>>,
     descriptors: MutNullableDom<CSSPositionTryDescriptors>,
