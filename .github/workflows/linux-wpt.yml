@@ -21,12 +21,22 @@ on:
         required: true
         default: ""
         type: string
+      wpt-image:
+        description: "The WPT image to run the tests in."
+        required: true
+        type: string
+      wpt-image-artifact:
+        description: "The artifact name containg the wpt image if it was built from source"
+        default: ""
+        required: false
+        type: string
 
 env:
   RUST_BACKTRACE: 1
   SHELL: /bin/bash
   GST_PLUGIN_FEATURE_RANK: pulsesink:NONE,alsasink:NONE,jacksink:NONE,fakesink:MAX
   WPT_ALWAYS_SUCCEED_ARG: "${{ inputs.wpt-sync-from-upstream && '--always-succeed' || '' }}"
+  WPT_IMAGE: ${{ inputs.wpt-image }}
 
 jobs:
   # Runs the underlying job (“workload”) on a self-hosted runner if available,
@@ -83,33 +93,43 @@ jobs:
           path: ${{ inputs.profile }}-binary-linux
       - name: unPackage binary
         run: tar -xzf ${{ inputs.profile }}-binary-linux/servo-tech-demo.tar.gz
-      - uses: $/.github/actions/setup-ci
-        timeout-minutes: 30
+      - uses: actions/download-artifact@v8
+        name: Download docker image artifact
+        if: ${{ inputs.wpt-image-artifact }}
         with:
-          bootstrap: always
-      - name: Set up WPT system dependencies
-        timeout-minutes: 30
+          name: ${{ inputs.wpt-image-artifact }}
+          path: wpt-image
+      - name: Set up WPT image
+        shell: bash
+        env:
+          ARTIFACT: ${{ inputs.wpt-image-artifact }}
         run: |
-          # FIXME #35029
-          sudo apt purge -y fonts-droid-fallback
-          sudo apt-get install -y earlyoom
-          sudo systemctl stop earlyoom
+          if [[ -n "$ARTIFACT" ]]; then
+            echo "Loading docker image artifact ..."
+            zstd -dc "wpt-image/$ARTIFACT" | docker load
+            rm -r wpt-image
+          else
+            echo "Pulling docker image ..."
+            docker pull --quiet "$WPT_IMAGE"
+          fi
       - name: Sync from upstream WPT
         if: ${{ inputs.wpt-sync-from-upstream }}
         run: |
-          ./mach update-wpt --sync --patch
+          etc/ci/wpt-image/run.sh ./mach update-wpt --sync --patch
       - name: Run tests
         run: |
           mkdir -p wpt-filtered-logs/linux
           mkdir -p wpt-full-logs/linux
           nproc=$(nproc)
           # Early OOM modeled after https://github.com/web-platform-tests/wpt/blob/c0f2b11f490d5849bf4d48c276b68681e894b1fb/tools/ci/run_tc.py#L126-L132
-          sudo earlyoom -p -r 60 \
-            --prefer='^servoshell$' --avoid=python \
-            > wpt-full-logs/linux/earlyoom.log 2>&1 &
-          earlyoom_pid=$!
-          trap 'sudo kill "$earlyoom_pid" 2>/dev/null || true' EXIT
-          ./mach test-wpt \
+          # The host PID namespace lets earlyoom see the test container's processes.
+          docker run --detach --name earlyoom --pid host --cap-add SYS_NICE --cap-add SYS_RESOURCE \
+            --cap-add IPC_LOCK --ulimit memlock=-1 "$WPT_IMAGE" \
+            earlyoom -p -r 60 --prefer='^servoshell$' --avoid=python
+          trap 'docker logs earlyoom > wpt-full-logs/linux/earlyoom.log 2>&1 || true; docker rm --force earlyoom > /dev/null || true' EXIT
+          sleep 2
+          [[ "$(docker inspect --format '{{.State.Running}}' earlyoom)" == true ]]
+          etc/ci/wpt-image/run.sh ./mach test-wpt \
             --bin ${{ inputs.binary-path }} \
             $WPT_ALWAYS_SUCCEED_ARG \
             --profile ${{ inputs.profile }} --processes $((nproc * ${{ runner.environment == 'self-hosted' && 2 || 1 }})) --timeout-multiplier 2 \
