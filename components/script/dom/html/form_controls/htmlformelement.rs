@@ -807,7 +807,8 @@ impl HTMLFormElement {
                 self.firing_submission_events.set(false);
                 return;
             }
-            // Step 5.5
+            // Step 5.5. Let submitterButton be null if submitter is form.
+            // Otherwise, let submitterButton be submitter.
             // spec calls this "submitterButton" but it doesn't have to be a button,
             // just not be the form itself
             let submitter_button = match submitter {
@@ -822,8 +823,11 @@ impl HTMLFormElement {
                 FormSubmitterElement::Button(b) => Some(b.upcast::<HTMLElement>()),
             };
 
-            // Step 5.6
-            let event = SubmitEvent::new(
+            // Step 5.6. Let shouldContinue be the result of firing an event named
+            // submit at form using SubmitEvent, with the submitter attribute
+            // initialized to submitterButton, the bubbles attribute initialized to
+            // true, and the cancelable attribute initialized to true.
+            let should_continue = SubmitEvent::new(
                 cx,
                 self.global().as_window(),
                 atom!("submit"),
@@ -831,28 +835,31 @@ impl HTMLFormElement {
                 true,
                 submitter_button,
             );
-            let event = event.upcast::<Event>();
-            event.fire(cx, self.upcast::<EventTarget>());
+            let should_continue = should_continue.upcast::<Event>();
+            should_continue.fire(cx, self.upcast::<EventTarget>());
 
-            // Step 5.7
+            // Step 5.7. Set form's firing submission events to false.
             self.firing_submission_events.set(false);
-            // Step 5.8
-            if event.DefaultPrevented() {
+
+            // Step 5.8. If shouldContinue is false, then return.
+            if should_continue.DefaultPrevented() {
                 return;
             }
-            // Step 5.9
+            // Step 5.9. If form cannot navigate, then return.
             if self.upcast::<Element>().cannot_navigate() {
                 return;
             }
         }
 
-        // Step 7
+        // Step 6. Let encoding be the result of picking an encoding for the form.
         let encoding = self.pick_encoding();
 
-        // Step 8
+        // Step 7. Let entry list be the result of constructing the entry list with
+        // form, submitter, and encoding.
         let mut form_data = match self.get_form_dataset(cx, Some(submitter), Some(encoding)) {
             Some(form_data) => form_data,
-            None => return,
+            // Step 8. Assert: entry list is not null.
+            None => panic!("Entry list should not be null"),
         };
 
         // Step 9. If form cannot navigate, then return.
