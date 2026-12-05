@@ -11,6 +11,7 @@ use style::selector_parser::PseudoElement;
 use crate::dom::bindings::codegen::Bindings::CSSStyleDeclarationBinding::CSSStyleDeclarationMethods;
 use crate::dom::bindings::codegen::Bindings::CSSStylePropertiesBinding::CSSStylePropertiesMethods;
 use crate::dom::bindings::error::ErrorResult;
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
 use crate::dom::css::cssstyledeclaration::{
@@ -32,14 +33,14 @@ macro_rules! css_properties(
                     $id.enabled_for_all_content(),
                     "Someone forgot a #[Pref] annotation"
                 );
-                self.style_declaration.get_property_value(no_gc, $id)
+                self.upcast::<CSSStyleDeclaration>().get_property_value(no_gc, $id)
             }
             fn $setter(&self, cx: &mut JSContext, value: DOMString) -> ErrorResult {
                 debug_assert!(
                     $id.enabled_for_all_content(),
                     "Someone forgot a #[Pref] annotation"
                 );
-                self.style_declaration.set_property(cx, $id, value, DOMString::new())
+                self.upcast::<CSSStyleDeclaration>().set_property(cx, $id, value, DOMString::new())
             }
         )*
     );
