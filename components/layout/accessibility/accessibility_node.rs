@@ -369,7 +369,7 @@ impl AccessibilityNode {
         }
 
         if NAME_FROM_AUTHOR_ROLES.contains(&self.role()) {
-            self.set_name_from_author(name_from_author(element).as_deref());
+            local_damage.insert(self.set_name_from_author(name_from_author(element).as_deref()));
         }
 
         local_damage
@@ -545,7 +545,8 @@ impl AccessibilityNode {
         update.counters.nodes_updated_from_tree += 1;
 
         if local_damage.contains(LocalAccessibilityDamage::SubtreeChanged) ||
-            local_damage.contains(LocalAccessibilityDamage::RoleChanged)
+            local_damage.contains(LocalAccessibilityDamage::RoleChanged) ||
+            local_damage.contains(LocalAccessibilityDamage::LabelCleared)
         {
             new_damage
                 .insert(self.set_name_from_contents(self.label_from_descendants().as_deref()));
@@ -685,7 +686,7 @@ impl AccessibilityNode {
         aria_role: Option<Role>,
         implicit_role: Role,
     ) -> LocalAccessibilityDamage {
-        let role = aria_role.unwrap_or(html_element_role);
+        let role = aria_role.unwrap_or(implicit_role);
         if role == self.accesskit_node.role() {
             return LocalAccessibilityDamage::empty();
         }
@@ -696,8 +697,14 @@ impl AccessibilityNode {
 
     fn set_name_from_author(&mut self, label: Option<&str>) -> LocalAccessibilityDamage {
         let Some(label) = label else {
+            if !self.flags.contains(Flags::GotNameFromAuthor) {
+                return LocalAccessibilityDamage::empty();
+            }
+
             self.flags -= Flags::GotNameFromAuthor;
-            return LocalAccessibilityDamage::empty();
+            let mut local_damage = self.clear_label();
+            local_damage.insert(LocalAccessibilityDamage::LabelCleared);
+            return local_damage;
         };
         self.flags |= Flags::GotNameFromAuthor;
         self.set_label(label)
@@ -992,6 +999,10 @@ fn name_from_author(element: &ServoLayoutElement) -> Option<String> {
     // TODO(#50418): Handle recursive name computation; handle other name-from-author sources
     if let Some(aria_label) = element.attribute(&ns!(), &local_name!("aria-label")) {
         let aria_label = aria_label.to_string();
+        // <https://www.w3.org/TR/accname/#mapping_additional_nd_te>
+        // > C. [...] if the current node has an aria-label attribute whose value is not the empty
+        // > string, nor, when trimmed of white space, is not the empty string:
+        // > - [...] return the value of aria-label.
         if !aria_label.trim().is_empty() {
             return Some(aria_label);
         }
@@ -1048,6 +1059,8 @@ bitflags! {
         const TextChanged = 1 << 2;
         /// This node's visibility changed.
         const VisibilityChanged = 1 << 3;
+        /// This node's label was cleared by name from author, name from contents should be reset.
+        const LabelCleared = 1 << 4;
     }
 }
 

@@ -1881,6 +1881,74 @@ fn test_accessibility_heading_levels() {
     }
 }
 
+#[test]
+fn test_aria_label_dynamic() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <h1>Heading 1</h1>\
+               <h2>Heading 2</h2>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+    let headings: Vec<accesskit_consumer::NodeRef> = root.children().collect();
+    let heading_1 = headings[0];
+    assert_eq!(heading_1.label(), Some("Heading 1".to_owned()));
+
+    let heading_2 = headings[1];
+    assert_eq!(heading_2.label(), Some("Heading 2".to_owned()));
+
+    // Override the name of Heading 2 using aria-label. (Leave Heading 1 alone to test tree
+    // integrity when label is unchanged during a tree update).
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('h2').ariaLabel = 'Chapter 1'",
+    );
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let headings: Vec<accesskit_consumer::NodeRef> = root.children().collect();
+    let heading_1 = headings[0];
+    assert_eq!(heading_1.label(), Some("Heading 1".to_owned()));
+
+    let heading_2 = headings[1];
+    assert_eq!(heading_2.label(), Some("Chapter 1".to_owned()));
+
+    // Now set aria-label on Heading 1 to empty string.
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('h1').ariaLabel = ''",
+    );
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let headings: Vec<accesskit_consumer::NodeRef> = root.children().collect();
+    let heading_1 = headings[0];
+    assert_eq!(heading_1.label(), Some("Heading 1".to_owned()));
+
+    let heading_2 = headings[1];
+    assert_eq!(heading_2.label(), Some("Chapter 1".to_owned()));
+
+    // Finally, remove `aria-label` on Heading 2
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('h2').removeAttribute('aria-label')",
+    );
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let headings: Vec<accesskit_consumer::NodeRef> = root.children().collect();
+    let heading_1 = headings[0];
+    assert_eq!(heading_1.label(), Some("Heading 1".to_owned()));
+
+    let heading_2 = headings[1];
+    assert_eq!(heading_2.label(), Some("Heading 2".to_owned()));
+}
+
 // ************************************************************************************************
 // If you're adding a new test here, consider adding a matching test in
 // tests/wpt/mozilla/tests/accessibility-tree/
