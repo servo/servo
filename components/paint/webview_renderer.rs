@@ -40,8 +40,8 @@ use crate::pinch_zoom::PinchZoom;
 use crate::pipeline_details::PipelineDetails;
 use crate::refresh_driver::BaseRefreshDriver;
 use crate::touch::{
-    PanPolicyInput, PendingTouchInputEvent, TouchHandler, TouchIdMoveTracking, TouchMoveAllowed,
-    TouchSequenceState,
+    MoveDispatch, PanPolicyInput, PendingTouchInputEvent, TouchHandler, TouchIdMoveTracking,
+    TouchMoveAllowed, TouchSequenceState,
 };
 
 #[derive(Clone, Copy)]
@@ -503,6 +503,7 @@ impl WebViewRenderer {
     ) -> bool {
         let cancelable = event.is_cancelable();
         let event_type = event.event_type;
+        let suppressed = event.suppress_touchmove;
 
         let input_event_and_id = InputEventAndId {
             event: InputEvent::Touch(event),
@@ -513,8 +514,10 @@ impl WebViewRenderer {
 
         // We only post-process events that are actually cancelable. Uncancelable ones
         // are processed immediately and can be ignored once they have been sent to the
-        // Constellation.
-        if cancelable && result {
+        // Constellation. Moves within the touch slop are not post-processed either: no
+        // `touchmove` is dispatched for them, so their reply must not be taken as an
+        // answer allowing the default action before the pan starts.
+        if cancelable && !suppressed && result {
             self.touch_handler
                 .add_pending_touch_input_event(id, event.touch_id, event_type);
         }
@@ -572,7 +575,6 @@ impl WebViewRenderer {
             self.device_pixels_per_page_pixel_not_including_pinch_zoom()
                 .get(),
         );
-        let has_scroll_action = action.is_some();
         if let Some(action) = action {
             // if first move processed and allowed, we directly process the move event,
             // without waiting for the script handler.
@@ -590,20 +592,23 @@ impl WebViewRenderer {
         // move event, we skip sending the event to the script thread.
         // This prevents the script thread from stacking up for a large amount of time.
         // Moves without a scroll action are additionally withheld below the pan
-        // threshold for a single-finger gesture, similar to Blink/Gecko.
-        if (has_scroll_action ||
-            self.touch_handler
-                .should_dispatch_move_without_scroll_action(
-                    self.touch_handler.current_sequence_id,
-                    event.pointer_type,
-                )) &&
-            !self.touch_handler.is_handling_touch_move_for_touch_id(
-                self.touch_handler.current_sequence_id,
-                event.touch_id,
-            )
+        // threshold for a single-finger gesture, similar to Blink/Gecko. Only the
+        // `touchmove` is withheld: `pointermove` has to be dispatched for every
+        // coordinate change, so the event is still forwarded.
+        match self
+            .touch_handler
+            .move_dispatch(self.touch_handler.current_sequence_id, event.pointer_type)
         {
+            MoveDispatch::Drop => return false,
+            MoveDispatch::WithinSlop => event.suppress_touchmove = true,
+            MoveDispatch::Dispatch => {},
+        }
+        if !self.touch_handler.is_handling_touch_move_for_touch_id(
+            self.touch_handler.current_sequence_id,
+            event.touch_id,
+        ) {
             reached_constellation = self.send_touch_event(render_api, event, id);
-            if reached_constellation && event.is_cancelable() {
+            if reached_constellation && event.is_cancelable() && !event.suppress_touchmove {
                 self.touch_handler.set_handling_touch_move_for_touch_id(
                     self.touch_handler.current_sequence_id,
                     event.touch_id,

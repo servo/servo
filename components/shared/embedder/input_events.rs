@@ -355,6 +355,9 @@ pub struct TouchEvent {
     cancelable: bool,
     /// Whether this `touchend` should generate the compatibility mouse events.
     pub can_synthesize_mouse_events: bool,
+    /// Whether the `touchmove` for this event must be withheld while the
+    /// `pointermove` is still dispatched. Set for moves within the touch slop.
+    pub suppress_touchmove: bool,
 }
 
 impl TouchEvent {
@@ -371,6 +374,7 @@ impl TouchEvent {
             pointer_type,
             cancelable: true,
             can_synthesize_mouse_events: false,
+            suppress_touchmove: false,
         }
     }
 

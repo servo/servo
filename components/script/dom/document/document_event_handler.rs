@@ -1645,6 +1645,14 @@ impl DocumentEventHandler {
             );
         }
 
+        // The touch slop withholds only the `touchmove`. The `pointermove` was already
+        // dispatched above, as Pointer Events requires for every coordinate change.
+        // The touch bookkeeping below is skipped as well: the next dispatched move
+        // rebuilds the `Touch` from its own coordinates anyway.
+        if event.suppress_touchmove {
+            return Default::default();
+        }
+
         let (touch_dispatch_target, changed_touch) = match event.event_type {
             TouchEventType::Down => {
                 self.touch_sequence_click_allowed.set(true);
