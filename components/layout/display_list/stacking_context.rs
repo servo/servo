@@ -1034,7 +1034,10 @@ impl BoxFragmentWithStyle<'_> {
             Some(
                 stacking_context_tree
                     .paint_info
-                    .external_scroll_id_for_scroll_tree_node(original_scroll_node_id),
+                    .external_scroll_id_for_scroll_tree_node(
+                        original_scroll_node_id,
+                        false, /* only_user_scrollable */
+                    ),
             )
         } else {
             None

@@ -27,8 +27,8 @@ use style::values::CSSFloat;
 use style::values::computed::basic_shape::ClipPath;
 use style::values::computed::image::Image as ComputedImageLayer;
 use style::values::computed::{
-    BorderSideWidth, BorderStyle, Inset, ItemPlacement, LengthPercentage, Margin, SelfAlignment,
-    TextWrapMode, TopLayer, WhiteSpaceCollapse,
+    BorderSideWidth, BorderStyle, Inert, Inset, Interactivity, ItemPlacement, LengthPercentage,
+    Margin, PointerEvents, SelfAlignment, TextWrapMode, TopLayer, Visibility, WhiteSpaceCollapse,
 };
 use style::values::generics::box_::Perspective;
 use style::values::generics::position::{GenericAspectRatio, PreferredRatio};
@@ -404,8 +404,11 @@ pub(crate) trait ComputedValuesExt {
     /// Whether or not this style causes conditional hanging in inline layout
     /// i.e. if it is `white-space-collapse: preserve` and `text-wrap-mode: wrap`.
     fn white_space_may_hang_conditionally(&self) -> bool;
-    /// Get the [`FontMetricsType`] for these [`ComputedValues`] based on the writing mode.
+    /// Get the [`TypographicMode`] for these [`ComputedValues`] based on the writing mode.
     fn typographic_mode(&self) -> TypographicMode;
+    /// Whether this style indicates that a `Fragment` will participate in hit testing
+    /// based on the vairous style properties that affect it.
+    fn participates_in_hit_testing(&self, fragment_flags: FragmentFlags) -> bool;
 }
 
 impl ComputedValuesExt for ComputedValues {
@@ -1246,6 +1249,29 @@ impl ComputedValuesExt for ComputedValues {
         } else {
             TypographicMode::Vertical
         }
+    }
+
+    fn participates_in_hit_testing(&self, fragment_flags: FragmentFlags) -> bool {
+        if fragment_flags.contains(FragmentFlags::IS_ROOT_ELEMENT) {
+            return true;
+        }
+        if fragment_flags.contains(FragmentFlags::DO_NOT_PAINT) {
+            return false;
+        }
+
+        // <https://drafts.csswg.org/css-ui-4/#inertness>
+        // > Hit-testing must act as if the pointer-events property were set to none.
+        let inherited_ui = self.get_inherited_ui();
+        if inherited_ui.pointer_events == PointerEvents::None ||
+            inherited_ui._moz_inert == Inert::Inert ||
+            inherited_ui.interactivity == Interactivity::Inert
+        {
+            return false;
+        }
+        if self.get_inherited_box().visibility != Visibility::Visible {
+            return false;
+        }
+        true
     }
 }
 
