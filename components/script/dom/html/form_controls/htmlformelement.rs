@@ -856,11 +856,10 @@ impl HTMLFormElement {
 
         // Step 7. Let entry list be the result of constructing the entry list with
         // form, submitter, and encoding.
-        let mut form_data = match self.get_form_dataset(cx, Some(submitter), Some(encoding)) {
-            Some(form_data) => form_data,
-            // Step 8. Assert: entry list is not null.
-            None => panic!("Entry list should not be null"),
-        };
+        // Step 8. Assert: entry list is not null.
+        let mut form_data = self
+            .get_form_dataset(cx, Some(submitter), Some(encoding))
+            .expect("Entry list should not be null");
 
         // Step 9. If form cannot navigate, then return.
         if self.upcast::<Element>().cannot_navigate() {
