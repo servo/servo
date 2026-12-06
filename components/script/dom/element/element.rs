@@ -31,7 +31,7 @@ use js::realm::CurrentRealm;
 use js::rust::HandleObject;
 use layout_api::{
     ACCESSKIT_ROLE_TO_ARIA_ROLE, AccessibilityDamage, LayoutDamage, QueryMsg,
-    ScrollContainerQueryFlags, StyleData, with_layout_state,
+    RelativeSelectorMutation, ScrollContainerQueryFlags, StyleData, with_layout_state,
 };
 use net_traits::ReferrerPolicy;
 use net_traits::request::{CorsSettings, CredentialsMode};
@@ -51,6 +51,7 @@ use servo_arc::{Arc as ServoArc, ArcBorrow as ServoArcBorrow};
 use style::applicable_declarations::ApplicableDeclarationBlock;
 use style::attr::{AttrValue, LengthOrPercentageOrAuto};
 use style::context::QuirksMode;
+use style::invalidation::element::invalidation_map::TSStateForInvalidation;
 use style::invalidation::element::restyle_hints::RestyleHint;
 use style::properties::longhands::{
     self, background_image, border_spacing, font_family, font_size,
@@ -5561,24 +5562,52 @@ impl VirtualMethods for Element {
             s.children_changed(cx, mutation);
         }
 
+        let no_gc = cx.no_gc();
+        let invalidate_relative_selectors = |node: &Node, state| {
+            node.invalidate_relative_selectors(
+                no_gc,
+                RelativeSelectorMutation::TreeStructuralChange(state),
+            );
+        };
+
         let flags = self.get_selector_flags();
+        if flags.intersects(ElementSelectorFlags::HAS_EMPTY_SELECTOR) {
+            invalidate_relative_selectors(self.upcast(), TSStateForInvalidation::EMPTY);
+        }
+
+        let has_nth_selector = flags.intersects(
+            ElementSelectorFlags::HAS_SLOW_SELECTOR_NTH |
+                ElementSelectorFlags::HAS_SLOW_SELECTOR_NTH_OF,
+        );
         if flags.intersects(ElementSelectorFlags::HAS_SLOW_SELECTOR) {
             // All children of this node need to be restyled when any child changes.
-            self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
+            self.upcast::<Node>().dirty(no_gc, NodeDamage::Other);
+            if has_nth_selector {
+                for child in self.upcast::<Node>().children_unrooted(no_gc) {
+                    invalidate_relative_selectors(&child, TSStateForInvalidation::NTH);
+                }
+            }
         } else {
             if flags.intersects(ElementSelectorFlags::HAS_SLOW_SELECTOR_LATER_SIBLINGS) &&
                 let Some(next_child) = mutation.next_child()
             {
-                for child in next_child.inclusively_following_siblings_unrooted(cx.no_gc()) {
+                for child in next_child.inclusively_following_siblings_unrooted(no_gc) {
                     if child.is::<Element>() {
-                        child.dirty(cx.no_gc(), NodeDamage::Other);
+                        child.dirty(no_gc, NodeDamage::Other);
+                        if has_nth_selector {
+                            invalidate_relative_selectors(&child, TSStateForInvalidation::NTH);
+                        }
                     }
                 }
             }
             if flags.intersects(ElementSelectorFlags::HAS_EDGE_CHILD_SELECTOR) &&
-                let Some(child) = mutation.modified_edge_element(cx.no_gc())
+                let Some(child) = mutation.modified_edge_element(no_gc)
             {
-                child.dirty(cx.no_gc(), NodeDamage::Other);
+                child.dirty(no_gc, NodeDamage::Other);
+                invalidate_relative_selectors(
+                    &child,
+                    TSStateForInvalidation::NTH_EDGE_FIRST | TSStateForInvalidation::NTH_EDGE_LAST,
+                );
             }
         }
     }
