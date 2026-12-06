@@ -81,6 +81,17 @@ pub(crate) enum TouchIdMoveTracking {
     Remove,
 }
 
+/// How a `touchmove` should be forwarded to script once the paint side has
+/// computed the scroll action it triggers.
+pub(crate) enum MoveDispatch {
+    /// The move belongs to no touch point of this WebView.
+    Drop,
+    /// Within the slop: forward for the `pointermove` only.
+    WithinSlop,
+    /// Forward as a normal `touchmove`.
+    Dispatch,
+}
+
 /// The axis of a pan gesture. Once panning begins, the gesture is locked to the
 /// dominant axis for the rest of the sequence, so that e.g. a vertical pan that
 /// passes over a horizontally scrollable element keeps scrolling the page instead
@@ -369,36 +380,40 @@ impl TouchHandler {
             .is_none_or(|sequence| sequence.prevent_move == TouchMoveAllowed::Allowed)
     }
 
-    /// Whether a touchmove that produced no scroll action should still be sent to the
-    /// script thread.
+    /// How a `touchmove` that produced no scroll action should be forwarded.
     ///
     /// <https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/core/input/touch_event_manager.cc;l=371-374;drc=97cb7e40cf404998cc6a7b0e05ca7a0c84663926>
     /// Blink withholds touchmove events within its touch slop
     /// until the gesture is known to be a single-finger scroll.
     /// This prevents sub-threshold jitter that may be used in script.
-    pub(crate) fn should_dispatch_move_without_scroll_action(
+    pub(crate) fn move_dispatch(
         &self,
         sequence_id: TouchSequenceId,
         pointer_type: TouchPointerType,
-    ) -> bool {
+    ) -> MoveDispatch {
         // The sequence has been deleted (up/cancel handled, or fling ended).
         // Possible due to cross-WebView move.
         let Some(sequence) = self.touch_sequence_map.get(&sequence_id) else {
-            return false;
+            return MoveDispatch::Drop;
         };
         // 1. Initial simulated dummy sequence.
         // 2. Already all points up, but sequence has not yet been deleted.
         // 3. fling / PendingFling / PendingClick
         // Possible due to cross-WebView move.
         if sequence.touch_count() == 0 {
-            return false;
+            return MoveDispatch::Drop;
         }
-
-        if pointer_type != TouchPointerType::Touch || sequence.touch_count() > 1 {
-            return true;
-        }
-        matches!(&sequence.state, Panning { .. }) ||
+        // The slop only applies to the undecided phase of a single-finger touch gesture.
+        // `prevent_click` is set when a second touch point appears or the pan begins,
+        // and never cleared.
+        if pointer_type != TouchPointerType::Touch ||
+            sequence.touch_count() > 1 ||
+            sequence.prevent_click ||
             sequence.prevent_move == TouchMoveAllowed::Prevented
+        {
+            return MoveDispatch::Dispatch;
+        }
+        MoveDispatch::WithinSlop
     }
 
     pub(crate) fn take_pending_touch_move_actions(
