@@ -19,7 +19,8 @@ on:
 
 env:
   # TODO: It would be nice to try switching mirrors if one has issues
-  UBUNTU_MIRROR: "http://azure.archive.ubuntu.com/ubuntu/"
+  # Empty, means we take the default ubuntu sources.
+  UBUNTU_MIRROR: ""
 
 jobs:
   image:
