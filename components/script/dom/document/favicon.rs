@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use bytes::Bytes;
-use embedder_traits::{Image as EmbedderImage, PixelFormat as EmbedderPixelFormat};
+use embedder_traits::Image as EmbedderImage;
 use js::context::JSContext;
 use net_traits::blob_url_store::UrlWithBlobClaim;
 use net_traits::image_cache::{
@@ -14,7 +14,6 @@ use net_traits::image_cache::{
 };
 use net_traits::request::{Destination, RequestId};
 use net_traits::{FetchMetadata, FetchResponseMsg, NetworkError, ResourceFetchTiming};
-use pixels::PixelFormat;
 use servo_base::generic_channel::GenericSharedMemory;
 use servo_url::ServoUrl;
 use webrender_api::units::DeviceIntSize;
@@ -159,14 +158,6 @@ impl Document {
             // Let's not worry about animated favicons...
             let frame = raster_image.first_frame();
 
-            let format = match raster_image.format {
-                PixelFormat::K8 => EmbedderPixelFormat::K8,
-                PixelFormat::KA8 => EmbedderPixelFormat::KA8,
-                PixelFormat::RGB8 => EmbedderPixelFormat::RGB8,
-                PixelFormat::RGBA8 => EmbedderPixelFormat::RGBA8,
-                PixelFormat::BGRA8 => EmbedderPixelFormat::BGRA8,
-            };
-
             let embedder_image = EmbedderImage::new(
                 frame.width,
                 frame.height,
@@ -174,7 +165,7 @@ impl Document {
                     raster_image.bytes.clone(),
                 )),
                 raster_image.frames[0].byte_range.clone(),
-                format,
+                raster_image.format,
             );
             self.set_favicon(embedder_image);
         };
