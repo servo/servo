@@ -1645,6 +1645,11 @@ impl DocumentEventHandler {
             );
         }
 
+        // `pointermove` already dispatched as spec requires for every coordinate change.
+        if event.suppress_touchmove {
+            return Default::default();
+        }
+
         let (touch_dispatch_target, changed_touch) = match event.event_type {
             TouchEventType::Down => {
                 self.touch_sequence_click_allowed.set(true);
