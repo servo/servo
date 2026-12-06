@@ -142,24 +142,6 @@ impl<T> From<T> for CreateBucketError<T> {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-pub enum ClientStorageError<T> {
-    BottleAlreadyExists,
-    BucketDoesNotExist,
-    DatabaseAlreadyExists,
-    DatabaseDoesNotExist,
-    DirectoryCreationFailed,
-    DirectoryDeletionFailed,
-    SessionStorageRequiresWindow,
-    Internal(T),
-}
-
-impl<T> From<T> for ClientStorageError<T> {
-    fn from(err: T) -> Self {
-        ClientStorageError::Internal(err)
-    }
-}
-
 /// <https://storage.spec.whatwg.org/#storage-proxy-map>
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct StorageProxyMap {
