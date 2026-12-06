@@ -42,6 +42,7 @@ use crate::gamepad_delegate::{DefaultGamepadDelegate, GamepadDelegate};
 use crate::geolocation_delegate::{DefaultGeolocationDelegate, GeolocationDelegate};
 use crate::responders::AutomaticResponder;
 use crate::servo::PendingHandledInputEvent;
+use crate::speech_synthesis_delegate::{DefaultSpeechSynthesisDelegate, SpeechSynthesisDelegate};
 use crate::webview_delegate::{
     CreateNewWebViewRequest, DefaultWebViewDelegate, TooltipControl, WebViewDelegate,
 };
@@ -106,6 +107,7 @@ pub(crate) struct WebViewInner {
     #[cfg(feature = "gamepad")]
     pub(crate) gamepad_delegate: Rc<dyn GamepadDelegate>,
     pub(crate) geolocation_delegate: Rc<dyn GeolocationDelegate>,
+    pub(crate) speech_synthesis_delegate: Rc<dyn SpeechSynthesisDelegate>,
 
     /// AccessKit subtree id for this [`WebView`], if accessibility is active.
     ///
@@ -180,6 +182,9 @@ impl WebView {
             geolocation_delegate: builder
                 .geolocation_delegate
                 .unwrap_or_else(|| Rc::new(DefaultGeolocationDelegate::default())),
+            speech_synthesis_delegate: builder
+                .speech_synthesis_delegate
+                .unwrap_or_else(|| Rc::new(DefaultSpeechSynthesisDelegate::default())),
             accesskit_tree_id: None,
             grafted_accesskit_tree_id: None,
             grafted_accesskit_tree_epoch: None,
@@ -317,6 +322,11 @@ impl WebView {
     /// Get the [`GeolocationDelegate`] associated with this [`WebView`].
     pub fn geolocation_delegate(&self) -> Rc<dyn GeolocationDelegate> {
         self.inner().geolocation_delegate.clone()
+    }
+
+    /// Get the [`SpeechSynthesisDelegate`] associated with this [`WebView`].
+    pub fn speech_synthesis_delegate(&self) -> Rc<dyn SpeechSynthesisDelegate> {
+        self.inner().speech_synthesis_delegate.clone()
     }
 
     /// Get the unique identifier for this [`WebView`].
@@ -1141,6 +1151,7 @@ pub struct WebViewBuilder {
     #[cfg(feature = "gamepad")]
     gamepad_delegate: Option<Rc<dyn GamepadDelegate>>,
     geolocation_delegate: Option<Rc<dyn GeolocationDelegate>>,
+    speech_synthesis_delegate: Option<Rc<dyn SpeechSynthesisDelegate>>,
 }
 
 impl WebViewBuilder {
@@ -1161,6 +1172,7 @@ impl WebViewBuilder {
             #[cfg(feature = "gamepad")]
             gamepad_delegate: None,
             geolocation_delegate: None,
+            speech_synthesis_delegate: None,
         }
     }
 
@@ -1226,6 +1238,16 @@ impl WebViewBuilder {
         geolocation_delegate: Rc<dyn GeolocationDelegate>,
     ) -> Self {
         self.geolocation_delegate = Some(geolocation_delegate);
+        self
+    }
+
+    /// Set the [`SpeechSynthesisDelegate`] for the `WebView` being created. The same
+    /// [`SpeechSynthesisDelegate`] can be shared among multiple `WebView`s.
+    pub fn speech_synthesis_delegate(
+        mut self,
+        speech_synthesis_delegate: Rc<dyn SpeechSynthesisDelegate>,
+    ) -> Self {
+        self.speech_synthesis_delegate = Some(speech_synthesis_delegate);
         self
     }
 
