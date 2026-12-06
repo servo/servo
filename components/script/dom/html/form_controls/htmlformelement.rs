@@ -1790,8 +1790,9 @@ pub(crate) trait FormControl: DomObject<ReflectorType = ()> + NodeTraits {
         let old_owner = self.form_owner();
         let has_form_id = elem.has_attribute(&local_name!("form"));
         let nearest_form_ancestor = node
-            .ancestors()
-            .find_map(DomRoot::downcast::<HTMLFormElement>);
+            .ancestors_unrooted(cx.no_gc())
+            .find_map(UnrootedDom::downcast::<HTMLFormElement>)
+            .map(|element| element.as_rooted());
 
         // Step 1
         if old_owner.is_some() &&
@@ -1807,12 +1808,12 @@ pub(crate) trait FormControl: DomObject<ReflectorType = ()> + NodeTraits {
             // to element's form content attribute's value, is a form element, then associate the element
             // with that form element.
             let form_id = elem.get_string_attribute(&local_name!("form"));
-            let first_relevant_element = if let Some(shadow_root) = self.containing_shadow_root() {
+            let first_relevant_element = if let Some(shadow_root) = self.containing_shadow_root_unrooted(cx.no_gc()) {
                 shadow_root
                     .upcast::<DocumentFragment>()
                     .GetElementById(cx, form_id)
             } else {
-                node.owner_document().GetElementById(cx, form_id)
+                node.owner_document_unrooted(cx.no_gc()).GetElementById(cx, form_id)
             };
 
             first_relevant_element.and_then(DomRoot::downcast::<HTMLFormElement>)
