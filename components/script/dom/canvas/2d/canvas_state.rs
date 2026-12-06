@@ -14,10 +14,7 @@ use cssparser::Parser;
 use cssparser::color::clamp_unit_f32;
 use euclid::default::{Point2D, Rect, Size2D, Transform2D};
 use euclid::{Vector2D, vec2};
-use fonts::{
-    FontBaseline, FontContext, FontGroup, FontIdentifier, FontMetrics, FontRef, ShapingFlags,
-    ShapingOptions,
-};
+use fonts::{FontContext, FontGroup, FontIdentifier, FontRef, ShapingFlags, ShapingOptions};
 use icu_locale_core::LanguageIdentifier;
 use js::context::{JSContext, NoGC};
 use net_traits::image_cache::{ImageCache, ImageResponse};
@@ -90,9 +87,6 @@ use crate::dom::node::{Node, NodeTraits};
 use crate::dom::offscreencanvas::OffscreenCanvas;
 use crate::dom::paintworkletglobalscope::PaintWorkletGlobalScope;
 use crate::dom::textmetrics::TextMetrics;
-
-const HANGING_BASELINE_DEFAULT: f64 = 0.8;
-const IDEOGRAPHIC_BASELINE_DEFAULT: f64 = 0.5;
 
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 #[derive(Clone, JSTraceable, MallocSizeOf)]
@@ -1684,15 +1678,6 @@ impl CanvasState {
             .reduce(|a, b| a.union(&b))
             .unwrap_or_default();
 
-        let baseline = font.baseline().unwrap_or_else(|| FontBaseline {
-            hanging_baseline: (ascent * HANGING_BASELINE_DEFAULT) as f32,
-            ideographic_baseline: (-descent * IDEOGRAPHIC_BASELINE_DEFAULT) as f32,
-            alphabetic_baseline: 0.,
-        });
-        let ideographic_baseline = baseline.ideographic_baseline as f64;
-        let alphabetic_baseline = baseline.alphabetic_baseline as f64;
-        let hanging_baseline = baseline.hanging_baseline as f64;
-
         let state = self.state.borrow();
         let anchor_x = match state.text_align {
             CanvasTextAlign::End => total_advance,
@@ -1700,15 +1685,9 @@ impl CanvasState {
             CanvasTextAlign::Right => total_advance,
             _ => 0.,
         } as f64;
-        let anchor_y = match state.text_baseline {
-            CanvasTextBaseline::Top => ascent,
-            CanvasTextBaseline::Hanging => hanging_baseline,
-            CanvasTextBaseline::Ideographic => ideographic_baseline,
-            CanvasTextBaseline::Middle => (ascent - descent) / 2.,
-            CanvasTextBaseline::Alphabetic => alphabetic_baseline,
-            CanvasTextBaseline::Bottom => -descent,
-        };
 
+        let baselines = font.horizontal_baselines();
+        let anchor_y = anchor_from_baseline_and_font(state.text_baseline, &font);
         TextMetrics::new(
             global,
             cx,
@@ -1721,9 +1700,9 @@ impl CanvasState {
             descent + anchor_y,
             ascent - anchor_y,
             descent + anchor_y,
-            hanging_baseline - anchor_y,
-            alphabetic_baseline - anchor_y,
-            ideographic_baseline - anchor_y,
+            baselines.hanging.to_f64_px() - anchor_y,
+            baselines.alphabetic.to_f64_px() - anchor_y,
+            baselines.ideographic_under.to_f64_px() - anchor_y,
         )
     }
 
@@ -2513,11 +2492,7 @@ impl CanvasState {
         }
 
         // > Step 7: Find the anchor point for the line of text.
-        let start = self.find_anchor_point_for_line_of_text(
-            origin,
-            first_font.horizontal_metrics(),
-            total_advance,
-        );
+        let start = self.find_anchor_point_for_line_of_text(origin, first_font, total_advance);
 
         // > Step 8: Let result be an array constructed by iterating over each glyph in the inline box
         // > from left to right (if any), adding to the array, for each glyph, the shape of the glyph
@@ -2608,7 +2583,7 @@ impl CanvasState {
     fn find_anchor_point_for_line_of_text(
         &self,
         origin: Point2D<f64>,
-        metrics: &FontMetrics,
+        font: FontRef,
         width: f64,
     ) -> Point2D<f64> {
         let state = self.state.borrow();
@@ -2630,19 +2605,23 @@ impl CanvasState {
             CanvasTextAlign::Right => -width,
             _ => 0.,
         };
-
-        let ascent = metrics.ascent.to_f64_px();
-        let descent = metrics.descent.to_f64_px();
-        let anchor_y = match self.text_baseline() {
-            CanvasTextBaseline::Top => ascent,
-            CanvasTextBaseline::Hanging => ascent * HANGING_BASELINE_DEFAULT,
-            CanvasTextBaseline::Ideographic => -descent * IDEOGRAPHIC_BASELINE_DEFAULT,
-            CanvasTextBaseline::Middle => (ascent - descent) / 2.,
-            CanvasTextBaseline::Alphabetic => 0.,
-            CanvasTextBaseline::Bottom => -descent,
-        };
-
+        let anchor_y = anchor_from_baseline_and_font(self.text_baseline(), &font);
         origin + Vector2D::new(anchor_x, anchor_y)
+    }
+}
+
+fn anchor_from_baseline_and_font(baseline: CanvasTextBaseline, font: &FontRef) -> f64 {
+    let metrics = font.horizontal_metrics();
+    let ascent = metrics.ascent.to_f64_px();
+    let descent = metrics.descent.to_f64_px();
+    let baselines = font.horizontal_baselines();
+    match baseline {
+        CanvasTextBaseline::Top => ascent,
+        CanvasTextBaseline::Hanging => baselines.hanging.to_f64_px(),
+        CanvasTextBaseline::Ideographic => baselines.ideographic_under.to_f64_px(),
+        CanvasTextBaseline::Middle => (ascent - descent) / 2.,
+        CanvasTextBaseline::Alphabetic => baselines.alphabetic.to_f64_px(),
+        CanvasTextBaseline::Bottom => -descent,
     }
 }
 
