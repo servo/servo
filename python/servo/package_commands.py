@@ -194,7 +194,7 @@ class PackageCommands(CommandBase):
             variant = ":assemble" + build_variant
             apk_task_name = ":servoapp" + variant
             aar_task_name = ":servoview" + variant
-            argv = ["./gradlew", "--no-daemon", apk_task_name, aar_task_name]
+            argv = ["./gradlew", apk_task_name, aar_task_name]
             try:
                 with cd(path.join("support", "android", "apk")):
                     subprocess.check_call(argv, env=env)
