@@ -8,14 +8,11 @@ use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::{BrowsingContextId, WebViewId};
 use servo_url::ImmutableOrigin;
 use storage_traits::client_storage::{
-    ClientStorageError, ClientStorageThreadHandle, ClientStorageThreadMessage, StorageProxyMap,
-    StorageType,
+    ClientStorageThreadHandle, ClientStorageThreadMessage, StorageProxyMap, StorageType,
 };
+use vedro::{ClientStorageError, RegistryEngine, Shed, SqliteEngine};
 
-use self::registry::{RegistryEngine, Shed, SqliteEngine};
 use crate::DataDirectory;
-
-mod registry;
 
 pub trait ClientStorageThreadFactory {
     fn new(storage_directory: &DataDirectory) -> Self;

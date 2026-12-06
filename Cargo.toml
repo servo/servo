@@ -377,6 +377,7 @@ storage = { package = "servo-storage", version = "=0.9.0", path = "components/st
 speech_traits = { package = "servo-speech-traits", version = "=0.9.0", path = "components/shared/speech" }
 storage_traits = { package = "servo-storage-traits", version = "=0.9.0", path = "components/shared/storage" }
 timers = { package = "servo-timers", version = "=0.9.0", path = "components/timers" }
+vedro = { version = "=0.9.0", path = "components/vedro/vedro" }
 vedro-types = { version = "=0.9.0", path = "components/vedro/types" }
 webdriver_server = { package = "servo-webdriver-server", version = "=0.9.0", path = "components/webdriver_server" }
 webgl = { package = "servo-webgl", version = "=0.9.0", path = "components/webgl", default-features = false }

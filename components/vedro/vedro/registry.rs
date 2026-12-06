@@ -11,8 +11,10 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use rusqlite::{Connection, OptionalExtension, Transaction};
-use storage_traits::client_storage::{ClientStorageError, Mode, StorageIdentifier, StorageType};
 use uuid::Uuid;
+use vedro_types::{Mode, StorageIdentifier, StorageType};
+
+use crate::ClientStorageError;
 
 /// <https://storage.spec.whatwg.org/#storage-quota>
 /// The storage quota of a storage shelf is an implementation-defined conservative estimate of the
