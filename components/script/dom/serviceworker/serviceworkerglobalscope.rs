@@ -350,7 +350,9 @@ impl ServiceWorkerGlobalScope {
                 // the service worker manager thread has none installed,
                 // so each service worker gets its own, like shared workers do.
                 ScriptEventLoopId::install(ScriptEventLoopId::new());
-                let runtime = Runtime::new(None);
+                let script_event_loop_sender =
+                    ScriptEventLoopSender::ServiceWorker(own_sender.clone());
+                let runtime = Runtime::new(Some(script_event_loop_sender.clone()));
                 // SAFETY: We are in a new thread, so this first cx.
                 // It is OK to have it separated of runtime here,
                 // because it will never outlive it (runtime destruction happens at the end of this function
@@ -510,7 +512,7 @@ impl ServiceWorkerGlobalScope {
                         }
                     },
                     reporter_name,
-                    service_worker_global_scope.event_loop_sender(),
+                    script_event_loop_sender,
                     CommonScriptMsg::CollectReports,
                 );
 
