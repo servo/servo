@@ -30,7 +30,7 @@ use style::values::computed::image::Image as ComputedImage;
 use style::values::generics::counters::{GenericContentItem, GenericContentItems};
 use style::values::specified::length::LengthPercentage;
 use url::Url;
-use web_atoms::local_name;
+use web_atoms::{local_name, ns};
 use webrender_api::ImageKey;
 
 use crate::SharedStyle;
@@ -140,6 +140,7 @@ pub(crate) struct IFrameInfo {
 pub(crate) struct ImageInfo {
     pub image: Option<Image>,
     pub showing_broken_image_icon: bool,
+    pub is_alt_text_icon: bool,
     pub url: Option<ServoUrl>,
     pub load_time: Option<CrossProcessInstant>,
 }
@@ -184,9 +185,19 @@ impl ReplacedContents {
 
         let (kind, natural_size) = {
             if let Some((image_info, natural_size_in_dots)) = node.as_image() {
+                let has_non_empty_alt = node.as_element().is_some_and(|el| {
+                    el.attribute_as_str(&ns!(), &local_name!("alt"))
+                        .is_some_and(|alt| !alt.is_empty())
+                });
+
+                if image_info.showing_broken_image_icon && has_non_empty_alt {
+                    return None;
+                }
+
                 if let Some(content_image) = Self::from_content_property(node, context) {
                     return Some(content_image);
                 }
+
                 (
                     ReplacedContentKind::Image(image_info),
                     NaturalSizes::from_natural_size_in_dots(natural_size_in_dots),
@@ -382,6 +393,7 @@ impl ReplacedContents {
                 load_time: image.as_ref().and_then(|image| image.load_time()),
                 image,
                 showing_broken_image_icon: false,
+                is_alt_text_icon: false,
                 url: Some(image_url.clone().into()),
             }),
             is_content_replacement: false,
@@ -411,6 +423,7 @@ impl ReplacedContents {
             kind: ReplacedContentKind::Image(ImageInfo {
                 image: None,
                 showing_broken_image_icon: false,
+                is_alt_text_icon: false,
                 url: None,
                 load_time: None,
             }),
@@ -419,6 +432,27 @@ impl ReplacedContents {
             selected_style: SharedStyle::new(node.selected_style(&context.style_context)),
             natural_size: NaturalSizes::from_width_and_height(0., 0.),
         }
+    }
+
+    pub(crate) fn broken_image_icon(
+        node: ServoLayoutNode<'_>,
+        context: &LayoutContext,
+    ) -> Option<Self> {
+        let (mut image_info, natural_size_in_dots) = node.as_image()?;
+        if !image_info.showing_broken_image_icon || image_info.image.is_none() {
+            return None;
+        }
+
+        image_info.is_alt_text_icon = true;
+
+        Some(Self {
+            base_fragment_info: node.into(),
+            kind: ReplacedContentKind::Image(image_info),
+            is_content_replacement: false,
+            selected: Arc::new(AtomicBool::new(false)),
+            selected_style: SharedStyle::new(node.selected_style(&context.style_context)),
+            natural_size: NaturalSizes::from_natural_size_in_dots(natural_size_in_dots),
+        })
     }
 
     #[inline]
@@ -550,6 +584,8 @@ impl ReplacedContents {
                             clip,
                             image_key: Some(image_key),
                             showing_broken_image_icon: image_info.showing_broken_image_icon,
+                            drawing_broken_image_border: image_info.showing_broken_image_icon &&
+                                !image_info.is_alt_text_icon,
                             url: image_info.url.clone(),
                             load_time: image_info.load_time,
                             natural_width: self.natural_size.width,
@@ -570,6 +606,7 @@ impl ReplacedContents {
                         clip,
                         image_key: video_info.image_key,
                         showing_broken_image_icon: false,
+                        drawing_broken_image_border: false,
                         url: video_info.poster_or_src_url.clone(),
                         load_time: None,
                         natural_width: self.natural_size.width,
@@ -623,6 +660,7 @@ impl ReplacedContents {
                         clip,
                         image_key: Some(image_key),
                         showing_broken_image_icon: false,
+                        drawing_broken_image_border: false,
                         url: None,
                         load_time: None,
                         natural_width: self.natural_size.width,
@@ -681,6 +719,7 @@ impl ReplacedContents {
                                 clip,
                                 image_key: Some(image_key),
                                 showing_broken_image_icon: false,
+                                drawing_broken_image_border: false,
                                 url: None,
                                 load_time: None,
                                 natural_width: self.natural_size.width,

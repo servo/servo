@@ -3219,14 +3219,16 @@ impl Window {
         &self,
         node: &Node,
         area: BoxAreaType,
-        exclude_transform_and_inline: bool,
+        exclude_transform: bool,
+        exclude_inline: bool,
     ) -> Option<Rect<Au, CSSPixel>> {
         let layout = self.layout.borrow();
         layout.ensure_stacking_context_tree(self.viewport_details.get());
         layout.query_box_area(
             node.to_trusted_node_address(),
             area,
-            exclude_transform_and_inline,
+            exclude_transform,
+            exclude_inline,
         )
     }
 
@@ -3235,10 +3237,11 @@ impl Window {
         cx: &mut JSContext,
         node: &Node,
         area: BoxAreaType,
-        exclude_transform_and_inline: bool,
+        exclude_transform: bool,
+        exclude_inline: bool,
     ) -> Option<Rect<Au, CSSPixel>> {
         self.layout_reflow(cx, QueryMsg::BoxArea);
-        self.box_area_query_without_reflow(node, area, exclude_transform_and_inline)
+        self.box_area_query_without_reflow(node, area, exclude_transform, exclude_inline)
     }
 
     pub(crate) fn box_areas_query(

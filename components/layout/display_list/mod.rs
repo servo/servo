@@ -1016,7 +1016,7 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             }
         }
 
-        if fragment.showing_broken_image_icon {
+        if fragment.drawing_broken_image_border {
             Fragment::build_display_list_for_broken_image_border(self, &containing_block, &common);
         }
 
