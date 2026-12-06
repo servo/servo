@@ -114,6 +114,7 @@ pub enum ProfilerCategory {
     ScriptWebGPUMsg = 0x80,
 
     ScriptDatabaseAccessEvent = 0x81,
+    ScriptFunctional = 0x82,
 
     /// Web performance metrics.
     TimeToFirstPaint = 0x90,
@@ -140,6 +141,7 @@ impl ProfilerCategory {
             ProfilerCategory::ScriptEvent => "ScriptEvent",
             ProfilerCategory::ScriptFileRead => "ScriptFileRead",
             ProfilerCategory::ScriptFontLoading => "ScriptFontLoading",
+            ProfilerCategory::ScriptFunctional => "ScriptFunctional",
             ProfilerCategory::ScriptGeolocationEvent => "ScriptGeolocationEvent",
             ProfilerCategory::ScriptImageCacheMsg => "ScriptImageCacheMsg",
             ProfilerCategory::ScriptInputEvent => "ScriptInputEvent",

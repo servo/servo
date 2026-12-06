@@ -27,8 +27,10 @@ use crate::realms::enter_auto_realm;
 #[dom_struct]
 pub(crate) struct CookieChangeEvent {
     event: Event,
+    /// <https://cookiestore.spec.whatwg.org/#dom-cookiechangeevent-changed>
     #[ignore_malloc_size_of = "mozjs"]
     changed: Heap<JSVal>,
+    /// <https://cookiestore.spec.whatwg.org/#dom-cookiechangeevent-deleted>
     #[ignore_malloc_size_of = "mozjs"]
     deleted: Heap<JSVal>,
 }

@@ -34,6 +34,8 @@ pub(crate) enum TaskSourceName {
     FileReading,
     /// <https://drafts.csswg.org/css-font-loading/#task-source>
     FontLoading,
+    /// <https://w3c.github.io/ServiceWorker/#dfn-handle-functional-event-task-source>
+    Functional,
     /// <https://html.spec.whatwg.org/multipage/#navigation-and-traversal-task-source>
     NavigationAndTraversal,
     Networking,
@@ -70,6 +72,7 @@ impl From<TaskSourceName> for ScriptThreadEventCategory {
             TaskSourceName::DOMManipulation => ScriptThreadEventCategory::ScriptEvent,
             TaskSourceName::FileReading => ScriptThreadEventCategory::FileRead,
             TaskSourceName::FontLoading => ScriptThreadEventCategory::FontLoading,
+            TaskSourceName::Functional => ScriptThreadEventCategory::Functional,
             TaskSourceName::Geolocation => ScriptThreadEventCategory::GeolocationEvent,
             TaskSourceName::NavigationAndTraversal => {
                 ScriptThreadEventCategory::NavigationAndTraversalEvent
