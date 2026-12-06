@@ -3321,6 +3321,7 @@ impl ScriptThread {
                 parser.abort(cx, AbortReason::PipelineExited);
             }
 
+            document.event_handler().clear_cursors();
             let window = document.window();
 
             if !document.window_detached() {
