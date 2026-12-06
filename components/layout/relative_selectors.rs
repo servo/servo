@@ -28,6 +28,8 @@ type Collector<'a, 'b, 'dom> =
     RelativeSelectorDependencyCollector<'a, 'b, ServoDangerousStyleElement<'dom>>;
 
 /// See [`note_dirty_ancestors`].
+///
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/ports/geckolib/glue.rs#L8451-L8651>.
 pub(crate) fn invalidate_for_snapshot(
     stylist: &Stylist,
     element: ServoDangerousStyleElement,
@@ -101,6 +103,7 @@ pub(crate) fn invalidate_for_snapshot(
     );
 }
 
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/components/style/gecko/snapshot_helpers.rs#L227-L247>.
 fn classes_changed(
     element: ServoDangerousStyleElement,
     snapshot: &ServoElementSnapshot,
@@ -170,6 +173,7 @@ thread_local! {
         const { RefCell::new(Vec::new()) };
 }
 
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/ports/geckolib/glue.rs#L8390-L8409>.
 fn invalidated_for_dom_mutation(element: ServoDangerousStyleElement, result: &InvalidationResult) {
     let element = if result.has_invalidated_siblings() {
         element.traversal_parent().unwrap_or(element)
@@ -184,6 +188,7 @@ fn take_invalidated_for_dom_mutation() -> Vec<UntrustedNodeAddress> {
     INVALIDATED_FOR_DOM_MUTATION.take()
 }
 
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/ports/geckolib/glue.rs#L8431-L8448>.
 fn inherited_search_direction(
     parent: Option<ServoDangerousStyleElement>,
     prev_sibling: Option<ServoDangerousStyleElement>,
@@ -201,6 +206,7 @@ fn inherited_search_direction(
     inherited
 }
 
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/ports/geckolib/glue.rs#L8653-L8693>.
 fn invalidate_sibling_side_effect<'dom>(
     stylist: &Stylist,
     element: ServoDangerousStyleElement<'dom>,
@@ -222,6 +228,7 @@ fn invalidate_sibling_side_effect<'dom>(
     );
 }
 
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/ports/geckolib/glue.rs#L8794-L8877>.
 fn invalidate_for_insertion(
     stylist: &Stylist,
     element: ServoDangerousStyleElement,
@@ -276,6 +283,8 @@ fn invalidate_for_insertion(
     take_invalidated_for_dom_mutation()
 }
 
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/ports/geckolib/glue.rs#L8923-L8994> and
+/// <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/layout/style/RestyleManager.cpp#L558-L567>.
 fn invalidate_for_removal(
     stylist: &Stylist,
     element: ServoDangerousStyleElement,
@@ -347,6 +356,7 @@ fn invalidate_for_removal(
     take_invalidated_for_dom_mutation()
 }
 
+/// Ported from <https://github.com/mozilla-firefox/firefox/blob/3e9b55ee9bf86e8de3b35bab1770b9474f9cf6dc/servo/ports/geckolib/glue.rs#L8695-L8732>.
 fn invalidate_for_tree_structural_change(
     stylist: &Stylist,
     element: ServoDangerousStyleElement,
