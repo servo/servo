@@ -2581,7 +2581,7 @@ impl CanvasState {
                 let previous_text_run = std::mem::replace(
                     &mut current_text_run,
                     UnshapedTextRun {
-                        font: font.clone(),
+                        font,
                         script,
                         string: Default::default(),
                         language: language.clone(),

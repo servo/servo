@@ -3,17 +3,13 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use compiletest_rs as compiletest;
 
-static PROFILE_PATH: LazyLock<PathBuf> = LazyLock::new(|| {
-    let current_exe_path = env::current_exe().unwrap();
-    let deps_path = current_exe_path.parent().unwrap();
-    let profile_path = deps_path.parent().unwrap();
-    profile_path.into()
-});
+static PROFILE_PATH: LazyLock<&Path> =
+    LazyLock::new(|| Path::new(env!("CARGO_BIN_EXE_crown")).parent().unwrap());
 
 fn run_mode(mode: &'static str, bless: bool) {
     let mut config = compiletest::Config {

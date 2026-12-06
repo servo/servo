@@ -218,7 +218,7 @@ impl IDBObjectStore {
                     multiEntry: index.multi_entry,
                     unique: index.unique,
                 },
-                index.key_path.clone().into(),
+                index.key_path.into(),
             );
         }
 
