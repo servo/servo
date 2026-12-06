@@ -8,6 +8,7 @@ use dom_struct::dom_struct;
 use html5ever::local_name;
 use js::context::{JSContext, NoGC};
 use script_bindings::cell::DomRefCell;
+use script_bindings::dom::UnrootedDom;
 use script_bindings::domstring::TracedDOMString;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use stylo_dom::ElementState;
@@ -129,6 +130,13 @@ impl ElementInternals {
 
     pub(crate) fn form_owner(&self) -> Option<DomRoot<HTMLFormElement>> {
         self.form_owner.get()
+    }
+
+    pub(crate) fn form_owner_unrooted<'a>(
+        &self,
+        no_gc: &'a NoGC,
+    ) -> Option<UnrootedDom<'a, HTMLFormElement>> {
+        self.form_owner.get_unrooted(no_gc)
     }
 
     pub(crate) fn set_attached(&self) {

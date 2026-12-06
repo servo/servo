@@ -24,6 +24,7 @@ use js::rust::{HandleObject, MutableHandleObject, MutableHandleValue};
 use num_traits::ToPrimitive;
 use script_bindings::cell::{DomRefCell, Ref};
 use script_bindings::codegen::GenericBindings::SelectionBinding::SelectionMethods;
+use script_bindings::dom::UnrootedDom;
 use script_bindings::domstring::{TracedDOMString, parse_floating_point_number};
 use script_bindings::traits::DomEventTrait;
 use servo_base::generic_channel::GenericSender;
@@ -2156,7 +2157,7 @@ impl HTMLInputElement {
 
     /// This updates the default state via the form owner in order to determine if this is the default button.
     fn update_default_state_indirectly(&self, no_gc: &NoGC) {
-        match self.form_owner() {
+        match self.form_owner_unrooted(no_gc) {
             Some(form) => form.invalidate_default_button(no_gc),
             None => self.update_default_state(false, no_gc),
         }
@@ -2961,6 +2962,10 @@ impl FormControl for HTMLInputElement {
         self.form_owner.get()
     }
 
+    fn form_owner_unrooted<'a>(&self, no_gc: &'a NoGC) -> Option<UnrootedDom<'a, HTMLFormElement>> {
+        self.form_owner.get_unrooted(no_gc)
+    }
+
     fn set_form_owner(&self, cx: &mut JSContext, form: Option<&HTMLFormElement>) {
         self.form_owner.set(form);
         self.input_type().as_specific().form_owner_changed(cx, self);
@@ -3146,7 +3151,9 @@ impl Activatable for HTMLInputElement {
 
         // Step 3. If element has a form owner and element's type attribute
         // is not in the Button state, then return.
-        if self.form_owner().is_some() && !matches!(*self.input_type(), InputType::Button(_)) {
+        if self.form_owner_unrooted(cx.no_gc()).is_some() &&
+            !matches!(*self.input_type(), InputType::Button(_))
+        {
             return;
         }
 
