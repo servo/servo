@@ -126,7 +126,7 @@ jobs:
           docker run --detach --name earlyoom --pid host --cap-add SYS_NICE --cap-add SYS_RESOURCE \
             --cap-add IPC_LOCK --ulimit memlock=-1 "$WPT_IMAGE" \
             earlyoom -p -r 60 --prefer='^servoshell$' --avoid=python
-          trap 'docker logs earlyoom > wpt-full-logs/linux/earlyoom.log 2>&1 || true; docker rm --force earlyoom > /dev/null || true' EXIT
+          trap 'docker logs earlyoom > wpt-full-logs/linux/earlyoom-chunk-${{ matrix.chunk_id }}.log 2>&1 || true; docker rm --force earlyoom > /dev/null || true' EXIT
           sleep 2
           [[ "$(docker inspect --format '{{.State.Running}}' earlyoom)" == true ]]
           etc/ci/wpt-image/run.sh ./mach test-wpt \
