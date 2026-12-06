@@ -52,6 +52,84 @@ fn test_sniff_mp4_matcher_long() {
 }
 
 #[test]
+fn test_sniff_mp4_matcher_undersized_boxes() {
+    let matcher = Mp4Matcher;
+
+    // 12-byte box with non-mp4 major brand (isom) should return false without panicking.
+    let undersized_12 = [
+        0x00, 0x00, 0x00, 0x0C, // box_size = 12
+        0x66, 0x74, 0x79, 0x70, // ftyp
+        0x69, 0x73, 0x6F, 0x6D, // isom
+    ];
+    assert!(!matcher.matches(&undersized_12));
+
+    // Smaller declared box sizes (< 16) that are still multiples of 4.
+    for box_size in [0u8, 4, 8] {
+        let mut data = undersized_12;
+        data[3] = box_size;
+        assert!(!matcher.matches(&data));
+    }
+
+    // Extra trailing bytes after a box_size < 16 should still not panic.
+    let mut padded = [0u8; 20];
+    padded[..12].copy_from_slice(&undersized_12);
+    assert!(!matcher.matches(&padded));
+
+    // A 12-byte box whose major brand is "mp4" still matches via step 7.
+    let undersized_mp4_major = [
+        0x00, 0x00, 0x00, 0x0C, // box_size = 12
+        0x66, 0x74, 0x79, 0x70, // ftyp
+        0x6D, 0x70, 0x34, 0x31, // mp41
+    ];
+    assert!(matcher.matches(&undersized_mp4_major));
+
+    // 16-byte box with no compatible brands returns false, even with trailing bytes after box_size.
+    let exact_16_with_trailing_mp4 = [
+        0x00, 0x00, 0x00, 0x10, // box_size = 16
+        0x66, 0x74, 0x79, 0x70, // ftyp
+        0x69, 0x73, 0x6F, 0x6D, // isom
+        0x00, 0x00, 0x00, 0x00, // minor version
+        0x6D, 0x70, 0x34, 0x31, // mp41 outside box_size
+    ];
+    assert!(!matcher.matches(&exact_16_with_trailing_mp4[..16]));
+    assert!(!matcher.matches(&exact_16_with_trailing_mp4));
+
+    // 20-byte box with an "mp41" compatible brand at offset 16 matches.
+    let compatible_20 = [
+        0x00, 0x00, 0x00, 0x14, // box_size = 20
+        0x66, 0x74, 0x79, 0x70, // ftyp
+        0x69, 0x73, 0x6F, 0x6D, // isom
+        0x00, 0x00, 0x00, 0x00, // minor version
+        0x6D, 0x70, 0x34, 0x31, // mp41
+    ];
+    assert!(matcher.matches(&compatible_20));
+
+    // Reaching Mp4Matcher through MimeClassifier::classify (browsing video/mp4 and unknown type).
+    let classifier = MimeClassifier::default();
+    let video_mp4: Mime = "video/mp4".parse().unwrap();
+    assert_eq!(
+        classifier.classify(
+            LoadContext::Browsing,
+            NoSniffFlag::Off,
+            ApacheBugFlag::Off,
+            &Some(video_mp4.clone()),
+            &undersized_12,
+        ),
+        video_mp4
+    );
+    assert_eq!(
+        classifier.classify(
+            LoadContext::Browsing,
+            NoSniffFlag::Off,
+            ApacheBugFlag::Off,
+            &None,
+            &undersized_12,
+        ),
+        mime::APPLICATION_OCTET_STREAM
+    );
+}
+
+#[test]
 fn test_validate_classifier() {
     let classifier = MimeClassifier::default();
     classifier.validate().expect("Validation error")
