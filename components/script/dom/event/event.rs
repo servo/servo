@@ -893,6 +893,12 @@ impl Event {
         &*target_node.GetRootNode(&GetRootNodeOptions::empty()) != shadow_root.upcast::<Node>()
     }
 
+    /// Sets the canceled flag regardless of whether the event is cancelable, for specifications
+    /// that set it directly rather than through <https://dom.spec.whatwg.org/#set-the-canceled-flag>.
+    pub(crate) fn set_canceled_flag(&self) {
+        self.set_flags(EventFlags::Canceled);
+    }
+
     /// <https://dom.spec.whatwg.org/#set-the-canceled-flag>
     fn set_the_cancelled_flag(&self) {
         if self.cancelable.get() && !self.has_flag(EventFlags::InPassiveListener) {

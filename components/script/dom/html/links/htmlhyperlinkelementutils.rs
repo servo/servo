@@ -27,6 +27,7 @@ use crate::dom::mouseevent::MouseEvent;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::svg::svgaelement::SVGAElement;
 use crate::dom::urlhelper::UrlHelper;
+use crate::navigation::UserNavigationInvolvement;
 use crate::url::ensure_blob_referenced_by_url_is_kept_alive;
 
 pub(crate) trait HyperlinkElement {
@@ -629,7 +630,7 @@ impl<T: HyperlinkElement + DerivedFrom<Element> + Castable> Activatable for T {
         };
 
         // Step 4. Let userInvolvement be event's user navigation involvement.
-        // TODO
+        let user_involvement = UserNavigationInvolvement::for_event(event);
 
         // Step 5. If the user has expressed a preference to download the hyperlink,
         // then set userInvolvement to "browser UI".
@@ -643,6 +644,12 @@ impl<T: HyperlinkElement + DerivedFrom<Element> + Castable> Activatable for T {
 
         // Step 7. Otherwise, follow the hyperlink created by element with hyperlinkSuffix
         // set to hyperlinkSuffix and userInvolvement set to userInvolvement.
-        follow_hyperlink(cx, element, self.relations(), hyperlink_suffix);
+        follow_hyperlink(
+            cx,
+            element,
+            self.relations(),
+            hyperlink_suffix,
+            user_involvement,
+        );
     }
 }
