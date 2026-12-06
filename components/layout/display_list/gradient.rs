@@ -10,7 +10,7 @@ use style::color::{AbsoluteColor, ColorSpace};
 use style::properties::ComputedValues;
 use style::values::computed::image::{EndingShape, Gradient, LineDirection};
 use style::values::computed::{Angle, AngleOrPercentage, Color, LengthPercentage, Position};
-use style::values::generics::color::ColorMixFlags;
+use style::values::generics::color::ColorMixKind;
 use style::values::generics::image::{
     Circle, ColorStop, Ellipse, GradientFlags, GradientItem, ShapeExtent,
 };
@@ -595,11 +595,11 @@ fn interpolate_gradient_stop_colors(
             let end_color = end.color;
             let color = mix_many(
                 *interpolation_method,
-                [
+                &[
                     ColorMixItem::new(start_color, 1.0 - progress),
                     ColorMixItem::new(end_color, progress),
                 ],
-                ColorMixFlags::empty(),
+                ColorMixKind::Weighted,
             );
 
             output.push(wr::GradientStop {
