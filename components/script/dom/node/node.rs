@@ -4674,7 +4674,10 @@ pub(crate) trait NodeTraits {
     /// If this [`Node`] is contained in a [`ShadowRoot`] return it, otherwise `None`.
     fn containing_shadow_root(&self) -> Option<DomRoot<ShadowRoot>>;
     /// If this [`Node`] is contained in a [`ShadowRoot`] return it, otherwise `None`.
-    fn containing_shadow_root_unrooted<'no_gc>(&self, no_gc: &'no_gc NoGC) -> Option<UnrootedDom<'no_gc, ShadowRoot>>;
+    fn containing_shadow_root_unrooted<'no_gc>(
+        &self,
+        no_gc: &'no_gc NoGC,
+    ) -> Option<UnrootedDom<'no_gc, ShadowRoot>>;
     /// Get the stylesheet owner for this node: either the [`Document`] or the [`ShadowRoot`]
     /// of the node.
     fn stylesheet_list_owner(&self) -> StyleSheetListOwner;
@@ -4708,7 +4711,10 @@ impl<T: DerivedFrom<Node> + DomObject> NodeTraits for T {
         Node::containing_shadow_root(self.upcast())
     }
 
-    fn containing_shadow_root_unrooted<'no_gc>(&self, no_gc: &'no_gc NoGC) -> Option<UnrootedDom<'no_gc, ShadowRoot>> {
+    fn containing_shadow_root_unrooted<'no_gc>(
+        &self,
+        no_gc: &'no_gc NoGC,
+    ) -> Option<UnrootedDom<'no_gc, ShadowRoot>> {
         Node::containing_shadow_root_unrooted(self, no_gc)
     }
 
