@@ -13,9 +13,9 @@ set -o pipefail
 
 # 1. Read all input files
 # 2. Remove comments (lines beginning with #)
-# 3. sort the packages alphabetically
+# 3. sort the packages alphabetically and remove duplicates
 # 4. Transform to space separated list
 # 5. Trim whitespace
-PACKAGE_LIST=$(cat "${@}" | grep -v '^#' | sort --ignore-case | tr '\n' ' ' | awk '{$1=$1;print}')
+PACKAGE_LIST=$(cat "${@}" | grep -v '^#' | sort --ignore-case --unique | tr '\n' ' ' | awk '{$1=$1;print}')
 
 echo "${PACKAGE_LIST}"

@@ -1,11 +1,30 @@
-# The following packages are required by wpt:
-# TODO: What is this required for? `linux-wpt.yml` workflow installs it.
+# Complete list of packages needed to run WPT with servoshell (without building).
+# Duplicates with the other lists are okay, since `mach bootstrap` will de-duplicate.
+# The WPT docker image (`etc/ci/wpt-image`) installs only this list, so it should
+# be the minimal subset needed for the WPT tests we run (i.e. don't add LLVM or rust!).
+ca-certificates
+git
+# Runtime dependencies!
+fontconfig
+gstreamer1.0-libav
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-ugly
+libegl1
+libgl1
+libgl1-mesa-dri
+libudev1
+# Vulkan for WebGPU.
+libvulkan1
 mesa-vulkan-drivers
-# Install fonts preinstalled on github runners (https://github.com/servo/servo/issues/35029)
-# In CI run `dpkg -S /usr/share/fonts` before bootstrap to reproduce the list.
-# fonts-noto-color-emoji is required, if it's missing some emoji tests start falsely passing.
+# WPT tests are sensitive to fonts (https://github.com/servo/servo/issues/35029)
+# For now we install fonts preinstalled on github runners, but if we commit to docker images
+# this file could be the source of truth instead of what github ships.
+# In CI run `dpkg -S /usr/share/fonts` before bootstrap to reproduce the list (not in docker).
 fonts-lato
 fonts-liberation
+# fonts-noto-color-emoji is required, if it's missing some emoji tests start falsely passing.
 fonts-noto-color-emoji
 fonts-dejavu-core
 # https://github.com/servo/servo/issues/41044

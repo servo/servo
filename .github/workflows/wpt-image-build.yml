@@ -1,0 +1,73 @@
+name: Find or build WPT image
+
+# Returns `image` if an image already exists for the current status of the Dockerfile inputs.
+# Otherwise, the image is built and uploaded as an artifact.
+on:
+  workflow_call:
+    inputs:
+      artifact-name:
+        description: "The name the artifact should get (ending in `.tar.zst`)."
+        required: true
+        type: string
+    outputs:
+      image:
+        description: "The image if it is already published"
+        value: ${{ jobs.image.outputs.image }}
+      artifact:
+        description: "The artifact holding the image if it needed to be built."
+        value: ${{ jobs.image.outputs.artifact }}
+
+env:
+  # TODO: It would be nice to try switching mirrors if one has issues
+  # Empty, means we take the default ubuntu sources.
+  UBUNTU_MIRROR: ""
+
+jobs:
+  image:
+    name: WPT image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      image: ${{ steps.find.outputs.image || steps.build.outputs.image }}
+      artifact: ${{ steps.build.outputs.artifact }}
+    steps:
+      - uses: servo/ci-runners/actions/checkout@b42c96524cdd72126255602c69c4ad649c750ebf
+      - name: Check for existing WPT image
+        id: find
+        shell: bash
+        run: |
+          tag=$(etc/ci/wpt-image/tag.sh)
+          image="ghcr.io/servo/servo/wpt:$tag"
+          # Check if the image exists and get the digest.
+          digest=$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' 2> /dev/null | jq -r .digest) || digest=""
+          if [[ "$digest" == sha256:* ]]; then
+            echo "$image is published as $digest"
+            echo "image=$image@$digest" >> "$GITHUB_OUTPUT"
+          else
+            echo "unpublished=$image" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build WPT image
+        id: build
+        if: ${{ steps.find.outputs.unpublished }}
+        shell: bash
+        env:
+          IMAGE: ${{ steps.find.outputs.unpublished }}
+          ARTIFACT: ${{ inputs.artifact-name }}
+        run: |
+          docker build . \
+            --file etc/ci/wpt-image/Dockerfile \
+            --tag "$IMAGE" \
+            --build-arg UBUNTU_MIRROR="${UBUNTU_MIRROR}" \
+            --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}"
+          # zstd is a good compromise in terms of fast (de-) compression and good file size saving
+          docker save "$IMAGE" | zstd -T0 > "$ARTIFACT"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: ${{ steps.build.outputs.artifact }}
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: ${{ steps.build.outputs.artifact }}
+          archive: false
+          overwrite: true
