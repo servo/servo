@@ -4715,7 +4715,7 @@ impl<T: DerivedFrom<Node> + DomObject> NodeTraits for T {
         &self,
         no_gc: &'no_gc NoGC,
     ) -> Option<UnrootedDom<'no_gc, ShadowRoot>> {
-        Node::containing_shadow_root_unrooted(self, no_gc)
+        Node::containing_shadow_root_unrooted(self.upcast(), no_gc)
     }
 
     fn stylesheet_list_owner(&self) -> StyleSheetListOwner {
