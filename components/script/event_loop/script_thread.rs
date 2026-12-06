@@ -2799,6 +2799,10 @@ impl ScriptThread {
             .get(&new_state.id)
             .and_then(Weak::upgrade)
         else {
+            warn!(
+                "trying to update unknown webview state for {:?}",
+                new_state.id
+            );
             return;
         };
 
@@ -3636,7 +3640,7 @@ impl ScriptThread {
             None => {
                 self.create_window_and_browsing_context(
                     cx,
-                    webview_state,
+                    &webview_state,
                     incomplete.pipeline_id,
                     incomplete.parent_info,
                     parent_info,
@@ -4820,7 +4824,7 @@ impl ScriptThread {
     pub(crate) fn create_window_and_browsing_context(
         &self,
         cx: &mut JSContext,
-        webview_state: Rc<WebViewState>,
+        webview_state: &WebViewState,
         new_pipeline_id: PipelineId,
         parent_info_at_creation: Option<PipelineId>,
         parent_info: Option<PipelineId>,
@@ -4838,6 +4842,7 @@ impl ScriptThread {
         frame_name: Option<DOMString>,
         frame_element: Option<&HTMLIFrameElement>,
     ) -> DomRoot<Window> {
+        let webview_state = self.shared_webview_state(webview_state);
         let webview_id = webview_state.id;
         let window = Window::new(
             cx,
