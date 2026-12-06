@@ -175,6 +175,10 @@ def run_tests(default_binary_path: str, multiprocess: bool, **kwargs: Any) -> in
 
         wptrunner.run_tests(**kwargs)
 
+    if not handler.has_run_tests:
+        print("No tests were executed; treating the WPT run as failed.", file=sys.stderr)
+        return 1
+
     return_value = int(handler.any_stable_unexpected())
 
     # Filter intermittents if that was specified on the command-line.

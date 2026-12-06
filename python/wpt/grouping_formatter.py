@@ -173,6 +173,7 @@ class ServoHandler(mozlog.reader.LogHandler):
 
     number_of_tests: int
     completed_tests: int
+    has_run_tests: bool
     need_to_erase_last_line: int
     running_tests: dict[str, str]
     test_output: defaultdict[str, str]
@@ -191,6 +192,7 @@ class ServoHandler(mozlog.reader.LogHandler):
         """
         self.detect_flakes = detect_flakes
         self.currently_detecting_flakes = False
+        self.has_run_tests = False
         self.reset_state()
 
     def reset_state(self) -> None:
@@ -255,6 +257,7 @@ class ServoHandler(mozlog.reader.LogHandler):
         return "known_intermittent" in data and data["status"] in data["known_intermittent"]
 
     def test_end(self, data: TestEndData) -> Union[UnexpectedResult, str, None]:
+        self.has_run_tests = True
         self.completed_tests += 1
         test_status = data["status"]
         test_path = data["test"]
