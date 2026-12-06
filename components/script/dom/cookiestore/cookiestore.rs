@@ -268,7 +268,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
 
@@ -311,7 +316,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
 
@@ -392,7 +402,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
         // 4. Let url be settings’s creation URL.
@@ -435,7 +450,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
 
@@ -510,7 +530,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
 
@@ -569,7 +594,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
 
@@ -620,7 +650,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
 
@@ -674,7 +709,12 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
 
         // 3. If origin is an opaque origin, then return a promise rejected with a "SecurityError" DOMException.
         if !origin.is_tuple() {
-            p.reject_error(cx, Error::Security(None));
+            p.reject_error(
+                cx,
+                Error::Security(Some(
+                    "Cannot access CookieStore from an opaque origin".into(),
+                )),
+            );
             return p;
         }
 
