@@ -26,7 +26,7 @@ use style::values::specified::align::AlignFlags;
 use style::values::specified::length::compute_unitless_value_as_servo_character_width;
 use style::values::specified::{Display, TextAlignKeyword};
 
-use crate::cell::{ArcRefCell, RefOrAtomicRef};
+use crate::cell::ArcRefCell;
 use crate::containing_block::{
     ConstraintSpace, ContainingBlock, ContainingBlockSize, IndefiniteContainingBlock,
 };
@@ -455,21 +455,6 @@ impl OutsideMarker {
         // TODO: This should use the LayoutStyle of the list item, not the default one. Currently
         // they are the same, but this could change in the future.
 
-        // resolving the logical position of the marker in block axis:
-        // scan the list until you find one of the following
-        // 1. text: <span>, <a>, <strong> or <em>.
-        //  align the marker the with the first text line
-        // 2. media: <img>, <svg>, <video>, <canvas>.
-        //  align the marker with the bottom edge of the margin
-        // 3. anything with display: inline-block
-        //  align with the baseline of the last line of text
-        // 4. empty inline-block
-        //  align with the bottom edge of the margin of this block
-        // 5. form-controls: <input>, <button> and <select>
-        //  align to the baseline of the text inside the control. (For <input type="checkbox">, aligns to its bottom edge).
-        // 6. Leading <br> tag (<li><br>Text</li>)
-        //  Align to the invisible baseline of the empty first line box created before the <br>, leaving the text one line below the marker.
-
         let pbm_of_list_item =
             LayoutStyle::Default(&self.list_item_style).padding_border_margin(containing_block);
         let content_size = LogicalVec2 {
@@ -512,13 +497,6 @@ impl OutsideMarker {
     ) {
         self.list_item_style = node.parent_style(context);
         self.context.repair_style(context, node, new_style);
-    }
-
-    fn is_fragment_an_outside_marker(fragment: &RefOrAtomicRef<'_, Arc<BoxFragment>>) -> bool {
-        fragment
-            .base
-            .flags
-            .contains(FragmentFlags::IS_OUTSIDE_LIST_ITEM_MARKER)
     }
 }
 
@@ -1125,8 +1103,8 @@ fn layout_block_level_children(
         })
     });
 
-    // todo: what happens if marker is bigger than the content in the list ?
-    // first fragment might be a marker, move_fragment_if_marker() will decide that and work accordingly
+    // If there is an outside list marker, it must be the first fragment. `move_fragment_if_marker()`
+    // will check for that, and if so update its position as needed.
     if let Some(potential_marker) = fragments.0.first_mut() {
         placement_state.move_fragment_if_marker(potential_marker);
     }
@@ -2362,7 +2340,7 @@ impl<'container> PlacementState<'container> {
         let box_fragment_baselines =
             box_fragment.baselines(self.containing_block.style.writing_mode);
 
-        if OutsideMarker::is_fragment_an_outside_marker(&box_fragment) {
+        if box_fragment.is_outside_marker() {
             // we dont need this to mix with the general baselines, we need to be able to know the baselines of speciifcally the marker
             self.marker_initial_baseline = box_fragment_baselines.first;
             return;
@@ -2397,8 +2375,8 @@ impl<'container> PlacementState<'container> {
                 // between the marker and the item. For instance the marker should be positioned at
                 // the baseline of list item content and the first line of the item content should
                 // be at least as tall as the marker -- not the entire list item itself.
-                // update: check the commit which introduces this comment. Partially fixed.
-                let is_outside_marker = OutsideMarker::is_fragment_an_outside_marker(&box_fragment);
+                // update: the marker is now aligned with the baseline of the list item content
+                let is_outside_marker = box_fragment.is_outside_marker();
                 if is_outside_marker {
                     assert!(self.marker_block_size.is_none());
                     self.marker_block_size = Some(fragment.logical_rect.size.block);
@@ -2509,24 +2487,24 @@ impl<'container> PlacementState<'container> {
         // placement state is updated to have all the baselines. We also have the baseline of the initial baseline if the marker
         let marker_baseline = self.marker_initial_baseline;
         let first_baseline = self.inflow_baselines.first;
-        if !matches!(&potential_marker_fragment.fragment, Fragment::Box(_)) {
+        let Fragment::Box(marker_fragment_box) = &potential_marker_fragment.fragment else {
             return;
-        }
-        let marker_fragment_box = potential_marker_fragment
-            .fragment
-            .retrieve_box_fragment()
-            .expect("Should be guaranteed by surrounding condition");
-        let is_marker = OutsideMarker::is_fragment_an_outside_marker(&marker_fragment_box);
+        };
+        let is_marker = marker_fragment_box.is_outside_marker();
         if is_marker &&
             let Some(first_baseline) = first_baseline &&
             let Some(marker_initial_baseline) = marker_baseline
         {
             // update its position
-            let offset = LogicalVec2 {
-                inline: Au::zero(),
-                block: first_baseline - marker_initial_baseline,
-            };
-            potential_marker_fragment.logical_rect.start_corner += offset;
+            let offset = first_baseline - marker_initial_baseline;
+            // Many browsers have different effects, and I think its fine for the marker to lie below the content, but never above it.
+            // so we can prevent it from going up.
+            // https://github.com/servo/servo/pull/50414#discussion_r4792608738
+            if offset < Au::zero() {
+                return;
+            }
+            potential_marker_fragment.logical_rect.start_corner.block += offset;
+
         };
     }
 
