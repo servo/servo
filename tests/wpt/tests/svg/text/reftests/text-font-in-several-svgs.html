@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>SVG text: a font draws the text of every SVG that uses it</title>
+<link rel="help" href="https://svgwg.org/svg2-draft/text.html#TextElement">
+<link rel="match" href="text-font-in-several-svgs-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  svg {
+    display: block;
+  }
+</style>
+<p>There should be three black bars below, of different lengths.</p>
+<div id="container"></div>
+<script>
+  function nextFrame() {
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+
+  // The SVGs are added once the font has loaded, so that each is drawn with it from the start,
+  // and one after the other, so that each is drawn after the previous ones.
+  document.fonts.ready.then(async () => {
+    for (const length of [1, 2, 3]) {
+      container.insertAdjacentHTML(
+        "beforeend",
+        `<svg width="100" height="20"><text y="16" font-family="Ahem" font-size="20">${"X".repeat(length)}</text></svg>`,
+      );
+      await nextFrame();
+    }
+    document.documentElement.classList.remove("reftest-wait");
+  });
+</script>
+</html>
