@@ -568,12 +568,9 @@ impl DevtoolsInstance {
             let browsing_context_actor = self
                 .registry
                 .find::<BrowsingContextActor>(browsing_context_name);
-            browsing_context_actor.handle_new_global(pipeline_id, script_sender.clone());
+            browsing_context_actor.handle_new_global(pipeline_id, script_sender);
             if !self.connections.lock().unwrap().is_empty() {
-                let _ = script_sender.send(DevtoolScriptControlMsg::WantsLiveNotifications(
-                    pipeline_id,
-                    true,
-                ));
+                browsing_context_actor.instruct_pipeline_to_send_live_updates(pipeline_id, true);
             }
             Root::BrowsingContext(browsing_context_name.clone())
         };
@@ -969,40 +966,44 @@ fn handle_client(
     connections: Arc<Mutex<FxHashMap<StreamId, DevtoolsConnection>>>,
     sender: Sender<DevtoolsControlMsg>,
 ) {
+    let Ok(peer) = stream.peer_addr() else {
+        let _ = sender.send(DevtoolsControlMsg::ClientExited);
+        return;
+    };
+    log::info!("Connection established to {peer}");
+    let msg = registry.encode::<RootActor, _>("root");
+    if let Err(error) = stream.write_json_packet(&msg) {
+        warn!("Failed to send initial packet from root actor: {error:?}");
+        let _ = sender.send(DevtoolsControlMsg::ClientExited);
+        return;
+    }
+
     connections
         .lock()
         .unwrap()
         .insert(stream_id, stream.clone());
 
-    if let Ok(peer) = stream.peer_addr() {
-        log::info!("Connection established to {peer}");
-    }
-    let msg = registry.encode::<RootActor, _>("root");
-    if let Err(error) = stream.write_json_packet(&msg) {
-        warn!("Failed to send initial packet from root actor: {error:?}");
-    } else {
-        loop {
-            match stream.read_json_packet() {
-                Ok(Some(json_packet)) => {
-                    if let Err(()) = registry.handle_message(
-                        json_packet.as_object().unwrap(),
-                        &mut stream,
-                        stream_id,
-                    ) {
-                        log::error!("Devtools actor stopped responding");
-                        let _ = stream.shutdown(Shutdown::Both);
-                        break;
-                    }
-                },
-                Ok(None) => {
-                    log::info!("Devtools connection closed");
+    loop {
+        match stream.read_json_packet() {
+            Ok(Some(json_packet)) => {
+                if let Err(()) = registry.handle_message(
+                    json_packet.as_object().unwrap(),
+                    &mut stream,
+                    stream_id,
+                ) {
+                    log::error!("Devtools actor stopped responding");
+                    let _ = stream.shutdown(Shutdown::Both);
                     break;
-                },
-                Err(err_msg) => {
-                    log::error!("Failed to read message from devtools client: {}", err_msg);
-                    break;
-                },
-            }
+                }
+            },
+            Ok(None) => {
+                log::info!("Devtools connection closed");
+                break;
+            },
+            Err(err_msg) => {
+                log::error!("Failed to read message from devtools client: {}", err_msg);
+                break;
+            },
         }
     }
 

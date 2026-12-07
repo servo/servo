@@ -17,6 +17,7 @@ from geckordp.actors.events import Events
 from geckordp.actors.inspector import InspectorActor
 from geckordp.actors.node import NodeActor
 from geckordp.actors.string import StringActor
+from geckordp.actors.targets.window_global import WindowGlobalActor
 from geckordp.actors.walker import WalkerActor
 from geckordp.actors.web_console import WebConsoleActor
 
@@ -447,12 +448,7 @@ class TestInspectorTab:
     def test_about_memory_report_with_connected_client(self, run_servoshell):
         run_servoshell(url="data:text/html,")
         with Devtools.connect() as devtools:
-            target_destroyed = Future()
             target_available = Future()
-
-            def on_target_destroyed(_):
-                if not target_destroyed.done():
-                    target_destroyed.set_result(None)
 
             def on_target_available(data):
                 target = data.get("target", {})
@@ -461,22 +457,11 @@ class TestInspectorTab:
 
             devtools.client.add_event_listener(
                 devtools.watcher.actor_id,
-                Events.Watcher.TARGET_DESTROYED_FORM,
-                on_target_destroyed,
-            )
-            devtools.client.add_event_listener(
-                devtools.watcher.actor_id,
                 Events.Watcher.TARGET_AVAILABLE_FORM,
                 on_target_available,
             )
-            devtools.client.send_receive(
-                {
-                    "to": devtools.tab.actor_id,
-                    "type": "navigateTo",
-                    "url": "about:memory?report=1",
-                },
-            )
-            target_destroyed.result(5)
+            window = WindowGlobalActor(devtools.client, devtools.tab.actor_id)
+            window.navigate_to("about:memory?report=1")
             new_target = target_available.result(5)
 
             inspector = InspectorActor(devtools.client, new_target["inspectorActor"])
