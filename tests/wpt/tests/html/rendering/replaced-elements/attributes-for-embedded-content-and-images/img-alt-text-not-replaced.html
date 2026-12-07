@@ -1,0 +1,70 @@
+<!doctype html>
+<title>A broken image that represents its alt text is not a replaced element</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#images-3">
+<link rel="help" href="https://github.com/servo/servo/issues/37248">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body {
+    font: 20px/1 Ahem;
+  }
+  div {
+    white-space: nowrap;
+  }
+  .sized {
+    width: 200px;
+    height: 100px;
+  }
+</style>
+
+<!-- Broken images with alt text. -->
+<div><img id="css-size" class="sized" src="broken-css-size" alt="AAAA"></div>
+<div><img id="attribute-size" src="broken-attribute-size" alt="AAAA" width="200" height="100"></div>
+<!-- Without a src attribute the image is also broken. -->
+<div><img id="no-src" class="sized" alt="AAAA"></div>
+<div><img id="short-alt" src="broken-short" alt="AAAA"></div>
+<div><img id="long-alt" src="broken-long" alt="AAAAAAAAAAAAAAAA"></div>
+
+<!-- Broken images that still represent an image or nothing. -->
+<div><img id="empty-alt" class="sized" src="broken-empty-alt" alt=""></div>
+<div><img id="no-alt" class="sized" src="broken-no-alt"></div>
+
+<script>
+setup({ explicit_done: true });
+
+Promise.all([
+  new Promise(resolve => addEventListener("load", resolve)),
+  document.fonts.load("20px Ahem"),
+]).then(() => {
+  // Each character of the alt text is 20px wide in Ahem, so "AAAA" is 80px wide. The width of
+  // the box can be more than that, as a browser may draw an icon before the text.
+  const TEXT_WIDTH = 80;
+
+  for (const id of ["css-size", "attribute-size", "no-src"]) {
+    test(() => {
+      const img = document.getElementById(id);
+      assert_greater_than_equal(img.offsetWidth, TEXT_WIDTH, "the box contains the alt text");
+      assert_less_than(img.offsetWidth, 200, "the width does not apply");
+      assert_less_than(img.offsetHeight, 100, "the height does not apply");
+    }, `The size of a broken image with alt text is not set by the width and height (#${id})`);
+  }
+
+  test(() => {
+    const short = document.getElementById("short-alt");
+    const long = document.getElementById("long-alt");
+    // "AAAAAAAAAAAAAAAA" is 240px wider than "AAAA".
+    assert_greater_than(long.offsetWidth, short.offsetWidth + 200);
+  }, "A broken image with alt text is as wide as its text");
+
+  for (const id of ["empty-alt", "no-alt"]) {
+    test(() => {
+      const img = document.getElementById(id);
+      assert_equals(img.offsetWidth, 200, "width");
+      assert_equals(img.offsetHeight, 100, "height");
+    }, `A broken image without alt text, or with an empty alt, is still a replaced element (#${id})`);
+  }
+
+  done();
+});
+</script>
