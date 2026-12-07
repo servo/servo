@@ -246,6 +246,9 @@ pub(crate) struct DocumentEventHandler {
     active_touch_points: DomRefCell<Vec<Dom<Touch>>>,
     /// Whether the current touch sequence may still generate compatibility mouse events.
     touch_sequence_click_allowed: Cell<bool>,
+    /// Whether the `touchstart` of the current touch sequence was consumed by script,
+    /// which disables the touch slop.
+    touchstart_canceled: Cell<bool>,
     /// The active keyboard modifiers for the WebView. This is updated when receiving any input event.
     #[no_trace]
     active_keyboard_modifiers: Cell<Modifiers>,
@@ -283,6 +286,7 @@ impl DocumentEventHandler {
             current_cursor: Default::default(),
             active_touch_points: Default::default(),
             touch_sequence_click_allowed: Cell::new(true),
+            touchstart_canceled: Cell::new(false),
             active_keyboard_modifiers: Default::default(),
             active_pointer_ids: Default::default(),
             next_touch_pointer_id: Cell::new(1),
@@ -1645,14 +1649,18 @@ impl DocumentEventHandler {
             );
         }
 
-        // `pointermove` already dispatched as spec requires for every coordinate change.
-        if event.suppress_touchmove {
+        // `pointermove` was already dispatched above, as required for every coordinate
+        // change. The slop is disabled when script takes the gesture over in `touchstart`.
+        // The next dispatched move rebuilds `Touch` from the new coordinates,
+        // so leaving `active_touch_points` unupdated here is fine.
+        if event.suppress_touchmove && !self.touchstart_canceled.get() {
             return Default::default();
         }
 
         let (touch_dispatch_target, changed_touch) = match event.event_type {
             TouchEventType::Down => {
                 self.touch_sequence_click_allowed.set(true);
+                self.touchstart_canceled.set(false);
                 // Add a new touch point
                 self.active_touch_points
                     .safe_borrow_mut(cx.no_gc())
@@ -1750,11 +1758,17 @@ impl DocumentEventHandler {
         dom_event.fire(cx, &touch_dispatch_target);
         let flags = dom_event.flags();
 
-        // `preventDefault()` on `touchstart` or `touchend` suppresses compat mouse events.
-        if flags.contains(EventFlags::Canceled) &&
-            matches!(event.event_type, TouchEventType::Down | TouchEventType::Up)
-        {
-            self.touch_sequence_click_allowed.set(false);
+        if flags.contains(EventFlags::Canceled) {
+            // `preventDefault()` on `touchstart` or `touchend` suppresses compat mouse
+            // events. On `touchstart` it also disables the touch slop.
+            match event.event_type {
+                TouchEventType::Down => {
+                    self.touch_sequence_click_allowed.set(false);
+                    self.touchstart_canceled.set(true);
+                },
+                TouchEventType::Up => self.touch_sequence_click_allowed.set(false),
+                TouchEventType::Move | TouchEventType::Cancel => {},
+            }
         }
 
         // Generate the compatibility mouse events synchronously as part of
