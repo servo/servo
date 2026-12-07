@@ -4,6 +4,10 @@
 <meta name="variant" content="?decode-downscaling=off">
 <meta name="variant" content="?decode-downscaling=on">
 <title>Static raster images paint after layout chooses their decode size</title>
+<meta name="assert" content="After resizing one image and restoring its width, the same raster source paints four green rectangles: two image sizes, a CSS background, and an object-fit: cover image. For both --pref  enabled or disabled.">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#the-background-size">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#the-object-fit">
+<link rel="help" href="https://github.com/servo/servo/pull/47990">
 <link rel="match" href="raster-image-layout-size-ref.html">
 <style>
   body { margin: 0; }
