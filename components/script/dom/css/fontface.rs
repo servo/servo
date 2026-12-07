@@ -532,7 +532,7 @@ impl FontFace {
         Ok(())
     }
 
-    fn font_face_rule(&self, global: &GlobalScope) -> Fallible<FontFaceRule> {
+    pub(crate) fn font_face_rule(&self, global: &GlobalScope) -> Fallible<FontFaceRule> {
         // TODO: We should not have to parse the descriptors over and over again here.
         // We can probably store them on the `FontFace` instead.
         parse_font_face_descriptors(

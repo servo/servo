@@ -403,17 +403,30 @@ impl FontFaceSet {
     ///
     /// This is used to implement Step 6 of
     /// <https://drafts.csswg.org/css-font-loading/#find-the-matching-font-faces>.
-    fn query_fonts(&self, target_family: &FamilyName, sample_text: &str) -> Vec<DomRoot<FontFace>> {
+    fn query_fonts(
+        &self,
+        global: &GlobalScope,
+        target_family: &FamilyName,
+        sample_text: &str,
+    ) -> Vec<DomRoot<FontFace>> {
         let mut matching_fonts = Vec::default();
         for font in self.set_entries.borrow().iter() {
-            let font_face_rule = font.css_font_face_rule();
-            let Some(font_face_rule) = font_face_rule.as_ref() else {
-                // FIXME: Don't ignore font faces that are not css-connected here.
-                continue;
+            // CSS-connected font faces already have a parsed rule. For font faces created
+            // with the FontFace constructor, parse one from their family and descriptors.
+            let css_font_face_rule = font.css_font_face_rule();
+            let parsed_font_face_rule;
+            let descriptors = match css_font_face_rule.as_ref() {
+                Some(font_face_rule) => &font_face_rule.descriptors,
+                None => {
+                    let Ok(font_face_rule) = font.font_face_rule(global) else {
+                        continue;
+                    };
+                    parsed_font_face_rule = font_face_rule;
+                    &parsed_font_face_rule.descriptors
+                },
             };
 
-            if font_face_rule
-                .descriptors
+            if descriptors
                 .font_family
                 .as_ref()
                 .is_none_or(|family| family != target_family)
@@ -421,8 +434,7 @@ impl FontFaceSet {
                 continue;
             }
 
-            if font_face_rule
-                .descriptors
+            if descriptors
                 .unicode_range
                 .as_ref()
                 .is_some_and(|ranges| !any_character_in_any_unicode_range(sample_text, ranges))
@@ -472,7 +484,7 @@ impl FontFaceSet {
                 continue; // Skip generic font faces
             };
 
-            matched_faces.extend_from_slice(&self.query_fonts(target_family, sample_text));
+            matched_faces.extend_from_slice(&self.query_fonts(global, target_family, sample_text));
         }
 
         // Step 9. Return matched font faces and the found faces flag.
@@ -663,6 +675,30 @@ impl FontFaceSetMethods<crate::DomTypeHolder> for FontFaceSet {
 
         // Step 2. Return promise. Complete the rest of these steps asynchronously.
         load_promise
+    }
+
+    /// <https://drafts.csswg.org/css-font-loading/#dom-fontfaceset-check>
+    fn Check(&self, font: DOMString, text: DOMString) -> Fallible<bool> {
+        // Step 1. Let font face set be the FontFaceSet object this method was called on.
+
+        // Step 2. Find the matching font faces from font face set using the font and text
+        // arguments passed to the function, and including system fonts, and let font face list
+        // be the returned list of font faces, and found faces be the returned found faces flag.
+        // If a syntax error was returned, throw a SyntaxError exception and terminate these steps.
+        let font = font.to_string();
+        let text = text.to_string();
+        let Ok(font_face_list) = self.find_the_matching_font_faces(&self.global(), &font, &text)
+        else {
+            return Err(Error::Syntax(Some("Failed to parse font query".into())));
+        };
+
+        // Step 3. If font face list is empty, or all fonts in the font face list either have a
+        // status attribute of "loaded" or are system fonts, return true. Otherwise, return false.
+        //
+        // Note: font face list never contains system fonts, because Servo's matching doesn't add them.
+        Ok(font_face_list
+            .iter()
+            .all(|font_face| font_face.Status() == FontFaceLoadStatus::Loaded))
     }
 
     /// <https://html.spec.whatwg.org/multipage/#customstateset>
