@@ -13,7 +13,7 @@ set -o errexit
 set -o nounset
 set -o pipefail
 
-exec docker run --rm --network host --shm-size 2g \
+exec docker run --rm --network host --shm-size 2g -m 500M \
     --volume "${PWD}:${PWD}" --workdir "${PWD}" \
     --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' \
     --env GH_TOKEN --env RUST_BACKTRACE --env SHELL --env GST_PLUGIN_FEATURE_RANK \
