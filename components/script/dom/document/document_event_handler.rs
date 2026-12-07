@@ -1649,14 +1649,6 @@ impl DocumentEventHandler {
             );
         }
 
-        // `pointermove` was already dispatched above, as required for every coordinate
-        // change. The slop is disabled when script takes the gesture over in `touchstart`.
-        // The next dispatched move rebuilds `Touch` from the new coordinates,
-        // so leaving `active_touch_points` unupdated here is fine.
-        if event.suppress_touchmove && !self.touchstart_canceled.get() {
-            return Default::default();
-        }
-
         let (touch_dispatch_target, changed_touch) = match event.event_type {
             TouchEventType::Down => {
                 self.touch_sequence_click_allowed.set(true);
@@ -1715,6 +1707,13 @@ impl DocumentEventHandler {
                 (original_target, touch_with_touchstart_target)
             },
         };
+
+        // The slop withholds only the `touchmove`; `pointermove` was already dispatched
+        // above. The touch point was refreshed by the match above as well.
+        // A `touchstart` consumed by script disables the slop.
+        if event.suppress_touchmove && !self.touchstart_canceled.get() {
+            return Default::default();
+        }
 
         rooted_vec!(let mut target_touches);
         target_touches.extend(
