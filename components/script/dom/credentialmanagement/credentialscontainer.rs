@@ -59,8 +59,8 @@ impl CredentialsContainer {
             return Ok(promise);
         }
         // Step 5. If options.signal is aborted, then return a promise rejected with options.signal’s abort reason.
-        if let Some(signal) = options.signal.as_ref()
-            && signal.aborted()
+        if let Some(signal) = options.signal.as_ref() &&
+            signal.aborted()
         {
             rooted!(&in(cx) let mut reason = UndefinedValue());
             signal.Reason(reason.handle_mut());
