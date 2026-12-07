@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: overlap-join uses the wider crossing rule with per-track repeat() and fill-reverse in grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#valdef-inset-value-overlap-join">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#assigning">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/12803">
+<link rel="match" href="column-gap-decorations-inset-overlap-join-fill-reverse-ref.html">
+<style>
+  body { margin: 0; }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(2, 80px);
+    grid-lanes-direction: column fill-reverse;
+    gap: 20px;
+    width: max-content;
+    row-rule: solid orange;
+    row-rule-width: 4px, repeat(auto, 8px, 12px), 20px;
+    row-rule-inset-junction: -10px;
+    column-rule: 8px solid blue;
+    column-rule-break: intersection;
+    column-rule-inset-junction-start: 4px;
+    column-rule-inset-junction-end: overlap-join;
+    rule-overlap: column-over-row;
+  }
+  .item { height: 40px; background: lightgray; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .tall { height: 160px; }
+</style>
+<div class="lanes">
+  <div class="item first"></div>
+  <div class="item first"></div>
+  <div class="item first"></div>
+  <div class="item first"></div>
+  <div class="item second tall"></div>
+  <div class="item second"></div>
+</div>

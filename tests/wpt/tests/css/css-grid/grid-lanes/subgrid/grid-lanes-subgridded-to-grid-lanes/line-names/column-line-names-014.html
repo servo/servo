@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Clamping named column areas through nested grid-lanes subgrids</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-area-inheritance">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="column-line-names-014-ref.html">
+<meta name="assert" content="A nested grid-lanes subgrid inherits a local named area from its parent, translates its line coordinates, and clamps the area to its inherited tracks.">
+<style>
+  .grid-lanes {
+    display: grid-lanes;
+    grid-template-columns: 20px 40px 60px 80px;
+    width: max-content;
+    fit-tolerance: 0;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .subgrid, .nested {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    fit-tolerance: 0;
+    background: yellow;
+  }
+  .subgrid {
+    grid-column: 1 / 5;
+    grid-template-areas: ". item item item item";
+  }
+  .nested { grid-column: 2 / 4; }
+  .item { grid-area: item; height: 24px; background: green; }
+</style>
+<div class="grid-lanes">
+  <div class="subgrid">
+    <div class="nested"><div class="item">1</div></div>
+  </div>
+</div>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Cancelling a composited custom property PaintWorklet animation reverts to the underlying property value</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-paint-api/">
+<link rel="match" href="one-custom-property-animation-ref.html">
+<style>
+.container {
+  width: 100px;
+  height: 100px;
+  background-color: blue;
+  --foo: 50;
+}
+@keyframes expand {
+  0% { --foo: 80; }
+  100% { --foo: 100; }
+}
+.animate {
+  background-image: paint(geometry);
+  animation: expand 1000s;
+}
+</style>
+
+<script src="/common/reftest-wait.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+
+<body>
+<div id="canvas-geometry" class="container"></div>
+
+<script id="code" type="text/worklet">
+registerPaint('geometry', class {
+  static get inputProperties() { return ['--foo']; }
+  paint(ctx, geom, properties) {
+    let fooValue = parseFloat(properties.get('--foo').toString());
+    ctx.fillStyle = 'green';
+    ctx.fillRect(0, 0, fooValue, fooValue);
+  }
+});
+</script>
+
+<script>
+CSS.registerProperty({
+  name: '--foo',
+  syntax: '<number>',
+  initialValue: '0',
+  inherits: false,
+});
+
+window.onload = async () => {
+  await waitForCompositorReady();
+
+  const blob = new Blob([document.getElementById('code').textContent],
+                        {type: 'text/javascript'});
+  await CSS.paintWorklet.addModule(URL.createObjectURL(blob));
+
+  const target = document.getElementById('canvas-geometry');
+  target.classList.add('animate');
+  const animation = target.getAnimations()[0];
+  await animation.ready;
+
+  // Allow the composited custom-property animation to tick on the compositor.
+  await waitForAnimationFrames(3);
+
+  // Cancel the animation while keeping background-image: paint(geometry).
+  // The PaintWorklet must reset the cached animated value and render the
+  // underlying --foo: 50.
+  animation.cancel();
+  await waitForAnimationFrames(2);
+  takeScreenshot();
+};
+</script>
+</body>
+</html>

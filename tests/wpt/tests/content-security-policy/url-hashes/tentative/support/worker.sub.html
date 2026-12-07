@@ -1,0 +1,23 @@
+<!-- Creates a worker of the worker_type parameter from the script_url
+     parameter, as a module worker if the module parameter is "true", and posts
+     what it posts to the test. frame.js posts a violation to the test. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'
+            src='/content-security-policy/url-hashes/tentative/support/frame.js'></script>
+    <script nonce='forinlinescript' src='create_worker.js'></script>
+    <script nonce='forinlinescript'>
+        // Create the worker once the document has loaded, as creating one
+        // while an iframe's document is still being parsed occasionally fails.
+        window.addEventListener('load', async () => {
+          // The URL of this document is unique to the test.
+          top.postMessage(await create_worker(params.get('worker_type'),
+                                              params.get('script_url'), {
+            type: params.get('module') == 'true' ? 'module' : 'classic',
+            name: location.href,
+          }), '*');
+        });
+    </script>
+</body>
+</html>

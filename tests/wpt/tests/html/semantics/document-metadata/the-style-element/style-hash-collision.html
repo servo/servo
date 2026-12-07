@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Style element cache must not collide on non-cryptographic hashes</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics.html#the-style-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="target" class="t"></div>
+<script>
+function makeCollidingStyle(h) {
+  const hex = [];
+  for (let i = 0; i < 16; i++) {
+    hex.push(((h >> BigInt(i * 4)) & 0xfn).toString(16));
+  }
+  const rule = (h & 1n) ? ".t{color:rgb(1,2,3)}" : ".t{color:rgb(4,5,6)}";
+  const prefix = "/*" + hex.join("") + "*/";
+  return prefix + " ".repeat(1024 - prefix.length - rule.length) + rule;
+}
+
+// These two 1024-byte stylesheets have the same CityHash64 (0x2c10b94ad8217ad5).
+const kStyle1 = makeCollidingStyle(0x0a072e8be61de2b4n);
+const kStyle2 = makeCollidingStyle(0xc4ff335ec16f86ddn);
+
+test(t => {
+  const target = document.getElementById("target");
+
+  const s1 = document.createElement("style");
+  s1.textContent = kStyle1;
+  document.head.appendChild(s1);
+  t.add_cleanup(() => s1.remove());
+  assert_equals(getComputedStyle(target).color, "rgb(4, 5, 6)");
+
+  s1.remove();
+
+  const s2 = document.createElement("style");
+  s2.textContent = kStyle2;
+  document.head.appendChild(s2);
+  t.add_cleanup(() => s2.remove());
+  assert_equals(s2.sheet.cssRules[0].style.color, "rgb(1, 2, 3)");
+  assert_equals(getComputedStyle(target).color, "rgb(1, 2, 3)");
+}, "<style> elements >= 1024 chars with colliding CityHash64 do not share cached contents");
+
+test(t => {
+  const s1 = document.createElement("style");
+  s1.textContent = kStyle1;
+  document.head.appendChild(s1);
+  t.add_cleanup(() => s1.remove());
+
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(kStyle2);
+  assert_equals(sheet.cssRules[0].style.color, "rgb(1, 2, 3)");
+}, "Constructable CSSStyleSheet >= 1024 chars with colliding CityHash64 does not reuse <style> cache");
+
+test(t => {
+  const s1 = document.createElement("style");
+  s1.textContent = kStyle1;
+  document.head.appendChild(s1);
+  t.add_cleanup(() => s1.remove());
+
+  // 32-byte raw SHA-256 digest of kStyle1.
+  const digestText = String.fromCharCode(
+      125, 182, 167, 217, 4, 10, 82, 170, 47, 130, 161, 57, 218, 137, 238, 151,
+      14, 172, 56, 29, 18, 116, 206, 91, 183, 165, 158, 86, 194, 204, 84, 39);
+  const sShort = document.createElement("style");
+  sShort.textContent = digestText;
+  document.head.appendChild(sShort);
+  t.add_cleanup(() => sShort.remove());
+  assert_equals(sShort.sheet.cssRules.length, 0);
+}, "Short <style> matching SHA-256 digest bytes of a >= 1024 char <style> does not reuse its cache entry");
+</script>

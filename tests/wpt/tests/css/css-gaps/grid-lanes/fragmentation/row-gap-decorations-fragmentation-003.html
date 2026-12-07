@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: A forced column break before the second grid lanes row</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="row-gap-decorations-fragmentation-003-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 340px;
+    height: 140px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-rows: 100px 20px 40px;
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #ddd;
+    row-rule: 4px solid gold;
+    column-rule: 4px solid navy;
+  }
+  .lanes > div { width: 70px; background: skyblue; }
+  .r1 { grid-row: 1; }
+  .r2 { grid-row: 2; }
+  .r3 { grid-row: 3; }
+  .forced { break-before: column; }
+</style>
+<!-- The second row would fit in the first column without the forced break. -->
+<div class="multicol">
+  <div class="lanes">
+    <div class="r1"></div>
+    <div class="r1"></div>
+    <div class="r2"></div>
+    <div class="r2 forced"></div>
+    <div class="r3"></div>
+    <div class="r3"></div>
+  </div>
+</div>

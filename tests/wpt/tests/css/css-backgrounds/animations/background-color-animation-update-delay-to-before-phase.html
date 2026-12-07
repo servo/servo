@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Background-color animation shows underlying color when delay is updated into before phase</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-color">
+<link rel="match" href="background-color-animation-before-phase-ref.html">
+<style>
+  .container {
+    width: 100px;
+    height: 100px;
+    background-color: green;
+    animation: bgcolor 10s;
+    animation-fill-mode: none;
+  }
+
+  @keyframes bgcolor {
+    0% {
+      background-color: red;
+    }
+    100% {
+      background-color: blue;
+    }
+  }
+</style>
+<script src="/common/reftest-wait.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<script src="/web-animations/resources/timing-utils.js"></script>
+<body>
+  <div class="container"></div>
+  <script>
+    window.addEventListener('load', async () => {
+      await waitForCompositorReady();
+      const animation = document.querySelector('.container').getAnimations()[0];
+      await animation.ready;
+
+      // Allow the composited animation to advance in the active phase.
+      await waitForAnimationTime(animation, 100);
+
+      // Increasing start delay moves the animation into the before phase
+      // without changing startTime/holdTime (replacing the compositor
+      // keyframe model in place).
+      await runAndWaitForFrameUpdate(() => {
+        animation.effect.updateTiming({ delay: 10000 });
+      });
+
+      requestAnimationFrame(takeScreenshot);
+    });
+  </script>
+</body>
+</html>

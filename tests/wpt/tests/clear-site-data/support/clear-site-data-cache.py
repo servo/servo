@@ -156,7 +156,10 @@ def main(request, response):
                     let id = img1.naturalWidth + "x" + img1.naturalHeight;
                     id += "-" + img2.naturalWidth + "x" + img2.naturalHeight
                     window.opener.postMessage(id, "*");
-                    window.close();
+                    /* We must not close the popup here. Keep it open until test
+                    cleanup closes it so its <img> elements keep their images
+                    alive in any in-memory image cache across the clear step
+                    (rather than depend on GC timing). */
                 }})
             </script>
             <body>

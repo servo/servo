@@ -1,0 +1,28 @@
+.lanes {
+  display: grid-lanes;
+  fit-tolerance: 0;
+  gap: 0;
+  place-content: start;
+  reading-flow: grid-lanes-flow;
+}
+.columns {
+  grid-template-columns: repeat(3, 60px);
+  inline-size: 180px;
+}
+.columns > div {
+  block-size: 20px;
+}
+.rows {
+  grid-template-rows: repeat(3, 60px);
+  block-size: 180px;
+}
+.rows > div {
+  inline-size: 20px;
+}
+.fragmentainers {
+  column-count: 2;
+  column-fill: auto;
+  column-gap: 20px;
+  width: 380px;
+  height: 40px;
+}

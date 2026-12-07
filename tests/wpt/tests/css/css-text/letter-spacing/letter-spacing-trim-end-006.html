@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: a hyphen at a soft wrap is separated from the preceding character by the full letter-spacing, in an RTL paragraph</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-end-006-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+  width: 140px;
+  hyphens: manual;
+  hyphenate-character: "-";
+  letter-spacing: 20px;
+  outline: 1px solid gray;
+  margin: 5px;
+}
+</style>
+<div dir=rtl>abc&shy;de</div>

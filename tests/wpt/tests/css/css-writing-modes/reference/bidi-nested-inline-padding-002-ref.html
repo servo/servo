@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Reference: padded inline inside a bidi isolate</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<style>
+div { font: 20px/1 sans-serif; margin: 10px; }
+.r { padding-right: 10px; }
+.l { padding-left: 10px; }
+.rtl { direction: rtl; }
+.iso-rtl { direction: rtl; unicode-bidi: isolate; }
+.iso-ltr { direction: ltr; unicode-bidi: isolate; }
+</style>
+<div>&#x201c;<span class="iso-rtl r">&#x5d0;&#x5d1;1&#x5d2;</span>&#x201d; abc</div>
+<div>&#x201c;<span class="iso-rtl l">&#x5d0;&#x5d1;1&#x5d2;</span>&#x201d; abc</div>
+<div class=rtl>&#x201c;<span class="iso-ltr r">&#x5d0;&#x5d1;1&#x5d2;</span>&#x201d; abc</div>
+<div class=rtl>&#x201c;<span class="iso-ltr l">&#x5d0;&#x5d1;1&#x5d2;</span>&#x201d; abc</div>

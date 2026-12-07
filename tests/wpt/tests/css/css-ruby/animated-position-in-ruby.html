@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<title>CSS Ruby: Animated out-of-flow position and display:none inside ruby</title>
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/#anon-gen-inlinize">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#inlinify">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @keyframes make-abs { from, to { position: absolute; } }
+  @keyframes make-none { from, to { display: none; } }
+  @keyframes make-none-abs { from, to { display: none; position: absolute; } }
+  @keyframes make-none-float { from, to { display: none; float: left; } }
+
+  button { display: ruby; }
+  .sized { width: 100px; height: 50px; }
+  .anim-abs { animation: make-abs 1000s; }
+  .anim-none { animation: make-none 1000s; }
+  .anim-none-abs { animation: make-none-abs 1000s; }
+  .anim-none-float { animation: make-none-float 1000s; }
+</style>
+
+<button><div id="btnAbs" class="sized anim-abs"></div></button>
+<button>
+  <div id="noneElm" class="sized anim-none"></div>
+  <div id="noneAbs" class="sized anim-none-abs"></div>
+  <div id="noneFloat" class="sized anim-none-float"></div>
+</button>
+<ruby><div id="rubyAbs" class="sized anim-abs"></div></ruby>
+<ruby>base<rt><div id="rtAbs" class="sized anim-abs"></div></rt></ruby>
+
+<script>
+  test(() => {
+    assert_equals(getComputedStyle(btnAbs).position, "absolute");
+    assert_equals(getComputedStyle(btnAbs).display, "block");
+    assert_equals(btnAbs.offsetWidth, 100);
+    assert_equals(btnAbs.offsetHeight, 50);
+  }, "Animated position: absolute child of display: ruby button");
+
+  test(() => {
+    assert_equals(getComputedStyle(noneElm).display, "none");
+
+    assert_equals(getComputedStyle(noneAbs).display, "none");
+    assert_equals(getComputedStyle(noneAbs).position, "absolute");
+
+    assert_equals(getComputedStyle(noneFloat).display, "none");
+    assert_equals(getComputedStyle(noneFloat).float, "left");
+  }, "Animated display: none children of display: ruby button");
+
+  test(() => {
+    assert_equals(getComputedStyle(rubyAbs).position, "absolute");
+    assert_equals(getComputedStyle(rubyAbs).display, "block");
+    assert_equals(rubyAbs.offsetWidth, 100);
+    assert_equals(rubyAbs.offsetHeight, 50);
+  }, "Animated position: absolute child of <ruby>");
+
+  test(() => {
+    assert_equals(getComputedStyle(rtAbs).position, "absolute");
+    assert_equals(getComputedStyle(rtAbs).display, "block");
+    assert_equals(rtAbs.offsetWidth, 100);
+    assert_equals(rtAbs.offsetHeight, 50);
+  }, "Animated position: absolute child of <rt>");
+</script>

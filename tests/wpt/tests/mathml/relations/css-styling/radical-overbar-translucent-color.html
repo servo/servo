@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Radical overbar with a translucent color</title>
+<link rel="help" href="https://w3c.github.io/mathml-core/#radicals-msqrt-mroot">
+<link rel="help" href="https://w3c.github.io/mathml-core/#css-styling">
+<link rel="match" href="radical-overbar-translucent-color-ref.html">
+<meta name="assert" content="Verify that the overbar of msqrt and mroot is painted once, so a translucent color is not darkened by overdraw.">
+<style>
+  @font-face {
+    font-family: RadicalFont;
+    src: url("/fonts/math/radical-degreebottomraisepercent25-rulethickness1000.woff");
+  }
+  math {
+    font-family: RadicalFont;
+    font-size: 20px;
+    color: rgba(0, 0, 255, 0.4);
+  }
+</style>
+</head>
+<body>
+  <p>Test passes if both radicals, including their overbars, are drawn in a single light blue.</p>
+  <div><math><msqrt><mspace width="100px" height="20px"/></msqrt></math></div>
+  <div><math><mroot><mspace width="100px" height="20px"/><mspace width="20px" height="20px"/></mroot></math></div>
+  <script src="/mathml/support/feature-detection.js"></script>
+  <script>MathMLFeatureDetection.ensure_for_match_reftest("has_mspace");</script>
+</body>
+</html>

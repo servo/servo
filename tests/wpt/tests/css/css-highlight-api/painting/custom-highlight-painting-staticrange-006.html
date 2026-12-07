@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>CSS Highlight API Test: StaticRange is painted correctly after inserting a node into it</title>
+<link rel="help" href="https://drafts.csswg.org/css-highlight-api-1/">
+<link rel="match" href="custom-highlight-painting-001-ref.html">
+<meta name="assert" content="A node inserted into the range of a StaticRange in a highlight is highlighted (StaticRange not modified)">
+<style>
+  ::highlight(example-highlight) {
+    background-color: yellow;
+    color: blue;
+  }
+</style>
+<body><span>One </span><span>three…</span>
+<script>
+  let r = new StaticRange({startContainer: document.body, startOffset: 0, endContainer: document.body, endOffset: 2});
+  CSS.highlights.set("example-highlight", new Highlight(r));
+  const two = document.createElement("span");
+  two.textContent = "two ";
+  document.body.insertBefore(two, document.body.children[1]);
+</script>

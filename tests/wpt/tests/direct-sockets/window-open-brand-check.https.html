@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Same-origin popups from isolated contexts preserve Window brand checks</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+'use strict';
+
+function collectContextDependentMembers(targetWindow) {
+  const cachesDesc = Object.getOwnPropertyDescriptor(targetWindow, 'caches');
+  assert_equals(typeof cachesDesc?.get, 'function', 'caches getter must exist');
+
+  const members = [
+    { name: 'caches.get', call: (receiver) => cachesDesc.get.call(receiver) },
+  ];
+
+  const cookieStoreDesc =
+      Object.getOwnPropertyDescriptor(targetWindow, 'cookieStore');
+  if (cookieStoreDesc?.get) {
+    members.push({
+      name: 'cookieStore.get',
+      call: (receiver) => cookieStoreDesc.get.call(receiver),
+    });
+  }
+
+  const onDeviceMotionDesc =
+      Object.getOwnPropertyDescriptor(targetWindow, 'ondevicemotion');
+  if (onDeviceMotionDesc?.get && onDeviceMotionDesc?.set) {
+    members.push(
+      {
+        name: 'ondevicemotion.get',
+        call: (receiver) => onDeviceMotionDesc.get.call(receiver),
+      },
+      {
+        name: 'ondevicemotion.set',
+        call: (receiver) => onDeviceMotionDesc.set.call(receiver, null),
+      },
+    );
+  }
+
+  if (typeof targetWindow.fetchLater === 'function') {
+    const fetchLaterFn = targetWindow.fetchLater;
+    members.push({
+      name: 'fetchLater',
+      call: (receiver) => fetchLaterFn.call(receiver, '/'),
+    });
+  }
+
+  return {
+    cachesDesc,
+    cookieStoreDesc,
+    onDeviceMotionDesc,
+    members,
+  };
+}
+
+function assertWindowBrandChecks(targetWindow, validOtherWindow) {
+  assert_equals(typeof targetWindow.TCPSocket, 'function',
+                'TCPSocket should be exposed on child window');
+
+  const { cachesDesc, cookieStoreDesc, onDeviceMotionDesc, members } =
+      collectContextDependentMembers(targetWindow);
+
+  // Valid Window receivers (both child and same-origin opener) must succeed.
+  assert_true(cachesDesc.get.call(targetWindow) instanceof targetWindow.CacheStorage,
+              'caches getter should succeed on child window');
+  assert_true(cachesDesc.get.call(validOtherWindow) instanceof validOtherWindow.CacheStorage,
+              'caches getter should succeed on same-origin opener');
+
+  if (cookieStoreDesc?.get) {
+    assert_true(cookieStoreDesc.get.call(targetWindow) instanceof targetWindow.CookieStore,
+                'cookieStore getter should succeed on child window');
+    assert_true(cookieStoreDesc.get.call(validOtherWindow) instanceof validOtherWindow.CookieStore,
+                'cookieStore getter should succeed on same-origin opener');
+  }
+
+  if (onDeviceMotionDesc?.get && onDeviceMotionDesc?.set) {
+    const handler = () => {};
+    onDeviceMotionDesc.set.call(targetWindow, handler);
+    assert_equals(onDeviceMotionDesc.get.call(targetWindow), handler,
+                  'ondevicemotion accessor should round-trip on child window');
+    assert_equals(onDeviceMotionDesc.get.call(validOtherWindow), null,
+                  'ondevicemotion getter should succeed on same-origin opener');
+    onDeviceMotionDesc.set.call(targetWindow, null);
+  }
+
+  // Non-Window receivers must fail receiver brand checks with TypeError.
+  const invalidReceivers = [
+    ['empty object', {}],
+    ['plain object', { a: 1 }],
+    ['prototype-chain object', Object.create(targetWindow)],
+    ['document', targetWindow.document],
+  ];
+  for (const [receiverName, receiver] of invalidReceivers) {
+    for (const member of members) {
+      assert_throws_js(
+        targetWindow.TypeError,
+        () => member.call(receiver),
+        `${member.name} must throw TypeError on ${receiverName}`);
+    }
+  }
+}
+
+test((t) => {
+  const child = window.open('');
+  assert_not_equals(child, null, 'popup should open');
+  t.add_cleanup(() => child.close());
+
+  assertWindowBrandChecks(child, window);
+}, 'Initial about:blank popup inherits Direct Sockets and preserves Window brand checks');
+
+promise_test(async (t) => {
+  const loaded = new Promise((resolve) => {
+    const onMessage = (event) => {
+      if (event.origin === window.location.origin &&
+          event.data === 'popup-loaded') {
+        window.removeEventListener('message', onMessage);
+        resolve();
+      }
+    };
+    window.addEventListener('message', onMessage);
+    t.add_cleanup(() => window.removeEventListener('message', onMessage));
+  });
+
+  const child = window.open('resources/popup.html');
+  assert_not_equals(child, null, 'popup should open');
+  t.add_cleanup(() => child.close());
+
+  // Synchronously initialize the initial about:blank context before navigation
+  // commits so that the subsequent same-origin navigation reuses it.
+  assert_equals(typeof child.TCPSocket, 'function',
+                'TCPSocket should be inherited on initial about:blank');
+
+  await loaded;
+  assert_true(child.location.pathname.endsWith('/resources/popup.html'),
+              'popup should have navigated to same-origin resource');
+  assertWindowBrandChecks(child, window);
+}, 'Same-origin navigated popup preserves Direct Sockets and Window brand checks');
+
+promise_test(async (t) => {
+  const iframe = document.createElement('iframe');
+  const iframeLoaded = new Promise((resolve, reject) => {
+    iframe.onload = resolve;
+    iframe.onerror = reject;
+  });
+  iframe.src =
+      `${get_host_info().HTTPS_NOTSAMESITE_ORIGIN}/common/blank.html` +
+      '?pipe=header(Cross-Origin-Resource-Policy,cross-origin)' +
+      '|header(Cross-Origin-Embedder-Policy,require-corp)';
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await iframeLoaded;
+
+  const child = window.open('');
+  assert_not_equals(child, null, 'popup should open');
+  t.add_cleanup(() => child.close());
+
+  const { members } = collectContextDependentMembers(child);
+  const crossOriginWindow = iframe.contentWindow;
+  for (const member of members) {
+    assert_throws_dom(
+      'SecurityError',
+      child.DOMException,
+      () => member.call(crossOriginWindow),
+      `${member.name} must throw SecurityError on cross-origin WindowProxy`);
+  }
+}, 'Cross-origin WindowProxy receiver throws SecurityError on popup Window members');
+</script>
+</body>

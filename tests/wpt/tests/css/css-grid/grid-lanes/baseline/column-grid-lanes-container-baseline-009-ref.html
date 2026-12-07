@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    .container {
+      display: flex;
+      gap: 20px;
+      border: 2px solid darkblue;
+      padding: 10px;
+      font: 16px/1 monospace;
+      width: 600px;
+    }
+
+    .first-baseline {
+      align-items: baseline;
+    }
+
+    .last-baseline {
+      align-items: last baseline;
+    }
+
+    .tracks {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid red;
+      background: #f0f0f0;
+    }
+
+    .track {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100px;
+    }
+
+    .first-baseline-track {
+      align-self: baseline;
+    }
+
+    .last-baseline-track {
+      align-self: last baseline;
+    }
+
+    .item {
+      border: 1px solid navy;
+      font-size: 14px;
+    }
+
+    .text-reference {
+      background: yellow;
+      padding: 8px;
+    }
+
+    .height20 {
+      height: 20px;
+      background: lightcoral;
+    }
+
+    .height30 {
+      height: 30px;
+      background: lightgreen;
+    }
+
+    .height10 {
+      height: 10px;
+      background: plum;
+    }
+
+    .height60 {
+      height: 60px;
+      background: lightblue;
+    }
+  </style>
+</head>
+<body>
+<div class="container first-baseline">
+  <div class="text-reference">Reference Text</div>
+  <div class="tracks">
+    <div class="track">
+      <div class="item height60"></div>
+    </div>
+    <div class="track first-baseline-track">
+      <div class="item height20"></div>
+      <div class="item height30">Text</div>
+    </div>
+  </div>
+  <div class="text-reference">Reference Text</div>
+</div>
+<div class="container last-baseline">
+  <div class="text-reference">Reference Text</div>
+  <div class="tracks">
+    <div class="track last-baseline-track">
+      <div class="item height20">Text</div>
+      <div class="item height60"></div>
+    </div>
+    <div class="track">
+      <div class="item height30"></div>
+      <div class="item height10"></div>
+    </div>
+  </div>
+  <div class="text-reference">Reference Text</div>
+</div>
+</body>
+</html>

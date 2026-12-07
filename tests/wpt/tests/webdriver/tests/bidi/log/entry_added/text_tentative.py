@@ -155,6 +155,7 @@ async def test_text_timelog_with_extra_args(
         ("console.log(new Error('err'))", "Error: err"),
         ("console.log(new TypeError('t'))", "TypeError: t"),
         ("console.log(new SyntaxError('s'))", "SyntaxError: s"),
+        ("console.log(new DOMException('d', 'NotFoundError'))", "NotFoundError: d"),
     ],
 )
 async def test_text_error(
@@ -178,8 +179,6 @@ async def test_text_error(
 
     event_data = await wait_for_future_safe(on_entry_added)
 
-    if bidi_session.capabilities["browserName"] == "firefox":
-        assert event_data["text"] == message
-    else:
-        assert event_data["text"] == "error"
+    # Browsers either give the error's name and message, or only its type.
+    assert event_data["text"] in [message, "error"]
     assert event_data["level"] == "info"

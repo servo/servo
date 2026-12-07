@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>letter-spacing at the end of a line that ends with a cursive letter</title>
+<link rel="author" title="Jonathan Kew" href="mailto:jkew@mozilla.com">
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<meta name="assert" content="Letter-spacing is not added after cursive letters, so there is no trailing letter-spacing to trim, and the line must not be allowed to overflow by that amount.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#c {
+  font-size: 20px;
+  line-height: 40px;
+  letter-spacing: 10px;
+}
+</style>
+<div id="c"></div>
+<script>
+const c = document.getElementById("c");
+
+function lineCount() {
+  return Math.round(c.getBoundingClientRect().height / 40);
+}
+
+function probe(name, text) {
+  test(() => {
+    c.textContent = text;
+    c.style.width = "max-content";
+    const w = c.getBoundingClientRect().width;
+    c.style.width = (w + 0.5) + "px";
+    assert_equals(lineCount(), 1, "fits at its natural width");
+    c.style.width = (w - 5) + "px";
+    assert_equals(lineCount(), 2, "wraps when narrower than its natural width");
+  }, name);
+}
+
+probe("Arabic words", "ابج ابج");
+probe("Latin word followed by Arabic word", "ab ابج");
+probe("Arabic word followed by Latin word", "ابج ab");
+</script>

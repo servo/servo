@@ -55,6 +55,39 @@
     promise_test(async function() {
       const editContext = new EditContext();
       const test = document.createElement("div");
+      test.contentEditable = "true";
+      document.body.appendChild(test);
+      test.focus();
+
+      document.execCommand("inserttext", false, "abc");
+      test.editContext = editContext;
+
+      assert_false(document.queryCommandEnabled("undo"), "'undo' should not be supported in EditContext");
+      assert_false(document.execCommand("undo"), "execCommand('undo') should return false in EditContext");
+      assert_equals(test.innerHTML, "abc", "DOM should not be updated from execCommand('undo')");
+      test.remove();
+    }, 'document.execCommand("undo") should return false and not change the DOM');
+
+    promise_test(async function() {
+      const editContext = new EditContext();
+      const test = document.createElement("div");
+      test.contentEditable = "true";
+      document.body.appendChild(test);
+      test.focus();
+
+      document.execCommand("inserttext", false, "abc");
+      document.execCommand("undo");
+      test.editContext = editContext;
+
+      assert_false(document.queryCommandEnabled("redo"), "'redo' should not be supported in EditContext");
+      assert_false(document.execCommand("redo"), "execCommand('redo') should return false in EditContext");
+      assert_equals(test.innerHTML, "", "DOM should not be updated from execCommand('redo')");
+      test.remove();
+    }, 'document.execCommand("redo") should return false and not change the DOM');
+
+    promise_test(async function() {
+      const editContext = new EditContext();
+      const test = document.createElement("div");
       test.innerHTML = "<b>ab</b>c";
       document.body.appendChild(test);
       let firedTextUpdate = false;

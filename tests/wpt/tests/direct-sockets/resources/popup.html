@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<script>
+'use strict';
+if (window.opener) {
+  window.opener.postMessage('popup-loaded', window.location.origin);
+}
+</script>

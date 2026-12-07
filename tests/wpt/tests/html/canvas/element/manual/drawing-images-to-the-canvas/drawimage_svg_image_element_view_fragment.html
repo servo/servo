@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>drawImage() applies the svgView() fragment and link parameters of an SVG image element</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<link rel="help" href="https://svgwg.org/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/canvas-tests.js"></script>
+<script src="resources/svg-view-fragment.js"></script>
+<svg width="200" height="200">
+  <image id="view" width="200" height="100" preserveAspectRatio="none" href="resources/halves.svg?image-element#svgView(viewBox(100,0,100,100))"/>
+  <image id="param" y="100" width="200" height="100" style="link-parameters: param(--right, fuchsia)" href="resources/halves.svg?image-element-param"/>
+</svg>
+<script>
+const loaded = new Promise(resolve => window.addEventListener('load', resolve));
+
+function drawn(image) {
+  const canvas = canvasForImage();
+  canvas.getContext('2d').drawImage(image, 0, 0);
+  return canvas;
+}
+
+promise_test(async () => {
+  await loaded;
+  assertView(drawn(document.getElementById('view')));
+}, 'SVG <image> with a relative href');
+
+promise_test(async () => {
+  await loaded;
+  assertNoView(drawn(document.getElementById('param')), FUCHSIA);
+}, 'link-parameters on the SVG <image>');
+</script>

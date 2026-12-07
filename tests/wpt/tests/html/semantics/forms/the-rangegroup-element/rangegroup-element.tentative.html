@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Rangegroup element interface</title>
+<link rel="help"
+      href="https://open-ui.org/components/enhanced-range-input.explainer/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<template id="listed-fixture">
+  <div>
+    <form id="owner"></form>
+    <rangegroup name="volume" form="owner"></rangegroup>
+  </div>
+</template>
+<template id="child-form-fixture">
+  <form>
+    <rangegroup>
+      <input name="level" type="range" value="37">
+    </rangegroup>
+  </form>
+</template>
+
+<script>
+test(() => {
+  const group = document.createElement('rangegroup');
+
+  assert_true('HTMLRangeGroupElement' in self);
+  assert_true(group instanceof HTMLRangeGroupElement);
+  assert_equals(group.type, 'rangegroup');
+  assert_false(group.willValidate);
+}, 'Rangegroup exposes its element interface and form-control type');
+
+test(() => {
+  const group = document.createElement('rangegroup');
+
+  group.disabled = true;
+  group.name = 'volume';
+  group.min = '1';
+  group.max = '9';
+  group.stepBetween = '2';
+  assert_true(group.hasAttribute('disabled'));
+  assert_equals(group.getAttribute('name'), 'volume');
+  assert_equals(group.getAttribute('min'), '1');
+  assert_equals(group.getAttribute('max'), '9');
+  assert_equals(group.getAttribute('stepbetween'), '2');
+
+  group.removeAttribute('disabled');
+  group.setAttribute('name', 'balance');
+  group.setAttribute('min', '3');
+  group.setAttribute('max', '7');
+  group.setAttribute('stepbetween', '4');
+  assert_false(group.disabled);
+  assert_equals(group.name, 'balance');
+  assert_equals(group.min, '3');
+  assert_equals(group.max, '7');
+  assert_equals(group.stepBetween, '4');
+}, 'Rangegroup IDL attributes reflect their content attributes');
+
+test(t => {
+  const fixture = document.importNode(
+      document.getElementById('listed-fixture').content, true).firstElementChild;
+  document.body.append(fixture);
+  t.add_cleanup(() => fixture.remove());
+  const form = fixture.querySelector('form');
+  const group = fixture.querySelector('rangegroup');
+
+  assert_equals(group.form, form);
+  assert_array_equals(Array.from(form.elements), [group]);
+  assert_equals(form.elements.namedItem('volume'), group);
+  assert_array_equals(Array.from(new FormData(form).entries()), []);
+}, 'Rangegroup is listed but not submittable');
+
+test(t => {
+  const form = document.importNode(
+      document.getElementById('child-form-fixture').content, true).firstElementChild;
+  document.body.append(form);
+  t.add_cleanup(() => form.remove());
+  const group = form.querySelector('rangegroup');
+  const input = form.querySelector('input');
+
+  assert_equals(group.form, form);
+  assert_equals(input.form, form);
+  assert_array_equals(Array.from(form.elements), [group, input]);
+  const entries = Array.from(new FormData(form).entries());
+  assert_equals(entries.length, 1);
+  assert_array_equals(entries[0], ['level', '37']);
+}, 'Rangegroup does not replace child form-control ownership');
+
+test(t => {
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({
+    mode: 'closed',
+    referenceTarget: 'form',
+  });
+  const form = document.createElement('form');
+  form.id = 'form';
+  shadow.append(form);
+
+  const group = document.createElement('rangegroup');
+  group.name = 'volume';
+  group.setAttribute('form', 'host');
+  host.id = 'host';
+  document.body.append(host, group);
+  t.add_cleanup(() => {
+    group.remove();
+    host.remove();
+  });
+
+  assert_equals(group.form, host);
+  assert_equals(form.elements.namedItem('volume'), group);
+}, 'Rangegroup form retargets through a shadow reference target');
+</script>

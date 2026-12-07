@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<meta name="pac" content="/fedcm/support/proxy.sub.pac">
+<title>Connection-Allowlist does not report FedCM requests or popups</title>
+<link rel="help" href="https://github.com/WICG/connection-allowlists">
+<link rel="help" href="https://fedidcg.github.io/FedCM">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script type="module">
+import {
+  alt_manifest_origin,
+  alt_request_options_with_mediation_required,
+  fedcm_test,
+  select_manifest,
+} from '/fedcm/support/fedcm-helper.sub.js';
+
+const REPORT_ENDPOINT = '/reporting/resources/report.py';
+const RP_HELPER_PATH =
+    '/connection-allowlist/tentative/resources/fedcm-rp-iframe.py';
+const SENTINEL_ORIGIN = 'https://{{hosts[alt][www]}}:{{ports[https][0]}}';
+const ALT_HOST_WILDCARD_PORT = `https://${new URL(alt_manifest_origin).hostname}:*`;
+
+function buildRpUrl({reportId, allowlist, reportOnly}) {
+  const url = new URL(RP_HELPER_PATH, window.location.origin);
+  url.searchParams.set('report_id', reportId);
+  if (allowlist !== undefined) {
+    url.searchParams.set('allowlist', allowlist);
+  }
+  if (reportOnly !== undefined) {
+    url.searchParams.set('report_only', reportOnly);
+  }
+  return url.toString();
+}
+
+async function createRpIframe(t, config) {
+  const iframe = document.createElement('iframe');
+  iframe.allow = 'identity-credentials-get';
+  const loaded = new Promise((resolve, reject) => {
+    iframe.onload = () => resolve();
+    iframe.onerror = () => reject(new Error('Failed to load RP iframe'));
+  });
+  iframe.src = buildRpUrl(config);
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await loaded;
+  assert_true(
+      Boolean(iframe.contentWindow && iframe.contentWindow.rpFrameReady),
+      'RP iframe helper module should be initialized on load.');
+  return iframe;
+}
+
+// Deterministically flushes and retrieves any Connection-Allowlist reports
+// queued prior to a sentinel child-iframe navigation on the same
+// StoragePartition::GetNetworkContext() Mojo pipe, without arbitrary sleeps.
+async function flushAndCollectReportsViaSentinel(
+    rpIframe, reportId, expectedSentinelDisposition) {
+  const sentinelUrl =
+      `${SENTINEL_ORIGIN}/common/blank.html?sentinel=${reportId}`;
+  await rpIframe.contentWindow.triggerSentinelNavigation(sentinelUrl);
+
+  let reports = [];
+  let minCount = 1;
+  for (let attempt = 0; attempt < 10; ++attempt) {
+    const res = await fetch(
+        `${REPORT_ENDPOINT}?reportID=${reportId}&timeout=5&min_count=${minCount}&retain`,
+        {cache: 'no-store'});
+    assert_equals(res.status, 200);
+    reports = await res.json();
+    if (reports.some(
+            (r) => r.type === 'connection-allowlist' &&
+                r.body && r.body.connection === sentinelUrl)) {
+      break;
+    }
+    minCount = reports.length + 1;
+  }
+
+  const allowlistReports =
+      reports.filter((r) => r.type === 'connection-allowlist');
+  assert_array_equals(
+      allowlistReports.map((r) => r.body.connection),
+      [sentinelUrl],
+      'Only the sentinel navigation should produce a Connection-Allowlist report.');
+  assert_equals(
+      allowlistReports[0].body.disposition,
+      expectedSentinelDisposition);
+}
+
+// 1. Report-Only does not report FedCM endpoints or account picture URLs.
+fedcm_test(async (t) => {
+  const reportId = token();
+  const options = alt_request_options_with_mediation_required(
+      'manifest_with_picture_account.json');
+  await select_manifest(t, options);
+
+  const rpIframe = await createRpIframe(t, {
+    reportId,
+    reportOnly: '(response-origin); report-to=endpoint',
+  });
+
+  const result =
+      await rpIframe.contentWindow.runFedCmAndSelectFirstAccount(options);
+  assert_equals(result.status, 'resolved');
+  assert_equals(result.token, 'token');
+
+  await flushAndCollectReportsViaSentinel(rpIframe, reportId, 'report');
+}, 'Connection-Allowlist-Report-Only does not report FedCM endpoints or account picture URLs.');
+
+// 2. Report-Only does not report FedCM continue_on popup URL.
+fedcm_test(async (t) => {
+  const reportId = token();
+  const options = alt_request_options_with_mediation_required(
+      'manifest_with_continue_on.json');
+  await select_manifest(t, options);
+
+  const rpIframe = await createRpIframe(t, {
+    reportId,
+    reportOnly: '(response-origin); report-to=endpoint',
+  });
+
+  const result =
+      await rpIframe.contentWindow.runFedCmAndSelectFirstAccount(options);
+  assert_equals(result.status, 'resolved');
+  assert_equals(result.token, 'account=1234');
+
+  await flushAndCollectReportsViaSentinel(rpIframe, reportId, 'report');
+}, 'Connection-Allowlist-Report-Only does not report FedCM continue_on popup URL.');
+
+// 3. Enforced Connection-Allowlist does not report disallowed picture URL
+// (manifest_with_picture_account.json serves picture from
+// https://localhost/profile/123, which is outside ALT_HOST_WILDCARD_PORT).
+fedcm_test(async (t) => {
+  const reportId = token();
+  const options = alt_request_options_with_mediation_required(
+      'manifest_with_picture_account.json');
+  await select_manifest(t, options);
+
+  const rpIframe = await createRpIframe(t, {
+    reportId,
+    allowlist: `(response-origin "${ALT_HOST_WILDCARD_PORT}"); report-to=endpoint`,
+  });
+
+  const result =
+      await rpIframe.contentWindow.runFedCmAndSelectFirstAccount(options);
+  assert_equals(result.status, 'resolved');
+  assert_equals(result.token, 'token');
+
+  await flushAndCollectReportsViaSentinel(rpIframe, reportId, 'enforce');
+}, 'Enforced Connection-Allowlist does not report disallowed FedCM picture URL.');
+
+// 4. Enforced Connection-Allowlist blocks disallowed continue_on popup URL
+// without reporting.
+fedcm_test(async (t) => {
+  const reportId = token();
+  const options = alt_request_options_with_mediation_required(
+      'manifest_with_continue_on.json');
+  await select_manifest(t, options);
+
+  const allowlistEntries = [
+    'response-origin',
+    `"${ALT_HOST_WILDCARD_PORT}/.well-known/web-identity"`,
+    `"${ALT_HOST_WILDCARD_PORT}/fedcm/support/manifest_with_continue_on.json"`,
+    `"${ALT_HOST_WILDCARD_PORT}/fedcm/support/accounts_no_approved_clients.py"`,
+    `"${ALT_HOST_WILDCARD_PORT}/fedcm/support/client_metadata.py"`,
+    `"${ALT_HOST_WILDCARD_PORT}/fedcm/support/continue_on.py"`,
+    `"${ALT_HOST_WILDCARD_PORT}/fedcm/support/login.html"`,
+  ].join(' ');
+
+  const rpIframe = await createRpIframe(t, {
+    reportId,
+    allowlist: `(${allowlistEntries}); report-to=endpoint`,
+  });
+
+  const result =
+      await rpIframe.contentWindow.runFedCmAndSelectFirstAccount(options);
+  assert_equals(result.status, 'rejected');
+  assert_equals(result.name, 'NetworkError');
+
+  await flushAndCollectReportsViaSentinel(rpIframe, reportId, 'enforce');
+}, 'Enforced Connection-Allowlist blocks disallowed FedCM continue_on popup URL without reporting.');
+
+// 5. Enforced Connection-Allowlist: (response-origin) blocks initial FedCM
+// fetches without reporting.
+fedcm_test(async (t) => {
+  const reportId = token();
+  const options = alt_request_options_with_mediation_required();
+  await select_manifest(t, options);
+
+  const rpIframe = await createRpIframe(t, {
+    reportId,
+    allowlist: '(response-origin); report-to=endpoint',
+  });
+
+  const result =
+      await rpIframe.contentWindow.runFedCmExpectImmediateFailure(options);
+  assert_equals(result.status, 'rejected');
+  assert_equals(result.name, 'NetworkError');
+
+  await flushAndCollectReportsViaSentinel(rpIframe, reportId, 'enforce');
+}, 'Enforced Connection-Allowlist blocks initial FedCM fetches without reporting.');
+</script>
+</body>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>WebMCP: Tool events fire on window.toolManager</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async t => {
+  const toolManager = window.toolManager;
+
+  const events = [];
+  const record = e => events.push(e);
+  for (const type of ['toolactivated', 'toolcancel']) {
+    toolManager.addEventListener(type, record);
+    t.add_cleanup(() => toolManager.removeEventListener(type, record));
+  }
+
+  const regController = new AbortController();
+  t.add_cleanup(() => regController.abort());
+  await toolManager.registerTool({
+    name: 'slow',
+    execute: () => new Promise(() => {}),
+  }, {signal: regController.signal});
+
+  const [tool] = await document.modelContext.getTools();
+  const controller = new AbortController();
+  const execPromise = document.modelContext.executeTool(
+      tool, {}, {signal: controller.signal});
+  await t.step_wait(() => events.length >= 1, 'toolactivated');
+
+  const rejectPromise = promise_rejects_dom(t, 'AbortError', execPromise);
+  controller.abort();
+  await rejectPromise;
+  await t.step_wait(() => events.length >= 2, 'toolcancel');
+
+  assert_array_equals(events.map(e => e.type),
+                      ['toolactivated', 'toolcancel']);
+  for (const e of events) {
+    assert_equals(e.target, toolManager);
+    assert_equals(e.toolName, 'slow');
+  }
+}, 'toolactivated and toolcancel fire on window.toolManager');
+</script>

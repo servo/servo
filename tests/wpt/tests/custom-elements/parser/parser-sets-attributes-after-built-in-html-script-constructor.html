@@ -1,0 +1,133 @@
+<!doctype html>
+<title>
+  Custom Elements: HTML parser sets attributes observably on &lt;html is=...&gt;
+  and &lt;script is=...&gt; after customized built-in constructor runs
+</title>
+<link rel="help" href="https://html.spec.whatwg.org/#create-an-element-for-the-token">
+<link rel="help" href="https://html.spec.whatwg.org/#the-before-html-insertion-mode">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="script-container"></div>
+<script>
+  test(() => {
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+
+    const host = doc.createElement("div");
+    const shadow = host.attachShadow({ mode: "open" });
+    const slot = doc.createElement("slot");
+    slot.name = "n";
+    shadow.appendChild(slot);
+
+    const observed = [];
+    win.customElements.define(
+      "custom-html",
+      class extends win.HTMLHtmlElement {
+        static observedAttributes = ["data-a", "slot"];
+        constructor() {
+          super();
+          this.setAttribute("slot", "n");
+          host.appendChild(this);
+          // Move slot under a descendant of `this` while `this` is slotted.
+          const child = doc.createElement("div");
+          this.appendChild(child);
+          child.appendChild(slot);
+        }
+        attributeChangedCallback(name, oldValue, newValue) {
+          observed.push({ name, oldValue, newValue });
+        }
+      },
+      { extends: "html" },
+    );
+
+    doc.open();
+    doc.write('<html is="custom-html" data-a="1"><body>hello</body></html>');
+    doc.close();
+
+    const html = doc.documentElement;
+    assert_equals(html.getAttribute("data-a"), "1");
+    assert_equals(html.getAttribute("slot"), "n");
+    assert_equals(html.assignedSlot, null);
+    assert_array_equals(
+      observed.map((o) => `${o.name}:${o.oldValue}->${o.newValue}`),
+      ["data-a:null->1"],
+    );
+    iframe.remove();
+  }, "<html is=...> sets attributes observably after synchronous custom element constructor");
+
+  test(() => {
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+
+    const observed = [];
+    win.customElements.define(
+      "custom-html-overwrite",
+      class extends win.HTMLHtmlElement {
+        static observedAttributes = ["slot", "data-a"];
+        constructor() {
+          super();
+          this.setAttribute("slot", "n");
+        }
+        attributeChangedCallback(name, oldValue, newValue) {
+          observed.push({ name, oldValue, newValue });
+        }
+      },
+      { extends: "html" },
+    );
+
+    doc.open();
+    doc.write(
+      '<html is="custom-html-overwrite" slot="other" data-a="1"><body></body></html>',
+    );
+    doc.close();
+
+    const html = doc.documentElement;
+    assert_equals(html.getAttribute("slot"), "other");
+    assert_equals(html.getAttribute("data-a"), "1");
+    assert_array_equals(
+      observed.map((o) => `${o.name}:${o.oldValue}->${o.newValue}`),
+      ["slot:n->other", "data-a:null->1"],
+    );
+    iframe.remove();
+  }, "<html is=...> overwrites constructor-set attribute observably");
+
+  test(() => {
+    const scriptContainer = document.getElementById("script-container");
+    const observed = [];
+    customElements.define(
+      "custom-script",
+      class extends HTMLScriptElement {
+        static observedAttributes = ["data-b", "type"];
+        constructor() {
+          super();
+          this.setAttribute("type", "text/plain");
+          scriptContainer.appendChild(this);
+          this.appendChild(document.createTextNode("// from constructor"));
+        }
+        attributeChangedCallback(name, oldValue, newValue) {
+          observed.push({ name, oldValue, newValue });
+        }
+      },
+      { extends: "script" },
+    );
+
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    // Test in the current document via document.write.
+    document.write('<script is="custom-script" data-b="2"><\/script>');
+
+    const el = document.querySelector('script[is="custom-script"]');
+    assert_not_equals(el, null);
+    assert_equals(el.getAttribute("data-b"), "2");
+    assert_equals(el.getAttribute("type"), "text/plain");
+    assert_array_equals(
+      observed.map((o) => `${o.name}:${o.oldValue}->${o.newValue}`),
+      ["data-b:null->2"],
+    );
+    iframe.remove();
+  }, "<script is=...> sets attributes observably after synchronous custom element constructor");
+</script>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/586370038">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<script>
+'use strict';
+
+test((t) => {
+  const frameA = document.createElement('iframe');
+  const frameB = document.createElement('iframe');
+  document.body.append(frameA, frameB);
+  t.add_cleanup(() => {
+    frameA.remove();
+    frameB.remove();
+  });
+
+  const docA = frameA.contentDocument;
+  const docB = frameB.contentDocument;
+
+  docA.body.innerHTML = '<div id="hostA"><span id="itemA">itemA</span></div>';
+  const hostA = docA.getElementById('hostA');
+  const itemA = docA.getElementById('itemA');
+  const shadowA = hostA.attachShadow({mode: 'open'});
+  const movedSlot = docA.createElement('slot');
+  shadowA.appendChild(movedSlot);
+
+  docB.body.innerHTML = `
+    <style>
+      #multicolB {
+        columns: 2;
+        column-fill: auto;
+        height: 40px;
+        width: 100px;
+        overflow: hidden;
+        scroll-marker-group: after;
+      }
+      #multicolB::column::scroll-marker {
+        content: "";
+        display: inline-block;
+        width: 5px;
+        height: 5px;
+      }
+      @container missing-container (min-width: 1px) {
+        #multicolB::column::scroll-marker {
+          color: rgb(255, 0, 0);
+        }
+      }
+    </style>
+    <div id="hostB">
+      <div id="slottedB">
+        <div id="multicolB">a<br>b<br>c<br>d<br>e<br>f<br>g<br>h<br></div>
+      </div>
+    </div>
+  `;
+  const hostB = docB.getElementById('hostB');
+  const slottedB = docB.getElementById('slottedB');
+  const multicolB = docB.getElementById('multicolB');
+  hostB.attachShadow({mode: 'open'}).innerHTML = '<slot></slot>';
+
+  docA.body.offsetTop;
+  docB.body.offsetTop;
+
+  // Move the active slot from docA into docB, then force layout in docB.
+  docB.body.appendChild(movedSlot);
+  docB.body.offsetTop;
+
+  // Mark slot assignment dirty in docB and dirty multicolB's style.
+  slottedB.slot = 'unmatched';
+  multicolB.style.outlineColor = 'rgb(255, 0, 0)';
+
+  // Dirty the former assignee in docA and force style/layout in docA.
+  itemA.style.color = 'rgb(0, 0, 255)';
+  assert_greater_than_equal(docA.body.offsetTop, 0);
+  assert_array_equals(movedSlot.assignedNodes(), []);
+  assert_equals(itemA.offsetHeight, 0);
+  assert_greater_than_equal(docB.body.offsetTop, 0);
+  assert_equals(slottedB.offsetHeight, 0);
+}, 'Moving an active slot to another document does not cross-wire style recalc roots');
+
+test((t) => {
+  const frameA = document.createElement('iframe');
+  const frameB = document.createElement('iframe');
+  document.body.append(frameA, frameB);
+  t.add_cleanup(() => {
+    frameA.remove();
+    frameB.remove();
+  });
+
+  const docA = frameA.contentDocument;
+  const docB = frameB.contentDocument;
+
+  docA.body.innerHTML =
+      '<div id="host"><span id="item" slot="named">sample</span></div>';
+  const host = docA.getElementById('host');
+  const item = docA.getElementById('item');
+  const shadow = host.attachShadow({mode: 'open'});
+  shadow.innerHTML =
+      '<slot id="first" name="named"></slot><slot id="second" name="named"></slot>';
+  const firstSlot = shadow.getElementById('first');
+  const secondSlot = shadow.getElementById('second');
+
+  docA.body.offsetTop;
+  assert_array_equals(firstSlot.assignedNodes(), [item]);
+
+  docB.body.appendChild(firstSlot);
+  docB.body.offsetTop;
+  item.style.color = 'rgb(0, 128, 0)';
+  docA.body.offsetTop;
+
+  assert_array_equals(secondSlot.assignedNodes(), [item]);
+  assert_equals(docA.defaultView.getComputedStyle(item).color, 'rgb(0, 128, 0)');
+}, 'Style updates still apply when a former assignee redistributes to a remaining slot');
+
+test((t) => {
+  const container = document.createElement('div');
+  container.innerHTML = `
+    <div id="unrelated">baseline</div>
+    <div id="hidden" style="display: none"></div>
+    <div id="host"><span id="slotted">text</span></div>
+  `;
+  document.body.appendChild(container);
+  t.add_cleanup(() => container.remove());
+
+  const unrelated = container.querySelector('#unrelated');
+  const hidden = container.querySelector('#hidden');
+  const host = container.querySelector('#host');
+  const slotted = container.querySelector('#slotted');
+  const shadow = host.attachShadow({mode: 'open'});
+  shadow.innerHTML = '<slot id="slot"></slot>';
+  const slot = shadow.querySelector('#slot');
+
+  document.body.offsetTop;
+  unrelated.style.color = 'rgb(128, 0, 128)';
+  hidden.appendChild(slot);
+  slotted.style.color = 'rgb(0, 128, 0)';
+
+  assert_equals(getComputedStyle(unrelated).color, 'rgb(128, 0, 128)');
+}, 'Mutating a former assignee after moving its slot to display:none in the same document preserves unrelated style updates');
+</script>
+</body>

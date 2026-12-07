@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>drawImage() applies the svgView() fragment and link parameters of an SVG image's URL</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<link rel="help" href="https://svgwg.org/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#url-frag">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/canvas-tests.js"></script>
+<script src="resources/svg-view-fragment.js"></script>
+<body>
+<script>
+function drawn(img) {
+  const canvas = canvasForImage();
+  canvas.getContext('2d').drawImage(img, 0, 0);
+  return canvas;
+}
+
+promise_test(async () => {
+  assertNoView(drawn(await loadImage(svgURL('none'))));
+}, 'Without a fragment');
+
+promise_test(async () => {
+  assertView(drawn(await loadImage(svgURL('detached', VIEW))));
+}, 'Detached Image()');
+
+promise_test(async () => {
+  assertView(drawn(await loadImage(svgURL('attached', VIEW), { attach: true })));
+}, 'Attached <img>');
+
+promise_test(async () => {
+  const response = await fetch(svgURL('blob'));
+  const url = URL.createObjectURL(await response.blob());
+  assertView(drawn(await loadImage(url + VIEW)));
+}, 'blob: URL');
+
+promise_test(async () => {
+  assertNoView(drawn(await loadImage(svgURL('param', '#:~:param(--right, fuchsia)'))), FUCHSIA);
+}, 'param() in the fragment directive');
+
+promise_test(async () => {
+  assertView(drawn(await loadImage(svgURL('view-param', VIEW + ':~:param(--right, fuchsia)'))), FUCHSIA);
+}, 'svgView() followed by param() in the fragment directive');
+
+promise_test(async () => {
+  const img = await loadImage(svgURL('property'), { attach: true, style: 'link-parameters: param(--right, fuchsia)' });
+  assertNoView(drawn(img), FUCHSIA);
+}, 'link-parameters on the <img>');
+</script>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<title>:navigation-source invalidation on nested navigation during focus reset</title>
+<link rel="help" href="https://drafts.csswg.org/css-navigation-1/#navigation-source-pseudo-class">
+<style>
+  #sib1, #sib2 {
+    color: rgb(0, 0, 0);
+  }
+  #a1:navigation-source + #sib1 {
+    color: rgb(255, 0, 0);
+  }
+  #a2:navigation-source + #sib2 {
+    color: rgb(255, 0, 0);
+  }
+</style>
+<input id="focusable">
+<a id="a1" href="#1">nav1</a>
+<div id="sib1">sib1</div>
+<a id="a2" href="#2">nav2</a>
+<div id="sib2">sib2</div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async (t) => {
+  focusable.focus();
+  assert_equals(document.activeElement, focusable);
+
+  let navCount = 0;
+  let colorSib1DuringNested = null;
+  let colorSib2DuringNested = null;
+  let colorSib1DuringNoSourceNested = null;
+  const pendingResolvers = [];
+
+  t.add_cleanup(() => {
+    for (const resolve of pendingResolvers) {
+      resolve();
+    }
+  });
+
+  const blurPromise = new Promise((resolve) => {
+    focusable.addEventListener("blur", () => {
+      // Trigger a nested navigation with a new source element while the first
+      // navigation's NavigationState is still installed.
+      a2.click();
+      colorSib1DuringNested = getComputedStyle(sib1).color;
+      colorSib2DuringNested = getComputedStyle(sib2).color;
+
+      // Also test replacing with a navigation that has no source element.
+      navigation.navigate("#3");
+      colorSib1DuringNoSourceNested = getComputedStyle(sib1).color;
+      resolve();
+    }, { once: true });
+  });
+
+  navigation.addEventListener("navigate", (e) => {
+    navCount++;
+    if (navCount === 1) {
+      e.intercept({
+        handler() {
+          assert_equals(getComputedStyle(sib1).color, "rgb(255, 0, 0)");
+          return Promise.resolve();
+        }
+      });
+    } else {
+      e.intercept({
+        handler() {
+          return new Promise((resolve) => {
+            pendingResolvers.push(resolve);
+          });
+        }
+      });
+    }
+  });
+
+  a1.click();
+  await blurPromise;
+
+  const transitionFinished = navigation.transition?.finished;
+  for (const resolve of pendingResolvers) {
+    resolve();
+  }
+  await transitionFinished;
+
+  assert_equals(colorSib1DuringNested, "rgb(0, 0, 0)",
+                "previous :navigation-source sibling should update immediately");
+  assert_equals(colorSib2DuringNested, "rgb(255, 0, 0)",
+                "new :navigation-source sibling should match");
+  assert_equals(colorSib1DuringNoSourceNested, "rgb(0, 0, 0)",
+                "previous :navigation-source sibling should remain unmatched");
+}, "Nested navigation during focus reset invalidates previous :navigation-source");
+</script>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<title>Resumed grid item is not skipped when its row is pushed below fragmentainer</title>
+<meta name="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com" />
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#pagination">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="position: relative; width: 100px; height: 100px; background: green; overflow: hidden;">
+  <div style="position: absolute; left: 75px; top: 40px; width: 24px; height: 60px; background: red;"></div>
+  <div style="position: relative; columns: 2; column-gap: 0; column-fill: auto; width: 100px; height: 100px;">
+    <div style="float: right; width: 1px; height: 100px;"></div>
+    <div style="float: right; clear: right; width: 50px; height: 40px; contain: size;"></div>
+    <div style="display: grid; grid-template-columns: 25px 24px; width: 49px;">
+      <div style="grid-column: 1;"><div style="height: 10px;"></div></div>
+      <div style="grid-column: 1;">
+        <div style="height: 5px;"></div>
+        <div style="break-before: column; height: 70px;"></div>
+      </div>
+      <div style="grid-column: 2; grid-row: 3;">
+        <div style="height: 12px;"></div>
+        <div style="height: 60px; contain: size; background: green;"></div>
+      </div>
+    </div>
+  </div>
+</div>

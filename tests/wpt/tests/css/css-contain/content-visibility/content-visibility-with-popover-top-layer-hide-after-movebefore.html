@@ -1,0 +1,55 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Content Visibility: top-layer popover hidden when ancestor locks after moveBefore</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<link rel="match" href="container-ref.html">
+<meta name="assert" content="A top-layer popover moved into a subtree via moveBefore does not render once that ancestor becomes content-visibility:hidden.">
+
+<script src="/common/reftest-wait.js"></script>
+
+<style>
+#container {
+  width: 150px;
+  height: 150px;
+  background: lightblue;
+  content-visibility: hidden;
+}
+#moved_pop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: red;
+}
+::backdrop {
+  display: none;
+}
+</style>
+
+<div id="source">
+  <div id="moved_pop" popover="manual">FAIL</div>
+</div>
+<div id="container">FAIL</div>
+
+<script>
+onload = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  container.offsetWidth;
+  container.style.contentVisibility = "visible";
+  container.offsetWidth;
+
+  moved_pop.showPopover();
+  moved_pop.offsetWidth;
+  container.moveBefore(moved_pop, null);
+  container.offsetWidth;
+
+  container.style.contentVisibility = "hidden";
+  container.offsetWidth;
+  takeScreenshot();
+}));
+</script>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Color HDR 1: rec2100-pq</title>
+<link rel="help" href="https://drafts.csswg.org/css-color-hdr-1/#valdef-color-rec2100-pq">
+<link rel="match" href="../css-color/whitesquare-ref.html">
+<meta name="assert" content="rec2100-pq with no alpha">
+<style>
+    body { background-color: grey; }
+    .test { background-color: red; width: 12em; height: 6em; margin-top: 0; }
+    .ref { background-color: rgb(100% 100% 100%); width: 12em; height: 6em; margin-bottom: 0; } /* color(rec2100-pq 0.580689 0.580689 0.580689) converted to sRGB */
+    .test { background-color: color(rec2100-pq 0.580689 0.580689 0.580689); } /* HDR reference white */
+</style>
+<body>
+    <p>Test passes if you see a white square, and no red.</p>
+    <div class="ref"></div>
+    <div class="test"></div>
+</body>

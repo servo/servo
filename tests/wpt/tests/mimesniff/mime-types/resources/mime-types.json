@@ -467,5 +467,24 @@
     "input": "\"text/html\"",
     "output": null,
     "minimizedMIMEType": ""
+  },
+  "Duplicate parameter with different case",
+  {
+    "input": "text/html;charset=gbk;CHARSET=windows-1255",
+    "output": "text/html;charset=gbk",
+    "navigable": true,
+    "encoding": "GBK",
+    "minimizedMIMEType": "text/html"
+  },
+  "Whitespace-only parameter value followed by a duplicate",
+  {
+    "input": "x/x;x= ;x=x",
+    "output": "x/x;x=x",
+    "minimizedMIMEType": ""
+  },
+  {
+    "input": "x/x;x=\t;x=x",
+    "output": "x/x;x=x",
+    "minimizedMIMEType": ""
   }
 ]

@@ -1,0 +1,171 @@
+<!doctype html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../navigation-methods/return-value/resources/helpers.js"></script>
+<body>
+<iframe id="i" src="/common/blank.html"></iframe>
+<script>
+async function waitForLoad(t) {
+  if (document.readyState !== "complete") {
+    await new Promise(resolve => window.addEventListener("load", () => t.step_timeout(resolve, 0), { once: true }));
+  }
+}
+
+promise_test(async t => {
+  await waitForLoad(t);
+
+  await navigation.navigate("#a1").finished;
+  const aEntry = navigation.currentEntry;
+  await navigation.navigate("#b1").finished;
+  const bEntry = navigation.currentEntry;
+  await navigation.back().finished;
+  assert_equals(navigation.currentEntry.key, aEntry.key);
+
+  const disposeFired = new Promise(resolve => {
+    bEntry.addEventListener("dispose", t.step_func(resolve), { once: true });
+  });
+
+  let navigateerrorCount = 0;
+  let resolveNavigateError;
+  const navigateErrorFired = new Promise(resolve => { resolveNavigateError = resolve; });
+  const onNavigateError = t.step_func(() => {
+    navigateerrorCount++;
+    resolveNavigateError();
+  });
+  navigation.addEventListener("navigateerror", onNavigateError);
+  t.add_cleanup(() => navigation.removeEventListener("navigateerror", onNavigateError));
+
+  const onNavigateSuccess = t.unreached_func("navigatesuccess must not fire");
+  navigation.addEventListener("navigatesuccess", onNavigateSuccess);
+  t.add_cleanup(() => navigation.removeEventListener("navigatesuccess", onNavigateSuccess));
+
+  let resolvePrecommit;
+  const pendingPromise = new Promise(r => { resolvePrecommit = r; });
+  let eventSignal;
+
+  const navigateFired = new Promise(resolve => {
+    navigation.addEventListener("navigate", t.step_func(e => {
+      eventSignal = e.signal;
+      e.intercept({ precommitHandler: () => pendingPromise });
+      resolve();
+    }), { once: true });
+  });
+
+  const traverseRejected = assertBothRejectDOM(t, navigation.traverseTo(bEntry.key), "AbortError");
+  await navigateFired;
+  assert_false(eventSignal.aborted);
+
+  i.contentWindow.history.pushState({}, "", "#iframe-push-1");
+
+  await Promise.all([disposeFired, navigateErrorFired, traverseRejected]);
+  assert_true(eventSignal.aborted, "e.signal must be aborted");
+  assert_equals(navigateerrorCount, 1, "navigateerror must fire once");
+
+  resolvePrecommit();
+  await new Promise(r => t.step_timeout(r, 0));
+
+  assert_equals(location.hash, "#a1");
+  assert_equals(navigation.currentEntry.key, aEntry.key);
+}, "Forward history pruned by iframe pushState while precommitHandler is pending, then resolves");
+
+promise_test(async t => {
+  await waitForLoad(t);
+
+  await navigation.navigate("#a2").finished;
+  const aEntry = navigation.currentEntry;
+  await navigation.navigate("#b2").finished;
+  const bEntry = navigation.currentEntry;
+  await navigation.back().finished;
+  assert_equals(navigation.currentEntry.key, aEntry.key);
+
+  const disposeFired = new Promise(resolve => {
+    bEntry.addEventListener("dispose", t.step_func(resolve), { once: true });
+  });
+
+  let navigateerrorCount = 0;
+  let resolveNavigateError;
+  const navigateErrorFired = new Promise(resolve => { resolveNavigateError = resolve; });
+  const onNavigateError = t.step_func(() => {
+    navigateerrorCount++;
+    resolveNavigateError();
+  });
+  navigation.addEventListener("navigateerror", onNavigateError);
+  t.add_cleanup(() => navigation.removeEventListener("navigateerror", onNavigateError));
+
+  const onNavigateSuccess = t.unreached_func("navigatesuccess must not fire");
+  navigation.addEventListener("navigatesuccess", onNavigateSuccess);
+  t.add_cleanup(() => navigation.removeEventListener("navigatesuccess", onNavigateSuccess));
+
+  let rejectPrecommit;
+  const pendingPromise = new Promise((_, r) => { rejectPrecommit = r; });
+  let eventSignal;
+
+  const navigateFired = new Promise(resolve => {
+    navigation.addEventListener("navigate", t.step_func(e => {
+      eventSignal = e.signal;
+      e.intercept({ precommitHandler: () => pendingPromise });
+      resolve();
+    }), { once: true });
+  });
+
+  const traverseRejected = assertBothRejectDOM(t, navigation.traverseTo(bEntry.key), "AbortError");
+  await navigateFired;
+
+  i.contentWindow.history.pushState({}, "", "#iframe-push-2");
+
+  await Promise.all([disposeFired, navigateErrorFired, traverseRejected]);
+  assert_true(eventSignal.aborted);
+
+  rejectPrecommit(new Error("rejected after abort"));
+  await new Promise(r => t.step_timeout(r, 0));
+
+  assert_equals(navigateerrorCount, 1, "navigateerror must not fire twice");
+  assert_equals(location.hash, "#a2");
+  assert_equals(navigation.currentEntry.key, aEntry.key);
+}, "Forward history pruned by iframe pushState while precommitHandler is pending, then rejects");
+
+promise_test(async t => {
+  await waitForLoad(t);
+
+  await navigation.navigate("#a3").finished;
+  const aEntry = navigation.currentEntry;
+  await navigation.navigate("#b3").finished;
+  const bEntry = navigation.currentEntry;
+  await navigation.back().finished;
+  assert_equals(navigation.currentEntry.key, aEntry.key);
+
+  let cResult;
+  const disposeFired = new Promise(resolve => {
+    bEntry.addEventListener("dispose", t.step_func(() => {
+      cResult = navigation.navigate("#c3");
+      resolve();
+    }), { once: true });
+  });
+
+  let resolvePrecommit;
+  const pendingPromise = new Promise(r => { resolvePrecommit = r; });
+
+  const navigateFired = new Promise(resolve => {
+    navigation.addEventListener("navigate", t.step_func(e => {
+      e.intercept({ precommitHandler: () => pendingPromise });
+      resolve();
+    }), { once: true });
+  });
+
+  const traverseRejected = assertBothRejectDOM(t, navigation.traverseTo(bEntry.key), "AbortError");
+  await navigateFired;
+
+  i.contentWindow.history.pushState({}, "", "#iframe-push-3");
+
+  await disposeFired;
+  await traverseRejected;
+  assert_not_equals(cResult, undefined);
+  await assertBothFulfill(t, cResult, navigation.currentEntry);
+  assert_equals(location.hash, "#c3");
+
+  resolvePrecommit();
+  await new Promise(r => t.step_timeout(r, 0));
+  assert_equals(location.hash, "#c3");
+}, "Re-entrant navigation inside bEntry.ondispose commits cleanly without being aborted");
+</script>
+</body>

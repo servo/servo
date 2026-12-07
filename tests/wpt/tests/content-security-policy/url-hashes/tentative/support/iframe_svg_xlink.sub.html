@@ -1,0 +1,12 @@
+<!-- Loads the script_url parameter with an SVG <script> element and its
+     xlink:href attribute, like iframe.sub.html does with an HTML one. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'
+            src='/content-security-policy/url-hashes/tentative/support/frame.js'></script>
+    <svg>
+        <script id='test-script' xlink:href='{{GET[script_url]}}'></script>
+    </svg>
+</body>
+</html>

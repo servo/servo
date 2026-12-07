@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Named areas affect only the inherited rows of a grid-lanes subgrid</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-area-inheritance">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="row-line-names-015-ref.html">
+<meta name="assert" content="Items sharing an inherited named area span its rows but pack sequentially in a grid-lanes subgrid's stacking axis.">
+<style>
+  .grid-lanes {
+    display: grid-lanes;
+    grid-template-rows: 20px 40px 60px 80px;
+    grid-template-areas: "." "item" "item" ".";
+    width: max-content;
+    fit-tolerance: 0;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-rows: subgrid;
+    grid-row: 2 / 5;
+    fit-tolerance: 0;
+    background: yellow;
+  }
+  .item { grid-area: item; width: 24px; background: green; }
+  .second { width: 18px; background: blue; }
+</style>
+<div class="grid-lanes">
+  <div class="subgrid">
+    <div class="item">1</div>
+    <div class="item second">2</div>
+  </div>
+</div>

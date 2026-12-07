@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<title>CSS Masking: local mask-image url(#id) resolves per tree scope</title>
+<link rel="help" href="https://drafts.fxtf.org/css-masking-1/#the-mask-image">
+<link rel="help" href="https://drafts.csswg.org/css-color-5/#light-dark">
+<link rel="help" href="https://drafts.csswg.org/css-scoping-1/#css-tree-scoped-reference">
+<link rel="match" href="/css/reference/ref-filled-green-100px-square-only.html">
+<style>
+#container {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  background: red;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="container">
+  <div id="host"></div>
+  <svg width="0" height="0" style="position: absolute">
+    <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="20">
+      <rect x="50" width="50" height="20" fill="white"/>
+    </mask>
+    <mask id="n" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="20">
+      <rect width="50" height="20" fill="white"/>
+    </mask>
+  </svg>
+</div>
+<script>
+const sheet = new CSSStyleSheet();
+sheet.replaceSync(`
+  .s { position: absolute; left: 0; width: 100px; height: 20px; background: green; }
+  .a { top: 0; mask-image: url(#m); }
+  .b { top: 20px; mask: url(#m); }
+  .c { top: 40px; -webkit-mask-image: url(#m); }
+  .d { top: 60px; color-scheme: light; mask-image: light-dark(url(#m), url(#n)); }
+  .e { top: 80px; color-scheme: dark; mask-image: light-dark(url(#m), url(#n)); }
+`);
+const strips = ['a', 'b', 'c', 'd', 'e'];
+const shadow = host.attachShadow({ mode: 'open' });
+shadow.adoptedStyleSheets = [sheet];
+shadow.innerHTML = `
+  <svg width="0" height="0" style="position: absolute">
+    <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="20">
+      <rect width="50" height="20" fill="white"/>
+    </mask>
+    <mask id="n" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="20">
+      <rect x="50" width="50" height="20" fill="white"/>
+    </mask>
+  </svg>
+  ${strips.map(c => `<div class="s ${c}"></div>`).join('')}
+`;
+host.offsetWidth;
+
+document.adoptedStyleSheets = [sheet];
+for (const c of strips) {
+  const el = document.createElement('div');
+  el.className = `s ${c}`;
+  container.appendChild(el);
+}
+</script>

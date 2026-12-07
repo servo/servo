@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>DragEvent DataTransfer instances are created per event in each target's realm</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  body { margin: 0; }
+  #source {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 80px;
+    height: 80px;
+    background: cornflowerblue;
+    user-select: none;
+  }
+  #outer-zone {
+    position: absolute;
+    left: 110px;
+    top: 10px;
+    width: 120px;
+    height: 120px;
+    background: salmon;
+  }
+  #child-frame {
+    position: absolute;
+    left: 250px;
+    top: 10px;
+    width: 120px;
+    height: 120px;
+    border: 0;
+  }
+</style>
+<div id="source" draggable="true">Drag me</div>
+<div id="outer-zone">Outer</div>
+<iframe id="child-frame" srcdoc="
+  <!DOCTYPE html>
+  <style>
+    body { margin: 0; }
+    #inner-zone { width: 120px; height: 120px; background: lightgreen; }
+  </style>
+  <div id='inner-zone'>Inner</div>
+"></iframe>
+<script>
+const readyPromise = document.readyState === 'complete'
+    ? Promise.resolve()
+    : new Promise(resolve =>
+          window.addEventListener('load', resolve, { once: true }));
+
+function hasOwnRealmPrototypes(dt, expectedWindow) {
+  return Boolean(dt) &&
+      Object.getPrototypeOf(dt) === expectedWindow.DataTransfer.prototype &&
+      Object.getPrototypeOf(dt.files) === expectedWindow.FileList.prototype &&
+      Object.getPrototypeOf(dt.items) ===
+          expectedWindow.DataTransferItemList.prototype &&
+      Object.getPrototypeOf(dt.types) === expectedWindow.Array.prototype;
+}
+
+promise_test(async t => {
+  await readyPromise;
+
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  const { signal } = controller;
+
+  const source = document.getElementById('source');
+  const outerZone = document.getElementById('outer-zone');
+
+  const seenAll = new Set();
+  const recordUnique = dt => {
+    const unique = !seenAll.has(dt);
+    seenAll.add(dt);
+    return unique;
+  };
+
+  const sourceLog = { drags: [] };
+  const outerLog = {};
+
+  source.addEventListener('dragstart', e => {
+    const dt = e.dataTransfer;
+    dt.effectAllowed = 'copyLink';
+    dt.dropEffect = 'move';
+    dt.setData('text/plain', 'drag-payload');
+    sourceLog.startOwnRealm = hasOwnRealmPrototypes(dt, window);
+    sourceLog.startUnique = recordUnique(dt);
+    sourceLog.startDt = dt;
+  }, { signal });
+
+  source.addEventListener('drag', e => {
+    const dt = e.dataTransfer;
+    sourceLog.drags.push({
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+      dropEffect: dt.dropEffect,
+      startDisconnected: sourceLog.startDt.types.length === 0,
+    });
+  }, { signal });
+
+  const dragEndPromise = new Promise(resolve => {
+    source.addEventListener('dragend', e => {
+      const dt = e.dataTransfer;
+      sourceLog.endOwnRealm = hasOwnRealmPrototypes(dt, window);
+      sourceLog.endUnique = recordUnique(dt);
+      sourceLog.endDropEffect = dt.dropEffect;
+      resolve();
+    }, { once: true, signal });
+  });
+
+  outerZone.addEventListener('dragenter', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    dt.dropEffect = 'link';
+    outerLog.enter = {
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+    };
+  }, { signal });
+
+  outerZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    dt.dropEffect = 'link';
+    outerLog.over = {
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+    };
+  }, { signal });
+
+  outerZone.addEventListener('drop', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    outerLog.drop = {
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+      dropEffect: dt.dropEffect,
+      data: dt.getData('text/plain'),
+    };
+  }, { signal });
+
+  await new test_driver.Actions()
+      .addPointer('mouse', 'mouse')
+      .pointerMove(0, 0, { origin: source })
+      .pointerDown()
+      .pause(200)
+      .pointerMove(0, 0, { origin: outerZone })
+      .pause(50)
+      .pointerMove(4, 0, { origin: outerZone })
+      .pause(50)
+      .pointerUp()
+      .send();
+  await dragEndPromise;
+
+  assert_true(sourceLog.startOwnRealm, 'dragstart uses source realm');
+  assert_true(sourceLog.startUnique, 'dragstart DataTransfer is unique');
+  assert_greater_than(sourceLog.drags.length, 0, 'drag events fired');
+  assert_true(sourceLog.drags.every(d => d.ownRealm && d.unique),
+              'drag events each get a unique source-realm DataTransfer');
+  assert_true(sourceLog.drags.every(d => d.dropEffect === 'none'),
+              'drag events start with dropEffect none');
+  assert_true(sourceLog.drags.every(d => d.startDisconnected),
+              'dragstart DataTransfer is disconnected after dragstart');
+  assert_true(sourceLog.endOwnRealm, 'dragend uses source realm');
+  assert_true(sourceLog.endUnique, 'dragend DataTransfer is unique');
+  assert_equals(sourceLog.endDropEffect, 'link',
+                'dragend reflects negotiated drop operation');
+
+  assert_true(outerLog.enter.ownRealm && outerLog.enter.unique,
+              'outer dragenter gets unique outer-realm DataTransfer');
+  assert_true(outerLog.over.ownRealm && outerLog.over.unique,
+              'outer dragover gets unique outer-realm DataTransfer');
+  assert_true(outerLog.drop.ownRealm && outerLog.drop.unique,
+              'outer drop gets unique outer-realm DataTransfer');
+  assert_equals(outerLog.drop.dropEffect, 'link');
+  assert_equals(outerLog.drop.data, 'drag-payload');
+}, 'Drag source and same-document target events each get a distinct DataTransfer');
+
+promise_test(async t => {
+  await readyPromise;
+
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  const { signal } = controller;
+
+  const source = document.getElementById('source');
+  const outerZone = document.getElementById('outer-zone');
+  const childFrame = document.getElementById('child-frame');
+  const childWin = childFrame.contentWindow;
+  const innerZone = childFrame.contentDocument.getElementById('inner-zone');
+
+  assert_not_equals(
+      window.DataTransfer.prototype, childWin.DataTransfer.prototype);
+
+  const seenAll = new Set();
+  const recordUnique = dt => {
+    const unique = !seenAll.has(dt);
+    seenAll.add(dt);
+    return unique;
+  };
+
+  let deferredOuterEnter = null;
+  const outerLog = {};
+  const childLog = {};
+
+  source.addEventListener('dragstart', e => {
+    e.dataTransfer.effectAllowed = 'copyLink';
+    e.dataTransfer.setData('text/plain', 'drag-payload');
+  }, { signal });
+
+  const dragEndPromise = new Promise(resolve => {
+    source.addEventListener('dragend', () => resolve(), { once: true, signal });
+  });
+
+  outerZone.addEventListener('dragenter', e => {
+    e.preventDefault();
+    // Defer wrapping event.dataTransfer until dragleave runs after the iframe
+    // has wrapped its own dragenter DataTransfer.
+    deferredOuterEnter = e;
+  }, { signal });
+
+  outerZone.addEventListener('dragover', e => e.preventDefault(), { signal });
+
+  outerZone.addEventListener('dragleave', e => {
+    const deferredDt = deferredOuterEnter.dataTransfer;
+    const dt = e.dataTransfer;
+    outerLog.leave = {
+      deferredOwnRealm:
+          Object.getPrototypeOf(deferredDt) === window.DataTransfer.prototype,
+      deferredUnique: recordUnique(deferredDt),
+      deferredDisconnected: deferredDt.types.length === 0,
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+      dropEffect: dt.dropEffect,
+    };
+  }, { signal });
+
+  innerZone.addEventListener('dragenter', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    dt.dropEffect = 'copy';
+    childLog.enter = {
+      ownRealm: hasOwnRealmPrototypes(dt, childWin),
+      unique: recordUnique(dt),
+    };
+  }, { signal });
+
+  innerZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    dt.dropEffect = 'copy';
+    childLog.over = {
+      ownRealm: hasOwnRealmPrototypes(dt, childWin),
+      unique: recordUnique(dt),
+    };
+  }, { signal });
+
+  innerZone.addEventListener('drop', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    childLog.drop = {
+      ownRealm: hasOwnRealmPrototypes(dt, childWin),
+      unique: recordUnique(dt),
+      dropEffect: dt.dropEffect,
+      data: dt.getData('text/plain'),
+    };
+  }, { signal });
+
+  await new test_driver.Actions()
+      .addPointer('mouse', 'mouse')
+      .pointerMove(0, 0, { origin: source })
+      .pointerDown()
+      .pause(200)
+      .pointerMove(0, 0, { origin: outerZone })
+      .pause(50)
+      .pointerMove(0, 0, { origin: childFrame })
+      .pause(50)
+      .pointerMove(4, 0, { origin: childFrame })
+      .pause(50)
+      .pointerUp()
+      .send();
+  await dragEndPromise;
+
+  assert_true(childLog.enter.ownRealm && childLog.enter.unique,
+              'iframe dragenter gets unique iframe-realm DataTransfer');
+  assert_true(childLog.over.ownRealm && childLog.over.unique,
+              'iframe dragover gets unique iframe-realm DataTransfer');
+  assert_true(childLog.drop.ownRealm && childLog.drop.unique,
+              'iframe drop gets unique iframe-realm DataTransfer');
+  assert_equals(childLog.drop.dropEffect, 'copy');
+  assert_equals(childLog.drop.data, 'drag-payload');
+
+  assert_true(outerLog.leave.deferredOwnRealm && outerLog.leave.deferredUnique,
+              'deferred outer dragenter uses outer realm');
+  assert_true(outerLog.leave.deferredDisconnected,
+              'deferred outer dragenter DataTransfer is disconnected');
+  assert_true(outerLog.leave.ownRealm && outerLog.leave.unique,
+              'outer dragleave gets unique outer-realm DataTransfer');
+  assert_equals(outerLog.leave.dropEffect, 'none');
+}, 'Dragging from outer document into iframe isolates DataTransfer realms');
+
+promise_test(async t => {
+  await readyPromise;
+
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  const { signal } = controller;
+
+  const source = document.getElementById('source');
+  const outerZone = document.getElementById('outer-zone');
+  const childFrame = document.getElementById('child-frame');
+  const childWin = childFrame.contentWindow;
+  const innerZone = childFrame.contentDocument.getElementById('inner-zone');
+
+  const seenAll = new Set();
+  const recordUnique = dt => {
+    const unique = !seenAll.has(dt);
+    seenAll.add(dt);
+    return unique;
+  };
+
+  const outerLog = {};
+  const childLog = {};
+  let endDropEffect = null;
+
+  source.addEventListener('dragstart', e => {
+    e.dataTransfer.effectAllowed = 'copyLink';
+    e.dataTransfer.setData('text/plain', 'drag-payload');
+  }, { signal });
+
+  const dragEndPromise = new Promise(resolve => {
+    source.addEventListener('dragend', e => {
+      endDropEffect = e.dataTransfer.dropEffect;
+      resolve();
+    }, { once: true, signal });
+  });
+
+  innerZone.addEventListener('dragenter', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    dt.dropEffect = 'copy';
+    childLog.enter = {
+      ownRealm: hasOwnRealmPrototypes(dt, childWin),
+      unique: recordUnique(dt),
+    };
+  }, { signal });
+
+  innerZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  }, { signal });
+
+  innerZone.addEventListener('dragleave', e => {
+    const dt = e.dataTransfer;
+    childLog.leave = {
+      ownRealm: hasOwnRealmPrototypes(dt, childWin),
+      unique: recordUnique(dt),
+      dropEffect: dt.dropEffect,
+    };
+  }, { signal });
+
+  outerZone.addEventListener('dragenter', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    dt.dropEffect = 'link';
+    outerLog.enter = {
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+    };
+  }, { signal });
+
+  outerZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    dt.dropEffect = 'link';
+    outerLog.over = {
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+    };
+  }, { signal });
+
+  outerZone.addEventListener('drop', e => {
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    outerLog.drop = {
+      ownRealm: hasOwnRealmPrototypes(dt, window),
+      unique: recordUnique(dt),
+      dropEffect: dt.dropEffect,
+      data: dt.getData('text/plain'),
+    };
+  }, { signal });
+
+  await new test_driver.Actions()
+      .addPointer('mouse', 'mouse')
+      .pointerMove(0, 0, { origin: source })
+      .pointerDown()
+      .pause(200)
+      .pointerMove(0, 0, { origin: childFrame })
+      .pause(50)
+      .pointerMove(0, 0, { origin: outerZone })
+      .pause(50)
+      .pointerMove(4, 0, { origin: outerZone })
+      .pause(50)
+      .pointerUp()
+      .send();
+  await dragEndPromise;
+
+  assert_true(childLog.enter.ownRealm && childLog.enter.unique,
+              'iframe dragenter gets unique iframe-realm DataTransfer');
+  assert_true(childLog.leave.ownRealm && childLog.leave.unique,
+              'iframe dragleave gets unique iframe-realm DataTransfer');
+  assert_equals(childLog.leave.dropEffect, 'none');
+
+  assert_true(outerLog.enter.ownRealm && outerLog.enter.unique,
+              'outer dragenter gets unique outer-realm DataTransfer');
+  assert_true(outerLog.over.ownRealm && outerLog.over.unique,
+              'outer dragover gets unique outer-realm DataTransfer');
+  assert_true(outerLog.drop.ownRealm && outerLog.drop.unique,
+              'outer drop gets unique outer-realm DataTransfer');
+  assert_equals(outerLog.drop.dropEffect, 'link');
+  assert_equals(outerLog.drop.data, 'drag-payload');
+  assert_equals(endDropEffect, 'link',
+                'dragend reflects outer target dropEffect after iframe leave');
+}, 'Dragging from iframe back to outer document isolates DataTransfer realms');
+</script>

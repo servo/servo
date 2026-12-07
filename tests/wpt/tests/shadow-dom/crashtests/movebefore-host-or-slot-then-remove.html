@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+
+<div id="container">
+  <div id="host1" style="display:contents">
+    <template shadowrootmode="open">
+      <slot id="s1"></slot>
+    </template>
+    <div id="child1">one</div>
+  </div>
+  <div id="host2" style="display:contents">
+    <template shadowrootmode="open">
+      <slot id="s2"></slot>
+    </template>
+    <div id="child2">two</div>
+  </div>
+  <div id="host3">
+    <template shadowrootmode="open">
+      <slot id="s3" style="display:block"></slot>
+      <div id="marker"></div>
+    </template>
+    <div id="child3">three</div>
+  </div>
+  <div id="host4">
+    <template shadowrootmode="open">
+      <div id="wrapper4">
+        <slot id="s4" style="display:contents"></slot>
+        <div id="marker4"></div>
+      </div>
+    </template>
+    <div id="child4">four</div>
+  </div>
+</div>
+
+<script>
+const container = document.getElementById('container');
+const host1 = document.getElementById('host1');
+const host2 = document.getElementById('host2');
+const host3 = document.getElementById('host3');
+const host4 = document.getElementById('host4');
+const s2 = host2.shadowRoot.getElementById('s2');
+const s3 = host3.shadowRoot.getElementById('s3');
+const wrapper4 = host4.shadowRoot.getElementById('wrapper4');
+const s4 = host4.shadowRoot.getElementById('s4');
+
+document.body.offsetTop;
+
+// 1. Dirty slot assignment, moveBefore(host), then remove host.
+host1.appendChild(document.createElement('span'));
+container.moveBefore(host1, null);
+host1.remove();
+
+// 2. moveBefore(slot) out of shadow root, then remove host.
+document.body.moveBefore(s2, null);
+host2.remove();
+
+// 3. moveBefore(display:block slot) within same shadow root, then remove slot.
+host3.shadowRoot.moveBefore(s3, null);
+s3.remove();
+
+// 4. moveBefore(display:contents slot) within wrapper, then remove wrapper.
+wrapper4.moveBefore(s4, null);
+wrapper4.remove();
+
+document.body.offsetTop;
+</script>

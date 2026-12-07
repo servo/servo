@@ -116,6 +116,15 @@ function type_codecs_test(type, audioCodecs, videoCodecs) {
     // At least one known codec must be supported if the container format is.
     assert_equals(typeSupported, codecSupported);
   }, type + ' with and without codecs');
+
+  test(function() {
+    assert_implements_optional(mimeSupported, type)
+    var upperType = type.toUpperCase();
+    t(upperType, mimeSupported);
+    audioCodecs.concat(videoCodecs).forEach(function(codec) {
+      t(mime(upperType, [codec]), canPlayType(mime(type, [codec])));
+    });
+  }, type + ' ASCII case-insensitive');
 }
 
 type_codecs_test('audio/mp4', ['mp4a.40.2', 'iamf.001.001.Opus'], []);

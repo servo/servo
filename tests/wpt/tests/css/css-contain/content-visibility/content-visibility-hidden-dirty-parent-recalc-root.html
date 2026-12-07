@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Containment: forcing content-visibility: hidden under a dirty parent preserves style recalc</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #locked { content-visibility: hidden; }
+  .on #target { color: rgb(0, 128, 0); }
+</style>
+<div id="container">
+  <div id="locked">
+    <div id="middle">
+      <div id="dirty_child">f</div>
+      <div id="target">e</div>
+    </div>
+  </div>
+</div>
+<script>
+test(() => {
+  // Force the lock once so descendants acquire computed style.
+  dirty_child.offsetWidth;
+
+  // Keep child-dirty bits under #locked, make #container the single recalc
+  // root, arm a pending invalidation below clean #middle, then force the lock.
+  dirty_child.style.color = 'rgb(255, 0, 0)';
+  container.style.color = 'rgb(0, 0, 255)';
+  document.body.classList.add('on');
+  assert_equals(getComputedStyle(dirty_child).color, 'rgb(255, 0, 0)');
+
+  assert_equals(getComputedStyle(container).color, 'rgb(0, 0, 255)');
+  assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)');
+}, 'Forcing content-visibility: hidden under a dirty parent preserves style recalc');
+</script>

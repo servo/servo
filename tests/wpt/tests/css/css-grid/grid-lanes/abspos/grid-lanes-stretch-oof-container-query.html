@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CSS Grid Lanes: stretched items propagate out-of-flow descendants</title>
+  <meta name="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com" />
+  <link rel="help" href="https://drafts.csswg.org/css-grid-3/#abspos">
+  <link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-self-alignment">
+  <link rel="match" href="grid-lanes-stretch-oof-container-query-ref.html">
+  <style>
+    .container {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      margin-bottom: 10px;
+    }
+
+    .grid {
+      display: grid-lanes;
+      grid-template-columns: 100px 100px;
+    }
+
+    .item {
+      grid-column: 1;
+      align-self: stretch;
+    }
+
+    .stretch {
+      grid-column: 2;
+      height: 200px;
+    }
+
+    .size-container {
+      container-type: size;
+      height: 100%;
+    }
+
+    #cb-escape {
+      position: relative;
+      height: 100%;
+    }
+
+    @container (min-height: 100px) {
+      #cb-escape {
+        position: static;
+      }
+    }
+
+    #cb-capture {
+      position: static;
+      height: 100%;
+    }
+
+    @container (min-height: 100px) {
+      #cb-capture {
+        position: relative;
+      }
+    }
+
+    .oof {
+      position: absolute;
+      inset: 0;
+      background: green;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="grid">
+      <div class="item">
+        <div class="size-container">
+          <div id="cb-escape">
+            <div class="oof"></div>
+          </div>
+        </div>
+      </div>
+      <div class="stretch"></div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="grid">
+      <div class="item">
+        <div class="size-container">
+          <div id="cb-capture">
+            <div class="oof"></div>
+          </div>
+        </div>
+      </div>
+      <div class="stretch"></div>
+    </div>
+  </div>
+</body>
+</html>

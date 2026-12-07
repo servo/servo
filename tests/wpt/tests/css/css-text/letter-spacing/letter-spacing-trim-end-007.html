@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: a hyphen after RTL text in an LTR paragraph is separated from the preceding character by the full letter-spacing</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-end-007-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<style>
+div {
+  font: 20px/1 sans-serif;
+  font-kerning: none;
+  width: 125px;
+  hyphens: manual;
+  hyphenate-character: "-";
+  letter-spacing: 20px;
+  outline: 1px solid gray;
+  margin: 5px;
+}
+</style>
+<div>&#x5D0;&#x5D1;&#x5D2;&shy;&#x5D3;&#x5D4;</div>

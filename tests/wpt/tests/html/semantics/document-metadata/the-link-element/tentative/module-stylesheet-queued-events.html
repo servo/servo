@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Queued module link events preserve their original completion outcome</title>
+<meta name="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com" />
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script type="module">
+import {createLink, createDocumentContainer, createShadowRoot, recordLinkEvents, waitForEvent} from "./module-stylesheet-helpers.js";
+
+// These behavioral cases do not force completion of multiple requests before
+// event dispatch; web APIs do not expose that scheduling interval.
+for (const initiallySuccessful of [false, true]) {
+  promise_test(async t => {
+    const root = createShadowRoot(t, "<span>test</span>");
+    const success = "./module-stylesheet-blue.css";
+    const failure = "unmapped-event-reprocessing";
+    const link = createLink(t,
+        /*import=*/initiallySuccessful ? success : failure);
+    const events = recordLinkEvents(link);
+    const initial = waitForEvent(link);
+    root.prepend(link);
+    assert_equals(await initial, initiallySuccessful ? "load" : "error");
+    assert_equals(getComputedStyle(root.querySelector("span")).color,
+        initiallySuccessful ? "rgb(0, 0, 255)" : "rgb(0, 0, 0)");
+
+    const replacement = waitForEvent(link);
+    link.setAttribute("import", initiallySuccessful ? failure : success);
+    assert_equals(await replacement, initiallySuccessful ? "error" : "load");
+    assert_array_equals(events,
+        initiallySuccessful ? ["load", "error"] : ["error", "load"]);
+    assert_equals(link.sheet === null, initiallySuccessful);
+    assert_equals(getComputedStyle(root.querySelector("span")).color,
+        initiallySuccessful ? "rgb(0, 0, 0)" : "rgb(0, 0, 255)");
+  }, `Reprocessing a module link after ${initiallySuccessful ? "load" : "error"} reports the replacement's ${initiallySuccessful ? "error" : "load"}.`);
+}
+
+promise_test(async t => {
+  const root = createShadowRoot(t);
+  const link = createLink(t, /*import=*/"./module-stylesheet-blue.css");
+  const events = recordLinkEvents(link);
+  const loaded = waitForEvent(link);
+  link.addEventListener("load", t.step_func(() => {
+    assert_true(link.sheet instanceof CSSStyleSheet);
+    link.remove();
+    assert_equals(link.sheet, null);
+    assert_equals(root.styleSheets.length, 0);
+  }), {once: true});
+  root.append(link);
+  assert_equals(await loaded, "load");
+
+  const barrier = createLink(t, /*import=*/"unmapped-loaded-removal-barrier");
+  const result = waitForEvent(barrier);
+  root.append(barrier);
+  assert_equals(await result, "error");
+  assert_array_equals(events, ["load"]);
+}, "Removing a module link in its load handler disconnects its sheet without another event.");
+
+promise_test(async t => {
+  const container = createDocumentContainer(t);
+  const first = createLink(t, /*import=*/"unmapped-queued-removal-first");
+  const second = createLink(t, /*import=*/"unmapped-queued-removal-second");
+  const events = recordLinkEvents(second);
+  let firstErrorSeen = false;
+  // Resolution failures and link events share the DOM-manipulation task source:
+  // both failure callbacks run before the first error event is dispatched.
+  first.onerror = t.step_func(() => {
+    firstErrorSeen = true;
+    assert_array_equals(events, [], "The second error has not dispatched.");
+    second.remove();
+  });
+  container.append(first, second);
+  const barrier = createLink(t, /*import=*/"unmapped-queued-removal-barrier");
+  const result = waitForEvent(barrier);
+  container.append(barrier);
+  assert_equals(await result, "error");
+  assert_true(firstErrorSeen, "The first link's error handler ran.");
+  assert_array_equals(events, ["error"],
+      "Removal preserves an error event that was already queued.");
+}, "Removing a module link preserves its already-queued error event.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t);
+  const url = "./module-stylesheet-blue.css?queued-disabled-toggle";
+  const links = [createLink(t, url), createLink(t, url)];
+  const results = links.map(waitForEvent);
+  root.append(...links);
+  for (const link of links) {
+    assert_equals(link.sheet, null, "The module is not cached at insertion.");
+  }
+
+  const {index: first, event} = await Promise.race(results.map(
+      async (result, index) => ({index, event: await result})));
+  assert_equals(event, "load");
+  const other = links[1 - first];
+  // For an uncached link, a connected sheet means its completion ran and
+  // queued a load. If it has not completed yet, toggling leaves it pending.
+  const completed = other.sheet !== null;
+  other.disabled = true;
+  other.disabled = false;
+
+  assert_equals(await results[1 - first], "load",
+      "Toggling must not turn the original successful result into an error.");
+  if (completed) {
+    assert_equals(await waitForEvent(other), "load",
+        "Re-enabling after completion also reports a successful load.");
+  }
+}, "Disabling and re-enabling a second module link preserves its successful load.");
+
+promise_test(async t => {
+  const frame = document.createElement("iframe");
+  frame.srcdoc = `
+    <!DOCTYPE html>
+    <meta http-equiv="Content-Security-Policy" content="style-src 'none'">
+  `;
+  document.body.append(frame);
+  t.add_cleanup(() => frame.remove());
+  await new Promise(resolve =>
+      frame.addEventListener("load", resolve, {once: true}));
+
+  const link = frame.contentDocument.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "./style.css";
+  const events = recordLinkEvents(link);
+  const result = waitForEvent(link);
+  frame.contentDocument.head.append(link);
+  link.disabled = true;
+  link.setAttribute("import", "unmapped-classic-to-module");
+
+  assert_equals(await result, "error");
+  assert_array_equals(events, ["error"]);
+}, "A queued classic stylesheet error survives conversion to a module link.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t);
+  const first = createLink(t);
+  first.href = "./module-stylesheet-blue.css?classic-to-module-load";
+  const second = createLink(t);
+  second.href = first.href;
+  const events = recordLinkEvents(second);
+  const result = waitForEvent(second);
+  const firstLoaded = waitForEvent(first);
+  first.addEventListener("load", t.step_func(() => {
+    assert_true(second.sheet instanceof CSSStyleSheet,
+        "The second classic load has completed and queued its event.");
+    second.disabled = true;
+    second.setAttribute("import", "unmapped-classic-to-module-load");
+  }), {once: true});
+  root.append(first, second);
+
+  assert_equals(await firstLoaded, "load");
+  assert_equals(await result, "load");
+  assert_array_equals(events, ["load"]);
+}, "A queued classic stylesheet load survives conversion to a module link.");
+</script>

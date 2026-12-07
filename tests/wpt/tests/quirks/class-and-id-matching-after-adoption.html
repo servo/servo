@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Class and ID matching after moving elements between quirks and no-quirks documents</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-getelementsbyclassname">
+<link rel="help" href="https://drafts.csswg.org/selectors/#class-html">
+<link rel="help" href="https://drafts.csswg.org/selectors/#id-selectors">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="container"></div>
+<script>
+const container = document.getElementById("container");
+
+function quirksDOMParserDocument(markup) {
+  const doc = new DOMParser().parseFromString(markup, "text/html");
+  assert_equals(doc.compatMode, "BackCompat", "DOMParser document mode");
+  return doc;
+}
+
+function quirksIframeDocument(t) {
+  const iframe = document.createElement("iframe");
+  document.body.append(iframe);
+  t.add_cleanup(() => iframe.remove());
+  const doc = iframe.contentDocument;
+  assert_equals(doc.compatMode, "BackCompat", "about:blank document mode");
+  return doc;
+}
+
+test(() => {
+  assert_equals(document.compatMode, "CSS1Compat");
+}, "This document is in no-quirks mode");
+
+test(t => {
+  const element = quirksDOMParserDocument('<div class="Foo" id="Bar"></div>').body.firstChild;
+  container.append(element);
+  t.add_cleanup(() => element.remove());
+  assert_true(element.matches(".Foo"), ".Foo");
+  assert_false(element.matches(".foo"), ".foo");
+  assert_true(element.matches("#Bar"), "#Bar");
+  assert_false(element.matches("#bar"), "#bar");
+  assert_array_equals([...container.getElementsByClassName("Foo")], [element], "getElementsByClassName('Foo')");
+  assert_array_equals([...container.getElementsByClassName("foo")], [], "getElementsByClassName('foo')");
+}, "Mixed-case class and ID from a DOMParser document, moved into a no-quirks document");
+
+test(t => {
+  const element = quirksDOMParserDocument('<div id="Bar"></div>').body.firstChild;
+  container.append(element);
+  t.add_cleanup(() => element.remove());
+  assert_true(element.matches("#Bar"), "#Bar");
+  assert_false(element.matches("#bar"), "#bar");
+}, "Mixed-case ID only, from a DOMParser document, moved into a no-quirks document");
+
+test(t => {
+  const element = quirksDOMParserDocument('<div class="Foo"></div>').body.firstChild;
+  element.className = "bar";
+  container.append(element);
+  t.add_cleanup(() => element.remove());
+  assert_true(element.matches(".bar"), ".bar");
+  assert_false(element.matches(".BAR"), ".BAR");
+}, "Class changed to lowercase in a quirks document, then moved into a no-quirks document");
+
+test(t => {
+  const quirksDoc = quirksIframeDocument(t);
+  const element = document.createElement("div");
+  element.className = "Foo";
+  element.id = "Bar";
+  quirksDoc.body.append(element);
+  assert_true(element.matches(".foo"), ".foo");
+  assert_true(element.matches("#bar"), "#bar");
+  assert_true(element.matches("#BAR"), "#BAR");
+}, "Mixed-case class and ID from a no-quirks document, moved into a quirks document");
+
+test(t => {
+  const rect = quirksDOMParserDocument('<svg><rect class="x"></rect></svg>').querySelector("rect");
+  rect.className.baseVal = "Foo";
+  container.append(rect.ownerSVGElement);
+  t.add_cleanup(() => rect.ownerSVGElement.remove());
+  assert_true(rect.matches(".Foo"), ".Foo");
+  assert_false(rect.matches(".foo"), ".foo");
+}, "SVG className.baseVal set to a mixed-case value in a quirks document, then moved into a no-quirks document");
+
+test(t => {
+  const rect = quirksDOMParserDocument("<svg><rect></rect></svg>").querySelector("rect");
+  rect.setAttribute("class", "foo");
+  rect.className.baseVal = "Foo";
+  container.append(rect.ownerSVGElement);
+  t.add_cleanup(() => rect.ownerSVGElement.remove());
+  assert_true(rect.matches(".Foo"), ".Foo");
+  assert_false(rect.matches(".foo"), ".foo");
+}, "SVG class attribute set, then className.baseVal set to a mixed-case value in a quirks document, then moved into a no-quirks document");
+
+test(t => {
+  const quirksDoc = quirksIframeDocument(t);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  svg.append(rect);
+  rect.className.baseVal = "Foo";
+  quirksDoc.body.append(svg);
+  assert_true(rect.matches(".foo"), ".foo");
+  assert_true(rect.matches(".FOO"), ".FOO");
+}, "SVG className.baseVal set to a mixed-case value in a no-quirks document, then moved into a quirks document");
+
+test(t => {
+  const quirksDoc = quirksIframeDocument(t);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  svg.append(rect);
+  rect.setAttribute("class", "foo");
+  rect.className.baseVal = "Foo";
+  quirksDoc.body.append(svg);
+  assert_true(rect.matches(".foo"), ".foo");
+  assert_true(rect.matches(".FOO"), ".FOO");
+}, "SVG class attribute set, then className.baseVal set to a mixed-case value in a no-quirks document, then moved into a quirks document");
+
+test(t => {
+  const quirksDoc = quirksIframeDocument(t);
+  const original = quirksDOMParserDocument('<div class="Foo" id="Bar"></div>').body.firstChild;
+  const clone = document.importNode(original, true);
+  container.append(clone);
+  t.add_cleanup(() => clone.remove());
+  assert_true(clone.matches(".Foo"), "clone in no-quirks document: .Foo");
+  assert_false(clone.matches(".foo"), "clone in no-quirks document: .foo");
+  assert_true(original.matches(".foo"), "original in quirks document: .foo");
+  quirksDoc.body.append(clone);
+  assert_true(clone.matches(".foo"), "clone in quirks document: .foo");
+  assert_true(clone.matches("#bar"), "clone in quirks document: #bar");
+}, "Clone of a quirks-mode element imported into a no-quirks document, then moved into a quirks document");
+
+test(t => {
+  const quirksDoc = quirksIframeDocument(t);
+  const element = quirksDOMParserDocument('<div class="Foo"></div>').body.firstChild;
+  container.append(element);
+  t.add_cleanup(() => element.remove());
+  assert_false(element.matches(".foo"), "no-quirks document: .foo");
+  quirksDoc.body.append(element);
+  assert_true(element.matches(".foo"), "quirks document: .foo");
+  container.append(element);
+  assert_false(element.matches(".foo"), "back in no-quirks document: .foo");
+  assert_true(element.matches(".Foo"), "back in no-quirks document: .Foo");
+}, "Element moved from quirks to no-quirks to quirks and back");
+
+test(t => {
+  const doc = quirksDOMParserDocument('<div><span class="Foo"></span><span class="Foo"></span></div>');
+  const [first, second] = doc.querySelectorAll("span");
+  container.append(first);
+  t.add_cleanup(() => first.remove());
+  assert_false(first.matches(".foo"), "moved element: .foo");
+  assert_true(second.matches(".foo"), "element left behind: .foo");
+  assert_equals(doc.querySelector(".foo"), second, "querySelector('.foo') in the quirks document");
+}, "Moving one of two identical elements leaves the other's quirks-mode matching intact");
+
+test(t => {
+  const element = quirksDOMParserDocument('<div class="foo bar-baz item2"></div>').body.firstChild;
+  container.append(element);
+  t.add_cleanup(() => element.remove());
+  assert_true(element.matches(".foo.bar-baz.item2"), ".foo.bar-baz.item2");
+  assert_false(element.matches(".FOO"), ".FOO");
+}, "Lowercase, hyphenated, and digit classes from a DOMParser document, moved into a no-quirks document");
+</script>

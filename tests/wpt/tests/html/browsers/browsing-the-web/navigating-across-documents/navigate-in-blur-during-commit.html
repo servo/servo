@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Same-document navigation during commit-time focus restoration blur is ignored</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  const iframe = document.createElement('iframe');
+  iframe.src = '/common/blank.html?initial';
+  const initialLoad = new Promise(
+      resolve => iframe.addEventListener('load', resolve, {once: true}));
+  document.body.appendChild(iframe);
+  await initialLoad;
+
+  // Focus the iframe so the commit path records it as focused before unloading.
+  iframe.contentWindow.focus();
+
+  // Move focus to the parent during pagehide. If committing the next document
+  // restores focus to the iframe and fires blur on the parent synchronously
+  // during commit, attempting a same-document navigation in the iframe must
+  // not commit or crash.
+  iframe.contentWindow.addEventListener('pagehide', () => {
+    window.focus();
+    window.addEventListener('blur', () => {
+      iframe.contentWindow.location.hash = '#from-blur';
+    }, {once: true});
+  });
+
+  const nextLoad = new Promise(
+      resolve => iframe.addEventListener('load', resolve, {once: true}));
+  iframe.src = '/common/blank.html?next';
+  await nextLoad;
+
+  assert_equals(iframe.contentWindow.location.search, '?next');
+  assert_equals(iframe.contentWindow.location.hash, '');
+}, 'Same-document navigation during commit-time focus restoration blur is ignored');
+</script>
+</body>

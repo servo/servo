@@ -8,10 +8,11 @@
 <body>
 <script>
 var scope = "resources";
+var registration;
 var activeWorker;
 
 promise_test(async (test) => {
-    var registration = await navigator.serviceWorker.register("fetch-request-body-cancel-worker.js", { scope : scope });
+    registration = await navigator.serviceWorker.register("fetch-request-body-cancel-worker.js", { scope : scope });
     activeWorker = registration.active;
     if (activeWorker)
         return;
@@ -25,7 +26,12 @@ promise_test(async (test) => {
 }, "Setup worker");
 
 promise_test(async (test) => {
-    const iframe = await with_iframe("resources/empty.html");
+    let iframe;
+    test.add_cleanup(async () => {
+        iframe?.remove();
+        await registration?.unregister();
+    });
+    iframe = await with_iframe("resources/empty.html");
 
     const cancelPromise = new Promise((resolve, reject) => {
         test.step_timeout(() => reject("cancel timed out"), 3000);

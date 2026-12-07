@@ -1,0 +1,192 @@
+<!doctype html>
+<!--
+  This test is tentative because the coordinate calculation tested here is not
+  normative. See the second note in
+  https://w3c.github.io/pointerevents/#mouse-events-and-interfaces.
+-->
+<meta charset="utf-8">
+<title>MouseEvent pageX/pageY must not expose cross-origin view scroll offset</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+  #parent-spacer {
+    width: 3000px;
+    height: 3000px;
+  }
+  iframe {
+    width: 200px;
+    height: 200px;
+  }
+</style>
+<body>
+<div id="parent-spacer"></div>
+<script>
+'use strict';
+
+const hostInfo = get_host_info();
+const SUBFRAME_PATH = '/uievents/mouse/resources/scrolled-subframe.html';
+const CLIENT_X = 10;
+const CLIENT_Y = 20;
+
+function loadScrolledIframe(t, origin, frameId, sandbox = null) {
+  return new Promise(resolve => {
+    const iframe = document.createElement('iframe');
+    if (sandbox != null) {
+      iframe.setAttribute('sandbox', sandbox);
+    }
+    t.add_cleanup(() => iframe.remove());
+
+    function onMessage(e) {
+      if (e.data && e.data.source === 'scrolled-subframe' &&
+          e.data.frameId === frameId) {
+        window.removeEventListener('message', onMessage);
+        resolve({ iframe, data: e.data });
+      }
+    }
+    window.addEventListener('message', onMessage);
+    t.add_cleanup(() => window.removeEventListener('message', onMessage));
+    const url = new URL(SUBFRAME_PATH, origin);
+    url.searchParams.set('frame_id', frameId);
+    iframe.src = url.href;
+    document.body.appendChild(iframe);
+  });
+}
+
+function createAllMouseEventVariants(view) {
+  const eventFromInit = document.createEvent('MouseEvent');
+  eventFromInit.initMouseEvent(
+      'click', false, false, view, 0, 0, 0, CLIENT_X, CLIENT_Y,
+      false, false, false, false, 0, null);
+
+  return {
+    MouseEvent: new MouseEvent('click', {
+      view,
+      clientX: CLIENT_X,
+      clientY: CLIENT_Y,
+    }),
+    initMouseEvent: eventFromInit,
+    PointerEvent: new PointerEvent('pointerdown', {
+      view,
+      clientX: CLIENT_X,
+      clientY: CLIENT_Y,
+    }),
+    WheelEvent: new WheelEvent('wheel', {
+      view,
+      clientX: CLIENT_X,
+      clientY: CLIENT_Y,
+    }),
+    DragEvent: new DragEvent('drag', {
+      view,
+      clientX: CLIENT_X,
+      clientY: CLIENT_Y,
+    }),
+  };
+}
+
+function assertCrossOriginCoordsNotLeaked(kind, event, view) {
+  assert_equals(event.view, view, `${kind}.view should be preserved`);
+  assert_equals(event.clientX, CLIENT_X, `${kind}.clientX`);
+  assert_equals(event.clientY, CLIENT_Y, `${kind}.clientY`);
+  assert_equals(event.pageX, CLIENT_X,
+                `${kind}.pageX must not include cross-origin scrollX`);
+  assert_equals(event.pageY, CLIENT_Y,
+                `${kind}.pageY must not include cross-origin scrollY`);
+  assert_equals(event.offsetX, CLIENT_X,
+                `${kind}.offsetX must not include cross-origin scrollX`);
+  assert_equals(event.offsetY, CLIENT_Y,
+                `${kind}.offsetY must not include cross-origin scrollY`);
+  assert_equals(event.layerX, CLIENT_X,
+                `${kind}.layerX must not include cross-origin scrollX`);
+  assert_equals(event.layerY, CLIENT_Y,
+                `${kind}.layerY must not include cross-origin scrollY`);
+}
+
+promise_test(async t => {
+  const { iframe, data } = await loadScrolledIframe(
+      t, hostInfo.HTTP_ORIGIN, 'same-origin');
+  assert_greater_than(data.scrollX, 0, 'subframe should be scrolled horizontally');
+  assert_greater_than(data.scrollY, 0, 'subframe should be scrolled vertically');
+
+  for (const [kind, event] of Object.entries(
+           createAllMouseEventVariants(iframe.contentWindow))) {
+    assert_equals(event.pageX, CLIENT_X + data.scrollX,
+                  `${kind}.pageX should include same-origin scrollX`);
+    assert_equals(event.pageY, CLIENT_Y + data.scrollY,
+                  `${kind}.pageY should include same-origin scrollY`);
+  }
+}, 'Same-origin iframe view still adjusts pageX/pageY by scroll offset');
+
+promise_test(async t => {
+  const { iframe, data } = await loadScrolledIframe(
+      t, hostInfo.HTTP_ORIGIN_WITH_DIFFERENT_PORT, 'diff-port');
+  assert_greater_than(data.scrollX, 0, 'subframe should be scrolled horizontally');
+  assert_greater_than(data.scrollY, 0, 'subframe should be scrolled vertically');
+
+  for (const [kind, event] of Object.entries(
+           createAllMouseEventVariants(iframe.contentWindow))) {
+    assertCrossOriginCoordsNotLeaked(kind, event, iframe.contentWindow);
+  }
+}, 'Same-site cross-origin (different port) view does not leak scroll offset');
+
+const OTHER_CROSS_ORIGIN_CASES = [
+  {
+    name: 'Same-site cross-origin (different subdomain)',
+    origin: hostInfo.HTTP_REMOTE_ORIGIN,
+    frameId: 'diff-subdomain',
+  },
+  {
+    name: 'Sandboxed',
+    origin: hostInfo.HTTP_ORIGIN,
+    frameId: 'sandboxed',
+    sandbox: 'allow-scripts',
+  },
+  {
+    name: 'Cross-site',
+    origin: hostInfo.HTTP_NOTSAMESITE_ORIGIN,
+    frameId: 'cross-site',
+  },
+];
+
+for (const { name, origin, frameId, sandbox } of OTHER_CROSS_ORIGIN_CASES) {
+  promise_test(async t => {
+    const { iframe, data } = await loadScrolledIframe(
+        t, origin, frameId, sandbox);
+    assert_greater_than(data.scrollX, 0, 'subframe should be scrolled horizontally');
+    assert_greater_than(data.scrollY, 0, 'subframe should be scrolled vertically');
+
+    const event = new MouseEvent('click', {
+      view: iframe.contentWindow,
+      clientX: CLIENT_X,
+      clientY: CLIENT_Y,
+    });
+    assertCrossOriginCoordsNotLeaked('MouseEvent', event, iframe.contentWindow);
+  }, `${name} iframe view does not leak scroll offset`);
+}
+
+promise_test(async t => {
+  window.scrollTo(150, 250);
+  t.add_cleanup(() => window.scrollTo(0, 0));
+  assert_greater_than(window.scrollX, 0, 'parent should be scrolled horizontally');
+  assert_greater_than(window.scrollY, 0, 'parent should be scrolled vertically');
+
+  const { data } = await loadScrolledIframe(
+      t, hostInfo.HTTP_ORIGIN_WITH_DIFFERENT_PORT, 'child-to-parent');
+  assert_greater_than(data.scrollX, 0, 'subframe should be scrolled horizontally');
+  assert_greater_than(data.scrollY, 0, 'subframe should be scrolled vertically');
+
+  assert_equals(data.parentMouse.pageX, CLIENT_X,
+                'pageX from cross-origin child must not leak parent scrollX');
+  assert_equals(data.parentMouse.pageY, CLIENT_Y,
+                'pageY from cross-origin child must not leak parent scrollY');
+  assert_equals(data.selfMouse.pageX, CLIENT_X + data.scrollX,
+                'Cross-origin child can still use its own window as view (pageX)');
+  assert_equals(data.selfMouse.pageY, CLIENT_Y + data.scrollY,
+                'Cross-origin child can still use its own window as view (pageY)');
+}, 'Cross-origin child cannot leak parent scroll offset using window.parent as view');
+</script>
+</body>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Test: A float that overhangs its containing block paints after its backface-visibility changes</title>
+<link rel="help" href="https://www.w3.org/TR/CSS22/zindex.html#painting-order">
+<link rel="help" href="https://drafts.csswg.org/css-transforms-2/#backface-visibility-property">
+<link rel="match" href="float-backface-visibility-change-overhanging-ref.html">
+<meta name="assert" content="A float that overhangs its zero-height containing block keeps painting after its backface-visibility changes from visible to hidden and from hidden to visible.">
+<script src="/common/reftest-wait.js"></script>
+<style>
+body {
+    margin: 0;
+}
+.wrapper {
+    height: 120px;
+}
+.container {
+    height: 0;
+}
+.float {
+    float: left;
+    width: 100px;
+    height: 100px;
+    background-color: green;
+}
+</style>
+<div class="wrapper"><div class="container"><div id="becomesHidden" class="float"></div><div></div></div></div>
+<div class="wrapper"><div class="container"><div id="becomesVisible" class="float" style="backface-visibility: hidden"></div><div></div></div></div>
+<script>
+onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.getElementById("becomesHidden").style.backfaceVisibility = "hidden";
+        document.getElementById("becomesVisible").style.backfaceVisibility = "visible";
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

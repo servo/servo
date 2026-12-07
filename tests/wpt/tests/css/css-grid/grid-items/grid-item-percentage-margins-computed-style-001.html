@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Computed percentage margins of grid items</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#item-margins">
+<meta name="assert" content="Checks that the computed value of a grid item's percentage margin-right resolves against the inline size of its grid area, rather than against the grid container.">
+<link rel="stylesheet" href="/css/support/grid.css">
+<style>
+.grid {
+  grid-template-columns: 100px;
+}
+</style>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+
+<body onload="checkLayout('.grid')">
+
+<div id="log"></div>
+
+<!-- Item margin-right: 10%; in a fixed column. -->
+<div class="grid">
+  <div class="item" style="margin-right: 10%;" data-expected-margin-right="10"></div>
+</div>
+
+<!-- Item margin-right: calc(10% + 5px); in a fixed column. -->
+<div class="grid">
+  <div class="item" style="margin-right: calc(10% + 5px);" data-expected-margin-right="15"></div>
+</div>
+
+</body>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>IntersectionObserver in a cross-origin SVG document embedded with object-fit</title>
+<link rel="author" title="Felipe Erias" href="mailto:felipeerias@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#the-object-fit">
+<link rel="help" href="https://svgwg.org/svg2-draft/coords.html#ViewportSpace">
+<link rel="help" href="https://w3c.github.io/IntersectionObserver/#compute-the-intersection">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#overflow-control">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/intersection-observer/resources/intersection-observer-test-utils.js"></script>
+<style>
+  body { margin: 0; }
+  object {
+    position: absolute;
+    left: 0;
+    width: 100px;
+    height: 100px;
+  }
+</style>
+<body>
+<script>
+const reporter = 'http://{{hosts[alt][]}}:{{ports[http][0]}}' +
+                 '/css/css-images/support/colors-16x8-intersection-reporter.svg';
+
+// An object with the given style embeds the cross-origin 16x8 SVG document.
+// Resolves with an intersection entry of its root element after the SVG
+// document reports the given fitted size.
+//
+// An entry observed on the resize can combine the new size with a stale
+// intersection with the viewport. Waiting with waitForNotification() after
+// the size is reported lets this document update the intersection before it
+// asks the SVG document to observe.
+function fittedEntry(t, style, size) {
+  const object = document.createElement('object');
+  let requested = false;
+  const entry = new Promise(resolve => {
+    window.addEventListener('message', e => {
+      if (e.source != object.contentWindow) {
+        return;
+      }
+      if (!requested && e.data.type == 'viewport' &&
+          e.data.size.join() == size.join()) {
+        requested = true;
+        waitForNotification(t, () => {
+          object.contentWindow.postMessage('observe', '*');
+        });
+      } else if (e.data.type == 'entry') {
+        resolve(e.data);
+      }
+    }, {signal: t.get_signal()});
+  });
+  object.style.cssText = style;
+  object.data = reporter;
+  t.add_cleanup(() => object.remove());
+  document.body.appendChild(object);
+  return entry;
+}
+
+// The SVG document keeps its 16x8 size at (42, 46) inside the 100x100 content
+// box. The object starts 50px above the viewport, so only rows 4 to 8 of the
+// SVG document are visible.
+const none = 'top: -50px; object-fit: none';
+
+// The SVG document is fitted to 200x100 at x=-50, and the content box clips it,
+// so only columns 50 to 150 of the SVG document are visible.
+const cover = 'top: 0; object-fit: cover; ' +
+              'overflow: clip; overflow-clip-margin: content-box';
+
+promise_test(async t => {
+  const entry = await fittedEntry(t, none, [16, 8]);
+  assert_approx_equals(entry.intersectionRect[1], 4, 1, 'visible top');
+  assert_approx_equals(entry.intersectionRect[3], 4, 1, 'visible height');
+}, 'intersectionRect follows the position of the fitted SVG document');
+
+promise_test(async t => {
+  const entry = await fittedEntry(t, cover, [200, 100]);
+  assert_approx_equals(entry.intersectionRect[0], 50, 1, 'visible left');
+  assert_approx_equals(entry.intersectionRect[2], 100, 1, 'visible width');
+}, 'intersectionRect follows the clipping by the content box of the object');
+</script>

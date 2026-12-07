@@ -1,8 +1,8 @@
 html5lib==1.1
 mozdebug==0.4.0
-mozinfo==1.2.3  # https://bugzilla.mozilla.org/show_bug.cgi?id=1621226
-mozlog==9.0.0
-mozprocess==1.4.0
+mozinfo==2.0.0
+mozlog==9.0.1
+mozprocess==1.4.1
 mozshellutil==1.0.0
 packaging==26.2
 pillow==11.3.0; python_version == '3.9'

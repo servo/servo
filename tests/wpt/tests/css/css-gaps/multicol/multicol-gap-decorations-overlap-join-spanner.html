@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: overlap-join uses the widths of row rules around a column spanner</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#valdef-inset-value-overlap-join">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#assigning">
+<link rel="help" href="https://drafts.csswg.org/css-multicol-2/#column-span">
+<link rel="match" href="multicol-gap-decorations-overlap-join-spanner-ref.html">
+<style>
+  body { margin: 0; }
+  .container {
+    width: 120px;
+    columns: 2;
+    column-height: 40px;
+    column-wrap: wrap;
+    gap: 20px;
+    row-rule: solid orange;
+    row-rule-width: 4px, repeat(auto, 8px, 12px, 16px), 20px;
+    row-rule-break: none;
+    column-rule: 8px solid blue;
+    column-rule-break: intersection;
+    column-rule-inset-cap: 6px;
+    column-rule-inset-junction-end: overlap-join;
+    rule-overlap: column-over-row;
+  }
+  .item {
+    height: 40px;
+    break-inside: avoid;
+    background: lightgray;
+  }
+  .before-spanner { height: 20px; }
+  .after-spanner { height: 10px; }
+  .spanner { column-span: all; height: 10px; background: silver; }
+</style>
+<div class="container">
+  <div class="item"></div><div class="item"></div>
+  <div class="item before-spanner"></div><div class="item before-spanner"></div>
+  <div class="spanner"></div>
+  <div class="item after-spanner"></div><div class="item after-spanner"></div>
+  <div class="item"></div><div class="item"></div>
+  <div class="item"></div><div class="item"></div>
+</div>

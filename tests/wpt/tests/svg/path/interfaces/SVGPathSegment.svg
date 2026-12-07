@@ -158,6 +158,22 @@
       ],
       epsilon: 0.01,
     },
+    {
+      description: "degenerate arc",
+      input: "M 0 0 A 0 10 0 0 1 10 10",
+      output: [
+        { type: "M", values: [0, 0] },
+        { type: "L", values: [10, 10] }
+      ]
+    },
+    {
+      description: "degenerate arc 2",
+      input: "M 0 0 A 0 0 0 0 1 10 10",
+      output: [
+        { type: "M", values: [0, 0] },
+        { type: "L", values: [10, 10] }
+      ]
+    },
   ];
 
   getNormalizedPathDataTests.forEach(t => {

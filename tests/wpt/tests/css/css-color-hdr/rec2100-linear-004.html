@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Color HDR 1: rec2100-linear</title>
+<link rel="help" href="https://drafts.csswg.org/css-color-hdr-1/#valdef-color-rec2100-linear">
+<link rel="match" href="rec2100-linear-004-ref.html">
+<meta name="assert" content="rec2100-linear with no alpha">
+<style>
+    .test { background-color: red; width: 12em; height: 6em; margin-top: 0; }
+    .ref { background-color: lab(85.77179% -160.697 109.2276); width: 12em; height: 6em; margin-bottom: 0; } /* color(rec2100-linear 0 1 0) converted to Lab */
+    .test { background-color: color(rec2100-linear 0 1 0); } /* Rec. 2020 green primary at HDR reference white */
+</style>
+<body>
+    <p>Test passes if you see a single square, and not two rectangles of different colors.</p>
+    <div class="ref"></div>
+    <div class="test"></div>
+</body>

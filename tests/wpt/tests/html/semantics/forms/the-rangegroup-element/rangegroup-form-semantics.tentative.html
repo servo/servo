@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Rangegroup form and child ownership semantics</title>
+<link rel="help"
+      href="https://open-ui.org/components/enhanced-range-input.explainer/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<div id="form-ownership">
+  <form id="first-form"></form>
+  <form id="second-form"></form>
+  <rangegroup name="prices" form="first-form">
+    <input name="minimum" type="range" value="25" form="second-form">
+  </rangegroup>
+</div>
+
+<div id="form-reset">
+  <form id="child-form"></form>
+  <form id="group-form"></form>
+  <rangegroup form="group-form">
+    <input name="level" type="range" value="37" form="child-form">
+  </rangegroup>
+</div>
+
+<div id="legend-form">
+  <form id="legend-owner"></form>
+  <rangegroup form="legend-owner">
+    <legend></legend>
+  </rangegroup>
+</div>
+
+<script>
+test(t => {
+  const fixture = document.getElementById('form-ownership');
+  t.add_cleanup(() => fixture.remove());
+  const firstForm = fixture.querySelector('#first-form');
+  const secondForm = fixture.querySelector('#second-form');
+  const group = fixture.querySelector('rangegroup');
+  const input = fixture.querySelector('input');
+
+  assert_equals(group.form, firstForm);
+  assert_equals(input.form, secondForm);
+  assert_array_equals(Array.from(firstForm.elements), [group]);
+  assert_array_equals(Array.from(secondForm.elements), [input]);
+  assert_array_equals(Array.from(new FormData(firstForm).entries()), []);
+  const secondEntries = Array.from(new FormData(secondForm).entries());
+  assert_equals(secondEntries.length, 1);
+  assert_array_equals(secondEntries[0], ['minimum', '25']);
+
+  input.removeAttribute('form');
+  assert_equals(input.form, null);
+  assert_array_equals(Array.from(firstForm.elements), [group]);
+  assert_array_equals(Array.from(secondForm.elements), []);
+  input.setAttribute('form', secondForm.id);
+  assert_equals(input.form, secondForm);
+
+  group.setAttribute('form', secondForm.id);
+  assert_equals(group.form, secondForm);
+  assert_equals(input.form, secondForm);
+
+  secondForm.id = 'renamed-form';
+  assert_equals(group.form, null);
+  assert_equals(input.form, null);
+
+  firstForm.id = 'second-form';
+  assert_equals(group.form, firstForm);
+  assert_equals(input.form, firstForm);
+}, 'Group form association does not override child form ownership');
+
+test(t => {
+  const fixture = document.getElementById('form-reset');
+  t.add_cleanup(() => fixture.remove());
+  const form = fixture.querySelector('#child-form');
+  const groupForm = fixture.querySelector('#group-form');
+  const group = fixture.querySelector('rangegroup');
+  const input = fixture.querySelector('input');
+
+  assert_equals(group.form, groupForm);
+  assert_equals(input.form, form);
+  const events = [];
+  input.addEventListener('input', () => events.push('input'));
+  input.addEventListener('change', () => events.push('change'));
+  input.value = '55';
+  assert_equals(input.value, '55');
+  groupForm.reset();
+  assert_equals(input.value, '55');
+  form.reset();
+
+  assert_equals(input.value, '37');
+  assert_array_equals(events, []);
+  const entries = Array.from(new FormData(form).entries());
+  assert_equals(entries.length, 1);
+  assert_array_equals(entries[0], ['level', '37']);
+}, 'Form reset and submission remain owned by child inputs');
+
+test(t => {
+  const fixture = document.getElementById('legend-form');
+  t.add_cleanup(() => fixture.remove());
+  const form = fixture.querySelector('form');
+  const group = fixture.querySelector('rangegroup');
+  const legend = fixture.querySelector('legend');
+
+  assert_equals(legend.form, group.form);
+  assert_equals(legend.form, form);
+
+  group.setAttribute('form', 'missing-form');
+  assert_equals(group.form, null);
+  assert_equals(legend.form, null);
+  group.setAttribute('form', form.id);
+  assert_equals(legend.form, form);
+
+  const wrapper = document.createElement('div');
+  group.append(wrapper);
+  wrapper.append(legend);
+  assert_equals(legend.form, null);
+  group.append(legend);
+  assert_equals(legend.form, form);
+
+  legend.remove();
+  assert_equals(legend.form, null);
+}, 'A direct legend exposes its parent rangegroup form');
+</script>

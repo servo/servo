@@ -1,0 +1,27 @@
+<!doctype html>
+<title>
+  Oscillating retargeted CSS animation updating an ancestor custom property
+  terminates
+</title>
+<link rel="help" href="https://drafts.csswg.org/css-animations-2/">
+<style>
+@keyframes k1 { to { opacity: 0.5; } }
+#o { animation: k1 10s paused both; animation-delay: var(--d, 0s); }
+</style>
+<div id=a><div id=o></div></div>
+<script>
+const flush = () => document.body.offsetTop;
+flush();
+const [anim] = o.getAnimations();
+anim.effect.setKeyframes([
+  { offset: 0, '--d': '-5s' },
+  { offset: 0.5, '--d': '0s' },
+  { offset: 1, '--d': '0s' },
+]);
+anim.effect.target = a;
+flush();
+// Changing #o's style causes #o's animation-delay to oscillate between 0s and
+// -5s through the inherited --d animated on its parent #a.
+o.style.color = 'red';
+flush();
+</script>

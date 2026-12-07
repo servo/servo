@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Form-associated custom element upgrade invalidates form pseudo-class styles</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/custom-elements.html#concept-upgrade-an-element">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics-other.html#selector-valid">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .positioned-target {
+    position: absolute;
+  }
+
+  fieldset#basic-fs:has(> legend > x-basic-valid:valid) ~ div .basic-target {
+    position: static;
+  }
+
+  #no-internals-host:has(> x-no-internals:valid:enabled) ~ #no-internals-target {
+    position: static;
+  }
+
+  x-basic-valid,
+  x-no-internals,
+  x-non-form,
+  x-valid-flush,
+  x-invalid-flush,
+  x-fieldset-state,
+  x-barred-control {
+    color: rgb(0, 0, 0);
+    background-color: rgb(0, 0, 0);
+  }
+
+  x-basic-valid:valid,
+  x-no-internals:valid,
+  x-valid-flush:valid,
+  #legend-control:valid {
+    color: rgb(0, 128, 0);
+  }
+
+  x-invalid-flush:invalid,
+  x-fieldset-state:invalid,
+  x-barred-control:invalid {
+    color: rgb(255, 0, 0);
+  }
+
+  x-basic-valid:enabled,
+  x-no-internals:enabled,
+  x-fieldset-state:enabled,
+  x-barred-control:enabled {
+    background-color: rgb(0, 0, 255);
+  }
+
+  x-fieldset-state:disabled {
+    background-color: rgb(128, 128, 128);
+  }
+
+  x-non-form:valid,
+  x-non-form:invalid,
+  x-non-form:enabled,
+  x-non-form:disabled {
+    color: rgb(255, 0, 0);
+    background-color: rgb(255, 0, 0);
+  }
+
+  .indicator {
+    color: rgb(0, 0, 0);
+  }
+
+  #valid-flush-host:has(> x-valid-flush:valid) ~ #valid-flush-target {
+    color: rgb(0, 128, 0);
+  }
+
+  #invalid-flush-form,
+  #invalid-flush-fs {
+    background-color: rgb(255, 255, 255);
+  }
+
+  #invalid-flush-form:invalid,
+  #invalid-flush-fs:invalid {
+    background-color: rgb(255, 0, 0);
+  }
+
+  #invalid-flush-fs:has(> x-invalid-flush:invalid) ~ #invalid-flush-target {
+    color: rgb(255, 0, 0);
+  }
+
+  #disabled-fs:has(> x-fieldset-state:disabled) ~ #disabled-target {
+    color: rgb(128, 128, 128);
+  }
+
+  #disabled-fs:has(> legend > x-fieldset-state:enabled) ~ #legend-target {
+    color: rgb(0, 128, 0);
+  }
+
+  #barred-dl:has(> x-barred-control:enabled) ~ #datalist-target {
+    color: rgb(0, 128, 0);
+  }
+</style>
+<body>
+<fieldset id="basic-fs">
+  <legend><x-basic-valid id="basic-control"></x-basic-valid></legend>
+</fieldset>
+<div><div id="basic-target" class="positioned-target basic-target"></div></div>
+
+<div id="no-internals-host">
+  <x-no-internals id="no-internals-el"></x-no-internals>
+</div>
+<div id="no-internals-target" class="positioned-target"></div>
+
+<x-non-form id="non-form-el"></x-non-form>
+
+<div id="valid-flush-host">
+  <x-valid-flush id="valid-flush-el"></x-valid-flush>
+</div>
+<div id="valid-flush-target" class="indicator"></div>
+
+<form id="invalid-flush-form">
+  <fieldset id="invalid-flush-fs">
+    <x-invalid-flush id="invalid-flush-el"></x-invalid-flush>
+  </fieldset>
+  <div id="invalid-flush-target" class="indicator"></div>
+</form>
+
+<fieldset id="disabled-fs" disabled>
+  <legend><x-fieldset-state id="legend-control"></x-fieldset-state></legend>
+  <x-fieldset-state id="disabled-control"></x-fieldset-state>
+</fieldset>
+<div id="disabled-target" class="indicator"></div>
+<div id="legend-target" class="indicator"></div>
+
+<datalist id="barred-dl" style="display: block">
+  <x-barred-control id="datalist-control"></x-barred-control>
+</datalist>
+<div id="datalist-target" class="indicator"></div>
+<x-barred-control id="readonly-control" readonly></x-barred-control>
+
+<div id="shadow-host"></div>
+
+<script>
+test(() => {
+  const control = document.getElementById('basic-control');
+  const target = document.getElementById('basic-target');
+  const noInternals = document.getElementById('no-internals-el');
+  const noInternalsTarget = document.getElementById('no-internals-target');
+  const nonForm = document.getElementById('non-form-el');
+
+  assert_equals(getComputedStyle(target).position, 'absolute', 'target position before upgrade');
+  assert_equals(getComputedStyle(control).color, 'rgb(0, 0, 0)', 'control color before upgrade');
+  assert_equals(getComputedStyle(control).backgroundColor, 'rgb(0, 0, 0)', 'control background before upgrade');
+  assert_equals(getComputedStyle(noInternals).color, 'rgb(0, 0, 0)', 'noInternals color before upgrade');
+  assert_equals(getComputedStyle(noInternals).backgroundColor, 'rgb(0, 0, 0)', 'noInternals background before upgrade');
+  assert_equals(getComputedStyle(noInternalsTarget).position, 'absolute', 'noInternalsTarget position before upgrade');
+  assert_equals(getComputedStyle(nonForm).color, 'rgb(0, 0, 0)', 'nonForm color before upgrade');
+  assert_equals(getComputedStyle(nonForm).backgroundColor, 'rgb(0, 0, 0)', 'nonForm background before upgrade');
+
+  customElements.define('x-basic-valid', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      this.internals = this.attachInternals();
+    }
+  });
+  customElements.define('x-no-internals', class extends HTMLElement {
+    static formAssociated = true;
+  });
+  customElements.define('x-non-form', class extends HTMLElement {});
+
+  assert_equals(getComputedStyle(control).color, 'rgb(0, 128, 0)', 'control color after upgrade');
+  assert_equals(getComputedStyle(control).backgroundColor, 'rgb(0, 0, 255)', 'control background after upgrade');
+  assert_equals(getComputedStyle(target).position, 'static', 'target position after upgrade');
+  assert_equals(getComputedStyle(noInternals).color, 'rgb(0, 128, 0)', 'noInternals color after upgrade');
+  assert_equals(getComputedStyle(noInternals).backgroundColor, 'rgb(0, 0, 255)', 'noInternals background after upgrade');
+  assert_equals(getComputedStyle(noInternalsTarget).position, 'static', 'noInternalsTarget position after upgrade');
+
+  assert_equals(getComputedStyle(nonForm).color, 'rgb(0, 0, 0)', 'nonForm color after upgrade');
+  assert_equals(getComputedStyle(nonForm).backgroundColor, 'rgb(0, 0, 0)', 'nonForm background after upgrade');
+  assert_false(nonForm.matches(':valid'), 'nonForm matches :valid');
+  assert_false(nonForm.matches(':invalid'), 'nonForm matches :invalid');
+  assert_false(nonForm.matches(':enabled'), 'nonForm matches :enabled');
+  assert_false(nonForm.matches(':disabled'), 'nonForm matches :disabled');
+}, 'Upgrading connected elements invalidates :valid, :enabled, and :has(), while non-form custom elements stay unaffected');
+
+test(() => {
+  const validEl = document.getElementById('valid-flush-el');
+  const validTarget = document.getElementById('valid-flush-target');
+  const invalidForm = document.getElementById('invalid-flush-form');
+  const invalidFs = document.getElementById('invalid-flush-fs');
+  const invalidEl = document.getElementById('invalid-flush-el');
+  const invalidTarget = document.getElementById('invalid-flush-target');
+
+  assert_equals(getComputedStyle(validEl).color, 'rgb(0, 0, 0)', 'validEl color before upgrade');
+  assert_equals(getComputedStyle(validTarget).color, 'rgb(0, 0, 0)', 'validTarget color before upgrade');
+  assert_equals(getComputedStyle(invalidEl).color, 'rgb(0, 0, 0)', 'invalidEl color before upgrade');
+  assert_equals(getComputedStyle(invalidTarget).color, 'rgb(0, 0, 0)', 'invalidTarget color before upgrade');
+  assert_equals(getComputedStyle(invalidForm).backgroundColor, 'rgb(255, 255, 255)', 'invalidForm background before upgrade');
+  assert_equals(getComputedStyle(invalidFs).backgroundColor, 'rgb(255, 255, 255)', 'invalidFs background before upgrade');
+
+  customElements.define('x-valid-flush', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      const elementInternals = this.attachInternals();
+      void elementInternals.willValidate;
+      elementInternals.checkValidity();
+      void getComputedStyle(this).color;
+      void document.body.offsetWidth;
+    }
+  });
+  customElements.define('x-invalid-flush', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      const elementInternals = this.attachInternals();
+      void elementInternals.willValidate;
+      elementInternals.setValidity({valueMissing: true}, 'required');
+      elementInternals.checkValidity();
+      void getComputedStyle(this).color;
+      void getComputedStyle(invalidForm).backgroundColor;
+      void getComputedStyle(invalidFs).backgroundColor;
+      void document.body.offsetWidth;
+    }
+  });
+
+  assert_equals(getComputedStyle(validEl).color, 'rgb(0, 128, 0)', 'validEl color after upgrade');
+  assert_equals(getComputedStyle(validTarget).color, 'rgb(0, 128, 0)', 'validTarget color after upgrade');
+  assert_equals(getComputedStyle(invalidEl).color, 'rgb(255, 0, 0)', 'invalidEl color after upgrade');
+  assert_equals(getComputedStyle(invalidTarget).color, 'rgb(255, 0, 0)', 'invalidTarget color after upgrade');
+  assert_equals(getComputedStyle(invalidForm).backgroundColor, 'rgb(255, 0, 0)', 'invalidForm background after upgrade');
+  assert_equals(getComputedStyle(invalidFs).backgroundColor, 'rgb(255, 0, 0)', 'invalidFs background after upgrade');
+}, 'Style invalidation after upgrade works when constructor initializes validation cache and flushes style');
+
+test(() => {
+  const legendControl = document.getElementById('legend-control');
+  const disabledControl = document.getElementById('disabled-control');
+  const disabledTarget = document.getElementById('disabled-target');
+  const legendTarget = document.getElementById('legend-target');
+  const datalistControl = document.getElementById('datalist-control');
+  const datalistTarget = document.getElementById('datalist-target');
+  const readonlyControl = document.getElementById('readonly-control');
+
+  assert_equals(getComputedStyle(legendControl).color, 'rgb(0, 0, 0)', 'legendControl color before upgrade');
+  assert_equals(getComputedStyle(legendControl).backgroundColor, 'rgb(0, 0, 0)', 'legendControl background before upgrade');
+  assert_equals(getComputedStyle(disabledControl).color, 'rgb(0, 0, 0)', 'disabledControl color before upgrade');
+  assert_equals(getComputedStyle(disabledControl).backgroundColor, 'rgb(0, 0, 0)', 'disabledControl background before upgrade');
+  assert_equals(getComputedStyle(disabledTarget).color, 'rgb(0, 0, 0)', 'disabledTarget color before upgrade');
+  assert_equals(getComputedStyle(legendTarget).color, 'rgb(0, 0, 0)', 'legendTarget color before upgrade');
+  assert_equals(getComputedStyle(datalistControl).color, 'rgb(0, 0, 0)', 'datalistControl color before upgrade');
+  assert_equals(getComputedStyle(datalistControl).backgroundColor, 'rgb(0, 0, 0)', 'datalistControl background before upgrade');
+  assert_equals(getComputedStyle(datalistTarget).color, 'rgb(0, 0, 0)', 'datalistTarget color before upgrade');
+  assert_equals(getComputedStyle(readonlyControl).color, 'rgb(0, 0, 0)', 'readonlyControl color before upgrade');
+  assert_equals(getComputedStyle(readonlyControl).backgroundColor, 'rgb(0, 0, 0)', 'readonlyControl background before upgrade');
+
+  customElements.define('x-fieldset-state', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      const elementInternals = this.attachInternals();
+      if (this.id === 'disabled-control') {
+        elementInternals.setValidity({valueMissing: true}, 'required');
+      }
+    }
+  });
+  customElements.define('x-barred-control', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      const elementInternals = this.attachInternals();
+      elementInternals.setValidity({valueMissing: true}, 'required');
+    }
+  });
+
+  // Control in the first <legend> of a disabled <fieldset> is enabled and valid.
+  assert_equals(getComputedStyle(legendControl).color, 'rgb(0, 128, 0)', 'legendControl color after upgrade');
+  assert_equals(getComputedStyle(legendControl).backgroundColor, 'rgb(0, 0, 255)', 'legendControl background after upgrade');
+  assert_equals(getComputedStyle(legendTarget).color, 'rgb(0, 128, 0)', 'legendTarget color after upgrade');
+
+  // Control in a disabled <fieldset> body is :disabled and barred from :invalid.
+  assert_equals(getComputedStyle(disabledControl).backgroundColor, 'rgb(128, 128, 128)', 'disabledControl background after upgrade');
+  assert_not_equals(getComputedStyle(disabledControl).color, 'rgb(255, 0, 0)', 'disabledControl color not invalid');
+  assert_false(disabledControl.matches(':invalid'), 'disabledControl matches :invalid');
+  assert_equals(getComputedStyle(disabledTarget).color, 'rgb(128, 128, 128)', 'disabledTarget color after upgrade');
+
+  // Controls inside <datalist> or with readonly are :enabled and barred from :invalid.
+  assert_equals(getComputedStyle(datalistControl).backgroundColor, 'rgb(0, 0, 255)', 'datalistControl background after upgrade');
+  assert_not_equals(getComputedStyle(datalistControl).color, 'rgb(255, 0, 0)', 'datalistControl color not invalid');
+  assert_false(datalistControl.matches(':invalid'), 'datalistControl matches :invalid');
+  assert_equals(getComputedStyle(datalistTarget).color, 'rgb(0, 128, 0)', 'datalistTarget color after upgrade');
+
+  assert_equals(getComputedStyle(readonlyControl).backgroundColor, 'rgb(0, 0, 255)', 'readonlyControl background after upgrade');
+  assert_not_equals(getComputedStyle(readonlyControl).color, 'rgb(255, 0, 0)', 'readonlyControl color not invalid');
+  assert_false(readonlyControl.matches(':invalid'), 'readonlyControl matches :invalid');
+}, 'Upgrading inside a disabled fieldset, datalist, or with readonly invalidates :disabled and :enabled without matching :invalid when barred');
+
+test(() => {
+  const host = document.getElementById('shadow-host');
+  const shadow = host.attachShadow({mode: 'open'});
+  shadow.innerHTML = `
+    <style>
+      #target { color: rgb(0, 0, 0); }
+      #wrap:has(> x-shadow-valid:valid:enabled) ~ #target {
+        color: rgb(0, 128, 0);
+      }
+      x-shadow-valid { color: rgb(0, 0, 0); }
+      x-shadow-valid:valid { color: rgb(0, 128, 0); }
+    </style>
+    <div id="wrap"><x-shadow-valid id="control"></x-shadow-valid></div>
+    <div id="target"></div>
+  `;
+
+  const control = shadow.getElementById('control');
+  const target = shadow.getElementById('target');
+  assert_equals(getComputedStyle(control).color, 'rgb(0, 0, 0)', 'shadow control color before upgrade');
+  assert_equals(getComputedStyle(target).color, 'rgb(0, 0, 0)', 'shadow target color before upgrade');
+
+  customElements.define('x-shadow-valid', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      this.internals = this.attachInternals();
+    }
+  });
+
+  assert_equals(getComputedStyle(control).color, 'rgb(0, 128, 0)', 'shadow control color after upgrade');
+  assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)', 'shadow target color after upgrade');
+}, 'Upgrading a connected form-associated custom element inside a shadow tree invalidates :valid and :enabled');
+
+test(() => {
+  const detached = document.createElement('div');
+  detached.innerHTML = '<x-basic-valid></x-basic-valid>';
+  customElements.upgrade(detached);
+  const detachedCtrl = detached.firstElementChild;
+  assert_true(detachedCtrl.matches(':defined'), 'detachedCtrl matches :defined');
+  assert_true(detachedCtrl.matches(':valid'), 'detachedCtrl matches :valid');
+  assert_true(detachedCtrl.matches(':enabled'), 'detachedCtrl matches :enabled');
+
+  const inactiveDoc = document.implementation.createHTMLDocument('inactive');
+  inactiveDoc.body.innerHTML = '<form><x-inactive-ctrl></x-inactive-ctrl></form>';
+  const scopedRegistry = new CustomElementRegistry();
+  scopedRegistry.define('x-inactive-ctrl', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      this.internals = this.attachInternals();
+    }
+  });
+  scopedRegistry.initialize(inactiveDoc.body);
+  const inactiveCtrl = inactiveDoc.querySelector('x-inactive-ctrl');
+  assert_true(inactiveCtrl.matches(':defined'), 'inactiveCtrl matches :defined');
+  assert_true(inactiveCtrl.matches(':valid'), 'inactiveCtrl matches :valid');
+  assert_true(inactiveCtrl.matches(':enabled'), 'inactiveCtrl matches :enabled');
+}, 'Upgrading in a detached subtree or inactive document succeeds');
+</script>
+</body>

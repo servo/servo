@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#the-has-slotted-pseudo">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="two-level"><template shadowrootmode="open"><div id="inner-host"><template shadowrootmode="open"><style>
+  slot { color: rgb(255, 0, 0); }
+  slot:has-slotted { color: rgb(0, 128, 0); }
+</style><slot id="inner-slot"></slot></template><slot id="outer-slot"></slot></div></template></div>
+
+<div id="three-level"><template shadowrootmode="open"><div id="mid-host"><template shadowrootmode="open"><div id="deep-host"><template shadowrootmode="open"><style>
+  slot { color: rgb(255, 0, 0); }
+  slot:has-slotted { color: rgb(0, 128, 0); }
+</style><slot id="deep-slot"></slot></template><slot id="mid-slot"></slot></div></template><slot id="top-slot"></slot></div></template></div>
+
+<script>
+const RED = 'rgb(255, 0, 0)';
+const GREEN = 'rgb(0, 128, 0)';
+
+test((t) => {
+  const outerHost = document.getElementById('two-level');
+  const innerHost = outerHost.shadowRoot.getElementById('inner-host');
+  const outerSlot = outerHost.shadowRoot.getElementById('outer-slot');
+  const innerSlot = innerHost.shadowRoot.getElementById('inner-slot');
+  t.add_cleanup(() => {
+    outerHost.replaceChildren();
+    outerSlot.replaceChildren();
+    outerSlot.removeAttribute('name');
+  });
+
+  assert_equals(getComputedStyle(innerSlot).color, RED, 'initially empty');
+
+  const child = document.createElement('div');
+  outerHost.appendChild(child);
+  assert_equals(getComputedStyle(innerSlot).color, GREEN,
+      'appending element to outer host invalidates inner :has-slotted');
+
+  child.remove();
+  assert_equals(getComputedStyle(innerSlot).color, RED,
+      'removing element from outer host invalidates inner :has-slotted');
+
+  const text = document.createTextNode('hello');
+  outerHost.appendChild(text);
+  assert_equals(getComputedStyle(innerSlot).color, GREEN,
+      'appending text to outer host invalidates inner :has-slotted');
+
+  text.remove();
+  assert_equals(getComputedStyle(innerSlot).color, RED,
+      'removing text from outer host invalidates inner :has-slotted');
+}, ':has-slotted invalidates across two nested shadow roots without reading assignedNodes()');
+
+test((t) => {
+  const outerHost = document.getElementById('two-level');
+  const innerHost = outerHost.shadowRoot.getElementById('inner-host');
+  const outerSlot = outerHost.shadowRoot.getElementById('outer-slot');
+  const innerSlot = innerHost.shadowRoot.getElementById('inner-slot');
+  t.add_cleanup(() => {
+    outerHost.replaceChildren();
+    outerSlot.replaceChildren();
+    outerSlot.removeAttribute('name');
+  });
+
+  assert_equals(getComputedStyle(innerSlot).color, RED, 'initially empty');
+
+  const fallback = document.createElement('span');
+  outerSlot.appendChild(fallback);
+  assert_equals(getComputedStyle(innerSlot).color, GREEN,
+      'adding fallback content to outer slot invalidates inner :has-slotted');
+
+  fallback.remove();
+  assert_equals(getComputedStyle(innerSlot).color, RED,
+      'removing fallback content from outer slot invalidates inner :has-slotted');
+}, ':has-slotted invalidates when nested slot fallback content changes');
+
+test((t) => {
+  const outerHost = document.getElementById('two-level');
+  const innerHost = outerHost.shadowRoot.getElementById('inner-host');
+  const outerSlot = outerHost.shadowRoot.getElementById('outer-slot');
+  const innerSlot = innerHost.shadowRoot.getElementById('inner-slot');
+  t.add_cleanup(() => {
+    outerHost.replaceChildren();
+    outerSlot.replaceChildren();
+    outerSlot.removeAttribute('name');
+  });
+
+  const child = document.createElement('div');
+  child.slot = 'foo';
+  outerHost.appendChild(child);
+  assert_equals(getComputedStyle(innerSlot).color, RED,
+      'unmatched named child leaves inner :has-slotted false');
+
+  outerSlot.name = 'foo';
+  assert_equals(getComputedStyle(innerSlot).color, GREEN,
+      'renaming outer slot to match invalidates inner :has-slotted');
+
+  outerSlot.name = 'bar';
+  assert_equals(getComputedStyle(innerSlot).color, RED,
+      'renaming outer slot to unmatch invalidates inner :has-slotted');
+}, ':has-slotted invalidates when nested slot is renamed');
+
+test((t) => {
+  const topHost = document.getElementById('three-level');
+  const midHost = topHost.shadowRoot.getElementById('mid-host');
+  const deepHost = midHost.shadowRoot.getElementById('deep-host');
+  const deepSlot = deepHost.shadowRoot.getElementById('deep-slot');
+  t.add_cleanup(() => { topHost.replaceChildren(); });
+
+  assert_equals(getComputedStyle(deepSlot).color, RED, 'initially empty');
+
+  const child = document.createElement('div');
+  topHost.appendChild(child);
+  assert_equals(getComputedStyle(deepSlot).color, GREEN,
+      'appending child to outermost host invalidates deepest :has-slotted');
+
+  child.remove();
+  assert_equals(getComputedStyle(deepSlot).color, RED,
+      'removing child from outermost host invalidates deepest :has-slotted');
+}, ':has-slotted invalidates across three nested shadow roots');
+</script>

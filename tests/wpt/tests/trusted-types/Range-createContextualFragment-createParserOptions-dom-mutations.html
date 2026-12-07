@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script';">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<div id="target"></div>
+<script>
+  trustedTypes.createPolicy("default", {
+    createHTML(s) { return s; },
+    createParserOptions() { return { runScripts: false }; }
+  });
+
+  function createFragment(html) {
+    const range = document.createRange();
+    range.selectNodeContents(document.body);
+    return range.createContextualFragment(html);
+  }
+
+  test(t => {
+    const frag = createFragment("<div>a</div><span>b</span>");
+    const childNodes = frag.childNodes;
+    assert_equals(childNodes.length, 2);
+
+    const target = document.getElementById("target");
+    t.add_cleanup(() => { target.textContent = ""; });
+    target.appendChild(frag);
+
+    assert_equals(childNodes.length, 0, "live childNodes should update after adoption");
+    assert_equals(target.children.length, 2);
+  }, "createContextualFragment with createParserOptions({runScripts: false}) updates live childNodes on adoption");
+
+  test(t => {
+    const frag = createFragment("<div>a</div><span>b</span>");
+    const fragRange = document.createRange();
+    fragRange.selectNodeContents(frag);
+    assert_false(fragRange.collapsed);
+    assert_equals(fragRange.endOffset, 2);
+
+    const target = document.getElementById("target");
+    t.add_cleanup(() => { target.textContent = ""; });
+    target.appendChild(frag);
+
+    assert_true(fragRange.collapsed, "Range on fragment should collapse after adoption");
+    assert_equals(fragRange.endOffset, 0);
+  }, "createContextualFragment with createParserOptions({runScripts: false}) notifies Ranges on adoption");
+
+  promise_test(async t => {
+    const frag = createFragment("<div>a</div><span>b</span>");
+    let records = [];
+    const observer = new MutationObserver(r => { records.push(...r); });
+    observer.observe(frag, { childList: true });
+
+    const target = document.getElementById("target");
+    t.add_cleanup(() => { target.textContent = ""; observer.disconnect(); });
+    target.appendChild(frag);
+
+    await Promise.resolve();
+    assert_equals(records.length, 1);
+    assert_equals(records[0].removedNodes.length, 2);
+  }, "createContextualFragment with createParserOptions({runScripts: false}) notifies MutationObserver on adoption");
+
+  test(t => {
+    const frag = createFragment("<html><body><div>a</div><span>b</span></body></html>");
+    const childNodes = frag.childNodes;
+    assert_equals(childNodes.length, 2);
+
+    const target = document.getElementById("target");
+    t.add_cleanup(() => { target.textContent = ""; });
+    target.appendChild(frag);
+
+    assert_equals(childNodes.length, 0, "live childNodes should update after adoption");
+    assert_equals(target.children.length, 2);
+  }, "createContextualFragment with createParserOptions({runScripts: false}) and html/body wrapper updates live childNodes on adoption");
+</script>
+</body>

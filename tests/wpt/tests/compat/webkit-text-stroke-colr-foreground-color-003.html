@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>COLR foreground layer is transparent when the fill is transparent and there is no stroke</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-fill-color">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-stroke">
+<link rel="match" href="webkit-text-stroke-colr-foreground-color-003-ref.html">
+<meta name="assert" content="A COLR layer using the text foreground color is not painted when the fill is transparent and there is no stroke.">
+<style>
+@font-face {
+  font-family: "COLR-foreground";
+  src: url("resources/COLR-foreground-color-test-font.ttf");
+}
+div {
+  font: 100px/1.2 "COLR-foreground", fantasy;
+  margin: 10px;
+}
+div { color: green; -webkit-text-fill-color: transparent; }
+</style>
+<div>A</div>
+</html>

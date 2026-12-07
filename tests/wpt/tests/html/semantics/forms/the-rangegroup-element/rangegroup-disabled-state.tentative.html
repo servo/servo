@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Rangegroup participant and disabled semantics</title>
+<link rel="help"
+      href="https://open-ui.org/components/enhanced-range-input.explainer/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<body>
+<template id="drag-fixture">
+  <rangegroup>
+    <input type="range" min="0" max="100" value="0" style="width: 200px">
+  </rangegroup>
+</template>
+<script>
+function waitForFocusCleanup() {
+  return new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+test(t => {
+  const group = document.createElement('rangegroup');
+  group.innerHTML = `
+    <label><input id="first" type="range"></label>
+    <input id="not-range" type="number">
+    <rangegroup><input id="nested" type="range"></rangegroup>
+    <div><input id="last" type="range"></div>
+  `;
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+
+  const nestedGroup = group.querySelector('rangegroup');
+  const nestedInput = group.querySelector('#nested');
+  group.disabled = true;
+  assert_true(group.querySelector('#first').matches(':disabled'));
+  assert_true(group.querySelector('#not-range').matches(':disabled'));
+  assert_true(nestedGroup.matches(':disabled'));
+  assert_true(nestedInput.matches(':disabled'));
+  assert_true(group.querySelector('#last').matches(':disabled'));
+
+  nestedGroup.disabled = true;
+  group.disabled = false;
+  assert_true(group.querySelector('#first').matches(':enabled'));
+  assert_true(nestedInput.matches(':disabled'));
+}, 'Explicit disabledness crosses nested groups while their own attributes remain independent');
+
+test(t => {
+  const group = document.createElement('rangegroup');
+  const wrapper = document.createElement('div');
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.disabled = true;
+  group.append(wrapper);
+
+  assert_true(group.matches(':enabled'));
+  wrapper.append(input);
+  assert_true(group.matches(':disabled'));
+  input.remove();
+  assert_true(group.matches(':enabled'));
+}, 'Detached participant mutations update aggregate group disabledness');
+
+test(t => {
+  const group = document.createElement('rangegroup');
+  group.innerHTML =
+      '<input type="range" disabled><input id="input" type="text">';
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+
+  const input = group.querySelector('#input');
+  assert_true(group.matches(':disabled'));
+  input.type = 'range';
+  assert_true(group.matches(':enabled'));
+  input.type = 'text';
+  assert_true(group.matches(':disabled'));
+}, 'Input type changes update aggregate group disabledness');
+
+test(t => {
+  const group = document.createElement('rangegroup');
+  group.disabled = true;
+  group.innerHTML = `
+    <style>
+      #input:disabled + span { color: rgb(255, 0, 0); }
+      #input:enabled + span { color: rgb(0, 128, 0); }
+    </style>
+    <input id="input" type="text"><span></span>
+  `;
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+
+  const input = group.querySelector('#input');
+  const indicator = group.querySelector('span');
+  assert_true(input.matches(':disabled'));
+  assert_equals(getComputedStyle(indicator).color, 'rgb(255, 0, 0)');
+  input.type = 'range';
+  assert_true(input.matches(':disabled'));
+  assert_equals(getComputedStyle(indicator).color, 'rgb(255, 0, 0)');
+  input.type = 'text';
+  assert_true(input.matches(':disabled'));
+  assert_equals(getComputedStyle(indicator).color, 'rgb(255, 0, 0)');
+  group.disabled = false;
+  assert_true(input.matches(':enabled'));
+  assert_equals(getComputedStyle(indicator).color, 'rgb(0, 128, 0)');
+}, 'Input type changes preserve group-inherited disabledness and dependent styles');
+
+test(t => {
+  const fieldset = document.createElement('fieldset');
+  fieldset.disabled = true;
+  fieldset.innerHTML =
+      '<rangegroup><input id="input" type="range"></rangegroup>';
+  document.body.append(fieldset);
+  t.add_cleanup(() => fieldset.remove());
+
+  const group = fieldset.querySelector('rangegroup');
+  const input = fieldset.querySelector('input');
+  const events = [];
+  input.addEventListener('input', () => events.push('input'));
+  input.addEventListener('change', () => events.push('change'));
+
+  assert_true(group.matches(':disabled'));
+  assert_true(input.matches(':disabled'));
+  fieldset.disabled = false;
+  assert_true(group.matches(':enabled'));
+  assert_true(input.matches(':enabled'));
+  assert_array_equals(events, []);
+}, 'Inherited fieldset disabledness remains independent of rangegroup state');
+
+test(t => {
+  const fieldset = document.createElement('fieldset');
+  fieldset.disabled = true;
+  fieldset.innerHTML =
+      '<rangegroup tabindex="0"><input type="range"></rangegroup>';
+  const destination = document.createElement('div');
+  document.body.append(fieldset, destination);
+  t.add_cleanup(() => {
+    fieldset.remove();
+    destination.remove();
+  });
+
+  const group = fieldset.querySelector('rangegroup');
+  const input = fieldset.querySelector('input');
+  assert_true(group.matches(':disabled'));
+  assert_true(input.matches(':disabled'));
+
+  destination.append(group);
+  assert_true(group.matches(':enabled'));
+  assert_true(input.matches(':enabled'));
+
+  fieldset.append(group);
+  assert_true(group.matches(':disabled'));
+  assert_true(input.matches(':disabled'));
+
+  group.disabled = true;
+  group.disabled = false;
+  assert_true(group.matches(':disabled'));
+  destination.moveBefore(group, null);
+  assert_true(group.matches(':enabled'));
+  assert_true(input.matches(':enabled'));
+  group.focus();
+  assert_equals(document.activeElement, group);
+}, 'Ordinary and atomic moves update inherited rangegroup disabled state');
+
+test(t => {
+  const group = document.createElement('rangegroup');
+  group.innerHTML = `
+    <input type="range">
+    <fieldset disabled><div></div></fieldset>
+  `;
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+
+  const input = group.querySelector('input');
+  const fieldset = group.querySelector('fieldset');
+  const wrapper = group.querySelector('div');
+  assert_true(input.matches(':enabled'));
+  assert_true(group.matches(':enabled'));
+
+  wrapper.moveBefore(input, null);
+  assert_true(input.matches(':disabled'));
+  assert_true(group.matches(':disabled'));
+
+  group.moveBefore(input, fieldset);
+  assert_true(input.matches(':enabled'));
+  assert_true(group.matches(':enabled'));
+}, 'Same-owner atomic moves update aggregate disabled state across a fieldset boundary');
+
+promise_test(async t => {
+  const firstGroup = document.createElement('rangegroup');
+  firstGroup.disabled = true;
+  const secondGroup = document.createElement('rangegroup');
+  const ordinaryContainer = document.createElement('div');
+  const wrapper = document.createElement('div');
+  const input = document.createElement('input');
+  input.type = 'range';
+  wrapper.append(input);
+  document.body.append(firstGroup, secondGroup, ordinaryContainer, wrapper);
+  t.add_cleanup(() => {
+    firstGroup.remove();
+    secondGroup.remove();
+    ordinaryContainer.remove();
+    wrapper.remove();
+  });
+
+  input.focus();
+  assert_equals(document.activeElement, input);
+  firstGroup.moveBefore(wrapper, null);
+  assert_true(input.matches(':disabled'));
+  assert_false(input.willValidate);
+  await waitForFocusCleanup();
+  assert_not_equals(document.activeElement, input);
+
+  secondGroup.moveBefore(wrapper, null);
+  assert_true(input.matches(':enabled'));
+  assert_true(input.willValidate);
+
+  firstGroup.moveBefore(wrapper, null);
+  assert_true(input.matches(':disabled'));
+  ordinaryContainer.moveBefore(wrapper, null);
+  assert_true(input.matches(':enabled'));
+  assert_true(input.willValidate);
+}, 'Atomic moves expose final participant disabledness synchronously');
+
+promise_test(async t => {
+  const group = document.createElement('rangegroup');
+  group.tabIndex = 0;
+  group.innerHTML = `
+    <input id="first" type="range" disabled>
+    <input id="second" type="range">
+  `;
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+
+  const [first, second] = group.querySelectorAll('input');
+  group.focus();
+  assert_equals(document.activeElement, group);
+
+  second.disabled = true;
+  assert_true(group.matches(':disabled'));
+  await waitForFocusCleanup();
+  assert_not_equals(document.activeElement, group);
+
+  first.disabled = false;
+  assert_true(group.matches(':enabled'));
+}, 'All disabled participants disable and unfocus the group');
+
+promise_test(async t => {
+  const group = document.createElement('rangegroup');
+  group.tabIndex = 0;
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+
+  group.focus();
+  assert_equals(document.activeElement, group);
+
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.disabled = true;
+  group.append(input);
+
+  assert_true(group.matches(':disabled'));
+  await waitForFocusCleanup();
+  assert_not_equals(document.activeElement, group);
+}, 'Appending the only disabled participant eventually unfocuses the group');
+
+promise_test(async t => {
+  const group = document.createElement('rangegroup');
+  group.disabled = true;
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = '0';
+  input.max = '100';
+  input.value = '0';
+  input.style.width = '200px';
+  document.body.append(group, input);
+  t.add_cleanup(() => {
+    input.remove();
+    group.remove();
+  });
+
+  const events = [];
+  input.addEventListener('input', () => events.push('input'));
+  input.addEventListener('change', () => events.push('change'));
+  const rect = input.getBoundingClientRect();
+  await new test_driver.Actions()
+      .addPointer('rangegroup-move', 'mouse')
+      .pointerMove(rect.left + 10, rect.top + rect.height / 2)
+      .pointerDown()
+      .pointerMove(rect.right - 10, rect.top + rect.height / 2,
+                   {duration: 100})
+      .send();
+  assert_greater_than(input.valueAsNumber, 0);
+  assert_true(events.includes('input'));
+  assert_false(events.includes('change'));
+  const eventCount = events.length;
+
+  group.append(input);
+  assert_true(input.matches(':disabled'));
+  assert_equals(events.length, eventCount);
+  let pointerReleased = false;
+  const onPointerUp = () => { pointerReleased = true; };
+  document.addEventListener('pointerup', onPointerUp);
+  t.add_cleanup(() => document.removeEventListener('pointerup', onPointerUp));
+  await new test_driver.Actions()
+      .addPointer('rangegroup-move', 'mouse')
+      .pointerUp()
+      .send();
+  assert_true(pointerReleased, 'The pressed pointer is released');
+  assert_equals(events.length, eventCount);
+}, 'Moving a dragged range into a disabled rangegroup does not fire change');
+
+promise_test(async t => {
+  const group = document.importNode(
+      document.getElementById('drag-fixture').content, true).firstElementChild;
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+  const input = group.querySelector('input');
+  const rect = input.getBoundingClientRect();
+  await new test_driver.Actions()
+      .addPointer('aggregate-drag', 'mouse')
+      .pointerMove(rect.left + 10, rect.top + rect.height / 2)
+      .pointerDown()
+      .pointerMove(rect.right - 10, rect.top + rect.height / 2,
+                   {duration: 100})
+      .send();
+  assert_greater_than(input.valueAsNumber, 0);
+  assert_true(group.matches(':enabled'), 'Prime the aggregate cache');
+  const observations = [];
+  input.addEventListener('change', () => {
+    observations.push(group.matches(':disabled'));
+  });
+  input.disabled = true;
+  const synchronousChanges = observations.length;
+  await new test_driver.Actions()
+      .addPointer('aggregate-drag', 'mouse')
+      .pointerUp()
+      .send();
+  assert_equals(synchronousChanges, 1, 'Disabling the dragged range commits its change');
+  assert_array_equals(observations, [true],
+                      'The change listener sees the updated group disabledness');
+}, 'Disabling a dragged range updates aggregate disabledness before dispatching change');
+
+</script>

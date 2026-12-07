@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(10, 20px);
+    grid-template-rows: 24px;
+    width: max-content;
+    margin-bottom: 4px;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .background {
+    grid-column: 5 / 9;
+    grid-row: 1;
+    background: yellow;
+  }
+  .item { grid-row: 1; background: green; }
+  .right { grid-column: 7 / 9; }
+  .missing { grid-column: 8 / 9; }
+  .own { grid-column: 5 / 8; }
+  .crossing .background { grid-column: 3 / 9; }
+  .crossing .item { grid-column: 3 / 4; }
+  .local-line > div { grid-column: 2 / 4; }
+  .explicit-line .background { grid-column: 1 / 9; }
+  .explicit-line .item { grid-column: 1 / 4; }
+  .named-parent { grid-template-columns: repeat(4, 20px); }
+  .named-parent .background { grid-column: 1 / 5; }
+  .named-parent .item { grid-column: 3 / 4; }
+</style>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item right">1</div>
+</div>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item missing">2</div>
+</div>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item right">3</div>
+</div>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item missing">4</div>
+</div>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item own">5</div>
+</div>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item own">6</div>
+</div>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item own">7</div>
+</div>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item own">8</div>
+</div>
+<div class="grid crossing">
+  <div class="background"></div>
+  <div class="item">9</div>
+</div>
+<div class="grid local-line">
+  <div class="background"></div>
+  <div class="item">10</div>
+</div>
+<div class="grid explicit-line">
+  <div class="background"></div>
+  <div class="item">11</div>
+</div>
+<div class="grid named-parent">
+  <div class="background"></div>
+  <div class="item">12</div>
+</div>

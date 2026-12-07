@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: Percentage padding of a grid container in an orthogonal flow resolves against the containing block's inline size</title>
+<link rel="author" title="Sammy Gill" href="mailto:sammy.gill@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#grid-model">
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-4/#orthogonal-flows">
+<link rel="match" href="grid-container-percentage-padding-orthogonal-parent-001-ref.html">
+<meta name="assert" content="Percentage padding on a horizontal-tb grid container inside a vertical-rl containing block resolves against the containing block's inline size (its physical height, 300px -> 30px).">
+<style>
+    .parent {
+        writing-mode: vertical-rl;
+        width: 400px;
+        height: 300px;
+    }
+    .inner {
+        display: grid;
+        writing-mode: horizontal-tb;
+        grid-template-columns: 100px;
+        padding: 10%;
+    }
+    .item {
+        width: 100px;
+        height: 10px;
+        background: green;
+    }
+</style>
+<p>The test passes if the green bar below is inset 30px from the top and left edges of its grid container.</p>
+<div class="parent">
+    <div class="inner">
+        <div class="item"></div>
+    </div>
+</div>

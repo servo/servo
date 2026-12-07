@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  body {
+    font-size: 0;
+  }
+  .repro {
+    display: inline-grid;
+    grid-template-rows: auto;
+    vertical-align: top;
+  }
+  .cases {
+    display: grid;
+    grid-template-columns: repeat(4, 96px);
+    gap: 4px;
+    margin-top: 4px;
+    width: max-content;
+  }
+  .family {
+    display: contents;
+  }
+  .root {
+    display: inline-grid;
+    grid-template-columns: 24px 72px;
+    grid-template-rows: 24px 72px;
+    width: 96px;
+    height: 96px;
+  }
+  .root, .repro {
+    background: gold;
+    outline: 1px solid black;
+  }
+  .subgrid {
+    display: grid;
+    grid-template-columns: subgrid;
+    background: lightblue;
+    outline: 1px solid blue;
+    outline-offset: -1px;
+  }
+  .root .subgrid {
+    grid-area: 1 / 1 / -1 / -1;
+  }
+  .item {
+    width: 20px;
+    height: 20px;
+    background: green;
+    justify-self: start;
+  }
+  .end {
+    justify-self: end;
+  }
+  .root .item {
+    grid-column: 2;
+  }
+  .ltr {
+    direction: ltr;
+  }
+  .rtl {
+    direction: rtl;
+  }
+  .root-horizontal .root, .parent-horizontal .subgrid {
+    writing-mode: horizontal-tb;
+  }
+  .root-vertical-rl .root, .parent-vertical-rl .subgrid,
+  .repro .subgrid {
+    writing-mode: vertical-rl;
+  }
+  .parent-vertical-lr .subgrid {
+    writing-mode: vertical-lr;
+  }
+  .parent-sideways-lr .subgrid {
+    writing-mode: sideways-lr;
+  }
+</style>
+<!-- Left/right expectations use logical start/end, reversed for RTL. -->
+<div class="cases">
+  <div class="family root-horizontal parent-vertical-rl">
+    <div class="root ltr"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-vertical-rl parent-horizontal">
+    <div class="root ltr"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-vertical-rl parent-vertical-rl">
+    <div class="root ltr"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-horizontal parent-vertical-lr">
+    <div class="root ltr"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-horizontal parent-sideways-lr">
+    <div class="root ltr"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item end"></div></div></div>
+    <div class="root rtl"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+</div>

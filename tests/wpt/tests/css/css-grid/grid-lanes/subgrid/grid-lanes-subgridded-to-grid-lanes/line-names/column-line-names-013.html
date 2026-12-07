@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Clamping a grid-lanes subgrid's own column areas</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-area-inheritance">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="column-line-names-013-ref.html">
+<meta name="assert" content="A grid-lanes subgrid's own named area cannot create columns beyond its inherited span.">
+<style>
+  .grid-lanes {
+    display: grid-lanes;
+    grid-template-columns: 20px 40px 60px 80px;
+    width: max-content;
+    fit-tolerance: 0;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    grid-column: 2 / 4;
+    grid-template-areas: "item item item item item";
+    fit-tolerance: 0;
+    background: yellow;
+  }
+  .item { grid-area: item; height: 24px; background: green; }
+</style>
+<div class="grid-lanes">
+  <div class="subgrid"><div class="item">1</div></div>
+</div>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CSS Grid Lanes Test: container baseline synthesized from the items placed first or last in each track</title>
+  <link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+  <link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-baseline-alignment">
+  <link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14444">
+  <link rel="match" href="column-grid-lanes-container-baseline-009-ref.html">
+  <meta name="assert" content="When none of the items placed first in each track has a baseline, the container's first baseline is synthesized from the highest of them, and its last baseline from the lowest of the items placed last in each track.">
+  <style>
+    .container {
+      display: flex;
+      gap: 20px;
+      border: 2px solid darkblue;
+      padding: 10px;
+      font: 16px/1 monospace;
+      width: 600px;
+    }
+
+    .first-baseline {
+      align-items: baseline;
+    }
+
+    .last-baseline {
+      align-items: last baseline;
+    }
+
+    .grid-lanes {
+      display: grid-lanes;
+      grid-template-columns: repeat(2, 100px);
+      gap: 10px;
+      border: 1px solid red;
+      background: #f0f0f0;
+    }
+
+    .item {
+      border: 1px solid navy;
+      font-size: 14px;
+    }
+
+    .text-reference {
+      background: yellow;
+      padding: 8px;
+    }
+
+    .height20 {
+      height: 20px;
+      background: lightcoral;
+    }
+
+    .height30 {
+      height: 30px;
+      background: lightgreen;
+    }
+
+    .height10 {
+      height: 10px;
+      background: plum;
+    }
+
+    .height60 {
+      height: 60px;
+      background: lightblue;
+    }
+  </style>
+</head>
+<body>
+<div class="container first-baseline">
+  <div class="text-reference">Reference Text</div>
+  <div class="grid-lanes">
+    <div class="item height60"></div>
+    <div class="item height20"></div>
+    <div class="item height30">Text</div>
+  </div>
+  <div class="text-reference">Reference Text</div>
+</div>
+<div class="container last-baseline">
+  <div class="text-reference">Reference Text</div>
+  <div class="grid-lanes">
+    <div class="item height20">Text</div>
+    <div class="item height30"></div>
+    <div class="item height60"></div>
+    <div class="item height10"></div>
+  </div>
+  <div class="text-reference">Reference Text</div>
+</div>
+</body>
+</html>

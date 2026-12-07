@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: letter-spacing is trimmed after a hyphen following RTL text in an LTR paragraph (min-content)</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-end-008-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<style>
+div {
+  font: 20px/1 sans-serif;
+  font-kerning: none;
+  display: inline-block;
+  width: min-content;
+  text-align: right;
+  hyphens: manual;
+  hyphenate-character: "-";
+  letter-spacing: 20px;
+  border: 1px solid gray;
+}
+</style>
+<div>&#x5D0;&#x5D1;&#x5D2;&shy;&#x5D3;&#x5D4;</div>

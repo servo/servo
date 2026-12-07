@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>caretPositionFromPoint and caretRangeFromPoint do not return view-transition pseudo-elements</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view-1/#dom-document-caretpositionfrompoint">
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  :root {
+    view-transition-name: none;
+  }
+  body {
+    margin: 0;
+  }
+  @keyframes hold {
+    to { opacity: 1; }
+  }
+
+  /* Case 1: Display-locked ::view-transition-group with pointer-events: none */
+  .locked::view-transition-group(a) {
+    position: static;
+    display: block;
+    animation: hold 999s;
+    content-visibility: hidden;
+    pointer-events: none;
+  }
+  .locked.grid::view-transition-group(a) {
+    display: grid;
+  }
+  .locked.columns::view-transition-group(a) {
+    columns: 2;
+  }
+
+  /* Case 2: Bidi adjustment next to inline-block ::view-transition-group */
+  #bidi-host {
+    contain: layout;
+    view-transition-scope: all;
+    view-transition-name: none;
+    width: 400px;
+    font: 20px/30px monospace;
+  }
+  #bidi-host::view-transition-group(b) {
+    animation: hold 999s;
+    width: 200px;
+    height: 20px;
+    transform: none;
+  }
+  #bidi-host.go::view-transition {
+    position: static;
+    display: inline;
+    pointer-events: none;
+    direction: rtl;
+    unicode-bidi: embed;
+  }
+  #bidi-host.go::view-transition-group(b) {
+    position: static;
+    display: inline-block;
+  }
+</style>
+<div id="target" style="view-transition-name: a; width: 300px; height: 200px">x</div>
+<div id="bidi-host"><span style="view-transition-name: b; display: inline-block">c</span><br><span>&#x5d0;&#x5d1;&#x5d2;</span></div>
+<script>
+function assertNotPseudoNode(node, context) {
+  assert_not_equals(node, null, `${context}: node should not be null`);
+  assert_false(
+    node.nodeName.startsWith('::'),
+    `${context}: should not return pseudo-element, got ${node.nodeName}`
+  );
+}
+
+promise_test(async t => {
+  const transition = document.startViewTransition(() => {});
+  t.add_cleanup(() => {
+    transition.skipTransition();
+    document.documentElement.className = '';
+  });
+  await transition.ready;
+
+  for (const cls of ['locked', 'locked grid', 'locked columns']) {
+    document.documentElement.className = cls;
+    const pos = document.caretPositionFromPoint(40, 12);
+    assert_not_equals(pos, null, `${cls}: caretPositionFromPoint`);
+    assertNotPseudoNode(pos.offsetNode, `${cls}: caretPositionFromPoint`);
+
+    const range = document.caretRangeFromPoint(40, 12);
+    assert_not_equals(range, null, `${cls}: caretRangeFromPoint`);
+    assertNotPseudoNode(range.startContainer, `${cls}: caretRangeFromPoint`);
+  }
+}, 'Display-locked ::view-transition-group with pointer-events: none');
+
+promise_test(async t => {
+  const host = document.getElementById('bidi-host');
+  const transition = host.startViewTransition(() => {});
+  t.add_cleanup(() => {
+    transition.skipTransition();
+    host.className = '';
+  });
+  await transition.ready;
+
+  host.className = 'go';
+  const rect = host.getBoundingClientRect();
+  const x = rect.left + 390;
+  const y = rect.top + 45;
+
+  const pos = document.caretPositionFromPoint(x, y);
+  assert_not_equals(pos, null, 'bidi: caretPositionFromPoint');
+  assertNotPseudoNode(pos.offsetNode, 'bidi: caretPositionFromPoint');
+
+  const range = document.caretRangeFromPoint(x, y);
+  assert_not_equals(range, null, 'bidi: caretRangeFromPoint');
+  assertNotPseudoNode(range.startContainer, 'bidi: caretRangeFromPoint');
+}, 'Bidi adjustment next to inline-block ::view-transition-group');
+</script>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Revalidating a cached image from another document reports the CSP violation once</title>
+<!--
+  A report-only img-src policy must report each image load's violation exactly
+  once, including a no-cache image that is loaded again from a different
+  document (which revalidates the cached image over the network). That load must
+  still produce exactly one securitypolicyviolation - not zero, and not two.
+
+  The top document primes the cache, then a same-origin iframe (a different
+  document) loads the same no-cache image, so it is revalidated over the
+  network. Under a violated report-only img-src policy the iframe must observe
+  exactly one securitypolicyviolation for that load.
+-->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<div id="log"></div>
+<script>
+const IMG = "/content-security-policy/support/img_no_cache.py?id=";
+
+function loadImage(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = src;
+  });
+}
+
+promise_test(async t => {
+  // token() is a UUID, required as the server-side stash key.
+  const uuid = token();
+
+  // Prime the shared image cache from this (top, CSP-less) document.
+  assert_true(await loadImage(IMG + uuid),
+              "priming load of the no-cache image succeeds");
+
+  // Load the same URL from a same-origin iframe (a different document), which
+  // shares the cached image but revalidates it over the network. The iframe
+  // carries the violated report-only policy and reports its violation count.
+  const message = new Promise(resolve => {
+    window.addEventListener("message", function onMessage(e) {
+      if (e.data && e.data.uuid === uuid) {
+        window.removeEventListener("message", onMessage);
+        resolve(e.data);
+      }
+    });
+  });
+  const frame = document.createElement("iframe");
+  t.add_cleanup(() => frame.remove());
+  frame.src = "/content-security-policy/support/img_revalidate_subframe.html?uuid=" + uuid;
+  document.body.appendChild(frame);
+  const result = await message;
+
+  // Self-validation: the image must have been fetched twice - once to prime the
+  // cache and once for the iframe's revalidation. Only one fetch would mean the
+  // iframe reused the cached image without revalidating, so the test would not
+  // be exercising the revalidation path it is meant to guard.
+  const fetches = parseInt(
+      await fetch(IMG + uuid + "&report").then(r => r.text()), 10);
+  assert_equals(fetches, 2,
+                "image fetched twice: primed, then revalidated over the network");
+
+  assert_true(result.loaded,
+              "report-only policy must not block the revalidated load");
+  assert_equals(result.count, 1,
+                "revalidated cache entry reports the img-src violation exactly once");
+}, "Revalidating a cached image from another document reports the violation once");
+</script>

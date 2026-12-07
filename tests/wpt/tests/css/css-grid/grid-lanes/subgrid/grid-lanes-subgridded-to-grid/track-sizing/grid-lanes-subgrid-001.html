@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Grid-lanes subgrid children clamp authored spans to inherited tracks</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="grid-lanes-subgrid-001-ref.html">
+<style>
+  .grid {
+    display: inline-grid;
+    margin: 4px;
+    border: 2px solid black;
+    vertical-align: top;
+    background: lightgray;
+  }
+  .subgrid {
+    display: grid-lanes;
+    gap: 2px;
+    padding: 5px;
+    border: 2px solid purple;
+    background: gold;
+  }
+  .item {
+    width: 60px;
+    height: 60px;
+    border: 2px solid navy;
+    background: green;
+  }
+  .columns {
+    grid-template-columns: repeat(2, auto);
+  }
+  .columns .subgrid {
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+  }
+  .columns.automatic .item {
+    grid-column: span 99;
+  }
+  .columns.definite .item {
+    grid-column: 1 / 100;
+  }
+  .rows {
+    grid-template-rows: repeat(2, auto);
+  }
+  .rows .subgrid {
+    grid-template-rows: subgrid;
+    grid-row: 1 / -1;
+  }
+  .rows.automatic .item {
+    grid-row: span 99;
+  }
+  .rows.definite .item {
+    grid-row: 1 / 100;
+  }
+</style>
+<div class="grid columns automatic">
+  <div class="subgrid"><div class="item"></div></div>
+</div>
+<div class="grid columns definite">
+  <div class="subgrid"><div class="item"></div></div>
+</div>
+<div class="grid rows automatic">
+  <div class="subgrid"><div class="item"></div></div>
+</div>
+<div class="grid rows definite">
+  <div class="subgrid"><div class="item"></div></div>
+</div>

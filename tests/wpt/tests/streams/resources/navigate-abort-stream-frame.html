@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+const params = new URLSearchParams(location.search);
+const token = params.get("token");
+
+navigation.addEventListener("navigate", (e) => {
+  e.intercept({
+    handler: () => new Promise(() => {}),
+  });
+
+  let wsController;
+  const rs = new ReadableStream({
+    start(c) {
+      c.enqueue("chunk");
+    },
+    cancel: parent.postMessage.bind(parent, { token, kind: "cancel" }, "*", []),
+  });
+  const ws = new WritableStream({
+    start(c) {
+      wsController = c;
+    },
+    write() {
+      wsController.error(new Error("erroring"));
+      parent.postMessage({ token, kind: "ready" }, "*");
+      return new Promise(() => {});
+    },
+  });
+  rs.pipeTo(ws, { signal: e.signal }).catch(() => {});
+});
+
+navigation.navigate("#pending");
+</script>

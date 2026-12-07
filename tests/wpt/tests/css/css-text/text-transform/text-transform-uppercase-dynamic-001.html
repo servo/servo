@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text Test: dynamic text append with variable-length text-transform updates out-of-flow box</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#text-transform">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#container {
+  position: relative;
+  white-space: pre-wrap;
+  text-transform: uppercase;
+  width: 200px;
+}
+#abs {
+  position: absolute;
+  width: 40px;
+}
+</style>
+<div id="container"><span> a<br><div id="abs"></div>b<br></span>&#xdf;</div>
+<script>
+test(() => {
+  const container = document.getElementById('container');
+  const abs = document.getElementById('abs');
+  assert_equals(abs.offsetWidth, 40);
+
+  container.prepend(document.createElement('wbr'));
+  container.offsetTop;
+
+  container.lastChild.appendData('x');
+  abs.style.width = '41px';
+  assert_equals(abs.offsetWidth, 41);
+}, 'Appending text with variable-length text-transform must not skip laying out an out-of-flow descendant');
+</script>

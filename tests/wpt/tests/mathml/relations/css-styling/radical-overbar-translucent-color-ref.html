@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Radical overbar with a translucent color (reference)</title>
+<style>
+  @font-face {
+    font-family: RadicalFont;
+    src: url("/fonts/math/radical-degreebottomraisepercent25-rulethickness1000.woff");
+  }
+  math {
+    font-family: RadicalFont;
+    font-size: 20px;
+    color: rgb(153, 153, 255);
+  }
+</style>
+</head>
+<body>
+  <p>Test passes if both radicals, including their overbars, are drawn in a single light blue.</p>
+  <div><math><msqrt><mspace width="100px" height="20px"/></msqrt></math></div>
+  <div><math><mroot><mspace width="100px" height="20px"/><mspace width="20px" height="20px"/></mroot></math></div>
+</body>
+</html>

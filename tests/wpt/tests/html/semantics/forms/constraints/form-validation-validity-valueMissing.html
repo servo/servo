@@ -114,9 +114,10 @@
       tag: "input",
       types: ["file"],
       testData: [
-        {conditions: {required: false, files: null}, expected: false, name: "[target] The required attribute is not set"},
-        {conditions: {required: true, files: null}, expected: true, name: "[target] The Files attribute is null"}
-        //ToDo: Add a case to test the files is not null
+        {conditions: {required: false, files: []}, expected: false, name: "[target] The required attribute is not set"},
+        {conditions: {required: true, files: []}, expected: true, name: "[target] No files selected"},
+        {conditions: {required: true, files: [new File(["foo"], "f")]}, expected: false, name: "[target] Selected one file"},
+        {conditions: {required: true, files: [new File(["foo"], "f1"), new File(["faa"], "f2")]}, expected: false, name: "[target] Selected two files"}
       ]
     },
     {

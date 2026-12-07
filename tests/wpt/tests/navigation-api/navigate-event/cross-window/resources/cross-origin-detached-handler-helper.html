@@ -1,0 +1,55 @@
+<!doctype html>
+<body>
+<script>
+window.onload = () => {
+  const grandchild = document.createElement("iframe");
+  grandchild.src = "/common/blank.html";
+  document.body.append(grandchild);
+  grandchild.onload = () => {
+    const DetachedError = grandchild.contentWindow.Error;
+    let detachedGetterRan = false;
+    Object.defineProperty(DetachedError.prototype, "name", {
+      configurable: true,
+      get() {
+        detachedGetterRan = true;
+        return "Error";
+      }
+    });
+    Object.defineProperty(DetachedError.prototype, "leaked", {
+      configurable: true,
+      get() {
+        detachedGetterRan = true;
+        return "leaked";
+      }
+    });
+
+    const detachedFn =
+        new grandchild.contentWindow.Function("return Promise.resolve();");
+    grandchild.remove();
+
+    let currentHash = null;
+    navigation.addEventListener("navigate", e => {
+      currentHash = new URL(e.destination.url).hash;
+      if (currentHash === "#precommit") {
+        e.intercept({ precommitHandler: detachedFn });
+      } else if (currentHash === "#handler") {
+        e.intercept({ handler: detachedFn });
+      }
+    });
+
+    navigation.addEventListener("navigateerror", e => {
+      void e.error?.name;
+      void e.error?.leaked;
+      top.postMessage({
+        type: "navigateerror",
+        hash: currentHash,
+        isOwnRealmError: e.error instanceof Error,
+        isDetachedError: e.error instanceof DetachedError,
+        detachedGetterRan
+      }, "*");
+    });
+
+    top.postMessage({ type: "ready" }, "*");
+  };
+};
+</script>

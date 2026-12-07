@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>
+  Updating or cancelling a retargeted CSS animation or transition updates the
+  target element's style
+</title>
+<link rel="help" href="https://drafts.csswg.org/css-animations-2/">
+<link rel="help" href="https://drafts.csswg.org/css-transitions-2/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@keyframes k1 { from { color: rgb(255, 0, 0); } to { color: rgb(255, 0, 0); } }
+@keyframes k2 { from { color: rgb(0, 0, 255); } to { color: rgb(0, 0, 255); } }
+@keyframes kDelay { from { opacity: 0.25; } to { opacity: 0.75; } }
+</style>
+<body>
+<script>
+'use strict';
+
+test(t => {
+  const owner = document.createElement('div');
+  const target = document.createElement('div');
+  target.style.color = 'rgb(0, 128, 0)';
+  owner.style.animation = 'k1 100s paused, k2 100s paused';
+  document.body.append(owner, target);
+  t.add_cleanup(() => { owner.remove(); target.remove(); });
+
+  const [a1, a2] = owner.getAnimations();
+  a1.effect.target = target;
+  a2.effect.target = target;
+  assert_equals(getComputedStyle(target).color, 'rgb(0, 0, 255)',
+                'k2 initially overrides k1 on retargeted element');
+
+  // Cancel k2 via CSS on owner; target must immediately pick up k1.
+  owner.style.animationName = 'k1';
+  assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)',
+                'cancelling k2 on owner updates retargeted target to k1');
+
+  // Cancel k1 via CSS on owner; target must immediately revert to base style.
+  owner.style.animationName = 'none';
+  assert_equals(
+      getComputedStyle(target).color, 'rgb(0, 128, 0)',
+      'cancelling k1 on owner reverts retargeted target to base style');
+}, 'Cancelling a retargeted CSSAnimation via animation-name updates target ' +
+   'style');
+
+test(t => {
+  const owner = document.createElement('div');
+  const target = document.createElement('div');
+  owner.style.animation = 'kDelay 100s linear paused';
+  document.body.append(owner, target);
+  t.add_cleanup(() => { owner.remove(); target.remove(); });
+
+  const [anim] = owner.getAnimations();
+  anim.effect.target = target;
+  assert_equals(getComputedStyle(target).opacity, '0.25',
+                'initial opacity at 0s');
+
+  // Updating animation-delay on owner must immediately update target style.
+  owner.style.animationDelay = '-50s';
+  assert_equals(getComputedStyle(target).opacity, '0.5',
+                'updating animation-delay on owner updates retargeted target');
+}, 'Updating timing of a retargeted CSSAnimation via CSS updates target style');
+
+test(t => {
+  const style = document.createElement('style');
+  style.textContent =
+      '@keyframes kMutate { from { opacity: 0.25; } to { opacity: 0.25; } }';
+  document.head.append(style);
+  t.add_cleanup(() => style.remove());
+
+  const owner = document.createElement('div');
+  const target = document.createElement('div');
+  owner.style.animation = 'kMutate 100s linear paused';
+  document.body.append(owner, target);
+  t.add_cleanup(() => { owner.remove(); target.remove(); });
+
+  const [anim] = owner.getAnimations();
+  anim.effect.target = target;
+  assert_equals(getComputedStyle(target).opacity, '0.25');
+
+  // Mutate the @keyframes rule and trigger style recalc on the owning element
+  // while the animation stays at progress 0 (testing KeyframeEffect::SetModel
+  // when the new model was already sampled at the same fraction).
+  style.sheet.cssRules[0].appendRule('from { opacity: 0.75; }');
+  owner.style.color = 'red';
+  assert_equals(
+      getComputedStyle(target).opacity, '0.75',
+      'mutating @keyframes rule updates retargeted target immediately');
+}, 'Mutating @keyframes of a retargeted CSSAnimation updates target style');
+
+test(t => {
+  const owner = document.createElement('div');
+  const target = document.createElement('div');
+  owner.style.transition = 'opacity 100s, color 100s';
+  owner.style.opacity = '1';
+  owner.style.color = 'rgb(0, 0, 0)';
+  target.style.color = 'rgb(0, 128, 0)';
+  document.body.append(owner, target);
+  t.add_cleanup(() => { owner.remove(); target.remove(); });
+
+  getComputedStyle(owner).opacity;
+  owner.style.opacity = '0.5';
+  owner.style.color = 'rgb(10, 20, 30)';
+
+  const [tColor, tOpacity] = owner.getAnimations();
+  tColor.effect.setKeyframes({ color: ['rgb(255, 0, 0)', 'rgb(255, 0, 0)'] });
+  tColor.effect.target = target;
+  tOpacity.effect.setKeyframes({ color: ['rgb(0, 0, 255)', 'rgb(0, 0, 255)'] });
+  tOpacity.effect.target = target;
+
+  assert_equals(getComputedStyle(target).color, 'rgb(0, 0, 255)',
+                'higher-order retargeted transition initially wins');
+
+  // Cancel the opacity transition on owner; target must update to tColor.
+  owner.style.transitionProperty = 'color';
+  assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)',
+                'cancelling retargeted transition updates target style');
+
+  // Cancel the remaining transition on owner; target must revert to base style.
+  owner.style.transitionProperty = 'none';
+  assert_equals(getComputedStyle(target).color, 'rgb(0, 128, 0)',
+                'cancelling all retargeted transitions reverts target style');
+}, 'Cancelling a retargeted CSSTransition via transition-property updates ' +
+   'target style');
+
+test(t => {
+  const owner = document.createElement('div');
+  const popover = document.createElement('div');
+  popover.setAttribute('popover', 'manual');
+  owner.style.transition = 'opacity 100s, color 100s';
+  owner.style.opacity = '1';
+  owner.style.color = 'rgb(0, 0, 0)';
+  document.body.append(owner, popover);
+  t.add_cleanup(() => { owner.remove(); popover.remove(); });
+
+  getComputedStyle(owner).opacity;
+  owner.style.opacity = '0.5';
+  owner.style.color = 'rgb(10, 20, 30)';
+
+  const [tColor, tOpacity] = owner.getAnimations();
+  tColor.effect.setKeyframes({ overlay: ['none', 'none'] });
+  tColor.effect.target = popover;
+  tOpacity.effect.setKeyframes({ overlay: ['auto', 'auto'] });
+  tOpacity.effect.target = popover;
+
+  popover.showPopover();
+  assert_equals(getComputedStyle(popover).overlay, 'auto');
+
+  owner.style.transitionProperty = 'color';
+  assert_equals(
+      getComputedStyle(popover).overlay, 'none',
+      'cancelling retargeted overlay transition immediately updates popover ' +
+      'overlay');
+}, 'Cancelling a retargeted CSSTransition driving overlay updates popover ' +
+   'immediately');
+</script>
+</body>

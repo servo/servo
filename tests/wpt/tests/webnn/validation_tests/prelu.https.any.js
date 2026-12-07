@@ -87,3 +87,29 @@ promise_test(async t => {
     }
   }
 }, `[prelu] Test prelu with all of the data types.`);
+
+validateOperandRankOutOfRange('prelu', 'input', (builder, input) => {
+  const slope = builder.input(
+      'slope', {dataType: input.dataType, shape: [kExampleDimSize]});
+  return builder.prelu(input, slope);
+});
+
+validateOperandRankOutOfRange('prelu', 'slope', (builder, slope) => {
+  // input's rank must stay independent of slope's (out-of-range) rank: prelu
+  // only requires slope.rank <= input.rank, not equality, so pinning input to
+  // slope's rank would make input out-of-range too and the test would no
+  // longer isolate slope's own rank check. Global max is always a valid
+  // input rank and is >= any rank slope gets tested at here.
+  const input = builder.input('input', {
+    dataType: slope.dataType,
+    shape: Array(getGlobalRankMax()).fill(kExampleDimSize)
+  });
+  return builder.prelu(input, slope);
+});
+
+// prelu supports bidirectional broadcasting between input and slope, so
+// every (input rank, slope rank) pair allowed by opSupportLimits is valid;
+// no bespoke Cartesian test is needed beyond the generic two-operand helper.
+validateTwoOperandsRankInRange(
+    'prelu', 'input', 'slope',
+    (builder, input, slope) => builder.prelu(input, slope));

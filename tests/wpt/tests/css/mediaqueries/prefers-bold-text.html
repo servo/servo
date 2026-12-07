@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#prefers-bold-text" />
+<script type="text/javascript" src="/resources/testharness.js"></script>
+<script type="text/javascript" src="/resources/testharnessreport.js"></script>
+
+<script type="text/javascript" src="resources/matchmedia-utils.js"></script>
+<script>
+query_should_be_known("(prefers-bold-text)");
+query_should_be_known("(prefers-bold-text: no-preference)");
+query_should_be_known("(prefers-bold-text: bold)");
+
+query_should_be_unknown("(prefers-bold-text: 0)");
+query_should_be_unknown("(prefers-bold-text: none)");
+query_should_be_unknown("(prefers-bold-text: 10px)");
+query_should_be_unknown("(prefers-bold-text: no-preference bold)");
+query_should_be_unknown("(prefers-bold-text: bolder)");
+query_should_be_unknown("(prefers-bold-text: no-preference/bold)");
+query_should_be_unknown("(prefers-bold-text = bold)");
+query_should_be_unknown("(prefers-bold-text >= bold)");
+
+test(() => {
+  let upperCase = window.matchMedia("(PREFERS-BOLD-TEXT: BOLD)");
+  assert_equals(upperCase.media, "(prefers-bold-text: bold)");
+  assert_true(query_is_known("(PREFERS-BOLD-TEXT: BOLD)"));
+}, "Check that prefers-bold-text is ASCII case-insensitive");
+
+test(() => {
+  // https://drafts.csswg.org/mediaqueries-5/#boolean-context
+  let booleanContext = window.matchMedia("(prefers-bold-text)");
+  let noPreference = window.matchMedia("(prefers-bold-text: no-preference)");
+  let bold = window.matchMedia("(prefers-bold-text: bold)");
+  assert_equals(booleanContext.matches, !noPreference.matches);
+  assert_equals(booleanContext.matches, bold.matches);
+}, "Check that no-preference evaluates to false in the boolean context");
+
+test(() => {
+  let invalid = window.matchMedia("(prefers-bold-text: 10px)");
+  assert_equals(invalid.matches, false);
+}, "Check that invalid evaluates to false");
+</script>

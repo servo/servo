@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Display: display-visibility is not inherited and defaults to normal</title>
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#display-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/inheritance-testcommon.js"></script>
+<body>
+<div id="container">
+  <div id="target"></div>
+</div>
+<script>
+assert_not_inherited('display-visibility', 'normal', 'none');
+</script>
+</body>

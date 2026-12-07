@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Overflow: out-of-flow content-visibility: auto under scroll-marker-group and container query</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-marker-group-property">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#container-type">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-element-checkvisibility">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #pass1_cq {
+    container-type: inline-size;
+    width: 400px;
+  }
+  @container (min-width: 420px) {
+    #counter_setter {
+      counter-reset: c 999999999;
+    }
+  }
+  #subtree_root {
+    contain: strict;
+    position: relative;
+    display: flex;
+    width: 300px;
+    height: 200px;
+    font: 12px/1 Ahem;
+  }
+  #sibling::before {
+    content: counter(c) counter(c);
+  }
+  #outer_cq {
+    container-name: outer;
+    container-type: inline-size;
+    flex: 1;
+  }
+  #locked {
+    content-visibility: auto;
+    position: absolute;
+    left: 0;
+    top: 5000px;
+    width: 100px;
+    height: 100px;
+  }
+  @container outer (max-width: 180px) {
+    #locked {
+      outline-offset: 1px;
+    }
+  }
+</style>
+<div id="pass1_cq">
+  <div id="counter_setter"></div>
+  <div id="outside">
+    <div id="subtree_root">
+      <div id="sibling"></div>
+      <div id="outer_cq">
+        <div id="slot_host">
+          <template shadowrootmode="open">
+            <slot name="a"></slot>
+            <div style="overflow: auto; height: 100px; scroll-marker-group: after">
+              <slot name="b"></slot>
+            </div>
+          </template>
+          <div id="wrapper" slot="a">
+            <div id="locked">
+              <div id="inner">text</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const waitFrames = () =>
+    new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+promise_test(async () => {
+  await document.fonts.ready;
+  document.body.offsetTop;
+  await waitFrames();
+  assert_false(inner.checkVisibility({contentVisibilityAuto: true}));
+  assert_greater_than(outer_cq.getBoundingClientRect().width, 180);
+
+  inner.offsetTop;
+  wrapper.slot = 'b';
+  inner.offsetTop;
+  await waitFrames();
+  assert_false(inner.checkVisibility({contentVisibilityAuto: true}));
+
+  inner.firstChild.data = 'updated';
+  document.body.offsetTop;
+
+  pass1_cq.style.width = '450px';
+  document.body.offsetTop;
+
+  assert_less_than_equal(outer_cq.getBoundingClientRect().width, 180);
+  assert_equals(getComputedStyle(locked).outlineOffset, '1px');
+}, 'Out-of-flow content-visibility: auto under scroll-marker-group updated via container query inside contain: strict subtree');
+</script>

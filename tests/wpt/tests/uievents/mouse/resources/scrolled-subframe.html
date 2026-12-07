@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+  #spacer {
+    width: 3000px;
+    height: 3000px;
+  }
+</style>
+<div id="spacer"></div>
+<script>
+  'use strict';
+
+  const params = new URLSearchParams(location.search);
+  const frameId = params.get('frame_id') || '';
+
+  window.addEventListener('load', () => {
+    window.scrollTo(200, 300);
+
+    const clientX = 10;
+    const clientY = 20;
+    const parentMouse = new MouseEvent('click', {
+      view: window.parent,
+      clientX,
+      clientY,
+    });
+    const selfMouse = new MouseEvent('click', {
+      view: window,
+      clientX,
+      clientY,
+    });
+
+    window.parent.postMessage({
+      source: 'scrolled-subframe',
+      frameId,
+      scrollX: window.scrollX,
+      scrollY: window.scrollY,
+      parentMouse: {
+        pageX: parentMouse.pageX,
+        pageY: parentMouse.pageY,
+      },
+      selfMouse: {
+        pageX: selfMouse.pageX,
+        pageY: selfMouse.pageY,
+      },
+    }, '*');
+  });
+</script>

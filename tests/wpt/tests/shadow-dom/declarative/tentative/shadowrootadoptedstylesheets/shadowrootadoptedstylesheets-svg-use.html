@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<title>SVG use with clonable shadow roots and adopted stylesheets</title>
+<link rel="help" href="https://svgwg.org/svg2-draft/struct.html#UseElement">
+<link rel="help" href="https://github.com/whatwg/html/pull/12339">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+for (const wrapper of ["HTML", "foreignObject"]) {
+  test(t => {
+    const container = document.createElement("div");
+    t.add_cleanup(() => container.remove());
+    container.innerHTML = `
+      <svg width="100" height="100">
+        <defs>
+          <g id="target">
+            <rect width="10" height="10"/>
+            <g id="nested" transform="translate(20)">
+              <rect width="10" height="10"/>
+            </g>
+          </g>
+        </defs>
+        <use href="#target"/>
+      </svg>
+    `;
+    const inertDocument = Document.parseHTMLUnsafe(`
+      <div id="host">
+        <template shadowrootmode="open" shadowrootclonable
+                  shadowrootadoptedstylesheets="data:text/css,span{color:green}">
+          <span>excluded</span>
+        </template>
+      </div>
+    `);
+    const host = inertDocument.getElementById("host");
+    assert_not_equals(host.shadowRoot, null);
+    assert_equals(host.shadowRoot.adoptedStyleSheets.length, 0);
+    let excluded = host;
+    if (wrapper === "foreignObject") {
+      excluded = document.createElementNS("http://www.w3.org/2000/svg", wrapper);
+      excluded.setAttribute("width", "0");
+      excluded.setAttribute("height", "0");
+      excluded.appendChild(host);
+    }
+    container.querySelector("#target").insertBefore(
+      excluded, container.querySelector("#nested"));
+    document.body.appendChild(container);
+
+    const use = container.querySelector("use");
+    const bounds = use.getBBox();
+    assert_equals(bounds.x, 0);
+    assert_equals(bounds.y, 0);
+    assert_equals(bounds.width, 30);
+    assert_equals(bounds.height, 10);
+
+    container.querySelector("#nested rect").setAttribute("width", "20");
+    assert_equals(use.getBBox().width, 40,
+      "Allowed descendants still update after the excluded subtree.");
+  }, `SVG use handles a ${wrapper} subtree containing a clonable shadow root with adopted stylesheets.`);
+}
+</script>

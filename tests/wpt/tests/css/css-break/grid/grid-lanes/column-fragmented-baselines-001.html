@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Column grid lanes export baselines from both multicol fragments</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-axis-pagination">
+<link rel="help" href="https://drafts.csswg.org/css-align/#baseline-export">
+<link rel="match" href="column-fragmented-baselines-001-ref.html">
+<style>
+  .case { display: flex; line-height: 0; }
+  .first { align-items: first baseline; }
+  .last { align-items: last baseline; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 0;
+    width: 100px;
+    height: 50px;
+  }
+  .lanes { display: grid-lanes; grid-template-columns: 20px 20px; }
+  .col1 { grid-column: 1; }
+  .col2 { grid-column: 2; }
+  .break { break-before: column; }
+  .marker, .lanes span { display: inline-block; width: 4px; }
+  .marker { height: 4px; background: green; }
+  .a span { height: 20px; background: blue; }
+  .b span { height: 15px; background: blue; }
+  .c span { height: 10px; background: blue; }
+</style>
+<!-- The second column supplies the higher first baseline (10px), and the
+     first column supplies the lower last baseline (20px from col1). -->
+<div class="case first">
+  <div class="multicol">
+    <div class="lanes">
+      <div class="col1 a"><span></span></div>
+      <div class="col2 b"><span></span></div>
+      <div class="col1 break c"><span></span></div>
+    </div>
+  </div>
+  <div><span class="marker"></span></div>
+</div>
+<div class="case last">
+  <div class="multicol">
+    <div class="lanes">
+      <div class="col1 a"><span></span></div>
+      <div class="col2 b"><span></span></div>
+      <div class="col1 break c"><span></span></div>
+    </div>
+  </div>
+  <div><span class="marker"></span></div>
+</div>

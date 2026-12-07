@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Reference: inline-axis padding and bidi continuations</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<style>
+div { font: 20px/1 sans-serif; margin: 10px; }
+.r { padding-right: 10px; }
+.l { padding-left: 10px; }
+.b { border-left: 3px solid blue; padding-right: 10px; }
+.rtl { direction: rtl; }
+.embed { direction: ltr; unicode-bidi: embed; }
+</style>
+<div><span class=r>&#x5d0;&#x5d1;1&#x5d2;</span></div>
+<div><span class=l>&#x5d0;&#x5d1;1&#x5d2;</span></div>
+<div><span class=b>&#x5d0;&#x5d1;1&#x5d2;</span></div>
+<div class=rtl><span class="embed r">&#x5d0;&#x5d1;1&#x5d2;</span></div>
+<div class=rtl><span class="embed l">&#x5d0;&#x5d1;1&#x5d2;</span></div>
+<div class=rtl><span class="embed b">&#x5d0;&#x5d1;1&#x5d2;</span></div>

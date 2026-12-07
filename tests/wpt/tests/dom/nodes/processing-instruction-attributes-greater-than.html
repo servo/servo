@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Processing instruction attributes: data with ">" after the pseudo-attributes</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#update-attributes-from-data" />
+<link rel="help" href="https://www.w3.org/TR/xml-stylesheet/#dt-parsing" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  // The HTML parser ends a processing instruction at the first ">", so these
+  // data strings can only come from the DOM or the XML parser.
+  const sources = {
+    "html-dom": (target, data) =>
+      document.createProcessingInstruction(target, data),
+    "xml-dom": (target, data) =>
+      new DOMParser()
+        .parseFromString("<root></root>", "application/xml")
+        .createProcessingInstruction(target, data),
+    "xml-parser": (target, data) =>
+      new DOMParser().parseFromString(
+        `<?${target} ${data}?><root/>`,
+        "application/xml",
+      ).firstChild,
+    "data setter": (target, data) => {
+      const pi = document.createProcessingInstruction(target, 'name="initial"');
+      pi.data = data;
+      return pi;
+    },
+  };
+
+  // None of these match the PseudoAtts production, so each is an error and
+  // the processing instruction has no attributes. Engines that have parsed
+  // pseudo-attributes by wrapping the data in an element start tag, or by
+  // scanning for name="value" pairs, can find "name" or "other" here.
+  const cases = [
+    'name="p" ><lol',
+    'name="p" ><lol></oops>',
+    'name="p" ><lol="lol" other="q"',
+    '><lol="lol" name="p"',
+    'name="p">',
+  ];
+
+  for (const [source, createProcessingInstruction] of Object.entries(sources)) {
+    for (const data of cases) {
+      test(() => {
+        const pi = createProcessingInstruction("t", data);
+        assert_equals(pi.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+        assert_equals(pi.data, data, "data is preserved verbatim");
+        assert_false(pi.hasAttributes());
+        assert_array_equals(pi.getAttributeNames(), []);
+        assert_equals(pi.getAttribute("name"), null);
+        assert_equals(pi.getAttribute("other"), null);
+      }, `${JSON.stringify(data)} yields no attributes (source: ${source})`);
+    }
+  }
+
+  test(() => {
+    const pi = document.createProcessingInstruction("t", "");
+    pi.setAttribute("name", "<lol>");
+    assert_equals(pi.data, 'name="&lt;lol&gt;"');
+    assert_equals(pi.getAttribute("name"), "<lol>");
+  }, '"<" and ">" in a value set with setAttribute() are escaped in the data');
+</script>

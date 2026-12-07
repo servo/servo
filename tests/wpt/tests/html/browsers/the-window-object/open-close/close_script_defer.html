@@ -14,5 +14,5 @@ t.step(function() {
   }, 1000);
 })
 setTimeout(function() {t.done();}, 1000)
-callback = t.step(function() {assert_unreached()})
+callback = t.step_func(function() {assert_unreached()})
 </script>

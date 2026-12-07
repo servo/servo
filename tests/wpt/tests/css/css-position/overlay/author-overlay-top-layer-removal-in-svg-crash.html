@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<link rel=author href="mailto:jarhar@chromium.org">
+<link rel=help href="https://drafts.csswg.org/css-position-4/#overlay">
+<link rel=help href="https://issues.chromium.org/issues/589433700">
+<meta name=assert content="An element with an author overlay:auto rule which leaves the top layer should not keep its box in a parent which does not allow it.">
+
+<style>
+#popover {
+  overlay: auto;
+}
+#container {
+  contain: strict;
+  height: 100px;
+}
+</style>
+
+<svg>
+  <marker id=marker>
+    <text><tspan id=tspan></tspan></text>
+  </marker>
+</svg>
+
+<div id=popover popover=manual>
+  <div id=container>
+    <svg id=svg>
+      <mask>
+        <line x2=10 marker-start="url(#marker)" />
+      </mask>
+    </svg>
+  </div>
+  <div id=sibling></div>
+</div>
+
+<script>
+// Render the popover in the top layer while it is a DOM child of the <tspan>,
+// which does not allow HTML children.
+tspan.appendChild(popover);
+popover.showPopover();
+document.body.offsetTop;
+
+// Remove the popover from the top layer while the author rule keeps its
+// computed overlay at auto.
+popover.onbeforetoggle = () => popover.hidePopover();
+popover.hidePopover();
+popover.removeAttribute('popover');
+document.body.offsetTop;
+
+// If the popover still has a box inside the <tspan>, then layout of #container
+// lays out the marker, which lays out #container again.
+svg.style.width = '50px';
+sibling.style.height = '6px';
+document.body.offsetTop;
+</script>

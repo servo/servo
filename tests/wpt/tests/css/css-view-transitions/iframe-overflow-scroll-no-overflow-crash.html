@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>View transitions: root transition in non-overflowing iframe with overflow: scroll does not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/">
+<iframe id="vertical" style="width: 200px; height: 200px" srcdoc="
+  <!DOCTYPE html>
+  <style>body { overflow-y: scroll; }</style>
+  <p>hello</p>
+"></iframe>
+<iframe id="both" style="width: 200px; height: 200px" srcdoc="
+  <!DOCTYPE html>
+  <style>body { overflow: scroll; }</style>
+  <p>hello</p>
+"></iframe>
+<script>
+onload = async () => {
+  const verticalDoc = document.getElementById('vertical').contentDocument;
+  const bothDoc = document.getElementById('both').contentDocument;
+  await Promise.all([
+    verticalDoc.startViewTransition(() => {}).ready,
+    bothDoc.startViewTransition(() => {}).ready,
+  ]);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('test-wait');
+    });
+  });
+};
+</script>
+</html>

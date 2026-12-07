@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<title>HTMLMenuOwnerElement content model violations and list role</title>
+<title>HTMLMenuOwnerElement content model violations and group role</title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
@@ -227,78 +227,78 @@ promise_test(async () => {
   validList.showPopover();
   const role = await test_driver.get_computed_role(validList);
   assert_equals(role, 'menu');
-}, 'Menulist without content model violations does not force list role');
+}, 'Menulist without content model violations does not force group role');
 
 promise_test(async () => {
   const validBar = document.getElementById('valid-menubar');
   const role = await test_driver.get_computed_role(validBar);
   assert_equals(role, 'menubar');
-}, 'Menubar without content model violations does not force list role');
+}, 'Menubar without content model violations does not force group role');
 
 promise_test(async () => {
   const invalidList = document.getElementById('invalid-menulist');
   invalidList.showPopover();
   const role = await test_driver.get_computed_role(invalidList);
-  assert_equals(role, 'list');
-}, 'Menulist containing an anchor tag forces list');
+  assert_equals(role, 'group');
+}, 'Menulist containing an anchor tag forces group');
 
 promise_test(async () => {
   const invalidBar = document.getElementById('invalid-menubar');
   const role = await test_driver.get_computed_role(invalidBar);
-  assert_equals(role, 'list');
-}, 'Menubar containing an anchor tag forces list');
+  assert_equals(role, 'group');
+}, 'Menubar containing an anchor tag forces group');
 
 promise_test(async () => {
   const invalidSubmenuContent = document.getElementById('invalid-submenu-content');
   invalidSubmenuContent.showPopover();
   const role = await test_driver.get_computed_role(invalidSubmenuContent);
-  assert_equals(role, 'list');
-}, 'Submenu containing <div>text</div> forces list');
+  assert_equals(role, 'group');
+}, 'Submenu containing <div>text</div> forces group');
 
 promise_test(async () => {
   const invalidSubmenuTextContent = document.getElementById('invalid-submenu-text-content');
   invalidSubmenuTextContent.showPopover();
   const role = await test_driver.get_computed_role(invalidSubmenuTextContent);
-  assert_equals(role, 'list');
-}, 'Submenu containing wayward text content forces list');
+  assert_equals(role, 'group');
+}, 'Submenu containing wayward text content forces group');
 
 promise_test(async () => {
   const invalidFieldsetContent = document.getElementById('invalid-fieldset-content');
   invalidFieldsetContent.showPopover();
   const role = await test_driver.get_computed_role(invalidFieldsetContent);
-  assert_equals(role, 'list');
-}, 'Fieldset containing wayward text forces list');
+  assert_equals(role, 'group');
+}, 'Fieldset containing wayward text forces group');
 
 promise_test(async () => {
   const invalidTextContent = document.getElementById('invalid-text-content');
   invalidTextContent.showPopover();
   const role = await test_driver.get_computed_role(invalidTextContent);
-  assert_equals(role, 'list');
-}, 'Menulist with wayward text content forces list');
+  assert_equals(role, 'group');
+}, 'Menulist with wayward text content forces group');
 
 promise_test(async () => {
   const invalidButtonContent = document.getElementById('invalid-button-content');
   const role = await test_driver.get_computed_role(invalidButtonContent);
-  assert_equals(role, 'list');
-}, 'Menubar with wayward button forces list');
+  assert_equals(role, 'group');
+}, 'Menubar with wayward button forces group');
 
 promise_test(async () => {
   const invalidSubmenuSequence = document.getElementById('invalid-submenu-sequence');
   const role = await test_driver.get_computed_role(invalidSubmenuSequence);
   assert_equals(role, 'menubar');
-}, 'Invalid submenu sequence intentionally does not force list role');
+}, 'Invalid submenu sequence intentionally does not force group role');
 
 promise_test(async () => {
   const invalidSubmenuMultiple = document.getElementById('invalid-submenu-multiple');
   const role = await test_driver.get_computed_role(invalidSubmenuMultiple);
   assert_equals(role, 'menubar');
-}, 'Invalid submenu multiple items intentionally does not force list role');
+}, 'Invalid submenu multiple items intentionally does not force group role');
 
 promise_test(async () => {
   const invalidSubmenuMissing = document.getElementById('invalid-submenu-missing');
   const role = await test_driver.get_computed_role(invalidSubmenuMissing);
   assert_equals(role, 'menubar');
-}, 'Invalid submenu missing item intentionally does not force list role');
+}, 'Invalid submenu missing item intentionally does not force group role');
 
 promise_test(async () => {
   const dynamicList = document.createElement('menulist');
@@ -313,13 +313,13 @@ promise_test(async () => {
   // Wait for mutation observer
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Adding violation forces list');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Adding violation forces group');
 
   a.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   assert_equals(await test_driver.get_computed_role(dynamicList), 'menu', 'Removing violation restores menu role');
 
-}, 'Dynamic mutation correctly adds and removes list role');
+}, 'Dynamic mutation correctly adds and removes group role');
 
 promise_test(async () => {
   const invalidOuter = document.getElementById('invalid-outer-valid-inner');
@@ -327,22 +327,22 @@ promise_test(async () => {
   validInner.showPopover();
 
   const outerRole = await test_driver.get_computed_role(invalidOuter);
-  assert_equals(outerRole, 'list', 'Invalid outer menubar forces list');
+  assert_equals(outerRole, 'group', 'Invalid outer menubar forces group');
 
   const innerRole = await test_driver.get_computed_role(validInner);
-  assert_equals(innerRole, 'list', 'Valid inner menulist should fallback to list role if outer is invalid');
-}, 'Invalid outer menubar forces list on itself and on valid inner menulist');
+  assert_equals(innerRole, 'group', 'Valid inner menulist should fallback to group role if outer is invalid');
+}, 'Invalid outer menubar forces group on itself and on valid inner menulist');
 
 promise_test(async () => {
   const invalidOuter = document.getElementById('invalid-outer-with-nested-menubar');
   const validInner = document.getElementById('valid-inner-menubar');
 
   const outerRole = await test_driver.get_computed_role(invalidOuter);
-  assert_equals(outerRole, 'list', 'Invalid outer menubar forces list');
+  assert_equals(outerRole, 'group', 'Invalid outer menubar forces group');
 
   const innerRole = await test_driver.get_computed_role(validInner);
-  assert_equals(innerRole, 'list', 'Valid inner menubar should fallback to list role if outer is invalid');
-}, 'Invalid outer menubar forces list on itself and on valid inner menubar');
+  assert_equals(innerRole, 'group', 'Valid inner menubar should fallback to group role if outer is invalid');
+}, 'Invalid outer menubar forces group on itself and on valid inner menubar');
 
 promise_test(async () => {
   const dynamicList = document.createElement('menulist');
@@ -354,12 +354,12 @@ promise_test(async () => {
   dynamicList.appendChild(textNode);
 
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Adding text violation forces list');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Adding text violation forces group');
 
   textNode.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   assert_equals(await test_driver.get_computed_role(dynamicList), 'menu', 'Removing text violation restores menu role');
-}, 'Dynamic text mutation correctly adds and removes list role');
+}, 'Dynamic text mutation correctly adds and removes group role');
 
 promise_test(async () => {
   const dynamicList = document.createElement('menulist');
@@ -370,7 +370,7 @@ promise_test(async () => {
   document.body.appendChild(dynamicList);
   dynamicList.showPopover();
 
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Initially has list role due to tabindex');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Initially has group role due to tabindex');
 
   // Trigger an attribute mutation on the already invalid node
   div.tabIndex = 2;
@@ -382,9 +382,9 @@ promise_test(async () => {
 
   // This SHOULD be 'menu' because the invalid attribute was removed.
   // However, the current implementation double-counts attribute mutations. We assert
-  // 'list' here to document this known shortcoming.
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Modifying an attribute on an already invalid node incorrectly causes permanent count inflation');
-}, 'Attribute mutation double-counting incorrectly fails to remove list role');
+  // 'group' here to document this known shortcoming.
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Modifying an attribute on an already invalid node incorrectly causes permanent count inflation');
+}, 'Attribute mutation double-counting incorrectly fails to remove group role');
 
 promise_test(async () => {
   const dynamicList = document.createElement('menulist');
@@ -398,12 +398,12 @@ promise_test(async () => {
   submenu.appendChild(div);
 
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'menu', 'Adding structural anomaly does not force list role');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'menu', 'Adding structural anomaly does not force group role');
 
   div.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   assert_equals(await test_driver.get_computed_role(dynamicList), 'menu', 'Still menu after removing anomaly');
-}, 'Dynamic structural violation (div in submenu) does not force list role');
+}, 'Dynamic structural violation (div in submenu) does not force group role');
 
 promise_test(async () => {
   const dynamicList = document.createElement('menulist');
@@ -418,30 +418,30 @@ promise_test(async () => {
   document.body.appendChild(dynamicList);
 
   dynamicList.showPopover();
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Initially has list role due to anchor tag');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Initially has group role due to anchor tag');
 
   textNode.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Removing valid text should not remove list role');
-}, 'Removing valid text content does not incorrectly remove list role');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Removing valid text should not remove group role');
+}, 'Removing valid text content does not incorrectly remove group role');
 
 promise_test(async () => {
   const invalidNestedMenubar = document.getElementById('invalid-nested-menubar');
   invalidNestedMenubar.showPopover();
   const role = await test_driver.get_computed_role(invalidNestedMenubar);
   assert_equals(role, 'menu');
-}, 'Menulist containing a menubar does not force list role');
+}, 'Menulist containing a menubar does not force group role');
 
 promise_test(async () => {
   const pseudoMenulist = document.getElementById('pseudo-menulist');
   pseudoMenulist.showPopover();
   const role = await test_driver.get_computed_role(pseudoMenulist);
-  // This SHOULD be 'list' because the pseudo-element injects wayward text.
+  // This SHOULD be 'group' because the pseudo-element injects wayward text.
   // However, MutationObserver cannot detect CSS pseudo-elements. We assert
   // 'menu' here to document this known shortcoming.
   assert_equals(role, 'menu');
-}, 'Menulist with wayward pseudo-element text incorrectly fails to force list');
+}, 'Menulist with wayward pseudo-element text incorrectly fails to force group');
 
 promise_test(async () => {
   const dynamicList = document.createElement('menulist');
@@ -453,7 +453,7 @@ promise_test(async () => {
   document.body.appendChild(dynamicList);
 
   dynamicList.showPopover();
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Initially has list role due to button');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Initially has group role due to button');
 
   // Remove the subtree, then mutate it before the observer runs
   div.remove();
@@ -462,7 +462,7 @@ promise_test(async () => {
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   assert_equals(await test_driver.get_computed_role(dynamicList), 'menu', 'Mutating a detached subtree should not affect the menu');
-}, 'React/lit teardown: Mutating a detached subtree does not incorrectly force list role');
+}, 'React/lit teardown: Mutating a detached subtree does not incorrectly force group role');
 
 promise_test(async () => {
   const dynamicList = document.createElement('menulist');
@@ -474,7 +474,7 @@ promise_test(async () => {
   document.body.appendChild(dynamicList);
   dynamicList.showPopover();
 
-  assert_equals(await test_driver.get_computed_role(dynamicList), 'list', 'Initially has list role due to button');
+  assert_equals(await test_driver.get_computed_role(dynamicList), 'group', 'Initially has group role due to button');
 
   // Remove the nodes in a specific order that exposes the transient observer processing order issue.
   // Removing the inner invalid element first, then its container.
@@ -502,8 +502,8 @@ promise_test(async () => {
   outerList.showPopover();
   innerList.showPopover();
 
-  assert_equals(await test_driver.get_computed_role(outerList), 'list', 'Outer list initially has list role');
-  assert_equals(await test_driver.get_computed_role(innerList), 'list', 'Inner list initially has list role');
+  assert_equals(await test_driver.get_computed_role(outerList), 'group', 'Outer list initially has group role');
+  assert_equals(await test_driver.get_computed_role(innerList), 'group', 'Inner list initially has group role');
 
   // Remove the subtree from the INNER list, then mutate it before the observer runs.
   // Because of transient observers, both inner and outer observers will get a record for innerButton's removal.
@@ -512,8 +512,8 @@ promise_test(async () => {
 
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  // The outer list should STILL have list role because outerButton is still there.
-  assert_equals(await test_driver.get_computed_role(outerList), 'list', 'Mutating a detached inner subtree should not decrement outer violations');
+  // The outer list should STILL have group role because outerButton is still there.
+  assert_equals(await test_driver.get_computed_role(outerList), 'group', 'Mutating a detached inner subtree should not decrement outer violations');
 }, 'Outer menu ignores mutations inside detached nested menus');
 
 promise_test(async () => {
@@ -529,7 +529,7 @@ promise_test(async () => {
 
   const role = await test_driver.get_computed_role(menu);
   assert_equals(role, 'menu');
-}, 'Adding and immediately removing an invalid text node does not force list role');
+}, 'Adding and immediately removing an invalid text node does not force group role');
 
 promise_test(async () => {
   const menu = document.createElement('menulist');
@@ -548,7 +548,7 @@ promise_test(async () => {
 
   const role = await test_driver.get_computed_role(menu);
   assert_equals(role, 'menu');
-}, 'Adding and immediately removing text inside a menuitem does not force list role');
+}, 'Adding and immediately removing text inside a menuitem does not force group role');
 
 promise_test(async () => {
   const menu = document.createElement('menulist');
@@ -582,26 +582,26 @@ promise_test(async () => {
   const sub4 = document.getElementById('global-sub4');
   const sub5 = document.getElementById('global-sub5');
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Outer menu becomes list');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Outer menu becomes group');
 
   sub1.showPopover();
-  assert_equals(await test_driver.get_computed_role(sub1), 'list', 'Lateral sibling sub1 becomes list');
+  assert_equals(await test_driver.get_computed_role(sub1), 'group', 'Lateral sibling sub1 becomes group');
   sub1.hidePopover();
 
   sub2.showPopover();
-  assert_equals(await test_driver.get_computed_role(sub2), 'list', 'Lateral sibling sub2 becomes list');
+  assert_equals(await test_driver.get_computed_role(sub2), 'group', 'Lateral sibling sub2 becomes group');
   sub4.showPopover();
-  assert_equals(await test_driver.get_computed_role(sub4), 'list', 'Descendant of lateral sibling sub4 becomes list');
+  assert_equals(await test_driver.get_computed_role(sub4), 'group', 'Descendant of lateral sibling sub4 becomes group');
   sub4.hidePopover();
   sub2.hidePopover();
 
   sub3.showPopover();
-  assert_equals(await test_driver.get_computed_role(sub3), 'list', 'Invalid sub3 becomes list');
+  assert_equals(await test_driver.get_computed_role(sub3), 'group', 'Invalid sub3 becomes group');
   sub5.showPopover();
-  assert_equals(await test_driver.get_computed_role(sub5), 'list', 'Descendant of invalid sub5 becomes list');
+  assert_equals(await test_driver.get_computed_role(sub5), 'group', 'Descendant of invalid sub5 becomes group');
   sub5.hidePopover();
   sub3.hidePopover();
-}, 'A single violation forces list role on the entire menu tree (ancestors, siblings, descendants)');
+}, 'A single violation forces group role on the entire menu tree (ancestors, siblings, descendants)');
 
 promise_test(async () => {
   const outer = document.getElementById('dynamic-removal-outer');
@@ -616,8 +616,8 @@ promise_test(async () => {
   sub1.appendChild(button);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Tree is list');
-  assert_equals(await test_driver.get_computed_role(sub1), 'list', 'Sub1 is list');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Tree is group');
+  assert_equals(await test_driver.get_computed_role(sub1), 'group', 'Sub1 is group');
 
   button.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -636,12 +636,12 @@ promise_test(async () => {
   sub1.showPopover();
   sub2.showPopover();
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Tree is list initially');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Tree is group initially');
 
   btn1.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Tree remains list because btn2 exists');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Tree remains group because btn2 exists');
 
   btn2.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -656,14 +656,14 @@ promise_test(async () => {
 
   inner.showPopover();
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Outer is list initially');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Outer is group initially');
 
   submenu.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   assert_equals(await test_driver.get_computed_role(outer), 'menubar', 'Outer reverts to menu after invalid subtree is detached');
-  // assert_equals(await test_driver.get_computed_role(inner), 'list', 'Detached inner remains list because it still has the violation');
-}, 'Detaching an invalid subtree restores the outer menu, but the detached subtree remains a list');
+  // assert_equals(await test_driver.get_computed_role(inner), 'group', 'Detached inner remains group because it still has the violation');
+}, 'Detaching an invalid subtree restores the outer menu, but the detached subtree remains a group');
 
 promise_test(async () => {
   const outer = document.createElement('menubar');
@@ -678,7 +678,7 @@ promise_test(async () => {
 
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Outer is list initially');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Outer is group initially');
 
   wrapper.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -724,15 +724,15 @@ promise_test(async () => {
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   assert_equals(await test_driver.get_computed_role(outer), 'menubar', 'Outer is menubar initially');
-  assert_equals(await test_driver.get_computed_role(inner), 'list', 'Inner standalone menulist is list initially');
+  assert_equals(await test_driver.get_computed_role(inner), 'group', 'Inner standalone menulist is group initially');
 
   outer.appendChild(inner);
   inner.showPopover();
 
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Outer correctly inherited list state after subsuming standalone menulist');
-  assert_equals(await test_driver.get_computed_role(inner), 'list', 'Inner becomes list after being subsumed');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Outer correctly inherited group state after subsuming standalone menulist');
+  assert_equals(await test_driver.get_computed_role(inner), 'group', 'Inner becomes group after being subsumed');
 
   // Verify the top-level observer correctly processes new mutations in the subsumed tree.
   btn.remove();
@@ -747,16 +747,15 @@ promise_test(async () => {
   const menu = document.getElementById('invalid-item-roles');
   menu.showPopover();
 
-  assert_equals(await test_driver.get_computed_role(menu), 'list', 'Menulist');
-  assert_equals(await test_driver.get_computed_role(document.getElementById('invalid-plain-item')), 'listitem', 'menuitem element');
-  // Checkable menuitems become checkbox/radio rather than listitem because
-  // listitem does not support a checked state, which would leave AT users with
-  // no way to know the item is checkable.
+  assert_equals(await test_driver.get_computed_role(menu), 'group', 'Menulist');
+  assert_equals(await test_driver.get_computed_role(document.getElementById('invalid-plain-item')), 'button', 'menuitem element');
+  // Checkable menuitems become checkbox/radio rather than button so that AT
+  // users still know the item is checkable and whether it is checked.
   assert_equals(await test_driver.get_computed_role(document.getElementById('invalid-radio-item')), 'radio', 'menuitemradio element');
   assert_equals(await test_driver.get_computed_role(document.getElementById('invalid-checkbox-item')), 'checkbox', 'menuitemcheckbox element');
 
   menu.hidePopover();
-}, 'Menuitems fall back to listitem, radio, and checkbox roles when the content model is violated');
+}, 'Menuitems fall back to button, radio, and checkbox roles when the content model is violated');
 
 promise_test(async () => {
   const menu = document.createElement('menulist');
@@ -771,7 +770,7 @@ promise_test(async () => {
   menu.appendChild(button);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  assert_equals(await test_driver.get_computed_role(item), 'listitem', 'Item becomes a listitem');
+  assert_equals(await test_driver.get_computed_role(item), 'button', 'Item becomes a button');
 
   button.remove();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -779,6 +778,6 @@ promise_test(async () => {
   assert_equals(await test_driver.get_computed_role(item), 'menuitem', 'Item reverts to a menuitem');
 
   menu.remove();
-}, "Menuitem roles track the owner's list role across dynamic mutations");
+}, "Menuitem roles track the owner's group role across dynamic mutations");
 
 </script>

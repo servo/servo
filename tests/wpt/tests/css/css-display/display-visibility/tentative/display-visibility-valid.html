@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Display: parsing display-visibility with valid values</title>
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#display-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<body>
+<script>
+test_valid_value('display-visibility', 'normal');
+test_valid_value('display-visibility', 'none');
+test_valid_value('display-visibility', 'NORMAL', 'normal');
+test_valid_value('display-visibility', 'None', 'none');
+test_valid_value('display-visibility', 'initial');
+test_valid_value('display-visibility', 'inherit');
+test_valid_value('display-visibility', 'unset');
+test_valid_value('display-visibility', 'revert');
+</script>
+</body>

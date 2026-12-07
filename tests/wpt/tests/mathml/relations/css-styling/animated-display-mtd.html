@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<title>Animated display / position / float on &lt;mtd&gt; does not blockify children</title>
+<link rel="help" href="https://w3c.github.io/mathml-core/#table-or-matrix-mtable">
+<link rel="help" href="https://w3c.github.io/mathml-core/#css-styling">
+<link rel="help" href="https://issues.chromium.org/issues/591709658">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @keyframes make-block { from, to { display: block; } }
+  @keyframes make-inline { from, to { display: inline; } }
+  @keyframes make-none { from, to { display: none; } }
+  @keyframes make-contents { from, to { display: contents; } }
+  @keyframes make-abs { from, to { position: absolute; } }
+  @keyframes make-float { from, to { float: left; } }
+
+  #mtdBlock { animation: make-block 1000s; }
+  #mtdInline { animation: make-inline 1000s; }
+  #mtdNone { animation: make-none 1000s; }
+  #mtdContents { animation: make-contents 1000s; }
+  #mtdAbs { animation: make-abs 1000s; }
+  #mtdFloat { animation: make-float 1000s; }
+  mrow { display: inline; }
+</style>
+
+<math>
+  <mtable>
+    <mtr>
+      <mtd id="mtdBlock"><mrow id="childBlock"></mrow></mtd>
+      <mtd id="mtdInline"><mrow id="childInline"></mrow></mtd>
+      <mtd id="mtdNone"><mrow id="childNone"></mrow></mtd>
+      <mtd id="mtdContents"><mrow id="childContents"></mrow></mtd>
+      <mtd id="mtdAbs"><mrow id="childAbs"></mrow></mtd>
+      <mtd id="mtdFloat"><mrow id="childFloat"></mrow></mtd>
+    </mtr>
+  </mtable>
+</math>
+
+<script>
+  test(() => {
+    assert_equals(getComputedStyle(mtdBlock).display, "block");
+    assert_equals(getComputedStyle(childBlock).display, "inline");
+  }, "Animated display: block on <mtd> does not blockify children");
+
+  test(() => {
+    assert_equals(getComputedStyle(mtdInline).display, "inline");
+    assert_equals(getComputedStyle(childInline).display, "inline");
+  }, "Animated display: inline on <mtd> does not blockify children");
+
+  test(() => {
+    assert_equals(getComputedStyle(mtdNone).display, "none");
+    assert_equals(getComputedStyle(childNone).display, "inline");
+  }, "Animated display: none on <mtd> does not blockify children");
+
+  test(() => {
+    assert_equals(getComputedStyle(mtdContents).display, "none");
+    assert_equals(getComputedStyle(childContents).display, "inline");
+  }, "Animated display: contents on <mtd> does not blockify children");
+
+  test(() => {
+    assert_equals(getComputedStyle(mtdAbs).position, "absolute");
+    assert_equals(getComputedStyle(mtdAbs).display, "block");
+    assert_equals(getComputedStyle(childAbs).display, "inline");
+  }, "Animated position: absolute on <mtd> does not blockify children");
+
+  test(() => {
+    assert_equals(getComputedStyle(mtdFloat).float, "left");
+    assert_equals(getComputedStyle(mtdFloat).display, "block");
+    assert_equals(getComputedStyle(childFloat).display, "inline");
+  }, "Animated float: left on <mtd> does not blockify children");
+</script>

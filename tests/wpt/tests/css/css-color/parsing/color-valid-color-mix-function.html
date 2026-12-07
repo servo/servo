@@ -468,7 +468,7 @@
     fuzzy_test_valid_color(`color-mix(in srgb, red 50%,       blue 40%)`,          `color-mix(in srgb, red 50%, blue 40%)`)             // only one is 50% (p1)
     fuzzy_test_valid_color(`color-mix(in srgb, red 40%,       blue 50%)`,          `color-mix(in srgb, red 40%, blue 50%)`)             // only one is 50% (p2)
     fuzzy_test_valid_color(`color-mix(in srgb, red 30%,       blue 40%)`,          `color-mix(in srgb, red 30%, blue 40%)`)             // sum to less than 100%
-    fuzzy_test_valid_color(`color-mix(in srgb, red 75%,       blue 75%)`,          `color-mix(in srgb, red 75%, blue 75%)`)             // sum to more than 100%
+    fuzzy_test_valid_color(`color-mix(in srgb, red 75%,       blue 75%)`,          `color-mix(in srgb, red, blue)`)                     // equal, sum to more than 100%
     fuzzy_test_valid_color(`color-mix(in srgb, red 0% ,       blue 0%)`,           `color-mix(in srgb, red 0%, blue 0%)`)               // sum to 0%
     fuzzy_test_valid_color(`color-mix(in srgb, red calc(10%), blue 50%)`,          `color-mix(in srgb, red calc(10%), blue 50%)`)       // one is `calc()` (p1)
     fuzzy_test_valid_color(`color-mix(in srgb, red 50%,       blue calc(10%))`,    `color-mix(in srgb, red 50%, blue calc(10%))`)       // one is `calc()` (p2)
@@ -504,6 +504,25 @@
     fuzzy_test_valid_color(`color-mix(red)`, `color-mix(red)`);
     fuzzy_test_valid_color(`color-mix(in oklch longer hue, red, green, blue)`, `color-mix(in oklch longer hue, red, green, blue)`);
     fuzzy_test_valid_color(`color-mix(in srgb, color-mix(in srgb, red), blue, green)`, `color-mix(in srgb, color-mix(in srgb, red), blue, green)`);
+
+    // Equal percentages of at least 100% / N are omitted.
+    fuzzy_test_valid_color(`color-mix(in srgb, red 70%, blue 70%)`, `color-mix(in srgb, red, blue)`);
+    fuzzy_test_valid_color(`color-mix(in srgb, red 100%, blue 100%)`, `color-mix(in srgb, red, blue)`);
+    fuzzy_test_valid_color(`color-mix(in srgb, red 40%, green 40%, blue 40%)`, `color-mix(in srgb, red, green, blue)`);
+
+    // Equal percentages below 100% / N are kept.
+    fuzzy_test_valid_color(`color-mix(in srgb, red 30%, blue 30%)`, `color-mix(in srgb, red 30%, blue 30%)`);
+    fuzzy_test_valid_color(`color-mix(in srgb, red 20%, green 20%, blue 20%)`, `color-mix(in srgb, red 20%, green 20%, blue 20%)`);
+
+    // An omitted percentage is never negative.
+    fuzzy_test_valid_color(`color-mix(in srgb, red 80%, green 80%, blue)`, `color-mix(in srgb, red 80%, green 80%, blue 0%)`);
+
+    // Math functions are not compared with 100% / N.
+    fuzzy_test_valid_color(`color-mix(in srgb, red calc(50%), blue calc(50%))`, `color-mix(in srgb, red calc(50%), blue calc(50%))`);
+    fuzzy_test_valid_color(`color-mix(in srgb, red 50%, blue min(50%, 60%))`, `color-mix(in srgb, red 50%, blue calc(50%))`);
+
+    // Identical colors are not collapsed.
+    fuzzy_test_valid_color(`color-mix(in srgb, green, green)`, `color-mix(in srgb, green, green)`);
 </script>
 </body>
 </html>

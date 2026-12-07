@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>window.toolManager.registerTool()</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/pull/375">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+const inputSchema = {type: 'object', properties: {query: {type: 'string'}}};
+const outputSchema = {type: 'object', properties: {result: {type: 'string'}}};
+
+// Registers `tool` on `window.toolManager`, and unregisters it at the end of
+// the test.
+async function registerTool(t, tool) {
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await window.toolManager.registerTool(tool, {signal: controller.signal});
+}
+
+async function getTool(name) {
+  const tools = await document.modelContext.getTools();
+  return tools.find(tool => tool.name === name);
+}
+
+promise_test(async t => {
+  await registerTool(t, {
+    name: 'full_tool',
+    execute: () => 'done',
+    naturalLanguageProperties: {
+      title: 'Full tool',
+      description: 'A tool with all natural language properties',
+      inputSchema,
+      outputSchema,
+      annotations: {readOnlyHint: true, consequentialHint: true},
+    },
+  });
+
+  const tool = await getTool('full_tool');
+  assert_true(!!tool, 'the tool is registered');
+  assert_equals(tool.title, 'Full tool');
+  assert_equals(tool.description,
+                'A tool with all natural language properties');
+  assert_object_equals(tool.inputSchema, inputSchema);
+  assert_object_equals(tool.outputSchema, outputSchema);
+  assert_object_equals(tool.annotations, {
+    readOnlyHint: true,
+    untrustedContentHint: false,
+    consequentialHint: true,
+    debugging: false,
+  });
+  assert_equals(tool.origin, self.origin);
+  assert_equals(tool.source, window);
+}, 'A tool registered with naturalLanguageProperties exposes them');
+
+promise_test(async t => {
+  await registerTool(t, {
+    name: 'minimal_nlp_tool',
+    execute: () => 'done',
+    naturalLanguageProperties: {
+      description: 'A tool without the optional properties',
+      inputSchema,
+      outputSchema,
+    },
+  });
+
+  const tool = await getTool('minimal_nlp_tool');
+  assert_true(!!tool, 'the tool is registered');
+  assert_equals(tool.title, '');
+  assert_equals(tool.description, 'A tool without the optional properties');
+  assert_object_equals(tool.inputSchema, inputSchema);
+  assert_object_equals(tool.outputSchema, outputSchema);
+  assert_equals(tool.annotations, null);
+}, 'A tool registered without optional naturalLanguageProperties members');
+
+promise_test(async t => {
+  await registerTool(t, {name: 'no_nlp_tool', execute: () => 'done'});
+
+  const tool = await getTool('no_nlp_tool');
+  assert_true(!!tool, 'the tool is registered');
+  assert_equals(tool.title, '');
+  assert_equals(tool.description, '');
+  assert_equals(tool.inputSchema, null);
+  assert_equals(tool.outputSchema, null);
+  assert_equals(tool.annotations, null);
+}, 'A tool can be registered without naturalLanguageProperties');
+
+promise_test(async t => {
+  const requiredMembers = ['description', 'inputSchema', 'outputSchema'];
+  for (const member of requiredMembers) {
+    const naturalLanguageProperties = {
+      description: 'A tool missing a required member',
+      inputSchema,
+      outputSchema,
+    };
+    delete naturalLanguageProperties[member];
+    await promise_rejects_js(
+        t, TypeError,
+        window.toolManager.registerTool({
+          name: `missing_${member}`,
+          execute: () => 'done',
+          naturalLanguageProperties,
+        }),
+        `naturalLanguageProperties without ${member}`);
+  }
+  await promise_rejects_js(
+      t, TypeError,
+      window.toolManager.registerTool({name: 'missing_execute'}),
+      'tool without execute');
+}, 'registerTool() throws a TypeError when a required member is missing');
+</script>
+</body>
+</html>

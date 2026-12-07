@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Color HDR 1: rec2100-hlg</title>
+<link rel="help" href="https://drafts.csswg.org/css-color-hdr-1/#valdef-color-rec2100-hlg">
+<link rel="match" href="../css-color/mossgreensquare-ref.html">
+<meta name="assert" content="rec2100-hlg with no alpha">
+<meta name="fuzzy" content="maxDifference=0-1;totalPixels=0-24576">
+<style>
+    .test, .test2 { background-color: red; width: 12em; height: 4em; }
+    .ref {background-color: rgb(44.8436% 53.537% 28.8112%); width: 12em; height: 4em; }
+        /* lch(54% 35 118) converted to legacy sRGB */
+    .test { background-color: color(rec2100-hlg 0.389572 0.437446 0.260034); }
+        /* lch(54% 35 118) converted to rec2100-hlg */
+    .test2 {background-color: color(srgb 0.448436 0.53537 0.288112); }
+        /* lch(54% 35 118) converted to color(sRGB) */
+</style>
+<body>
+    <p>Test passes if you see a moss green square, and no red.</p>
+    <div class="test"></div>
+    <div class="ref"></div>
+    <div class="test2"></div>
+</body>

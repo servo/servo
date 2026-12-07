@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: letter-spacing should be trimmed before a forced line break</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-end-009-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+  display: inline-block;
+  vertical-align: top;
+  border: 1px solid gray;
+  margin: 5px;
+  letter-spacing: 20px;
+}
+.pre { white-space: pre; }
+.preline { white-space: pre-line; }
+.prewrap { white-space: pre-wrap; }
+.breakspaces { white-space: break-spaces; }
+</style>
+<div>XX<br>X</div>
+<div class=pre>XX
+X</div>
+<div class=preline>XX
+X</div>
+<div class=prewrap>XX
+X</div>
+<div class=breakspaces>XX
+X</div>

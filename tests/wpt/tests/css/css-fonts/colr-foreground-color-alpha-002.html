@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>Single-layer COLR glyph with a semi-transparent text color applies the alpha once</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-4/#glyph-color">
+<link rel="match" href="colr-foreground-color-alpha-002-ref.html">
+<meta name="fuzzy" content="maxDifference=0-2;totalPixels=0-10000">
+<meta name="assert" content="A COLR glyph with a layer using the text foreground color, drawn with a semi-transparent text color, is painted as opaque as the same glyph with an opaque color and the same opacity applied as a filter.">
+<style>
+@font-face {
+  font-family: "COLR-foreground";
+  src: url("resources/COLR-foreground-color-single-layer-test-font.ttf");
+}
+div {
+  font: 100px/1.2 "COLR-foreground", fantasy;
+  margin: 10px;
+  color: rgba(0, 128, 0, 0.25);
+}
+</style>
+<div>A</div>
+</html>

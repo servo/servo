@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IntersectionObserverV2: foreignObject with SVG reference filter occludes target</title>
+<link rel="help" href="https://w3c.github.io/IntersectionObserver/v2/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { margin: 0; }
+  #target {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 100px;
+    height: 100px;
+    background: green;
+  }
+  svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 300px;
+    height: 300px;
+    overflow: visible;
+  }
+  foreignObject {
+    filter: url(#shift);
+  }
+</style>
+<div id="target"></div>
+<svg>
+  <defs>
+    <filter id="shift" filterUnits="userSpaceOnUse"
+            x="-200" y="-200" width="400" height="400">
+      <feOffset dx="-140" dy="-140"/>
+    </filter>
+  </defs>
+  <foreignObject x="150" y="150" width="100" height="100">
+    <div style="width: 100px; height: 100px; background: blue;"></div>
+  </foreignObject>
+</svg>
+<script>
+async_test(t => {
+  const target = document.getElementById("target");
+  requestAnimationFrame(() => requestAnimationFrame(t.step_func(() => {
+    const observer = new IntersectionObserver(t.step_func(entries => {
+      observer.disconnect();
+      const entry = entries[entries.length - 1];
+      assert_true(entry.isIntersecting, "Target is intersecting");
+      assert_false(
+          entry.isVisible,
+          "Target is occluded by foreignObject shifted by url() filter");
+      t.done();
+    }), {trackVisibility: true, delay: 100});
+    observer.observe(target);
+  })));
+}, "foreignObject with url() feOffset filter is detected as an occluder");
+</script>

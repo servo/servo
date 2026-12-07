@@ -1,0 +1,102 @@
+<!doctype html>
+<title>CSS Container Queries Test: Nested size containers box tree changes</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#size-container">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/cq-testcommon.js"></script>
+<style>
+  .cb {
+    position: relative;
+    width: 200px;
+    height: 20px;
+  }
+  .cq {
+    container-type: inline-size;
+  }
+  .abs {
+    position: absolute;
+    width: 60px;
+  }
+  .blue {
+    color: blue;
+  }
+  .inner-cq {
+    container-type: inline-size;
+    width: 30px;
+  }
+  .inline {
+    display: inline;
+  }
+  .cqw {
+    width: 10cqw;
+  }
+  .with-before::before {
+    content: "hi";
+    display: block;
+    height: 25px;
+  }
+  @container (width < 150px) {
+    .turn-red { color: red; }
+    .turn-flow-root { display: flow-root; }
+  }
+</style>
+
+<div id="t1" class="cb">
+  <div class="cq">
+    <div class="cq turn-red">
+      <div class="turn-flow-root">
+        <div class="cq">
+          <div class="cq abs">
+            <div class="blue">
+              <div id="inner1" class="inner-cq">
+                <div id="target1" class="inline"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="t2" class="cb">
+  <div class="cq">
+    <div class="cqw"></div>
+    <div class="cq">
+      <div class="turn-flow-root">
+        <div class="cq">
+          <div id="before" class="cq abs with-before">
+            <div class="blue">
+              <div id="inner2" class="inner-cq">
+                <div id="target2" class="inline"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  setup(() => assert_implements_size_container_queries());
+
+  test(() => {
+    document.body.offsetTop;
+    target1.style.color = 'green';
+    inner1.style.width = '9px';
+    t1.style.width = '100px';
+    assert_equals(inner1.offsetWidth, 9);
+    assert_equals(getComputedStyle(target1).color, 'rgb(0, 128, 0)');
+  }, 'Nested size containers box tree changes');
+
+  test(() => {
+    assert_equals(before.offsetHeight, 25);
+    target2.style.color = 'green';
+    inner2.style.width = '9px';
+    t2.style.width = '100px';
+    assert_equals(before.offsetHeight, 25);
+    assert_equals(inner2.offsetWidth, 9);
+    assert_equals(getComputedStyle(target2).color, 'rgb(0, 128, 0)');
+  }, 'Nested size containers box tree changes with ::before');
+</script>

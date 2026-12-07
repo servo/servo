@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: staggered row rules in fragmented column grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-001-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 3;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 700px;
+    height: 100px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(3, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid gold;
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .third { grid-column: 3; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 32px"></div>
+    <div class="second" style="height: 48px"></div>
+    <div class="third" style="height: 64px"></div>
+    <!-- Each of the next three items continues into the second fragmentainer. -->
+    <div class="first" style="height: 84px"></div>
+    <div class="second" style="height: 78px"></div>
+    <div class="third" style="height: 72px"></div>
+    <div class="first" style="height: 40px"></div>
+    <div class="second" style="height: 30px"></div>
+    <div class="third" style="height: 20px"></div>
+  </div>
+</div>

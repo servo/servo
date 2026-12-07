@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations Reference: Insets at fragment edges and at a junction</title>
+<style>
+  body { margin: 0; }
+  .scene { position: relative; width: 340px; height: 100px; background: #eee; }
+  .scene > div { position: absolute; }
+  .fragment { top: 0; width: 160px; height: 100px; background: #ddd; }
+  .item { background: skyblue; }
+  .row-rule { top: 28px; height: 4px; background: gold; }
+  .column-rule { width: 4px; background: navy; }
+</style>
+<div class="scene">
+  <div class="fragment" style="left: 0"></div>
+  <div class="fragment" style="left: 180px"></div>
+  <div class="item" style="left: 0; top: 0; width: 60px; height: 100px"></div>
+  <div class="item" style="left: 80px; top: 0; width: 80px; height: 100px"></div>
+  <div class="item" style="left: 180px; top: 0; width: 60px; height: 20px"></div>
+  <div class="item" style="left: 260px; top: 0; width: 80px; height: 20px"></div>
+  <div class="item" style="left: 180px; top: 40px; width: 60px; height: 60px"></div>
+  <div class="item" style="left: 260px; top: 40px; width: 80px; height: 60px"></div>
+  <div class="row-rule" style="left: 186px; width: 42px"></div>
+  <div class="row-rule" style="left: 270px; width: 66px"></div>
+  <div class="column-rule" style="left: 68px; top: 4px; height: 90px"></div>
+  <div class="column-rule" style="left: 248px; top: 4px; height: 6px"></div>
+  <div class="column-rule" style="left: 248px; top: 48px; height: 46px"></div>
+</div>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>CSS Text Test: text-wrap: balance keeps a preserved space before an inline-block</title>
+<link rel="author" title="Jonathan Kew" href="mailto:jkew@mozilla.com">
+<link rel="help" href="https://www.w3.org/TR/css-text-4/#text-wrap-style">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2093627">
+<link rel="match" href="reference/text-wrap-balance-inline-block-001-ref.html">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+  div {
+    font: 20px/1 Ahem;
+    width: 300px;
+    white-space: pre-wrap;
+    text-wrap: balance;
+  }
+  span {
+    display: inline-block;
+  }
+</style>
+<div>a <span>b</span>
+c</div>

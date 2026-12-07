@@ -218,3 +218,55 @@ tests.forEach(
             () => builder.layerNormalization(input, test.options), regrexp);
       }
     }, test.name));
+
+validateOperandRankOutOfRange('layerNormalization', 'input',
+                              (builder, input) => {
+                                return builder.layerNormalization(input);
+                              });
+
+// Cartesian iteration over (input rank, scale/bias rank) pairs allowed by
+// opSupportLimits. With options.axes = [0, ..., scaleRank - 1] the required
+// scale/bias shape equals input.shape[0:scaleRank]; with uniform
+// [kExampleDimSize] dims this always matches. Skip pairs where scaleRank
+// exceeds inputRank (scale/bias must select a subset of input axes).
+promise_test(async t => {
+  const opLimits = context.opSupportLimits().layerNormalization;
+  if (!opLimits)
+    return;
+  const {min: inputMin, max: inputMax} = opLimits.input.rankRange;
+  const {min: scaleMin, max: scaleMax} = opLimits.scale.rankRange;
+  const inputDataTypeInfo = pickSupportedDataTypeInfo(opLimits.input);
+  if (!inputDataTypeInfo)
+    return;
+  for (let inputRank = inputMin; inputRank <= inputMax; inputRank++) {
+    // First, verify layerNormalization accepts input at every rank with
+    // no scale/bias (default axes).
+    {
+      const builder = new MLGraphBuilder(context);
+      const input = buildInputOperand(builder, 'input', inputDataTypeInfo,
+                                      Array(inputRank).fill(kExampleDimSize));
+      const output = builder.layerNormalization(input);
+      assert_true(output instanceof MLOperand,
+                  `input rank ${inputRank} (no scale/bias) should be accepted`);
+    }
+    // Then also exercise every scale/bias rank whose derived axes select a
+    // subset of input's axes. Skip pairs where scaleRank exceeds inputRank
+    // (scale/bias must select a subset of input axes).
+    for (let scaleRank = scaleMin; scaleRank <= scaleMax; scaleRank++) {
+      if (scaleRank > inputRank)
+        continue;
+      const builder = new MLGraphBuilder(context);
+      const input = buildInputOperand(builder, 'input', inputDataTypeInfo,
+                                      Array(inputRank).fill(kExampleDimSize));
+      const scale = buildInputOperand(builder, 'scale', inputDataTypeInfo,
+                                      Array(scaleRank).fill(kExampleDimSize));
+      const bias = buildInputOperand(builder, 'bias', inputDataTypeInfo,
+                                     Array(scaleRank).fill(kExampleDimSize));
+      const axes = Array.from({length: scaleRank}, (_, i) => i);
+      const output = builder.layerNormalization(input, {axes, scale, bias});
+      assert_true(output instanceof MLOperand,
+                  `(input rank ${inputRank}, scale/bias rank ${
+                      scaleRank}) should be accepted`);
+    }
+  }
+}, '[layerNormalization] accept every (input rank, scale/bias rank) pair allowed by opSupportLimits');

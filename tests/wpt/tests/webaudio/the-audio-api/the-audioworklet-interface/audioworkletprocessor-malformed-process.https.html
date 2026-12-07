@@ -10,10 +10,13 @@ const sampleRate = 48000;
 // after the error, not just the quantum in which it occurred.
 const renderLength = 128 * 4;
 
-// Verifies that an AudioWorkletProcessor with a non-callable or throwing
-// process property fires processorerror (ErrorEvent) and outputs silence.
+// Verifies that an AudioWorkletProcessor with a non-callable process property,
+// or whose process getter or process() throws, fires processorerror
+// (ErrorEvent) and outputs silence from the render quantum of the error.
+// `expectedOutput` holds any output rendered before the error.
 // https://webaudio.github.io/web-audio-api/#rendering-loop
-async function runProcessorErrorTest(processorName) {
+async function runProcessorErrorTest(
+    processorName, expectedOutput = new Float32Array(renderLength)) {
   const context = new OfflineAudioContext(1, renderLength, sampleRate);
   await context.audioWorklet.addModule(modulePath);
 
@@ -41,8 +44,8 @@ async function runProcessorErrorTest(processorName) {
 
   const outputData = renderedBuffer.getChannelData(0);
   assert_array_equals(
-      outputData, new Float32Array(outputData.length),
-      'Rendered output should be silent');
+      outputData, expectedOutput,
+      'Rendered output should be silent from the error onward');
 
   return error;
 }
@@ -68,6 +71,14 @@ promise_test(async () => {
       error.filename.endsWith(modulePath),
       'Error filename should end with ' + modulePath);
 }, 'Test an AudioWorkletProcessor with a process getter throwing an Error.');
+
+// The processor renders ones before process() throws on the second render
+// quantum, so silence is checked on the quantum of the error, not only after.
+promise_test(async () => {
+  const expectedOutput = new Float32Array(renderLength).fill(1, 0, 128);
+  await runProcessorErrorTest('throwing-process', expectedOutput);
+}, 'Test that an AudioWorkletProcessor outputs silence from the render ' +
+    'quantum in which process() throws.');
 
 // process is read in the rendering loop, not at registration or construction,
 // so a process assigned after construction must be used without error.

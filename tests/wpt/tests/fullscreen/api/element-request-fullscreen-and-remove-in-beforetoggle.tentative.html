@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<title>Element#requestFullscreen() with element removed in popover beforetoggle</title>
+<link rel="help" href="https://github.com/whatwg/html/issues/13360">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../trusted-click.js"></script>
+<div id="log"></div>
+<div id="popover" popover>popover</div>
+<div id="target">target</div>
+<script>
+  promise_test(async (t) => {
+    t.add_cleanup(() => {
+      if (document.fullscreenElement) {
+        return document.exitFullscreen();
+      }
+    });
+    document.onfullscreenerror = t.unreached_func("fullscreenerror event");
+
+    const popover = document.getElementById("popover");
+    const target = document.getElementById("target");
+
+    let beforetoggleFired = false;
+    popover.addEventListener("beforetoggle", t.step_func((e) => {
+      if (e.newState === "closed") {
+        beforetoggleFired = true;
+        target.remove();
+        // Because |target| was removed from the top layer, the fullscreen
+        // element becomes null synchronously.
+        assert_equals(document.fullscreenElement, null);
+      }
+    }));
+
+    const [, event] = await Promise.all([
+      test_driver.bless("fullscreen", () => {
+        popover.showPopover();
+        return target.requestFullscreen();
+      }),
+      fullScreenChange(),
+    ]);
+
+    assert_true(beforetoggleFired);
+    assert_false(popover.matches(":popover-open"));
+    assert_false(target.isConnected);
+    assert_equals(document.fullscreenElement, null);
+    assert_false(target.matches(":fullscreen"));
+    assert_equals(event.target, document);
+  });
+</script>

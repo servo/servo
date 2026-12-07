@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: column rule clearance around a fragmented spanning grid lanes item</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 300px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 140px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .span { left: 0; width: 140px; background: rgb(138 109 240 / 50%); }
+  .column { left: 68px; width: 4px; background: blue; }
+  .row { width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 40px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 40px"></div>
+    <div class="row" style="left: 0; top: 48px"></div>
+    <div class="row" style="left: 80px; top: 48px"></div>
+    <!-- The endpoint precedes the spanning item by 20px plus the 6px junction inset. -->
+    <div class="column" style="top: 0; height: 34px"></div>
+    <div class="span" style="top: 60px; height: 40px"></div>
+  </div>
+  <div class="fragment" style="left: 160px; height: 80px">
+    <div class="item" style="left: 0; top: 50px; height: 30px"></div>
+    <div class="item" style="left: 80px; top: 50px; height: 30px"></div>
+    <div class="row" style="left: 0; top: 38px"></div>
+    <div class="row" style="left: 80px; top: 38px"></div>
+    <div class="column" style="top: 56px; height: 24px"></div>
+    <div class="span" style="top: 0; height: 30px"></div>
+  </div>
+</div>

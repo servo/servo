@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Borders and Box Decorations 4: composited child of a beveled box with overflow: clip in one axis</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#corner-shaping">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#corner-clipping">
+<link rel="match" href="corner-shape-overflow-clip-one-axis-composited-ref.html">
+<meta name="assert" content="A composited child that lies inside the clip of a box with border-radius, a non-round corner-shape and overflow: clip in one axis only stays visible.">
+<style>
+    body {
+        margin: 0;
+        padding: 10px;
+        display: flex;
+        gap: 10px;
+    }
+
+    .clipper {
+        width: 160px;
+        height: 160px;
+        padding: 30px;
+        box-sizing: border-box;
+        border-radius: 30px;
+        corner-shape: bevel;
+    }
+
+    .child {
+        width: 100px;
+        height: 100px;
+        background: green;
+        will-change: transform;
+    }
+</style>
+<p style="position: absolute; top: 170px; margin: 0 10px">Test passes if there are three filled green squares.</p>
+<div class="clipper" style="overflow: clip visible"><div class="child"></div></div>
+<div class="clipper" style="overflow: visible clip"><div class="child"></div></div>
+<div class="clipper" style="overflow: clip"><div class="child"></div></div>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The snap area of a target clipped by an overflow: clip ancestor is its unclipped border box</title>
+<link rel="help" href="https://drafts.csswg.org/css-scroll-snap-1/#scroll-snap-area"/>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip"/>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#scroller {
+  width: 200px;
+  height: 200px;
+  overflow-y: scroll;
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
+}
+.space {
+  height: 300px;
+}
+#clipper {
+  height: 10px;
+  overflow: clip;
+}
+#target {
+  width: 100px;
+  height: 100px;
+  scroll-snap-align: end;
+}
+</style>
+
+<div id="scroller">
+  <div class="space"></div>
+  <div id="clipper">
+    <div id="target"></div>
+  </div>
+  <div class="space"></div>
+</div>
+
+<script>
+test(() => {
+  scroller.scrollTo(0, 0);
+  // The end edge of the unclipped 100px tall #target is at y = 400, so it is
+  // aligned with the end edge of the 200px tall snapport at scrollTop 200. A
+  // snap area clipped to the 10px tall #clipper would snap at scrollTop 110.
+  assert_equals(scroller.scrollTop, 200);
+}, "The snap area is not clipped by an overflow: clip ancestor");
+</script>

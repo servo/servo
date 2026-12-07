@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: Cap and junction insets on either side of a column break inside a row</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="row-gap-decorations-fragmentation-005-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 340px;
+    height: 100px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-rows: 120px 60px;
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #ddd;
+    row-rule: 4px solid gold;
+    column-rule: 4px solid navy;
+    row-rule-break: intersection;
+    column-rule-break: intersection;
+    row-rule-inset-cap-start: 6px;
+    row-rule-inset-cap-end: 4px;
+    row-rule-inset-junction-start: 10px;
+    row-rule-inset-junction-end: 12px;
+    column-rule-inset-cap-start: 4px;
+    column-rule-inset-cap-end: 6px;
+    column-rule-inset-junction-start: 8px;
+    column-rule-inset-junction-end: 10px;
+  }
+  .lanes > div { background: skyblue; }
+  .r1 { grid-row: 1; }
+  .r2 { grid-row: 2; }
+</style>
+<!-- The first row is taller than a column, so its column rule has a cap on each side of the break. -->
+<div class="multicol">
+  <div class="lanes">
+    <div class="r1" style="width: 60px"></div>
+    <div class="r1" style="width: 80px"></div>
+    <div class="r2" style="width: 60px"></div>
+    <div class="r2" style="width: 80px"></div>
+  </div>
+</div>

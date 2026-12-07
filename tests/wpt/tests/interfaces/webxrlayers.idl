@@ -85,6 +85,40 @@ enum XRLayerQuality {
   attribute EventHandler onredraw;
 };
 
+[Exposed=Window] interface XRFisheyeLayer : XRCompositionLayer {
+  attribute XRSpace space;
+  attribute XRRigidTransform transform;
+
+  attribute float visibleFieldOfView;
+
+  // Events
+  attribute EventHandler onredraw;
+};
+
+enum XRFisheyeModel {
+  "equidistant",
+  "equisolid",
+  "polynomial",
+  "omnidirectional"
+};
+
+dictionary XRFisheyeLens {
+  XRFisheyeModel model = "equidistant";
+  required float fieldOfView;
+
+  float focalX;
+  float focalY;
+  float centerX = 0.5;
+  float centerY = 0.5;
+  float skew = 0.0;
+
+  sequence<float> coefficients = [];
+
+  float xi;
+  sequence<float> radialDistortion = [];
+  sequence<float> tangentialDistortion = [];
+};
+
 [Exposed=Window] interface XRSubImage {
   [SameObject] readonly attribute XRViewport viewport;
 };
@@ -197,12 +231,20 @@ dictionary XRMediaEquirectLayerInit : XRMediaLayerInit {
   float lowerVerticalAngle = -1.570795;
 };
 
+dictionary XRMediaFisheyeLayerInit : XRMediaLayerInit {
+  XRRigidTransform? transform;
+  required XRFisheyeLens lens;
+  XRFisheyeLens rightLens;
+  float visibleFieldOfView;
+};
+
 [Exposed=Window] interface XRMediaBinding {
   constructor(XRSession session);
 
   XRQuadLayer createQuadLayer(HTMLVideoElement video, optional XRMediaQuadLayerInit init = {});
   XRCylinderLayer createCylinderLayer(HTMLVideoElement video, optional XRMediaCylinderLayerInit init = {});
   XREquirectLayer createEquirectLayer(HTMLVideoElement video, optional XRMediaEquirectLayerInit init = {});
+  XRFisheyeLayer createFisheyeLayer(HTMLVideoElement video, XRMediaFisheyeLayerInit init);
 };
 
 [SecureContext, Exposed=Window] interface XRLayerEvent : Event {

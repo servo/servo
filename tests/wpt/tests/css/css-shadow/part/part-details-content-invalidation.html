@@ -1,0 +1,94 @@
+<!doctype html>
+<title>Invalidation for ::part()::details-content</title>
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#part">
+<link rel="help" href="https://crbug.com/590200902">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="docStyle">
+  #host1::part(d)::details-content { background-color: rgb(255, 0, 0); }
+  #host2::part(d)::details-content { background-color: rgb(0, 128, 0); }
+  #host3::part(d)::details-content { background-color: rgb(0, 128, 0); }
+</style>
+
+<div id="host1">
+  <template shadowrootmode="open">
+    <details id="details" part="d" open>
+      <summary>Summary</summary>
+      <div>Details content</div>
+    </details>
+  </template>
+</div>
+
+<div id="host2">
+  <template shadowrootmode="open">
+    <details id="details" open>
+      <summary>Summary</summary>
+      <div>Details content</div>
+    </details>
+  </template>
+</div>
+
+<div id="host3">
+  <template shadowrootmode="open">
+    <div id="inner">
+      <template shadowrootmode="open">
+        <details id="details" part="d" open>
+          <summary>Summary</summary>
+          <div>Details content</div>
+        </details>
+      </template>
+    </div>
+  </template>
+</div>
+
+<script>
+test(() => {
+  const details = host1.shadowRoot.getElementById("details");
+  const sheet = docStyle.sheet;
+
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(255, 0, 0)",
+    "initial ::part(d)::details-content style applies");
+
+  const idx = sheet.insertRule(
+    "#host1::part(d)::details-content { background-color: rgb(0, 128, 0); }",
+    sheet.cssRules.length
+  );
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(0, 128, 0)",
+    "insertRule invalidates ::part(d)::details-content");
+
+  sheet.deleteRule(idx);
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(255, 0, 0)",
+    "deleteRule invalidates ::part(d)::details-content");
+}, "Stylesheet rule mutation invalidates ::part()::details-content");
+
+test(() => {
+  const details = host2.shadowRoot.getElementById("details");
+
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgba(0, 0, 0, 0)",
+    "initial ::details-content has no part background");
+
+  details.setAttribute("part", "d");
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(0, 128, 0)",
+    "adding part attribute invalidates ::part()::details-content");
+
+  details.removeAttribute("part");
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgba(0, 0, 0, 0)",
+    "removing part attribute invalidates ::part()::details-content");
+}, "Mutating part attribute invalidates ::part()::details-content");
+
+test(() => {
+  const inner = host3.shadowRoot.getElementById("inner");
+  const details = inner.shadowRoot.getElementById("details");
+
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgba(0, 0, 0, 0)",
+    "initial ::details-content has no exported part background");
+
+  inner.setAttribute("exportparts", "d");
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(0, 128, 0)",
+    "adding exportparts attribute invalidates ::part()::details-content");
+
+  inner.removeAttribute("exportparts");
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgba(0, 0, 0, 0)",
+    "removing exportparts attribute invalidates ::part()::details-content");
+}, "Mutating exportparts attribute invalidates ::part()::details-content");
+</script>

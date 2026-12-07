@@ -1,0 +1,90 @@
+<!doctype html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>CSS Content Visibility: hiding ancestor of popover opened during pending slot assignment does not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<iframe id="other" width="340" height="270"></iframe>
+<iframe id="subject" width="350" height="310"></iframe>
+<script>
+other.onload = () => {
+  subject.srcdoc = `<!doctype html><meta charset=utf-8><style>
+body { margin:0; color:red }
+* { transition:none !important }
+#lock { width:350px; height:300px; margin-left:340px; contain:strict; content-visibility:hidden }
+#pop { position:fixed; left:0; top:0; width:80%; height:310px; margin:0; padding:0; border:0 }
+::backdrop { display:none }
+#yr { width:100%; height:280px; container:yr / inline-size; position:relative; z-index:2 }
+#Y { display:block; width:330px; height:280px }
+@container yr (min-width:300px) { #Y { display:none } #marker { color:green } }
+#X { display:none }
+#group { position:absolute; left:0; top:40px; width:100px; height:180px }
+.scroll { display:block; width:96px; height:12px; overflow-y:scroll; overflow-x:hidden; scrollbar-width:none }
+.scroll>div { width:20px; height:68px }
+#foreign>div { overflow-anchor:none }
+#kick { position:absolute; left:800px; top:0; width:100px; height:100px; contain:strict }
+</style>
+<div id=kick><div style="width:10px;height:10px"></div></div><div id=X></div>
+<div id=slotHost></div><div id=lock><div id=pop popover=manual><div id=yr>
+<div id=Y><div id=foreign class=scroll><div></div></div><div id=group></div></div>
+<article id=marker></article></div></div></div>
+<script>
+const frames = async n => { while (n--) await new Promise(requestAnimationFrame); };
+onload = async () => {
+  const moved = Y, hidden = X, movedGroup = group, scroll = foreign, victims = [];
+  for (let i = 0; i < 96; i++) {
+    const scroller = document.createElement('div');
+    scroller.className = 'scroll';
+    scroller.append(document.createElement('div'));
+    movedGroup.append(scroller);
+    victims.push(scroller);
+  }
+  const slots = slotHost.attachShadow({mode: 'open', slotAssignment: 'manual'});
+  slots.append(document.createElement('slot'));
+  lock.offsetWidth;
+  lock.style.contentVisibility = 'visible';
+  lock.offsetWidth;
+  await frames(2);
+  const remote = parent.other.contentDocument;
+  const focus = remote.getElementById('editable');
+  const host = remote.getElementById('host');
+  focus.focus();
+  remote.body.offsetWidth;
+  focus.getBoundingClientRect();
+  slots.append(document.createElement('slot'));
+  pop.showPopover();
+  lock.offsetWidth;
+  pop.offsetWidth;
+  scroll.scrollTop = 31;
+  lock.style.contentVisibility = 'hidden';
+  document.body.offsetWidth;
+  await frames(2);
+  parent.subject.width = 430;
+  parent.subject.offsetWidth;
+  await frames(2);
+  getComputedStyle(hidden).display;
+  hidden.moveBefore(moved, null);
+  hidden.style.color = 'red';
+  document.body.offsetWidth;
+  hidden.remove();
+  remote.adoptNode(movedGroup);
+  for (const victim of victims) {
+    document.adoptNode(victim);
+  }
+  remote.adoptNode(scroll);
+  movedGroup.slot = 'hidden';
+  host.append(movedGroup);
+  const dirt = remote.createElement('i');
+  dirt.slot = 'live';
+  host.append(dirt);
+  kick.firstChild.style.width = '17px';
+  kick.firstChild.offsetWidth;
+  parent.document.documentElement.classList.remove('test-wait');
+};
+<\/script>`;
+};
+
+other.srcdoc = `<!doctype html><meta charset=utf-8>
+<div id=host><span id=editable contenteditable tabindex=0 slot=live>focus</span></div>
+<script>host.attachShadow({mode:'open'}).innerHTML='<slot name=live></slot>';<\/script>`;
+</script>
+</html>

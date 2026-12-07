@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Inherited column area names and clamping</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-area-inheritance">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="column-line-names-010-ref.html">
+<meta name="assert" content="Area-generated column names are inherited, clamped, and combined with local area and line names within a grid-lanes subgrid.">
+<style>
+  .grid-lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(10, 20px);
+    width: max-content;
+    fit-tolerance: 0;
+    margin-bottom: 4px;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .partial { grid-template-areas: ". . . . . . a a a ."; }
+  .outside { grid-template-areas: "a a a"; }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    grid-column: 5 / 9;
+    fit-tolerance: 0;
+    background: yellow;
+  }
+  .item { grid-column: a; height: 24px; background: green; }
+  .edges { grid-column: a-start / a-end; }
+  .local { grid-template-areas: "a a a"; }
+  .crossing { grid-column: 3 / 9; }
+  .local-line {
+    grid-template-columns: subgrid [a];
+    grid-column: 2 / span 2;
+  }
+  .explicit-line {
+    grid-template-columns: subgrid [b] [b] [b] [a];
+    grid-column: 1 / 9;
+  }
+  .named-parent {
+    grid-template-columns: repeat(4, 20px);
+    grid-template-areas: "a b c d";
+  }
+  .named-parent > .subgrid { grid-column: a / d; }
+  .named-parent .item { grid-column: c; }
+</style>
+<div class="grid-lanes partial">
+  <div class="subgrid"><div class="item">1</div></div>
+</div>
+<div class="grid-lanes outside">
+  <div class="subgrid"><div class="item">2</div></div>
+</div>
+<div class="grid-lanes partial">
+  <div class="subgrid"><div class="item edges">3</div></div>
+</div>
+<div class="grid-lanes outside">
+  <div class="subgrid"><div class="item edges">4</div></div>
+</div>
+<div class="grid-lanes partial">
+  <div class="subgrid local"><div class="item">5</div></div>
+</div>
+<div class="grid-lanes outside">
+  <div class="subgrid local"><div class="item">6</div></div>
+</div>
+<div class="grid-lanes partial">
+  <div class="subgrid local"><div class="item edges">7</div></div>
+</div>
+<div class="grid-lanes outside">
+  <div class="subgrid local"><div class="item edges">8</div></div>
+</div>
+<div class="grid-lanes outside">
+  <div class="subgrid local crossing"><div class="item edges">9</div></div>
+</div>
+<div class="grid-lanes outside">
+  <div class="subgrid local-line"><div class="item">10</div></div>
+</div>
+<div class="grid-lanes outside">
+  <div class="subgrid explicit-line"><div class="item">11</div></div>
+</div>
+<div class="grid-lanes named-parent">
+  <div class="subgrid"><div class="item">12</div></div>
+</div>

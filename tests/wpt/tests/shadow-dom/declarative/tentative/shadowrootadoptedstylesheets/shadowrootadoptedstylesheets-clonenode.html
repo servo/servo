@@ -284,4 +284,53 @@ promise_test(async (t) => {
     iframe.remove();
   }
 }, "document.importNode does NOT inherit the source document's import map resolution.");
+
+test(() => {
+  const inertDocument = Document.parseHTMLUnsafe(`
+    <div id="host">
+      <template shadowrootmode="open" shadowrootclonable
+                shadowrootserializable
+                shadowrootadoptedstylesheets="foo">
+        <span>inert</span>
+      </template>
+    </div>
+  `);
+  const clone = inertDocument.getElementById("host").cloneNode(true);
+  assert_not_equals(clone.shadowRoot, null);
+  assert_equals(clone.shadowRoot.adoptedStyleSheets.length, 0);
+  assert_true(clone.getHTML({serializableShadowRoots: true})
+    .includes('shadowrootadoptedstylesheets="foo"'));
+
+  const imported = document.importNode(clone, true);
+  assert_equals(imported.shadowRoot.adoptedStyleSheets.length, 1,
+    "The authored specifier is still resolved when importing into an active document.");
+}, "Cloning in an inert document preserves the attribute without resolving stylesheets.");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  iframe.srcdoc = `
+    <!DOCTYPE html>
+    <div id="host">
+      <template shadowrootmode="open" shadowrootclonable
+                shadowrootserializable
+                shadowrootadoptedstylesheets="data:text/css,span{color:green}">
+        <span>detached</span>
+      </template>
+    </div>
+  `;
+  await new Promise(resolve => {
+    iframe.onload = resolve;
+    document.body.appendChild(iframe);
+  });
+  const source = iframe.contentDocument.getElementById("host");
+  assert_equals(source.shadowRoot.adoptedStyleSheets.length, 1);
+  iframe.remove();
+
+  const clone = source.cloneNode(true);
+  assert_not_equals(clone.shadowRoot, null);
+  assert_equals(clone.shadowRoot.adoptedStyleSheets.length, 0);
+  assert_true(clone.getHTML({serializableShadowRoots: true})
+    .includes('shadowrootadoptedstylesheets="data:text/css,span{color:green}"'));
+}, "Cloning after an iframe is removed preserves the attribute without resolving stylesheets.");
 </script>

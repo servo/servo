@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .grid {
+    display: inline-grid;
+    grid-template-columns: max-content;
+    vertical-align: top;
+    border: 2px solid black;
+  }
+  .grid-lanes {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-template-rows: auto;
+    grid-column: 1;
+    height: 100px;
+    background: yellow;
+  }
+  .item {
+    display: grid;
+    height: 100%;
+    aspect-ratio: 1;
+    min-width: 0;
+    justify-self: start;
+    background: green;
+  }
+  .grid-lanes + .grid-lanes .item { background: purple; }
+</style>
+<div class="grid"><div class="grid-lanes"><div class="item"></div></div></div>
+<div class="grid">
+  <div class="grid-lanes" style="writing-mode: vertical-rl; grid-template-columns: none; grid-template-rows: subgrid">
+    <div class="item"></div>
+  </div>
+</div>
+<div class="grid">
+  <div class="grid-lanes"><div class="item" style="aspect-ratio: 2"></div></div>
+  <div class="grid-lanes" style="height: 150px"><div class="item"></div></div>
+</div>
+<div class="grid">
+  <div class="grid-lanes"><div class="item"></div></div>
+  <div class="grid-lanes" style="height: 150px"><div class="item" style="aspect-ratio: 2"></div></div>
+</div>

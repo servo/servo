@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Color HDR Level 1: Computation of colors using color() function syntax with HDR color spaces</title>
+<link rel="help" href="https://drafts.csswg.org/css-color-hdr-1/#predefined-HDR">
+<link rel="help" href="https://drafts.csswg.org/css-color-4/#resolving-color-function-values">
+<link rel="help" href="https://drafts.csswg.org/css-color-4/#serializing-color-function-values">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<div id="target"></div>
+<script>
+for (const colorSpace of [ "rec2100-pq", "rec2100-hlg", "rec2100-linear" ]) {
+    test_computed_value("color", `color(${colorSpace} 0% 0% 0%)`, `color(${colorSpace} 0 0 0)`);
+    test_computed_value("color", `color(${colorSpace} 10% 10% 10%)`, `color(${colorSpace} 0.1 0.1 0.1)`);
+    test_computed_value("color", `color(${colorSpace} .2 .2 25%)`, `color(${colorSpace} 0.2 0.2 0.25)`);
+    test_computed_value("color", `color(${colorSpace} 0 0 0 / 1)`, `color(${colorSpace} 0 0 0)`);
+    test_computed_value("color", `color(${colorSpace} 0% 0 0 / 0.5)`, `color(${colorSpace} 0 0 0 / 0.5)`);
+    test_computed_value("color", `color(${colorSpace} 20% 0 10/0.5)`, `color(${colorSpace} 0.2 0 10 / 0.5)`);
+    test_computed_value("color", `color(${colorSpace} 20% 0 10/50%)`, `color(${colorSpace} 0.2 0 10 / 0.5)`);
+    test_computed_value("color", `color(${colorSpace} 400% 0 10/50%)`, `color(${colorSpace} 4 0 10 / 0.5)`);
+    test_computed_value("color", `color(${colorSpace} 50% -160 160)`, `color(${colorSpace} 0.5 -160 160)`);
+    test_computed_value("color", `color(${colorSpace} 50% -200 200)`, `color(${colorSpace} 0.5 -200 200)`);
+    test_computed_value("color", `color(${colorSpace} 0 0 0 / -10%)`, `color(${colorSpace} 0 0 0 / 0)`);
+    test_computed_value("color", `color(${colorSpace} 0 0 0 / 110%)`, `color(${colorSpace} 0 0 0)`);
+    test_computed_value("color", `color(${colorSpace} 0 0 0 / 300%)`, `color(${colorSpace} 0 0 0)`);
+    test_computed_value("color", `color(${colorSpace} 200 200 200)`, `color(${colorSpace} 200 200 200)`);
+    test_computed_value("color", `color(${colorSpace} 200 200 200 / 200)`, `color(${colorSpace} 200 200 200)`);
+    test_computed_value("color", `color(${colorSpace} -200 -200 -200)`, `color(${colorSpace} -200 -200 -200)`);
+    test_computed_value("color", `color(${colorSpace} -200 -200 -200 / -200)`, `color(${colorSpace} -200 -200 -200 / 0)`);
+    test_computed_value("color", `color(${colorSpace} 200% 200% 200%)`, `color(${colorSpace} 2 2 2)`);
+    test_computed_value("color", `color(${colorSpace} 200% 200% 200% / 200%)`, `color(${colorSpace} 2 2 2)`);
+    test_computed_value("color", `color(${colorSpace} -200% -200% -200% / -200%)`, `color(${colorSpace} -2 -2 -2 / 0)`);
+    test_computed_value("color", `color(${colorSpace} calc(0.5 + 1) calc(0.5 - 1) calc(0.5) / calc(-0.5 + 1))`, `color(${colorSpace} 1.5 -0.5 0.5 / 0.5)`);
+    test_computed_value("color", `color(${colorSpace} calc(50% * 3) calc(-150% / 3) calc(50%) / calc(-50% * 3))`, `color(${colorSpace} 1.5 -0.5 0.5 / 0)`);
+
+    test_computed_value("color", `color(${colorSpace} none none none / none)`, `color(${colorSpace} none none none / none)`);
+    test_computed_value("color", `color(${colorSpace} none none none)`, `color(${colorSpace} none none none)`);
+    test_computed_value("color", `color(${colorSpace} 10% none none / none)`, `color(${colorSpace} 0.1 none none / none)`);
+    test_computed_value("color", `color(${colorSpace} none none none / 0.5)`, `color(${colorSpace} none none none / 0.5)`);
+    test_computed_value("color", `color(${colorSpace} 0 0 0 / none)`, `color(${colorSpace} 0 0 0 / none)`);
+
+    test_computed_value("color", `color(${colorSpace} calc(NaN) 0 0)`, `color(${colorSpace} 0 0 0)`);
+    test_computed_value("color", `color(${colorSpace} calc(0 / 0) 0 0)`, `color(${colorSpace} 0 0 0)`);
+
+    // calc(50% + (sign(1em - 10px) * 10%)), with its font relative units, must be evaluatated for computed value.
+    test_computed_value("color", `color(${colorSpace} calc(50% + (sign(1em - 10px) * 10%)) 0 0 / 0.5)`, `color(${colorSpace} 0.6 0 0 / 0.5)`);
+    test_computed_value("color", `color(${colorSpace} 0.5 0 0 / calc(50% + (sign(1em - 10px) * 10%)))`, `color(${colorSpace} 0.5 0 0 / 0.6)`);
+}
+
+// Opaque Rec BT.2100 PQ in color()
+test_computed_value("color", "color(rec2100-pq 1.00 0.50 0.200)", "color(rec2100-pq 1 0.5 0.2)", "[Rec BT.2100 PQ all numbers]");
+test_computed_value("color", "color(rec2100-pq 100% 50% 20%)", "color(rec2100-pq 1 0.5 0.2)", "[Rec BT.2100 PQ all percent]");
+test_computed_value("color", "color(rec2100-pq 100% 0.5 20%)", "color(rec2100-pq 1 0.5 0.2)", "[Rec BT.2100 PQ mixed number and percent]");
+test_computed_value("color", "color(rec2100-pq 1.00 50% 0.2)", "color(rec2100-pq 1 0.5 0.2)", "[Rec BT.2100 PQ mixed number and percent 2]");
+test_computed_value("color", "color(rec2100-pq none none none)", "color(rec2100-pq none none none)", "[Rec BT.2100 PQ all none]");
+test_computed_value("color", "color(rec2100-pq 1.00 none 0.2)", "color(rec2100-pq 1 none 0.2)", "[Rec BT.2100 PQ number and none]");
+test_computed_value("color", "color(rec2100-pq 100% none 20%)", "color(rec2100-pq 1 none 0.2)", "[Rec BT.2100 PQ percent and none]");
+test_computed_value("color", "color(rec2100-pq 100% none 0.2)", "color(rec2100-pq 1 none 0.2)", "[Rec BT.2100 PQ number, percent and none]");
+
+// non-unity alpha, Rec BT.2100 PQ in  color()
+test_computed_value("color", "color(rec2100-pq 1.00 0.50 0.200 / 0.6)", "color(rec2100-pq 1 0.5 0.2 / 0.6)", "[Rec BT.2100 PQ with alpha, all numbers]");
+test_computed_value("color", "color(rec2100-pq 100% 50% 20% / 60%)", "color(rec2100-pq 1 0.5 0.2 / 0.6)", "[Rec BT.2100 PQ with alpha, all percent]");
+test_computed_value("color", "color(rec2100-pq 100% 0.5 20% / 0.6)", "color(rec2100-pq 1 0.5 0.2 / 0.6)", "[Rec BT.2100 PQ with alpha, mixed number and percent]");
+test_computed_value("color", "color(rec2100-pq 1.00 50% 0.2 / 60%)", "color(rec2100-pq 1 0.5 0.2 / 0.6)", "[Rec BT.2100 PQ with alpha, mixed number and percent 2]");
+test_computed_value("color", "color(rec2100-pq none none none / none)", "color(rec2100-pq none none none / none)", "[Rec BT.2100 PQ with alpha, all none]");
+test_computed_value("color", "color(rec2100-pq 1.00 none 0.2 / none)", "color(rec2100-pq 1 none 0.2 / none)", "[Rec BT.2100 PQ with alpha, number and none]");
+test_computed_value("color", "color(rec2100-pq 100% none 20% / 30%)", "color(rec2100-pq 1 none 0.2 / 0.3)", "[Rec BT.2100 PQ with alpha, percent and none]");
+test_computed_value("color", "color(rec2100-pq 100% none 0.2 / 23.7%)", "color(rec2100-pq 1 none 0.2 / 0.237)", "[Rec BT.2100 PQ with alpha, number, percent and none]");
+
+// Opaque Rec BT.2100 HLG in color()
+test_computed_value("color", "color(rec2100-hlg 1.00 0.50 0.200)", "color(rec2100-hlg 1 0.5 0.2)", "[Rec BT.2100 HLG all numbers]");
+test_computed_value("color", "color(rec2100-hlg 100% 50% 20%)", "color(rec2100-hlg 1 0.5 0.2)", "[Rec BT.2100 HLG all percent]");
+test_computed_value("color", "color(rec2100-hlg 100% 0.5 20%)", "color(rec2100-hlg 1 0.5 0.2)", "[Rec BT.2100 HLG mixed number and percent]");
+test_computed_value("color", "color(rec2100-hlg 1.00 50% 0.2)", "color(rec2100-hlg 1 0.5 0.2)", "[Rec BT.2100 HLG mixed number and percent 2]");
+test_computed_value("color", "color(rec2100-hlg none none none)", "color(rec2100-hlg none none none)", "[Rec BT.2100 HLG all none]");
+test_computed_value("color", "color(rec2100-hlg 1.00 none 0.2)", "color(rec2100-hlg 1 none 0.2)", "[Rec BT.2100 HLG number and none]");
+test_computed_value("color", "color(rec2100-hlg 100% none 20%)", "color(rec2100-hlg 1 none 0.2)", "[Rec BT.2100 HLG percent and none]");
+test_computed_value("color", "color(rec2100-hlg 100% none 0.2)", "color(rec2100-hlg 1 none 0.2)", "[Rec BT.2100 HLG number, percent and none]");
+
+// non-unity alpha, Rec BT.2100 HLG in  color()
+test_computed_value("color", "color(rec2100-hlg 1.00 0.50 0.200 / 0.6)", "color(rec2100-hlg 1 0.5 0.2 / 0.6)", "[Rec BT.2100 HLG with alpha, all numbers]");
+test_computed_value("color", "color(rec2100-hlg 100% 50% 20% / 60%)", "color(rec2100-hlg 1 0.5 0.2 / 0.6)", "[Rec BT.2100 HLG with alpha, all percent]");
+test_computed_value("color", "color(rec2100-hlg 100% 0.5 20% / 0.6)", "color(rec2100-hlg 1 0.5 0.2 / 0.6)", "[Rec BT.2100 HLG with alpha, mixed number and percent]");
+test_computed_value("color", "color(rec2100-hlg 1.00 50% 0.2 / 60%)", "color(rec2100-hlg 1 0.5 0.2 / 0.6)", "[Rec BT.2100 HLG with alpha, mixed number and percent 2]");
+test_computed_value("color", "color(rec2100-hlg none none none / none)", "color(rec2100-hlg none none none / none)", "[Rec BT.2100 HLG with alpha, all none]");
+test_computed_value("color", "color(rec2100-hlg 1.00 none 0.2 / none)", "color(rec2100-hlg 1 none 0.2 / none)", "[Rec BT.2100 HLG with alpha, number and none]");
+test_computed_value("color", "color(rec2100-hlg 100% none 20% / 30%)", "color(rec2100-hlg 1 none 0.2 / 0.3)", "[Rec BT.2100 HLG with alpha, percent and none]");
+test_computed_value("color", "color(rec2100-hlg 100% none 0.2 / 23.7%)", "color(rec2100-hlg 1 none 0.2 / 0.237)", "[Rec BT.2100 HLG with alpha, number, percent and none]");
+
+// Opaque Rec BT.2100 Linear in color()
+test_computed_value("color", "color(rec2100-linear 1.00 0.50 0.200)", "color(rec2100-linear 1 0.5 0.2)", "[Rec BT.2100 Linear all numbers]");
+test_computed_value("color", "color(rec2100-linear 100% 50% 20%)", "color(rec2100-linear 1 0.5 0.2)", "[Rec BT.2100 Linear all percent]");
+test_computed_value("color", "color(rec2100-linear 100% 0.5 20%)", "color(rec2100-linear 1 0.5 0.2)", "[Rec BT.2100 Linear mixed number and percent]");
+test_computed_value("color", "color(rec2100-linear 1.00 50% 0.2)", "color(rec2100-linear 1 0.5 0.2)", "[Rec BT.2100 Linear mixed number and percent 2]");
+test_computed_value("color", "color(rec2100-linear none none none)", "color(rec2100-linear none none none)", "[Rec BT.2100 Linear all none]");
+test_computed_value("color", "color(rec2100-linear 1.00 none 0.2)", "color(rec2100-linear 1 none 0.2)", "[Rec BT.2100 Linear number and none]");
+test_computed_value("color", "color(rec2100-linear 100% none 20%)", "color(rec2100-linear 1 none 0.2)", "[Rec BT.2100 Linear percent and none]");
+test_computed_value("color", "color(rec2100-linear 100% none 0.2)", "color(rec2100-linear 1 none 0.2)", "[Rec BT.2100 Linear number, percent and none]");
+
+// non-unity alpha, Rec BT.2100 Linear in  color()
+test_computed_value("color", "color(rec2100-linear 1.00 0.50 0.200 / 0.6)", "color(rec2100-linear 1 0.5 0.2 / 0.6)", "[Rec BT.2100 Linear with alpha, all numbers]");
+test_computed_value("color", "color(rec2100-linear 100% 50% 20% / 60%)", "color(rec2100-linear 1 0.5 0.2 / 0.6)", "[Rec BT.2100 Linear with alpha, all percent]");
+test_computed_value("color", "color(rec2100-linear 100% 0.5 20% / 0.6)", "color(rec2100-linear 1 0.5 0.2 / 0.6)", "[Rec BT.2100 Linear with alpha, mixed number and percent]");
+test_computed_value("color", "color(rec2100-linear 1.00 50% 0.2 / 60%)", "color(rec2100-linear 1 0.5 0.2 / 0.6)", "[Rec BT.2100 Linear with alpha, mixed number and percent 2]");
+test_computed_value("color", "color(rec2100-linear none none none / none)", "color(rec2100-linear none none none / none)", "[Rec BT.2100 Linear with alpha, all none]");
+test_computed_value("color", "color(rec2100-linear 1.00 none 0.2 / none)", "color(rec2100-linear 1 none 0.2 / none)", "[Rec BT.2100 Linear with alpha, number and none]");
+test_computed_value("color", "color(rec2100-linear 100% none 20% / 30%)", "color(rec2100-linear 1 none 0.2 / 0.3)", "[Rec BT.2100 Linear with alpha, percent and none]");
+test_computed_value("color", "color(rec2100-linear 100% none 0.2 / 23.7%)", "color(rec2100-linear 1 none 0.2 / 0.237)", "[Rec BT.2100 Linear with alpha, number, percent and none]");
+
+// Different case
+test_computed_value("color", "color(Rec2100-PQ 0.6 0.7 0.8)", "color(rec2100-pq 0.6 0.7 0.8)", "[Different case for Rec BT.2100 PQ]");
+test_computed_value("color", "color(REC2100-hlg 0.6 0.7 0.8)", "color(rec2100-hlg 0.6 0.7 0.8)", "[Different case for Rec BT.2100 HLG]");
+test_computed_value("color", "color(rec2100-LINEAR 0.6 0.7 0.8)", "color(rec2100-linear 0.6 0.7 0.8)", "[Different case for Rec BT.2100 Linear]");
+</script>

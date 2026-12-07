@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<title>Text track cues ending at the current playback position</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#time-marches-on">
+<script src="/common/media.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// https://html.spec.whatwg.org/multipage/media.html#time-marches-on
+// - Current cues: start time <= current playback position < end time.
+// - Missed cues (normal playback only): start time >= last time and
+//   end time <= current playback position.
+
+function createVideo(t) {
+  const video = document.createElement('video');
+  video.muted = true;
+  document.body.appendChild(video);
+  t.add_cleanup(() => video.remove());
+  return video;
+}
+
+function addHiddenTrack(video) {
+  const track = video.addTextTrack('subtitles');
+  track.mode = 'hidden';
+  return track;
+}
+
+promise_test(async t => {
+  const video = createVideo(t);
+  const track = addHiddenTrack(video);
+  const endingCue = new VTTCue(1, 2, 'Ends at 2s.');
+  const activeCue = new VTTCue(2, 3, 'Starts at 2s.');
+  const zeroLengthCue = new VTTCue(2, 2, 'Zero-length cue at 2s.');
+  endingCue.onenter = t.unreached_func('endingCue should not become active');
+  zeroLengthCue.onenter = t.unreached_func('zeroLengthCue should not become active');
+  track.addCue(endingCue);
+  track.addCue(activeCue);
+  track.addCue(zeroLengthCue);
+
+  const watcher = new EventWatcher(t, video, ['loadedmetadata', 'seeked']);
+  video.src = getVideoURI('/media/test');
+  await watcher.wait_for('loadedmetadata');
+  video.currentTime = 2;
+  await watcher.wait_for('seeked');
+
+  assert_equals(video.currentTime, 2);
+  assert_equals(track.activeCues.length, 1);
+  assert_equals(track.activeCues[0], activeCue);
+}, 'Seeking to a cue end time: the ending cue is not active');
+
+promise_test(async t => {
+  const video = createVideo(t);
+  const track = addHiddenTrack(video);
+  const watcher = new EventWatcher(t, video, ['loadedmetadata', 'seeked', 'ended']);
+  video.src = getVideoURI('/media/test');
+  await watcher.wait_for('loadedmetadata');
+
+  const duration = video.duration;
+  const endingCue = new VTTCue(duration - 0.2, duration, 'Ends at the end of the media.');
+  const zeroLengthCue = new VTTCue(duration, duration, 'Zero-length cue at the end of the media.');
+  const events = [];
+  for (const [cue, name] of [[endingCue, 'endingCue'], [zeroLengthCue, 'zeroLengthCue']]) {
+    cue.onenter = () => events.push(name + ':enter');
+    cue.onexit = () => events.push(name + ':exit');
+  }
+  track.addCue(endingCue);
+  track.addCue(zeroLengthCue);
+
+  video.currentTime = duration - 0.5;
+  await watcher.wait_for('seeked');
+  // The zero-length cue is a missed cue at the end of the media resource, so
+  // its exit event is the last cue event dispatched for this test.
+  const zeroLengthCueExit = new Promise(resolve => {
+    zeroLengthCue.addEventListener('exit', resolve, { once: true });
+  });
+  video.play();
+  await watcher.wait_for('ended');
+  // Workaround for Blink bug https://crbug.com/589237154: "time marches on"
+  // is not run when playback reaches the end of the media resource, so cues
+  // ending at the duration are not updated. Adding and removing a cue runs
+  // "time marches on" at the current playback position.
+  const trigger = new VTTCue(0, 0.1, 'Trigger.');
+  track.addCue(trigger);
+  track.removeCue(trigger);
+  await zeroLengthCueExit;
+
+  assert_equals(video.currentTime, video.duration);
+  assert_equals(track.activeCues.length, 0);
+  assert_array_equals(events.filter(e => e.startsWith('endingCue')),
+                      ['endingCue:enter', 'endingCue:exit']);
+  assert_array_equals(events.filter(e => e.startsWith('zeroLengthCue')),
+                      ['zeroLengthCue:enter', 'zeroLengthCue:exit']);
+}, 'Playback reaching a cue end time: enter and exit are dispatched once and no cue is active');
+</script>

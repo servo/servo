@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Upgrading a form-associated custom element before position-try layout must not leave layout dirty</title>
+<link rel="help" href="https://issues.chromium.org/issues/590188316">
+<style>
+  #outer {
+    position: relative;
+    width: 175px;
+  }
+  #late {
+    position: absolute;
+    top: 0;
+    left: 400px;
+    width: 16px;
+    height: 20px;
+    position-try-fallbacks: --fallback;
+  }
+  @position-try --fallback {
+    left: 2px;
+  }
+  fieldset:has(> legend > x-control:valid) ~ #outer #late {
+    position: static;
+  }
+</style>
+<fieldset>
+  <legend><x-control></x-control></legend>
+</fieldset>
+<div id="outer">
+  <div>
+    <div id="late"></div>
+  </div>
+</div>
+<script>
+  document.body.offsetWidth;
+
+  customElements.define('x-control', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      this.internals = this.attachInternals();
+    }
+  });
+
+  // Trigger position-try fallback recalculation during layout. If :valid
+  // invalidation was skipped on upgrade, #late transitions from absolute to
+  // static mid-layout and leaves its parent needing layout.
+  document.getElementById('outer').style.width = '176px';
+  document.body.offsetWidth;
+</script>

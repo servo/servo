@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IntersectionObserverV2: an occluder sharing an external reference filter with a smaller element still occludes</title>
+<link rel="help" href="https://w3c.github.io/IntersectionObserver/v2/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { margin: 0; }
+  #target {
+    position: absolute;
+    left: 400px;
+    top: 10px;
+    width: 100px;
+    height: 100px;
+    background: green;
+  }
+  /* Both .filtered divs match identical rules and reference the same
+     objectBoundingBox filter, while their hidden children give them different
+     shrink-to-fit sizes (200x200 vs 1x1) without contributing visible
+     hit-test boxes of their own. */
+  .filtered {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: blue;
+    filter: url(../resources/obb-offset-filter.svg#f);
+  }
+  .spacer-big { width: 200px; height: 200px; visibility: hidden; }
+  .spacer-tiny { width: 1px; height: 1px; visibility: hidden; }
+</style>
+<div id="target"></div>
+<div class="filtered"><div class="spacer-big"></div></div>
+<div class="filtered"><div class="spacer-tiny"></div></div>
+<script>
+async_test(t => {
+  const target = document.getElementById("target");
+  window.addEventListener("load", t.step_func(() => {
+    const observer1 = new IntersectionObserver(t.step_func(entries => {
+      observer1.disconnect();
+      const entry = entries[entries.length - 1];
+      assert_true(entry.isVisible, "Initially unoccluded");
+      // Move target underneath the 200x200 filtered box (but clear of the
+      // 1x1 box at (0, 0)), then start a fresh observer so an entry is
+      // delivered immediately even if occlusion is broken and isVisible stays
+      // true.
+      target.style.left = "10px";
+      requestAnimationFrame(() => requestAnimationFrame(t.step_func(() => {
+        const observer2 = new IntersectionObserver(t.step_func(entries2 => {
+          observer2.disconnect();
+          const entry2 = entries2[entries2.length - 1];
+          assert_false(entry2.isVisible,
+                       "Target is occluded by the filtered 200x200 box");
+          t.done();
+        }), {trackVisibility: true, delay: 100});
+        observer2.observe(target);
+      })));
+    }), {trackVisibility: true, delay: 100});
+    observer1.observe(target);
+  }));
+}, "An occluder's filter bounds do not depend on another element sharing its reference filter");
+</script>

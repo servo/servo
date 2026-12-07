@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: widows/orphans do not affect line-count-based discard clamps</title>
+<link rel="author" title="Florian Rivoal" href="https://florian.rivoal.net">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#max-lines">
+<link rel="match" href="../reference/line-clamp-054-ref.html">
+<meta name="assert" content="widows/orphans have no effect on clamping done through max-lines">
+<style>
+.no-orphans {
+    orphans: 2; /* that's the initial value, but we're testing it explicitely */
+    line-clamp: 1;
+    /* if orphans applied, we wouldn't leave a single line alone,
+     so it would move with the rest and we'd get 0.
+     */
+}
+.no-widows {
+    widows: 2; /* that's the initial value, but we're testing it explicitely */
+    orphans: 1;
+    line-clamp: 2;
+    /* if widows applied, we wouldn't allow a single line alone after the clamp pont,
+     so we'd move would move the previous line along,
+     and would be left with 1.
+     */
+}
+</style>
+
+<p>This test passes if the first block below has exactly 2 lines, and the next one has exactly 1 line.
+
+<div class=no-widows>
+    Line 1<br>
+    Line 2<br>
+    Line 3
+</div>
+
+<hr>
+
+<div class=no-orphans>
+    Line 1<br>
+    Line 2<br>
+    Line 3
+</div>
+

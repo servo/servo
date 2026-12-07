@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>COLR foreground layer is transparent with a transparent fill and paint-order: stroke</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-fill-color">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-stroke">
+<link rel="match" href="webkit-text-stroke-colr-foreground-color-004-ref.html">
+<meta name="assert" content="The foreground color is the fill color regardless of paint-order.">
+<style>
+@font-face {
+  font-family: "COLR-foreground";
+  src: url("resources/COLR-foreground-color-test-font.ttf");
+}
+div {
+  font: 100px/1.2 "COLR-foreground", fantasy;
+  margin: 10px;
+}
+div { color: green; -webkit-text-fill-color: transparent; paint-order: stroke fill; -webkit-text-stroke: 6px red; }
+</style>
+<div>A</div>
+</html>

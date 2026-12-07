@@ -27,7 +27,7 @@ jobs:
 
   generate-matrix:
     name: Generate test matrix
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     outputs:
       matrix: ${{ steps.gen.outputs.matrix }}
     steps:

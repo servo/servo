@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Orthogonal subgrid contributions follow the resolved stacking size</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#track-sizing">
+<link rel="match" href="grid-lanes-subgrid-005-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  .grid {
+    display: inline-grid;
+    grid-template-columns: auto;
+    font: 10px/1 Ahem;
+    margin: 4px;
+    border: 2px solid black;
+    background: gold;
+    vertical-align: top;
+  }
+  .min-content {
+    grid-template-columns: min-content;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    justify-self: start;
+    background: lightblue;
+  }
+  .item {
+    writing-mode: vertical-rl;
+    justify-self: start;
+    color: green;
+  }
+  .vertical-lr .item {
+    writing-mode: vertical-lr;
+  }
+</style>
+<div class="grid">
+  <div class="subgrid"><div class="item">XXX XXX XXX</div></div>
+  <div>XX</div>
+</div>
+<div class="grid min-content">
+  <div class="subgrid"><div class="item">XXX XXX XXX</div></div>
+  <div>XX</div>
+</div>
+<div class="grid vertical-lr">
+  <div class="subgrid"><div class="item">XXX XXX XXX</div></div>
+  <div>XX</div>
+</div>
+<div class="grid short-words">
+  <div class="subgrid"><div class="item">XX XX XX XX</div></div>
+  <div>XX</div>
+</div>

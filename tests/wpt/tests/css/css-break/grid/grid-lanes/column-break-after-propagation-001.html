@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Column grid lanes propagate break-after from non-last lanes</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-axis-pagination">
+<link rel="help" href="https://drafts.csswg.org/css-break/#break-propagation">
+<link rel="match" href="column-break-after-propagation-001-ref.html">
+<style>
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 0;
+    width: 100px;
+    height: 100px;
+    background: lightgray;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: 25px 25px;
+  }
+  .col1 {
+    grid-column: 1;
+    height: 50px;
+    background: blue;
+    break-after: column;
+  }
+  .col2 {
+    grid-column: 2;
+    height: 50px;
+    background: teal;
+  }
+  .after {
+    height: 50px;
+    background: green;
+  }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="col1"></div>
+    <div class="col2"></div>
+  </div>
+  <div class="after"></div>
+</div>

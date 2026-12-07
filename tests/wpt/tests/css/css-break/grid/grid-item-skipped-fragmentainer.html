@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<title>Grid item skipped by one fragmentainer is placed in the next</title>
+<meta name="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com" />
+<link rel="help" href="https://drafts.csswg.org/css-break/#break-between">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="columns: 2; column-gap: 0; column-fill: auto; width: 100px; height: 100px; background: red;">
+  <div style="display: grid; grid-template-rows: 110px 100px;">
+    <div style="contain: size; height: 150px;">
+      <div style="height: 100px; background: green;"></div>
+    </div>
+    <div style="height: 100px; background: green;"></div>
+  </div>
+</div>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<style>
+  body { margin: 0; }
+  .lanes { position: relative; display: flex; width: 180px; gap: 20px; }
+  .lane { display: grid; gap: 20px; width: 80px; }
+  .item { height: 40px; background: lightgray; }
+  .tall { height: 160px; }
+  .row-rule { position: absolute; background: orange; }
+  .column-rule { position: absolute; left: 86px; width: 8px; background: blue; }
+</style>
+<div class="lanes">
+  <div class="lane">
+    <div class="item"></div>
+    <div class="item"></div>
+    <div class="item"></div>
+    <div class="item"></div>
+  </div>
+  <div class="lane">
+    <div class="item"></div>
+    <div class="item tall"></div>
+  </div>
+  <div class="row-rule" style="left: 0; top: 40px; width: 90px; height: 20px;"></div>
+  <div class="row-rule" style="left: 90px; top: 48px; width: 90px; height: 4px;"></div>
+  <div class="row-rule" style="left: 0; top: 106px; width: 90px; height: 8px;"></div>
+  <div class="row-rule" style="left: 0; top: 168px; width: 90px; height: 4px;"></div>
+  <div class="column-rule" style="top: 0; height: 60px;"></div>
+  <div class="column-rule" style="top: 64px; height: 50px;"></div>
+  <div class="column-rule" style="top: 124px; height: 48px;"></div>
+  <div class="column-rule" style="top: 184px; height: 36px;"></div>
+</div>

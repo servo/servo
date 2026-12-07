@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: no row rule at an unforced column break in grid lanes</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 300px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 140px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .column { left: 68px; top: 0; width: 4px; height: 100%; background: blue; }
+  .row { width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 90px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 100px"></div>
+    <div class="column"></div>
+  </div>
+  <div class="fragment" style="left: 160px; height: 92px">
+    <div class="item" style="left: 0; top: 0; height: 36px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 20px"></div>
+    <div class="item" style="left: 0; top: 56px; height: 24px"></div>
+    <div class="item" style="left: 80px; top: 40px; height: 52px"></div>
+    <div class="row" style="left: 0; top: 44px"></div>
+    <div class="row" style="left: 80px; top: 28px"></div>
+    <div class="column"></div>
+  </div>
+</div>

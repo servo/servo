@@ -12,7 +12,8 @@
 // change what .value (user units) resolves to, while .valueInSpecifiedUnits
 // stays the same.
 
-setup(function() {
+promise_setup(async function() {
+  await document.fonts.load("20px Ahem");
   let svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svgElement.setAttribute("width", "200");
   svgElement.setAttribute("height", "100");
@@ -27,7 +28,7 @@ setup(function() {
   window.length = rectElement.x.baseVal;
 });
 
-test(function() {
+promise_test(async function() {
   // 40px with font-size 20px → 2em, value = 40.
   length.valueAsString = "40px";
   length.convertToSpecifiedUnits(SVGLength.SVG_LENGTHTYPE_EMS);
@@ -47,7 +48,7 @@ test(function() {
   assert_equals(length.value, 40);
 }, document.title + ", changing em basis");
 
-test(function() {
+promise_test(async function() {
   // 40px with font-size 20px → 2em, then double font-size to 40px.
   length.valueAsString = "40px";
   length.convertToSpecifiedUnits(SVGLength.SVG_LENGTHTYPE_EMS);
@@ -64,7 +65,7 @@ test(function() {
   document.body.offsetWidth;
 }, document.title + ", doubling em basis doubles value");
 
-test(function() {
+promise_test(async function() {
   // Convert to ex, then change font-size.
   length.valueAsString = "20px";
   length.convertToSpecifiedUnits(SVGLength.SVG_LENGTHTYPE_EXS);
@@ -84,7 +85,7 @@ test(function() {
   assert_approx_equals(length.value, 20, 0.1);
 }, document.title + ", changing ex basis");
 
-test(function() {
+promise_test(async function() {
   // Inherited font-size: set font-size on parent SVG, not on rect.
   rectElement.style.fontSize = "";
   svgElement.style.fontSize = "24px";

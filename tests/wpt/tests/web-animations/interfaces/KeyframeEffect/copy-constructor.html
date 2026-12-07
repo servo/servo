@@ -107,5 +107,72 @@ test(t => {
   assert_equals(timingA.easing, timingB.easing, 'same easing');
 }, 'Copied KeyframeEffect has the same timing content');
 
+test(t => {
+  const style = document.createElement('style');
+  style.textContent =
+      '.important-target { color: rgb(0, 128, 0) !important; }';
+  document.head.append(style);
+  t.add_cleanup(() => style.remove());
+
+  const source = createDiv(t);
+  source.style.opacity = '1';
+  source.style.transition = 'opacity 100s';
+  getComputedStyle(source).opacity;
+  source.style.opacity = '0.5';
+
+  const transition = source.getAnimations()[0];
+  assert_true(!!transition, 'CSS transition was started');
+
+  const target = createDiv(t);
+  target.className = 'important-target';
+  const copy = new KeyframeEffect(transition.effect);
+  copy.setKeyframes({ color: ['rgb(255, 0, 0)', 'rgb(255, 0, 0)'] });
+  copy.target = target;
+
+  const anim = new Animation(copy, document.timeline);
+  anim.play();
+  t.add_cleanup(() => anim.cancel());
+
+  assert_equals(
+      getComputedStyle(target).color, 'rgb(0, 128, 0)',
+      'copied transition effect must not override !important rules');
+}, 'Copied KeyframeEffect from a CSSTransition does not inherit transition ' +
+   'cascade priority');
+
+promise_test(async t => {
+  const source = createDiv(t);
+  source.style.opacity = '1';
+  source.style.transition = 'opacity 100s';
+  getComputedStyle(source).opacity;
+  source.style.opacity = '0.5';
+
+  const transition = source.getAnimations()[0];
+  assert_true(!!transition, 'CSS transition was started');
+  await transition.ready;
+  await waitForAnimationFrames(2);
+
+  const unexpectedEvents = [];
+  const types = [
+    'transitionrun', 'transitionstart', 'transitionend', 'transitioncancel',
+  ];
+  for (const type of types) {
+    source.addEventListener(type, e => unexpectedEvents.push(e.type));
+  }
+
+  const copy = new KeyframeEffect(transition.effect);
+  const anim = new Animation(copy, document.timeline);
+  anim.play();
+  await anim.ready;
+  anim.finish();
+  anim.cancel();
+  await waitForAnimationFrames(2);
+
+  assert_array_equals(
+      unexpectedEvents, [],
+      'playing/finishing/cancelling a copied transition effect must not ' +
+      'fire CSS transition events');
+}, 'Copied KeyframeEffect from a CSSTransition does not share its event ' +
+   'delegate');
+
 </script>
 </body>

@@ -1,0 +1,40 @@
+<!doctype html>
+<title>Stylesheet invalidation for ::part()::details-content::before</title>
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#part">
+<link rel="help" href="https://crbug.com/590200902">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="docStyle">
+  #host::part(d)::details-content::before {
+    content: "";
+    display: block;
+    height: 20px;
+  }
+</style>
+<div id="host">
+  <template shadowrootmode="open">
+    <details id="details" part="d" open>
+      <summary style="display: none">Summary</summary>
+    </details>
+  </template>
+</div>
+<script>
+test(() => {
+  const details = host.shadowRoot.getElementById("details");
+  const sheet = docStyle.sheet;
+
+  assert_equals(details.getBoundingClientRect().height, 20,
+    "initial ::part(d)::details-content::before height applies");
+
+  const idx = sheet.insertRule(
+    "#host::part(d)::details-content::before { height: 60px; }",
+    sheet.cssRules.length
+  );
+  assert_equals(details.getBoundingClientRect().height, 60,
+    "insertRule invalidates ::part(d)::details-content::before");
+
+  sheet.deleteRule(idx);
+  assert_equals(details.getBoundingClientRect().height, 20,
+    "deleteRule invalidates ::part(d)::details-content::before");
+}, "Stylesheet rule mutation invalidates ::part()::details-content::before");
+</script>

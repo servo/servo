@@ -61,9 +61,9 @@ function runInSandboxedFrame(t, sandbox, script) {
 
   const done = new Promise(resolve => {
     window.addEventListener("message", function onMessage(event) {
-      if (event.source === iframe.contentWindow && event.data === "done") {
+      if (event.source === iframe.contentWindow && event.data?.type === "done") {
         window.removeEventListener("message", onMessage);
-        resolve();
+        resolve(event.data.result);
       }
     });
   });
@@ -72,8 +72,10 @@ function runInSandboxedFrame(t, sandbox, script) {
     <iframe name="target"></iframe>
     <script>
       ${MAKE_FORM}
-      ${script}
-      parent.postMessage("done", "*");
+      const result = (() => {
+        ${script}
+      })();
+      parent.postMessage({type: "done", result}, "*");
     <\/script>
   `;
   document.body.appendChild(iframe);
@@ -114,4 +116,62 @@ promise_test(async t => {
   assert_equals(await takeStash(key), null);
 }, "A document sandboxed without allow-forms cannot perform a form submission " +
    "built in a data document");
+
+for (const method of ["get", "post"]) {
+  for (const allowForms of [false, true]) {
+    promise_test(async t => {
+      const firedFormData = await runInSandboxedFrame(
+          t, `allow-scripts${allowForms ? " allow-forms" : ""}`, `
+        const { form } = makeForm(document, "${token()}");
+        form.method = "${method}";
+        form.action = "/common/blank.html";
+        let firedFormData = false;
+        form.addEventListener("formdata", () => { firedFormData = true; });
+        form.submit();
+        return firedFormData;
+      `);
+      assert_equals(firedFormData, allowForms);
+    }, `Sandboxed ${method.toUpperCase()} submit() ` +
+       `${allowForms ? "with" : "without"} allow-forms ` +
+       `${allowForms ? "fires" : "does not fire"} formdata`);
+  }
+}
+
+for (const allowForms of [false, true]) {
+  promise_test(async t => {
+    const dialogOpen = await runInSandboxedFrame(
+        t, `allow-scripts${allowForms ? " allow-forms" : ""}`, `
+      const dialog = document.createElement("dialog");
+      dialog.innerHTML = '<form method="dialog"></form>';
+      document.body.appendChild(dialog);
+      dialog.show();
+      dialog.querySelector("form").submit();
+      return dialog.open;
+    `);
+    assert_equals(dialogOpen, !allowForms);
+  }, `Sandboxed submit() ${allowForms ? "with" : "without"} allow-forms ` +
+     `${allowForms ? "closes" : "does not close"} a dialog`);
+
+  promise_test(async t => {
+    const key = token();
+    t.add_cleanup(() => document.getElementById(key)?.remove());
+    const adopted = await runInSandboxedFrame(
+        t, `allow-scripts allow-same-origin${allowForms ? " allow-forms" : ""}`, `
+      const { form } = makeForm(parent.document, "${key}");
+      form.id = "${key}";
+      form.addEventListener("formdata", () => document.body.appendChild(form));
+      form.submit();
+      return form.ownerDocument === document && form.isConnected;
+    `);
+    assert_true(adopted);
+    if (allowForms) {
+      assert_equals(await waitForStash(t, key), "submitted");
+    } else {
+      await new Promise(resolve => t.step_timeout(resolve, 1000));
+      assert_equals(await takeStash(key), null);
+    }
+  }, "A form adopted during formdata into a live sandboxed document " +
+     `${allowForms ? "with" : "without"} allow-forms ` +
+     `${allowForms ? "can" : "cannot"} submit`);
+}
 </script>

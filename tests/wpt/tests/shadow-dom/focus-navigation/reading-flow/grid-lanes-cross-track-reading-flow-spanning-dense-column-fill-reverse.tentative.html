@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes: Dense packing retains spanner occupancy with different lane trees: column, fill-reverse</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#reading-flow">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-layout">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/5675#issuecomment-4848519759">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/shadow-dom.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/focus-utils.js"></script>
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-spanning.css">
+
+<body>
+<!--
++---+---+---+
+|   | B |   |
+|   |   |   |
+|   | B |   |
+|   |   |   |
+|   | B |   |
+|   |   |   |
+|   | B |   |
+|   |   |   |
+|   | B |   |
++---+---+---+
+|   S   | D |
++---+---+---+
+| A | E | C |
++---+---+---+
+-->
+<div class="test-case"
+     data-expect="before,s,b,d,a,e,c,after"
+     data-description="Dense packing retains spanner occupancy with different lane trees: column, fill-reverse">
+  <button id="before">Before</button>
+  <div class="lanes columns" style="grid-lanes-direction: column fill-reverse; grid-lanes-pack: dense">
+    <div id="a" tabindex="0" style="grid-column: 1">A</div>
+    <div id="s" tabindex="0" style="grid-column: 1 / span 2">S</div>
+    <div id="b" tabindex="0" style="grid-column: 2; block-size: 100px">B</div>
+    <div id="c" tabindex="0" style="grid-column: 3">C</div>
+    <div id="d" tabindex="0" style="grid-column: 3">D</div>
+    <div id="e" tabindex="0" style="grid-column: 2">E</div>
+  </div>
+  <button id="after">After</button>
+</div>
+
+<script>
+runFocusTestCases();
+</script>

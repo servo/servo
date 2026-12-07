@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Nested inlines with inline-axis padding and bidi continuations</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/bidi-nested-inline-padding-001-ref.html">
+<link rel=help href="https://bugzilla.mozilla.org/show_bug.cgi?id=2099055">
+<style>
+div { font: 20px/1 sans-serif; margin: 10px; }
+.r { padding-right: 10px; }
+.l { padding-left: 10px; }
+.b { border-left: 3px solid blue; padding-right: 10px; }
+.rtl { direction: rtl; }
+.embed { direction: ltr; unicode-bidi: embed; }
+</style>
+<div><span><span class=r>&#x5d0;&#x5d1;1&#x5d2;</span></span></div>
+<div><span><span class=l>&#x5d0;&#x5d1;1&#x5d2;</span></span></div>
+<div><span><span><span class=b>&#x5d0;&#x5d1;1&#x5d2;</span></span></span></div>
+<div class=rtl><span><span class="embed r">&#x5d0;&#x5d1;1&#x5d2;</span></span></div>
+<div class=rtl><span><span class="embed l">&#x5d0;&#x5d1;1&#x5d2;</span></span></div>
+<div class=rtl><span><span><span class="embed b">&#x5d0;&#x5d1;1&#x5d2;</span></span></span></div>

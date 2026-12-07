@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: row gap suppression at a forced column break in one grid track</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-003-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 460px;
+    height: 100px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(3, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid gold;
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .third { grid-column: 3; }
+  .forced { break-before: column; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 40px"></div>
+    <div class="second" style="height: 26px"></div>
+    <div class="third" style="height: 60px"></div>
+    <!-- The forced break does not interrupt placement in the other tracks. -->
+    <div class="first forced" style="height: 48px"></div>
+    <div class="second" style="height: 74px"></div>
+    <div class="third" style="height: 54px"></div>
+    <div class="first" style="height: 22px"></div>
+    <div class="second" style="height: 32px"></div>
+    <div class="third" style="height: 26px"></div>
+  </div>
+</div>

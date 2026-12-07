@@ -25,7 +25,9 @@
 
       // We decode the image to get the natural size (though it's a constant)
       await image.decode();
-      const naturalSize = image.width * image.height;
+      const naturalWidth = image.width;
+      const naturalHeight = image.height;
+      const naturalSize = naturalWidth * naturalHeight;
       const container = popup.document.createElement('div');
       container.appendChild(image);
 
@@ -50,7 +52,9 @@
 
       return {
         lcpSize: await entryReported,
-        naturalSize
+        naturalSize,
+        naturalWidth,
+        naturalHeight
       };
     }
 
@@ -76,9 +80,11 @@
     }, 'A downscaled image (width/height) should report the displayed size');
 
     promise_test(async t => {
-      const { naturalSize, lcpSize } = await load_image_and_get_lcp_size(t,
+      const { naturalWidth, naturalHeight, lcpSize } = await load_image_and_get_lcp_size(t,
         { transform: 'scale(0.5)' });
-      assert_approx_equals(Math.floor(lcpSize), Math.floor(naturalSize / 4), 2);
+      // The effective visual size rounds each dimension up to the nearest integer.
+      assert_equals(lcpSize,
+                    Math.ceil(naturalWidth * 0.5) * Math.ceil(naturalHeight * 0.5));
     }, 'A downscaled image (using scale) should report the displayed size');
 
     promise_test(async t => {
@@ -87,13 +93,16 @@
       assert_equals(lcpSize, naturalSize);
     }, 'An upscaled image (width/height) should report the natural size');
 
-    /* TODO(crbug.com/1484431):
-    Need to dig deeper into this test, to verify the implementation of scale()
-    Currently unable to upscale image*/
     promise_test(async t => {
+      // Scale from the top left so the scaled image stays fully in the
+      // viewport; otherwise the viewport intersection reduces the effective
+      // visual size.
       const { naturalSize, lcpSize } = await load_image_and_get_lcp_size(t,
-        { transform: 'scale(1.0)' });
-      assert_equals(Math.floor(lcpSize), Math.floor(naturalSize));
+        {
+          'transform-origin': 'top left',
+          transform: 'scale(2.0)'
+        });
+      assert_equals(lcpSize, naturalSize);
     }, 'An upscaled image (using scale) should report the natural size');
 
     promise_test(async t => {

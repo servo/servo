@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Display: display-visibility: none generates no box</title>
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#display-visibility">
+<link rel="match" href="display-visibility-none-rendering-ref.html">
+<meta name="assert"
+      content="An element with display-visibility: none generates no box,
+               so it neither splits a run of table-cell siblings into separate
+               anonymous tables nor affects counters.">
+<style>
+  body { counter-reset: n; border-collapse: collapse; }
+  .cell { display: table-cell; border: solid; padding: 0.5em; counter-increment: n; }
+  .cell::before { content: counter(n); }
+  .removed { display-visibility: none; counter-increment: n 10; }
+  .removed::before { counter-increment: n 100; }
+</style>
+<div class="cell"></div>
+<div class="removed">Removed</div>
+<div class="cell"></div>

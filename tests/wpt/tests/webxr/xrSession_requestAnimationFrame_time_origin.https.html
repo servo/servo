@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<title>XRSession animation frame callbacks get a time relative to the time origin</title>
+<link rel="help" href="https://immersive-web.github.io/webxr/#xr-animation-frame">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/webxr_util.js"></script>
+<script src="resources/webxr_test_constants.js"></script>
+<script>
+const ONE_SECOND = 1000;
+
+// Start the sessions well after the time origin.
+promise_setup(() => new Promise(resolve => step_timeout(resolve, 2 * ONE_SECOND)));
+
+const testFunction = async (session) => {
+  const time = await new Promise(resolve => session.requestAnimationFrame(resolve));
+  assert_approx_equals(time, performance.now(), ONE_SECOND);
+};
+
+xr_session_promise_test("The time passed to the animation frame callbacks of an immersive session is relative to the time origin",
+  testFunction, TRACKED_IMMERSIVE_DEVICE, 'immersive-vr');
+xr_session_promise_test("The time passed to the animation frame callbacks of an inline session is relative to the time origin",
+  testFunction, TRACKED_IMMERSIVE_DEVICE, 'inline');
+</script>

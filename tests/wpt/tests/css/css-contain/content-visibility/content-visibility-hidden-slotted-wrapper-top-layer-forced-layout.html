@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: top-layer popover in wrapper slotted into hidden lock stays detached after forced layout</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #pop {
+    position: fixed; inset: 0; width: 100px; height: 100px;
+    margin: 0; padding: 0; border: 0; background: red;
+  }
+  #pop::backdrop { display: none; }
+</style>
+<div id="host">
+  <template shadowrootmode="open">
+    <style>#lock { contain: strict; width: 200px; height: 200px; }</style>
+    <slot name="open"></slot>
+    <div id="lock"><slot name="locked"></slot></div>
+  </template>
+  <div id="wrapper" slot="open">
+    <div id="pop" popover="manual">FAIL</div>
+  </div>
+</div>
+<script>
+promise_test(async () => {
+  const lock = host.shadowRoot.getElementById("lock");
+  lock.offsetWidth;
+  lock.style.contentVisibility = "hidden";
+  lock.offsetWidth;
+
+  pop.showPopover();
+  pop.offsetWidth;
+  assert_equals(document.elementFromPoint(50, 50), pop);
+
+  wrapper.slot = "locked";
+  wrapper.offsetWidth;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+
+  assert_not_equals(document.elementFromPoint(50, 50), pop);
+});
+</script>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>CSS Flexible Box Test: computed style for auto minimum size with animated position/display</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox/#min-size-auto">
+<link rel="help" href="https://issues.chromium.org/issues/591709658">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @keyframes make-abs { from, to { position: absolute; } }
+  @keyframes make-contents { from, to { display: contents; } }
+  @keyframes make-none { from, to { display: none; } }
+
+  .flex { display: flex; }
+  #abs { animation: make-abs 1000s; }
+  #contents { animation: make-contents 1000s; }
+  #none { animation: make-none 1000s; }
+</style>
+<div class="flex">
+  <div id="abs"></div>
+  <div id="contents"></div>
+  <div id="none"></div>
+</div>
+<script>
+  for (const [id, desc] of [
+    ["abs", "Animated position: absolute child of flex container is not a flex item"],
+    ["contents", "Animated display: contents child of flex container is not a flex item"],
+    ["none", "Animated display: none child of flex container is not a flex item"],
+  ]) {
+    test(() => {
+      // See https://drafts.csswg.org/css-sizing-3/#valdef-width-auto and how
+      // the resolved value of min-width and min-height (even if their initial
+      // values are 'auto') become zero on non-flex items.
+      const elm = document.getElementById(id);
+      assert_equals(getComputedStyle(elm).minWidth, "0px");
+      assert_equals(getComputedStyle(elm).minHeight, "0px");
+    }, desc);
+  }
+</script>

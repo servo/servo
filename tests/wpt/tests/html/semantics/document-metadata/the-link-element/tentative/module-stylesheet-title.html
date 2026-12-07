@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Module link: title attribute is ignored for stylesheet sets</title>
+<meta name="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com" />
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<script type="module">
+import {createDocumentContainer, createLink, recordLinkEvents, waitForEvent} from "./module-stylesheet-helpers.js";
+
+promise_test(async t => {
+  const container = createDocumentContainer(t, "<span id='target'>test</span>");
+  const target = container.querySelector("#target");
+
+  const first = createLink(t, "data:text/css,%23target%7Bcolor:rgb(0,128,0)%7D");
+  first.title = "set-a";
+  const second = createLink(t, "data:text/css,%23target%7Bbackground-color:rgb(0,0,255)%7D");
+  second.title = "set-b";
+
+  const firstEvents = recordLinkEvents(first);
+  const secondEvents = recordLinkEvents(second);
+
+  const firstResult = waitForEvent(first);
+  document.head.append(first);
+  assert_equals(await firstResult, "load");
+
+  const secondResult = waitForEvent(second);
+  document.head.append(second);
+  assert_equals(await secondResult, "load");
+
+  assert_not_equals(first.sheet, null, "first titled module sheet is connected");
+  assert_not_equals(second.sheet, null,
+      "second module sheet with a different title remains connected");
+  assert_equals(first.sheet.title, null,
+      "title attribute does not populate CSSStyleSheet.title");
+  assert_equals(second.sheet.title, null,
+      "title attribute does not populate CSSStyleSheet.title");
+  assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)",
+      "first titled module sheet applies");
+  assert_equals(getComputedStyle(target).backgroundColor, "rgb(0, 0, 255)",
+      "second titled module sheet also applies");
+
+  second.title = "set-c";
+  first.removeAttribute("title");
+  assert_not_equals(first.sheet, null);
+  assert_not_equals(second.sheet, null);
+  assert_equals(first.sheet.title, null);
+  assert_equals(second.sheet.title, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+  assert_equals(getComputedStyle(target).backgroundColor, "rgb(0, 0, 255)");
+
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_array_equals(firstEvents, ["load"],
+      "title mutations do not dispatch additional lifecycle events");
+  assert_array_equals(secondEvents, ["load"],
+      "title mutations do not dispatch additional lifecycle events");
+}, "title does not select stylesheet sets or mutate sheet.title on module links");
+
+promise_test(async t => {
+  const container = createDocumentContainer(t, "<span id='classic-test'>test</span>");
+  const target = container.querySelector("#classic-test");
+
+  // A titled module link must not claim the document's preferred stylesheet set
+  // before a classic titled stylesheet link is inserted.
+  const moduleBefore = createLink(
+      t, "data:text/css,%23classic-test%7Bborder-top-style:solid%7D");
+  moduleBefore.title = "module-set";
+  const beforeResult = waitForEvent(moduleBefore);
+  document.head.append(moduleBefore);
+  assert_equals(await beforeResult, "load");
+
+  const classic = createLink(
+      t, /*import=*/undefined,
+      /*href=*/"data:text/css,%23classic-test%7Bcolor:rgb(255,0,0)%7D");
+  classic.title = "classic-preferred";
+  const classicResult = waitForEvent(classic);
+  document.head.append(classic);
+  assert_equals(await classicResult, "load");
+
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)",
+      "classic titled link still becomes the document's preferred set");
+
+  // Once the document has a preferred set, a module link with a non-matching
+  // title must still remain connected and apply.
+  const moduleAfter = createLink(
+      t, "data:text/css,%23classic-test%7Bbackground-color:rgb(0,128,0)%7D");
+  moduleAfter.title = "other-module-set";
+  const afterResult = waitForEvent(moduleAfter);
+  document.head.append(moduleAfter);
+  assert_equals(await afterResult, "load");
+
+  assert_not_equals(moduleBefore.sheet, null);
+  assert_not_equals(moduleAfter.sheet, null);
+  assert_equals(getComputedStyle(target).borderTopStyle, "solid");
+  assert_equals(getComputedStyle(target).backgroundColor, "rgb(0, 128, 0)",
+      "document's preferred stylesheet set does not deactivate module links");
+}, "module links neither set nor follow the document's preferred stylesheet set");
+
+promise_test(async t => {
+  const container = createDocumentContainer(t, "<span id='handoff'>test</span>");
+  const target = container.querySelector("#handoff");
+
+  // Ensure the document has a preferred stylesheet set.
+  const preferred = createLink(
+      t, /*import=*/undefined,
+      /*href=*/"data:text/css,%23handoff%7Bborder-top-style:solid%7D");
+  preferred.title = "classic-preferred";
+  const preferredResult = waitForEvent(preferred);
+  document.head.append(preferred);
+  assert_equals(await preferredResult, "load");
+
+  const link = createLink(
+      t, /*import=*/undefined,
+      /*href=*/"data:text/css,%23handoff%7Bcolor:rgb(255,0,0)%7D");
+  link.title = "not-applied";
+  const classicResult = waitForEvent(link);
+  document.head.append(link);
+  assert_equals(await classicResult, "load");
+
+  assert_not_equals(link.sheet, null);
+  assert_equals(link.sheet.title, "not-applied");
+  assert_not_equals(getComputedStyle(target).color, "rgb(255, 0, 0)",
+      "classic link with non-matching title does not apply");
+
+  // Converting the classic link to a module link by removing href and adding
+  // import must apply the module sheet despite the non-matching title.
+  link.removeAttribute("href");
+  const moduleResult = waitForEvent(link);
+  link.setAttribute("import", "data:text/css,%23handoff%7Bcolor:rgb(0,128,0)%7D");
+  assert_equals(await moduleResult, "load");
+
+  assert_not_equals(link.sheet, null);
+  assert_equals(link.sheet.title, null,
+      "module sheet does not inherit the element's title");
+  assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)",
+      "converted module link applies despite non-matching title");
+}, "classic link with non-matching title applies after switching from href to import");
+</script>

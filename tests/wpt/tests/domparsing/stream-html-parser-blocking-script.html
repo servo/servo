@@ -698,4 +698,40 @@
     assert_not_equals(placeholder.querySelector("#before-blocking"), null);
     assert_equals(placeholder.querySelector("#after-removal"), null);
   }, "streamBeforeHTMLUnsafe: close() rejects with HierarchyRequestError if referenceChild is removed after a pending parser-blocking script");
+
+  promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    t.add_cleanup(() => iframe.remove());
+
+    const placeholder = iframe.contentDocument.createElement("div");
+    placeholder.innerHTML = "<span id='ref'>ref</span>";
+    // Wrap `ref` in the iframe's realm so its relevant realm is the iframe's,
+    // even after adopting `placeholder` into the parent document.
+    const ref = iframe.contentWindow.eval("(p) => p.querySelector('#ref')")(placeholder);
+    document.body.append(placeholder);
+    t.add_cleanup(() => placeholder.remove());
+
+    const writer = ref.streamBeforeHTMLUnsafe({ runScripts: true }).getWriter();
+
+    window.ref_removed = Promise.withResolvers();
+    t.add_cleanup(() => { delete window.ref_removed; });
+
+    await writer.write(
+      "<p id='before-blocking'>before</p>" +
+      "<script src='resources/slow.sub.js?pipe=trickle(d0.2)&detached-ctx=1'></" + "script>" +
+      "<script>document.getElementById('ref').remove(); window.ref_removed.resolve();</" + "script>" +
+      "<p id='after-removal'>after</p>"
+    );
+
+    // Detach the stream's realm before the parser resumes and encounters the
+    // displaced ref_node.
+    iframe.remove();
+
+    await failOnTimeout(window.ref_removed.promise);
+    await new Promise(resolve => step_timeout(resolve, 0));
+
+    assert_not_equals(placeholder.querySelector("#before-blocking"), null);
+    assert_equals(placeholder.querySelector("#after-removal"), null);
+  }, "streamBeforeHTMLUnsafe: displacing ref_node after detaching the stream's realm does not crash");
 </script>

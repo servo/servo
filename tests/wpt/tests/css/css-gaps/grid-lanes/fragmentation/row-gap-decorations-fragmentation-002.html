@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: A row gap and its rule disappear at an unforced column break</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="row-gap-decorations-fragmentation-002-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 340px;
+    height: 74px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-rows: repeat(2, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #ddd;
+    row-rule: 4px solid gold;
+    column-rule: 4px solid navy;
+  }
+  .lanes > div { width: 70px; background: skyblue; break-inside: avoid; }
+  .r1 { grid-row: 1; }
+  .r2 { grid-row: 2; }
+</style>
+<!-- The 60–80px row gap straddles the 74px column boundary. -->
+<div class="multicol">
+  <div class="lanes">
+    <div class="r1"></div>
+    <div class="r1"></div>
+    <div class="r2"></div>
+    <div class="r2"></div>
+  </div>
+</div>

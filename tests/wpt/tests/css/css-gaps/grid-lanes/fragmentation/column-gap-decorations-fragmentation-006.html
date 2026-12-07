@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: a suppressed row gap consumes a color in its grid track</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-006-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 300px;
+    height: 120px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(2, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid;
+    row-rule-color: orange, repeat(auto, teal, purple);
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .avoid { break-inside: avoid; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 24px"></div>
+    <div class="second" style="height: 34px"></div>
+    <div class="first" style="height: 66px"></div>
+    <div class="second" style="height: 80px"></div>
+    <!-- The suppressed gap consumes teal in the first track only. -->
+    <div class="first avoid" style="height: 24px"></div>
+    <div class="second" style="height: 24px"></div>
+    <div class="first" style="height: 18px"></div>
+    <div class="second" style="height: 34px"></div>
+    <div class="first" style="height: 18px"></div>
+  </div>
+</div>

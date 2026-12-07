@@ -1,0 +1,44 @@
+<!doctype html>
+<title>Invalidation when shadow stylesheet has both ::slotted() and ::part()</title>
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#part">
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#slotted-pseudo">
+<link rel="help" href="https://crbug.com/590200902">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="outerHost">
+  <template shadowrootmode="open">
+    <style id="outerStyle">
+      ::slotted(span) { background-color: rgb(255, 0, 0); }
+      #innerHost::part(p) { background-color: rgb(255, 0, 0); }
+    </style>
+    <slot></slot>
+    <div id="innerHost">
+      <template shadowrootmode="open">
+        <span id="partEl" part="p">Part content</span>
+      </template>
+    </div>
+  </template>
+  <span id="slottedEl">Slotted content</span>
+</div>
+<script>
+test(() => {
+  const outerRoot = outerHost.shadowRoot;
+  const partEl = outerRoot.getElementById("innerHost").shadowRoot.getElementById("partEl");
+  const styleEl = outerRoot.getElementById("outerStyle");
+
+  assert_equals(getComputedStyle(slottedEl).backgroundColor, "rgb(255, 0, 0)",
+    "initial ::slotted(span) style applies");
+  assert_equals(getComputedStyle(partEl).backgroundColor, "rgb(255, 0, 0)",
+    "initial ::part(p) style applies");
+
+  styleEl.textContent = `
+    ::slotted(span) { background-color: rgb(0, 128, 0); }
+    #innerHost::part(p) { background-color: rgb(0, 128, 0); }
+  `;
+
+  assert_equals(getComputedStyle(slottedEl).backgroundColor, "rgb(0, 128, 0)",
+    "::slotted(span) style updates");
+  assert_equals(getComputedStyle(partEl).backgroundColor, "rgb(0, 128, 0)",
+    "::part(p) style updates when ::slotted() is in the same shadow stylesheet");
+}, "Mutating a shadow stylesheet containing both ::slotted() and ::part() invalidates ::part()");
+</script>

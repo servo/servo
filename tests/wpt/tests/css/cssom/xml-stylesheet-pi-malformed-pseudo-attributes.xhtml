@@ -1,0 +1,44 @@
+<?xml-stylesheet href="data:text/css,html{--valid:1}"?>
+<?xml-stylesheet href="data:text/css,html{--a:1}" ><lol?>
+<?xml-stylesheet href="data:text/css,html{--b:1}" ><lol></oops>?>
+<?xml-stylesheet href="data:text/css,html{--c:1}" ><lol="lol" media="print"?>
+<?xml-stylesheet ><lol="lol" href="data:text/css,html{--d:1}"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <title>xml-stylesheet processing instructions with malformed pseudo-attributes</title>
+    <link rel="help" href="https://drafts.csswg.org/cssom/#requirements-on-user-agents-implementing-the-xml-stylesheet-processing-instruction"/>
+    <link rel="help" href="https://www.w3.org/TR/xml-stylesheet/#dt-parsing"/>
+    <script src="/resources/testharness.js"></script>
+    <script src="/resources/testharnessreport.js"></script>
+  </head>
+  <body>
+    <script>
+      // Only the first processing instruction's data matches the PseudoAtts
+      // production; the others are not xml-stylesheet processing
+      // instructions, so they have no style sheet.
+      const loaded = new Promise(resolve => window.onload = resolve);
+      const style = () => getComputedStyle(document.documentElement);
+      const pis = [...document.childNodes].filter(
+        node => node.nodeType === Node.PROCESSING_INSTRUCTION_NODE);
+
+      promise_test(async () => {
+        await loaded;
+        assert_not_equals(pis[0].sheet, null);
+        assert_equals(style().getPropertyValue("--valid"), "1");
+      }, "Control: well-formed pseudo-attributes");
+
+      for (const [index, name, data] of [
+        [1, "a", 'href="…" &gt;&lt;lol'],
+        [2, "b", 'href="…" &gt;&lt;lol&gt;&lt;/oops&gt;'],
+        [3, "c", 'href="…" &gt;&lt;lol="lol" media="print"'],
+        [4, "d", '&gt;&lt;lol="lol" href="…"'],
+      ]) {
+        promise_test(async () => {
+          await loaded;
+          assert_equals(pis[index].sheet, null, "sheet");
+          assert_equals(style().getPropertyValue(`--${name}`), "", "computed style");
+        }, `No style sheet: ${data}`);
+      }
+    </script>
+  </body>
+</html>

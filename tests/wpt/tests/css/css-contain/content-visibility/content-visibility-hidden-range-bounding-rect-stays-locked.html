@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Range.getBoundingClientRect on content-visibility: hidden does not leak forced state</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .child { height: 10px; }
+</style>
+<div id="direct" style="display: block; content-visibility: hidden">
+  <div id="direct_child" class="child"></div>
+</div>
+<div id="host">
+  <template shadowrootmode="open">
+    <slot id="slot" style="display: block; content-visibility: hidden"></slot>
+  </template>
+  <div id="slotted_child" class="child"></div>
+</div>
+<script>
+test(() => {
+  const slot = host.shadowRoot.getElementById('slot');
+  document.body.offsetTop;
+
+  const directRange = new Range();
+  directRange.selectNode(direct);
+  directRange.getBoundingClientRect();
+
+  const slottedRange = new Range();
+  slottedRange.selectNode(slotted_child);
+  slottedRange.getBoundingClientRect();
+
+  // Locks must remain locked after getBoundingClientRect(), so resizing
+  // children must not update scrollHeight.
+  direct_child.style.height = '50px';
+  slotted_child.style.height = '50px';
+  document.body.offsetTop;
+
+  assert_equals(direct.scrollHeight, 10, 'self-selected box remains locked');
+  assert_equals(slot.scrollHeight, 10, 'slotted box remains locked');
+}, 'Range.getBoundingClientRect does not leak forced updates on locked elements or slots');
+</script>

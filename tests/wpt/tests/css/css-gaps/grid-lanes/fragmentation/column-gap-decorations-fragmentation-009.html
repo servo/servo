@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: Row rule colors continue across breaks inside column grid lanes items</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-009-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 300px;
+    height: 120px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(2, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid;
+    row-rule-color: orange, repeat(auto, teal, purple);
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 24px"></div>
+    <div class="second" style="height: 34px"></div>
+    <!-- The column break at 120px splits the next item in each track, leaving all row gaps intact. -->
+    <div class="first" style="height: 100px"></div>
+    <div class="second" style="height: 106px"></div>
+    <div class="first" style="height: 20px"></div>
+    <div class="second" style="height: 24px"></div>
+    <div class="first" style="height: 20px"></div>
+    <div class="second" style="height: 12px"></div>
+  </div>
+</div>

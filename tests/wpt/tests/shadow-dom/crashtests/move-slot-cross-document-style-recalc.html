@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-slot">
+
+<div id="host">
+  <template shadowrootmode="open">
+    <slot id="s"></slot>
+  </template>
+  <div id="child">hello</div>
+</div>
+<iframe id="frame"></iframe>
+
+<script>
+const host = document.getElementById('host');
+const child = document.getElementById('child');
+const slot = host.shadowRoot.getElementById('s');
+const frame = document.getElementById('frame');
+
+// Force initial layout so child is slotted into slot.
+document.body.offsetTop;
+
+// Move slot into another document while child stays in host.
+frame.contentDocument.body.appendChild(slot);
+
+// Dirty style on the former assignee; this must not install a foreign-document
+// style recalc root or crash on lifecycle updates.
+child.style.color = 'green';
+document.body.offsetTop;
+frame.contentDocument.body.offsetTop;
+</script>
