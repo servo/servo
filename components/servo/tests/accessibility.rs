@@ -1913,7 +1913,7 @@ fn test_accessibility_focus_action() {
     let root = assert_tree_structure_and_get_root_web_area(&tree);
     let link = find_first_matching_node(root, |node| node.role() == Role::Link)
         .expect("Should be at least one Link");
-    assert_eq!(link_1.is_focused(), true);
+    assert_eq!(link.is_focused(), true);
 
     let heading = find_first_matching_node(root, |node| node.role() == Role::Heading)
         .expect("Should be one Heading");

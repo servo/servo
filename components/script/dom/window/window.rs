@@ -4133,10 +4133,10 @@ impl Window {
                         // Don't attempt to focus an unfocusable node.
                         continue;
                     }
-                    let focusable_area = FocusableArea::Node {
+                    rooted!(&in(cx) let focusable_area = FocusableArea::Node {
                         node: target.as_traced(),
                         kind,
-                    };
+                    });
                     document
                         .focus_handler()
                         .focus(cx, &focusable_area, FocusTrigger::Click)
