@@ -99,6 +99,7 @@ pub(crate) struct WebViewDelegateImpl {
     pub(crate) fullscreen: Cell<bool>,
     pub(crate) crashes: Cell<usize>,
     pub(crate) input_event_result: RefCell<Option<InputEventResult>>,
+    pub(crate) input_events_handled: Cell<usize>,
 }
 
 #[allow(dead_code)] // Used by some tests and not others
@@ -117,6 +118,7 @@ impl WebViewDelegateImpl {
         self.fullscreen.set(false);
         self.crashes.set(0);
         *self.input_event_result.borrow_mut() = None;
+        self.input_events_handled.set(0);
     }
 
     pub fn last_embedder_control_rect(&self) -> DeviceIntRect {
@@ -206,6 +208,8 @@ impl WebViewDelegate for WebViewDelegateImpl {
         result: InputEventResult,
     ) {
         *self.input_event_result.borrow_mut() = Some(result);
+        self.input_events_handled
+            .set(self.input_events_handled.get() + 1);
     }
 }
 
