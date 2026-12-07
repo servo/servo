@@ -353,9 +353,11 @@ pub struct TouchEvent {
     pub pointer_type: TouchPointerType,
     /// cancelable default value is true, once the first move has been processed by script disable it.
     cancelable: bool,
-    /// Whether this `touchend` should generate the compatibility mouse events.
+    #[doc(hidden)]
+    // Whether this `touchend` should generate the compatibility mouse events.
     pub can_synthesize_mouse_events: bool,
-    /// Whether the `touchmove` must be withheld while the `pointermove` is still dispatched.
+    #[doc(hidden)]
+    // Whether the `touchmove` must be withheld while the `pointermove` is still dispatched.
     pub suppress_touchmove: bool,
 }
 
