@@ -1028,7 +1028,6 @@ class MachCommands(CommandBase):
           Special presets:
             webgpu              WebGPU CTS (linux, production)
             webdriver/wd        WebDriver classic tests (linux)
-            vello               Vello canvas WPT subsuite (linux)
 
           Meta keywords:
             full                Run all jobs (default)
