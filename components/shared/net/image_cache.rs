@@ -52,8 +52,14 @@ pub enum Image {
     Encoded(#[conditional_malloc_size_of] Arc<EncodedImage>),
 }
 
+#[derive(MallocSizeOf)]
+enum OriginalImage {
+    FailedToDecode,
+    Decoded(#[conditional_malloc_size_of] Arc<RasterImage>),
+}
+
 /// A validated static raster source. Display pixels are owned by the cache, not
-/// by DOM/layout references, so replacing a decode releases its old buffer.
+/// by DOM/layout references, so replacing a decoded image releases its old buffer.
 /// Original-size pixels requested by script consumers are cached separately for
 /// the lifetime of this source.
 #[derive(MallocSizeOf)]
@@ -64,8 +70,7 @@ pub struct EncodedImage {
     pub load_time: Option<CrossProcessInstant>,
     #[conditional_malloc_size_of]
     pub bytes: Arc<Vec<u8>>,
-    #[conditional_malloc_size_of]
-    original_image: OnceLock<Option<Arc<RasterImage>>>,
+    original_image: OnceLock<OriginalImage>,
 }
 
 impl std::fmt::Debug for EncodedImage {
@@ -100,23 +105,26 @@ impl EncodedImage {
     /// The first access decodes synchronously; subsequent accesses share the result,
     /// including failures. These pixels are retained until the source is dropped.
     pub fn decode_to_original_size(&self) -> Option<Arc<RasterImage>> {
-        self.original_image
-            .get_or_init(|| {
-                pixels::load_from_memory(&self.bytes, self.cors_status).map(|mut image| {
-                    image.load_time = self.load_time;
-                    Arc::new(image)
-                })
-            })
-            .clone()
+        let original_image = self.original_image.get_or_init(|| {
+            let Some(mut image) = pixels::load_from_memory(&self.bytes, self.cors_status) else {
+                return OriginalImage::FailedToDecode;
+            };
+            image.load_time = self.load_time;
+            OriginalImage::Decoded(Arc::new(image))
+        });
+        match original_image {
+            OriginalImage::FailedToDecode => None,
+            OriginalImage::Decoded(image) => Some(image.clone()),
+        }
     }
 
     #[cfg(feature = "test-util")]
-    /// There is currently no clear destinction between None that mean decode failed once
-    /// and None that mean OnceLock is cached to None.
-    /// TODO: have a proper way to recover from fail
-    /// but now, I just expose this to have a test.
+    /// Returns whether an original-size decode failure has been cached.
     pub fn original_decode_failed(&self) -> bool {
-        matches!(self.original_image.get(), Some(None))
+        matches!(
+            self.original_image.get(),
+            Some(OriginalImage::FailedToDecode)
+        )
     }
 }
 
@@ -328,7 +336,8 @@ pub trait ImageCache: Sync + Send {
         cors_setting: Option<CorsSettings>,
     ) -> ImageCacheResult;
 
-    /// Current display pixels, if available. This never decodes synchronously.
+    /// Check for already existing key for the image.
+    /// so that key might be reused on image update
     fn demand_driven_raster_image_key(&self, image_id: PendingImageId) -> Option<ImageKey>;
 
     /// Replace the complete set of encoded raster demands after building a display

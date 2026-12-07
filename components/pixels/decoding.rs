@@ -17,7 +17,7 @@ use image::{
 use log::debug;
 
 use crate::{
-    CorsStatus, ImageFrame, ImageMetadata, PixelFormat, RasterImage, Repeat,
+    CorsStatus, DecodeTarget, ImageFrame, ImageMetadata, PixelFormat, RasterImage, Repeat,
     rgba8_premultiply_inplace,
 };
 
@@ -257,7 +257,7 @@ impl<'a> ServoImageDecoder<'a> for DefaultImageDecoder<'a> {
 pub(crate) fn decode_static_image(
     cors_status: CorsStatus,
     mut image_decoder: impl ImageDecoder,
-    target: Option<crate::DecodeTarget>,
+    target: Option<DecodeTarget>,
 ) -> Option<RasterImage> {
     let orientation = image_decoder.orientation();
 

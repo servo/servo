@@ -589,12 +589,12 @@ impl ImageMetadata {
     /// Small sources retain their original resolution to avoid resampling artifacts
     /// when the potential decoded-memory savings are small.
     pub fn fit_decode_size(self, target: Self) -> Self {
-        if self.width == 0 || self.height == 0 {
-            return self;
-        }
         // At most 40,000 bytes of RGBA8 pixels: preserve small textures rather
         // than introducing a separate CPU-resampled version of their edges.
         const SMALL_IMAGE_MAX_DIMENSION: u32 = 100;
+        if self.width == 0 || self.height == 0 {
+            return self;
+        }
         if self.width <= SMALL_IMAGE_MAX_DIMENSION && self.height <= SMALL_IMAGE_MAX_DIMENSION {
             return self;
         }

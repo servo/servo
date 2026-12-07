@@ -532,7 +532,7 @@ struct DemandDrivenRasterEntry {
 impl DemandDrivenRasterEntry {
     /// uses previously defined hysteresis check to return target
     /// but the current already decoded and scaled image might be on any state
-    /// so we check whether the dimentions of image in question that can be
+    /// so we check whether the dimensions of image in question that can be
     /// - not decoded yet,
     /// - being decoded and or registered to webrender,
     /// - already has webrender key
@@ -548,7 +548,7 @@ impl DemandDrivenRasterEntry {
         )
     }
 
-    /// propmts the decode_target in case we need change
+    /// Propmts the decode_target in case we need change
     /// if target is different and is not None, update private fields.
     /// the counter only goes up if target passes hysterisys check
     fn update_target(&mut self, required: Option<ImageMetadata>) {
@@ -564,7 +564,7 @@ impl DemandDrivenRasterEntry {
         }
     }
 
-    /// A check that is common when prunning, decode finish, and key available
+    /// A check that is common when pruning, decode finish, and key available
     /// can be called several times on same image during stages.
     fn accepts_result(&self, epoch: RasterDecodeRequestCounter, size: ImageMetadata) -> bool {
         let Some(target) = self.target_image_metadata else {
@@ -1368,7 +1368,7 @@ impl ImageCache for ImageCacheImpl {
                 .or_insert(required);
         }
         let paint_api = store.paint_api.clone();
-        let mut jobs = vec![];
+        let mut jobs = Vec::with_capacity(store.encoded_raster_images.len());
         let mut statuses = vec![];
         for (&id, decode_state) in &mut store.encoded_raster_images {
             decode_state.update_target(requirements.get(&id).copied());

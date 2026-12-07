@@ -306,7 +306,7 @@ fn test_encoded_image_reuses_original_decode() {
 }
 
 #[test]
-/// This is a test to see if running more than one "simultanious requests" to as_raster_image
+/// This is a test to see if running more than one "simultaneous requests" to as_raster_image
 /// would produce "one Arc". But it does not guarantee if the extra runners did "extra job"
 /// and just discarded their job results...
 fn test_encoded_image_concurrent_original_decode() {
