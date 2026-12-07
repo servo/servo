@@ -14,7 +14,6 @@
 ./components/script/dom/canvas/offscreencanvas.rs 12
 ./components/script/dom/clipboard/clipboard.rs 1
 ./components/script/dom/clipboard/clipboarditem.rs 2
-./components/script/dom/credentialmanagement/credentialscontainer.rs 8
 ./components/script/dom/credentialmanagement/passwordcredential.rs 1
 ./components/script/dom/datatransfer/datatransferitemlist.rs 1
 ./components/script/dom/event/eventtarget.rs 1
