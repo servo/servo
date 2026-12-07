@@ -324,12 +324,17 @@ impl BrowsingContextActor {
     }
 
     pub(crate) fn instruct_script_to_send_live_updates(&self, should_send_updates: bool) {
-        let result = self
-            .script_chan()
-            .send(DevtoolScriptControlMsg::WantsLiveNotifications(
-                self.pipeline_id(),
-                should_send_updates,
-            ));
+        self.instruct_pipeline_to_send_live_updates(self.pipeline_id(), should_send_updates);
+    }
+
+    pub(crate) fn instruct_pipeline_to_send_live_updates(
+        &self,
+        pipeline_id: PipelineId,
+        should_send_updates: bool,
+    ) {
+        let result = self.script_chans.borrow().get(&pipeline_id).unwrap().send(
+            DevtoolScriptControlMsg::WantsLiveNotifications(pipeline_id, should_send_updates),
+        );
 
         // Notifying the script thread may fail with a "Disconnected" error if servo
         // as a whole is being shut down.
