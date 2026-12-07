@@ -1,0 +1,139 @@
+<!doctype html>
+<title>An image is rendered as its alt text when it becomes broken, and as an image when it loads</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#images-3">
+<link rel="help" href="https://github.com/servo/servo/issues/37248">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body {
+    font: 20px/1 Ahem;
+  }
+  div {
+    white-space: nowrap;
+  }
+  img {
+    width: 200px;
+    height: 100px;
+  }
+</style>
+
+<div id="container"></div>
+
+<script>
+const IMAGE = "/images/blue-100x100.png";
+const SHORT_ALT = "AAAA";
+const LONG_ALT = "AAAAAAAAAAAAAAAA";
+let counter = 0;
+
+const pageLoaded = Promise.all([
+  new Promise(resolve => addEventListener("load", resolve)),
+  document.fonts.load("20px Ahem"),
+]);
+
+function waitFor(img, type) {
+  return new Promise(resolve => img.addEventListener(type, resolve, { once: true }));
+}
+
+// Create an image in the document. `src` can be omitted.
+function createImage({ src, alt }) {
+  const img = document.createElement("img");
+  if (alt !== undefined) {
+    img.alt = alt;
+  }
+  if (src !== undefined) {
+    img.src = src;
+  }
+  document.getElementById("container").appendChild(img);
+  return img;
+}
+
+function brokenSrc() {
+  return `broken-${++counter}`;
+}
+
+function assert_replaced(img, description) {
+  assert_equals(img.offsetWidth, 200, `${description}: width`);
+  assert_equals(img.offsetHeight, 100, `${description}: height`);
+}
+
+function assert_text(img, description) {
+  assert_less_than(img.offsetWidth, 200, `${description}: width does not apply`);
+  assert_less_than(img.offsetHeight, 100, `${description}: height does not apply`);
+}
+
+promise_test(async () => {
+  await pageLoaded;
+  const img = createImage({ src: brokenSrc(), alt: SHORT_ALT });
+  await waitFor(img, "error");
+  assert_text(img, "broken, with alt text");
+  const shortWidth = img.offsetWidth;
+
+  img.alt = LONG_ALT;
+  // The longer text is wider than the width in the style, so only check that the height does
+  // not apply, and that the box follows the new text.
+  assert_less_than(img.offsetHeight, 100, "after making the alt text longer: height does not apply");
+  assert_greater_than(img.offsetWidth, shortWidth + 200, "the box follows the new alt text");
+
+  img.alt = "";
+  assert_replaced(img, "after making the alt text empty");
+
+  img.alt = SHORT_ALT;
+  assert_text(img, "after setting the alt text again");
+
+  img.removeAttribute("alt");
+  assert_replaced(img, "after removing the alt attribute");
+}, "Changing the alt attribute of a broken image updates how it is rendered");
+
+promise_test(async () => {
+  await pageLoaded;
+  const img = createImage({ src: IMAGE, alt: SHORT_ALT });
+  await waitFor(img, "load");
+  assert_replaced(img, "loaded image with alt text");
+
+  img.alt = LONG_ALT;
+  assert_replaced(img, "loaded image after changing the alt text");
+}, "The alt text of a loaded image does not change how it is rendered");
+
+promise_test(async () => {
+  await pageLoaded;
+  const img = createImage({ src: IMAGE, alt: SHORT_ALT });
+  await waitFor(img, "load");
+  assert_replaced(img, "loaded image");
+
+  img.src = brokenSrc();
+  await waitFor(img, "error");
+  assert_text(img, "image whose new source failed to load");
+
+  img.src = IMAGE;
+  await waitFor(img, "load");
+  assert_replaced(img, "image whose new source loaded");
+}, "An image goes from loaded, to its alt text, and back to loaded");
+
+promise_test(async t => {
+  await pageLoaded;
+  const img = createImage({ src: IMAGE, alt: SHORT_ALT });
+  await waitFor(img, "load");
+  assert_replaced(img, "loaded image");
+
+  // Without a source the image is broken. Its state is updated in a microtask, so wait for it.
+  img.removeAttribute("src");
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_text(img, "image after removing its src");
+
+  img.src = IMAGE;
+  await waitFor(img, "load");
+  assert_replaced(img, "image after setting its src again");
+}, "Removing the src of a loaded image renders its alt text");
+
+promise_test(async t => {
+  await pageLoaded;
+  const img = createImage({ alt: SHORT_ALT });
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_text(img, "image without src and with alt text");
+
+  img.src = IMAGE;
+  await waitFor(img, "load");
+  assert_replaced(img, "image after setting its src");
+}, "An image without a src renders its alt text until it gets a source");
+</script>
