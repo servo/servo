@@ -63,6 +63,10 @@ impl SqliteEngine {
         })
     }
 
+    /// Creates a registry whose SQLite database is kept in memory, for tests.
+    ///
+    /// Only the registry database is in memory. `create_database()` still creates directories
+    /// under `base_dir/bottles`, so callers should pass a temporary directory.
     pub fn memory(base_dir: PathBuf) -> rusqlite::Result<Self> {
         let connection = Connection::open_in_memory()?;
         Self::init(&connection)?;
