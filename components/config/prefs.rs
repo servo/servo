@@ -158,11 +158,10 @@ pub struct Preferences {
     // feature: Media Capture and Streams API | #26861 | Web/API/Media_Capture_and_Streams_API
     pub dom_canvas_capture_enabled: bool,
     pub dom_canvas_text_enabled: bool,
-    /// Selects canvas backend
+    /// Selects the canvas backend.
     ///
-    /// Available values:
-    /// - vello
-    /// - Everything else selects vello_cpu
+    /// The only implemented backend is `vello_cpu`; empty and unknown values
+    /// also select it, to make it easier to add backends in future.
     pub dom_canvas_backend: String,
     /// Maximum number of buffered canvas commands before an automatic flush is triggered.
     ///
