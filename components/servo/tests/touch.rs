@@ -51,15 +51,15 @@ fn assert_drag_events(cancel_touchstart: bool, expected: &str) {
     )
     .expect("JS evaluation should not fail");
 
-    for event_type in [
-        TouchEventType::Down,
-        TouchEventType::Move,
-        TouchEventType::Up,
+    for (event_type, x) in [
+        (TouchEventType::Down, 100.0),
+        (TouchEventType::Move, 103.0),
+        (TouchEventType::Up, 103.0),
     ] {
         webview.notify_input_event(InputEvent::Touch(TouchEvent::new(
             event_type,
             TouchId(1),
-            WebViewPoint::Device(DevicePoint::new(100.0, 100.0)),
+            WebViewPoint::Device(DevicePoint::new(x, 100.0)),
             TouchPointerType::Touch,
         )));
     }
