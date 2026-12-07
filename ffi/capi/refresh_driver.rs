@@ -30,8 +30,12 @@ pub(crate) struct EmbedderRefreshDriver {
 }
 
 impl servo_api::RefreshDriver for EmbedderRefreshDriver {
-    fn observe_next_frame(&self, start_frame_callback: Box<dyn Fn() + Send + 'static>) {
-        let mut start_frame_callbacks = self.start_frame_callbacks.borrow_mut();
+    fn observe_next_frame(
+        &self,
+        no_gc: &NoGC,
+        start_frame_callback: Box<dyn Fn() + Send + 'static>,
+    ) {
+        let mut start_frame_callbacks = self.start_frame_callbacks.safe_borrow_mut(no_gc);
         start_frame_callbacks.push(start_frame_callback);
         if start_frame_callbacks.len() > 1 {
             return;
