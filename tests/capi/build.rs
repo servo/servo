@@ -165,45 +165,22 @@ fn main() {
     // cargo cinstall installs headers under "<prefix>/include/servo".
     // See [package.metadata.capi.header] in servo_capi/Cargo.toml.
     let include_dir = out_dir.join("include");
-    cc::Build::new()
-        .file(crate_dir.join("c").join("test_api.c"))
-        .std("c11")
-        .flag_if_supported("/experimental:c11atomics")
-        .include(&include_dir)
-        .compile("c_api_tests");
 
-    cc::Build::new()
-        .file(crate_dir.join("c").join("test_integration.c"))
-        .std("c11")
-        .flag_if_supported("/experimental:c11atomics")
-        .include(&include_dir)
-        .compile("c_integration_tests");
+    let source_files = [
+        ["test_api.c", "c_api_tests"],
+        ["test_input.c", "c_input_tests"],
+        ["test_integration.c", "c_integration_tests"],
+        ["test_refresh_driver.c", "c_refresh_driver_tests"],
+        ["test_custom_scheme.c", "c_custom_scheme_tests"],
+        ["test_javascript.c", "c_javascript_tests"],
+    ];
 
-    cc::Build::new()
-        .file(crate_dir.join("c").join("test_refresh_driver.c"))
-        .std("c11")
-        .flag_if_supported("/experimental:c11atomics")
-        .include(&include_dir)
-        .compile("c_refresh_driver_tests");
-
-    cc::Build::new()
-        .file(crate_dir.join("c").join("test_input.c"))
-        .std("c11")
-        .flag_if_supported("/experimental:c11atomics")
-        .include(&include_dir)
-        .compile("c_input_tests");
-
-    cc::Build::new()
-        .file(crate_dir.join("c").join("test_custom_scheme.c"))
-        .std("c11")
-        .flag_if_supported("/experimental:c11atomics")
-        .include(&include_dir)
-        .compile("c_custom_scheme_tests");
-
-    cc::Build::new()
-        .file(crate_dir.join("c").join("test_javascript.c"))
-        .std("c11")
-        .flag_if_supported("/experimental:c11atomics")
-        .include(&include_dir)
-        .compile("c_javascript_tests");
+    for [source_file, output] in source_files {
+        cc::Build::new()
+            .file(crate_dir.join("c").join(source_file))
+            .std("c11")
+            .flag_if_supported("/experimental:c11atomics")
+            .include(&include_dir)
+            .compile(output);
+    }
 }
