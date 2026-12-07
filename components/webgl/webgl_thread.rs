@@ -3313,7 +3313,7 @@ fn image_to_tex_image_data(
             pixels
         },
 
-        (TexFormat::Luminance, TexDataType::Float) => {
+        (TexFormat::Luminance, TexDataType::Float) | (TexFormat::Red, TexDataType::Float) => {
             for rgba8 in pixels.chunks_mut(4) {
                 let p = rgba8[0] as f32;
                 NativeEndian::write_f32(rgba8, p);
@@ -3326,6 +3326,17 @@ fn image_to_tex_image_data(
             for rgba8 in pixels.chunks(4) {
                 data.write_f32::<NativeEndian>(rgba8[0] as f32).unwrap();
                 data.write_f32::<NativeEndian>(rgba8[3] as f32).unwrap();
+            }
+            data
+        },
+
+        (TexFormat::RG, TexDataType::Float) => {
+            let mut data = Vec::<u8>::with_capacity(pixel_count * 8);
+            for rgba8 in pixels.chunks(4) {
+                data.write_f32::<NativeEndian>(rgba8[0] as f32)
+                    .expect("Writing to a Vec cannot fail");
+                data.write_f32::<NativeEndian>(rgba8[1] as f32)
+                    .expect("Writing to a Vec cannot fail");
             }
             data
         },
@@ -3372,7 +3383,8 @@ fn image_to_tex_image_data(
             pixels.truncate(pixel_count * 2);
             pixels
         },
-        (TexFormat::Luminance, TexDataType::HalfFloat) => {
+        (TexFormat::Luminance, TexDataType::HalfFloat) |
+        (TexFormat::Red, TexDataType::HalfFloat) => {
             for i in 0..pixel_count {
                 let p = f16::from_f32(pixels[i * 4] as f32).to_bits();
                 NativeEndian::write_u16(&mut pixels[i * 2..i * 2 + 2], p);
@@ -3386,6 +3398,15 @@ fn image_to_tex_image_data(
                 let a = f16::from_f32(rgba8[3] as f32).to_bits();
                 NativeEndian::write_u16(&mut rgba8[0..2], lum);
                 NativeEndian::write_u16(&mut rgba8[2..4], a);
+            }
+            pixels
+        },
+        (TexFormat::RG, TexDataType::HalfFloat) => {
+            for rgba8 in pixels.chunks_mut(4) {
+                let r = f16::from_f32(rgba8[0] as f32).to_bits();
+                let g = f16::from_f32(rgba8[1] as f32).to_bits();
+                NativeEndian::write_u16(&mut rgba8[0..2], r);
+                NativeEndian::write_u16(&mut rgba8[2..4], g);
             }
             pixels
         },
