@@ -1114,6 +1114,7 @@ impl WebGLRenderingContext {
             width,
             height,
             level,
+            internal_format,
             format,
             data_type,
             ..
@@ -1121,6 +1122,14 @@ impl WebGLRenderingContext {
             Ok(result) => result,
             Err(_) => return, // NB: The validator sets the correct error for us.
         };
+
+        // The internal format comes from the texture, so only INVALID_OPERATION applies.
+        if self
+            .validate_tex_image_source_format(internal_format, data_type)
+            .is_err()
+        {
+            return self.webgl_error(InvalidOperation);
+        }
 
         let Some(pixels) = pixels.sub_rect(source_origin, Size2D::new(width, height)) else {
             self.webgl_error(InvalidOperation);
@@ -1131,6 +1140,23 @@ impl WebGLRenderingContext {
         self.tex_sub_image_2d(
             texture, target, level, offset.x, offset.y, format, data_type, 1, pixels,
         );
+    }
+
+    /// Checks the internal format and type of a `TexImageSource` upload against the WebGL 2 table;
+    /// returns the error to generate for a pair outside it. WebGL 1 uploads always pass.
+    pub(crate) fn validate_tex_image_source_format(
+        &self,
+        internal_format: TexFormat,
+        data_type: TexDataType,
+    ) -> WebGLResult<()> {
+        if self.webgl_version() == WebGLVersion::WebGL1 {
+            return Ok(());
+        }
+        match internal_format.tex_image_source_data_types() {
+            None => Err(InvalidValue),
+            Some(data_types) if !data_types.contains(&data_type) => Err(InvalidOperation),
+            Some(_) => Ok(()),
+        }
     }
 
     fn get_gl_extensions(&self) -> String {
@@ -5069,6 +5095,10 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
             Err(_) => return Ok(()), // NB: The validator sets the correct error for us.
         };
 
+        if let Err(error) = self.validate_tex_image_source_format(internal_format, data_type) {
+            self.webgl_error(error);
+            return Ok(());
+        }
         if !internal_format.compatible_data_types().contains(&data_type) {
             return {
                 self.webgl_error(InvalidOperation);
