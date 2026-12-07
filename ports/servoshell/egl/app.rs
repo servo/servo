@@ -297,6 +297,7 @@ impl App {
         let mut servo_builder = ServoBuilder::default()
             .opts(init.opts)
             .preferences(init.preferences.clone())
+            .protocol_registry(crate::protocols::protocol_registry())
             .event_loop_waker(init.event_loop_waker.clone());
         let servo = servo_builder.build();
         #[cfg(feature = "webxr")]

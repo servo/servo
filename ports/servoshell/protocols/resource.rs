@@ -2,17 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-//! This protocol handler loads files from the <resources_dir_path()>/protocol/resource directory,
+//! This protocol handler loads files from the <resources_dir_path()>/resource_protocol directory,
 //! sanitizing the path to prevent path escape attacks.
 //! For security reasons, loads are only allowed if the referrer has a 'resource' or
 //! 'servo' scheme.
 
-use std::fs::File;
 use std::future::Future;
-use std::io::{BufReader, Read};
+use std::io::BufReader;
 use std::pin::Pin;
 
-use flate2::read::GzDecoder;
 use headers::{ContentType, HeaderMapExt};
 use servo::protocol_handler::{
     DoneChannel, FILE_CHUNK_SIZE, FetchContext, NetworkError, ProtocolHandler, RelativePos,
@@ -44,37 +42,15 @@ impl ResourceProtocolHandler {
             )));
         };
 
-        let file_path = crate::resources::resource_protocol_dir_path().join(path);
-        // Packaged builds ship some large resources gzip-compressed (see `./mach package`).
-        let (open_path, compressed) = if file_path.is_file() {
-            (file_path.clone(), false)
-        } else {
-            (
-                crate::resources::resource_protocol_dir_path().join(format!("{path}.gz")),
-                true,
-            )
-        };
-
-        if !open_path.is_file() {
-            return Box::pin(std::future::ready(Response::network_error(
-                NetworkError::ResourceLoadError("Invalid path".to_owned()),
-            )));
-        }
-
-        let response = if let Ok(file) = File::open(open_path) {
+        let response = if let Some(file) = crate::resources::open_resource_protocol_file(path) {
             let mut response = Response::new(
                 request.current_url(),
                 ResourceFetchTiming::new(request.timing_type()),
             );
-            let file: Box<dyn Read + Send> = if compressed {
-                Box::new(GzDecoder::new(file))
-            } else {
-                Box::new(file)
-            };
             let reader = BufReader::with_capacity(FILE_CHUNK_SIZE, file);
 
             // Set Content-Type header.
-            let mime = mime_guess::from_path(file_path).first_or_octet_stream();
+            let mime = mime_guess::from_path(path).first_or_octet_stream();
             response.headers.typed_insert(ContentType::from(mime));
 
             // Setup channel to receive cross-thread messages about the file fetch
@@ -94,9 +70,7 @@ impl ResourceProtocolHandler {
 
             response
         } else {
-            Response::network_error(NetworkError::ResourceLoadError(
-                "Opening file failed".to_owned(),
-            ))
+            Response::network_error(NetworkError::ResourceLoadError("Invalid path".to_owned()))
         };
 
         Box::pin(std::future::ready(response))

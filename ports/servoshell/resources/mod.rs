@@ -2,18 +2,75 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::env;
+use std::io::Read;
+#[cfg(not(target_os = "android"))]
 use std::path::PathBuf;
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
 use std::sync::Mutex;
 
-use cfg_if::cfg_if;
-
-static CMD_RESOURCE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
-
-pub(crate) fn resource_protocol_dir_path() -> PathBuf {
-    resource_root_dir_path().join("resource_protocol")
+#[cfg(not(target_os = "android"))]
+pub(crate) fn open_resource_protocol_file(path: &str) -> Option<Box<dyn Read + Send>> {
+    let dir = resource_root_dir_path().join("resource_protocol");
+    let file_path = dir.join(path);
+    if file_path.is_file() {
+        return Some(Box::new(std::fs::File::open(file_path).ok()?));
+    }
+    // Packaged builds ship some large resources gzip-compressed (see `./mach package`).
+    let file_path = dir.join(format!("{path}.gz"));
+    if !file_path.is_file() {
+        return None;
+    }
+    let file = std::fs::File::open(file_path).ok()?;
+    Some(Box::new(flate2::read::GzDecoder::new(file)))
 }
 
+#[cfg(target_os = "android")]
+pub(crate) fn open_resource_protocol_file(path: &str) -> Option<Box<dyn Read + Send>> {
+    macro_rules! embed {
+        ($($name:literal),* $(,)?) => {
+            match path {
+                $($name => &include_bytes!(concat!(
+                    "../../../resources/resource_protocol/", $name
+                ))[..],)*
+                _ => return None,
+            }
+        };
+    }
+    let bytes: &'static [u8] = embed!(
+        "config.css",
+        "config.html",
+        "license.html",
+        "newtab.css",
+        "newtab.html",
+        "preferences.html",
+        "servo-color-negative-no-container.svg",
+        "servo-color-positive-no-container.svg",
+    );
+    Some(Box::new(bytes))
+}
+
+#[cfg(target_env = "ohos")]
+static RESOURCE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+#[cfg(target_env = "ohos")]
+pub(crate) fn set_resource_dir(resource_dir: PathBuf) {
+    if let Err(e) = RESOURCE_DIR.set(resource_dir) {
+        log::warn!("Failed to set resource dir: {:?}", e);
+    }
+}
+
+#[cfg(target_env = "ohos")]
+pub(crate) fn resource_root_dir_path() -> PathBuf {
+    RESOURCE_DIR
+        .get()
+        .expect("Attempted to read resources before the resource dir was set")
+        .clone()
+}
+
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
+static CMD_RESOURCE_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+#[cfg(not(any(target_os = "android", target_env = "ohos")))]
 fn resource_root_dir_path() -> PathBuf {
     // This needs to be called before the process is sandboxed
     // as we only give permission to read inside the resources directory,
@@ -25,7 +82,7 @@ fn resource_root_dir_path() -> PathBuf {
 
     // Try ./resources and ./Resources relative to the directory containing the
     // canonicalized executable path, then each of its ancestors.
-    let mut path = env::current_exe().unwrap().canonicalize().unwrap();
+    let mut path = std::env::current_exe().unwrap().canonicalize().unwrap();
     while path.pop() {
         path.push("resources");
         if path.is_dir() {
@@ -43,7 +100,7 @@ fn resource_root_dir_path() -> PathBuf {
         path.pop();
     }
 
-    cfg_if! {
+    cfg_if::cfg_if! {
         if #[cfg(servo_production)] {
             panic!("Can't find resources directory")
         } else {

@@ -20,8 +20,8 @@ use servo::protocol_handler::{
     Response, ResponseBody,
 };
 
-use crate::desktop::protocols::resource::ResourceProtocolHandler;
 use crate::prefs::EXPERIMENTAL_PREFS;
+use crate::protocols::resource::ResourceProtocolHandler;
 
 #[derive(Default)]
 pub struct ServoProtocolHandler {}
