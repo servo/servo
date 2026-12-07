@@ -406,11 +406,7 @@ impl ServoInner {
         self.handle_delegate_errors();
         self.clean_up_destroyed_webview_handles();
 
-        if self.shutdown_state.get() == ShutdownState::FinishedShuttingDown {
-            return false;
-        }
-
-        true
+        self.shutdown_state.get() != ShutdownState::FinishedShuttingDown
     }
 
     /// Resend the root accessibility node for any [`WebView`] whose viewport geometry changed

@@ -450,11 +450,7 @@ impl Element {
             }
 
             // - a dir attribute
-            if matches!(*attr.local_name(), local_name!("dir")) {
-                return true;
-            }
-
-            false
+            matches!(*attr.local_name(), local_name!("dir"))
         })
     }
 

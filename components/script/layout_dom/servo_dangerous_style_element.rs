@@ -615,12 +615,7 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
                     _ => None,
                 }
             }
-            if replacement(&old.get_counters().content) != replacement(&new.get_counters().content)
-            {
-                return true;
-            }
-
-            false
+            replacement(&old.get_counters().content) != replacement(&new.get_counters().content)
         };
 
         let text_shaping_needs_recollect = || {
@@ -634,18 +629,13 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
 
             let old_text = old.get_inherited_text().clone();
             let new_text = new.get_inherited_text().clone();
-            if old_text.white_space_collapse != new_text.white_space_collapse ||
+            old_text.white_space_collapse != new_text.white_space_collapse ||
                 old_text.text_transform != new_text.text_transform ||
                 old_text.word_break != new_text.word_break ||
                 old_text.overflow_wrap != new_text.overflow_wrap ||
                 old_text.letter_spacing != new_text.letter_spacing ||
                 old_text.word_spacing != new_text.word_spacing ||
                 old_text.text_rendering != new_text.text_rendering
-            {
-                return true;
-            }
-
-            false
         };
 
         if box_tree_needs_rebuild() {

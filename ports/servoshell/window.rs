@@ -348,7 +348,7 @@ impl ServoShellWindow {
                 UserInterfaceCommand::Go(location) => {
                     self.set_needs_update();
                     let Some(url) = location_bar_input_to_url(
-                        &location.clone(),
+                        &location,
                         &state.servoshell_preferences.searchpage,
                     ) else {
                         warn!("failed to parse location");

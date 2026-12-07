@@ -113,32 +113,13 @@ fn main() {
     eprintln!("cargo cinstall completed");
 
     if cfg!(target_os = "windows") {
-        // On Windows, the DLL is copied to `OUT_DIR/bin/` but it needs to be
-        // in the same directory as the test binary at runtime.
-        // Assuming OUT_DIR is `<target>/<profile>/build/<crate>-<hash>/out`,
-        // going up 3 levels should give us the final binary directory.
+        // On Windows, `cargo cinstall` puts the DLL in `OUT_DIR/bin/`. Cargo adds
+        // `rustc-link-search` paths inside the target directory to `PATH` when
+        // running tests, so the test binaries can find it there.
         let bin_dir = out_dir.join("bin");
-        let test_binary_dir = out_dir
-            .parent()
-            .and_then(|p| p.parent())
-            .and_then(|p| p.parent())
-            .expect("failed to derive test binary directory");
+        println!("cargo:rustc-link-search=native={}", bin_dir.display());
 
-        let paths = fs::read_dir(&bin_dir)
-            .expect("unable to read OUT_DIR/bin")
-            .filter_map(|entry| entry.ok().map(|entry| entry.path()));
-        for path in paths {
-            if path
-                .extension()
-                .is_some_and(|ext| ext.to_str() == Some("dll"))
-            {
-                let dest = test_binary_dir.join(path.file_name().unwrap());
-                fs::copy(&path, &dest).expect("failed to copy DLL");
-                eprintln!("'{}' copied to '{}'", path.display(), dest.display());
-            }
-        }
-
-        // Windows also needs the ANGLE DLLs to be present in the test binary directory.
+        // The ANGLE DLLs need to be next to it.
         let search_dir = cinstall_target_dir
             .join(&target)
             .join(profile_dir)
@@ -147,7 +128,7 @@ fn main() {
         let copied = if search_dir.exists() {
             ["libEGL.dll", "libGLESv2.dll"]
                 .iter()
-                .all(|dll_name| find_and_copy_dll(dll_name, &search_dir, &test_binary_dir))
+                .all(|dll_name| find_and_copy_dll(dll_name, &search_dir, &bin_dir))
         } else {
             panic!("cargo cinstall's build directory not found");
         };

@@ -129,7 +129,6 @@ impl WGPU {
                     } => {
                         let buffer = self.global.resolve_buffer_id(buffer_id);
                         let buffers = Arc::clone(&self.buffers);
-                        let resp_sender = sender.clone();
                         let token = self.poller.token();
                         let callback = Box::from(move |result: BufferAccessResult| {
                             drop(token);
@@ -151,9 +150,7 @@ impl WGPU {
                                     mode,
                                 })
                             });
-                            if let Err(e) =
-                                resp_sender.send(response.map_err(map_buffer_access_error))
-                            {
+                            if let Err(e) = sender.send(response.map_err(map_buffer_access_error)) {
                                 warn!("Could not send BufferMapAsync Response ({})", e);
                             }
                         });

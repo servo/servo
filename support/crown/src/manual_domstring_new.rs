@@ -3,10 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use rustc_hir::{self as hir, ExprKind};
-use rustc_lint::{LateContext, LateLintPass, Lint, LintContext, LintPass, LintStore};
+use rustc_lint::{
+    declare_tool_lint, LateContext, LateLintPass, Lint, LintContext, LintPass, LintStore,
+};
 use rustc_macros::Diagnostic;
 use rustc_middle::ty;
-use rustc_session::declare_tool_lint;
 use rustc_span::symbol::Symbol;
 use rustc_span::Span;
 

@@ -7,10 +7,11 @@ use rustc_ast::tokenstream::TokenTree;
 use rustc_error_messages::MultiSpan;
 use rustc_hir::def_id::{DefId, LOCAL_CRATE};
 use rustc_hir::{self as hir};
-use rustc_lint::{LateContext, LateLintPass, Lint, LintContext, LintPass, LintStore};
+use rustc_lint::{
+    declare_tool_lint, LateContext, LateLintPass, Lint, LintContext, LintPass, LintStore,
+};
 use rustc_macros::Diagnostic;
 use rustc_middle::ty;
-use rustc_session::declare_tool_lint;
 use rustc_span::symbol::Symbol;
 
 use crate::common::{find_first_crate, implements_trait, trait_in_crate};
@@ -90,8 +91,8 @@ fn get_must_not_have_traceable(sym: &Symbols, attrs: &[hir::Attribute]) -> Optio
             ])
         })
         .map(|x| match &x.get_normal_item().args {
-            hir::AttrArgs::Empty => 0,
-            hir::AttrArgs::Delimited(a) => match a
+            rustc_attr_ir::AttrArgs::Empty => 0,
+            rustc_attr_ir::AttrArgs::Delimited(a) => match a
                 .tokens
                 .iter()
                 .next()

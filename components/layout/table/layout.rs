@@ -1264,7 +1264,6 @@ impl<'a> TableLayout<'a> {
     ) {
         let mut cells_to_distribute = Vec::new();
         let mut total_percentage = 0.;
-        #[expect(clippy::needless_range_loop)] // It makes sense to use it here
         for row_index in 0..self.table.size.height {
             let row_measure = self
                 .table
@@ -2738,8 +2737,8 @@ impl Table {
             let row = WeakLayoutBox::TableLevelBox(WeakTableLevelBox::Track(
                 self.rows[row_index].downgrade(),
             ));
-            for column_index in 0..self.size.width {
-                if let TableSlot::Cell(ref cell) = self.slots[row_index][column_index] {
+            for slot in &self.slots[row_index] {
+                if let TableSlot::Cell(cell) = slot {
                     cell.borrow_mut()
                         .context
                         .base

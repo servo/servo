@@ -2473,7 +2473,7 @@ impl Document {
                 continue;
             }
             // Step 11.2. Append ancestorOrigin to output and set masked to false.
-            output.push(ancestor_origin.clone());
+            output.push(ancestor_origin);
             masked = false;
         }
         // Step 12. Return output.
