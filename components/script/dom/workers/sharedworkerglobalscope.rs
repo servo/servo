@@ -155,7 +155,7 @@ pub(crate) struct SharedWorkerGlobalScope {
     #[no_trace]
     control_receiver: Receiver<SharedWorkerControlMsg>,
     #[cfg(feature = "devtools")]
-    debugger_global: Dom<DebuggerGlobalScope>,
+    debugger_global: Option<Dom<DebuggerGlobalScope>>,
 }
 
 impl WorkerEventLoopMethods for SharedWorkerGlobalScope {
@@ -247,9 +247,7 @@ impl SharedWorkerGlobalScope {
             pending_connect: DomRefCell::new(VecDeque::new()),
             control_receiver,
             #[cfg(feature = "devtools")]
-            debugger_global: Dom::from_ref(
-                debugger_global.expect("debugger global must exist when devtools is enabled"),
-            ),
+            debugger_global: debugger_global.map(|debugger_global| Dom::from_ref(debugger_global)),
         });
         SharedWorkerGlobalScopeBinding::Wrap::<crate::DomTypeHolder>(cx, &scope.origin(), scope)
     }
@@ -590,15 +588,19 @@ impl SharedWorkerGlobalScope {
             MixedMessage::Devtools(msg) => match msg {
                 DevtoolScriptControlMsg::WantsLiveNotifications(_, _) => {},
                 DevtoolScriptControlMsg::Eval(code, id, frame_actor_id, eager, reply) => {
-                    self.debugger_global.fire_eval(
-                        cx,
-                        code.into(),
-                        id,
-                        Some(self.workerglobalscope.worker_id()),
-                        frame_actor_id,
-                        eager,
-                        reply,
-                    );
+                    if let Some(debugger_global) = &self.debugger_global {
+                        debugger_global.fire_eval(
+                            cx,
+                            code.into(),
+                            id,
+                            Some(self.workerglobalscope.worker_id()),
+                            frame_actor_id,
+                            eager,
+                            reply,
+                        );
+                    } else {
+                        error!("DevtoolsScriptControlMsg despite DebuggerGlobalScope not enabled")
+                    }
                 },
                 _ => debug!("Unusable devtools control message inside SharedWorker"),
             },
