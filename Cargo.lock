@@ -9807,6 +9807,7 @@ dependencies = [
 name = "servo-storage"
 version = "0.9.0"
 dependencies = [
+ "indexmap 2.14.2",
  "libc",
  "log",
  "malloc_size_of_derive",
