@@ -816,7 +816,7 @@ fn test_accessibility_update_add_some_nodes_twice() {
     .map(|(id, role)| {
         let id = NodeId(id);
         let node = tree.get_or_create_node_with_id(id, &mut root_update);
-        node.borrow_mut().set_role(None, role);
+        let _ = node.borrow_mut().set_role(None, role);
         (id, node)
     })
     .collect();
@@ -842,7 +842,7 @@ fn test_accessibility_update_add_some_nodes_twice() {
         update.add(&mut node_4);
         update.add(&mut node_4);
 
-        node_3.set_role(None, Role::ScrollView);
+        let _ = node_3.set_role(None, Role::ScrollView);
         update.add(&mut node_3);
     }
 
