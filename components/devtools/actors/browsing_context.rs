@@ -226,7 +226,7 @@ impl BrowsingContextActor {
         let reflow_actor = ReflowActor::register(registry, scope);
 
         let style_sheets_actor =
-            StyleSheetsActor::register(registry, scope, script_sender.clone(), name.clone());
+            StyleSheetsActor::register(registry, scope, name.clone());
 
         let _ = TabDescriptorActor::register(registry, scope, name.clone());
 
