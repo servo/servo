@@ -3656,6 +3656,14 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             Err(_) => return Ok(()),
         };
 
+        if let Err(error) = self
+            .base
+            .validate_tex_image_source_format(internal_format, data_type)
+        {
+            self.base.webgl_error(error);
+            return Ok(());
+        }
+
         let pixels = match self.base.get_image_pixels(no_gc, source)? {
             Some(pixels) => pixels,
             None => return Ok(()),
