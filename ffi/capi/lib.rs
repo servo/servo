@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 mod input;
+mod javascript;
 mod options;
 mod preferences;
 mod refresh_driver;
