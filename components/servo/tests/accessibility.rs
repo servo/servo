@@ -1911,7 +1911,7 @@ fn test_accessibility_focus_action() {
     // The first update is a no-op; the second sets the new focused node.
     update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 2);
     let root = assert_tree_structure_and_get_root_web_area(&tree);
-    let link_1 = find_first_matching_node(root, |node| node.role() == Role::Link)
+    let link = find_first_matching_node(root, |node| node.role() == Role::Link)
         .expect("Should be at least one Link");
     assert_eq!(link_1.is_focused(), true);
 
@@ -1964,7 +1964,6 @@ fn test_accessibility_scroll_into_view_action() {
                    <span style='display: inline-block; width: 2000px;'></span>\
                  </div>\
                </body>";
-    dbg!(&url);
 
     let (servo_test, delegate, _webview, mut tree) = build_webview_and_tree(url);
     let root = assert_tree_structure_and_get_root_web_area(&tree);
