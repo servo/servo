@@ -98,5 +98,5 @@ pub enum CacheStorageThreadResponse {
     },
     KeysResult(Result<Vec<String>, String>),
     DeleteCacheResult(Result<bool, String>),
-    CacheNames(Vec<String>),
+    CacheNames(Result<Vec<String>, String>),
 }

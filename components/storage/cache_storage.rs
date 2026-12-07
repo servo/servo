@@ -44,7 +44,10 @@ trait CacheStorageEngine {
     ) -> Result<Vec<String>, CacheStorageError<Self::Error>>;
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
-    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<String>;
+    fn cache_names(
+        &self,
+        origin: &ImmutableOrigin,
+    ) -> Result<Vec<String>, CacheStorageError<Self::Error>>;
 
     /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-delete>
     fn delete_cache(
@@ -161,14 +164,19 @@ impl CacheStorageEngine for MemCacheStorageEngine {
         Ok(requests)
     }
 
-    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<String> {
+    fn cache_names(
+        &self,
+        origin: &ImmutableOrigin,
+    ) -> Result<Vec<String>, CacheStorageError<Self::Error>> {
         // Step 2.1: Let cacheKeys be the result of getting the keys of the relevant name to cache map.
         // Note: The items in the result ordered set are in the order that their corresponding entry
         // was added to the name to cache map.
-        self.caches_by_origin
+        let cache_keys = self
+            .caches_by_origin
             .get(origin)
             .map(|caches| caches.keys().cloned().collect())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        Ok(cache_keys)
     }
 
     /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-delete>
@@ -319,9 +327,11 @@ where
                     }
                 },
                 CacheStorageThreadMessage::CacheNames { origin, callback } => {
-                    let names = self.engine.cache_names(&origin);
+                    let result = self.engine.cache_names(&origin);
                     if callback
-                        .send(CacheStorageThreadResponse::CacheNames(names))
+                        .send(CacheStorageThreadResponse::CacheNames(
+                            result.map_err(|error| format!("{error:?}")),
+                        ))
                         .is_err()
                     {
                         error!("Failed to send response to script for CacheNames message.");

@@ -185,7 +185,7 @@ impl CacheStorage {
                 promise.resolve_native(cx, &deleted);
             },
             // <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
-            CacheStorageThreadResponse::CacheNames(cache_keys) => {
+            CacheStorageThreadResponse::CacheNames(result) => {
                 let Some(promise) = self
                     .pending_promises
                     .borrow_mut()
@@ -195,8 +195,11 @@ impl CacheStorage {
                     debug_assert!(false, "No pending promise for CacheNames response.");
                     return;
                 };
-                // Step 2.2: Resolve promise with cacheKeys.
-                promise.resolve_native(cx, &cache_keys);
+                match result {
+                    // Step 2.2: Resolve promise with cacheKeys.
+                    Ok(cache_keys) => promise.resolve_native(cx, &cache_keys),
+                    Err(error) => promise.reject_error(cx, Error::Operation(Some(error))),
+                }
             },
             CacheStorageThreadResponse::KeysResult(_) => debug_assert!(
                 false,
