@@ -275,7 +275,11 @@ pub struct Font {
 
     shaper: OnceLock<Shaper>,
     cached_shape_data: RwLock<CachedShapeData>,
-    font_instance_key: RwLock<FxHashMap<PainterId, FontInstanceKey>>,
+
+    /// A map of [`FontInstanceKey`]s keyed by [`PainterId`] and extra [`FontInstanceFlags`] added
+    /// by layout. Layout may need to add extra flags when it needs to rotate fonts for vertical
+    /// writing modes.
+    font_instance_key: RwLock<FxHashMap<(PainterId, FontInstanceFlags), FontInstanceKey>>,
 
     /// If this is a synthesized small caps font, then this font reference is for
     /// the version of the font used to replace lowercase ASCII letters. It's up
@@ -516,8 +520,8 @@ impl Font {
                 .map(|thickness| Au::from_f64_px(thickness.max(1.0)))
                 .unwrap_or(underline_size);
             // The strikeout for vertical text will be centered on the central baseline
-            // and this is the offset from that position.
-            let strikeout_offset = strikeout_size.scale_by(-0.5);
+            // and this is the top of the stroke centered on that position.
+            let strikeout_offset = strikeout_size.scale_by(0.5);
 
             // Only get the metrics for these glyph advances when the font has a usable `vhea`
             // table. Otherwise, the layout code will fall back to find the first font that
@@ -692,15 +696,23 @@ impl Font {
         })
     }
 
-    pub fn key(&self, painter_id: PainterId, font_context: &FontContext) -> FontInstanceKey {
-        if let Some(key) = self.font_instance_key.read().get(&painter_id) {
+    pub fn key(
+        &self,
+        painter_id: PainterId,
+        font_context: &FontContext,
+        extra_font_instance_flags: FontInstanceFlags,
+    ) -> FontInstanceKey {
+        let map_key = (painter_id, extra_font_instance_flags);
+        if let Some(key) = self.font_instance_key.read().get(&map_key) {
             return *key;
         }
         *self
             .font_instance_key
             .write()
-            .entry(painter_id)
-            .or_insert_with(|| font_context.create_font_instance_key(self, painter_id))
+            .entry(map_key)
+            .or_insert_with(|| {
+                font_context.create_font_instance_key(self, painter_id, extra_font_instance_flags)
+            })
     }
 
     /// Return the data for this `Font`. Note that this is currently highly inefficient for system
@@ -764,8 +776,10 @@ bitflags! {
         const DISABLE_KERNING_SHAPING_FLAG = 1 << 3;
         /// Text direction is right-to-left.
         const RTL_FLAG = 1 << 4;
+        /// Shape this run top-to-bottom with upright orientation.
+        const VERTICAL_FLAG = 1 << 5;
         /// Set if word-break is set to keep-all.
-        const KEEP_ALL_FLAG = 1 << 5;
+        const KEEP_ALL_FLAG = 1 << 6;
     }
 }
 

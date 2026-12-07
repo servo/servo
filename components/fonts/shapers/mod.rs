@@ -7,7 +7,7 @@ use euclid::default::Point2D;
 use fonts_traits::FontFaceRuleInfo;
 use fonts_traits::tag::{
     AFRC, CALT, CLIG, CWSH, DLIG, FRAC, FWID, HIST, HLIG, JP04, JP78, JP83, JP90, KERN, LIGA, LNUM,
-    NALT, ONUM, ORDN, ORNM, PNUM, PWID, RUBY, SALT, SMPL, SUBS, SUPS, SWSH, TNUM, TRAD, ZERO,
+    NALT, ONUM, ORDN, ORNM, PNUM, PWID, RUBY, SALT, SMPL, SUBS, SUPS, SWSH, TNUM, TRAD, VKRN, ZERO,
 };
 use read_fonts::types::Tag;
 use rustc_hash::FxHashMap;
@@ -359,6 +359,7 @@ pub(crate) fn compute_used_font_features(
         .contains(ShapingFlags::DISABLE_KERNING_SHAPING_FLAG)
     {
         add_feature(KERN, 0);
+        add_feature(VKRN, 0);
     }
 
     // Step 13. Font features implied by the value of font-feature-settings property are applied.

@@ -44,6 +44,7 @@ pub const SUPS: Tag = Tag::new(b"sups");
 pub const SWSH: Tag = Tag::new(b"swsh");
 pub const TNUM: Tag = Tag::new(b"tnum");
 pub const TRAD: Tag = Tag::new(b"trad");
+pub const VKRN: Tag = Tag::new(b"vkrn");
 pub const WDTH: Tag = Tag::new(b"wdth");
 pub const WGHT: Tag = Tag::new(b"wght");
 pub const ZERO: Tag = Tag::new(b"zero");

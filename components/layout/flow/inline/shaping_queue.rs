@@ -430,6 +430,12 @@ impl<'a> ShapingQueue<'a> {
             return false;
         }
 
+        // If the orientation changes from one run to the next, they cannot be shaped
+        // together.
+        if text.info.orientation != last.info.orientation {
+            return false;
+        }
+
         // Any resolved `Script` has to be compatible with any new specific `Script`.
         !script_is_specific(text.info.script) ||
             self.resolved_script

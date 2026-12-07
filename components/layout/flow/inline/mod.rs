@@ -78,6 +78,7 @@ mod shaping_queue;
 mod small_kana;
 pub mod text_run;
 pub mod text_transform;
+mod typeset_orientation;
 
 use std::cell::{Cell, OnceCell};
 use std::mem;
@@ -119,6 +120,7 @@ use style::values::specified::{AlignmentBaseline, DominantBaseline, TextAlignLas
 use text_run::{TextRun, get_font_for_first_font_for_style};
 use unicode_bidi::{BidiInfo, Level};
 
+pub use self::typeset_orientation::TypesetOrientation;
 use super::float::{Clear, PlacementAmongFloats};
 use super::{IndependentFloatOrAtomicLayoutResult, IndependentFormattingContextLayoutResult};
 use crate::SharedStyle;
@@ -1799,7 +1801,7 @@ impl InlineFormattingContextLayout<'_> {
         // If the metrics of this font don't match the default font, we are likely using another
         // font from the font list or a fallback and should incorporate its block size into the block
         // size of the container.
-        let metrics_type = current_inline_container_state.style.font_metrics_type();
+        let metrics_type = current_inline_container_state.style.typographic_mode();
         let font_metrics = info.font_info.font.metrics(metrics_type);
         if current_inline_container_state
             .font_metrics
@@ -2612,7 +2614,7 @@ impl InlineContainerState {
         parent_container: Option<&InlineContainerState>,
         default_font: Option<FontRef>,
     ) -> Self {
-        let metrics_type = style.font_metrics_type();
+        let metrics_type = style.typographic_mode();
         let font_metrics = default_font
             .as_ref()
             .map(|font| font.metrics(metrics_type).clone())
@@ -2767,7 +2769,7 @@ impl InlineContainerState {
                     // > modes when text-orientation is sideways. Equivalent to central in vertical
                     // > writing modes when text-orientation is mixed or upright.
                     DominantBaseline::Auto
-                        if self.style.font_metrics_type() == FontMetricsType::Horizontal =>
+                        if self.style.typographic_mode() == FontMetricsType::Horizontal =>
                     {
                         AlignmentBaseline::Alphabetic
                     },
@@ -3005,7 +3007,7 @@ impl IndependentFormattingContext {
     /// TODO: Atomics should propagate their full baseline set, but for now we are synthesizing the
     /// full set from the margin box. See <https://drafts.csswg.org/css-align-3/#baseline-export>.
     fn baseline_set(&self, content_baseline: Option<Au>, ascent: Au, descent: Au) -> BaselineSet {
-        let metrics_type = self.style().font_metrics_type();
+        let metrics_type = self.style().typographic_mode();
         let alphabetic = match metrics_type {
             FontMetricsType::Horizontal => Au::zero(),
             FontMetricsType::Vertical => -descent,
