@@ -18,6 +18,7 @@ include = [
     "LoadStatus",
     "ScreenshotCaptureError",
     "ServoInputEventResult",
+    "ServoJavaScriptEvaluationError",
     "ServoKeyModifier",
     "ServoKeyState",
     "ServoMouseButtonAction",
@@ -28,3 +29,4 @@ include = [
 "DiagnosticsLoggingOption" = "ServoDiagnosticsLoggingOption"
 "LoadStatus" = "ServoLoadStatus"
 "ScreenshotCaptureError" = "ServoScreenshotCaptureError"
+"ServoJavaScriptEvaluationError" = "ServoJavascriptEvaluationError"
