@@ -145,20 +145,6 @@ def handle_preset(s: str) -> Optional[JobConfig]:
             unit_tests=False,
             number_of_wpt_chunks=1,
         )
-    elif any(word in s for word in ["vello"]):
-        return JobConfig(
-            "Vello WPT",
-            Workflow.LINUX,
-            wpt=True,
-            wpt_args=" ".join(
-                [
-                    "--subsuite-file ./tests/wpt/vello_canvas_subsuite.json",
-                    "--subsuite vello_canvas",
-                    "--processes 1",
-                ]
-            ),
-            build_args="--features 'vello'",
-        )
     elif any(word in s for word in ["lint", "tidy"]):
         return JobConfig("Lint", Workflow.LINT)
     elif any(word in s for word in ["perf-analysis", "perfanalysis"]):

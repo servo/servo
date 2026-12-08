@@ -96,7 +96,6 @@ freetype-sys = "0.23"
 fst = "0.4"
 futures = { version = "0.3", default-features = false }
 futures-core = { version = "0.3", default-features = false }
-futures-intrusive = "0.5"
 futures-util = { version = "0.3", default-features = false }
 gaol = "0.2.1"
 gilrs = "0.11.1"
@@ -202,7 +201,6 @@ phf = { version = "0.14", features = ["macros"] }
 phf_codegen = "0.14"
 phf_shared = "0.14"
 pkcs8 = "0.11"
-pollster = "1.0"
 postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }
 prettyplease = "0.2.32"
 proc-macro2 = "1"
@@ -280,7 +278,6 @@ unicode_categories = "0.1.1"
 url = "2.5"
 urlpattern = "0.3"
 uuid = { version = "1.23.3", features = ["v4", "v5"] }
-vello = "0.12"
 vello_cpu = { version = "0.2.0", features = ["multithreading"] }
 walkdir = "2.5"
 warp = "0.4.2"

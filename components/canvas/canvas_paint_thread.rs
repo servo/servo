@@ -327,16 +327,7 @@ impl CanvasPaintThread {
     }
 }
 
-#[cfg_attr(
-    feature = "vello",
-    expect(
-        clippy::large_enum_variant,
-        reason = "Current consensus is on keeping enum instead of boxing it. https://github.com/servo/servo/pull/46863"
-    )
-)]
 enum Canvas {
-    #[cfg(feature = "vello")]
-    Vello(CanvasData<crate::vello_backend::VelloDrawTarget>),
     VelloCPU(CanvasData<crate::vello_cpu_backend::VelloCPUDrawTarget>),
 }
 
@@ -346,8 +337,9 @@ impl Canvas {
             .to_lowercase()
             .as_str()
         {
-            #[cfg(feature = "vello")]
-            "vello" => Some(Self::Vello(CanvasData::new(size, paint_api))),
+            "vello_cpu" => Some(Self::VelloCPU(CanvasData::new(size, paint_api))),
+            // Preserve the historical behavior of falling back to vello_cpu
+            // for empty or unknown values.
             _ => Some(Self::VelloCPU(CanvasData::new(size, paint_api))),
         }
     }
@@ -358,24 +350,18 @@ impl Canvas {
         ops: &mut malloc_size_of::MallocSizeOfOps,
     ) -> Vec<Report> {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.collect_memory_report(canvas_id, ops),
             Canvas::VelloCPU(canvas_data) => canvas_data.collect_memory_report(canvas_id, ops),
         }
     }
 
     fn set_image_key(&mut self, image_key: ImageKey) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.set_image_key(image_key),
             Canvas::VelloCPU(canvas_data) => canvas_data.set_image_key(image_key),
         }
     }
 
     fn pop_clips(&mut self, clips: usize) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.pop_clips(clips),
             Canvas::VelloCPU(canvas_data) => canvas_data.pop_clips(clips),
         }
     }
@@ -391,16 +377,6 @@ impl Canvas {
         transform: Transform2D<f64>,
     ) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.stroke_text(
-                text_bounds,
-                text_runs,
-                fill_or_stroke_style,
-                line_options,
-                shadow_options,
-                composition_options,
-                transform,
-            ),
             Canvas::VelloCPU(canvas_data) => canvas_data.stroke_text(
                 text_bounds,
                 text_runs,
@@ -423,15 +399,6 @@ impl Canvas {
         transform: Transform2D<f64>,
     ) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.fill_text(
-                text_bounds,
-                text_runs,
-                fill_or_stroke_style,
-                shadow_options,
-                composition_options,
-                transform,
-            ),
             Canvas::VelloCPU(canvas_data) => canvas_data.fill_text(
                 text_bounds,
                 text_runs,
@@ -452,10 +419,6 @@ impl Canvas {
         transform: Transform2D<f64>,
     ) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => {
-                canvas_data.fill_rect(rect, style, shadow_options, composition_options, transform)
-            },
             Canvas::VelloCPU(canvas_data) => {
                 canvas_data.fill_rect(rect, style, shadow_options, composition_options, transform)
             },
@@ -472,15 +435,6 @@ impl Canvas {
         transform: Transform2D<f64>,
     ) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.stroke_rect(
-                rect,
-                style,
-                line_options,
-                shadow_options,
-                composition_options,
-                transform,
-            ),
             Canvas::VelloCPU(canvas_data) => canvas_data.stroke_rect(
                 rect,
                 style,
@@ -502,15 +456,6 @@ impl Canvas {
         transform: Transform2D<f64>,
     ) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.fill_path(
-                path,
-                fill_rule,
-                style,
-                shadow_options,
-                composition_options,
-                transform,
-            ),
             Canvas::VelloCPU(canvas_data) => canvas_data.fill_path(
                 path,
                 fill_rule,
@@ -532,15 +477,6 @@ impl Canvas {
         transform: Transform2D<f64>,
     ) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.stroke_path(
-                path,
-                style,
-                line_options,
-                shadow_options,
-                composition_options,
-                transform,
-            ),
             Canvas::VelloCPU(canvas_data) => canvas_data.stroke_path(
                 path,
                 style,
@@ -554,8 +490,6 @@ impl Canvas {
 
     fn clear_rect(&mut self, rect: &Rect<f32>, transform: Transform2D<f64>) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.clear_rect(rect, transform),
             Canvas::VelloCPU(canvas_data) => canvas_data.clear_rect(rect, transform),
         }
     }
@@ -572,16 +506,6 @@ impl Canvas {
         transform: Transform2D<f64>,
     ) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.draw_image(
-                snapshot,
-                dest_rect,
-                source_rect,
-                smoothing_enabled,
-                shadow_options,
-                composition_options,
-                transform,
-            ),
             Canvas::VelloCPU(canvas_data) => canvas_data.draw_image(
                 snapshot,
                 dest_rect,
@@ -596,40 +520,30 @@ impl Canvas {
 
     fn read_pixels(&mut self, read_rect: Option<Rect<u32>>) -> Snapshot {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.read_pixels(read_rect),
             Canvas::VelloCPU(canvas_data) => canvas_data.read_pixels(read_rect),
         }
     }
 
     fn clip_path(&mut self, path: &Path, fill_rule: FillRule, transform: Transform2D<f64>) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.clip_path(path, fill_rule, transform),
             Canvas::VelloCPU(canvas_data) => canvas_data.clip_path(path, fill_rule, transform),
         }
     }
 
     fn put_image_data(&mut self, snapshot: Snapshot, rect: Rect<u32>) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.put_image_data(snapshot, rect),
             Canvas::VelloCPU(canvas_data) => canvas_data.put_image_data(snapshot, rect),
         }
     }
 
     fn update_image_rendering(&mut self, canvas_epoch: Option<Epoch>) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.update_image_rendering(canvas_epoch),
             Canvas::VelloCPU(canvas_data) => canvas_data.update_image_rendering(canvas_epoch),
         }
     }
 
     fn recreate(&mut self, size: Option<Size2D<u64>>) {
         match self {
-            #[cfg(feature = "vello")]
-            Canvas::Vello(canvas_data) => canvas_data.recreate(size),
             Canvas::VelloCPU(canvas_data) => canvas_data.recreate(size),
         }
     }

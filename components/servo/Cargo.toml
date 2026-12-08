@@ -108,7 +108,6 @@ tracing = [
     "script/tracing",
     "net/tracing",
 ]
-vello = ["servo-constellation/vello"]
 
 ## Enable SubtleCrypto in the WebCrypto API (<https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API>)
 ## Without this feature only the core `Crypto` Object is available.
