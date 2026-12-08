@@ -267,8 +267,6 @@ impl WebGLRenderingContext {
                     vec![VertexAttrib::Float(0f32, 0f32, 0f32, 1f32); max_vertex_attribs].into(),
                 ),
                 current_scissor: Cell::new((0, 0, size.width, size.height)),
-                // FIXME(#21718) The backend is allowed to choose a size smaller than
-                // what was requested
                 size: Cell::new(ctx_data.size),
                 current_clear_color: Cell::new((0.0, 0.0, 0.0, 0.0)),
                 extension_manager: WebGLExtensions::new(
