@@ -257,3 +257,7 @@ workspace = true
 [[test]]
 name = "multiprocess"
 harness = false
+
+[[test]]
+name = "multiprocess_image_codec"
+harness = false

@@ -606,7 +606,6 @@ pub fn load_from_memory(
 
 // https://developer.mozilla.org/en-US/docs/Web/HTML/Element/img
 pub fn detect_image_format(buffer: &[u8]) -> Result<ImageFormat, &str> {
-    println!("DOING BUFFER");
     if is_gif(buffer) {
         Ok(ImageFormat::Gif)
     } else if is_jpeg(buffer) {
