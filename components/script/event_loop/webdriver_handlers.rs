@@ -1820,7 +1820,7 @@ pub(crate) fn handle_get_css(
                     window
                         .GetComputedStyle(cx, &element, None)
                         .upcast::<CSSStyleDeclaration>()
-                        .GetPropertyValue(cx.no_gc(), DOMString::from(name)),
+                        .GetPropertyValue(cx, DOMString::from(name)),
                 )
             }),
         )

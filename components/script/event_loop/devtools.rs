@@ -368,7 +368,7 @@ pub(crate) fn handle_get_children(
                 return false;
             };
             let computed_style = window.GetComputedStyle(cx, elem, None);
-            let display = computed_style.Display(cx.no_gc());
+            let display = computed_style.Display(cx);
             display == "inline"
         })
         .collect();
@@ -665,7 +665,7 @@ pub(crate) fn handle_get_computed_style(
         .map(|i| {
             let name = computed_style.Item(cx.no_gc(), i);
             NodeStyle {
-                value: String::from(computed_style.GetPropertyValue(cx.no_gc(), name.clone())),
+                value: String::from(computed_style.GetPropertyValue(cx, name.clone())),
                 priority: String::from(computed_style.GetPropertyPriority(name.clone())),
                 name: String::from(name),
             }
@@ -698,22 +698,22 @@ pub(crate) fn handle_get_layout(
     let window = node.owner_window();
     let computed_style = window.GetComputedStyle(cx, element, None);
     let computed_layout = ComputedNodeLayout {
-        display: computed_style.Display(cx.no_gc()).into(),
-        position: computed_style.Position(cx.no_gc()).into(),
-        z_index: computed_style.ZIndex(cx.no_gc()).into(),
-        box_sizing: computed_style.BoxSizing(cx.no_gc()).into(),
-        margin_top: computed_style.MarginTop(cx.no_gc()).into(),
-        margin_right: computed_style.MarginRight(cx.no_gc()).into(),
-        margin_bottom: computed_style.MarginBottom(cx.no_gc()).into(),
-        margin_left: computed_style.MarginLeft(cx.no_gc()).into(),
-        border_top_width: computed_style.BorderTopWidth(cx.no_gc()).into(),
-        border_right_width: computed_style.BorderRightWidth(cx.no_gc()).into(),
-        border_bottom_width: computed_style.BorderBottomWidth(cx.no_gc()).into(),
-        border_left_width: computed_style.BorderLeftWidth(cx.no_gc()).into(),
-        padding_top: computed_style.PaddingTop(cx.no_gc()).into(),
-        padding_right: computed_style.PaddingRight(cx.no_gc()).into(),
-        padding_bottom: computed_style.PaddingBottom(cx.no_gc()).into(),
-        padding_left: computed_style.PaddingLeft(cx.no_gc()).into(),
+        display: computed_style.Display(cx).into(),
+        position: computed_style.Position(cx).into(),
+        z_index: computed_style.ZIndex(cx).into(),
+        box_sizing: computed_style.BoxSizing(cx).into(),
+        margin_top: computed_style.MarginTop(cx).into(),
+        margin_right: computed_style.MarginRight(cx).into(),
+        margin_bottom: computed_style.MarginBottom(cx).into(),
+        margin_left: computed_style.MarginLeft(cx).into(),
+        border_top_width: computed_style.BorderTopWidth(cx).into(),
+        border_right_width: computed_style.BorderRightWidth(cx).into(),
+        border_bottom_width: computed_style.BorderBottomWidth(cx).into(),
+        border_left_width: computed_style.BorderLeftWidth(cx).into(),
+        padding_top: computed_style.PaddingTop(cx).into(),
+        padding_right: computed_style.PaddingRight(cx).into(),
+        padding_bottom: computed_style.PaddingBottom(cx).into(),
+        padding_left: computed_style.PaddingLeft(cx).into(),
         width,
         height,
     };

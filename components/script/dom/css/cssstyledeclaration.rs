@@ -269,32 +269,32 @@ impl CSSStyleDeclaration {
         }
     }
 
-    fn get_computed_style(&self, no_gc: &NoGC, property: PropertyId) -> DOMString {
+    fn get_computed_style(&self, cx: &mut JSContext, property: PropertyId) -> DOMString {
         match self.owner {
             CSSStyleOwner::CSSRule(..) => {
                 panic!("get_computed_style called on CSSStyleDeclaration with a CSSRule owner")
             },
             CSSStyleOwner::Element(ref element) => {
-                if self.is_empty(no_gc) {
+                if self.is_empty(cx.no_gc()) {
                     return DOMString::new();
                 }
                 let node = element.upcast::<Node>();
                 let addr = node.to_trusted_node_address();
                 node.owner_window()
-                    .resolved_style_query(addr, self.pseudo, property)
+                    .resolved_style_query(cx, addr, self.pseudo, property)
             },
             CSSStyleOwner::Null => DOMString::new(),
         }
     }
 
-    pub(crate) fn get_property_value(&self, no_gc: &NoGC, id: PropertyId) -> DOMString {
+    pub(crate) fn get_property_value(&self, cx: &mut JSContext, id: PropertyId) -> DOMString {
         if matches!(self.owner, CSSStyleOwner::Null) {
             return DOMString::new();
         }
 
         if self.readonly {
             // Readonly style declarations are used for getComputedStyle.
-            return self.get_computed_style(no_gc, id);
+            return self.get_computed_style(cx, id);
         }
 
         let mut string = String::new();
@@ -484,14 +484,14 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
     }
 
     /// <https://dev.w3.org/csswg/cssom/#dom-cssstyledeclaration-getpropertyvalue>
-    fn GetPropertyValue(&self, no_gc: &NoGC, property: DOMString) -> DOMString {
+    fn GetPropertyValue(&self, cx: &mut JSContext, property: DOMString) -> DOMString {
         if let Some(css_font_face_descriptors) = self.downcast::<CSSFontFaceDescriptors>() {
             css_font_face_descriptors.get_property_value(&property.str())
         } else {
             let Ok(id) = PropertyId::parse_enabled_for_all_content(&property.str()) else {
                 return DOMString::new();
             };
-            self.get_property_value(no_gc, id)
+            self.get_property_value(cx, id)
         }
     }
 
