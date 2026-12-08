@@ -2000,7 +2000,7 @@ fn test_accessibility_scroll_into_view_action() {
     assert_approx_eq(
         link_bounds.max_x(),
         servo_test.rendering_context.size().width as f64,
-        0.5
+        0.5,
     );
 }
 
@@ -2120,7 +2120,10 @@ fn assert_rect_eq(actual: Rect, expected: Rect) {
 #[track_caller]
 fn assert_approx_eq(actual: f64, expected: f64, epsilon: f64) {
     let delta = (actual - expected).abs();
-    assert!(delta <= epsilon, "Δ {actual} vs {expected} ({delta}) > {epsilon}", );
+    assert!(
+        delta <= epsilon,
+        "Δ {actual} vs {expected} ({delta}) > {epsilon}",
+    );
 }
 
 fn build_test() -> ServoTest {
