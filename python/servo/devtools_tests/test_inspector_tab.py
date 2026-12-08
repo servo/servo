@@ -17,6 +17,7 @@ from geckordp.actors.events import Events
 from geckordp.actors.inspector import InspectorActor
 from geckordp.actors.node import NodeActor
 from geckordp.actors.string import StringActor
+from geckordp.actors.targets.window_global import WindowGlobalActor
 from geckordp.actors.walker import WalkerActor
 from geckordp.actors.web_console import WebConsoleActor
 
@@ -443,3 +444,58 @@ class TestInspectorTab:
 
             inner_html = walker.outer_html(target_node)
             assert inner_html["initial"] == "<button>Button</button>"
+
+    def test_about_memory_report_with_connected_client(self, run_servoshell):
+        run_servoshell(url="data:text/html,")
+        with Devtools.connect() as devtools:
+            target_available = Future()
+
+            def on_target_available(data):
+                target = data.get("target", {})
+                if target.get("url") == "about:memory?report=1" and not target_available.done():
+                    target_available.set_result(target)
+
+            devtools.client.add_event_listener(
+                devtools.watcher.actor_id,
+                Events.Watcher.TARGET_AVAILABLE_FORM,
+                on_target_available,
+            )
+            window = WindowGlobalActor(devtools.client, devtools.tab.actor_id)
+            window.navigate_to("about:memory?report=1")
+            new_target = target_available.result(5)
+
+            inspector = InspectorActor(devtools.client, new_target["inspectorActor"])
+            walker_info = inspector.get_walker()
+            walker = WalkerActor(devtools.client, walker_info["actor"])
+            root_node = walker_info["root"]["actor"]
+
+            mutation_result = Future()
+
+            async def on_new_mutations(data):
+                if not mutation_result.done():
+                    mutation_result.set_result(data)
+
+            devtools.client.add_event_listener(
+                walker_info["actor"],
+                Events.Walker.NEW_MUTATIONS,
+                on_new_mutations,
+            )
+
+            reports_div = walker.query_selector(root_node, "div")["node"]
+            attrs = {attr["name"]: attr["value"] for attr in reports_div["attrs"]}
+            # If the memory report is still in progress when `query_selector` registers `#reports`,
+            # wait for the `class` attribute mutation; if it already completed before `query_selector`,
+            # `#reports` will already have `class=""` and populated child nodes below.
+            if attrs.get("class") == "hidden":
+                mutation_result.result(10)
+                mutations = walker.get_mutations(False)
+                assert {
+                    "attributeName": "class",
+                    "newValue": "",
+                    "type": "attributes",
+                    "target": reports_div["actor"],
+                } in mutations
+
+            children = walker.children(reports_div["actor"])
+            assert len(children) >= 1
+            assert children[0]["attrs"] == [{"name": "class", "value": "process"}]

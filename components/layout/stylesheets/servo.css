@@ -517,22 +517,25 @@ meter {
   inline-size: 100px;
   block-size: 12px;
   border-radius: 6px;
+  /* TODO: This gradient (and the ones for `::-moz-meter-bar`) uses the `to bottom` default,
+   * but vertical writing modes would need `to block-end`, which doesn't exist yet.
+   * See the discussion in https://github.com/w3c/csswg-drafts/issues/1724
+   */
   background: linear-gradient(#e6e6e6, #e6e6e6, #eeeeee 20%, #cccccc 45%, #cccccc 55%);
   overflow: clip;
 }
 
-/* FIXME: These should use the ::-moz-meter-bar pseudo element */
-meter div {
+meter::-moz-meter-bar {
   block-size: 100%;
 }
 
-meter:-moz-meter-optimum div {
+meter:-moz-meter-optimum::-moz-meter-bar {
   background: linear-gradient(#ad7, #ad7, #cea 20%, #7a3 45%, #7a3 55%);
 }
-meter:-moz-meter-sub-optimum div {
+meter:-moz-meter-sub-optimum::-moz-meter-bar {
   background: linear-gradient(#fe7, #fe7, #ffc 20%, #db3 45%, #db3 55%);
 }
-meter:-moz-meter-sub-sub-optimum div {
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
   background: linear-gradient(#f77, #f77, #fcc 20%, #d44 45%, #d44 55%);
 }
 

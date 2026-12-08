@@ -17,28 +17,22 @@ interface HTMLTableCellElement : HTMLElement {
 
   // [CEReactions]
   //          attribute DOMString scope; // only conforming for th elements
-  // [CEReactions]
-  //          attribute DOMString abbr;  // only conforming for th elements
+  [CEReactions] attribute DOMString abbr;  // only conforming for th elements
 
   // also has obsolete members
 };
 
 // https://html.spec.whatwg.org/multipage/#HTMLTableCellElement-partial
 partial interface HTMLTableCellElement {
-  // [CEReactions]
-  //          attribute DOMString align;
-  // [CEReactions]
-  //          attribute DOMString axis;
+  [CEReactions] attribute DOMString align;
+  [CEReactions] attribute DOMString axis;
   [CEReactions] attribute DOMString height;
   [CEReactions] attribute DOMString width;
 
-  //          attribute DOMString ch;
-  // [CEReactions]
-  //          attribute DOMString chOff;
-  // [CEReactions]
-  //          attribute boolean noWrap;
-  // [CEReactions]
-  //          attribute DOMString vAlign;
+  [CEReactions] attribute DOMString ch;
+  [CEReactions] attribute DOMString chOff;
+  [CEReactions] attribute boolean noWrap;
+  [CEReactions] attribute DOMString vAlign;
 
   [CEReactions]
   attribute [LegacyNullToEmptyString] DOMString bgColor;

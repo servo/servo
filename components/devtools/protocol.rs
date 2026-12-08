@@ -44,10 +44,10 @@ pub(crate) struct DevtoolsConnection {
     /// `TcpStream::read` is a mutating I/O operation that doesn't fit with `RwLock`.
     /// We clone a single stream handle into two mutexes so we can still lock
     /// reads and writes independently.
-    #[conditional_malloc_size_of]
+    #[ignore_malloc_size_of = "TcpStream owns no heap memory and receiver Mutex is held during blocking reads"]
     receiver: Arc<Mutex<TcpStream>>,
     /// Copy of [`TcpStream`] handle to use for sending bytes to the client.
-    #[conditional_malloc_size_of]
+    #[ignore_malloc_size_of = "TcpStream owns no heap memory"]
     sender: Arc<Mutex<TcpStream>>,
 }
 

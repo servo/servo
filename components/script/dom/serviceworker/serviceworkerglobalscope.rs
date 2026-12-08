@@ -26,7 +26,7 @@ use net_traits::request::{
 use rand::random;
 use script_bindings::interfaces::HasOrigin;
 use servo_base::generic_channel::{GenericReceiver, GenericSend, GenericSender, RoutedReceiver};
-use servo_base::id::{PipelineId, ServiceWorkerId};
+use servo_base::id::{PipelineId, ScriptEventLoopId, ServiceWorkerId};
 use servo_config::pref;
 use servo_constellation_traits::{
     ScopeThings, ServiceWorkerMsg, WorkerGlobalScopeInit, WorkerScriptLoadOrigin,
@@ -346,7 +346,13 @@ impl ServiceWorkerGlobalScope {
             .name(format!("SW:{}", script_url.debug_compact()))
             .spawn(move || {
                 thread_state::initialize(ThreadState::SCRIPT | ThreadState::IN_WORKER);
-                let runtime = Runtime::new(None);
+                // There is no parent event loop to inherit from:
+                // the service worker manager thread has none installed,
+                // so each service worker gets its own, like shared workers do.
+                ScriptEventLoopId::install(ScriptEventLoopId::new());
+                let script_event_loop_sender =
+                    ScriptEventLoopSender::ServiceWorker(own_sender.clone());
+                let runtime = Runtime::new(Some(script_event_loop_sender.clone()));
                 // SAFETY: We are in a new thread, so this first cx.
                 // It is OK to have it separated of runtime here,
                 // because it will never outlive it (runtime destruction happens at the end of this function
@@ -506,7 +512,7 @@ impl ServiceWorkerGlobalScope {
                         }
                     },
                     reporter_name,
-                    service_worker_global_scope.event_loop_sender(),
+                    script_event_loop_sender,
                     CommonScriptMsg::CollectReports,
                 );
 

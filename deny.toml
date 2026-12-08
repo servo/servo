@@ -215,6 +215,9 @@ skip = [
     # env_logger still uses jiff 0.2
     "jiff",
     "jiff-core",
+
+    # duplicated by wgpu
+    "glow",
 ]
 
 # github.com organizations to allow git sources for

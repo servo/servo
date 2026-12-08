@@ -7,7 +7,6 @@
 
 #![expect(dead_code)]
 
-use core::ffi::c_char;
 use std::cell::{Cell, LazyCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString};
@@ -1032,8 +1031,8 @@ unsafe extern "C" fn trace_rust_roots(tr: *mut JSTracer, data: *mut os::raw::c_v
 
 #[expect(unsafe_code)]
 unsafe extern "C" fn servo_build_id(build_id: *mut BuildIdCharVector) -> bool {
-    let servo_id = b"Servo\0";
-    unsafe { SetBuildId(build_id, servo_id[0] as *const c_char, servo_id.len()) }
+    let servo_id = c"Servo";
+    unsafe { SetBuildId(build_id, servo_id.as_ptr(), servo_id.count_bytes()) }
 }
 
 #[expect(unsafe_code)]

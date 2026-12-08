@@ -547,19 +547,20 @@ impl LineItemLayout<'_, '_> {
     }
 
     fn layout_text_run(&mut self, text_item: TextRunLineItem) {
-        if text_item.text.is_empty() && !text_item.is_empty_for_text_cursor {
+        if text_item.shaped_text_slice.is_none() && !text_item.is_empty_for_text_cursor {
             return;
         }
 
-        let mut number_of_justification_opportunities = 0;
-        let mut inline_advance = text_item
-            .text
-            .iter()
+        let (mut inline_advance, number_of_justification_opportunities) = text_item
+            .shaped_text_slice
+            .as_ref()
             .map(|shaped_text_slice| {
-                number_of_justification_opportunities += shaped_text_slice.total_word_separators();
-                shaped_text_slice.total_advance()
+                (
+                    shaped_text_slice.total_advance(),
+                    shaped_text_slice.total_word_separators(),
+                )
             })
-            .sum();
+            .unwrap_or_default();
 
         if !self.justification_adjustment.is_zero() {
             inline_advance += self
@@ -606,7 +607,7 @@ impl LineItemLayout<'_, '_> {
                     run_data: text_item.text_fragment_run_data,
                     font,
                     font_key,
-                    glyphs: text_item.text,
+                    shaped_text_slice: text_item.shaped_text_slice,
                     justification_adjustment: self.justification_adjustment,
                     character_range_in_dom_node: text_item.character_range_in_dom_node,
                     is_empty_for_text_cursor: text_item.is_empty_for_text_cursor,
@@ -646,10 +647,7 @@ impl LineItemLayout<'_, '_> {
             // after the inline box is processed to find a final physical rectangle.
             LogicalRect {
                 start_corner: atomic_offset,
-                size: LogicalVec2::from_physical_size(
-                    &atomic_fragment.content_rect().size,
-                    ifc_writing_mode,
-                ),
+                size: atomic.size - padding_border_margin_sides.sum(),
             }
         };
 
@@ -836,7 +834,7 @@ pub(super) struct TextRunLineItem {
     pub text_fragment_run_data: Arc<SharedTextRunData>,
     pub info: FontAndScriptInfo,
     pub base_fragment_info: BaseFragmentInfo,
-    pub text: Vec<Arc<ShapedTextSlice>>,
+    pub shaped_text_slice: Option<Arc<ShapedTextSlice>>,
     /// The range of characters this [`TextRunLineItem`] represents within the text of its
     /// original DOM node (modified by text transformation).
     pub character_range_in_dom_node: Range<Utf32CodeUnits>,
@@ -848,62 +846,42 @@ pub(super) struct TextRunLineItem {
 impl TextRunLineItem {
     /// Trim the removable white space at the end of this [`TextRunLineItem`].
     pub(crate) fn trim_removable_white_space_at_end(&mut self) {
-        while let Some(last) = self.text.last_mut() {
-            if last.all_removable() {
-                self.text.pop();
-                continue;
+        if let Some(shaped_text_slice) = self.shaped_text_slice.as_mut() {
+            if shaped_text_slice.all_removable() {
+                self.shaped_text_slice = None;
+            } else {
+                *shaped_text_slice = shaped_text_slice.without_removable_white_space();
             }
-            *last = last.without_removable_white_space();
-            break;
         }
     }
 
     fn trim_whitespace_at_start(&mut self, whitespace_trimmed: &mut Au) -> bool {
-        let index_of_first_non_whitespace = self
-            .text
-            .iter()
-            .position(|slice| !slice.all_removable())
-            .unwrap_or(self.text.len());
-
-        *whitespace_trimmed += self
-            .text
-            .drain(0..index_of_first_non_whitespace)
-            .map(|glyph| glyph.total_advance())
-            .sum();
-
+        if let Some(shaped_text_slice) = &self.shaped_text_slice &&
+            shaped_text_slice.all_removable()
+        {
+            *whitespace_trimmed += shaped_text_slice.total_advance();
+            self.shaped_text_slice = None;
+        }
         // Only keep going if we only encountered whitespace.
-        self.text.is_empty()
+        self.shaped_text_slice.is_none()
     }
 
     /// Returns a [`TrailingWhiteSpace`] with the measurement of hanging
     /// and removable white space and boolean saying whether or not there
     /// was preceding content.
     pub(crate) fn trailing_white_space(&self) -> (TrailingWhiteSpace<Au>, bool) {
-        let mut hangable = Au::zero();
-        let mut removable = Au::zero();
-        let mut preceded_by_content = false;
-
-        for slice in self.text.iter().rev() {
-            if hangable.is_zero() {
-                removable += slice.removable_advance();
-            } else {
-                hangable += slice.removable_advance();
-            }
-            hangable += slice.hangable_advance();
-
-            if slice.has_non_hangable_non_removable_content() {
-                preceded_by_content = true;
-                break;
-            }
-        }
-
-        (
-            TrailingWhiteSpace {
-                hangable,
-                removable,
-            },
-            preceded_by_content,
-        )
+        let slice = self.shaped_text_slice.as_ref();
+        slice
+            .map(|slice| {
+                (
+                    TrailingWhiteSpace {
+                        hangable: slice.hangable_advance(),
+                        removable: slice.removable_advance(),
+                    },
+                    slice.has_non_hangable_non_removable_content(),
+                )
+            })
+            .unwrap_or_default()
     }
 }
 

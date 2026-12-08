@@ -225,6 +225,7 @@ pub struct Element {
     style_attribute: DomRefCell<Option<ServoArc<Locked<PropertyDeclarationBlock>>>>,
     attr_list: MutNullableDom<NamedNodeMap>,
     class_list: MutNullableDom<DOMTokenList>,
+    children: MutNullableDom<HTMLCollection>,
     #[no_trace]
     state: Cell<ElementState>,
     /// These flags are set by the style system to indicate the that certain
@@ -343,6 +344,7 @@ impl Element {
             style_attribute: DomRefCell::new(None),
             attr_list: Default::default(),
             class_list: Default::default(),
+            children: Default::default(),
             state: Cell::new(state),
             selector_flags: Default::default(),
             rare_data: Default::default(),
@@ -4236,8 +4238,10 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
 
     /// <https://dom.spec.whatwg.org/#dom-parentnode-children>
     fn Children(&self, cx: &mut JSContext) -> DomRoot<HTMLCollection> {
-        let window = self.owner_window();
-        HTMLCollection::children(cx, &window, self.upcast())
+        self.children.or_init(|| {
+            let window = self.owner_window();
+            HTMLCollection::children(cx, &window, self.upcast())
+        })
     }
 
     /// <https://dom.spec.whatwg.org/#dom-parentnode-firstelementchild>
@@ -5339,6 +5343,8 @@ impl VirtualMethods for Element {
                         },
                     }
                 }
+
+                node.add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Node);
             },
             local_name!("name") => {
                 // Keep the name in rare data for fast access
@@ -5383,7 +5389,7 @@ impl VirtualMethods for Element {
                 }
                 slottable.assign_a_slot(cx);
             },
-            local_name!("role") => {
+            local_name!("role") | local_name!("aria-label") => {
                 self.upcast::<Node>()
                     .add_pending_accessibility_damage(cx.no_gc(), AccessibilityDamage::Node);
             },
@@ -6030,12 +6036,30 @@ impl Element {
         !document.is_fully_active() || (!self.is::<HTMLAnchorElement>() && !self.is_connected())
     }
 
-    pub(crate) fn get_computed_role(&self, cx: &mut JSContext) -> Option<DOMString> {
-        let accesskit_node = self
+    pub(crate) fn get_computed_label(&self, cx: &mut JSContext) -> String {
+        let Some(accesskit_node) = self
             .owner_window()
-            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())?;
-        let aria_role = ACCESSKIT_ROLE_TO_ARIA_ROLE.get(&accesskit_node.role())?;
-        Some(TracedDOMString::from(aria_role.clone()).root())
+            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())
+        else {
+            warn!("No accesskit node found for {self:?}");
+            return String::default();
+        };
+
+        accesskit_node.label().map(String::from).unwrap_or_default()
+    }
+
+    pub(crate) fn get_computed_role(&self, cx: &mut JSContext) -> Option<String> {
+        let Some(accesskit_node) = self
+            .owner_window()
+            .accesskit_node_query(cx, self.upcast::<Node>().to_trusted_node_address())
+        else {
+            warn!("No accesskit node found for {self:?}");
+            return None;
+        };
+
+        ACCESSKIT_ROLE_TO_ARIA_ROLE
+            .get(&accesskit_node.role())
+            .map(|atom| atom.to_string())
     }
 }
 

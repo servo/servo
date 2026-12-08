@@ -212,7 +212,7 @@ impl<T> From<T> for CreateBucketError<T> {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-pub enum ClientStorageErrorr<T> {
+pub enum ClientStorageError<T> {
     BottleAlreadyExists,
     BucketDoesNotExist,
     DatabaseAlreadyExists,
@@ -223,9 +223,9 @@ pub enum ClientStorageErrorr<T> {
     Internal(T),
 }
 
-impl<T> From<T> for ClientStorageErrorr<T> {
+impl<T> From<T> for ClientStorageError<T> {
     fn from(err: T) -> Self {
-        ClientStorageErrorr::Internal(err)
+        ClientStorageError::Internal(err)
     }
 }
 

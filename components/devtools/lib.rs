@@ -41,7 +41,7 @@ use servo_base::id::{BrowsingContextId, PipelineId, WebViewId};
 use servo_config::pref;
 use uuid::Uuid;
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorRegistry, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::console::{ConsoleActor, ConsoleResource, DevtoolsConsoleMessage, Root};
 use crate::actors::environment::EnvironmentActor;
@@ -366,7 +366,7 @@ impl DevtoolsInstance {
                     pipeline_id,
                     dom_mutation,
                 )) => {
-                    self.handle_dom_mutation(pipeline_id, dom_mutation).unwrap();
+                    self.handle_dom_mutation(pipeline_id, dom_mutation);
                 },
                 DevtoolsControlMsg::FromScript(ScriptToDevtoolsControlMsg::DebuggerPause(
                     pipeline_id,
@@ -569,6 +569,9 @@ impl DevtoolsInstance {
                 .registry
                 .find::<BrowsingContextActor>(browsing_context_name);
             browsing_context_actor.handle_new_global(pipeline_id, script_sender);
+            if !self.connections.lock().unwrap().is_empty() {
+                browsing_context_actor.instruct_pipeline_to_send_live_updates(pipeline_id, true);
+            }
             Root::BrowsingContext(browsing_context_name.clone())
         };
 
@@ -613,17 +616,13 @@ impl DevtoolsInstance {
         }
     }
 
-    fn handle_dom_mutation(
-        &mut self,
-        pipeline_id: PipelineId,
-        dom_mutation: DomMutation,
-    ) -> Result<(), ActorError> {
+    fn handle_dom_mutation(&mut self, pipeline_id: PipelineId, dom_mutation: DomMutation) {
         let Some(browsing_context_id) = self.pipelines.get(&pipeline_id) else {
             log::warn!("Devtools received notification for unknown pipeline {pipeline_id}");
-            return Err(ActorError::Internal);
+            return;
         };
         let Some(browsing_context_name) = self.browsing_contexts.get(browsing_context_id) else {
-            return Err(ActorError::Internal);
+            return;
         };
         let browsing_context_actor = self
             .registry
@@ -636,10 +635,8 @@ impl DevtoolsInstance {
             .find::<WalkerActor>(&inspector_actor.walker_name);
 
         for connection in self.connections.lock().unwrap().values_mut() {
-            walker_actor.handle_dom_mutation(dom_mutation.clone(), connection)?;
+            let _ = walker_actor.handle_dom_mutation(dom_mutation.clone(), connection);
         }
-
-        Ok(())
     }
 
     fn handle_clear_console(&mut self, pipeline_id: PipelineId, worker_id: Option<WorkerId>) {
@@ -969,17 +966,22 @@ fn handle_client(
     connections: Arc<Mutex<FxHashMap<StreamId, DevtoolsConnection>>>,
     sender: Sender<DevtoolsControlMsg>,
 ) {
+    let Ok(peer) = stream.peer_addr() else {
+        let _ = sender.send(DevtoolsControlMsg::ClientExited);
+        return;
+    };
+    log::info!("Connection established to {peer}");
+    let msg = registry.encode::<RootActor, _>("root");
+    if let Err(error) = stream.write_json_packet(&msg) {
+        warn!("Failed to send initial packet from root actor: {error:?}");
+        let _ = sender.send(DevtoolsControlMsg::ClientExited);
+        return;
+    }
+
     connections
         .lock()
         .unwrap()
         .insert(stream_id, stream.clone());
-
-    log::info!("Connection established to {}", stream.peer_addr().unwrap());
-    let msg = registry.encode::<RootActor, _>("root");
-    if let Err(error) = stream.write_json_packet(&msg) {
-        warn!("Failed to send initial packet from root actor: {error:?}");
-        return;
-    }
 
     loop {
         match stream.read_json_packet() {

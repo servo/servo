@@ -254,6 +254,55 @@ impl BaseAudioContext {
         self.state.set(state);
     }
 
+    /// <https://webaudio.github.io/web-audio-api/#unloading-a-document>
+    pub(crate) fn close_from_document_unload(&self, cx: &mut JSContext) {
+        if self.state.get() == AudioContextState::Closed {
+            return;
+        }
+
+        // Step 3. Queue a control message to invoke close() on the AudioContext
+        //         or OfflineAudioContext.
+        self.state.set(AudioContextState::Closed);
+        let _ = self.audio_context_impl.lock().unwrap().close();
+
+        // Step 1. Reject all the promises of [[pending promises]] with InvalidStateError,
+        //         for each AudioContext and OfflineAudioContext whose relevant global object
+        //         is the same as the document's associated Window.
+        //
+        // Reject any pending resume() promises.
+        let pending_resume_promises: Vec<RootedPromise> =
+            std::mem::take(&mut *self.pending_resume_promises.borrow_mut())
+                .into_iter()
+                .map(|p| p.root(cx))
+                .collect();
+        for promise in &pending_resume_promises {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "AudioContext closed because its document was unloaded.".into(),
+                )),
+            );
+        }
+
+        // Step 2. Stop all decoding threads.
+        //
+        // Reject any pending decodeAudioData() promises and clear the decode resolvers.
+        let decode_promises: Vec<RootedPromise> = self
+            .decode_resolvers
+            .safe_borrow_mut(cx.no_gc())
+            .drain()
+            .map(|(_, resolver)| resolver.promise.root(cx))
+            .collect();
+        for promise in &decode_promises {
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "AudioContext closed because its document was unloaded.".into(),
+                )),
+            );
+        }
+    }
+
     pub(crate) fn resume(&self) {
         let this = Trusted::new(self);
         // Set the rendering thread state to 'running' and start
@@ -408,14 +457,6 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
         cx: &mut JSContext,
         max_delay_time: Finite<f64>,
     ) -> Fallible<DomRoot<DelayNode>> {
-        // <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createdelay-maxdelaytime-maxdelaytime>
-        // Specifies the maximum delay time in seconds allowed for the delay line.
-        // If specified, this value MUST be greater than zero and less than three minutes.
-        if *max_delay_time <= 0. || *max_delay_time >= 180. {
-            return Err(Error::NotSupported(Some(String::from(
-                "maxDelayTime is not within 0 - 3 minutes",
-            ))));
-        }
         let mut options = DelayOptions::empty();
         options.maxDelayTime = max_delay_time;
         DelayNode::Constructor(cx, self.global().as_window(), None, self, &options)

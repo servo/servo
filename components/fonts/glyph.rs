@@ -554,7 +554,7 @@ impl GlyphCountAndAdvance {
 /// A record of the trailing white space at the end of a run of text or glyphs.
 ///
 /// See <https://drafts.csswg.org/css-text-3/#white-space-phase-2>
-#[derive(Clone, Debug, MallocSizeOf)]
+#[derive(Clone, Debug, Default, MallocSizeOf)]
 pub struct TrailingWhiteSpace<Unit> {
     /// The part of the run that "hangs". This comes before the removable parts of the run.
     pub hangable: Unit,

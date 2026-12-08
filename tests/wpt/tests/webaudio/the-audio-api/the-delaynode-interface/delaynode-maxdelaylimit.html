@@ -33,16 +33,28 @@
 
             window.context = context;
             should(() => context.createDelay(180),
-                   'Setting Delay length to 180 seconds or more')
+                   'Setting Delay length to 180 seconds or more (factory)')
+                .throw(DOMException, 'NotSupportedError');
+            should(() => new DelayNode(context, {maxDelayTime: 180}),
+                   'Setting Delay length to 180 seconds or more (constructor)')
                 .throw(DOMException, 'NotSupportedError');
             should(() => context.createDelay(0),
-                   'Setting Delay length to 0 seconds')
+                   'Setting Delay length to 0 seconds (factory)')
+                .throw(DOMException, 'NotSupportedError');
+            should(() => new DelayNode(context, {maxDelayTime: 0}),
+                   'Setting Delay length to 0 seconds (constructor)')
                 .throw(DOMException, 'NotSupportedError');
             should(() => context.createDelay(-1),
-                   'Setting Delay length to negative')
+                   'Setting Delay length to negative (factory)')
+                .throw(DOMException, 'NotSupportedError');
+            should(() => new DelayNode(context, {maxDelayTime: -1}),
+                   'Setting Delay length to negative (constructor)')
                 .throw(DOMException, 'NotSupportedError');
             should(() => context.createDelay(NaN),
-                   'Setting Delay length to NaN')
+                   'Setting Delay length to NaN (factory)')
+                .throw(TypeError);
+            should(() => new DelayNode(context, {maxDelayTime: NaN}),
+                   'Setting Delay length to NaN (constructor)')
                 .throw(TypeError);
 
             let delay = context.createDelay(179);

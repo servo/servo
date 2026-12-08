@@ -5,7 +5,6 @@
 ./components/script/dom/bindings/structuredclone.rs 2
 ./components/script/dom/bluetooth/bluetooth.rs 6
 ./components/script/dom/bluetooth/bluetoothremotegattserver.rs 1
-./components/script/dom/canvas/2d/canvas_state.rs 26
 ./components/script/dom/canvas/2d/canvasgradient.rs 2
 ./components/script/dom/canvas/2d/path2d.rs 3
 ./components/script/dom/canvas/imagebitmap.rs 25
@@ -14,7 +13,6 @@
 ./components/script/dom/canvas/offscreencanvas.rs 12
 ./components/script/dom/clipboard/clipboard.rs 1
 ./components/script/dom/clipboard/clipboarditem.rs 2
-./components/script/dom/cookiestore/cookiestore.rs 8
 ./components/script/dom/credentialmanagement/credentialscontainer.rs 8
 ./components/script/dom/credentialmanagement/passwordcredential.rs 1
 ./components/script/dom/datatransfer/datatransferitemlist.rs 1

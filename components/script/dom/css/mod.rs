@@ -18,6 +18,8 @@ pub(crate) mod csslayerstatementrule;
 pub(crate) mod cssmediarule;
 pub(crate) mod cssnamespacerule;
 pub(crate) mod cssnesteddeclarations;
+pub(crate) mod csspositiontrydescriptors;
+pub(crate) mod csspositiontryrule;
 pub(crate) mod csspropertyrule;
 pub(crate) mod cssrule;
 pub(crate) mod cssrulelist;

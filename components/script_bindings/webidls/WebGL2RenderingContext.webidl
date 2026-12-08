@@ -5,7 +5,7 @@
 
 //
 // WebGL IDL definitions scraped from the Khronos specification:
-// https://www.khronos.org/registry/webgl/specs/latest/
+// https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7
 //
 // This IDL depends on the typed array specification defined at:
 // https://www.khronos.org/registry/typedarray/specs/latest/typedarrays.idl
@@ -580,7 +580,7 @@ interface mixin WebGL2RenderingContextOverloads
                   /*[AllowShared]*/ ArrayBufferView dstData, GLuint dstOffset);
 };
 
-[Exposed=Window, Func="WebGL2RenderingContext::is_webgl2_enabled"]
+[Exposed=(Window,Worker), Func="WebGL2RenderingContext::is_webgl2_enabled"]
 interface WebGL2RenderingContext
 {
 };

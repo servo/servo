@@ -1,0 +1,4 @@
+*
+!/.python-version
+!/python/servo/platform/linux_packages/generate_pkg_list.sh
+!/python/servo/platform/linux_packages/apt/apt_wpt.txt

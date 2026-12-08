@@ -8,8 +8,10 @@ use dom_struct::dom_struct;
 use html5ever::{LocalName, Prefix};
 use js::rust::HandleObject;
 
+use crate::dom::bindings::codegen::Bindings::HTMLTableCaptionElementBinding::HTMLTableCaptionElementMethods;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::DomRoot;
+use crate::dom::bindings::str::DOMString;
 use crate::dom::document::Document;
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::node::Node;
@@ -49,4 +51,12 @@ impl HTMLTableCaptionElement {
         n.upcast::<Node>().set_weird_parser_insertion_mode();
         n
     }
+}
+
+impl HTMLTableCaptionElementMethods<crate::DomTypeHolder> for HTMLTableCaptionElement {
+    // <https://html.spec.whatwg.org/multipage/#dom-caption-align>
+    make_getter!(Align, "align");
+
+    // <https://html.spec.whatwg.org/multipage/#dom-caption-align>
+    make_setter!(SetAlign, "align");
 }

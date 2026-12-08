@@ -53,7 +53,7 @@ pub(crate) struct PositioningFragment {
 impl PositioningFragment {
     pub fn new_anonymous(
         style: ServoArc<ComputedValues>,
-        content_size: PhysicalSize<Au>,
+        content_size: LogicalVec2<Au>,
         children: FragmentChildren,
         is_line_box: bool,
     ) -> Arc<Self> {
@@ -69,19 +69,16 @@ impl PositioningFragment {
 
     pub fn new_anonymous_with_writing_mode_override(
         style: ServoArc<ComputedValues>,
-        content_size: PhysicalSize<Au>,
+        content_size: LogicalVec2<Au>,
         children: FragmentChildren,
         is_line_box: bool,
         writing_mode: WritingMode,
     ) -> Arc<Self> {
-        let children = children.into_physical_fragments(
-            writing_mode,
-            LogicalVec2::from_physical_size(&content_size, writing_mode),
-        );
+        let children = children.into_physical_fragments(writing_mode, content_size);
         Self::new_with_base_fragment_info(
             BaseFragmentInfo::anonymous(),
             style,
-            content_size,
+            content_size.to_physical_size(writing_mode),
             children,
             is_line_box,
         )

@@ -184,6 +184,20 @@ impl CacheStorage {
                 };
                 promise.resolve_native(cx, &deleted);
             },
+            // <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
+            CacheStorageThreadResponse::CacheNames(cache_keys) => {
+                let Some(promise) = self
+                    .pending_promises
+                    .borrow_mut()
+                    .pop_front()
+                    .map(|promise| promise.root(cx))
+                else {
+                    debug_assert!(false, "No pending promise for CacheNames response.");
+                    return;
+                };
+                // Step 2.2: Resolve promise with cacheKeys.
+                promise.resolve_native(cx, &cache_keys);
+            },
             CacheStorageThreadResponse::KeysResult(_) => debug_assert!(
                 false,
                 "Unexpected KeysResult response in CacheStorage handle_response."
@@ -351,6 +365,36 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
             .push_back(promise.to_traced());
 
         // Step 4: Return cacheJobPromise.
+        promise
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
+    fn Keys(&self, cx: &mut JSContext) -> RootedPromise {
+        let global = self.global();
+
+        // Step 1: Let promise be a new promise.
+        let promise = Promise::new(cx, &global);
+
+        // Step 2: Run the following substeps in parallel:
+        let origin = global.origin().immutable().clone();
+        let callback = self.get_or_setup_callback();
+        if global
+            .storage_threads()
+            .send(CacheStorageThreadMessage::CacheNames { origin, callback })
+            .is_err()
+        {
+            promise.reject_error(
+                cx,
+                Error::Operation(Some("Could not run the parallel steps.".to_string())),
+            );
+            return promise;
+        }
+
+        self.pending_promises
+            .borrow_mut()
+            .push_back(promise.to_traced());
+
+        // Step 3: Return promise.
         promise
     }
 }

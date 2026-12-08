@@ -12,14 +12,16 @@ use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::{BrowsingContextId, WebViewId};
 use servo_url::ImmutableOrigin;
 use storage_traits::client_storage::{
-    ClientStorageErrorr, ClientStorageThreadHandle, ClientStorageThreadMessage, Mode,
+    ClientStorageError, ClientStorageThreadHandle, ClientStorageThreadMessage, Mode,
     StorageIdentifier, StorageProxyMap, StorageType,
 };
 use uuid::Uuid;
 
+use crate::DataDirectory;
+
 /// <https://storage.spec.whatwg.org/#storage-quota>
 /// The storage quota of a storage shelf is an implementation-defined conservative estimate of the
-/// total amount of byttes it can hold. We use 10 GiB per shelf, matching Firefox's documented
+/// total amount of bytes it can hold. We use 10 GiB per shelf, matching Firefox's documented
 /// limit (<https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria>).
 const STORAGE_SHELF_QUOTA_BYTES: u64 = 10 * 1024 * 1024 * 1024;
 
@@ -29,27 +31,23 @@ trait RegistryEngine {
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(PathBuf, bool), ClientStorageErrorr<Self::Error>>;
+    ) -> Result<(PathBuf, bool), ClientStorageError<Self::Error>>;
     fn delete_database(
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(), ClientStorageErrorr<Self::Error>>;
+    ) -> Result<(), ClientStorageError<Self::Error>>;
+    /// Returns the id of the storage bottle; the caller selects the shed and wraps the
+    /// bottle in a storage proxy map.
     fn obtain_a_storage_bottle_map(
         &mut self,
-        storage_type: StorageType,
-        webview: Option<WebViewId>,
+        shed: Shed,
         storage_identifier: StorageIdentifier,
-        origin: ImmutableOrigin,
-        sender: &GenericSender<ClientStorageThreadMessage>,
-    ) -> Result<StorageProxyMap, ClientStorageErrorr<Self::Error>>;
-    fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String>;
-    fn persist(
-        &mut self,
-        origin: ImmutableOrigin,
-        permission_granted: bool,
-    ) -> Result<bool, String>;
-    fn estimate(&mut self, origin: ImmutableOrigin) -> Result<(u64, u64), String>;
+        origin: &str,
+    ) -> Result<i64, ClientStorageError<Self::Error>>;
+    fn persisted(&mut self, origin: &str) -> Result<bool, String>;
+    fn persist(&mut self, origin: &str, permission_granted: bool) -> Result<bool, String>;
+    fn estimate(&mut self, origin: &str) -> Result<(u64, u64), String>;
 }
 
 struct SqliteEngine {
@@ -178,13 +176,29 @@ impl SqliteEngine {
     }
 }
 
-fn ensure_storage_shed(
-    storage_type: &StorageType,
-    browsing_context: Option<String>,
-    tx: &Transaction,
-) -> rusqlite::Result<i64> {
-    match browsing_context {
-        Some(browsing_context) => {
+/// <https://storage.spec.whatwg.org/#storage-shed>
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Shed {
+    /// The user agent’s storage shed, holding local storage.
+    Local,
+    /// The storage shed of a traversable navigable, holding session storage. Identified by
+    /// the string form of the browsing context used as the traversable navigable.
+    Session(String),
+}
+
+impl Shed {
+    fn storage_type(&self) -> StorageType {
+        match self {
+            Shed::Local => StorageType::Local,
+            Shed::Session(_) => StorageType::Session,
+        }
+    }
+}
+
+fn ensure_storage_shed(shed: &Shed, tx: &Transaction) -> rusqlite::Result<i64> {
+    let storage_type = shed.storage_type();
+    match shed {
+        Shed::Session(browsing_context) => {
             tx.execute(
                 "INSERT INTO sheds (storage_type, browsing_context) VALUES (?1, ?2) ON CONFLICT DO NOTHING;",
                 (storage_type.as_str(), browsing_context.as_str()),
@@ -196,7 +210,7 @@ fn ensure_storage_shed(
                 |row| row.get(0),
             )
         },
-        None => {
+        Shed::Local => {
             tx.execute(
                 "INSERT INTO sheds (storage_type, browsing_context) VALUES (?1, NULL) ON CONFLICT DO NOTHING;",
                 [storage_type.as_str()],
@@ -270,7 +284,7 @@ fn create_a_storage_bucket(
 /// <https://storage.spec.whatwg.org/#create-a-storage-shelf>
 fn create_a_storage_shelf(
     shed: i64,
-    origin: &ImmutableOrigin,
+    origin: &str,
     storage_type: StorageType,
     tx: &Transaction,
 ) -> rusqlite::Result<StorageShelf> {
@@ -281,10 +295,7 @@ fn create_a_storage_shelf(
         "INSERT INTO shelves (shed_id, origin) VALUES (?1, ?2)
          ON CONFLICT(shed_id, origin) DO UPDATE SET origin = excluded.origin
          RETURNING id;",
-        [
-            &shed.to_string(),
-            &origin.ascii_serialization().into_owned(),
-        ],
+        [&shed.to_string(), origin],
         |row| row.get(0),
     )?;
 
@@ -297,7 +308,7 @@ fn create_a_storage_shelf(
 /// <https://storage.spec.whatwg.org/#obtain-a-storage-shelf>
 fn obtain_a_storage_shelf(
     shed: i64,
-    origin: &ImmutableOrigin,
+    origin: &str,
     storage_type: StorageType,
     tx: &Transaction,
 ) -> rusqlite::Result<StorageShelf> {
@@ -317,16 +328,8 @@ struct StorageShelf {
 /// To obtain a local storage shelf, given an environment settings object environment, return the
 /// result of running obtain a storage shelf with the user agent’s storage shed, environment, and
 /// "local".
-fn obtain_a_local_storage_shelf(
-    origin: &ImmutableOrigin,
-    tx: &Transaction,
-) -> Result<StorageShelf, String> {
-    if !origin.is_tuple() {
-        return Err("Storage is unavailable for opaque origins".to_owned());
-    }
-
-    let shed =
-        ensure_storage_shed(&StorageType::Local, None, tx).map_err(|error| error.to_string())?;
+fn obtain_a_local_storage_shelf(origin: &str, tx: &Transaction) -> Result<StorageShelf, String> {
+    let shed = ensure_storage_shed(&Shed::Local, tx).map_err(|error| error.to_string())?;
     obtain_a_storage_shelf(shed, origin, StorageType::Local, tx).map_err(|error| error.to_string())
 }
 
@@ -428,7 +431,7 @@ impl RegistryEngine for SqliteEngine {
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(PathBuf, bool), ClientStorageErrorr<Self::Error>> {
+    ) -> Result<(PathBuf, bool), ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
         // TODO: combine this into a single query (utilizing WITH and a join).
@@ -440,7 +443,7 @@ impl RegistryEngine for SqliteEngine {
                 (bottle_id, name),
                 |row| row.get(0),
             )
-            .map_err(ClientStorageErrorr::Internal)?;
+            .map_err(ClientStorageError::Internal)?;
 
         let existing_path: Option<String> = tx
             .query_row(
@@ -449,7 +452,7 @@ impl RegistryEngine for SqliteEngine {
                 |row| row.get(0),
             )
             .optional()
-            .map_err(ClientStorageErrorr::Internal)?;
+            .map_err(ClientStorageError::Internal)?;
 
         if let Some(p) = existing_path {
             // If it exists, we don't need the transaction anymore
@@ -465,7 +468,7 @@ impl RegistryEngine for SqliteEngine {
             .join(dir);
 
         let path_str = path.to_str().ok_or_else(|| {
-            ClientStorageErrorr::Internal(rusqlite::Error::InvalidParameterName(String::from(
+            ClientStorageError::Internal(rusqlite::Error::InvalidParameterName(String::from(
                 "path",
             )))
         })?;
@@ -474,11 +477,11 @@ impl RegistryEngine for SqliteEngine {
             "INSERT INTO directories (database_id, path) VALUES (?1, ?2);",
             (database_id, path_str),
         )
-        .map_err(ClientStorageErrorr::Internal)?;
+        .map_err(ClientStorageError::Internal)?;
 
-        tx.commit().map_err(ClientStorageErrorr::Internal)?;
+        tx.commit().map_err(ClientStorageError::Internal)?;
 
-        std::fs::create_dir_all(&path).map_err(|_| ClientStorageErrorr::DirectoryCreationFailed)?;
+        std::fs::create_dir_all(&path).map_err(|_| ClientStorageError::DirectoryCreationFailed)?;
 
         Ok((path, true))
     }
@@ -488,7 +491,7 @@ impl RegistryEngine for SqliteEngine {
         &mut self,
         bottle_id: i64,
         name: String,
-    ) -> Result<(), ClientStorageErrorr<Self::Error>> {
+    ) -> Result<(), ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
         let database_id: i64 = tx.query_row(
@@ -509,7 +512,7 @@ impl RegistryEngine for SqliteEngine {
         )?;
 
         if tx.changes() == 0 {
-            return Err(ClientStorageErrorr::DatabaseDoesNotExist);
+            return Err(ClientStorageError::DatabaseDoesNotExist);
         }
         // Note: directory deleted through SQL cascade.
 
@@ -518,7 +521,7 @@ impl RegistryEngine for SqliteEngine {
         // Delete the directory on disk.
         // Note: on Windows this needs to be done outside of the transaction,
         // because the transaction holds a file lock.
-        std::fs::remove_dir_all(&path).map_err(|_| ClientStorageErrorr::DirectoryDeletionFailed)?;
+        std::fs::remove_dir_all(&path).map_err(|_| ClientStorageError::DirectoryDeletionFailed)?;
 
         Ok(())
     }
@@ -526,43 +529,20 @@ impl RegistryEngine for SqliteEngine {
     /// <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
     fn obtain_a_storage_bottle_map(
         &mut self,
-        storage_type: StorageType,
-        webview: Option<WebViewId>,
+        shed: Shed,
         storage_identifier: StorageIdentifier,
-        origin: ImmutableOrigin,
-        sender: &GenericSender<ClientStorageThreadMessage>,
-    ) -> Result<StorageProxyMap, ClientStorageErrorr<Self::Error>> {
+        origin: &str,
+    ) -> Result<i64, ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 
-        // Step 1. Let shed be null.
-        let shed_id: i64 = match storage_type {
-            StorageType::Local => {
-                // Step 2. If type is "local", then set shed to the user agent’s storage shed.
-                ensure_storage_shed(&storage_type, None, &tx)?
-            },
-            StorageType::Session => {
-                // Step 3: Otherwise:
-                // Step 3.1: Assert: type is "session".
-                let Some(webview) = webview else {
-                    debug_assert!(false, "Session storage is only available on Window.");
-                    return Err(ClientStorageErrorr::SessionStorageRequiresWindow);
-                };
-
-                // Step 3.2: Set shed to environment’s global object’s associated Document’s
-                // node navigable’s traversable navigable’s storage shed.
-                // Note: using the browsing context of the webview as the traversable navigable.
-                ensure_storage_shed(
-                    &storage_type,
-                    Some(Into::<BrowsingContextId>::into(webview).to_string()),
-                    &tx,
-                )?
-            },
-        };
+        // Steps 1-3 (selecting the shed) are done by the caller.
+        let storage_type = shed.storage_type();
+        let shed_id = ensure_storage_shed(&shed, &tx)?;
 
         // Step 4. Let shelf be the result of running obtain a storage shelf, with shed,
         // environment, and type.
         // Step 5. If shelf is failure, then return failure.
-        let shelf = obtain_a_storage_shelf(shed_id, &origin, storage_type, &tx)?;
+        let shelf = obtain_a_storage_shelf(shed_id, origin, storage_type, &tx)?;
 
         // Step 6. Let bucket be shelf’s bucket map["default"].
         let bucket_id = shelf.default_bucket_id;
@@ -576,17 +556,12 @@ impl RegistryEngine for SqliteEngine {
         tx.commit()?;
 
         // Step 7. Let bottle be bucket’s bottle map[identifier].
-
-        // Step 8. Let proxyMap be a new storage proxy map whose backing map is bottle’s map.
-        // Step 9. Append proxyMap to bottle’s proxy map reference set.
-        // Step 10. Return proxyMap.
-        Ok(StorageProxyMap {
-            bottle_id,
-            handle: ClientStorageThreadHandle::new(sender.clone()),
-        })
+        // Note: Steps 8-10 (creating and returning the storage proxy map) are done by the
+        // caller, which owns the IPC handle that the proxy map needs.
+        Ok(bottle_id)
     }
 
-    fn persisted(&mut self, origin: ImmutableOrigin) -> Result<bool, String> {
+    fn persisted(&mut self, origin: &str) -> Result<bool, String> {
         let tx = self
             .connection
             .transaction()
@@ -595,7 +570,7 @@ impl RegistryEngine for SqliteEngine {
         // <https://storage.spec.whatwg.org/#dom-storagemanager-persisted>
         // Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
-        let shelf = obtain_a_local_storage_shelf(&origin, &tx)?;
+        let shelf = obtain_a_local_storage_shelf(origin, &tx)?;
 
         // Let persisted be true if shelf’s bucket map["default"]'s mode is "persistent";
         // otherwise false.
@@ -607,11 +582,7 @@ impl RegistryEngine for SqliteEngine {
         Ok(persisted)
     }
 
-    fn persist(
-        &mut self,
-        origin: ImmutableOrigin,
-        permission_granted: bool,
-    ) -> Result<bool, String> {
+    fn persist(&mut self, origin: &str, permission_granted: bool) -> Result<bool, String> {
         let tx = self
             .connection
             .transaction()
@@ -620,7 +591,7 @@ impl RegistryEngine for SqliteEngine {
         // <https://storage.spec.whatwg.org/#dom-storagemanager-persist>
         // Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
-        let shelf = obtain_a_local_storage_shelf(&origin, &tx)?;
+        let shelf = obtain_a_local_storage_shelf(origin, &tx)?;
 
         // Let bucket be shelf’s bucket map["default"].
         let bucket_id = shelf.default_bucket_id;
@@ -643,7 +614,7 @@ impl RegistryEngine for SqliteEngine {
         Ok(persisted)
     }
 
-    fn estimate(&mut self, origin: ImmutableOrigin) -> Result<(u64, u64), String> {
+    fn estimate(&mut self, origin: &str) -> Result<(u64, u64), String> {
         let tx = self
             .connection
             .transaction()
@@ -652,7 +623,7 @@ impl RegistryEngine for SqliteEngine {
         // <https://storage.spec.whatwg.org/#dom-storagemanager-estimate>
         // Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
-        let shelf = obtain_a_local_storage_shelf(&origin, &tx)?;
+        let shelf = obtain_a_local_storage_shelf(origin, &tx)?;
 
         // Let usage be storage usage for shelf.
         let usage = storage_usage_for_bucket(shelf.default_bucket_id, &tx)?;
@@ -666,48 +637,22 @@ impl RegistryEngine for SqliteEngine {
 }
 
 pub trait ClientStorageThreadFactory {
-    fn new(config_dir: Option<PathBuf>, temporary_storage: bool) -> Self;
+    fn new(storage_directory: &DataDirectory) -> Self;
 }
 
 impl ClientStorageThreadFactory for ClientStorageThreadHandle {
-    fn new(config_dir: Option<PathBuf>, temporary_storage: bool) -> ClientStorageThreadHandle {
+    fn new(storage_directory: &DataDirectory) -> ClientStorageThreadHandle {
         let (generic_sender, generic_receiver) = generic_channel::channel().unwrap();
-        let mut temp_dir: Option<tempfile::TempDir> = None;
-        let has_config_dir = config_dir.is_some();
-        let base_dir = config_dir
-            .unwrap_or_else(|| {
-                let tmp_dir = tempfile::tempdir().unwrap();
-                let path = tmp_dir.path().to_path_buf();
-                temp_dir = Some(tmp_dir);
-                path
-            })
-            .join("clientstorage");
-        let storage_dir = match (has_config_dir, temporary_storage) {
-            (true, true) => {
-                let tmp_base = base_dir.join("temporary");
-                std::fs::create_dir_all(&tmp_base).unwrap();
-                let tmp_dir = tempfile::tempdir_in(tmp_base).unwrap();
-                let path = tmp_dir.path().to_path_buf();
-                temp_dir = Some(tmp_dir);
-                path
-            },
-            (false, true) => {
-                let unique_id = uuid::Uuid::new_v4().to_string();
-                base_dir.join("temporary").join(unique_id)
-            },
-            (_, false) => base_dir.join("default_v1"),
-        };
-        std::fs::create_dir_all(&storage_dir)
+        let storage_directory = storage_directory.subdirectory("client-storage-v1");
+        std::fs::create_dir_all(&storage_directory)
             .expect("Failed to create ClientStorage storage directory");
         let sender_clone = generic_sender.clone();
         thread::Builder::new()
             .name("ClientStorageThread".to_owned())
             .spawn(move || {
-                // Keep temp_dir alive while the thread runs.
-                let _ = temp_dir;
-                let engine = SqliteEngine::new(storage_dir.clone()).unwrap_or_else(|error| {
+                let engine = SqliteEngine::new(storage_directory.clone()).unwrap_or_else(|error| {
                     warn!("Failed to initialize ClientStorage engine into storage dir: {error:?}");
-                    SqliteEngine::memory(storage_dir).unwrap()
+                    SqliteEngine::memory(storage_directory).unwrap()
                 });
                 ClientStorageThread::new(sender_clone, generic_receiver, engine).start();
             })
@@ -721,6 +666,45 @@ struct ClientStorageThread<E: RegistryEngine> {
     receiver: GenericReceiver<ClientStorageThreadMessage>,
     sender: GenericSender<ClientStorageThreadMessage>,
     engine: E,
+}
+
+/// <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
+/// Steps 1-3: select the storage shed for `storage_type`.
+fn storage_shed<E>(
+    storage_type: StorageType,
+    webview: Option<WebViewId>,
+) -> Result<Shed, ClientStorageError<E>> {
+    // Step 1. Let shed be null.
+    match storage_type {
+        // Step 2. If type is "local", then set shed to the user agent’s storage shed.
+        StorageType::Local => Ok(Shed::Local),
+        StorageType::Session => {
+            // Step 3: Otherwise:
+            // Step 3.1: Assert: type is "session".
+            let Some(webview) = webview else {
+                debug_assert!(false, "Session storage is only available on Window.");
+                return Err(ClientStorageError::SessionStorageRequiresWindow);
+            };
+
+            // Step 3.2: Set shed to environment’s global object’s associated Document’s
+            // node navigable’s traversable navigable’s storage shed.
+            // Note: using the browsing context of the webview as the traversable navigable.
+            Ok(Shed::Session(
+                Into::<BrowsingContextId>::into(webview).to_string(),
+            ))
+        },
+    }
+}
+
+/// The origin used by the registry engine for "obtain a local storage shelf".
+///
+/// Storage is unavailable for opaque origins, see
+/// <https://storage.spec.whatwg.org/#obtain-a-storage-key>.
+fn local_storage_origin(origin: &ImmutableOrigin) -> Result<String, String> {
+    if !origin.is_tuple() {
+        return Err("Storage is unavailable for opaque origins".to_owned());
+    }
+    Ok(origin.ascii_serialization().into_owned())
 }
 
 impl<E> ClientStorageThread<E>
@@ -749,13 +733,23 @@ where
                     origin,
                     sender,
                 } => {
-                    let result = self.engine.obtain_a_storage_bottle_map(
-                        storage_type,
-                        webview,
-                        storage_identifier,
-                        origin,
-                        &self.sender,
-                    );
+                    let result = storage_shed(storage_type, webview)
+                        .and_then(|shed| {
+                            self.engine.obtain_a_storage_bottle_map(
+                                shed,
+                                storage_identifier,
+                                &origin.ascii_serialization(),
+                            )
+                        })
+                        // <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
+                        // Step 8. Let proxyMap be a new storage proxy map whose backing map is
+                        // bottle’s map.
+                        // Step 9. Append proxyMap to bottle’s proxy map reference set.
+                        // Step 10. Return proxyMap.
+                        .map(|bottle_id| StorageProxyMap {
+                            bottle_id,
+                            handle: ClientStorageThreadHandle::new(self.sender.clone()),
+                        });
                     let _ = sender.send(result.map_err(|e| format!("{:?}", e)));
                 },
                 ClientStorageThreadMessage::CreateDatabase {
@@ -775,17 +769,23 @@ where
                     let _ = sender.send(result.map_err(|e| format!("{:?}", e)));
                 },
                 ClientStorageThreadMessage::Persisted { origin, sender } => {
-                    let _ = sender.send(self.engine.persisted(origin));
+                    let result = local_storage_origin(&origin)
+                        .and_then(|origin| self.engine.persisted(&origin));
+                    let _ = sender.send(result);
                 },
                 ClientStorageThreadMessage::Persist {
                     origin,
                     permission_granted,
                     sender,
                 } => {
-                    let _ = sender.send(self.engine.persist(origin, permission_granted));
+                    let result = local_storage_origin(&origin)
+                        .and_then(|origin| self.engine.persist(&origin, permission_granted));
+                    let _ = sender.send(result);
                 },
                 ClientStorageThreadMessage::Estimate { origin, sender } => {
-                    let _ = sender.send(self.engine.estimate(origin));
+                    let result = local_storage_origin(&origin)
+                        .and_then(|origin| self.engine.estimate(&origin));
+                    let _ = sender.send(result);
                 },
                 ClientStorageThreadMessage::Exit(sender) => {
                     let _ = sender.send(());
@@ -801,21 +801,17 @@ mod tests {
     use std::fs;
 
     use super::{ClientStorageThreadFactory, ClientStorageThreadHandle};
+    use crate::DataDirectory;
 
     /// <https://github.com/servo/servo/issues/49656>
     #[test]
-    fn test_client_tmp_cleanup_with_config_dir() {
-        let tmp_config_dir = tempfile::tempdir().unwrap();
-        let config_dir = tmp_config_dir.path();
-
-        let handle = <ClientStorageThreadHandle as ClientStorageThreadFactory>::new(
-            Some(config_dir.to_path_buf()),
-            true,
-        );
+    fn test_temporary_storage_directory_removed_on_drop() {
+        let storage_directory = DataDirectory::temporary_with_fallback(None);
+        let directory = storage_directory.path();
+        let handle =
+            <ClientStorageThreadHandle as ClientStorageThreadFactory>::new(&storage_directory);
         drop(handle);
-
-        // Check if temp dir is cleared.
-        let mut entries = fs::read_dir(config_dir.join("clientstorage").join("temporary")).unwrap();
-        assert!(entries.next().is_none());
+        drop(storage_directory);
+        assert!(matches!(fs::read_dir(directory), std::io::Result::Err(_)));
     }
 }

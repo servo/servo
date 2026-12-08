@@ -40,6 +40,8 @@ pub trait KvsEngine: MallocSizeOf {
 
     fn delete_store(&self, store_name: &str) -> Result<(), Self::Error>;
 
+    fn rename_store(&self, store_name: &str, new_name: &str) -> Result<(), Self::Error>;
+
     #[expect(dead_code)]
     fn close_store(&self, store_name: &str) -> Result<(), Self::Error>;
 
@@ -57,6 +59,7 @@ pub trait KvsEngine: MallocSizeOf {
     ) -> Result<(), Self::Error>;
     fn key_path(&self, store_name: &str) -> Option<KeyPath>;
     fn object_store_names(&self) -> Result<Vec<String>, Self::Error>;
+    fn object_store_ids(&self) -> Result<Vec<(i64, String)>, Self::Error>;
     fn indexes(&self, store_name: &str) -> Result<Vec<IndexedDBIndex>, Self::Error>;
 
     fn create_index(

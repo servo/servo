@@ -604,10 +604,10 @@ impl<E: KvsEngine> IndexedDBEnvironment<E> {
         })
     }
 
-    fn object_stores(&self) -> DbResult<Vec<IndexedDBObjectStore>> {
-        self.object_store_names()?
+    fn object_stores(&self) -> DbResult<Vec<(i64, IndexedDBObjectStore)>> {
+        self.object_store_ids()?
             .into_iter()
-            .map(|store_name| self.object_store(&store_name))
+            .map(|(id, store_name)| Ok((id, self.object_store(&store_name)?)))
             .collect()
     }
 
@@ -618,6 +618,12 @@ impl<E: KvsEngine> IndexedDBEnvironment<E> {
     fn object_store_names(&self) -> DbResult<Vec<String>> {
         self.engine
             .object_store_names()
+            .map_err(|err| format!("{err:?}"))
+    }
+
+    fn object_store_ids(&self) -> DbResult<Vec<(i64, String)>> {
+        self.engine
+            .object_store_ids()
             .map_err(|err| format!("{err:?}"))
     }
 
@@ -657,6 +663,12 @@ impl<E: KvsEngine> IndexedDBEnvironment<E> {
             .map_err(|err| format!("{err:?}"))
     }
 
+    fn rename_object_store(&mut self, store_name: &str, new_name: &str) -> DbResult<()> {
+        self.engine
+            .rename_store(store_name, new_name)
+            .map_err(|err| format!("{err:?}"))
+    }
+
     fn delete_object_store(&mut self, store_name: &str) -> DbResult<()> {
         // https://www.w3.org/TR/IndexedDB-3/#dom-idbdatabase-deleteobjectstore
         // Step 7. Destroy store.
@@ -675,25 +687,56 @@ impl<E: KvsEngine> IndexedDBEnvironment<E> {
     }
 
     /// Restores the object-store metadata snapshot captured before an aborted
-    /// upgrade: remove stores/indexes created during the aborted upgrade, create
-    /// stores/indexes that existed before it, and reset key-generator current
-    /// numbers for stores that use key generators.
-    fn restore_object_stores(&mut self, object_stores: &[IndexedDBObjectStore]) -> DbResult<()> {
-        let mut current_store_names: HashSet<String> =
-            self.object_store_names()?.into_iter().collect();
-        let expected_store_names: HashSet<String> = object_stores
+    /// upgrade: remove stores/indexes created during the aborted upgrade, revert
+    /// renamed stores, create stores/indexes that existed before it, and reset
+    /// key-generator current numbers for stores that use key generators.
+    fn restore_object_stores(
+        &mut self,
+        object_stores: &[(i64, IndexedDBObjectStore)],
+    ) -> DbResult<()> {
+        let expected_store_names: HashMap<i64, &str> = object_stores
             .iter()
-            .map(|store| store.name.clone())
+            .map(|(id, store)| (*id, store.name.as_str()))
             .collect();
 
-        for store_name in current_store_names.clone() {
-            if !expected_store_names.contains(&store_name) {
-                self.delete_object_store(&store_name)?;
-                current_store_names.remove(&store_name);
+        let mut current_store_names = HashSet::new();
+        let mut renamed_stores = Vec::new();
+        for (id, store_name) in self.object_store_ids()? {
+            match expected_store_names.get(&id) {
+                None => self.delete_object_store(&store_name)?,
+                Some(&expected_name) if expected_name != store_name => {
+                    renamed_stores.push((store_name, expected_name))
+                },
+                Some(_) => {
+                    current_store_names.insert(store_name);
+                },
             }
         }
 
-        for store in object_stores {
+        // Move renamed stores to unused names first, so that stores whose names
+        // were swapped during the upgrade don't collide while being restored.
+        let mut taken_names: HashSet<String> = current_store_names
+            .iter()
+            .cloned()
+            .chain(renamed_stores.iter().map(|(name, _)| name.clone()))
+            .chain(expected_store_names.values().map(|name| name.to_string()))
+            .collect();
+        let mut moved_stores = Vec::with_capacity(renamed_stores.len());
+        for (store_name, expected_name) in renamed_stores {
+            let temporary_name = (0..)
+                .map(|n| format!("{store_name}-{n}"))
+                .find(|name| !taken_names.contains(name))
+                .expect("There should always be an unused name");
+            self.rename_object_store(&store_name, &temporary_name)?;
+            taken_names.insert(temporary_name.clone());
+            moved_stores.push((temporary_name, expected_name));
+        }
+        for (temporary_name, expected_name) in moved_stores {
+            self.rename_object_store(&temporary_name, expected_name)?;
+            current_store_names.insert(expected_name.to_string());
+        }
+
+        for (_, store) in object_stores {
             if !current_store_names.contains(&store.name) {
                 // https://w3c.github.io/IndexedDB/#key-generator-construct
                 // The initial value of a key generator’s current number is 1,
@@ -999,7 +1042,7 @@ struct VersionUpgrade {
     old: u64,
     new: u64,
     transaction: u64,
-    object_stores: Vec<IndexedDBObjectStore>,
+    object_stores: Vec<(i64, IndexedDBObjectStore)>,
 }
 
 /// <https://w3c.github.io/IndexedDB/#connection>
@@ -1422,6 +1465,7 @@ impl IndexedDBManager {
         let Some(db) = self.databases.get_mut(key) else {
             return debug_assert!(false, "Db should have been created");
         };
+        db.finish_transaction(upgrade.transaction);
         let res = db.set_version(upgrade.old);
         debug_assert!(res.is_ok(), "Setting a db version should not fail.");
 
@@ -1487,32 +1531,37 @@ impl IndexedDBManager {
             for id in ids.iter() {
                 self.remove_connection(&key, id);
             }
-            {
-                let is_empty = {
-                    let Some(queue) = self.connection_queues.get_mut(&key) else {
-                        continue;
-                    };
-                    queue.retain_mut(|open_request| {
-                        if ids.contains(&open_request.get_id()) {
-                            let upgrade = open_request.abort();
-                            if upgrade_to_revert.is_none() &&
-                                let Some(upgrade) = upgrade
-                            {
-                                upgrade_to_revert = Some(upgrade);
-                            }
-                            false
-                        } else {
-                            true
-                        }
-                    });
-                    queue.is_empty()
+            let (front_removed, queue_has_remaining) = {
+                let Some(queue) = self.connection_queues.get_mut(&key) else {
+                    continue;
                 };
+                let front_removed = queue
+                    .front()
+                    .is_some_and(|open_request| ids.contains(&open_request.get_id()));
+                queue.retain_mut(|open_request| {
+                    if ids.contains(&open_request.get_id()) {
+                        let upgrade = open_request.abort();
+                        if upgrade_to_revert.is_none() &&
+                            let Some(upgrade) = upgrade
+                        {
+                            upgrade_to_revert = Some(upgrade);
+                        }
+                        false
+                    } else {
+                        true
+                    }
+                });
+                let is_empty = queue.is_empty();
                 if is_empty {
                     self.connection_queues.remove(&key);
                 }
-            }
+                (front_removed, !is_empty)
+            };
             if let Some(upgrade) = upgrade_to_revert {
                 self.revert_aborted_upgrade(&key, &upgrade, &proxy_map);
+            }
+            if front_removed && queue_has_remaining {
+                self.advance_connection_queue(key);
             }
         }
     }
