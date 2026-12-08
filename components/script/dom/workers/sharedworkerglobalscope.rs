@@ -247,7 +247,7 @@ impl SharedWorkerGlobalScope {
             pending_connect: DomRefCell::new(VecDeque::new()),
             control_receiver,
             #[cfg(feature = "devtools")]
-            debugger_global: debugger_global.map(|debugger_global| Dom::from_ref(debugger_global)),
+            debugger_global: debugger_global.map(Dom::from_ref),
         });
         SharedWorkerGlobalScopeBinding::Wrap::<crate::DomTypeHolder>(cx, &scope.origin(), scope)
     }
