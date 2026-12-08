@@ -2571,33 +2571,27 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
     }
 
     fn Locationbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
-        self.location_bar
-            .or_init(|| BarProp::new(cx, self))
+        self.location_bar.or_init(|| BarProp::new(cx, self))
     }
 
     fn Menubar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
-        self.location_bar
-            .or_init(|| BarProp::new(cx, self))
+        self.location_bar.or_init(|| BarProp::new(cx, self))
     }
 
     fn Personalbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
-        self.personal_bar
-            .or_init(|| BarProp::new(cx, self))
+        self.personal_bar.or_init(|| BarProp::new(cx, self))
     }
 
     fn Scrollbars(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
-        self.scrollbars
-            .or_init(|| BarProp::new(cx, self))
+        self.scrollbars.or_init(|| BarProp::new(cx, self))
     }
 
     fn Statusbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
-        self.status_bar
-            .or_init(|| BarProp::new(cx, self))
+        self.status_bar.or_init(|| BarProp::new(cx, self))
     }
 
     fn Toolbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
-        self.toolbar
-            .or_init(|| BarProp::new(cx, self))
+        self.toolbar.or_init(|| BarProp::new(cx, self))
     }
 }
 

@@ -4,11 +4,11 @@
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
-use script_bindings::root::DomRoot;
-use crate::dom::Window;
 use script_bindings::codegen::GenericBindings::BarPropBinding::BarPropMethods;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
+use script_bindings::root::DomRoot;
 
+use crate::dom::Window;
 use crate::dom::bindings::reflector::DomGlobal;
 
 #[dom_struct]
@@ -23,10 +23,7 @@ impl BarProp {
         }
     }
 
-    pub(crate) fn new(
-        cx: &mut JSContext,
-        window: &Window,
-    ) -> DomRoot<BarProp> {
+    pub(crate) fn new(cx: &mut JSContext, window: &Window) -> DomRoot<BarProp> {
         reflect_dom_object(cx, Box::new(BarProp::new_inherited()), window)
     }
 }
