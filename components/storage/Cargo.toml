@@ -34,6 +34,7 @@ servo-url = { workspace = true }
 storage_traits = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true }
+vedro = { workspace = true }
 
 [dev-dependencies]
 profile = { workspace = true }

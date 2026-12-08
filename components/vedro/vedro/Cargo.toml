@@ -1,0 +1,21 @@
+[package]
+name = "vedro"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "A storage backend for the Storage Standard and the web storage APIs."
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rusqlite = { workspace = true }
+uuid = { version = "1", features = ["v4"] }
+vedro-types = { workspace = true }
+
+[lints]
+workspace = true
