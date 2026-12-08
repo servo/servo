@@ -120,7 +120,7 @@ unsafe extern "C" fn on_load_requested_modules_resolved(
     // If this throws an exception, catch it, and set moduleScript's error to rethrow to that exception.
     if !link {
         let exception = RethrowError::from_pending_exception(cx);
-        module_script.set_rethrow_error(exception.handle());
+        module_script.set_rethrow_error(cx.no_gc(), exception.handle());
     }
 
     // Step 6.2. Run onComplete given moduleScript.
@@ -154,7 +154,7 @@ unsafe extern "C" fn on_load_requested_modules_rejected(
     // Step 7.1. If state.[[ErrorToRethrow]] is not null, set moduleScript's error to rethrow to
     // state.[[ErrorToRethrow]] and run onComplete given moduleScript.
     if !error.is_undefined() {
-        module_script.set_rethrow_error(error);
+        module_script.set_rethrow_error(cx.no_gc(), error);
         on_complete(cx, Some(module_script));
     } else {
         // Step 7.2. Otherwise, run onComplete given null.
