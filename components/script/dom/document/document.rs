@@ -526,7 +526,8 @@ pub(crate) struct Document {
     /// <https://html.spec.whatwg.org/multipage/#list-of-scripts-that-will-execute-in-order-as-soon-as-possible>
     asap_in_order_scripts_list: PendingInOrderScriptVec,
     /// <https://html.spec.whatwg.org/multipage/#set-of-scripts-that-will-execute-as-soon-as-possible>
-    asap_scripts_set: DomRefCell<Vec<Dom<HTMLScriptElement>>>,
+    asap_scripts_set: DomRefCell<Vec<PendingScript>>,
+    pending_script_execution_task: Cell<bool>,
     /// <https://html.spec.whatwg.org/multipage/#animation-frame-callback-identifier>
     /// Current identifier of animation frame callback
     animation_frame_ident: Cell<u32>,
@@ -2811,11 +2812,35 @@ impl Document {
         }
     }
 
+    pub(crate) fn process_pending_scripts(&self) {
+        if self.pending_script_execution_task.replace(true) {
+            return;
+        }
+
+        let document = Trusted::new(self);
+        self.owner_global()
+            .task_manager()
+            .dom_manipulation_task_source()
+            .queue(task!(process_pending_scripts: move |cx| {
+                let document = document.root();
+
+                document.pending_script_execution_task.set(false);
+
+                document.process_asap_scripts(cx);
+                document.process_asap_in_order_scripts(cx);
+                document.process_deferred_scripts(cx);
+
+                // Since the ASAP scripts may have finished executing, this is the earliest
+                // opportunity to advance to the next loading phase.
+                document.wait_until_asap_scripts_have_executed();
+            }));
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#set-of-scripts-that-will-execute-as-soon-as-possible>
     pub(crate) fn add_asap_script(&self, script: &HTMLScriptElement) {
         self.asap_scripts_set
             .borrow_mut()
-            .push(Dom::from_ref(script));
+            .push(PendingScript::new(script));
     }
 
     /// <https://html.spec.whatwg.org/multipage/#the-end> step 5.
@@ -2826,16 +2851,26 @@ impl Document {
         element: &HTMLScriptElement,
         result: ScriptResult,
     ) {
-        {
-            let mut scripts = self.asap_scripts_set.borrow_mut();
-            let idx = scripts
-                .iter()
-                .position(|entry| &**entry == element)
-                .unwrap();
-            scripts.swap_remove(idx);
+        self.asap_scripts_set
+            .safe_borrow_mut(cx)
+            .iter_mut()
+            .find(|entry| &*entry.element == element)
+            .unwrap()
+            .loaded(result);
+        self.process_pending_scripts();
+    }
+
+    fn process_asap_scripts(&self, cx: &mut JSContext) {
+        let ready: Vec<_> = self
+            .asap_scripts_set
+            .safe_borrow_mut(cx)
+            .extract_if(.., |entry| entry.load.is_some())
+            .filter_map(|mut entry| entry.take_result())
+            .collect();
+
+        for (element, result) in ready {
+            element.execute(cx, result);
         }
-        element.execute(cx, result);
-        self.wait_until_asap_scripts_have_executed();
     }
 
     /// <https://html.spec.whatwg.org/multipage/#list-of-scripts-that-will-execute-in-order-as-soon-as-possible>
@@ -2844,22 +2879,23 @@ impl Document {
     }
 
     /// <https://html.spec.whatwg.org/multipage/#the-end> step 5.
-    /// <https://html.spec.whatwg.org/multipage/#prepare-a-script> step> 22.c.
     pub(crate) fn asap_in_order_script_loaded(
         &self,
-        cx: &mut JSContext,
         element: &HTMLScriptElement,
         result: ScriptResult,
     ) {
         self.asap_in_order_scripts_list.loaded(element, result);
+        self.process_pending_scripts();
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#prepare-a-script> step 22.c.
+    pub(crate) fn process_asap_in_order_scripts(&self, cx: &mut JSContext) {
         while let Some((element, result)) = self
             .asap_in_order_scripts_list
             .take_next_ready_to_be_executed()
         {
             element.execute(cx, result);
         }
-
-        self.wait_until_asap_scripts_have_executed();
     }
 
     /// <https://html.spec.whatwg.org/multipage/#list-of-scripts-that-will-execute-when-the-document-has-finished-parsing>
@@ -2869,14 +2905,9 @@ impl Document {
 
     /// <https://html.spec.whatwg.org/multipage/#the-end> step 3.
     /// <https://html.spec.whatwg.org/multipage/#prepare-a-script> step 22.d.
-    pub(crate) fn deferred_script_loaded(
-        &self,
-        cx: &mut JSContext,
-        element: &HTMLScriptElement,
-        result: ScriptResult,
-    ) {
+    pub(crate) fn deferred_script_loaded(&self, element: &HTMLScriptElement, result: ScriptResult) {
         self.deferred_scripts.loaded(element, result);
-        self.process_deferred_scripts(cx);
+        self.process_pending_scripts();
     }
 
     /// Step 5 of <https://html.spec.whatwg.org/multipage/#the-end>
@@ -4508,6 +4539,7 @@ impl Document {
             deferred_scripts: Default::default(),
             asap_in_order_scripts_list: Default::default(),
             asap_scripts_set: Default::default(),
+            pending_script_execution_task: Default::default(),
             animation_frame_ident: Cell::new(0),
             animation_frame_list: DomRefCell::new(VecDeque::new()),
             running_animation_callbacks: Cell::new(false),

@@ -223,11 +223,11 @@ impl HTMLScriptElement {
             },
             ExternalScriptKind::AsapInOrder => {
                 let document = self.preparation_time_document.get().unwrap();
-                document.asap_in_order_script_loaded(cx, self, load)
+                document.asap_in_order_script_loaded(self, load)
             },
             ExternalScriptKind::Deferred => {
                 let document = self.parser_document.as_rooted();
-                document.deferred_script_loaded(cx, self, load);
+                document.deferred_script_loaded(self, load);
             },
             ExternalScriptKind::ParsingBlocking => {
                 let document = self.parser_document.as_rooted();
