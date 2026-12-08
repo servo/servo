@@ -111,17 +111,12 @@ impl DroppableWebGLProgram {
     }
 
     fn detach_shaders(&mut self) {
-        if let Some(ref mut shader) = self.fragment_shader {
-            if let Some(root) = shader.root() {
-                root.decrement_attached_counter();
-            }
-            self.fragment_shader = None;
+        // glDeleteProgram detaches the shaders itself
+        if let Some(root) = self.fragment_shader.take().and_then(|shader| shader.root()) {
+            root.decrement_attached_counter();
         }
-        if let Some(ref mut shader) = self.vertex_shader {
-            if let Some(root) = shader.root() {
-                root.decrement_attached_counter();
-            }
-            self.vertex_shader = None;
+        if let Some(root) = self.vertex_shader.take().and_then(|shader| shader.root()) {
+            root.decrement_attached_counter();
         }
     }
 
