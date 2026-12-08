@@ -578,7 +578,9 @@ impl CanvasState {
             CanvasImageSource::HTMLCanvasElement(ref canvas) => {
                 // <https://html.spec.whatwg.org/multipage/#check-the-usability-of-the-image-argument>
                 if canvas.get_size().is_empty() {
-                    return Err(Error::InvalidState(None));
+                    return Err(Error::InvalidState(Some(
+                        "Canvas is zero-sized".to_string(),
+                    )));
                 }
 
                 self.draw_html_canvas_element(canvas, htmlcanvas, sx, sy, sw, sh, dx, dy, dw, dh)
@@ -586,7 +588,9 @@ impl CanvasState {
             CanvasImageSource::ImageBitmap(ref bitmap) => {
                 // <https://html.spec.whatwg.org/multipage/#check-the-usability-of-the-image-argument>
                 if bitmap.is_detached() {
-                    return Err(Error::InvalidState(None));
+                    return Err(Error::InvalidState(Some(
+                        "Image bitmap is detached".to_string(),
+                    )));
                 }
 
                 self.draw_image_bitmap(bitmap, htmlcanvas, sx, sy, sw, sh, dx, dy, dw, dh);
@@ -595,15 +599,17 @@ impl CanvasState {
             CanvasImageSource::OffscreenCanvas(ref canvas) => {
                 // <https://html.spec.whatwg.org/multipage/#check-the-usability-of-the-image-argument>
                 if canvas.get_size().is_empty() {
-                    return Err(Error::InvalidState(None));
+                    return Err(Error::InvalidState(Some(
+                        "Offscreen canvas is zero-ized".to_string(),
+                    )));
                 }
 
                 self.draw_offscreen_canvas(canvas, htmlcanvas, sx, sy, sw, sh, dx, dy, dw, dh)
             },
             CanvasImageSource::CSSStyleValue(ref value) => {
-                let url = value
-                    .get_url(self.base_url.clone())
-                    .ok_or(Error::InvalidState(None))?;
+                let url = value.get_url(self.base_url.clone()).ok_or_else(|| {
+                    Error::InvalidState(Some("Invalid URL for style value".to_string()))
+                })?;
                 self.fetch_and_draw_image_data(
                     htmlcanvas, url, None, sx, sy, sw, sh, dx, dy, dw, dh,
                 )
@@ -809,7 +815,11 @@ impl CanvasState {
                         self.state.borrow().transform,
                     ));
                 },
-                OffscreenRenderingContext::Detached => return Err(Error::InvalidState(None)),
+                OffscreenRenderingContext::Detached => {
+                    return Err(Error::InvalidState(Some(
+                        "Offscreen canvas is detached".to_string(),
+                    )));
+                },
             }
         } else {
             self.send_canvas_command(CanvasCommand::DrawEmptyImage(
@@ -891,7 +901,9 @@ impl CanvasState {
                 },
                 RenderingContext::Placeholder(ref context) => {
                     let Some(context) = context.context() else {
-                        return Err(Error::InvalidState(None));
+                        return Err(Error::InvalidState(Some(
+                            "Placeholder is missing a context".to_string(),
+                        )));
                     };
                     match *context {
                         OffscreenRenderingContext::Context2d(ref context) => {
@@ -955,11 +967,17 @@ impl CanvasState {
                             ));
                         },
                         OffscreenRenderingContext::Detached => {
-                            return Err(Error::InvalidState(None));
+                            return Err(Error::InvalidState(Some(
+                                "Placeholder context is detached".to_string(),
+                            )));
                         },
                     }
                 },
-                _ => return Err(Error::InvalidState(None)),
+                _ => {
+                    return Err(Error::InvalidState(Some(
+                        "Unsupported rendering context".to_string(),
+                    )));
+                },
             }
         } else {
             self.send_canvas_command(CanvasCommand::DrawEmptyImage(
@@ -994,7 +1012,7 @@ impl CanvasState {
         debug!("Fetching image {}.", url);
         let snapshot = self
             .fetch_image_data(url, cors_setting)
-            .ok_or(Error::InvalidState(None))?;
+            .ok_or_else(|| Error::InvalidState(Some("Invalid URL".to_string())))?;
         let image_size = snapshot.size();
 
         let dw = dw.unwrap_or(image_size.width as f64);
@@ -1373,7 +1391,9 @@ impl CanvasState {
         r1: Finite<f64>,
     ) -> Fallible<DomRoot<CanvasGradient>> {
         if *r0 < 0. || *r1 < 0. {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some(
+                "r0 or r1 is less than 0".to_string(),
+            )));
         }
 
         Ok(CanvasGradient::new(
@@ -1406,9 +1426,9 @@ impl CanvasState {
                     return Ok(None);
                 }
 
-                image
-                    .get_raster_image_data()
-                    .ok_or(Error::InvalidState(None))?
+                image.get_raster_image_data().ok_or_else(|| {
+                    Error::InvalidState(Some("Could not get image pixels".to_string()))
+                })?
             },
             CanvasImageSource::HTMLVideoElement(ref video) => {
                 // <https://html.spec.whatwg.org/multipage/#check-the-usability-of-the-image-argument>
@@ -1416,41 +1436,50 @@ impl CanvasState {
                     return Ok(None);
                 }
 
-                video
-                    .get_current_frame_data()
-                    .ok_or(Error::InvalidState(None))?
+                video.get_current_frame_data().ok_or_else(|| {
+                    Error::InvalidState(Some("Could not get video pixels".to_string()))
+                })?
             },
             CanvasImageSource::HTMLCanvasElement(ref canvas) => {
                 // <https://html.spec.whatwg.org/multipage/#check-the-usability-of-the-image-argument>
                 if canvas.get_size().is_empty() {
-                    return Err(Error::InvalidState(None));
+                    return Err(Error::InvalidState(Some(
+                        "Canvas is zero-sized".to_string(),
+                    )));
                 }
 
-                canvas.get_image_data().ok_or(Error::InvalidState(None))?
+                canvas.get_image_data().ok_or_else(|| {
+                    Error::InvalidState(Some("Could not get canvas pixels".to_string()))
+                })?
             },
             CanvasImageSource::ImageBitmap(ref bitmap) => {
                 // <https://html.spec.whatwg.org/multipage/#check-the-usability-of-the-image-argument>
                 if bitmap.is_detached() {
-                    return Err(Error::InvalidState(None));
+                    return Err(Error::InvalidState(Some("Bitmap is detached".to_string())));
                 }
 
-                bitmap
-                    .bitmap_data()
-                    .clone()
-                    .ok_or(Error::InvalidState(None))?
+                bitmap.bitmap_data().clone().ok_or_else(|| {
+                    Error::InvalidState(Some("Could not get bitmap pixels".to_string()))
+                })?
             },
             CanvasImageSource::OffscreenCanvas(ref canvas) => {
                 // <https://html.spec.whatwg.org/multipage/#check-the-usability-of-the-image-argument>
                 if canvas.get_size().is_empty() {
-                    return Err(Error::InvalidState(None));
+                    return Err(Error::InvalidState(Some(
+                        "Offscreen canvas is zero-sized".to_string(),
+                    )));
                 }
 
-                canvas.get_image_data().ok_or(Error::InvalidState(None))?
+                canvas.get_image_data().ok_or_else(|| {
+                    Error::InvalidState(Some("Could not get offscreen canvas pixels".to_string()))
+                })?
             },
             CanvasImageSource::CSSStyleValue(ref value) => value
                 .get_url(self.base_url.clone())
                 .and_then(|url| self.fetch_image_data(url, None))
-                .ok_or(Error::InvalidState(None))?,
+                .ok_or_else(|| {
+                    Error::InvalidState(Some("Could not fetch CSS value pixels".to_string()))
+                })?,
         };
 
         if repetition.is_empty() {
@@ -1468,7 +1497,7 @@ impl CanvasState {
                 self.is_origin_clean(image),
             )))
         } else {
-            Err(Error::Syntax(None))
+            Err(Error::Syntax(Some("Invalid repetition value".to_string())))
         }
     }
 
@@ -1924,7 +1953,7 @@ impl CanvasState {
         sh: i32,
     ) -> Fallible<DomRoot<ImageData>> {
         if sw == 0 || sh == 0 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some("sw or sh is 0".to_string())));
         }
         ImageData::new(cx, global, sw.unsigned_abs(), sh.unsigned_abs(), None)
     }
@@ -1955,11 +1984,11 @@ impl CanvasState {
         // overflow or underflow, this should probably be audited.
 
         if sw == 0 || sh == 0 {
-            return Err(Error::IndexSize(None));
+            return Err(Error::IndexSize(Some("sw or sh is 0".to_string())));
         }
 
         if !self.origin_is_clean() {
-            return Err(Error::Security(None));
+            return Err(Error::Security(Some("Origin is not clean".to_string())));
         }
 
         let (origin, size) = adjust_size_sign(Point2D::new(sx, sy), Size2D::new(sw, sh));
@@ -2424,7 +2453,7 @@ impl CanvasState {
         self.current_default_path
             .borrow_mut()
             .arc(x, y, r, start, end, ccw)
-            .map_err(|_| Error::IndexSize(None))
+            .map_err(|_| Error::IndexSize(Some("Invalid arc coordinates".to_string())))
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-arcto>
@@ -2432,7 +2461,7 @@ impl CanvasState {
         self.current_default_path
             .borrow_mut()
             .arc_to(cp1x, cp1y, cp2x, cp2y, r)
-            .map_err(|_| Error::IndexSize(None))
+            .map_err(|_| Error::IndexSize(Some("Invalid arcTo coordinates".to_string())))
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-ellipse>
@@ -2451,7 +2480,7 @@ impl CanvasState {
         self.current_default_path
             .borrow_mut()
             .ellipse(x, y, rx, ry, rotation, start, end, ccw)
-            .map_err(|_| Error::IndexSize(None))
+            .map_err(|_| Error::IndexSize(Some("Invalid ellipse coordinates".to_string())))
     }
 
     fn text_with_size(
