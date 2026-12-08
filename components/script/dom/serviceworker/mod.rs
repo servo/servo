@@ -6,6 +6,7 @@ pub(crate) use self::serviceworker::*;
 pub(crate) mod cache;
 pub(crate) mod cachestorage;
 pub(crate) mod client;
+pub(crate) mod extendablecookiechangeevent;
 pub(crate) mod extendableevent;
 pub(crate) mod extendablemessageevent;
 pub(crate) mod navigationpreloadmanager;

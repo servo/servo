@@ -10,7 +10,7 @@ interface ServiceWorkerGlobalScope : WorkerGlobalScope {
   // A container for a list of Client objects that correspond to
   // browsing contexts (or shared workers) that are on the origin of this SW
   //[SameObject] readonly attribute Clients clients;
-  //[SameObject] readonly attribute ServiceWorkerRegistration registration;
+  [SameObject] readonly attribute ServiceWorkerRegistration registration;
 
   //[NewObject] Promise<void> skipWaiting();
 

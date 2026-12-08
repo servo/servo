@@ -40,6 +40,8 @@ use crate::dom::event::Event;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::Promise;
+use crate::dom::serviceworker::extendablecookiechangeevent::ExtendableCookieChangeEvent;
+use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::window::Window;
 use crate::dom::{RootedPromise, TracedPromise};
 use crate::tasks::task_source::SendableTaskSource;
@@ -97,17 +99,19 @@ impl CookieListener {
 
         // https://cookiestore.spec.whatwg.org/#process-cookie-changes
         if let CookieData::Change(changes) = message.data {
-            // 1.4. Queue a global task on the DOM manipulation task source given window to fire a
-            // change event named "change" with changes at window’s CookieStore.
             self.task_source.queue(task!(cookie_change: move |cx| {
                 let store = context.root();
                 let global = store.global();
-                let Some(window) = global.downcast::<Window>() else {
-                    return;
-                };
-                store.fire_a_change_event(cx, atom!("change"), changes, window);
-            }));
-
+                if let Some(window) = global.downcast::<Window>() {
+                    // Step 1. For every Window window, run the following steps:
+                    store.fire_a_change_event(cx, atom!("change"), changes, window);
+                } else if let Some(service_worker_global_scope) =
+                    global.downcast::<ServiceWorkerGlobalScope>()
+                {
+                    // Step 2. For every service worker registration registration, run the following steps:
+                    store.fire_a_cookiechange_event(cx, atom!("cookiechange"), changes, service_worker_global_scope);
+                }
+                }));
             return;
         }
 
@@ -178,13 +182,23 @@ impl CookieStore {
     }
 
     fn setup_route(&self) {
-        let context = Trusted::new(self);
-        let cs_listener = CookieListener {
-            task_source: self
-                .global()
+        let global = self.global();
+        let (global_url, task_source) = if let Some(service_worker_global_scope) =
+            global.downcast::<ServiceWorkerGlobalScope>()
+        {
+            let task_source = global.task_manager().functional_task_source().to_sendable();
+            (service_worker_global_scope.scope_url(), task_source)
+        } else {
+            let task_source = global
                 .task_manager()
                 .dom_manipulation_task_source()
-                .to_sendable(),
+                .to_sendable();
+            (global.creation_url(), task_source)
+        };
+
+        let context = Trusted::new(self);
+        let cs_listener = CookieListener {
+            task_source,
             context,
         };
 
@@ -200,7 +214,7 @@ impl CookieStore {
             .send(CoreResourceMsg::NewCookieListener(
                 self.droppable.store_id,
                 callback,
-                self.global().creation_url(),
+                global_url,
             ));
         if res.is_err() {
             error!("Failed to send cookiestore message to resource threads");
@@ -1022,5 +1036,31 @@ impl CookieStore {
 
         // 7. Dispatch event at target.
         event.upcast::<Event>().fire(cx, self.upcast());
+    }
+
+    /// Step 2 of <https://cookiestore.spec.whatwg.org/#process-cookie-changes>
+    fn fire_a_cookiechange_event(
+        &self,
+        cx: &mut JSContext,
+        type_: Atom,
+        changes: Vec<CookieChange>,
+        global_scope: &ServiceWorkerGlobalScope,
+    ) {
+        // Step 2.4. Let changedList and deletedList be the result of running prepare lists from changes.
+        let (changed, deleted) = prepare_lists(changes);
+
+        // Step 2.5. Fire a functional event named "cookiechange"
+        // using ExtendableCookieChangeEvent on registration with these properties:
+        let event = ExtendableCookieChangeEvent::new_with_proto(
+            cx,
+            global_scope,
+            None,
+            type_,
+            false,
+            false,
+            &changed,
+            &deleted,
+        );
+        event.upcast::<Event>().fire(cx, global_scope.upcast());
     }
 }

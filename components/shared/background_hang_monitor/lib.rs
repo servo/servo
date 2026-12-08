@@ -22,6 +22,7 @@ pub enum ScriptHangAnnotation {
     DocumentEvent,
     FileRead,
     FontLoading,
+    Functional,
     FormPlannedNavigation,
     GeolocationEvent,
     ImageCacheMsg,
