@@ -69,7 +69,7 @@ impl<Eye1, Eye2> PartialEq<SomeEye<Eye2>> for SomeEye<Eye1> {
 }
 
 /// The native 3D coordinate space of the device
-/// This is not part of the webvr specification.
+/// This is not explicitly defined by the WebXR specification.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Native {}
 

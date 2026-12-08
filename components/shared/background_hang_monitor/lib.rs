@@ -42,7 +42,6 @@ pub enum ScriptHangAnnotation {
     ServiceWorkerEvent,
     EnterFullscreen,
     ExitFullscreen,
-    WebVREvent,
     PerformanceTimelineTask,
     PortMessage,
     WebGPUMsg,

@@ -48,7 +48,6 @@ pub(crate) struct Gamepad {
     frozen_axes: CachedFrozenArray,
     axes: RefCell<Vec<f64>>,
     pose: Option<Dom<GamepadPose>>,
-    #[ignore_malloc_size_of = "Defined in rust-webvr"]
     hand: GamepadHand,
     axis_bounds: (f64, f64),
     button_bounds: (f64, f64),
