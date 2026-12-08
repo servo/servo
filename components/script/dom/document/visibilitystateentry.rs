@@ -28,6 +28,7 @@ impl VisibilityStateEntry {
     fn new_inherited(
         state: DocumentVisibilityState,
         timestamp: CrossProcessInstant,
+        navigation_id: u64,
     ) -> VisibilityStateEntry {
         let name = match state {
             DocumentVisibilityState::Visible => DOMString::from_static("visible"),
@@ -39,6 +40,7 @@ impl VisibilityStateEntry {
                 EntryType::VisibilityState,
                 Some(timestamp),
                 Duration::ZERO,
+                navigation_id,
             ),
         }
     }
@@ -51,7 +53,11 @@ impl VisibilityStateEntry {
     ) -> DomRoot<VisibilityStateEntry> {
         reflect_dom_object(
             cx,
-            Box::new(VisibilityStateEntry::new_inherited(state, timestamp)),
+            Box::new(VisibilityStateEntry::new_inherited(
+                state,
+                timestamp,
+                global.navigation_id(),
+            )),
             global,
         )
     }

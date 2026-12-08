@@ -76,6 +76,7 @@ impl PerformanceResourceTiming {
         url: ServoUrl,
         initiator_type: InitiatorType,
         source: TimingSourceRef<'_>,
+        navigation_id: u64,
     ) -> PerformanceResourceTiming {
         let (entry_type, start_time) = match &source {
             TimingSourceRef::Snapshot(resource_timing) => {
@@ -90,6 +91,7 @@ impl PerformanceResourceTiming {
                 entry_type,
                 start_time,
                 Duration::ZERO, // duration is calculated dynamically in PerformanceEntry::Duration
+                navigation_id,
             ),
             initiator_type,
             timing: match source {
@@ -121,6 +123,7 @@ impl PerformanceResourceTiming {
                 url,
                 initiator_type,
                 TimingSourceRef::Snapshot(resource_timing),
+                global.navigation_id(),
             )),
             global,
         )

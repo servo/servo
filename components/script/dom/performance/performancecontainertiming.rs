@@ -40,6 +40,7 @@ pub(crate) struct PerformanceContainerTiming {
 }
 
 impl PerformanceContainerTiming {
+    #[expect(clippy::too_many_arguments)]
     fn new_inherited(
         identifier: DOMString,
         intersection_rect: Box2D<f32, LayoutPixel>,
@@ -48,6 +49,7 @@ impl PerformanceContainerTiming {
         paint_time: CrossProcessInstant,
         last_painted_element: Option<&Element>,
         root_element: Option<&Element>,
+        navigation_id: u64,
     ) -> PerformanceContainerTiming {
         PerformanceContainerTiming {
             entry: PerformanceEntry::new_inherited(
@@ -55,6 +57,7 @@ impl PerformanceContainerTiming {
                 EntryType::ContainerTiming,
                 Some(paint_time),
                 Duration::ZERO,
+                navigation_id,
             ),
             identifier: identifier.traced(),
             intersection_rect,
@@ -88,6 +91,7 @@ impl PerformanceContainerTiming {
                 paint_time,
                 last_painted_element,
                 root_element,
+                global.navigation_id(),
             )),
             global,
         )

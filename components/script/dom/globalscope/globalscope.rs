@@ -2938,6 +2938,18 @@ impl GlobalScope {
         unreachable!();
     }
 
+    /// <https://www.w3.org/TR/performance-timeline/#dom-performanceentry-navigationid>
+    pub(crate) fn navigation_id(&self) -> u64 {
+        // > The getter steps for the navigationId attribute are to return
+        // > this’s navigation id.
+        // > NOTE: For entries not associated with a Window navigation
+        // > (for example, entries created in a WorkerGlobalScope),
+        // > navigationId returns 0.
+        self.downcast::<Window>()
+            .map(|window| window.current_navigation_id())
+            .unwrap_or(0)
+    }
+
     /// <https://w3c.github.io/performance-timeline/#supportedentrytypes-attribute>
     pub(crate) fn supported_performance_entry_types(
         &self,

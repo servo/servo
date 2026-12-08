@@ -12,5 +12,6 @@ interface PerformanceEntry {
   readonly attribute DOMString           entryType;
   readonly attribute DOMHighResTimeStamp startTime;
   readonly attribute DOMHighResTimeStamp duration;
+  readonly attribute unsigned long long navigationId;
   [Default] object toJSON();
 };

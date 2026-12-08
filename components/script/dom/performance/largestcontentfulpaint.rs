@@ -44,6 +44,7 @@ impl LargestContentfulPaint {
         element: Option<&Element>,
         load_time: Option<CrossProcessInstant>,
         paint_timing_info: PaintTimingInfo,
+        navigation_id: u64,
     ) -> LargestContentfulPaint {
         // From: <https://www.w3.org/TR/largest-contentful-paint/#sec-largest-contentful-paint-interface>
         //
@@ -56,6 +57,7 @@ impl LargestContentfulPaint {
                 EntryType::LargestContentfulPaint,
                 Some(render_time),
                 Duration::ZERO,
+                navigation_id,
             ),
             load_time,
             render_time,
@@ -86,6 +88,7 @@ impl LargestContentfulPaint {
                 element,
                 load_time,
                 paint_timing_info,
+                global.navigation_id(),
             )),
             global,
         )
