@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Test: 'object-fit: none' on object element, with a cross-origin SVG document larger than the viewport</title>
+<link rel="author" title="Felipe Erias" href="mailto:felipeerias@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#the-object-fit">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#the-object-position">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<script>
+  // The SVG document is fitted asynchronously when it is in another process,
+  // and reports its viewport size when it changes. Take the screenshot once it
+  // has been laid out at its fitted size.
+  window.addEventListener('message', e => {
+    if (e.data.type == 'viewport' && e.data.size.join() == '3000,100') {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.documentElement.classList.remove('reftest-wait');
+      }));
+    }
+  });
+</script>
+<style>
+  object { display: block; width: 100px; height: 100px; object-fit: none; }
+</style>
+<p>Test passes if there is a filled green square.</p>
+<object data="http://{{hosts[alt][]}}:{{ports[http][0]}}/css/css-images/support/red-with-green-center-3000x100.svg"></object>

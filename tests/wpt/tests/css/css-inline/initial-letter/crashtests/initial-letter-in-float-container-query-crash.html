@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<title>CSS Inline Layout: initial-letter toggled inside a float size container</title>
+<link rel="help" href="https://crbug.com/590922484">
+<style>
+  #para {
+    width: 200px;
+  }
+  #flt {
+    float: right;
+    width: 100px;
+    line-height: 20px;
+  }
+  #flt::first-letter {
+    initial-letter: 3;
+  }
+  @container (min-width: 200px) {
+    #flt::first-letter {
+      initial-letter: normal;
+    }
+  }
+</style>
+<p id="para">Hello <span id="flt">World</span></p>
+<script>
+  para.offsetWidth;
+
+  // Updating line-height updates the initial-letter text's computed font size
+  // and marks `#flt::first-letter` NeedsCollectInlines() without marking `#flt`.
+  flt.style.lineHeight = "30px";
+  getComputedStyle(flt).lineHeight;
+
+  // Making `#flt` a wider size container toggles `#flt::first-letter` to
+  // `initial-letter: normal` during float measurement.
+  flt.style.containerType = "inline-size";
+  flt.style.width = "300px";
+  para.offsetWidth;
+</script>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Test: Subgrids inherit named lines after parent auto-repeat</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-line-name-inheritance">
+<link rel="match" href="line-names-parent-auto-repeat-002-ref.html">
+<meta name="assert" content="Subgrids inherit named lines after a parent auto-repeat with one or multiple repetitions in either axis.">
+<style>
+  .grid {
+    display: grid;
+    margin-bottom: 8px;
+    background: lightgrey;
+  }
+  .columns {
+    grid-template-columns: 20px repeat(auto-fill, 50px) [after] 40px [end];
+    grid-template-rows: 20px;
+    width: 110px;
+  }
+  .columns.multiple { width: 260px; }
+  .rows {
+    grid-template-columns: 20px;
+    grid-template-rows: 20px repeat(auto-fill, 50px) [after] 40px [end];
+    height: 110px;
+    width: 20px;
+  }
+  .rows.multiple { height: 260px; }
+  .subgrid {
+    display: grid;
+    background: yellow;
+  }
+  .columns > .subgrid {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .rows > .subgrid {
+    grid-row: 1 / -1;
+    grid-template-rows: subgrid;
+  }
+  .item { background: green; }
+  .columns .item { grid-column: after / end; }
+  .rows .item { grid-row: after / end; }
+</style>
+<div class="grid columns">
+  <div class="subgrid"><div class="item"></div></div>
+</div>
+<div class="grid columns multiple">
+  <div class="subgrid"><div class="item"></div></div>
+</div>
+<div class="grid rows">
+  <div class="subgrid"><div class="item"></div></div>
+</div>
+<div class="grid rows multiple">
+  <div class="subgrid"><div class="item"></div></div>
+</div>

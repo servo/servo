@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Moving a video or track with embedded WebVTT media queries across documents</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  * { overflow-anchor: none; }
+  .moved { height: 50px; }
+</style>
+<body>
+<script>
+const VTT_WITH_MEDIA_QUERY =
+    'WEBVTT\n\nSTYLE\n@media (min-width: 1px) { ::cue { color: red } }\n\n' +
+    '00:00.000 --> 00:09.000\ncue\n';
+
+function flushLayout() {
+  document.body.offsetTop;
+}
+
+function nextFrames(count = 2) {
+  return new Promise(resolve => {
+    const step = remaining => {
+      if (remaining <= 0) {
+        resolve();
+        return;
+      }
+      requestAnimationFrame(() => step(remaining - 1));
+    };
+    step(count);
+  });
+}
+
+function createFixture(t) {
+  const root = document.createElement('div');
+  root.innerHTML =
+      '<div class="old-parent"><div class="moved"></div></div>' +
+      '<div>' +
+        '<div><div class="anchor"><span class="label">x</span></div></div>' +
+        '<div><div class="sibling"><div class="new-parent"></div></div></div>' +
+        '<iframe width="50" height="50"></iframe>' +
+      '</div>';
+  document.body.appendChild(root);
+
+  const blobUrl = URL.createObjectURL(
+      new Blob([VTT_WITH_MEDIA_QUERY], {type: 'text/vtt'}));
+  t.add_cleanup(() => {
+    URL.revokeObjectURL(blobUrl);
+    root.remove();
+  });
+
+  flushLayout();
+  return {
+    root,
+    blobUrl,
+    iframe: root.querySelector('iframe'),
+    anchor: root.querySelector('.anchor'),
+    label: root.querySelector('.label'),
+    sibling: root.querySelector('.sibling'),
+    oldParent: root.querySelector('.old-parent'),
+    newParent: root.querySelector('.new-parent'),
+    moved: root.querySelector('.moved'),
+  };
+}
+
+async function verifyMoveBeforeAfterIframeColorSchemeChange(fixture) {
+  assert_implements(
+      'moveBefore' in Element.prototype,
+      'Element.prototype.moveBefore is required');
+  await nextFrames(2);
+  flushLayout();
+
+  fixture.iframe.style.colorScheme = 'dark';
+  flushLayout();
+
+  fixture.sibling.style.color = 'red';
+  fixture.label.style.color = 'red';
+  flushLayout();
+
+  fixture.newParent.moveBefore(fixture.moved, null);
+  flushLayout();
+  await nextFrames(2);
+
+  assert_equals(fixture.oldParent.offsetHeight, 0,
+                'old parent should collapse after moveBefore');
+  assert_equals(fixture.newParent.offsetHeight, 50,
+                'new parent should contain moved box after moveBefore');
+}
+
+promise_test(async t => {
+  const fixture = createFixture(t);
+  const frameDoc = fixture.iframe.contentDocument;
+
+  const video = frameDoc.createElement('video');
+  video.width = 20;
+  video.height = 20;
+  const track = video.appendChild(frameDoc.createElement('track'));
+  track.src = fixture.blobUrl;
+  track.track.mode = 'showing';
+
+  await new Promise((resolve, reject) => {
+    track.onload = resolve;
+    track.onerror = () => reject(new Error('Failed to load WebVTT track'));
+    fixture.anchor.prepend(video);
+  });
+
+  await verifyMoveBeforeAfterIframeColorSchemeChange(fixture);
+}, 'Adopting a disconnected video with a showing WebVTT media-query track does not corrupt layout');
+
+promise_test(async t => {
+  const fixture = createFixture(t);
+  const frameDoc = fixture.iframe.contentDocument;
+
+  const video = frameDoc.createElement('video');
+  video.width = 20;
+  video.height = 20;
+  const track = video.appendChild(frameDoc.createElement('track'));
+  track.src = fixture.blobUrl;
+  frameDoc.body.appendChild(video);
+  track.track.mode = 'showing';
+
+  await new Promise((resolve, reject) => {
+    track.onload = resolve;
+    track.onerror = () => reject(new Error('Failed to load WebVTT track'));
+  });
+  frameDoc.body.offsetTop;
+
+  fixture.anchor.prepend(video);
+  await verifyMoveBeforeAfterIframeColorSchemeChange(fixture);
+}, 'Adopting a connected video with a loaded WebVTT media-query track does not corrupt layout');
+
+promise_test(async t => {
+  const fixture = createFixture(t);
+  const frameDoc = fixture.iframe.contentDocument;
+
+  const frameVideo = frameDoc.createElement('video');
+  frameVideo.width = 20;
+  frameVideo.height = 20;
+  const track = frameVideo.appendChild(frameDoc.createElement('track'));
+  track.src = fixture.blobUrl;
+  frameDoc.body.appendChild(frameVideo);
+  track.track.mode = 'showing';
+
+  await new Promise((resolve, reject) => {
+    track.onload = resolve;
+    track.onerror = () => reject(new Error('Failed to load WebVTT track'));
+  });
+  frameDoc.body.offsetTop;
+
+  const parentVideo = document.createElement('video');
+  parentVideo.width = 20;
+  parentVideo.height = 20;
+  fixture.anchor.prepend(parentVideo);
+  flushLayout();
+
+  parentVideo.appendChild(track);
+  await verifyMoveBeforeAfterIframeColorSchemeChange(fixture);
+}, 'Reparenting a showing WebVTT media-query track across documents does not corrupt layout');
+</script>
+</body>

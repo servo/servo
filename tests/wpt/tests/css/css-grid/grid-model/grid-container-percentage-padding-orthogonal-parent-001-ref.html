@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Reference: Percentage padding of a grid container in an orthogonal flow resolves against the containing block's inline size</title>
+<link rel="author" title="Sammy Gill" href="mailto:sammy.gill@apple.com">
+<style>
+    .parent {
+        writing-mode: vertical-rl;
+        width: 400px;
+        height: 300px;
+    }
+    .inner {
+        display: grid;
+        writing-mode: horizontal-tb;
+        grid-template-columns: 100px;
+        padding: 30px;
+    }
+    .item {
+        width: 100px;
+        height: 10px;
+        background: green;
+    }
+</style>
+<p>The test passes if the green bar below is inset 30px from the top and left edges of its grid container.</p>
+<div class="parent">
+    <div class="inner">
+        <div class="item"></div>
+    </div>
+</div>

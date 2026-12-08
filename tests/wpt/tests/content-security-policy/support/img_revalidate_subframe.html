@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>img revalidate subframe</title>
+<!--
+  Helper document for revalidated_image_reports_once.html. Carries a
+  violated report-only img-src policy (see the .headers file), loads the same
+  no-cache image the opener primed into the cache, counts the img-src
+  violations it observes, and posts the count back to the opener.
+-->
+<script>
+const uuid = new URLSearchParams(location.search).get("uuid");
+const IMG = "/content-security-policy/support/img_no_cache.py?id=";
+
+const violations = [];
+document.addEventListener("securitypolicyviolation", e => {
+  if (e.effectiveDirective === "img-src" && e.blockedURI.includes(uuid)) {
+    violations.push(e);
+  }
+});
+
+function loadImage(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = src;
+  });
+}
+
+// securitypolicyviolation events dispatch in order, so firing a violation for a
+// unique sentinel image and awaiting its event guarantees every earlier
+// violation has been delivered - letting us count exactly, without a timeout.
+// The sentinel is a distinct URL (a static image) so it doesn't touch the
+// counted handler and isn't matched by the uuid filter above.
+function flushViolations() {
+  const sentinelMark = "sentinel" + Math.random().toString(36).slice(2);
+  return new Promise(resolve => {
+    document.addEventListener("securitypolicyviolation", function onEvent(e) {
+      if (e.blockedURI.includes(sentinelMark)) {
+        document.removeEventListener("securitypolicyviolation", onEvent);
+        resolve();
+      }
+    });
+    const img = new Image();
+    img.src = "/content-security-policy/support/pass.png?" + sentinelMark;
+  });
+}
+
+(async () => {
+  const loaded = await loadImage(IMG + uuid);
+  await flushViolations();
+  parent.postMessage({ uuid, loaded, count: violations.length }, "*");
+})();
+</script>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: no row rule at a forced column break in one grid track</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 460px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 220px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .column { top: 0; width: 4px; height: 100%; background: blue; }
+  .row { width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 40px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 26px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 60px"></div>
+    <div class="item" style="left: 80px; top: 46px; height: 54px"></div>
+    <div class="item" style="left: 160px; top: 80px; height: 20px"></div>
+    <div class="row" style="left: 80px; top: 34px"></div>
+    <div class="row" style="left: 160px; top: 68px"></div>
+    <div class="column" style="left: 68px"></div>
+    <div class="column" style="left: 148px"></div>
+  </div>
+  <div class="fragment" style="left: 240px; height: 90px">
+    <div class="item" style="left: 0; top: 0; height: 48px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 20px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 34px"></div>
+    <div class="item" style="left: 0; top: 68px; height: 22px"></div>
+    <div class="item" style="left: 80px; top: 40px; height: 32px"></div>
+    <div class="item" style="left: 160px; top: 54px; height: 26px"></div>
+    <div class="row" style="left: 0; top: 56px"></div>
+    <div class="row" style="left: 80px; top: 28px"></div>
+    <div class="row" style="left: 160px; top: 42px"></div>
+    <div class="column" style="left: 68px"></div>
+    <div class="column" style="left: 148px"></div>
+  </div>
+</div>

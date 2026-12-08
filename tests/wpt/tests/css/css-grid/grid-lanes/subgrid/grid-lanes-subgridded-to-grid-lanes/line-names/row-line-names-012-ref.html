@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: 20px 40px 60px 80px 100px 120px;
+    grid-template-rows: 24px;
+    width: max-content;
+    margin-bottom: 8px;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .outer { grid-column: 2 / 6; grid-row: 1; background: yellow; }
+  .inner { grid-column: 2 / 5; grid-row: 1; background: purple; }
+  .item { grid-row: 1; writing-mode: vertical-lr; background: green; }
+  .before { grid-column: 2 / 4; }
+  .after, .negative { grid-column: 4 / 5; }
+  .positive { grid-column: 3 / 5; }
+  .narrow .inner { grid-column: 3 / 5; }
+  .narrow .item { grid-column: 3 / 4; }
+</style>
+<div class="grid">
+  <div class="outer"></div><div class="inner"></div><div class="item before">1</div>
+</div>
+<div class="grid">
+  <div class="outer"></div><div class="inner"></div><div class="item after">2</div>
+</div>
+<div class="grid">
+  <div class="outer"></div><div class="inner"></div><div class="item positive">3</div>
+</div>
+<div class="grid">
+  <div class="outer"></div><div class="inner"></div><div class="item negative">4</div>
+</div>
+<div class="grid narrow">
+  <div class="outer"></div><div class="inner"></div><div class="item">5</div>
+</div>

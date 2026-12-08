@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: continuous column rules over row rules and beneath the spanning item</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 300px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 140px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .span { left: 0; width: 140px; background: rgb(138 109 240 / 50%); }
+  .column { left: 68px; top: 0; width: 4px; height: 100%; background: blue; }
+  .row { width: 74px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 40px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 40px"></div>
+    <div class="row" style="left: 0; top: 48px"></div>
+    <div class="row" style="left: 66px; top: 48px"></div>
+    <div class="column"></div>
+    <div class="span" style="top: 60px; height: 40px"></div>
+  </div>
+  <div class="fragment" style="left: 160px; height: 80px">
+    <div class="item" style="left: 0; top: 50px; height: 30px"></div>
+    <div class="item" style="left: 80px; top: 50px; height: 30px"></div>
+    <div class="row" style="left: 0; top: 38px"></div>
+    <div class="row" style="left: 66px; top: 38px"></div>
+    <div class="column"></div>
+    <div class="span" style="top: 0; height: 30px"></div>
+  </div>
+</div>

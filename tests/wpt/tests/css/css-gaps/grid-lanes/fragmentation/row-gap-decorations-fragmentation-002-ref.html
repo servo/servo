@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations Reference: No rule at an unforced column break</title>
+<style>
+  body { margin: 0; }
+  .scene { position: relative; width: 340px; height: 74px; background: #eee; }
+  .scene > div { position: absolute; top: 0; }
+  .fragment { width: 160px; background: #ddd; }
+  .item { width: 70px; height: 60px; background: skyblue; }
+  .column-rule { width: 4px; height: 60px; background: navy; }
+</style>
+<div class="scene">
+  <div class="fragment" style="left: 0; height: 74px"></div>
+  <div class="fragment" style="left: 180px; height: 60px"></div>
+  <div class="item" style="left: 0"></div>
+  <div class="item" style="left: 90px"></div>
+  <div class="item" style="left: 180px"></div>
+  <div class="item" style="left: 270px"></div>
+  <div class="column-rule" style="left: 78px"></div>
+  <div class="column-rule" style="left: 258px"></div>
+</div>

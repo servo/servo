@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Rangegroup first legend disabledness exception</title>
+<link rel="help"
+      href="https://open-ui.org/components/enhanced-range-input.explainer/#legend-contents">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<template id="fixture">
+  <rangegroup disabled>
+    <span>Before the first legend</span>
+    <legend id="first"><span><input type="range"></span></legend>
+    <legend id="second"><input type="range"></legend>
+    <div><legend id="indirect"><input type="range"></legend></div>
+    <input id="outside" type="range">
+    <input id="own-disabled" type="range" disabled>
+  </rangegroup>
+</template>
+
+<script>
+function setupFixture(t) {
+  const group = document.importNode(
+      document.getElementById('fixture').content, true).firstElementChild;
+  document.body.append(group);
+  t.add_cleanup(() => group.remove());
+  return group;
+}
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first input');
+  const outside = group.querySelector('#outside');
+  const ownDisabled = group.querySelector('#own-disabled');
+  const events = [];
+  group.addEventListener('input', () => events.push('input'));
+  group.addEventListener('change', () => events.push('change'));
+  assert_true(first.matches(':enabled'));
+  assert_false(first.disabled);
+  assert_false(outside.disabled, 'Inherited disabledness does not set the attribute');
+  assert_true(ownDisabled.disabled);
+  for (const selector of ['#second input', '#indirect input', '#outside']) {
+    assert_true(group.querySelector(selector).matches(':disabled'), selector);
+  }
+  first.disabled = true;
+  assert_true(first.matches(':disabled'));
+  first.disabled = false;
+  assert_true(first.matches(':enabled'));
+  group.disabled = false;
+  assert_true(outside.matches(':enabled'));
+  assert_true(ownDisabled.matches(':disabled'));
+  assert_true(group.querySelector('#second input').matches(':enabled'));
+  group.disabled = true;
+  assert_true(first.matches(':enabled'));
+  assert_true(group.querySelector('#second input').matches(':disabled'));
+  assert_array_equals(events, [], 'Disabledness changes do not fire input or change');
+}, 'Only descendants of the first direct legend escape group disabledness');
+
+test(t => {
+  const group = setupFixture(t);
+  group.disabled = false;
+  const firstInput = group.querySelector('#first input');
+  for (const input of group.querySelectorAll('input')) {
+    input.disabled = true;
+  }
+  assert_true(group.matches(':disabled'));
+  firstInput.disabled = false;
+  assert_true(group.matches(':enabled'));
+}, 'Range inputs in the first legend still participate in aggregate disabledness');
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  const input = first.querySelector('input');
+  input.type = 'text';
+  assert_true(input.matches(':enabled'));
+  input.type = 'range';
+  assert_true(input.matches(':enabled'));
+}, 'Input type changes preserve the first-legend exception');
+
+test(t => {
+  const group = setupFixture(t);
+  const input = group.querySelector('#first input');
+  const fieldset = document.createElement('fieldset');
+  fieldset.disabled = true;
+  group.before(fieldset);
+  t.add_cleanup(() => fieldset.remove());
+  fieldset.append(group);
+  assert_true(input.matches(':disabled'));
+  fieldset.disabled = false;
+  assert_true(input.matches(':enabled'));
+}, 'The rangegroup legend exception does not bypass an ancestor disabled fieldset');
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  const nested = document.createElement('rangegroup');
+  nested.innerHTML = '<legend><input type="range"></legend><input type="range">';
+  first.append(nested);
+  const [legendInput, outsideInput] = nested.querySelectorAll('input');
+  assert_true(legendInput.matches(':enabled'));
+  assert_true(outsideInput.matches(':enabled'));
+  nested.disabled = true;
+  assert_true(legendInput.matches(':enabled'));
+  assert_true(outsideInput.matches(':disabled'));
+}, 'An outer first legend does not exempt participants from their own nested group');
+
+for (const atomic of [false, true]) {
+  test(t => {
+    const group = setupFixture(t);
+    const first = group.querySelector('#first');
+    const second = group.querySelector('#second');
+    const firstInput = first.querySelector('input');
+    const secondInput = second.querySelector('input');
+    const events = [];
+    group.addEventListener('input', () => events.push('input'));
+    group.addEventListener('change', () => events.push('change'));
+    assert_true(firstInput.matches(':enabled'));
+    assert_true(secondInput.matches(':disabled'));
+    if (atomic) {
+      group.moveBefore(second, first);
+    } else {
+      group.insertBefore(second, first);
+    }
+    assert_true(firstInput.matches(':disabled'));
+    assert_true(secondInput.matches(':enabled'));
+    if (atomic) {
+      group.moveBefore(first, second);
+    } else {
+      group.insertBefore(first, second);
+    }
+    assert_true(firstInput.matches(':enabled'));
+    assert_true(secondInput.matches(':disabled'));
+    assert_array_equals(events, [], 'Legend moves do not fire input or change');
+  }, `${atomic ? 'Atomic' : 'Ordinary'} legend reordering updates the exception`);
+
+  test(t => {
+    const group = setupFixture(t);
+    const first = group.querySelector('#first');
+    const input = group.querySelector('#outside');
+    assert_true(input.matches(':disabled'));
+    if (atomic) {
+      first.moveBefore(input, null);
+    } else {
+      first.append(input);
+    }
+    assert_true(input.matches(':enabled'));
+    if (atomic) {
+      group.moveBefore(input, null);
+    } else {
+      group.append(input);
+    }
+    assert_true(input.matches(':disabled'));
+  }, `${atomic ? 'Atomic' : 'Ordinary'} input moves across the first legend update disabledness`);
+}
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  const secondInput = group.querySelector('#second input');
+  first.remove();
+  assert_true(secondInput.matches(':enabled'));
+  const replacement = document.createElement('legend');
+  group.prepend(replacement);
+  assert_true(secondInput.matches(':disabled'));
+  replacement.remove();
+  assert_true(secondInput.matches(':enabled'));
+}, 'Removing and inserting a first legend updates the exception');
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  const second = group.querySelector('#second');
+  const input = first.querySelector('input');
+  const wrapper = document.createElement('div');
+  group.prepend(wrapper);
+  wrapper.append(first);
+  assert_true(input.matches(':disabled'));
+  assert_true(second.querySelector('input').matches(':enabled'));
+  group.insertBefore(first, second);
+  assert_true(input.matches(':enabled'));
+  assert_true(second.querySelector('input').matches(':disabled'));
+}, 'Moving a legend into a wrapper removes its direct-child exception');
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  const input = first.querySelector('input');
+  assert_true(input.matches(':enabled'));
+  const otherGroup = document.createElement('rangegroup');
+  otherGroup.disabled = true;
+  group.after(otherGroup);
+  t.add_cleanup(() => otherGroup.remove());
+  otherGroup.moveBefore(first, null);
+  assert_true(input.matches(':enabled'));
+  assert_true(group.querySelector('#second input').matches(':enabled'));
+}, 'Moving the first legend between groups updates both legend exceptions');
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  const second = group.querySelector('#second');
+  assert_true(first.querySelector('input').matches(':enabled'));
+  group.disabled = false;
+  group.insertBefore(second, first);
+  group.disabled = true;
+  assert_true(second.querySelector('input').matches(':enabled'));
+  assert_true(first.querySelector('input').matches(':disabled'));
+}, 'Legend changes while the group is enabled determine the exemption when disabled');
+
+test(t => {
+  const group = setupFixture(t);
+  group.innerHTML =
+      '<legend><input id="exempt" type="range"></legend><input type="range">';
+  assert_true(group.querySelector('#exempt').matches(':enabled'));
+  assert_true(group.lastElementChild.matches(':disabled'));
+}, 'Replacing group contents establishes the first-legend exception');
+
+test(t => {
+  const group = setupFixture(t);
+  assert_true(group.querySelector('#first input').matches(':enabled'));
+  group.replaceChildren();
+  const input = document.createElement('input');
+  input.type = 'range';
+  group.append(input);
+  assert_true(input.matches(':disabled'));
+  const legend = document.createElement('legend');
+  group.prepend(legend);
+  legend.append(input);
+  assert_true(input.matches(':enabled'));
+  legend.remove();
+  group.append(input);
+  assert_true(input.matches(':disabled'));
+}, 'Removing all children and adding a first legend update the exception');
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  assert_true(first.querySelector('input').matches(':enabled'));
+  const fragment = document.createDocumentFragment();
+  const legend = document.createElement('legend');
+  fragment.append(document.createElement('span'), legend);
+  group.prepend(fragment);
+  assert_true(first.querySelector('input').matches(':disabled'));
+  legend.remove();
+  assert_true(first.querySelector('input').matches(':enabled'));
+}, 'Batched fragment insertion updates the first-legend exception before subsequent queries');
+
+test(t => {
+  const group = setupFixture(t);
+  const first = group.querySelector('#first');
+  const firstInput = first.querySelector('input');
+  const second = group.querySelector('#second');
+  assert_true(firstInput.matches(':enabled'));
+  const later = document.createElement('legend');
+  later.innerHTML = '<button>Action</button><input type="range">';
+  group.append(later);
+  for (const control of later.children) {
+    assert_true(control.matches(':disabled'));
+  }
+  group.moveBefore(later, second);
+  assert_true(firstInput.matches(':enabled'));
+  for (const control of later.children) {
+    assert_true(control.matches(':disabled'));
+  }
+  group.moveBefore(later, first);
+  assert_true(firstInput.matches(':disabled'));
+  for (const control of later.children) {
+    assert_true(control.matches(':enabled'));
+  }
+}, 'Later legend changes initialize their controls without changing the existing exemption');
+</script>

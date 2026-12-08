@@ -6,12 +6,11 @@
 //    /fs/resources/messaging-serialize-helpers.js
 //    /fs/resources/test-helpers.js
 //    /common/get-host-info.sub.js
-//    /service-workers/service-worker/resources/test-helpers.sub.js
 
 // Define URL constants for cross origin windows.
 const kRemoteOrigin = get_host_info().HTTPS_REMOTE_ORIGIN;
-const kRemoteOriginDocumentMessageTarget = `${kRemoteOrigin}${base_path()}` +
-  kDocumentMessageTarget;
+const kRemoteOriginDocumentMessageTarget =
+    new URL(kDocumentMessageTarget, kRemoteOrigin).href;
 
 // Sending a FileSystemHandle to a cross origin |target| through postMessage()
 // must dispatch the 'messageerror' event.

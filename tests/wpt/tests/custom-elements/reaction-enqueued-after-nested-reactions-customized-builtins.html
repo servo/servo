@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>Custom Elements: a reaction enqueued during a callback after nested reactions on the same element is invoked</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/custom-elements.html#invoke-custom-element-reactions">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+promise_test(async () => {
+  const log = [];
+  class TestDetails extends HTMLDetailsElement {
+    static observedAttributes = ["open", "data-x"];
+    connectedCallback() {
+      log.push("connected");
+      this.setAttribute("data-x", "1");
+      // Activating the summary sets the open attribute without [CEReactions].
+      this.querySelector("summary").click();
+      log.push("connected-end");
+    }
+    attributeChangedCallback(name, oldValue, newValue) {
+      log.push(`${name}=${newValue}`);
+    }
+  }
+  customElements.define("test-details-nested-reactions", TestDetails, { extends: "details" });
+
+  const details = document.createElement("details", { is: "test-details-nested-reactions" });
+  details.append(document.createElement("summary"));
+  document.body.append(details);
+  assert_true(details.open, "the summary click opened the details element");
+  const expected = ["connected", "data-x=1", "connected-end", "open="];
+  assert_array_equals(log, expected, "reactions after append");
+
+  await new Promise(resolve => step_timeout(resolve, 0));
+  assert_array_equals(log, expected, "no reactions run later");
+}, "attributeChangedCallback runs for an attribute set without [CEReactions] after a nested reaction on the same element");
+</script>

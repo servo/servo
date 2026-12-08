@@ -14,29 +14,36 @@
       text-decoration: underline;
     }
 
-    .multicolumn {
-      column-count: 2;
-      column-width: 100px;
-      column-gap: 10px;
+    .tracks {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
       border: 1px solid red;
       background: #f0f0f0;
-      display: inline-block;
     }
 
-    .multicolumn-item {
+    .track {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .baseline-track {
+      align-self: last baseline;
+    }
+
+    .full-height {
+      height: 200px;
+    }
+
+    .item {
       width: 100px;
       border: 1px solid navy;
       font-size: 14px;
       display: flex;
       align-items: flex-start;
-      break-inside: avoid;
-      margin-bottom: 10px;
       text-decoration: underline;
       padding: 4px;
-    }
-
-    .multicolumn-item:last-child {
-      margin-bottom: 0;
     }
 
     .bottom {
@@ -49,22 +56,22 @@
       text-decoration: underline;
     }
 
-    .multicolumn-item:nth-child(1) {
+    .short {
       height: 30px;
       background: lightcoral;
     }
 
-    .multicolumn-item:nth-child(2) {
-      height: 50px;
-      background: lightblue;
-    }
-
-    .multicolumn-item:nth-child(3) {
+    .tall {
       height: 80px;
       background: lightgreen;
     }
 
-    .multicolumn-item:nth-child(4) {
+    .medium {
+      height: 50px;
+      background: lightblue;
+    }
+
+    .tallest {
       height: 90px;
       background: lightpink;
     }
@@ -73,21 +80,29 @@
 <body>
 <div class="container">
   <div class="text-reference">Reference Text</div>
-  <div class="multicolumn">
-    <div class="multicolumn-item">Short</div>
-    <div class="multicolumn-item">Medium</div>
-    <div class="multicolumn-item bottom">Tall</div>
-    <div class="multicolumn-item"></div>
+  <div class="tracks">
+    <div class="track baseline-track full-height">
+      <div class="item short">Short</div>
+      <div class="item medium">Medium</div>
+    </div>
+    <div class="track">
+      <div class="item tall bottom">Tall</div>
+      <div class="item tallest"></div>
+    </div>
   </div>
   <div class="text-reference">Reference Text</div>
 </div>
 <div class="container">
   <div class="text-reference">Reference Text</div>
-  <div class="multicolumn">
-    <div class="multicolumn-item">Short</div>
-    <div class="multicolumn-item"></div>
-    <div class="multicolumn-item bottom">Tall</div>
-    <div class="multicolumn-item"></div>
+  <div class="tracks">
+    <div class="track">
+      <div class="item short">Short</div>
+      <div class="item medium"></div>
+    </div>
+    <div class="track baseline-track">
+      <div class="item tall bottom">Tall</div>
+      <div class="item tallest"></div>
+    </div>
   </div>
   <div class="text-reference">Reference Text</div>
 </div>

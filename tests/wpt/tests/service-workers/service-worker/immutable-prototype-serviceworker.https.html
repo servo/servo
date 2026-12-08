@@ -10,6 +10,7 @@ let expected = ['immutable', 'immutable', 'immutable', 'immutable', 'immutable']
 promise_test(t =>
   navigator.serviceWorker.register('resources/immutable-prototype-serviceworker.js', {scope: './resources/'})
       .then(registration => {
+    t.add_cleanup(() => registration.unregister());
     let worker = registration.installing || registration.waiting || registration.active;
     let channel = new MessageChannel()
     worker.postMessage(channel.port2, [channel.port2]);

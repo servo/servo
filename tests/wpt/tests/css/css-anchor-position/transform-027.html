@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<title>Anchor in rotated scroller, anchored element on the outside</title>
+<link rel="author" title="Ting-Yu Lin" href="mailto:tlin@mozilla.com">
+<link rel="author" title="Mozilla" href="https://www.mozilla.org/">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#scroll">
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+
+<style>
+#scroller {
+  overflow: hidden;
+  width: 100px;
+  height: 100px;
+  transform: rotate(-90deg);
+}
+
+#anchor {
+  anchor-name: --foo;
+  width: 100px;
+  height: 50px;
+  background: green;
+}
+
+#positioned {
+  position: absolute;
+  position-anchor: --foo;
+  position-area: right;
+  width: 50px;
+  height: 100px;
+  background: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="width: 100px; height: 100px; background: red;">
+  <div id="scroller">
+    <div style="height: 150px;"></div>
+    <div id="anchor"></div>
+    <div style="height: 1000px;"></div>
+  </div>
+  <div id="positioned"></div>
+</div>
+
+<script>
+scroller.scrollTop = 150;
+</script>

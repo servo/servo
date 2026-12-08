@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: Row and column rules in fragmented row grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="row-gap-decorations-fragmentation-001-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 340px;
+    height: 120px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-rows: repeat(4, 40px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #ddd;
+    row-rule: 4px solid gold;
+    column-rule: 4px solid navy;
+    row-rule-break: none;
+  }
+  .lanes > div { background: skyblue; break-inside: avoid; }
+  .r1 { grid-row: 1; }
+  .r2 { grid-row: 2; }
+  .r3 { grid-row: 3; }
+  .r4 { grid-row: 4; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="r1" style="width: 40px"></div>
+    <div class="r1" style="width: 100px"></div>
+    <div class="r2" style="width: 80px"></div>
+    <div class="r2" style="width: 60px"></div>
+    <div class="r3" style="width: 100px"></div>
+    <div class="r3" style="width: 40px"></div>
+    <div class="r4" style="width: 60px"></div>
+    <div class="r4" style="width: 80px"></div>
+  </div>
+</div>

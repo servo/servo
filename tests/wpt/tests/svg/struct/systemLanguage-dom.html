@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<title>systemLanguage attribute DOM</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#ConditionalProcessingSystemLanguageAttribute">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+function initializeAs(input, expected, description) {
+    test(() => {
+        const el = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        el.systemLanguage.initialize(input);
+        const list = el.systemLanguage;
+        assert_equals(list.length, expected.length, "token count");
+        for (let i = 0; i < expected.length; i++)
+            assert_equals(list.getItem(i), expected[i], `token ${i}`);
+    }, description);
+}
+
+function replaceRemoveAppend(input, expected, description) {
+    test(() => {
+        const el = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        el.systemLanguage.initialize("en");
+        el.systemLanguage.replaceItem(input, 0);
+        const list = el.systemLanguage;
+        assert_equals(list.length, expected.length, "token count");
+        for (let i = 0; i < expected.length; i++)
+            assert_equals(list.getItem(i), expected[i], `token ${i}`);
+        el.systemLanguage.removeItem(0);
+        el.systemLanguage.appendItem(input, 0);
+        assert_equals(list.length, expected.length, "token count");
+        for (let i = 0; i < expected.length; i++)
+            assert_equals(list.getItem(i), expected[i], `token ${i}`);
+    }, description);
+}
+initializeAs("", [""],
+    "Initialize: Empty string results in a single empty token");
+
+replaceRemoveAppend("", [""],
+    "Replacement: Empty string results in a single empty token");
+</script>

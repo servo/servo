@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interaction.html#focus-fixup-rule">
+<link rel="help" href="https://crbug.com/591240690">
+<fieldset id="fieldset">
+  <legend><button id="button">b</button></legend>
+  <div id="child">c</div>
+</fieldset>
+<script>
+  document.body.offsetTop;
+  button.focus();
+  button.setAttribute("disabled", "");
+  document.body.offsetTop;
+  fieldset.style.display = "grid";
+  child.remove();
+</script>

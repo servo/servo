@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: overlap-join uses grid-axis rule widths in track-reverse placement order in grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#valdef-inset-value-overlap-join">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#assigning">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/12803">
+<link rel="match" href="row-gap-decorations-inset-overlap-join-track-reverse-ref.html">
+<style>
+  body { margin: 0; }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(3, 80px);
+    grid-lanes-direction: column track-reverse;
+    width: max-content;
+    gap: 20px;
+    column-rule: solid blue;
+    column-rule-width: 4px, 16px;
+    column-rule-break: none;
+    row-rule: 8px solid orange;
+    row-rule-inset-junction: overlap-join;
+    rule-overlap: row-over-column;
+  }
+  .item { height: 40px; background: lightgray; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .third { grid-column: 3; }
+  .tall { height: 100px; }
+</style>
+<div class="lanes">
+  <div class="item first tall"></div>
+  <div class="item second"></div>
+  <div class="item second"></div>
+  <div class="item third tall"></div>
+</div>

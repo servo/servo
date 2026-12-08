@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>XMLHttpRequest: open() - bogus URLs</title>
+    <script src="/resources/testharness.js"></script>
+    <script src="/resources/testharnessreport.js"></script>
+    <link rel="help" href="https://xhr.spec.whatwg.org/#the-open()-method" />
+  </head>
+  <body>
+    <div id="log"></div>
+    <script>
+      function url(url) {
+        test(function() {
+          const client = new XMLHttpRequest();
+          assert_throws_dom("SyntaxError", function() { client.open("GET", url); });
+        }, `open() throws SyntaxError for invalid URL: ${url}`);
+      }
+
+      url("//[");
+      url("ftp:");
+      url("http:////////////");
+      url("http://u:p@/");
+      url("http://localhost:1291x/");
+    </script>
+  </body>
+</html>

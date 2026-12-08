@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<style>
+.row { display: flex; width: 100px; height: 50px; margin-bottom: 10px; }
+.row > div { flex: none; width: 50px; height: 50px; background-color: green; }
+.row > div:nth-child(2) { background-color: blue; }
+</style>
+<p>Test passes if there are three identical rows, each a green, a blue and a green square starting at the left edge.</p>
+<div class="row"><div></div><div></div><div></div></div>
+<div class="row"><div></div><div></div><div></div></div>
+<div class="row"><div></div><div></div><div></div></div>

@@ -1,0 +1,127 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HTML partial updates - dynamic markup insertion in navigateerror while patching throws</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#prepare-content-patching">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/nav-history-apis.html#inform-the-navigation-api-about-child-navigable-destruction">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// Removing an iframe synchronously aborts its ongoing navigate event, which fires navigateerror at
+// its navigation object. Patching removes the nodes between the markers, so the handler runs while
+// the parser is in the middle of a <template for> start tag.
+
+function createFrame(t) {
+  const frame = document.createElement("iframe");
+  document.body.appendChild(frame);
+  t.add_cleanup(() => frame.remove());
+  return frame;
+}
+
+function loaded(iframe) {
+  return new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+}
+
+// Starts a same-document navigation in iframe's child navigable that stays ongoing, and calls
+// onabort from its navigateerror event.
+function startOngoingNavigation(iframe, onabort) {
+  const navigation = iframe.contentWindow.navigation;
+  navigation.onnavigate = e => e.intercept({ handler: () => new Promise(() => {}) });
+  navigation.onnavigateerror = onabort;
+  navigation.navigate("#ongoing");
+}
+
+function captureThrow(f) {
+  try {
+    f();
+  } catch (e) {
+    return e;
+  }
+  return null;
+}
+
+const dynamicMarkupMethods = [
+  ["document.open()", doc => doc.open()],
+  ["document.write()", doc => doc.write("<p>injected")],
+  ["document.writeln()", doc => doc.writeln("<p>injected")],
+  ["document.close()", doc => doc.close()],
+];
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  iframe.src = "/common/blank.html";
+  const iframeLoaded = loaded(iframe);
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await iframeLoaded;
+
+  let fired = false;
+  startOngoingNavigation(iframe, () => { fired = true; });
+  iframe.remove();
+  assert_true(fired, "navigateerror fires synchronously when the iframe is removed");
+}, "Removing an iframe with an ongoing navigation fires navigateerror synchronously");
+
+for (const [methodName, invoke] of dynamicMarkupMethods) {
+  promise_test(async t => {
+    const parserFrame = createFrame(t);
+    const parserWin = parserFrame.contentWindow;
+    const parserDoc = parserFrame.contentDocument;
+
+    parserDoc.open();
+    parserDoc.write(`<div id="target"><?start name="p"><iframe src="/common/blank.html"></iframe><?end></div>`);
+    const iframe = parserDoc.querySelector("#target iframe");
+    await loaded(iframe);
+
+    let caught;
+    startOngoingNavigation(iframe, () => { caught = captureThrow(() => invoke(parserDoc)); });
+
+    parserDoc.write(`<template for="p">New</template>`);
+    parserDoc.write(`<span id="after">ok</span>`);
+    parserDoc.close();
+
+    assert_not_equals(caught, undefined, "navigateerror should have fired");
+    assert_throws_dom("InvalidStateError", parserWin.DOMException, () => { if (caught) throw caught; });
+    assert_equals(parserDoc.getElementById("target").textContent, "New");
+    assert_not_equals(parserDoc.getElementById("after"), null, "content written after the patch was parsed");
+  }, `${methodName} in navigateerror throws InvalidStateError during prepare content patching`);
+
+  promise_test(async t => {
+    const parserFrame = createFrame(t);
+    const targetFrame = createFrame(t);
+    const parserWin = parserFrame.contentWindow;
+    const parserDoc = parserFrame.contentDocument;
+    const targetWin = targetFrame.contentWindow;
+    const targetDoc = targetFrame.contentDocument;
+
+    parserDoc.open();
+    parserDoc.write(`<div id="target"><?start name="outer">old<?end></div>`);
+    parserDoc.write(`<template for="outer"><?start name="inner"><iframe src="/common/blank.html"></iframe><?end>`);
+    const target = parserDoc.getElementById("target");
+    // Moving target (and with it the iframe) to another document gives the iframe a new child
+    // navigable, which loads again.
+    const iframeLoaded = loaded(target.querySelector("iframe"));
+    targetDoc.body.appendChild(target);
+    await iframeLoaded;
+
+    let parserCaught, targetCaught;
+    startOngoingNavigation(target.querySelector("iframe"), () => {
+      parserCaught = captureThrow(() => invoke(parserDoc));
+      targetCaught = captureThrow(() => invoke(targetDoc));
+    });
+
+    parserDoc.write(`<template for="inner">New</template></template>`);
+    parserDoc.write(`<span id="after">ok</span>`);
+    parserDoc.close();
+
+    assert_not_equals(parserCaught, undefined, "navigateerror should have fired");
+    assert_throws_dom("InvalidStateError", parserWin.DOMException, () => { if (parserCaught) throw parserCaught; },
+                      "parser's Document");
+    assert_throws_dom("InvalidStateError", targetWin.DOMException, () => { if (targetCaught) throw targetCaught; },
+                      "scope's node document");
+    assert_equals(target.textContent, "New");
+    assert_not_equals(parserDoc.getElementById("after"), null, "content written after the patch was parsed");
+    targetDoc.close();
+  }, `${methodName} in navigateerror throws InvalidStateError on the parser's Document and scope's node document when the patch target moved to another document`);
+}
+</script>
+</body>

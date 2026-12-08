@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The spellcheck IDL attribute and the default spellcheck behavior</title>
+<link rel="help" href="https://html.spec.whatwg.org/#concept-spellcheck-default">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="false_ancestor" spellcheck="false">
+  <textarea id="textarea_in_false"></textarea>
+  <input id="text_in_false" type="text">
+  <div id="editing_host_in_false" contenteditable="true"><span id="span_in_editing_host_in_false"></span></div>
+  <div id="inherit_in_false"><span id="span_inherit_false"></span></div>
+  <input id="password_in_false" type="password">
+</div>
+<div id="true_ancestor" spellcheck="true">
+  <input id="password_in_true" type="password">
+  <div id="inherit_in_true"><span id="span_inherit_true"></span></div>
+</div>
+<div id="explicit" spellcheck="true">
+  <span id="explicit_false" spellcheck="false"></span>
+  <span id="explicit_true" spellcheck="true"></span>
+</div>
+<script>
+test(() => {
+  // Elements whose default behavior is true-by-default return true even when
+  // an ancestor is explicitly spellcheck=false.
+  assert_equals(textarea_in_false.spellcheck, true,
+                "textarea is true-by-default");
+  assert_equals(text_in_false.spellcheck, true,
+                "text input is true-by-default");
+  assert_equals(editing_host_in_false.spellcheck, true,
+                "editing host is true-by-default");
+}, "true-by-default elements under a spellcheck=false ancestor");
+
+test(() => {
+  // Elements that are inherit-by-default inherit from an editing host.
+  assert_equals(span_in_editing_host_in_false.spellcheck, true,
+                "span inherits true from its editing host parent");
+}, "inherit-by-default under an editing host");
+
+test(() => {
+  // A password input is false-by-default even under spellcheck=true.
+  assert_equals(password_in_true.spellcheck, false,
+                "password input is false-by-default");
+  assert_equals(password_in_false.spellcheck, false,
+                "password input under spellcheck=false stays false");
+}, "password input default behavior");
+
+test(() => {
+  // Other elements inherit from their parent element.
+  assert_equals(span_inherit_false.spellcheck, false,
+                "span inherits false");
+  assert_equals(span_inherit_true.spellcheck, true,
+                "span inherits true");
+}, "inherit-by-default elements");
+
+test(() => {
+  // The element's own attribute wins over any default or inheritance.
+  assert_equals(explicit_false.spellcheck, false,
+                "spellcheck=false on the element");
+  assert_equals(explicit_true.spellcheck, true,
+                "spellcheck=true on the element");
+}, "explicit spellcheck attribute on the element itself");
+</script>

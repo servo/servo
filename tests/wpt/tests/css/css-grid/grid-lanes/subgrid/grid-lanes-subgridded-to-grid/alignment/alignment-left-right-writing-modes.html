@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Left and right alignment use the subgrid's writing mode</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="alignment-left-right-writing-modes-ref.html">
+<style>
+  body {
+    font-size: 0;
+  }
+  .repro {
+    display: inline-grid;
+    grid-template-rows: auto;
+    vertical-align: top;
+  }
+  .cases {
+    display: grid;
+    grid-template-columns: repeat(4, 96px);
+    gap: 4px;
+    margin-top: 4px;
+    width: max-content;
+  }
+  .family {
+    display: contents;
+  }
+  .root {
+    display: inline-grid;
+    grid-template-columns: 24px 72px;
+    grid-template-rows: 24px 72px;
+    width: 96px;
+    height: 96px;
+  }
+  .root, .repro {
+    background: gold;
+    outline: 1px solid black;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    background: lightblue;
+    outline: 1px solid blue;
+    outline-offset: -1px;
+  }
+  .root .subgrid {
+    grid-area: 1 / 1 / -1 / -1;
+  }
+  .item {
+    width: 20px;
+    height: 20px;
+    background: green;
+    justify-self: left;
+  }
+  .right .item {
+    justify-self: right;
+  }
+  .root .item {
+    grid-column: 2;
+  }
+  .ltr {
+    direction: ltr;
+  }
+  .rtl {
+    direction: rtl;
+  }
+  .root-horizontal .root, .parent-horizontal .subgrid {
+    writing-mode: horizontal-tb;
+  }
+  .root-vertical-rl .root, .parent-vertical-rl .subgrid,
+  .repro .subgrid {
+    writing-mode: vertical-rl;
+  }
+  .parent-vertical-lr .subgrid {
+    writing-mode: vertical-lr;
+  }
+  .parent-sideways-lr .subgrid {
+    writing-mode: sideways-lr;
+  }
+</style>
+<div class="cases">
+  <div class="family root-horizontal parent-vertical-rl">
+    <div class="root ltr left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr right"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl right"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-vertical-rl parent-horizontal">
+    <div class="root ltr left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr right"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl right"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-vertical-rl parent-vertical-rl">
+    <div class="root ltr left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr right"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl right"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-horizontal parent-vertical-lr">
+    <div class="root ltr left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr right"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl right"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+  <div class="family root-horizontal parent-sideways-lr">
+    <div class="root ltr left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root ltr right"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl left"><div class="subgrid"><div class="item"></div></div></div>
+    <div class="root rtl right"><div class="subgrid"><div class="item"></div></div></div>
+  </div>
+</div>

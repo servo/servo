@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Rangegroup disabledness is updated before inserted scripts run</title>
+<link rel="help"
+      href="https://open-ui.org/components/enhanced-range-input.explainer/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<rangegroup id="group" disabled></rangegroup>
+<template id="wrapper">
+  <div><input type="range"></div>
+</template>
+
+<script>
+test(t => {
+  const group = document.getElementById('group');
+  t.add_cleanup(() => group.remove());
+  const wrapper = document.importNode(
+      document.getElementById('wrapper').content, true).firstElementChild;
+  const input = wrapper.querySelector('input');
+  const script = document.createElement('script');
+  let scriptRan = false;
+  script.checkDisabled = t.step_func(() => {
+    scriptRan = true;
+    assert_equals(input.parentElement, wrapper);
+    assert_equals(wrapper.parentElement, group);
+    assert_true(input.matches(':disabled'));
+  });
+  script.textContent = 'document.currentScript.checkDisabled();';
+  wrapper.prepend(script);
+
+  assert_false(scriptRan);
+  assert_true(input.matches(':enabled'));
+  group.append(wrapper);
+  assert_true(scriptRan);
+}, 'An inserted script observes a later range input as disabled by its rangegroup');
+</script>

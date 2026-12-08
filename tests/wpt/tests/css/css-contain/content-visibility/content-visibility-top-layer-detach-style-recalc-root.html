@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: slotting a top-layer element with a dirty child into a hidden subtree preserves style updates</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="host">
+  <template shadowrootmode="open">
+    <style>#lock { contain: strict; width: 200px; height: 200px; }</style>
+    <slot name="open"></slot>
+    <div id="lock"><slot name="locked"></slot></div>
+  </template>
+  <div id="pop" popover="manual" slot="open"><span id="child">hello</span></div>
+</div>
+<div id="pop2" popover="manual">pop2</div>
+<div id="other">other</div>
+<script>
+test(() => {
+  const lock = host.shadowRoot.getElementById("lock");
+  lock.offsetWidth;
+  lock.style.contentVisibility = "hidden";
+  lock.offsetWidth;
+
+  // Case 1: Slotting an open popover with a dirty child into a hidden lock.
+  pop.showPopover();
+  assert_greater_than(pop.offsetWidth, 0);
+  child.style.color = "green";
+  pop.slot = "locked";
+  document.body.offsetWidth;
+  assert_equals(pop.offsetWidth, 0);
+  other.style.color = "green";
+  assert_equals(getComputedStyle(other).color, "rgb(0, 128, 0)");
+
+  // Case 2: Showing a popover with a dirty child after slotting it into a hidden lock.
+  pop.hidePopover();
+  pop.slot = "open";
+  pop.style.display = "block";
+  document.body.offsetWidth;
+  assert_greater_than(pop.offsetWidth, 0);
+  child.style.color = "red";
+  pop.slot = "locked";
+  pop.showPopover();
+  other.style.color = "blue";
+  document.body.offsetWidth;
+  assert_equals(pop.offsetWidth, 0);
+  assert_equals(getComputedStyle(other).color, "rgb(0, 0, 255)");
+
+  // Case 3: Removing another top-layer element after slotting an open popover
+  // with a dirty child into a hidden lock.
+  pop.slot = "open";
+  pop.style.display = "";
+  pop2.showPopover();
+  document.body.offsetWidth;
+  assert_greater_than(pop.offsetWidth, 0);
+  child.style.color = "purple";
+  pop.slot = "locked";
+  host.shadowRoot.querySelector('slot[name="locked"]').assignedElements();
+  pop2.remove();
+  other.style.color = "orange";
+  document.body.offsetWidth;
+  assert_equals(pop.offsetWidth, 0);
+  assert_equals(getComputedStyle(other).color, "rgb(255, 165, 0)");
+}, "Slotting a top-layer element with a dirty child into a content-visibility: hidden subtree preserves subsequent style updates");
+</script>

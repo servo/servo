@@ -1,0 +1,77 @@
+<!doctype html>
+<title>
+  Cancelling a retargeted transition driving overlay on an anchored popover in
+  SVG does not crash
+</title>
+<link rel="help" href="https://drafts.csswg.org/css-transitions-2/">
+<style>
+#o { transition: opacity 1000s, color 1000s; opacity: 1; color: black; }
+#a { position: absolute; position-anchor: --n; width: 400px; }
+#a.f { position: static; float: left; }
+#x { position: relative; contain: size layout; height: 300px; }
+#g { float: left; width: 300px; }
+b { display: block; width: 300px; }
+table { writing-mode: vertical-rl; block-size: 100%; }
+#r { block-size: 90px; }
+#c { vertical-align: baseline; }
+u {
+  display: block;
+  position: relative;
+  overflow: auto;
+  inline-size: 40px;
+  padding: 2px;
+}
+u::-webkit-scrollbar { width: 15px; height: 15px; }
+i { position: absolute; top: 0; left: 0; width: 1px; height: 1px; }
+s { display: block; block-size: 5%; }
+#d { position: relative; }
+#y {
+  position: absolute;
+  top: 0;
+  left: 0;
+  writing-mode: horizontal-tb;
+  width: 170px;
+}
+</style>
+<div id=o></div>
+<svg><marker id=m><text><tspan id=t></tspan></text></marker></svg>
+<div id=a popover=manual>
+  <div id=x><div id=g><b></b><table>
+    <tr id=r><td id=c><u><i id=i></i></u><div>a</div><s></s>
+    <td id=d><div id=y><svg width=100% height=20><mask>
+      <line x2=50% marker-start="url(#m)" />
+    </mask></svg></div>
+    <tr><td>a<td>a
+  </table></div></div>
+  <div id=k></div>
+</div>
+<script>
+const flush = () => document.body.offsetTop;
+flush();
+o.style.opacity = 0.5;
+o.style.color = 'red';
+const [tColor, tOpacity] = o.getAnimations();
+tColor.effect.setKeyframes({ overlay: ['none', 'none'] });
+tColor.effect.target = a;
+tOpacity.effect.setKeyframes({ overlay: ['auto', 'auto'] });
+tOpacity.effect.target = a;
+t.append(a);
+a.showPopover();
+flush();
+// Cancel the higher-order transition (opacity) via CSS on #o. This must
+// invalidate and re-attach #a before the anchor pass runs.
+o.style.transitionProperty = 'color';
+flush();
+k.style.height = '3px';
+flush();
+a.classList.add('f');
+flush();
+g.style.width = 'auto';
+flush();
+g.style.width = '';
+flush();
+i.style.top = '200px';
+y.style.width = '160px';
+k.style.height = '6px';
+flush();
+</script>

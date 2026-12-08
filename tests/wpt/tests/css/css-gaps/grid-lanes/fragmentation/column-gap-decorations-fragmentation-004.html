@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: default rule breaking around a fragmented spanning grid lanes item</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-004-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 300px;
+    height: 100px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(2, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    column-rule-inset-junction-start: 6px;
+    column-rule-inset-junction-end: 6px;
+    row-rule: 4px solid gold;
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .lanes > .span { grid-column: span 2; height: 70px; background: rgb(138 109 240 / 50%); }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 40px"></div>
+    <div class="second" style="height: 40px"></div>
+    <div class="span"></div>
+    <div class="first" style="height: 30px"></div>
+    <div class="second" style="height: 30px"></div>
+  </div>
+</div>

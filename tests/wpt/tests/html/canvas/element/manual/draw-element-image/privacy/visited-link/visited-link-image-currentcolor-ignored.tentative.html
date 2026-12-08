@@ -1,0 +1,47 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>drawElementImage does not reveal visited link colors through image(currentColor)</title>
+  <link rel="help" href="https://drafts.csswg.org/css-images-4/#image-notation">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+  <style>
+    .probe {
+      display: block;
+      width: 20px;
+      height: 20px;
+      background-image: image(currentColor);
+    }
+    a {
+      color: rgb(0, 0, 255);
+    }
+    a:visited {
+      color: rgb(255, 0, 128);
+    }
+    .reader {
+      color: rgb(0, 255, 0);
+    }
+  </style>
+</head>
+<body>
+  <a class="probe" href=""></a>
+  <canvas id="canvas" width="20" height="20" content="drawable">
+    <div drawable id="reader" class="probe reader"></div>
+  </canvas>
+
+  <script>
+    promise_test(async () => {
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await waitForCanvasPaint(canvas);
+
+      const context = canvas.getContext("2d");
+      context.drawElementImage(reader, 0, 0);
+
+      const pixel = Array.from(context.getImageData(10, 10, 1, 1).data);
+      assert_array_equals(pixel, [0, 255, 0, 255]);
+    });
+  </script>
+</body>
+</html>

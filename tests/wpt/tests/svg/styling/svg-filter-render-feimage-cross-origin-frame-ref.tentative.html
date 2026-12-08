@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+<title>SVG feImage skips cross-origin iframes (reference)</title>
+<style type="text/css">
+    body {
+        margin: 0;
+    }
+    svg, canvas {
+        display: block;
+    }
+    iframe {
+        display: block;
+        border: none;
+        width: 50px;
+        height: 50px;
+    }
+</style>
+<script src="/common/reftest-wait.js"></script>
+<script src="/svg/styling/support/svg-filter-render-util.js"></script>
+<script>
+    onload = async () => {
+        await waitForRender(() => {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            // Only the same-origin frame should paint (the black square at
+            // 50,0); the cross-origin frame should not paint (no black square
+            // at 0,0).
+            ctx.fillStyle = 'rgb(0, 0, 255)';
+            ctx.fillRect(0, 0, 100, 50);
+            ctx.fillStyle = 'black';
+            ctx.fillRect(50, 0, 20, 20);
+        });
+        await waitForRender(takeScreenshot);
+    };
+</script>
+</head>
+<body>
+    <svg width="100" height="50">
+        <g>
+            <foreignObject x="0" y="0" width="50" height="50">
+                <iframe src="/svg/styling/support/svg-filter-render-iframe.html"></iframe>
+            </foreignObject>
+            <foreignObject x="50" y="0" width="50" height="50">
+                <iframe src="/svg/styling/support/svg-filter-render-iframe.html"></iframe>
+            </foreignObject>
+        </g>
+    </svg>
+    <canvas id="canvas" width="100" height="50"></canvas>
+</body>
+</html>

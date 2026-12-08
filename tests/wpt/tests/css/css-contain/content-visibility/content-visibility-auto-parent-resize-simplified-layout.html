@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: parent resize while skipped with dirty out-of-flow child updates in-flow child</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-element-checkvisibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #locked { content-visibility: auto; position: relative; height: 100px; }
+  #inflow { width: 100%; height: 50px; }
+  #oof { position: absolute; left: 0; top: 60px; width: 10px; height: 10px; }
+</style>
+<div style="height: 5000px"></div>
+<div id="outer" style="width: 200px">
+  <div id="locked">
+    <div id="inflow">item</div>
+    <div id="oof">x</div>
+  </div>
+</div>
+<script>
+const waitFrames = () =>
+    new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+promise_test(async () => {
+  document.body.offsetTop;
+  await waitFrames();
+  assert_false(inflow.checkVisibility({contentVisibilityAuto: true}));
+
+  assert_equals(inflow.getBoundingClientRect().width, 200);
+
+  oof.firstChild.data = 'updated';
+  outer.style.width = '300px';
+  document.body.offsetTop;
+
+  assert_equals(inflow.getBoundingClientRect().width, 300);
+}, 'Parent resize while content-visibility: auto subtree is skipped with dirty OOF child updates in-flow child');
+</script>

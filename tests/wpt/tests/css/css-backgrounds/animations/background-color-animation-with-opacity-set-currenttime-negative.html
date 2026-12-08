@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Combined opacity and background-color animation shows underlying color when rewound to before phase</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-color">
+<link rel="match" href="background-color-animation-before-phase-ref.html">
+<style>
+  .container {
+    width: 100px;
+    height: 100px;
+    background-color: green;
+    animation: fade-and-color 10s;
+    animation-fill-mode: none;
+  }
+
+  @keyframes fade-and-color {
+    0% {
+      opacity: 1;
+      background-color: red;
+    }
+    50% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0.5;
+      background-color: blue;
+    }
+  }
+</style>
+<script src="/common/reftest-wait.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<script src="/web-animations/resources/timing-utils.js"></script>
+<body>
+  <div class="container"></div>
+  <script>
+    window.addEventListener('load', async () => {
+      await waitForCompositorReady();
+      const animation = document.querySelector('.container').getAnimations()[0];
+      await animation.ready;
+
+      // Allow the composited animation to advance in the active phase.
+      await waitForAnimationTime(animation, 100);
+
+      // Rewind to the before phase; with fill-mode: none, the underlying
+      // green background-color and full opacity should be rendered.
+      await runAndWaitForFrameUpdate(() => {
+        animation.currentTime = -1000;
+      });
+
+      requestAnimationFrame(takeScreenshot);
+    });
+  </script>
+</body>
+</html>

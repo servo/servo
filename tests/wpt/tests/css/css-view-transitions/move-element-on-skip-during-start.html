@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<title>View transitions: mutating or moving element when skipping active transition during startViewTransition</title>
+<link rel="help" href="https://www.w3.org/TR/css-view-transitions-1/">
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body></body>
+<script>
+async function createIframe(t) {
+  const iframe = document.createElement("iframe");
+  iframe.srcdoc = "<!DOCTYPE html><html><body><div>test</div></body></html>";
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => {
+    iframe.addEventListener("load", resolve, { once: true });
+  });
+  return iframe;
+}
+
+promise_test(async t => {
+  assert_implements(document.startViewTransition,
+                    "Missing document.startViewTransition");
+
+  const iframe1 = await createIframe(t);
+  const doc1 = iframe1.contentDocument;
+  const doc2 = document.implementation.createHTMLDocument();
+  const root = doc1.documentElement;
+
+  const vt1 = doc1.startViewTransition(() => {
+    doc2.replaceChild(root, doc2.documentElement);
+  });
+  const vt2 = doc1.startViewTransition();
+
+  await Promise.allSettled([
+    vt1.ready,
+    vt1.finished,
+    vt2.ready,
+    vt2.finished,
+  ]);
+
+  assert_equals(doc1.activeViewTransition, null,
+                "Original document should not retain an activeViewTransition");
+  assert_equals(doc2.activeViewTransition, null,
+                "Target document should not leak an activeViewTransition");
+}, "Moving root element to another document when skipping an active transition does not crash or leak");
+
+promise_test(async t => {
+  assert_implements(document.startViewTransition,
+                    "Missing document.startViewTransition");
+
+  const iframe = await createIframe(t);
+  const doc = iframe.contentDocument;
+  const root = doc.documentElement;
+
+  const vt1 = doc.startViewTransition(() => {
+    root.remove();
+  });
+  const vt2 = doc.startViewTransition();
+
+  await promise_rejects_dom(t, "AbortError", doc.defaultView.DOMException, vt1.ready);
+  await Promise.allSettled([vt1.finished, vt2.ready, vt2.finished]);
+
+  assert_equals(doc.activeViewTransition, null,
+                "Document should not retain an activeViewTransition after root is disconnected");
+}, "Disconnecting root element when skipping an active transition cleans up cleanly");
+
+promise_test(async t => {
+  assert_implements(document.startViewTransition,
+                    "Missing document.startViewTransition");
+
+  const iframe = await createIframe(t);
+  const doc = iframe.contentDocument;
+
+  let vt3 = null;
+  const vt1 = doc.startViewTransition(() => {
+    vt3 = doc.startViewTransition();
+  });
+  const vt2 = doc.startViewTransition();
+
+  await promise_rejects_dom(t, "AbortError", doc.defaultView.DOMException, vt1.ready);
+  await Promise.allSettled([vt1.finished, vt2.ready, vt2.finished]);
+  if (vt3) {
+    await Promise.allSettled([vt3.ready, vt3.finished]);
+  }
+
+  assert_equals(doc.activeViewTransition, null,
+                "Document should not leak an activeViewTransition after nested startViewTransition");
+}, "Starting another transition when skipping an active transition does not hit DCHECK or leak");
+</script>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>window.toolManager on a detached window</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/pull/375">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Appends an iframe and returns its window, removed at the end of the test.
+function createIframeWindow(t) {
+  const iframe = document.createElement('iframe');
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  return {iframe, win: iframe.contentWindow};
+}
+
+test(t => {
+  const {iframe, win} = createIframeWindow(t);
+  const toolManager = win.toolManager;
+  assert_true(toolManager instanceof win.ToolManager);
+  iframe.remove();
+  assert_equals(win.toolManager, toolManager);
+}, 'A detached window keeps returning its document\'s ToolManager.');
+
+test(t => {
+  const {iframe, win} = createIframeWindow(t);
+  const ToolManagerInterface = win.ToolManager;
+  iframe.remove();
+  const toolManager = win.toolManager;
+  assert_true(toolManager instanceof ToolManagerInterface);
+  assert_equals(win.toolManager, toolManager);
+}, 'A ToolManager can be first accessed after the window is detached.');
+</script>
+</body>
+</html>

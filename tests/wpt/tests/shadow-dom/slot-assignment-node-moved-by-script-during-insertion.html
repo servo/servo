@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Shadow DOM: slot assignment of a node moved into a shadow host by a script that runs while the node is being inserted</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#find-a-slot">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#script-processing-model">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="host"></div>
+<script>
+test(() => {
+  const host = document.getElementById('host');
+  const slot = document.createElement('slot');
+  host.attachShadow({mode: 'open'}).appendChild(slot);
+
+  const target = document.createElement('span');
+  window.moveTargetToHost = () => {
+    host.appendChild(target);
+    assert_array_equals(slot.assignedNodes(), [target],
+                        'target is assigned once it is moved into the host');
+  };
+
+  // An empty connected script runs when its first child is inserted. It
+  // moves `target` out of the script element before `append()` returns.
+  const script = document.createElement('script');
+  document.body.appendChild(script);
+  script.append('moveTargetToHost();', target);
+
+  assert_equals(target.parentNode, host);
+  assert_array_equals(slot.assignedNodes(), [target]);
+  assert_equals(target.assignedSlot, slot);
+}, 'A node moved into a shadow host by a script that runs during insertion ' +
+   'keeps its assigned slot');
+</script>

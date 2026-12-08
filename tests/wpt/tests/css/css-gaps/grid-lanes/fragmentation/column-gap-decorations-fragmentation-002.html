@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: row gap suppression at an unforced column break in grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-002-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 300px;
+    height: 100px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(2, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid gold;
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .avoid { break-inside: avoid; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 90px"></div>
+    <div class="second" style="height: 120px"></div>
+    <!-- The gap before this item straddles the unforced break and is suppressed. -->
+    <div class="first avoid" style="height: 36px"></div>
+    <div class="first" style="height: 24px"></div>
+    <div class="second" style="height: 52px"></div>
+  </div>
+</div>

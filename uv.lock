@@ -917,15 +917,16 @@ wheels = [
 
 [[package]]
 name = "mozcrash"
-version = "2.2.1"
+version = "2.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mozfile" },
+    { name = "mozinfo" },
     { name = "mozlog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a4/f1/2e11a2da2e27b882bac3ef75f7dcb7c199d6700060c0d3aebcb1be666edb/mozcrash-2.2.1.tar.gz", hash = "sha256:f3072bae13418034db240e8c6f3e9a3a552ff019a77c9de5c3d6b9ac8877958f", size = 13152, upload-time = "2024-12-16T09:42:50.619Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/1c/819c2c474b0a37474fee45653872d5faa3e92da423b99663ab73a33f7d45/mozcrash-2.4.0.tar.gz", hash = "sha256:227de79f113c3c5cf51284d4295033c5211d110b1ef27b54ca8d91f269a0be85", size = 15954, upload-time = "2026-11-27T10:20:26.938Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/d5/e4a0098eb5a0ff271ea0383034c98afd0f6bddc5b1e1f1789e5cda33e7f1/mozcrash-2.2.1-py2.py3-none-any.whl", hash = "sha256:2d7906f4462e726e148435b705deea9e06fc33c8d9bc95fb2e86136444cd3c0d", size = 10631, upload-time = "2024-12-16T09:42:48.545Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/b5/d113c7bbb5c73de64ca744ce8526f3841f8c0bfeecfd5746babd31e4910f/mozcrash-2.4.0-py2.py3-none-any.whl", hash = "sha256:6de6ca6a3b48d37db700974b3c149f0420a7333da58d19d8d78eb84a5134ebdf", size = 12260, upload-time = "2026-11-27T10:20:25.993Z" },
 ]
 
 [[package]]
@@ -943,53 +944,58 @@ wheels = [
 
 [[package]]
 name = "mozdevice"
-version = "4.2.0"
+version = "4.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mozlog" },
+    { name = "mozprocess" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/65/a2/130ea771cecff7e03fe1b2366c93a2a58f52a7bd14ee36b370acabc0f5b6/mozdevice-4.2.0.tar.gz", hash = "sha256:d04bd5bb0105d906c9516f58000edece8d397df9726d18c3fda9eb06c4246c21", size = 44713, upload-time = "2024-11-07T21:35:45.99Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4d/d2/2a164dc7616fb35634e30d509059573c7d656a88c531ff73f0895c7106ed/mozdevice-4.4.0.tar.gz", hash = "sha256:b0094642371a7b3ba199b2fc14e80376e675a8535b1e06c8cb616bd999322678", size = 50403, upload-time = "2026-11-27T10:20:33.071Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/3c/02d47e719505af2745df5c0d5083305850ccd02fc56cbee4c4eca8fa321f/mozdevice-4.2.0-py2.py3-none-any.whl", hash = "sha256:7fbb961cda951b2c2dd4abc2e8aef73dfd99aa0ffd852da707f9b631ad760647", size = 44473, upload-time = "2024-11-07T21:35:43.722Z" },
+    { url = "https://files.pythonhosted.org/packages/d5/c5/ec4a0f1e89812efb0978767ce02b695731e62bc2f69dec4b8053ba8c0647/mozdevice-4.4.0-py2.py3-none-any.whl", hash = "sha256:b15cda9ac0a83f364ddca4f8bce72494e74286ec2aa6933f956adbe7db4e0443", size = 49804, upload-time = "2026-11-27T10:20:31.996Z" },
 ]
 
 [[package]]
 name = "mozfile"
-version = "3.0.0"
+version = "3.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "six" },
+    { name = "redo" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/25/f8/a1f0076490d50dbe8bdcf15df97856a4734f459aaf0a4d42c64a11ab7231/mozfile-3.0.0.tar.gz", hash = "sha256:92ca1a786abbdf5e6a7aada62d3a4e28f441ef069c7623223add45268e53c789", size = 7699, upload-time = "2022-10-13T13:09:09.347Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/c8/af440641ee1f82c35230045922d2428958215cdd8494ed92bee0778071b1/mozfile-3.1.0.tar.gz", hash = "sha256:71d46ec45788dd18e52be49afe815913af1910cef0d7b047305fde4137edaf26", size = 16354, upload-time = "2026-11-26T07:22:52.843Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/76/cd/fe6b0afa57fbf026631de1435682735dae0aa0ffbe3855f62806da31c55b/mozfile-3.0.0-py2.py3-none-any.whl", hash = "sha256:3b0afcda2fa8b802ef657df80a56f21619008f61fcc14b756124028d7b7adf5c", size = 8227, upload-time = "2022-10-13T13:09:08.03Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/18/932a31feddac4f70d16a931e6b03229955b937ca29fafdcaec5278e2b925/mozfile-3.1.0-py2.py3-none-any.whl", hash = "sha256:0f37b0d18cac5b8f9fefa1c9abc44f0823c17c28eac71959a48cd48c92c58961", size = 9652, upload-time = "2026-11-26T07:22:51.848Z" },
 ]
 
 [[package]]
 name = "mozinfo"
-version = "1.2.3"
+version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "distro" },
     { name = "mozfile" },
+    { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/23/35/96cccb2244a08247f5c1b5e810d6117d35a30e4a3e29679ed0c7dd2406c6/mozinfo-1.2.3.tar.gz", hash = "sha256:5d2b8a5f1b362692f221e33eb3ff47454a580db1a1384614cdc637b31131b438", size = 6358, upload-time = "2023-07-28T13:50:55.068Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/73/20/c01376a9220502833c694e7ca0f94234efeeaa3f5cd786a9272e3f97dd3d/mozinfo-2.0.0.tar.gz", hash = "sha256:91c7e815c0a1d1b25d11e1e2016bd7cec02674d1610a2dd0b60390b3de8bbce8", size = 11880, upload-time = "2026-11-26T07:23:18.867Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/28/b2/0efcb9aa6d1362aa00b567c8f355f028332a5a533f80c45e5dacd12a5466/mozinfo-1.2.3-py2.py3-none-any.whl", hash = "sha256:90e0cfb377fc2cc3fad023d38c1f6d60a9135400ff5684a04abf79ca5cc3c521", size = 7454, upload-time = "2023-07-28T13:50:52.402Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/74/ef1fe2b5b52e1d57ad49bed1559bf43512d6ba3f5e43b147c47d29cdf651/mozinfo-2.0.0-py2.py3-none-any.whl", hash = "sha256:7ac4768a02860550cbcdeaa2f1ba72b5617c2fea15534e73ccd583c28e21114b", size = 10308, upload-time = "2026-11-26T07:23:18.061Z" },
 ]
 
 [[package]]
 name = "mozleak"
-version = "0.2"
+version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/57/92/9c0e5ebf8064be487fdc59a41fcc30ca93ab6f209d633e441a80c98aaf69/mozleak-0.2.tar.gz", hash = "sha256:abd8ca87860e0590e2be95713c14d6bb5123326cfc98726a40cae2856a589f79", size = 5797, upload-time = "2018-12-20T17:07:19.137Z" }
+dependencies = [
+    { name = "mozlog" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ed/97/bd2e7e55b69a7e5f322fa514d0591afb312aea22d64502ee9f3db9ffba57/mozleak-2.1.1.tar.gz", hash = "sha256:2c95a583cef6c055e6a5306900aea6f1b25cace5711b8f134dd7e0fbe81b80b5", size = 15483, upload-time = "2026-11-27T10:20:54.41Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/f9/f8e451afe9bc366efc968a9bd8c18c3830a6770a766f8f4373f7045aa488/mozleak-0.2-py2.py3-none-any.whl", hash = "sha256:f5a60b43bfc71a0625373fcafea54c3522aa38ef48cb27f088343c049536a652", size = 6909, upload-time = "2018-12-20T17:07:20.878Z" },
+    { url = "https://files.pythonhosted.org/packages/92/19/94156a99042725f8f2c32cd9d00023e8564d6282229298cb32ff92327701/mozleak-2.1.1-py2.py3-none-any.whl", hash = "sha256:548a230c90b57fecc10bb69984d762d02c2546d9a9c55525835c6ce974301415", size = 12280, upload-time = "2026-11-27T10:20:53.624Z" },
 ]
 
 [[package]]
 name = "mozlog"
-version = "9.0.0"
+version = "9.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "blessed" },
@@ -997,21 +1003,21 @@ dependencies = [
     { name = "mozsystemmonitor" },
     { name = "mozterm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ed/4b/55cf4100fa4c9bc1a08a74e2c189f53046ea3c89a2ad2e1f316dec3051d1/mozlog-9.0.0.tar.gz", hash = "sha256:0640d537400f7a9a8db35545ce466748427b50c81e386eeb7e77af513f2cfbc8", size = 79353, upload-time = "2026-10-30T12:06:01.511Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/74/e3/822546002e591ecb429c688fcfacb89bcdd438bb112d75e4ae9eac5c0651/mozlog-9.0.1.tar.gz", hash = "sha256:f5a916d7b511af4352aee2b1770846d975b682d339792b31ebdb89f7ce2c2ee5", size = 81930, upload-time = "2026-11-27T10:20:15.293Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/b8/8cc82663c1028b79b1aac40c43b80c5755010aadcb89424723fe8a5b61a4/mozlog-9.0.0-py2.py3-none-any.whl", hash = "sha256:a3d0a17955890e1d78c647eb5082fefc741d244a1227d251f8e199f3157e67d5", size = 76292, upload-time = "2026-10-30T12:06:00.057Z" },
+    { url = "https://files.pythonhosted.org/packages/02/95/44c9f5788f1bb2255a9b5127d1ef366d52bfd1319c361c05d0e72ea8ba73/mozlog-9.0.1-py2.py3-none-any.whl", hash = "sha256:93672d717756fef74c20f0824d065ce2ab2e6b4283ad02efb574e1b49c3b55b8", size = 77652, upload-time = "2026-11-27T10:20:14.04Z" },
 ]
 
 [[package]]
 name = "mozprocess"
-version = "1.4.0"
+version = "1.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mozinfo" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/72/ecf7be35e24065c5780412627f4269a8bdae71eb42823d1416ea6968db11/mozprocess-1.4.0.tar.gz", hash = "sha256:6dbb6ebb5e01d6bdf1b24202719ad298331885aee088375e7e4372cdf9d5bb98", size = 21642, upload-time = "2024-08-19T15:40:38.39Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/ec/407b6ae4f15b7a41a16b9854d46f610c7eb6b3fa5e72a19504c64d228366/mozprocess-1.4.1.tar.gz", hash = "sha256:7e0ccfa9d4881baa33dd99cac2eed0076aca6052a311f3eec9890553320f5da1", size = 30335, upload-time = "2026-11-26T07:24:11.101Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7c/a3/354e9f0c8b629319e6f6334beaf42e38eeb5ddc821c77e9082752b037d3f/mozprocess-1.4.0-py2.py3-none-any.whl", hash = "sha256:9a3b218dab0f1277275be7d89d673cd55b062519043a88a1a1a77eacefdfdf5e", size = 23105, upload-time = "2024-08-19T15:40:36.691Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/b3/6d8239195ee21465e4f3b494ea040a0fa97182cb1e1c693fb3198d1844b2/mozprocess-1.4.1-py2.py3-none-any.whl", hash = "sha256:d62b2f51bbf6cabaed0f1d6aff8a58e88cdcbb9ffc3145002e3be17ac4c87bc7", size = 25238, upload-time = "2026-11-26T07:24:10.093Z" },
 ]
 
 [[package]]
@@ -1027,7 +1033,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/00/eb/9de383c0ccfa3ac7c
 
 [[package]]
 name = "mozrunner"
-version = "8.4.0"
+version = "8.5.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mozdevice" },
@@ -1037,9 +1043,9 @@ dependencies = [
     { name = "mozprocess" },
     { name = "mozprofile" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/32/5a/3b1d7eddcf82d4a0897b20ca0a0db5bf70e50e3edf9d3f1a0c2cf50f730d/mozrunner-8.4.0.tar.gz", hash = "sha256:06aa9b809a4853b7ad4fdd0b90c707352532e06ecc047ea2ff5541bc93debcdc", size = 41414, upload-time = "2026-03-26T10:30:16.674Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d5/40/f41e20f1cf2108dee0b7e38caea78ebe4ca6927113d8c48bf1596da71e07/mozrunner-8.5.1.tar.gz", hash = "sha256:4f5510a1a539ae893bb1fa1b4bd5c701ef5c5896dbc898e0e638aca68fd5cf58", size = 41818, upload-time = "2026-11-27T10:21:47.064Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/68/3a/2953c91c54a4e4e63658f239eec31cd7a2820870fb80ddbb7bf3f15ef1ac/mozrunner-8.4.0-py2.py3-none-any.whl", hash = "sha256:fa5fc6edfc501ebf2dd0faf24934a626e2e0f67abb26d4878651fea54275b14f", size = 47219, upload-time = "2026-03-26T10:30:15.41Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/a8/9e2644d81f1a9fa5ca026f387132865f1a88e48d2e6d167536afe64a4c8c/mozrunner-8.5.1-py2.py3-none-any.whl", hash = "sha256:f7664ece37d6e1f4f5f51288c7225e7bb93b426764df8143732bb55b1320df94", size = 47793, upload-time = "2026-11-27T10:21:45.803Z" },
 ]
 
 [[package]]
@@ -1053,14 +1059,15 @@ wheels = [
 
 [[package]]
 name = "mozsystemmonitor"
-version = "1.0.1"
+version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "moztest" },
     { name = "psutil" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a1/92/0ddc5e635a5a8452b6335e63d28a55bf3a107af7ec294d38c55db36e8658/mozsystemmonitor-1.0.1.tar.gz", hash = "sha256:7610ee209f4284d16780d5de2945de8e0fb528dba71682434fee44cd33c8ae24", size = 8810, upload-time = "2022-11-14T22:05:00.489Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3c/24/d05b825ccc3121f9f2815bbf639a33938b5e3061455abc11fcdb88e666ec/mozsystemmonitor-2.0.0.tar.gz", hash = "sha256:eb5b19707cac1b9f186c400a45b60c251fb2f7c689e66eeb57bf9d1cd9866c81", size = 51907, upload-time = "2026-11-27T10:20:08.957Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/59/7a5f8f48946281c7a24bcecd722925493c0e67dabbc0826d215f2f45da9c/mozsystemmonitor-1.0.1-py2.py3-none-any.whl", hash = "sha256:ab30a7587fdfee6041287f7b953911b07d0441d22bfa04bb4d82541c48bdcb02", size = 8546, upload-time = "2022-11-14T22:04:58.364Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/b4/f51d103353dbf595857f2543597601cfa72c5141f5acc00a9ecead2c1b85/mozsystemmonitor-2.0.0-py2.py3-none-any.whl", hash = "sha256:c89f91b7211e0cea66a574f114e672ea59951c78c4fe394f2b05bfd5f610fc4e", size = 35668, upload-time = "2026-11-27T10:20:07.745Z" },
 ]
 
 [[package]]
@@ -1076,16 +1083,27 @@ wheels = [
 ]
 
 [[package]]
+name = "moztest"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mozinfo" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cf/86/1b8739f78efbd43d0fcd5b8ac64cbefc2180743903bb074141558e67c59f/moztest-1.2.0.tar.gz", hash = "sha256:a7d3e49b8d1357f8bfa2ff8109411a9393d2298f68e5a754e848e8ed3391958b", size = 41674, upload-time = "2026-11-26T07:23:23.544Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b7/41/9601c1a58319449e4ffc29c74cc44e47b81ccdc580101c60f3b17bf630e1/moztest-1.2.0-py3-none-any.whl", hash = "sha256:3f02dd7f49576cac229b7838a820539b66347c15f9f40172a5f22052bbb4659e", size = 31333, upload-time = "2026-11-26T07:23:22.645Z" },
+]
+
+[[package]]
 name = "mozversion"
-version = "2.4.0"
+version = "2.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mozlog" },
-    { name = "six" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/64/1f/d6a90f6da9b362642d6d4301202f20c8750322b2b365823b0362d4505821/mozversion-2.4.0.tar.gz", hash = "sha256:5b11ceb280c519cd92f450b91a750ae8b7f7c8258f6e93c7e520592d85ffbf07", size = 3121, upload-time = "2023-07-28T13:53:14.715Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/dd/a4/a926a3e2b67160257497de10c42c15ae1908355d30edee5e37319a6671ea/mozversion-2.5.0.tar.gz", hash = "sha256:6809621e05b00bbbc5af59ecf93b72e4f0dc96844e7f33c4570063f86565e4e4", size = 4958, upload-time = "2026-11-27T10:21:05.497Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/db/86/7ec5f7c4edee8929523dc9c07d1aba4a89d8f53a99b0fcaa3d71c71f99cc/mozversion-2.4.0-py2.py3-none-any.whl", hash = "sha256:d9a0b997ff48a979f694af9e6fd3fb819f411e8199045a0b362d6ba112cb5676", size = 4281, upload-time = "2023-07-28T13:53:13.153Z" },
+    { url = "https://files.pythonhosted.org/packages/99/5f/27d0337e889cab7b61ab89238f5d76c275816ae62472969f2b59049decbe/mozversion-2.5.0-py2.py3-none-any.whl", hash = "sha256:2bfc481edd9d66a6ddac07976e9ad72ae8a9fcc5e5a62cf6284548dc297c93f0", size = 4277, upload-time = "2026-11-27T10:21:04.675Z" },
 ]
 
 [[package]]
@@ -1854,17 +1872,17 @@ requires-dist = [
     { name = "jsonschema", marker = "python_full_version < '3.9'", specifier = "==4.23.0" },
     { name = "jsonschema", marker = "python_full_version >= '3.9'", specifier = "==4.25.1" },
     { name = "mako", specifier = "==1.3.12" },
-    { name = "mozcrash", specifier = "==2.2.1" },
+    { name = "mozcrash", specifier = "==2.4.0" },
     { name = "mozdebug", specifier = "==0.4.0" },
-    { name = "mozfile", specifier = "==3.0.0" },
-    { name = "mozinfo", specifier = "==1.2.3" },
-    { name = "mozleak", specifier = "==0.2" },
-    { name = "mozlog", specifier = "==9.0.0" },
-    { name = "mozprocess", specifier = "==1.4.0" },
-    { name = "mozrunner", specifier = "==8.4.0" },
+    { name = "mozfile", specifier = "==3.1.0" },
+    { name = "mozinfo", specifier = "==2.0.0" },
+    { name = "mozleak", specifier = "==2.1.1" },
+    { name = "mozlog", specifier = "==9.0.1" },
+    { name = "mozprocess", specifier = "==1.4.1" },
+    { name = "mozrunner", specifier = "==8.5.1" },
     { name = "mozshellutil", specifier = "==1.0.0" },
     { name = "mozterm", specifier = "==1.0.0" },
-    { name = "mozversion", specifier = "==2.4.0" },
+    { name = "mozversion", specifier = "==2.5.0" },
     { name = "packaging", specifier = "==26.2" },
     { name = "pep8-naming", specifier = "==0.13.3" },
     { name = "pillow", marker = "python_full_version == '3.9.*'", specifier = "==11.3.0" },

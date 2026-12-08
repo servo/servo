@@ -1,0 +1,192 @@
+<!doctype html>
+<link rel="help" href="https://github.com/whatwg/webidl/issues/993">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+async function createDetachedIframeCallback(t) {
+  const iframe = document.createElement("iframe");
+  iframe.src = "/common/blank.html";
+  document.body.append(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => iframe.onload = resolve);
+
+  const detachedFn =
+      new iframe.contentWindow.Function("return Promise.resolve();");
+  const DetachedError = iframe.contentWindow.Error;
+  iframe.remove();
+  return { detachedFn, DetachedError };
+}
+
+promise_test(async t => {
+  const { detachedFn: detachedHandler, DetachedError } =
+      await createDetachedIframeCallback(t);
+
+  let navigateEvent = null;
+  let navigateErrorEvent = null;
+  const errorPromise = new Promise(resolve => {
+    navigation.addEventListener("navigateerror", e => {
+      navigateErrorEvent = e;
+      resolve();
+    }, { once: true });
+  });
+
+  navigation.addEventListener("navigate", e => {
+    navigateEvent = e;
+    e.intercept({ handler: detachedHandler });
+  }, { once: true });
+
+  const result = navigation.navigate("#handler");
+  let committedEntry = null;
+  const committedDone = result.committed.then(
+      t.step_func(entry => { committedEntry = entry; }),
+      t.unreached_func("committed must fulfill"));
+  let finishedErr = null;
+  const finishedDone = result.finished.then(
+      t.unreached_func("finished must reject"),
+      t.step_func(err => { finishedErr = err; }));
+
+  assert_equals(location.hash, "#handler");
+
+  await Promise.all([committedDone, finishedDone, errorPromise]);
+
+  assert_equals(committedEntry, navigation.currentEntry);
+  assert_equals(location.hash, "#handler");
+  assert_true(finishedErr instanceof window.Error,
+              "rejection reason must be an Error in the current window's realm");
+  assert_false(finishedErr instanceof DetachedError,
+               "rejection reason must not be from the detached iframe's realm");
+  assert_not_equals(navigateErrorEvent, null);
+  assert_equals(navigateErrorEvent.error, finishedErr);
+  assert_true(navigateEvent.signal.aborted);
+  assert_equals(navigateEvent.signal.reason, finishedErr);
+}, "intercept({ handler }) with a callback from a detached iframe");
+
+promise_test(async t => {
+  const { detachedFn: detachedPrecommitHandler, DetachedError } =
+      await createDetachedIframeCallback(t);
+
+  const hashBefore = location.hash;
+  let navigateEvent = null;
+  let navigateErrorEvent = null;
+  const errorPromise = new Promise(resolve => {
+    navigation.addEventListener("navigateerror", e => {
+      navigateErrorEvent = e;
+      resolve();
+    }, { once: true });
+  });
+
+  navigation.addEventListener("navigate", e => {
+    navigateEvent = e;
+    e.intercept({ precommitHandler: detachedPrecommitHandler });
+  }, { once: true });
+
+  const result = navigation.navigate("#precommit");
+  let committedErr = null;
+  let finishedErr = null;
+  await Promise.all([
+    result.committed.then(
+        t.unreached_func("committed must reject"),
+        t.step_func(err => { committedErr = err; })),
+    result.finished.then(
+        t.unreached_func("finished must reject"),
+        t.step_func(err => { finishedErr = err; })),
+    errorPromise
+  ]);
+
+  assert_equals(committedErr, finishedErr);
+  assert_true(finishedErr instanceof window.Error,
+              "rejection reason must be an Error in the current window's realm");
+  assert_false(finishedErr instanceof DetachedError,
+               "rejection reason must not be from the detached iframe's realm");
+  assert_not_equals(location.hash, "#precommit");
+  assert_equals(location.hash, hashBefore);
+  assert_not_equals(navigateErrorEvent, null);
+  assert_equals(navigateErrorEvent.error, finishedErr);
+  assert_true(navigateEvent.signal.aborted);
+  assert_equals(navigateEvent.signal.reason, finishedErr);
+}, "intercept({ precommitHandler }) with a callback from a detached iframe");
+
+promise_test(async t => {
+  const { detachedFn: detachedHandler, DetachedError } =
+      await createDetachedIframeCallback(t);
+
+  let navigateEvent = null;
+  let navigateErrorEvent = null;
+  const errorPromise = new Promise(resolve => {
+    navigation.addEventListener("navigateerror", e => {
+      navigateErrorEvent = e;
+      resolve();
+    }, { once: true });
+  });
+
+  navigation.addEventListener("navigate", e => {
+    navigateEvent = e;
+    e.intercept({
+      precommitHandler(controller) {
+        controller.addHandler(detachedHandler);
+      }
+    });
+  }, { once: true });
+
+  const result = navigation.navigate("#addHandler");
+  let committedEntry = null;
+  const committedDone = result.committed.then(
+      t.step_func(entry => { committedEntry = entry; }),
+      t.unreached_func("committed must fulfill"));
+  let finishedErr = null;
+  const finishedDone = result.finished.then(
+      t.unreached_func("finished must reject"),
+      t.step_func(err => { finishedErr = err; }));
+
+  await Promise.all([committedDone, finishedDone, errorPromise]);
+
+  assert_equals(committedEntry, navigation.currentEntry);
+  assert_equals(location.hash, "#addHandler");
+  assert_true(finishedErr instanceof window.Error,
+              "rejection reason must be an Error in the current window's realm");
+  assert_false(finishedErr instanceof DetachedError,
+               "rejection reason must not be from the detached iframe's realm");
+  assert_not_equals(navigateErrorEvent, null);
+  assert_equals(navigateErrorEvent.error, finishedErr);
+  assert_true(navigateEvent.signal.aborted);
+  assert_equals(navigateEvent.signal.reason, finishedErr);
+}, "controller.addHandler() during precommitHandler with a callback from a detached iframe");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  iframe.src = "/common/blank.html";
+  document.body.append(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => iframe.onload = resolve);
+
+  const childWindow = iframe.contentWindow;
+  let handler1Ran = false;
+  let handler2Ran = false;
+  childWindow.markHandler2Ran = () => { handler2Ran = true; };
+  const handler2 = new childWindow.Function("markHandler2Ran();");
+
+  childWindow.navigation.addEventListener("navigate", e => {
+    e.intercept({
+      handler() {
+        handler1Ran = true;
+        iframe.remove();
+      }
+    });
+    e.intercept({ handler: handler2 });
+  }, { once: true });
+
+  let threw = false;
+  try {
+    childWindow.location.hash = "#multi-detach";
+  } catch (e) {
+    threw = true;
+  }
+
+  assert_false(threw, "navigating must not throw synchronously");
+  assert_true(handler1Ran, "first handler must have run");
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_false(handler2Ran,
+               "second handler from the detached iframe realm must not run");
+}, "multiple intercept() handlers where handler 1 detaches the current iframe before handler 2 runs");
+</script>

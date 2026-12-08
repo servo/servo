@@ -1,0 +1,25 @@
+<!-- Quirks mode. -->
+<title>Margin collapsing quirks: the bottom margin of the last child of a p shortened by max-height does not collapse through it</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#margin-collapsing-quirks">
+<link rel="help" href="https://drafts.csswg.org/css2/#collapsing-margins">
+<link rel="match" href="margin-collapsing-quirks-max-height-ref.html">
+<style>
+table {
+    border-spacing: 0;
+    margin-bottom: 10px;
+}
+td {
+    padding: 0;
+    background-color: green;
+}
+td > p {
+    width: 100px;
+    max-height: 50px;
+}
+span {
+    display: block;
+    height: 100px;
+}
+</style>
+<table><tr><td><p><span style="margin-bottom: 30px"></span></p></td></tr></table>
+<table><tr><td><p><span style="margin-bottom: 10px"></span></p></td></tr></table>

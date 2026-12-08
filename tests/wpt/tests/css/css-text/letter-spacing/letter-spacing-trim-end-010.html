@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: letter-spacing is kept on text that precedes a zero-width text frame at the end of a line</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-end-010-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+  width: 300px;
+  text-align: right;
+  letter-spacing: 10px;
+}
+span {
+  font-size: 0;
+  letter-spacing: 0;
+}
+</style>
+<div>XX <span>icon</span></div>

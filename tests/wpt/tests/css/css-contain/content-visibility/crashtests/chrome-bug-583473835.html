@@ -1,0 +1,15 @@
+<!doctype html>
+<link rel="help" href="https://crbug.com/583473835">
+<style>
+  body, div { container-type: size; }
+  @container (width < 1px) {
+    div { content-visibility: hidden; }
+  }
+</style>
+<p>Pass if no crash</p>
+<div id="c"></div>
+<script>
+  c.offsetTop;
+  document.documentElement.style.width = "0";
+  c.style.fontSize = "1px";
+</script>

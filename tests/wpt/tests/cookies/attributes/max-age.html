@@ -68,6 +68,31 @@
           expected: "",
           name: "Don't set multiple cookies with max-age=0",
         },
+        {
+          cookie: "test=11; max-age=+0",
+          expected: "test=11",
+          name: "Ignore max-age attribute with leading '+' (+0)",
+        },
+        {
+          cookie: ["test=12; max-age=60", "test=12updated; max-age=+0"],
+          expected: "test=12updated",
+          name: "Ignore max-age=+0 when updating an existing cookie",
+        },
+        {
+          cookie: "test=13; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=+60",
+          expected: "",
+          name: "Ignore max-age=+60 and fall back to expires",
+        },
+        {
+          cookie: "test=14; max-age=$0",
+          expected: "test=14",
+          name: "Ignore max-age attribute prefixed by '$'",
+        },
+        {
+          cookie: "test=15; max-age=--0",
+          expected: "test=15",
+          name: "Ignore max-age attribute prefixed by '--'",
+        },
       ];
 
       for (const test of maxAgeTests) {

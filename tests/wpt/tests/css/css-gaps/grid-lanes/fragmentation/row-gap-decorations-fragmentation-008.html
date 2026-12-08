@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: Unbroken row rules at a spanning item and crossing gutters in fragments</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="row-gap-decorations-fragmentation-008-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 340px;
+    height: 120px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-rows: repeat(4, 40px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #ddd;
+    row-rule: 4px solid gold;
+    column-rule: 4px solid navy;
+    row-rule-break: none;
+    column-rule-break: none;
+    column-rule-inset-junction-start: -12px;
+    column-rule-inset-junction-end: -12px;
+    rule-overlap: column-over-row;
+  }
+  .lanes > div { width: 40px; background: skyblue; break-inside: avoid; }
+  .r1 { grid-row: 1; }
+  .r2 { grid-row: 2; }
+  .r3 { grid-row: 3; }
+  .r4 { grid-row: 4; }
+  .lanes > .span { grid-row: 3 / span 2; background: rgb(128 0 128 / 50%); }
+</style>
+<!-- The translucent spanning item shows the rule behind it. The crossing column rules paint above the row rules. -->
+<div class="multicol">
+  <div class="lanes">
+    <div class="r1" style="width: 60px"></div>
+    <div class="r1" style="width: 80px"></div>
+    <div class="r2" style="width: 60px"></div>
+    <div class="r2" style="width: 80px"></div>
+    <div class="r3"></div>
+    <div class="r4"></div>
+    <div class="span"></div>
+    <div class="r3"></div>
+    <div class="r4"></div>
+  </div>
+</div>

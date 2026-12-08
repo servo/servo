@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations Reference: Row and column rules in two fragments</title>
+<style>
+  body { margin: 0; }
+  .scene { position: relative; width: 340px; height: 120px; background: #eee; }
+  .scene > div { position: absolute; }
+  .fragment { top: 0; width: 160px; height: 100px; background: #ddd; }
+  .item { height: 40px; background: skyblue; }
+  .row-rule { top: 48px; width: 160px; height: 4px; background: gold; }
+  .column-rule { width: 4px; height: 40px; background: navy; }
+</style>
+<div class="scene">
+  <div class="fragment" style="left: 0; height: 120px"></div>
+  <div class="fragment" style="left: 180px"></div>
+  <div class="item" style="left: 0; top: 0; width: 40px"></div>
+  <div class="item" style="left: 60px; top: 0; width: 100px"></div>
+  <div class="item" style="left: 0; top: 60px; width: 80px"></div>
+  <div class="item" style="left: 100px; top: 60px; width: 60px"></div>
+  <div class="item" style="left: 180px; top: 0; width: 100px"></div>
+  <div class="item" style="left: 300px; top: 0; width: 40px"></div>
+  <div class="item" style="left: 180px; top: 60px; width: 60px"></div>
+  <div class="item" style="left: 260px; top: 60px; width: 80px"></div>
+  <div class="row-rule" style="left: 0"></div>
+  <div class="row-rule" style="left: 180px"></div>
+  <div class="column-rule" style="left: 48px; top: 0"></div>
+  <div class="column-rule" style="left: 88px; top: 60px"></div>
+  <div class="column-rule" style="left: 288px; top: 0"></div>
+  <div class="column-rule" style="left: 248px; top: 60px"></div>
+</div>

@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>HTML partial updates: &lt;template for&gt; rejects non-HTML targets</title>
+<link rel="help" href="https://github.com/WICG/declarative-partial-updates">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+
+<svg id="top-svg"><?start name="top-svg-m"?><rect/>Old<?end?></svg>
+<template id="top-svg-tpl" for="top-svg-m"><span id="top-svg-patched">New</span></template>
+
+<math id="top-math"><?marker name="top-math-m"?></math>
+<template id="top-math-tpl" for="top-math-m"><span id="top-math-patched">New</span></template>
+
+<script>
+function processingInstructions(root) {
+  const doc = root.ownerDocument || root;
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_PROCESSING_INSTRUCTION);
+  const result = [];
+  while (walker.nextNode()) {
+    result.push(walker.currentNode);
+  }
+  return result;
+}
+
+function createCleanContainer(t) {
+  const div = document.createElement("div");
+  document.body.appendChild(div);
+  t.add_cleanup(() => {
+    delete window.xss;
+    div.remove();
+  });
+  return div;
+}
+
+// -----------------------------------------------------------------------------
+// 1. mXSS regression tests (serialize-and-reparse)
+// -----------------------------------------------------------------------------
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<svg id="s"><?marker name="m"?></svg>` +
+    `<template for="m"><style>p[class="<img id=mxss src=x onerror=window.xss=true>"] {}</style></template>`;
+
+  const svg = host.querySelector("#s");
+  const tmpl = host.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null, "<template for> should remain in the DOM");
+  assert_not_equals(tmpl.content.querySelector("style"), null,
+    "<style> should remain inert inside template.content");
+  assert_equals(svg.childNodes.length, 1);
+  assert_equals(svg.firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+  assert_equals(svg.firstChild.target, "marker");
+
+  const reparseTarget = createCleanContainer(t);
+  reparseTarget.innerHTML = svg.outerHTML;
+  assert_equals(window.xss, undefined, "window.xss must not be set");
+  assert_equals(reparseTarget.querySelector("img"), null,
+    "serialize-and-reparse must not produce an <img> element");
+}, "mXSS regression: <style> patched into <svg> via <?marker?> must be rejected");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<svg id="s"><?marker name="m"?></svg>` +
+    `<template for="m"><xmp><img id=mxss src=x onerror=window.xss=true></xmp></template>`;
+
+  const svg = host.querySelector("#s");
+  const tmpl = host.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_not_equals(tmpl.content.querySelector("xmp"), null);
+  assert_equals(svg.childNodes.length, 1);
+  assert_equals(svg.firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+
+  const reparseTarget = createCleanContainer(t);
+  reparseTarget.innerHTML = svg.outerHTML;
+  assert_equals(window.xss, undefined);
+  assert_equals(reparseTarget.querySelector("img"), null);
+}, "mXSS regression: <xmp> patched into <svg> via <?marker?> must be rejected");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<math id="mt"><?marker name="m"?></math>` +
+    `<template for="m"><style>p[class="<img id=mxss src=x onerror=window.xss=true>"] {}</style></template>`;
+
+  const math = host.querySelector("#mt");
+  const tmpl = host.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_not_equals(tmpl.content.querySelector("style"), null);
+  assert_equals(math.childNodes.length, 1);
+  assert_equals(math.firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+
+  const reparseTarget = createCleanContainer(t);
+  reparseTarget.innerHTML = math.outerHTML;
+  assert_equals(window.xss, undefined);
+  assert_equals(reparseTarget.querySelector("img"), null);
+}, "mXSS regression: <style> patched into <math> via <?marker?> must be rejected");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<math id="mt"><?marker name="m"?></math>` +
+    `<template for="m"><xmp><img id=mxss src=x onerror=window.xss=true></xmp></template>`;
+
+  const math = host.querySelector("#mt");
+  const tmpl = host.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_not_equals(tmpl.content.querySelector("xmp"), null);
+  assert_equals(math.childNodes.length, 1);
+  assert_equals(math.firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+
+  const reparseTarget = createCleanContainer(t);
+  reparseTarget.innerHTML = math.outerHTML;
+  assert_equals(window.xss, undefined);
+  assert_equals(reparseTarget.querySelector("img"), null);
+}, "mXSS regression: <xmp> patched into <math> via <?marker?> must be rejected");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML = `<math id="mt"><mi id="mi"></mi></math>`;
+  const math = host.querySelector("#mt");
+  const mi = host.querySelector("#mi");
+
+  mi.innerHTML =
+    `<?marker name="m"?>` +
+    `<template for="m"><mglyph><style>p[class="<img id=mxss src=x onerror=window.xss=true>"] {}</style></mglyph></template>`;
+
+  assert_equals(processingInstructions(mi).length, 1);
+  assert_equals(mi.querySelector("mglyph"), null,
+    "<mglyph> must not be patched into <mi>");
+  const tmpl = mi.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_equals(tmpl.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert_not_equals(tmpl.content.querySelector("style"), null);
+
+  const reparseTarget = createCleanContainer(t);
+  reparseTarget.innerHTML = math.outerHTML;
+  assert_equals(window.xss, undefined);
+  assert_equals(reparseTarget.querySelector("img"), null);
+}, "mXSS regression: mi.innerHTML with <?marker?> and <mglyph><style> must not patch fragment root");
+
+// -----------------------------------------------------------------------------
+// 2. Marker types & preservation of existing content
+// -----------------------------------------------------------------------------
+
+const nonHtmlContainers = [
+  {
+    label: "<svg>",
+    wrap: (inner) => `<svg id="target">${inner}</svg>`,
+  },
+  {
+    label: "<svg><g>",
+    wrap: (inner) => `<svg><g id="target">${inner}</g></svg>`,
+  },
+  {
+    label: "<math>",
+    wrap: (inner) => `<math id="target">${inner}</math>`,
+  },
+  {
+    label: "<math><mrow>",
+    wrap: (inner) => `<math><mrow id="target">${inner}</mrow></math>`,
+  },
+];
+
+for (const { label, wrap } of nonHtmlContainers) {
+  test((t) => {
+    const host = createCleanContainer(t);
+    host.innerHTML =
+      wrap(`<?marker name="m"?>`) +
+      `<template for="m"><span id="patched">New</span></template>`;
+
+    const target = host.querySelector("#target");
+    const pis = processingInstructions(target);
+    assert_equals(pis.length, 1);
+    assert_equals(pis[0].target, "marker");
+    assert_equals(host.querySelector("#patched"), null);
+    const tmpl = host.querySelector('template[for="m"]');
+    assert_not_equals(tmpl, null);
+    assert_not_equals(tmpl.content.querySelector("#patched"), null);
+  }, `<?marker?> inside ${label} is not patched and remains intact`);
+
+  test((t) => {
+    const host = createCleanContainer(t);
+    host.innerHTML =
+      wrap(`<?start name="m"?><rect/>Old<?end?>`) +
+      `<template for="m"><span id="patched">New</span></template>`;
+
+    const target = host.querySelector("#target");
+    const pis = processingInstructions(target);
+    assert_equals(pis.length, 2, "both <?start?> and <?end?> PIs must remain");
+    assert_equals(pis[0].target, "start");
+    assert_equals(pis[1].target, "end");
+    assert_not_equals(target.querySelector("rect"), null,
+      "existing child element between <?start?> and <?end?> must not be removed");
+    assert_equals(target.textContent, "Old",
+      "existing text between <?start?> and <?end?> must not be removed");
+    assert_equals(host.querySelector("#patched"), null);
+    const tmpl = host.querySelector('template[for="m"]');
+    assert_not_equals(tmpl, null);
+    assert_not_equals(tmpl.content.querySelector("#patched"), null);
+  }, `Bounded <?start?>...<?end?> inside ${label} preserves existing children and markers`);
+
+  test((t) => {
+    const host = createCleanContainer(t);
+    host.innerHTML =
+      wrap(`<?start name="m"?><rect/>Old`) +
+      `<template for="m"><span id="patched">New</span></template>`;
+
+    const target = host.querySelector("#target");
+    const pis = processingInstructions(target);
+    assert_equals(pis.length, 1, "unclosed <?start?> PI must remain");
+    assert_equals(pis[0].target, "start");
+    assert_not_equals(target.querySelector("rect"), null,
+      "existing child element after unclosed <?start?> must not be removed");
+    assert_equals(target.textContent, "Old",
+      "existing text after unclosed <?start?> must not be removed");
+    assert_equals(host.querySelector("#patched"), null);
+    const tmpl = host.querySelector('template[for="m"]');
+    assert_not_equals(tmpl, null);
+    assert_not_equals(tmpl.content.querySelector("#patched"), null);
+  }, `Unclosed <?start?> inside ${label} preserves existing children and marker`);
+}
+
+// -----------------------------------------------------------------------------
+// 3. SVG and MathML integration points as direct targets
+// -----------------------------------------------------------------------------
+
+const integrationPoints = [
+  {
+    label: "<svg><foreignObject>",
+    markup: `<svg><foreignObject id="t"><?marker name="m"?></foreignObject></svg>`,
+    parsesHtmlStartTags: true,
+  },
+  {
+    label: "<svg><desc>",
+    markup: `<svg><desc id="t"><?marker name="m"?></desc></svg>`,
+    parsesHtmlStartTags: true,
+  },
+  {
+    label: "<svg><title>",
+    markup: `<svg><title id="t"><?marker name="m"?></title></svg>`,
+    parsesHtmlStartTags: true,
+  },
+  {
+    label: "<math><mi>",
+    markup: `<math><mi id="t"><?marker name="m"?></mi></math>`,
+    parsesHtmlStartTags: true,
+  },
+  {
+    label: "<math><mtext>",
+    markup: `<math><mtext id="t"><?marker name="m"?></mtext></math>`,
+    parsesHtmlStartTags: true,
+  },
+  {
+    label: "<math><annotation-xml>",
+    markup: `<math><annotation-xml id="t"><?marker name="m"?></annotation-xml></math>`,
+    parsesHtmlStartTags: false,
+  },
+  {
+    label: '<math><annotation-xml encoding="text/html">',
+    markup: `<math><annotation-xml id="t" encoding="text/html"><?marker name="m"?></annotation-xml></math>`,
+    parsesHtmlStartTags: true,
+  },
+];
+
+for (const { label, markup, parsesHtmlStartTags } of integrationPoints) {
+  test((t) => {
+    const host = createCleanContainer(t);
+    host.innerHTML =
+      markup + `<template for="m"><span id="patched">Patched</span></template>`;
+
+    const target = host.querySelector("#t");
+    assert_equals(processingInstructions(target).length, 1);
+    assert_equals(host.querySelector("#patched"), null);
+    const tmpl = host.querySelector('template[for="m"]');
+    assert_not_equals(tmpl, null);
+    assert_not_equals(tmpl.content.querySelector("#patched"), null);
+  }, `Direct target ${label} with external <template for> fails to patch`);
+
+  if (parsesHtmlStartTags) {
+    test((t) => {
+      const host = createCleanContainer(t);
+      host.innerHTML = markup.replace(
+        `<?marker name="m"?>`,
+        `<?marker name="m"?><template for="m"><span id="patched">Patched</span></template>`
+      );
+
+      const target = host.querySelector("#t");
+      assert_equals(processingInstructions(target).length, 1);
+      assert_equals(host.querySelector("#patched"), null);
+      const tmpl = target.querySelector('template[for="m"]');
+      assert_not_equals(tmpl, null);
+      assert_equals(tmpl.namespaceURI, "http://www.w3.org/1999/xhtml");
+      assert_not_equals(tmpl.content.querySelector("#patched"), null);
+    }, `Direct target ${label} with child <template for> fails to patch`);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 4. HTML element inside <foreignObject> (allowed)
+// -----------------------------------------------------------------------------
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<svg id="s"><foreignObject><div id="d"><?marker name="m"?></div></foreignObject></svg>` +
+    `<template for="m"><span id="patched">Patched</span></template>`;
+
+  const svg = host.querySelector("#s");
+  const div = host.querySelector("#d");
+  assert_equals(div.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert_equals(processingInstructions(svg).length, 0);
+  assert_equals(host.querySelector("template"), null);
+  assert_not_equals(div.querySelector("#patched"), null);
+  assert_equals(div.querySelector("#patched").textContent, "Patched");
+
+  const reparseTarget = createCleanContainer(t);
+  reparseTarget.innerHTML = svg.outerHTML;
+  assert_equals(reparseTarget.querySelector("#d > #patched").textContent, "Patched");
+}, "HTML <div> inside <svg><foreignObject> is a valid patch target");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<svg id="s"><foreignObject><div id="d"><?marker name="m"?></div></foreignObject></svg>` +
+    `<template for="m"><style>p[class="<img id=mxss src=x onerror=window.xss=true>"] {}</style></template>`;
+
+  const svg = host.querySelector("#s");
+  const div = host.querySelector("#d");
+  assert_not_equals(div.querySelector("style"), null);
+
+  const reparseTarget = createCleanContainer(t);
+  reparseTarget.innerHTML = svg.outerHTML;
+  assert_equals(window.xss, undefined);
+  assert_equals(reparseTarget.querySelector("img"), null);
+}, "HTML <div> inside <svg><foreignObject> safely preserves <style> across serialize-and-reparse");
+
+// -----------------------------------------------------------------------------
+// 5. Duplicate marker name ordering
+// -----------------------------------------------------------------------------
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<svg id="s"><?marker name="dup"?></svg>` +
+    `<div id="d"><?marker name="dup"?></div>` +
+    `<template for="dup"><span id="patched">Patched</span></template>`;
+
+  const svg = host.querySelector("#s");
+  const div = host.querySelector("#d");
+  assert_equals(processingInstructions(svg).length, 1,
+    "marker in <svg> must remain");
+  assert_equals(processingInstructions(div).length, 1,
+    "second marker in HTML <div> must not be patched when first marker fails");
+  assert_equals(host.querySelector("#patched"), null);
+  assert_not_equals(host.querySelector('template[for="dup"]'), null);
+}, "First matching marker in <svg> fails without falling through to a later HTML marker");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<svg id="s"><?other name="ok"?></svg>` +
+    `<div id="d"><?marker name="ok"?></div>` +
+    `<template for="ok"><span id="patched">Patched</span></template>`;
+
+  const svg = host.querySelector("#s");
+  const div = host.querySelector("#d");
+  assert_equals(processingInstructions(svg).length, 1);
+  assert_equals(processingInstructions(svg)[0].target, "other");
+  assert_equals(processingInstructions(div).length, 0);
+  assert_equals(div.querySelector("#patched").textContent, "Patched");
+  assert_equals(host.querySelector('template[for="ok"]'), null);
+}, "Non-marker PI <?other?> inside <svg> is ignored and later HTML marker patches");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<svg id="s"><?end name="ok"?></svg>` +
+    `<div id="d"><?marker name="ok"?></div>` +
+    `<template for="ok"><span id="patched">Patched</span></template>`;
+
+  const svg = host.querySelector("#s");
+  const div = host.querySelector("#d");
+  assert_equals(processingInstructions(svg).length, 1);
+  assert_equals(processingInstructions(svg)[0].target, "end");
+  assert_equals(processingInstructions(div).length, 0);
+  assert_equals(div.querySelector("#patched").textContent, "Patched");
+  assert_equals(host.querySelector('template[for="ok"]'), null);
+}, "Stray <?end?> PI inside <svg> is ignored and later HTML marker patches");
+
+// -----------------------------------------------------------------------------
+// 6. All HTML parsing entry points
+// -----------------------------------------------------------------------------
+
+test(() => {
+  const topSvg = document.getElementById("top-svg");
+  const topSvgTpl = document.getElementById("top-svg-tpl");
+  assert_equals(processingInstructions(topSvg).length, 2);
+  assert_not_equals(topSvg.querySelector("rect"), null);
+  assert_equals(topSvg.textContent, "Old");
+  assert_equals(document.getElementById("top-svg-patched"), null);
+  assert_not_equals(topSvgTpl, null);
+  assert_not_equals(topSvgTpl.content.querySelector("#top-svg-patched"), null);
+
+  const topMath = document.getElementById("top-math");
+  const topMathTpl = document.getElementById("top-math-tpl");
+  assert_equals(processingInstructions(topMath).length, 1);
+  assert_equals(document.getElementById("top-math-patched"), null);
+  assert_not_equals(topMathTpl, null);
+  assert_not_equals(topMathTpl.content.querySelector("#top-math-patched"), null);
+}, "Main document parser (top-level markup) rejects non-HTML patch targets");
+
+async function parseEntryPoint(t, entryPoint, html) {
+  switch (entryPoint) {
+    case "document.write": {
+      const iframe = document.createElement("iframe");
+      document.body.appendChild(iframe);
+      t.add_cleanup(() => iframe.remove());
+      iframe.contentDocument.open();
+      iframe.contentDocument.write(`<!DOCTYPE html><body>${html}</body>`);
+      iframe.contentDocument.close();
+      return iframe.contentDocument.body;
+    }
+    case "innerHTML": {
+      const div = createCleanContainer(t);
+      div.innerHTML = html;
+      return div;
+    }
+    case "setHTMLUnsafe": {
+      const div = createCleanContainer(t);
+      div.setHTMLUnsafe(html);
+      return div;
+    }
+    case "DOMParser": {
+      const doc = new DOMParser().parseFromString(
+        `<!DOCTYPE html><body>${html}</body>`,
+        "text/html"
+      );
+      return doc.body;
+    }
+    case "createContextualFragment": {
+      const div = createCleanContainer(t);
+      const range = document.createRange();
+      range.selectNodeContents(div);
+      const fragment = range.createContextualFragment(html);
+      div.appendChild(fragment);
+      return div;
+    }
+    case "streamAppendHTMLUnsafe": {
+      const div = createCleanContainer(t);
+      const writer = div.streamAppendHTMLUnsafe().getWriter();
+      await writer.write(html);
+      await writer.close();
+      return div;
+    }
+  }
+}
+
+const entryPoints = [
+  "document.write",
+  "innerHTML",
+  "setHTMLUnsafe",
+  "DOMParser",
+  "createContextualFragment",
+  "streamAppendHTMLUnsafe",
+];
+
+for (const entryPoint of entryPoints) {
+  promise_test(async (t) => {
+    const root = await parseEntryPoint(
+      t,
+      entryPoint,
+      `<svg id="s"><?start name="m"?><rect/>Old<?end?></svg>` +
+      `<template id="t1" for="m"><span id="p1">New</span></template>` +
+      `<math id="mt"><?marker name="m2"?></math>` +
+      `<template id="t2" for="m2"><span id="p2">New2</span></template>`
+    );
+
+    const svg = root.querySelector("#s");
+    assert_equals(processingInstructions(svg).length, 2);
+    assert_not_equals(svg.querySelector("rect"), null);
+    assert_equals(svg.textContent, "Old");
+    assert_equals(root.querySelector("#p1"), null);
+    assert_not_equals(root.querySelector("#t1"), null);
+    assert_not_equals(root.querySelector("#t1").content.querySelector("#p1"), null);
+
+    const math = root.querySelector("#mt");
+    assert_equals(processingInstructions(math).length, 1);
+    assert_equals(root.querySelector("#p2"), null);
+    assert_not_equals(root.querySelector("#t2"), null);
+    assert_not_equals(root.querySelector("#t2").content.querySelector("#p2"), null);
+  }, `Entry point ${entryPoint} rejects non-HTML patch targets`);
+}
+
+// -----------------------------------------------------------------------------
+// 7. Fragment/stream entry points with SVG/MathML context elements
+// -----------------------------------------------------------------------------
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML = `<svg><foreignObject id="fo"></foreignObject></svg>`;
+  const fo = host.querySelector("#fo");
+
+  fo.innerHTML =
+    `<?marker name="m"?><template for="m"><span id="patched">Patched</span></template>`;
+
+  assert_equals(processingInstructions(fo).length, 1);
+  assert_equals(fo.querySelector("#patched"), null);
+  const tmpl = fo.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_equals(tmpl.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert_not_equals(tmpl.content.querySelector("#patched"), null);
+}, "foreignObject.innerHTML rejects patching top-level fragment when context element is SVG");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML = `<math><mi id="mi"></mi></math>`;
+  const mi = host.querySelector("#mi");
+
+  mi.innerHTML =
+    `<?marker name="m"?><template for="m"><span id="patched">Patched</span></template>`;
+
+  assert_equals(processingInstructions(mi).length, 1);
+  assert_equals(mi.querySelector("#patched"), null);
+  const tmpl = mi.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_equals(tmpl.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert_not_equals(tmpl.content.querySelector("#patched"), null);
+}, "mi.innerHTML rejects patching top-level fragment when context element is MathML");
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML = `<svg id="s"><foreignObject id="fo"></foreignObject></svg>`;
+  const fo = host.querySelector("#fo");
+
+  const rangeInFo = document.createRange();
+  rangeInFo.selectNodeContents(fo);
+  const fragment = rangeInFo.createContextualFragment(
+    `<?marker name="m"?><template for="m"><span id="patched">Patched</span></template>`
+  );
+
+  assert_equals(processingInstructions(fragment).length, 1);
+  assert_equals(fragment.querySelector("#patched"), null);
+  const tmpl = fragment.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_equals(tmpl.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert_not_equals(tmpl.content.querySelector("#patched"), null);
+
+  const svg = host.querySelector("#s");
+  const rangeInSvg = document.createRange();
+  rangeInSvg.selectNodeContents(svg);
+  const svgFragment = rangeInSvg.createContextualFragment(
+    `<?marker name="m"?><template for="m"><span id="patched">Patched</span></template>`
+  );
+  assert_equals(processingInstructions(svgFragment).length, 1);
+  assert_equals(svgFragment.firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+}, "Range.createContextualFragment with SVG context elements rejects patching");
+
+promise_test(async (t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML = `<svg><foreignObject id="fo"></foreignObject></svg>`;
+  const fo = host.querySelector("#fo");
+
+  const writer = fo.streamAppendHTMLUnsafe().getWriter();
+  await writer.write(`<?marker name="m"?>`);
+  await writer.write(`<template for="m"><span id="patched">Patched</span></template>`);
+  await writer.close();
+
+  assert_equals(processingInstructions(fo).length, 1);
+  assert_equals(fo.querySelector("#patched"), null);
+  const tmpl = fo.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_equals(tmpl.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert_not_equals(tmpl.content.querySelector("#patched"), null);
+}, "foreignObject.streamAppendHTMLUnsafe rejects patching into SVG foreignObject");
+
+promise_test(async (t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML = `<math><mi id="mi"></mi></math>`;
+  const mi = host.querySelector("#mi");
+
+  const writer = mi.streamAppendHTMLUnsafe().getWriter();
+  await writer.write(`<?marker name="m"?>`);
+  await writer.write(`<template for="m"><span id="patched">Patched</span></template>`);
+  await writer.close();
+
+  assert_equals(processingInstructions(mi).length, 1);
+  assert_equals(mi.querySelector("#patched"), null);
+  const tmpl = mi.querySelector('template[for="m"]');
+  assert_not_equals(tmpl, null);
+  assert_equals(tmpl.namespaceURI, "http://www.w3.org/1999/xhtml");
+  assert_not_equals(tmpl.content.querySelector("#patched"), null);
+}, "mi.streamAppendHTMLUnsafe rejects patching into MathML mi");
+
+// -----------------------------------------------------------------------------
+// 8. Nested <template for> & non-HTML createElementNS targets
+// -----------------------------------------------------------------------------
+
+test((t) => {
+  const host = createCleanContainer(t);
+  host.innerHTML =
+    `<div id="outer-target"><?marker name="outer"?></div>` +
+    `<template for="outer">` +
+      `<span id="outer-ok">OuterPatched</span>` +
+      `<svg id="inner-svg"><?marker name="inner"?></svg>` +
+      `<template for="inner"><span id="inner-bad">InnerPatched</span></template>` +
+    `</template>`;
+
+  const outerTarget = host.querySelector("#outer-target");
+  assert_not_equals(outerTarget.querySelector("#outer-ok"), null);
+  assert_equals(outerTarget.querySelector("#outer-ok").textContent, "OuterPatched");
+  assert_equals(host.querySelector('template[for="outer"]'), null,
+    "outer <template for> targeting HTML <div> must succeed");
+
+  const innerSvg = outerTarget.querySelector("#inner-svg");
+  assert_not_equals(innerSvg, null);
+  assert_equals(processingInstructions(innerSvg).length, 1,
+    "inner marker inside <svg> must remain");
+  assert_equals(host.querySelector("#inner-bad"), null,
+    "inner <template for> targeting <svg> must fail");
+  const innerTmpl = outerTarget.querySelector('template[for="inner"]');
+  assert_not_equals(innerTmpl, null);
+  assert_not_equals(innerTmpl.content.querySelector("#inner-bad"), null);
+}, "Nested <template for>: outer HTML target succeeds while inner <svg> target fails");
+
+for (const { label, ns, localName, shouldPatch } of [
+  { label: 'createElementNS("http://www.w3.org/1999/xhtml", "div")', ns: "http://www.w3.org/1999/xhtml", localName: "div", shouldPatch: true },
+  { label: 'createElementNS(null, "svg")', ns: null, localName: "svg", shouldPatch: false },
+  { label: 'createElementNS(null, "div")', ns: null, localName: "div", shouldPatch: false },
+  { label: 'createElementNS("http://example.com/ns", "foo")', ns: "http://example.com/ns", localName: "foo", shouldPatch: false },
+]) {
+  promise_test(async (t) => {
+    const host = createCleanContainer(t);
+    const el = document.createElementNS(ns, localName);
+    el.appendChild(document.createProcessingInstruction("marker", 'name="m"'));
+    host.appendChild(el);
+
+    const writer = host.streamAppendHTMLUnsafe().getWriter();
+    await writer.write(`<template for="m"><span id="patched">Patched</span></template>`);
+    await writer.close();
+
+    if (shouldPatch) {
+      assert_equals(processingInstructions(el).length, 0);
+      assert_not_equals(el.querySelector("#patched"), null);
+      assert_equals(host.querySelector('template[for="m"]'), null);
+    } else {
+      assert_equals(processingInstructions(el).length, 1);
+      assert_equals(host.querySelector("#patched"), null);
+      const tmpl = host.querySelector('template[for="m"]');
+      assert_not_equals(tmpl, null);
+      assert_not_equals(tmpl.content.querySelector("#patched"), null);
+    }
+  }, `Streaming <template for> into host with marker inside ${label}`);
+}
+</script>
+</body>

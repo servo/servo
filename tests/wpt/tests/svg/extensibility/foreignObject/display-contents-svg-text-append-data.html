@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>foreignObject: Out-of-flow layout after appendData() in display: contents SVG element</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/single-page.html#embedded-ForeignObjectElement">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg>
+  <foreignObject id="fo" width="200" height="100">
+    <br id="br">
+    <span>
+      <br>
+      <div id="abs" style="position:absolute; width:30px;"></div>
+      b
+      <br>
+    </span>
+    c
+  </foreignObject>
+</svg>
+<script>
+  test(() => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.style.display = 'contents';
+    g.style.visibility = 'hidden';
+    g.style.whiteSpace = 'pre-wrap';
+    g.append(' a');
+    br.after(g);
+    document.body.offsetHeight;
+
+    g.firstChild.appendData('\t');
+    document.body.offsetHeight;
+
+    fo.lastChild.data = 'dd';
+    abs.style.width = '5px';
+    assert_equals(abs.offsetWidth, 5);
+  }, 'Out-of-flow child is laid out after appendData(tab) in display: contents <g>');
+</script>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<title>Test responsive iframe sizing across CSS zoom changes.</title>
+<link rel="author" href="mailto:kojii@chromium.org">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#frame-sizing">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+iframe {
+  border: 0;
+  frame-sizing: content-height;
+}
+</style>
+<div id="container">
+  <iframe id="target" srcdoc="
+    <!DOCTYPE html>
+    <meta name='responsive-embedded-sizing' content='allow-origins=*'>
+    <style>* { margin: 0; }</style>
+    <div id='box' style='width: 240px; height: 200px'></div>
+  "></iframe>
+</div>
+<script>
+promise_test(async () => {
+  const target = document.getElementById('target');
+  await new Promise(resolve => {
+    if (target.contentDocument &&
+        target.contentDocument.readyState === 'complete' &&
+        target.contentDocument.getElementById('box')) {
+      resolve();
+    } else {
+      target.addEventListener('load', resolve, { once: true });
+    }
+  });
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'initial height at zoom 1');
+
+  // 1 -> 2 -> 1
+  target.style.zoom = '2';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight at zoom 2');
+  assert_equals(target.getBoundingClientRect().height, 400, 'visual height at zoom 2');
+
+  target.style.zoom = '1';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight after zoom 2 -> 1');
+  assert_equals(target.getBoundingClientRect().height, 200, 'visual height after zoom 2 -> 1');
+
+  // 1 -> 1.5 -> 2 -> 1
+  target.style.zoom = '1.5';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight at zoom 1.5');
+
+  target.style.zoom = '2';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight after zoom 1.5 -> 2');
+
+  target.style.zoom = '1';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight after zoom 2 -> 1 (multi-step)');
+
+  // 1 -> 0.5 -> 1
+  target.style.zoom = '0.5';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight at zoom 0.5');
+
+  target.style.zoom = '1';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight after zoom 0.5 -> 1');
+
+  // Ancestor zoom 1 -> 2 -> 1
+  const container = document.getElementById('container');
+  container.style.zoom = '2';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight with ancestor zoom 2');
+
+  container.style.zoom = '1';
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 200, 'clientHeight after ancestor zoom 2 -> 1');
+
+  // Locked ICB (initial default height = 150px) scales with zoom on requestResize().
+  const box = target.contentDocument.getElementById('box');
+  target.style.zoom = '2';
+  await waitForAtLeastOneFrame();
+  box.style.height = '100vh';
+  target.contentWindow.requestResize();
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 150, 'locked ICB 100vh at zoom 2');
+
+  target.style.zoom = '0.5';
+  await waitForAtLeastOneFrame();
+  target.contentWindow.requestResize();
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 150, 'locked ICB 100vh at zoom 0.5');
+
+  target.style.zoom = '1';
+  await waitForAtLeastOneFrame();
+  target.contentWindow.requestResize();
+  await waitForAtLeastOneFrame();
+  assert_equals(target.clientHeight, 150, 'locked ICB 100vh after reset to zoom 1');
+}, 'Responsive iframe preserves natural height and locked ICB across CSS zoom changes');
+</script>

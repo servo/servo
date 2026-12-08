@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes: Full-width spanners are read once in stacking order: column, fill-reverse</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#reading-flow">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-layout">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/5675#issuecomment-4848519759">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/shadow-dom.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/focus-utils.js"></script>
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-spanning.css">
+
+<body>
+<!--
++-----------+
+|     T     |
++-----------+
+|     S     |
++-----------+
+-->
+<div class="test-case"
+     data-expect="before,t,s,after"
+     data-description="Full-width spanners are read once in stacking order: column, fill-reverse">
+  <button id="before">Before</button>
+  <div class="lanes columns" style="grid-lanes-direction: column fill-reverse">
+    <div id="s" tabindex="0" style="grid-column: 1 / span 3">S</div>
+    <div id="t" tabindex="0" style="grid-column: 1 / span 3">T</div>
+  </div>
+  <button id="after">After</button>
+</div>
+
+<script>
+runFocusTestCases();
+</script>

@@ -338,10 +338,17 @@ var validator = {
       ctl.removeAttribute(item);
     });
     for (var attr in obj) {
-      if (attr === "message")
+      if (attr === "message") {
         ctl.setCustomValidity(obj[attr]);
-      else if (attr === "checked" || obj[attr] || obj[attr] === "")
+      } else if (attr === "files") {
+        const dt = new DataTransfer();
+        for (const file of (obj[attr] ?? [])) {
+          dt.items.add(file);
+        }
+        ctl.files = dt.files;
+      } else if (attr === "checked" || obj[attr] || obj[attr] === "") {
         ctl[attr] = obj[attr];
+      }
     }
   },
 

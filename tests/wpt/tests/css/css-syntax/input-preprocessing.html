@@ -43,4 +43,8 @@ testParsing("\ud800foo", "\ufffdfoo");
 testParsing("\ud800", "\ufffd");
 testParsing("\ud800\ud800\ud800", "\ufffd\ufffd\ufffd");
 
+/* both, with surrogate pairs staying as they are */
+testParsing("\x00\ud800", "\ufffd\ufffd");
+testParsing("\ud83d\ude00\x00\udc00", "\ud83d\ude00\ufffd\ufffd");
+
 </script>

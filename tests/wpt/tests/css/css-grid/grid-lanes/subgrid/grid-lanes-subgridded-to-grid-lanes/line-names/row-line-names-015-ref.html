@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .grid {
+    display: grid;
+    grid-template-rows: 20px 40px 60px 80px;
+    grid-template-columns: 24px 18px;
+    width: max-content;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .background {
+    grid-row: 2 / 5;
+    grid-column: 1 / 3;
+    background: yellow;
+  }
+  .item {
+    grid-row: 2 / 4;
+    grid-column: 1;
+    background: green;
+  }
+  .second { grid-column: 2; background: blue; }
+</style>
+<div class="grid">
+  <div class="background"></div>
+  <div class="item">1</div>
+  <div class="item second">2</div>
+</div>

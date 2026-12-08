@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Overflow: @position-try fallback toggling scroll-marker-group with content-visibility: auto size container</title>
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#fallback">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-marker-group-property">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#container-type">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .cb { position: relative; width: 200px; height: 200px; }
+  .anchor { width: 50px; height: 50px; }
+  #anchor1 { anchor-name: --a1; }
+  #anchor2 { anchor-name: --a2; }
+
+  @position-try --overflow-try {
+    left: 180px; top: 180px; width: 100px; height: 100px;
+  }
+  @position-try --fit-try {
+    left: 0px; top: 0px; width: 180px; height: 100px;
+  }
+
+  #oof1 {
+    position: absolute; position-anchor: --a1; container-type: anchored;
+    left: 180px; top: 180px; width: 100px; height: 100px;
+    position-try-fallbacks: --overflow-try;
+  }
+  #oof2 {
+    position: absolute; position-anchor: --a2; container-type: anchored;
+    left: 180px; top: 180px; width: 100px; height: 100px;
+    position-try-fallbacks: --fit-try;
+  }
+
+  .scroller { overflow: auto; height: 50px; }
+  @container anchored(fallback: --overflow-try) {
+    #scroller1 { scroll-marker-group: after; }
+  }
+  @container anchored(fallback: --fit-try) {
+    #scroller2 { scroll-marker-group: after; }
+  }
+
+  .locked { content-visibility: auto; }
+  .inner-cq { container-type: inline-size; }
+  .child { display: inline; color: rgb(0, 0, 0); }
+  @container (min-width: 120px) {
+    #child2 { color: rgb(0, 128, 0); }
+  }
+</style>
+
+<div class="cb">
+  <div id="anchor1" class="anchor"></div>
+  <div id="oof1">
+    <div id="scroller1" class="scroller">
+      <div style="height: 5000px"></div>
+      <div id="locked1" class="locked">
+        <div id="inner_cq1" class="inner-cq">
+          <div id="child1" class="child"></div>
+          <div id="content1">text</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="cb">
+  <div id="anchor2" class="anchor"></div>
+  <div id="oof2">
+    <div id="scroller2" class="scroller">
+      <div style="height: 5000px"></div>
+      <div id="locked2" class="locked">
+        <div id="inner_cq2" class="inner-cq">
+          <div id="child2" class="child"></div>
+          <div id="content2">text</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+test(() => {
+  document.body.offsetTop;
+  // Trigger a style-and-layout-tree update outside #locked1 so any leaked
+  // skipped container recalc state from the reverted @position-try fallback is
+  // caught even on non-expensive DCHECK builds.
+  anchor1.style.outlineOffset = '1px';
+  assert_equals(getComputedStyle(anchor1).outlineOffset, '1px');
+  assert_equals(getComputedStyle(child1).display, 'inline');
+}, 'Speculative @position-try fallback toggling scroll-marker-group on descendant');
+
+test(() => {
+  document.body.offsetTop;
+  assert_not_equals(getComputedStyle(scroller2).scrollMarkerGroup, 'none');
+  assert_equals(getComputedStyle(child2).color, 'rgb(0, 128, 0)');
+}, 'Winning @position-try fallback toggling scroll-marker-group updates descendant size container');
+</script>

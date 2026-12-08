@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>EditContext: Undo and redo with native history.</title>
+<link rel="help" href="https://github.com/w3c/edit-context/issues/153">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/editing/include/editor-test-utils.js"></script>
+</head>
+<body>
+<script>
+'use strict';
+let host;
+let utils;
+
+function createAndFocusEditingHost() {
+  if (host) {
+    host.remove();
+  }
+  const newHost = document.createElement('div');
+  newHost.contentEditable = 'true';
+  document.body.append(newHost);
+  host = newHost;
+  utils = new EditorTestUtils(host);
+  host.focus();
+}
+
+promise_test(async () => {
+  createAndFocusEditingHost();
+  const textarea = document.createElement('textarea');
+  document.body.append(textarea);
+  textarea.focus();
+  await test_driver.send_keys(textarea, 'native');
+  const editContext = host.editContext = new EditContext({
+    text: 'context',
+  });
+  host.focus();
+  let beforeInput;
+  host.addEventListener('beforeinput', event => {
+    beforeInput = event;
+  }, {once: true});
+  await utils.sendUndoShortcutKey();
+  assert_equals(beforeInput.inputType, 'historyUndo');
+  assert_equals(textarea.value, 'native',
+    'Undo in EditContext should not change the textarea.');
+  assert_equals(editContext.text, 'context',
+    'Undo in EditContext should not change EditContext text.');
+
+  host.editContext = null;
+  await utils.sendUndoShortcutKey();
+  assert_equals(textarea.value, '',
+    'The pre-existing native undo step should remain available.');
+  await utils.sendRedoShortcutKey();
+  assert_equals(textarea.value, 'native',
+    'The pre-existing native redo step should remain available.');
+  textarea.remove();
+}, 'EditContext undo does not consume pre-existing native history.');
+
+promise_test(async () => {
+  createAndFocusEditingHost();
+  await test_driver.send_keys(host, 'native');
+  assert_equals(host.textContent, 'native');
+  let editContext;
+  let beforeInput;
+  host.addEventListener('beforeinput', event => {
+    beforeInput = event;
+    if (event.inputType === 'historyUndo') {
+      editContext = host.editContext = new EditContext({
+        text: 'context',
+      });
+      host.focus();
+    }
+  }, {once: true});
+  await utils.sendUndoShortcutKey();
+  assert_equals(beforeInput.inputType, 'historyUndo');
+  assert_not_equals(editContext, undefined,
+                    'The handler should activate an EditContext.');
+  assert_equals(host.textContent, 'native',
+    'Undo should be suppressed when EditContext activates during dispatch.');
+  assert_equals(editContext.text, 'context',
+    'The EditContext activated during undo should not receive native text.');
+}, 'Undo is suppressed when EditContext activates during dispatch.');
+
+promise_test(async () => {
+  createAndFocusEditingHost();
+  await test_driver.send_keys(host, 'native');
+  assert_equals(host.textContent, 'native');
+  assert_true(document.execCommand('undo'));
+  assert_equals(host.textContent, '');
+  let editContext;
+  let beforeInput;
+  host.addEventListener('beforeinput', event => {
+    beforeInput = event;
+    if (event.inputType === 'historyRedo') {
+      editContext = host.editContext = new EditContext({
+        text: 'context',
+      });
+      host.focus();
+    }
+  }, {once: true});
+  await utils.sendRedoShortcutKey();
+  assert_equals(beforeInput.inputType, 'historyRedo');
+  assert_not_equals(editContext, undefined,
+                    'The handler should activate an EditContext.');
+  assert_equals(host.textContent, '',
+    'Redo should be suppressed when EditContext activates during dispatch.');
+}, 'Redo is suppressed when EditContext activates during dispatch.');
+
+promise_test(async () => {
+  createAndFocusEditingHost();
+  await test_driver.send_keys(host, 'native');
+  const editContext = host.editContext = new EditContext({
+    text: 'context',
+  });
+  host.focus();
+  let beforeInput;
+  host.addEventListener('beforeinput', event => {
+    beforeInput = event;
+    if (event.inputType === 'historyUndo') {
+      host.editContext = null;
+    }
+  }, {once: true});
+  await utils.sendUndoShortcutKey();
+  assert_equals(beforeInput.inputType, 'historyUndo');
+  assert_equals(host.editContext, null);
+  assert_equals(host.textContent, '',
+    'Undo should use native history when EditContext deactivates.');
+  assert_equals(editContext.text, 'context');
+}, 'Undo uses native history when EditContext deactivates during dispatch.');
+
+promise_test(async () => {
+  createAndFocusEditingHost();
+  await test_driver.send_keys(host, 'native');
+  assert_true(document.execCommand('undo'));
+  assert_equals(host.textContent, '');
+  const editContext = host.editContext = new EditContext({
+    text: 'context',
+  });
+  host.focus();
+  let beforeInput;
+  host.addEventListener('beforeinput', event => {
+    beforeInput = event;
+    if (event.inputType === 'historyRedo') {
+      host.editContext = null;
+    }
+  }, {once: true});
+  await utils.sendRedoShortcutKey();
+  assert_equals(beforeInput.inputType, 'historyRedo');
+  assert_equals(host.editContext, null);
+  assert_equals(host.textContent, 'native',
+    'Redo should use native history when EditContext deactivates.');
+  assert_equals(editContext.text, 'context');
+}, 'Redo uses native history when EditContext deactivates during dispatch.');
+
+</script>
+</body>
+</html>

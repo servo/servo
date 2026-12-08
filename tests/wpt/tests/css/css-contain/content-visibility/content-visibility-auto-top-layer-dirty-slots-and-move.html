@@ -1,0 +1,151 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: off-screen content-visibility:auto stays unlocked for top-layer descendants with dirty slots or flat-tree moves</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  #spacer { height: 10000px; }
+  .lock { width: 200px; }
+  .filler { height: 80px; }
+  .pop { position: fixed; top: 0; left: 0; width: 50px; height: 50px; }
+  ::backdrop { display: none; }
+</style>
+
+<div id="slot_host">
+  <template shadowrootmode="open" shadowrootslotassignment="manual">
+    <slot></slot>
+  </template>
+</div>
+<div id="source"></div>
+<div id="spacer"></div>
+
+<div id="lock_dirty" class="lock" style="content-visibility: auto">
+  <div id="filler_dirty" class="filler"></div>
+  <div id="pop_dirty" class="pop" popover="manual">1</div>
+</div>
+
+<div id="lock_move" class="lock" style="content-visibility: auto">
+  <div id="filler_move" class="filler"></div>
+</div>
+
+<div id="slotted_host">
+  <template shadowrootmode="open">
+    <style>
+      #lock_slot { width: 200px; content-visibility: auto; }
+      .filler { height: 80px; }
+    </style>
+    <slot name="open"></slot>
+    <div id="lock_slot">
+      <div id="filler_slot" class="filler"></div>
+      <slot name="locked"></slot>
+    </div>
+  </template>
+  <div id="pop_slot" class="pop" popover="manual" slot="open">3</div>
+</div>
+
+<script>
+const waitForFrames = async n => {
+  while (n--) {
+    await new Promise(requestAnimationFrame);
+  }
+};
+
+function isRendered(child) {
+  document.body.offsetHeight;
+  return child.checkVisibility({contentVisibilityAuto: true});
+}
+
+promise_test(async t => {
+  await waitForFrames(2);
+  assert_false(isRendered(filler_dirty), "initially skipped off-screen");
+
+  lock_dirty.style.contentVisibility = "visible";
+  assert_true(isRendered(filler_dirty));
+
+  slot_host.shadowRoot.appendChild(document.createElement("slot"));
+  pop_dirty.showPopover();
+  lock_dirty.style.contentVisibility = "auto";
+
+  assert_true(
+      isRendered(filler_dirty),
+      "top-layer descendant opened during pending slot assignment keeps auto lock unlocked");
+
+  // Removing the top-layer descendant while slot assignment is dirty must
+  // eventually allow the off-screen auto lock to skip its contents again.
+  slot_host.shadowRoot.appendChild(document.createElement("slot"));
+  pop_dirty.remove();
+  await waitForFrames(3);
+  assert_false(
+      isRendered(filler_dirty),
+      "auto lock skips contents again after top-layer descendant is removed");
+}, "Off-screen content-visibility:auto tracks top-layer add and remove during pending slot assignment");
+
+promise_test(async t => {
+  const pop = document.createElement("div");
+  pop.className = "pop";
+  pop.popover = "manual";
+  source.appendChild(pop);
+  t.add_cleanup(() => pop.remove());
+
+  await waitForFrames(2);
+  assert_false(isRendered(filler_move), "initially skipped off-screen");
+
+  lock_move.style.contentVisibility = "visible";
+  assert_true(isRendered(filler_move));
+
+  pop.showPopover();
+  pop.offsetHeight;
+  lock_move.moveBefore(pop, null);
+  lock_move.style.contentVisibility = "auto";
+
+  assert_true(
+      isRendered(filler_move),
+      "top-layer descendant moved via moveBefore keeps auto lock unlocked");
+
+  // Moving the open popover back out of #lock_move must allow #lock_move to
+  // skip its contents again, and moving it directly into the already-skipped
+  // #lock_move must unlock it again.
+  source.moveBefore(pop, null);
+  await waitForFrames(3);
+  assert_false(
+      isRendered(filler_move),
+      "auto lock skips contents again after open popover moves out");
+
+  lock_move.moveBefore(pop, null);
+  assert_true(
+      isRendered(filler_move),
+      "open popover moved directly into skipped auto lock unlocks it");
+}, "Off-screen content-visibility:auto stays unlocked when open popover enters via moveBefore");
+
+promise_test(async t => {
+  const lock_slot = slotted_host.shadowRoot.getElementById("lock_slot");
+  const filler_slot = slotted_host.shadowRoot.getElementById("filler_slot");
+  await waitForFrames(2);
+  assert_false(isRendered(filler_slot), "initially skipped off-screen");
+
+  lock_slot.style.contentVisibility = "visible";
+  assert_true(isRendered(filler_slot));
+
+  pop_slot.showPopover();
+  pop_slot.offsetHeight;
+  pop_slot.slot = "locked";
+  lock_slot.style.contentVisibility = "auto";
+
+  assert_true(
+      isRendered(filler_slot),
+      "top-layer descendant reassigned into slot keeps auto lock unlocked");
+
+  pop_slot.slot = "open";
+  await waitForFrames(3);
+  assert_false(
+      isRendered(filler_slot),
+      "auto lock skips contents again after open popover is slotted out");
+
+  pop_slot.slot = "locked";
+  assert_true(
+      isRendered(filler_slot),
+      "open popover slotted directly into skipped auto lock unlocks it");
+}, "Off-screen content-visibility:auto stays unlocked when open popover is slotted in without backdrop");
+</script>

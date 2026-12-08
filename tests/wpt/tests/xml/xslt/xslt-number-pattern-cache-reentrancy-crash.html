@@ -1,9 +1,17 @@
 <!DOCTYPE html>
-<title>XSLT xsl:number pattern cache re-entrancy crash test</title>
+<title>XSLT pattern cache re-entrancy crash test</title>
 <link rel="help" href="https://crbug.com/582442907">
 <link rel="help" href="https://crbug.com/572578603">
+<link rel="help" href="https://crbug.com/573931285">
+<link rel="help" href="https://crbug.com/575912174">
 <body>
   <p>Test passes if it does not crash.</p>
+  <!-- Exercises style->preComps normalization in xsltFixImportedCompSteps -->
   <iframe src="resources/xslt-number-reentrancy-import.xml"></iframe>
+  <!-- Exercises while (comp != NULL) in xsltCompMatchClearCache -->
   <iframe src="resources/xslt-number-reentrancy-union.xml"></iframe>
+  <!-- Exercises while (comp != NULL) in xsltNormalizeCompSteps -->
+  <iframe src="resources/xslt-normalize-comp-steps-union.xml"></iframe>
+  <!-- Exercises xsltNormalizeCompSteps(style->elemMatch, ...) in xsltFixImportedCompSteps -->
+  <iframe src="resources/xslt-fix-imported-elem-match.xml"></iframe>
 </body>

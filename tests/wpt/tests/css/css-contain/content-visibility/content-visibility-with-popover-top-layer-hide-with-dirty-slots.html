@@ -1,0 +1,63 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Content Visibility: top-layer popover hidden when ancestor locks after dirty slot assignment</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<link rel="match" href="container-ref.html">
+<meta name="assert" content="A top-layer popover inside a content-visibility:hidden subtree does not render even when opened during pending slot assignment recalc.">
+
+<script src="/common/reftest-wait.js"></script>
+
+<style>
+#container {
+  width: 150px;
+  height: 150px;
+  background: lightblue;
+  content-visibility: hidden;
+}
+#dirty_slot_pop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: red;
+}
+::backdrop {
+  display: none;
+}
+</style>
+
+<div id="slot_host">
+  <template shadowrootmode="open" shadowrootslotassignment="manual">
+    <slot></slot>
+  </template>
+</div>
+<div id="container">
+  FAIL
+  <div id="dirty_slot_pop" popover="manual">FAIL</div>
+</div>
+
+<script>
+onload = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  // Prime DisplayLockContext on #container, then unlock it.
+  container.offsetWidth;
+  container.style.contentVisibility = "visible";
+  container.offsetWidth;
+
+  // Dirty slot assignment on #slot_host, then open #dirty_slot_pop inside
+  // #container and flush layout synchronously before locking #container.
+  slot_host.shadowRoot.appendChild(document.createElement("slot"));
+  dirty_slot_pop.showPopover();
+  dirty_slot_pop.offsetWidth;
+
+  container.style.contentVisibility = "hidden";
+  container.offsetWidth;
+
+  takeScreenshot();
+}));
+</script>
+</html>

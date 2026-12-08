@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+<title>SVG feImage skips cross-origin iframes</title>
+<link rel="match" href="svg-filter-render-feimage-cross-origin-frame-ref.tentative.html">
+<style type="text/css">
+    body {
+        margin: 0;
+    }
+    svg, canvas {
+        display: block;
+    }
+    iframe {
+        display: block;
+        border: none;
+        width: 50px;
+        height: 50px;
+    }
+</style>
+<script src="/common/reftest-wait.js"></script>
+<script src="/svg/styling/support/svg-filter-render-util.js"></script>
+<script>
+    onload = async () => {
+        await waitForRender(() => {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'rgb(0, 0, 255)';
+            ctx.fillRect(0, 0, 100, 50);
+            ctx.filter = 'url(#feimage-filter)';
+            ctx.fillRect(0, 0, 100, 50);
+        });
+        await waitForRender(takeScreenshot);
+    };
+</script>
+</head>
+<body>
+    <svg width="100" height="50">
+        <defs>
+            <filter id="feimage-filter" x="0" y="0" width="100" height="50" filterUnits="userSpaceOnUse">
+                <feImage href="#source" x="0" y="0" width="100" height="50" />
+            </filter>
+        </defs>
+        <g id="source">
+            <foreignObject x="0" y="0" width="50" height="50">
+                <iframe src="https://{{hosts[alt][]}}:{{ports[https][0]}}/svg/styling/support/svg-filter-render-iframe.html"></iframe>
+            </foreignObject>
+            <foreignObject x="50" y="0" width="50" height="50">
+                <iframe src="/svg/styling/support/svg-filter-render-iframe.html"></iframe>
+            </foreignObject>
+        </g>
+    </svg>
+    <canvas id="canvas" width="100" height="50"></canvas>
+</body>
+</html>

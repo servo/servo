@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text Test: ::first-line length-changing text-transform preserves following boxes across line breaks</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#text-transform">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-line-pseudo">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.container {
+  font: 20px/20px Ahem;
+  width: 200px;
+  word-break: break-all;
+}
+.first-line-upper::first-line,
+.all-upper {
+  text-transform: uppercase;
+}
+.inline-block {
+  display: inline-block;
+  width: 20px;
+}
+.abs {
+  position: absolute;
+  width: 20px;
+}
+.floated {
+  float: left;
+  clear: left;
+  width: 20px;
+}
+.target {
+  container-type: inline-size;
+}
+</style>
+<body>
+<script>
+promise_test(async () => {
+  await document.fonts.load('20px Ahem');
+  await document.fonts.ready;
+
+  const cases = [
+    // Expanding ::first-line text-transform breaking mid-ligature.
+    { name: 'inline-block without tail', cls: 'first-line-upper', lang: '', text: '\ufb03', child: 'inline-block', tail: '', width: '50px' },
+    { name: 'inline-block with tail', cls: 'first-line-upper', lang: '', text: '\ufb03', child: 'inline-block', tail: 'xy', width: '50px' },
+    { name: 'out-of-flow child', cls: 'first-line-upper', lang: '', text: '\ufb03', child: 'abs', tail: 'xy', width: '50px' },
+    { name: 'float child', cls: 'first-line-upper', lang: '', text: '\ufb03', child: 'floated', tail: 'xy', width: '50px' },
+    { name: 'multi-edit expansion', cls: 'first-line-upper', lang: '', text: '\xdf\ufb04', child: 'inline-block', tail: '', width: '90px' },
+    // Control cases.
+    { name: 'break after F', cls: 'first-line-upper', lang: '', text: '\ufb03', child: 'inline-block', tail: '', width: '30px' },
+    { name: 'break after FFI', cls: 'first-line-upper', lang: '', text: '\ufb03', child: 'inline-block', tail: '', width: '70px' },
+    { name: 'eszett expansion', cls: 'first-line-upper', lang: '', text: '\xdf', child: 'inline-block', tail: '', width: '30px' },
+    { name: 'same-length text', cls: 'first-line-upper', lang: '', text: 'ffi', child: 'inline-block', tail: '', width: '50px' },
+    { name: 'without ::first-line', cls: 'all-upper', lang: '', text: '\ufb03', child: 'inline-block', tail: '', width: '50px' },
+    // Contracting ::first-line text-transform (Lithuanian "i\u0307" -> "I")
+    // spanning opaque out-of-flow and float items.
+    { name: 'lt contraction across OOF', cls: 'first-line-upper', lang: 'lt', text: 'i', child: 'abs', tail: '\u0307', width: '10px' },
+    { name: 'lt contraction across float', cls: 'first-line-upper', lang: 'lt', text: 'i', child: 'floated', tail: '\u0307', width: '10px' },
+  ];
+
+  for (const tc of cases) {
+    const container = document.body.appendChild(document.createElement('div'));
+    container.className = 'container ' + tc.cls;
+    if (tc.lang) {
+      container.lang = tc.lang;
+    }
+    container.innerHTML = `${tc.text}<div class="${tc.child}"><div class="target"></div></div>${tc.tail}`;
+    const target = container.querySelector('.target');
+
+    document.body.offsetTop;
+    container.style.width = tc.width;
+    document.body.offsetTop;
+
+    target.style.width = '8px';
+    document.body.offsetTop;
+    assert_equals(target.offsetWidth, 8, `${tc.name}: width 8px`);
+    target.style.width = '9px';
+    assert_equals(target.offsetWidth, 9, `${tc.name}: width 9px`);
+
+    container.remove();
+  }
+}, 'Incremental relayout reaches children after ::first-line length-changing text-transform line breaks');
+</script>
+</body>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: column rules are limited to the overlap of adjacent item fragments</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 460px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 220px; background: #cdd5e0; }
+  .item { top: 0; width: 60px; background: #5b8def; }
+  .column { top: 0; width: 4px; background: blue; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; height: 100px"></div>
+    <div class="item" style="left: 80px; height: 100px"></div>
+    <div class="item" style="left: 160px; height: 80px"></div>
+    <div class="column" style="left: 68px; height: 100px"></div>
+    <div class="column" style="left: 148px; height: 80px"></div>
+  </div>
+  <div class="fragment" style="left: 240px; height: 74px">
+    <div class="item" style="left: 0; height: 74px"></div>
+    <div class="item" style="left: 80px; height: 26px"></div>
+    <div class="column" style="left: 68px; height: 26px"></div>
+  </div>
+</div>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .grid {
+    display: grid;
+    margin-bottom: 8px;
+    background: yellow;
+  }
+  .columns {
+    grid-template-columns: 20px 50px 40px;
+    grid-template-rows: 20px;
+    width: 110px;
+  }
+  .columns.multiple {
+    grid-template-columns: 20px repeat(4, 50px) 40px;
+    width: 260px;
+  }
+  .rows {
+    grid-template-columns: 20px;
+    grid-template-rows: 20px 50px 40px;
+    height: 110px;
+    width: 20px;
+  }
+  .rows.multiple {
+    grid-template-rows: 20px repeat(4, 50px) 40px;
+    height: 260px;
+  }
+  .item { background: green; }
+  .columns .item { grid-column: -2 / -1; }
+  .rows .item { grid-row: -2 / -1; }
+</style>
+<div class="grid columns"><div class="item"></div></div>
+<div class="grid columns multiple"><div class="item"></div></div>
+<div class="grid rows"><div class="item"></div></div>
+<div class="grid rows multiple"><div class="item"></div></div>

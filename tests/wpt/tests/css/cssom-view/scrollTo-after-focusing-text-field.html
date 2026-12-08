@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A scroll requested after focusing a text field is not overridden by revealing the field</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interaction.html#dom-focus">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-window-scrollto">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+#spacer { width: 3000px; height: 900px; }
+#target { margin-top: 400px; }
+#scroller { width: 200px; height: 200px; overflow: scroll; }
+#scroller-content { height: 900px; }
+#inner-target { margin-top: 600px; }
+</style>
+<div id="spacer"></div>
+<input id="target" value="text">
+<div id="scroller"><div id="scroller-content"><input id="inner-target" value="text"></div></div>
+<script>
+function waitForFrames(count) {
+    return new Promise(resolve => {
+        const step = () => {
+            if (!count--)
+                resolve();
+            else
+                requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    });
+}
+
+async function settle() {
+    await waitForFrames(12);
+    await new Promise(resolve => step_timeout(resolve, 0));
+}
+
+promise_setup(() => new Promise(resolve => window.addEventListener("load", resolve, { once: true })));
+
+promise_test(async t => {
+    const target = document.getElementById("target");
+    t.add_cleanup(() => {
+        target.blur();
+        window.scrollTo(0, 0);
+    });
+
+    target.focus();
+    window.scrollTo(240, 360);
+    assert_equals(window.scrollX, 240, "scrollX right after scrollTo");
+    assert_equals(window.scrollY, 360, "scrollY right after scrollTo");
+
+    await settle();
+    assert_equals(window.scrollX, 240, "scrollX after rendering updates");
+    assert_equals(window.scrollY, 360, "scrollY after rendering updates");
+}, "window.scrollTo() after focusing a text field in the same task is not overridden");
+
+promise_test(async t => {
+    const scroller = document.getElementById("scroller");
+    const innerTarget = document.getElementById("inner-target");
+    t.add_cleanup(() => {
+        innerTarget.blur();
+        scroller.scrollTo(0, 0);
+        window.scrollTo(0, 0);
+    });
+
+    innerTarget.focus();
+    scroller.scrollTo(0, 100);
+    assert_equals(scroller.scrollTop, 100, "scrollTop right after scrollTo");
+
+    await settle();
+    assert_equals(scroller.scrollTop, 100, "scrollTop after rendering updates");
+}, "Element.scrollTo() after focusing a text field in the same task is not overridden");
+</script>

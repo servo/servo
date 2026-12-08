@@ -294,6 +294,19 @@ function runTest(config, qualifier) {
         videoCapabilities: [{contentType: t[1] + 'CODECS' + t[2]}],
     }, 'CODECS=');
 
+    // Codecs are those of the parsed MIME type. An invalid parameter is ignored, even when its value looks like a
+    // codecs parameter.
+    t = config.videoType.match(/(.*?);\s*codecs="(.*)"/);
+    expect_config(config.keysystem, [{
+        videoCapabilities: [{contentType: t[1] + ';x y=codecs=fake;codecs=' + t[2]}],
+    }], {
+        videoCapabilities: [{contentType: t[1] + ';x y=codecs=fake;codecs=' + t[2]}],
+    }, 'Unsupported codecs in an invalid parameter');
+
+    expect_error(config.keysystem, [{
+        videoCapabilities: [{contentType: t[1] + ';x y=codecs=' + t[2] + ';codecs=fake'}],
+    }], 'NotSupportedError', 'Supported codecs in an invalid parameter (%videocontenttype)');
+
     // Unrecognized attributes are not allowed.
     expect_error(config.keysystem, [{
       videoCapabilities: [{contentType: 'video/webm; foo="bar"'}],

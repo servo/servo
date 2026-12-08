@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>View transitions: simultaneous main frame and iframe transitions with iframe scrollbar do not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/">
+<style>
+  ::view-transition-group(*) {
+    animation-duration: 300s;
+  }
+</style>
+<iframe style="width: 200px; height: 200px" srcdoc="
+  <!DOCTYPE html>
+  <style>
+    body { overflow: scroll; }
+    ::view-transition-group(*) { animation-duration: 300s; }
+    div { width: 500px; height: 500px; }
+  </style>
+  <div></div>
+"></iframe>
+<p>content after iframe</p>
+<script>
+onload = async () => {
+  await document.startViewTransition(() => {}).ready;
+  const iframeDoc = document.querySelector('iframe').contentDocument;
+  await iframeDoc.startViewTransition(() => {}).ready;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('test-wait');
+    });
+  });
+};
+</script>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Color HDR Level 1: Parsing and serialization of colors using invalid color() function syntax with HDR color spaces</title>
+<link rel="help" href="https://drafts.csswg.org/css-color-hdr-1/#predefined-HDR">
+<link rel="help" href="https://drafts.csswg.org/css-color-4/#resolving-color-function-values">
+<link rel="help" href="https://drafts.csswg.org/css-color-4/#serializing-color-function-values">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+</head>
+<body>
+<script>
+const RGB_SPACES = ["rec2100-pq", "rec2100-hlg", "rec2100-linear"];
+
+for (const colorSpace of RGB_SPACES) {
+    test_invalid_value("color", `color(${colorSpace} 0 0 0 0)`);
+    test_invalid_value("color", `color(${colorSpace} 0deg 0% 0)`);
+    test_invalid_value("color", `color(${colorSpace} 0% 0 0 1)`);
+    test_invalid_value("color", `color(${colorSpace} 0% 0 0 10%)`);
+    test_invalid_value("color", `color(${colorSpace} 0% 0 0deg)`);
+    test_invalid_value("color", `color(${colorSpace} 0% 0% 0deg)`);
+    test_invalid_value("color", `color(${colorSpace} 40% 0 0deg)`);
+    // Missing parameters should not parse
+    test_invalid_value("color", `color(${colorSpace} 50% -200)`);
+    test_invalid_value("color", `color(${colorSpace} 50%)`);
+    test_invalid_value("color", `color(${colorSpace})`);
+    test_invalid_value("color", `color(${colorSpace} 50% -200 / 0.5)`);
+    test_invalid_value("color", `color(${colorSpace} 50% / 0.5)`);
+    test_invalid_value("color", `color(${colorSpace} / 0.5)`);
+}
+
+test_invalid_value("color", "color(rec2100 1 1 1)");  // Bad color space
+test_invalid_value("color", "color(rec-2100-pq 1 1 1)");  // Bad color space
+
+for (const colorSpace of RGB_SPACES) {
+    test_invalid_value("color", `${colorSpace}(0 0 0)`);
+}
+</script>
+</body>
+</html>

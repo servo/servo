@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>COLR foreground layer uses the fill color when the fill is opaque and stroked</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-fill-color">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-stroke">
+<link rel="match" href="webkit-text-stroke-colr-foreground-color-002-ref.html">
+<link rel="mismatch" href="webkit-text-stroke-colr-foreground-color-002-notref.html">
+<meta name="assert" content="A COLR layer using the text foreground color is painted with the fill color when the text also has a stroke.">
+<style>
+@font-face {
+  font-family: "COLR-foreground";
+  src: url("resources/COLR-foreground-color-test-font.ttf");
+}
+div {
+  font: 100px/1.2 "COLR-foreground", fantasy;
+  margin: 10px;
+}
+div { color: black; -webkit-text-fill-color: green; -webkit-text-stroke: 6px red; }
+</style>
+<div>A</div>
+</html>

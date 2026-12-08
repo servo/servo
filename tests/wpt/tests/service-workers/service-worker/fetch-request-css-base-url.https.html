@@ -2,6 +2,7 @@
 <title>Service Worker: CSS's base URL must be the response URL</title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
 <script src="resources/test-helpers.sub.js?pipe=sub"></script>
 <script>
 const SCOPE = 'resources/fetch-request-css-base-url-iframe.html';
@@ -58,10 +59,10 @@ function base_url_test(params) {
     // Test the image request.
     const base = new URL('.', document.location).href;
     assert_equals(result.url,
-                  base + params.expectImageRequestPath,
+                  new URL(params.expectImageRequestPath, base).href,
                   'request');
     assert_equals(result.referrer,
-                  base + params.expectImageRequestReferrer,
+                  new URL(params.expectImageRequestReferrer, base).href,
                   'referrer');
   }, params.description);
 }
@@ -79,6 +80,20 @@ base_url_test({
   expectImageRequestPath: 'resources/request-url-path/sample.png',
   expectImageRequestReferrer: `resources/request-url-path/${cssFile}?newResponse`,
   description: 'base URL when service worker does respondWith(new Response()).'});
+
+// A no-cors stylesheet that redirects cross-origin. The redirect target is
+// hidden from the page, so it must not be exposed as the referrer of the
+// stylesheet's subresource requests.
+const remoteResources = get_host_info().HTTPS_REMOTE_ORIGIN +
+    '/service-workers/service-worker/resources/';
+const opaqueRedirectHref = get_host_info().HTTPS_REMOTE_ORIGIN +
+    '/common/redirect.py?location=' +
+    encodeURIComponent(remoteResources + cssFile + '?secret');
+base_url_test({
+  framePath: SCOPE + '?href=' + encodeURIComponent(opaqueRedirectHref),
+  expectImageRequestPath: remoteResources + 'sample.png',
+  expectImageRequestReferrer: opaqueRedirectHref,
+  description: 'referrer of a subresource of an opaque redirected stylesheet.'});
 
 // Cleanup step: this must be the last promise_test.
 promise_test(async (t) => {

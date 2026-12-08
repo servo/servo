@@ -2731,6 +2731,56 @@ const subgraphTests = [
       }
     }
   },
+  {
+    'name': 'conv2d + reshape float32 keeps the NCHW order',
+    'graph': {
+      'inputs': {
+        'convInput': {
+          'data': [
+            1.0, 2.0, 3.0, 4.0,
+            5.0, 6.0, 7.0, 8.0,
+            9.0, 10.0, 11.0, 12.0,
+            13.0, 14.0, 15.0, 16.0
+          ],
+          'descriptor': {shape: [1, 1, 4, 4], dataType: 'float32'}
+        },
+        'convFilter': {
+          'data': [
+            0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0,
+            1.0, 0.0, 0.0,
+            0.0, 0.0, 0.0,
+            0.0, 0.0, 0.0
+          ],
+          'descriptor': {shape: [2, 1, 3, 3], dataType: 'float32'},
+          'constant': true
+        }
+      },
+      'operators': [
+        {
+          'name': 'conv2d',
+          'arguments': [{'input': 'convInput'}, {'filter': 'convFilter'}],
+          'outputs': 'convOutput'
+        },
+        {
+          'name': 'reshape',
+          'arguments': [{'input': 'convOutput'}, {'newShape': [1, 2, 4]}],
+          'outputs': 'reshapeOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'reshapeOutput': {
+          'data': [
+            6.0, 7.0, 10.0, 11.0,
+            1.0, 2.0, 5.0, 6.0
+          ],
+          'descriptor': {shape: [1, 2, 4], dataType: 'float32'}
+        }
+      }
+    }
+  },
+
 ];
 
 webnn_conformance_test(

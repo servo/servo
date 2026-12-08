@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: letter-spacing should be trimmed at soft wrap opportunities</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-end-002-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+  width: 180px;
+  margin: 5px;
+  outline: 1px solid gray;
+  letter-spacing: 20px;
+}
+</style>
+<div>XX XX XX</div>

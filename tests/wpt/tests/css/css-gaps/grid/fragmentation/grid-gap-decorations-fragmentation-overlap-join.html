@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: overlap-join uses the full row rule pattern in a fragmented grid</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#valdef-inset-value-overlap-join">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#assigning">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#fragmentation">
+<link rel="match" href="grid-gap-decorations-fragmentation-overlap-join-ref.html">
+<style>
+  body { margin: 0; }
+  .outer {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 40px;
+    width: 280px;
+    height: 190px;
+  }
+  .grid {
+    display: grid;
+    grid-template: repeat(5, 50px) / repeat(2, 50px);
+    gap: 20px;
+    row-rule: solid orange;
+    row-rule-width: 4px, repeat(auto, 8px, 12px), 20px;
+    row-rule-break: none;
+    column-rule: 8px solid blue;
+    column-rule-break: intersection;
+    column-rule-inset-junction-start: 4px;
+    column-rule-inset-junction-end: overlap-join;
+    rule-overlap: column-over-row;
+  }
+  .item { background: lightgray; }
+</style>
+<div class="outer">
+  <div class="grid">
+    <div class="item"></div><div class="item"></div>
+    <div class="item"></div><div class="item"></div>
+    <div class="item"></div><div class="item"></div>
+    <div class="item"></div><div class="item"></div>
+    <div class="item"></div><div class="item"></div>
+  </div>
+</div>

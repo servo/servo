@@ -6,13 +6,13 @@
 
 // Define the URL constants used for each type of message target, including
 // iframes and workers.
-const kDocumentMessageTarget = '../fs/resources/message-target.html';
+const kDocumentMessageTarget = '/fs/resources/message-target.html';
 const kSharedWorkerMessageTarget =
-    '../fs/resources/message-target-shared-worker.js';
+    '/fs/resources/message-target-shared-worker.js';
 const kServiceWorkerMessageTarget =
-    '../fs/resources/message-target-service-worker.js';
+    '/fs/resources/message-target-service-worker.js';
 const kDedicatedWorkerMessageTarget =
-    '../fs/resources/message-target-dedicated-worker.js';
+    '/fs/resources/message-target-dedicated-worker.js';
 
 function create_dedicated_worker(test, url) {
   const dedicated_worker = new Worker(url);

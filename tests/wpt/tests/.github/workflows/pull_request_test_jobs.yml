@@ -5,7 +5,7 @@ on:
 jobs:
   decision:
     name: ./wpt test-jobs
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     outputs:
       test_jobs: ${{ steps.test_jobs.outputs.test_jobs }}
     steps:

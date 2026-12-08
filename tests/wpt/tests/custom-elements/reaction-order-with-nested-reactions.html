@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>Custom Elements: a nested reaction invocation runs reactions that were already pending first</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/custom-elements.html#invoke-custom-element-reactions">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+test(() => {
+  const element = document.createElement("test-nested-reaction-order");
+  element.setAttribute("x", "1");
+  element.setAttribute("y", "1");
+  document.body.append(element);
+
+  const log = [];
+  class TestElement extends HTMLElement {
+    static observedAttributes = ["x", "y", "z"];
+    connectedCallback() {
+      log.push("connected");
+    }
+    attributeChangedCallback(name) {
+      log.push(name);
+      if (name == "x") {
+        this.setAttribute("z", "1");
+        log.push("x-end");
+      }
+    }
+  }
+  // The upgrade reaction queues x, y and connected before any of them run.
+  customElements.define("test-nested-reaction-order", TestElement);
+
+  assert_array_equals(log, ["x", "y", "connected", "z", "x-end"]);
+}, "Reactions pending before a nested invocation run before ones it enqueues");
+</script>

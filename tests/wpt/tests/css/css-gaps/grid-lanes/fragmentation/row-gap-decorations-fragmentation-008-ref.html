@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations Reference: Continuous row rules beneath column rules and a spanning item</title>
+<style>
+  body { margin: 0; }
+  .scene { position: relative; width: 340px; height: 120px; background: #eee; }
+  .scene > div { position: absolute; }
+  .fragment { top: 0; width: 160px; height: 100px; background: #ddd; }
+  .item { height: 40px; background: skyblue; }
+  .row-rule { top: 48px; width: 160px; height: 4px; background: gold; }
+  .column-rule { top: 0; width: 4px; height: 100px; background: navy; }
+  .span { left: 240px; top: 0; width: 40px; height: 100px; background: rgb(128 0 128 / 50%); }
+</style>
+<div class="scene">
+  <div class="fragment" style="left: 0; height: 120px"></div>
+  <div class="fragment" style="left: 180px"></div>
+  <div class="item" style="left: 0; top: 0; width: 60px"></div>
+  <div class="item" style="left: 80px; top: 0; width: 80px"></div>
+  <div class="item" style="left: 0; top: 60px; width: 60px"></div>
+  <div class="item" style="left: 80px; top: 60px; width: 80px"></div>
+  <div class="item" style="left: 180px; top: 0; width: 40px"></div>
+  <div class="item" style="left: 180px; top: 60px; width: 40px"></div>
+  <div class="item" style="left: 300px; top: 0; width: 40px"></div>
+  <div class="item" style="left: 300px; top: 60px; width: 40px"></div>
+  <div class="row-rule" style="left: 0"></div>
+  <div class="row-rule" style="left: 180px"></div>
+  <div class="column-rule" style="left: 68px"></div>
+  <div class="column-rule" style="left: 228px"></div>
+  <div class="column-rule" style="left: 288px"></div>
+  <div class="span"></div>
+</div>

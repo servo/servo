@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: row-axis subgrid contributions retain each parent's stacking constraint</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#track-sizing">
+<link rel="match" href="grid-lanes-subgrid-003-ref.html">
+<style>
+  .grid {
+    display: inline-grid;
+    grid-template-rows: max-content;
+    grid-auto-flow: column;
+    vertical-align: top;
+    border: 2px solid black;
+  }
+  .grid-lanes {
+    display: grid-lanes;
+    grid-template-rows: subgrid;
+    grid-row: 1;
+    width: 100px;
+    background: yellow;
+  }
+  .item {
+    width: 100%;
+    aspect-ratio: 1;
+    min-height: 0;
+    align-self: start;
+    background: green;
+  }
+  .grid-lanes + .grid-lanes .item { background: purple; }
+</style>
+<div id="single" class="grid"><div class="grid-lanes"><div class="item"></div></div></div>
+<div id="orthogonal" class="grid">
+  <div class="grid-lanes" style="writing-mode: vertical-rl; grid-template-rows: none; grid-template-columns: subgrid">
+    <div class="item"></div>
+  </div>
+</div>
+<div id="shared" class="grid">
+  <div class="grid-lanes"><div class="item" style="aspect-ratio: 0.5"></div></div>
+  <div class="grid-lanes" style="width: 150px"><div class="item"></div></div>
+</div>
+<div id="relayout" class="grid">
+  <div class="grid-lanes"><div class="item" style="aspect-ratio: 0.5"></div></div>
+  <div class="grid-lanes" style="width: 150px"><div class="item"></div></div>
+</div>
+<script>
+  // Lay out the shared group before changing which parent's contribution wins.
+  const relayout = document.getElementById('relayout');
+  relayout.offsetHeight;
+  const items = relayout.querySelectorAll('.item');
+  items[0].style.aspectRatio = '1';
+  items[1].style.aspectRatio = '0.5';
+  document.documentElement.classList.remove('reftest-wait');
+</script>

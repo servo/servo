@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Observable.from() iterable abort preserves subscription incumbent context</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+"use strict";
+
+const CROSS_ORIGIN_NAVIGATE_FRAME_URL =
+  get_host_info().REMOTE_ORIGIN +
+  new URL("resources/navigate-abort-frame.html", location.href).pathname;
+
+function appendBlankIframe(t) {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  document.body.appendChild(iframe);
+  return iframe;
+}
+
+function loadIframe(t, src) {
+  return new Promise((resolve) => {
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.onload = () => resolve(iframe);
+    iframe.src = src;
+    document.body.appendChild(iframe);
+  });
+}
+
+function waitForMessage(t, predicate) {
+  return new Promise((resolve) => {
+    function onMessage(event) {
+      if (predicate(event)) {
+        window.removeEventListener("message", onMessage);
+        resolve(event);
+      }
+    }
+    window.addEventListener("message", onMessage);
+    t.add_cleanup(() => window.removeEventListener("message", onMessage));
+  });
+}
+
+promise_test(async (t) => {
+  const readyPromise = waitForMessage(
+    t,
+    (e) => e.data === "navigate-intercepted"
+  );
+  const crossOriginFrame = await loadIframe(t, CROSS_ORIGIN_NAVIGATE_FRAME_URL);
+  await readyPromise;
+
+  const abortMessagePromise = waitForMessage(
+    t,
+    (e) => e.data === "cross-origin-abort"
+  );
+  // Removing the iframe synchronously cancels its intercepted navigation and
+  // aborts NavigateEvent.signal while this cross-origin parent is on the stack.
+  crossOriginFrame.remove();
+
+  const event = await abortMessagePromise;
+  assert_equals(event.origin, get_host_info().REMOTE_ORIGIN);
+  assert_not_equals(event.source, window);
+}, "Cross-origin navigation cancel preserves Observable.from(asyncIterable) subscription incumbent");
+
+promise_test(async (t) => {
+  const targetFrame = appendBlankIframe(t);
+  const subscriberFrame = appendBlankIframe(t);
+  const targetWin = targetFrame.contentWindow;
+  const subscriberWin = subscriberFrame.contentWindow;
+
+  const asyncIterable = {
+    [Symbol.asyncIterator]() {
+      const iterator = { next: () => new Promise(() => {}) };
+      Object.defineProperty(iterator, "return", {
+        get: window.postMessage.bind(window, "async-iterable-abort", "*"),
+      });
+      return iterator;
+    },
+  };
+  const observable = targetWin.Observable.from(asyncIterable);
+  const controller = new AbortController();
+
+  subscriberWin.eval(
+    "(obs, signal) => obs.subscribe({}, { signal })"
+  )(observable, controller.signal);
+
+  const messagePromise = waitForMessage(
+    t,
+    (e) => e.data === "async-iterable-abort"
+  );
+  controller.abort();
+
+  const event = await messagePromise;
+  assert_equals(event.source, subscriberWin);
+}, "Same-origin multi-realm Observable.from(asyncIterable) abort preserves subscribing incumbent");
+
+promise_test(async (t) => {
+  const targetFrame = appendBlankIframe(t);
+  const subscriberFrame = appendBlankIframe(t);
+  const targetWin = targetFrame.contentWindow;
+  const subscriberWin = subscriberFrame.contentWindow;
+
+  const syncIterable = {
+    [Symbol.iterator]() {
+      const iterator = { next: () => ({ value: 1, done: false }) };
+      Object.defineProperty(iterator, "return", {
+        get: window.postMessage.bind(window, "sync-iterable-abort", "*"),
+      });
+      return iterator;
+    },
+  };
+  const observable = targetWin.Observable.from(syncIterable);
+  const controller = new AbortController();
+  const messagePromise = waitForMessage(
+    t,
+    (e) => e.data === "sync-iterable-abort"
+  );
+
+  // Abort from `window`'s `next` callback while synchronous iteration is
+  // active so aborter, target, and subscribing incumbent all differ.
+  const abortOnNext = () => controller.abort();
+  subscriberWin.eval(
+    "(obs, next, signal) => obs.subscribe(next, { signal })"
+  )(observable, abortOnNext, controller.signal);
+
+  const event = await messagePromise;
+  assert_equals(event.source, subscriberWin);
+}, "Same-origin multi-realm Observable.from(syncIterable) abort preserves subscribing incumbent");
+
+promise_test(async (t) => {
+  const targetFrame = appendBlankIframe(t);
+  const subscriberFrame = appendBlankIframe(t);
+  const targetWin = targetFrame.contentWindow;
+  const subscriberWin = subscriberFrame.contentWindow;
+
+  let observedSource = null;
+  function onMessage(event) {
+    if (event.data === "detached-iterable-abort") {
+      observedSource = event.source;
+    }
+  }
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  const asyncIterable = {
+    [Symbol.asyncIterator]() {
+      const iterator = { next: () => new Promise(() => {}) };
+      Object.defineProperty(iterator, "return", {
+        get: window.postMessage.bind(window, "detached-iterable-abort", "*"),
+      });
+      return iterator;
+    },
+  };
+  const observable = targetWin.Observable.from(asyncIterable);
+  const controller = new AbortController();
+
+  subscriberWin.eval(
+    "(obs, signal) => obs.subscribe({}, { signal })"
+  )(observable, controller.signal);
+
+  subscriberFrame.remove();
+  controller.abort();
+
+  const flushPromise = waitForMessage(
+    t,
+    (e) => e.data === "detached-iterable-abort-flush"
+  );
+  window.postMessage("detached-iterable-abort-flush", "*");
+  await flushPromise;
+
+  // No MessageEvent with a forged source may be received.
+  assert_not_equals(observedSource, window);
+  assert_not_equals(observedSource, targetWin);
+}, "Detached subscribing incumbent does not fall back to aborting or target frame on iterable abort");
+</script>
+</body>

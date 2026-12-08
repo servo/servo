@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS reference</title>
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+.container {
+  background-color: purple;
+  border: 5px solid blue;
+  width: max-content;
+  margin: 5px;
+}
+.thing {
+  font: 20px/1 Ahem;
+  background-color: orange;
+  letter-spacing: 50px;
+  white-space: nowrap;
+}
+.min { margin: 5px; }
+.narrow { width: 80px; display: flow-root; margin: 5px; }
+.float { float: left; }
+.inline { display: inline-block; }
+.a { width: 20px; }
+.ab { width: 90px; }
+</style>
+<div class="container"><div class="thing a">a</div></div>
+<div class="container"><div class="thing ab">ab</div></div>
+<div class="container"><div class="thing a">a</div></div>
+<div class="container"><div class="thing ab">ab</div></div>
+<div class="container"><div class="thing a">a</div></div>
+<div class="container"><div class="thing ab">ab</div></div>
+<div class="thing min a">a</div>
+<div class="thing min ab">ab</div>
+<div class="narrow"><div class="thing float ab">ab</div></div>
+<div class="narrow"><div class="thing inline ab">ab</div></div>

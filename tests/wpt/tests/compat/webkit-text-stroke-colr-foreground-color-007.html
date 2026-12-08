@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>COLR foreground layer is painted with the text color's alpha applied once</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-fill-color">
+<link rel="help" href="https://compat.spec.whatwg.org/#the-webkit-text-stroke">
+<link rel="match" href="webkit-text-stroke-colr-foreground-color-007-ref.html">
+<meta name="assert" content="A COLR glyph with a semi-transparent text color is as opaque as the same glyph with an opaque color and the same element opacity.">
+<style>
+@font-face {
+  font-family: "COLR-foreground";
+  src: url("resources/COLR-foreground-color-test-font.ttf");
+}
+div {
+  font: 100px/1.2 "COLR-foreground", fantasy;
+  margin: 10px;
+}
+div { color: rgba(0, 128, 0, 0.5); }
+</style>
+<div>A</div>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: trimmed letter-spacing does not make flex items overflow or wrap</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-start-003-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=help href="https://bugzilla.mozilla.org/show_bug.cgi?id=1911756">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+.container {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 16px;
+  background-color: purple;
+  width: max-content;
+}
+.thing {
+  font: 10px/1 Ahem;
+  background-color: limegreen;
+  letter-spacing: 3px;
+  white-space: nowrap;
+}
+</style>
+<div class="container">
+  <div class="thing">
+    Thing 1
+  </div>
+  <div class="thing">
+    Thing 2
+  </div>
+</div>

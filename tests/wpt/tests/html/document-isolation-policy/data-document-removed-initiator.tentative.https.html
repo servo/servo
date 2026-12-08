@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Document-Isolation-Policy: a data: URL document inherits the policy of a document that started its navigation and was then removed</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="./resources/common.js"></script>
+<body>
+<script>
+"use strict";
+
+const dataURL = "data:text/html," + encodeURIComponent(`<script>parent.postMessage({ crossOriginIsolated, SharedArrayBuffer: typeof SharedArrayBuffer }, "*");<\/script>`);
+const isolated = { crossOriginIsolated: true, SharedArrayBuffer: "function" };
+const notIsolated = { crossOriginIsolated: false, SharedArrayBuffer: "undefined" };
+
+async function navigateFromRemovedFrame(target, url) {
+  const initiator = document.createElement("iframe");
+  await new Promise(resolve => {
+    initiator.onload = resolve;
+    initiator.srcdoc = "initiator";
+    document.body.append(initiator);
+  });
+  // A function from the frame's realm makes the frame's document the initiator.
+  initiator.contentWindow.Function("target", "url", "target.location.href = url;")(target, url);
+  initiator.remove();
+}
+
+promise_test(async t => {
+  const frame = await createFrame(t, executorURL(dip_require_corp, token()));
+  const reply = new Promise(resolve => window.onmessage = ({ data }) => resolve(data));
+  await navigateFromRemovedFrame(frame.contentWindow, dataURL);
+  assert_object_equals(await reply, notIsolated);
+}, "A data: URL document that a removed document without a policy navigated a frame with isolate-and-require-corp to is not cross-origin isolated and does not expose SharedArrayBuffer");
+
+promise_test(async t => {
+  const uuid = token();
+  const popup = window.open(executorURL(dip_require_corp, uuid));
+  t.add_cleanup(() => popup.close());
+  assert_object_equals(await runInContext(uuid, `
+    ${appendFrameScript(executorURL("", token()), "cross-origin-isolated *")}
+    const reply = new Promise(resolve => window.onmessage = ({ data }) => resolve(data));
+    await (${navigateFromRemovedFrame})(child.contentWindow, ${JSON.stringify(dataURL)});
+    return await reply;
+  `), isolated);
+}, "A data: URL document that a removed document with isolate-and-require-corp navigated a frame without a policy to is cross-origin isolated and exposes SharedArrayBuffer");
+</script>

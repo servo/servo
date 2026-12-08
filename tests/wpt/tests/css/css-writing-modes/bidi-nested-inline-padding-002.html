@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Padded inline inside a bidi isolate with a different direction than the line</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/bidi-nested-inline-padding-002-ref.html">
+<link rel=help href="https://bugzilla.mozilla.org/show_bug.cgi?id=2099055">
+<style>
+div { font: 20px/1 sans-serif; margin: 10px; }
+.r { padding-right: 10px; }
+.l { padding-left: 10px; }
+.rtl { direction: rtl; }
+.iso-rtl { direction: rtl; unicode-bidi: isolate; }
+.iso-ltr { direction: ltr; unicode-bidi: isolate; }
+</style>
+<div>&#x201c;<span class=iso-rtl><span class=r>&#x5d0;&#x5d1;1&#x5d2;</span></span>&#x201d; abc</div>
+<div>&#x201c;<span class=iso-rtl><span class=l>&#x5d0;&#x5d1;1&#x5d2;</span></span>&#x201d; abc</div>
+<div class=rtl>&#x201c;<span class=iso-ltr><span class=r>&#x5d0;&#x5d1;1&#x5d2;</span></span>&#x201d; abc</div>
+<div class=rtl>&#x201c;<span class=iso-ltr><span class=l>&#x5d0;&#x5d1;1&#x5d2;</span></span>&#x201d; abc</div>

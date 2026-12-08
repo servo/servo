@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Inherited column line names around parent auto-repeat</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#auto-repeat">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="column-line-names-011-ref.html">
+<meta name="assert" content="A grid-lanes subgrid inherits column names before, inside, and after parent auto-fill tracks, including positive and negative named occurrences at different repeat counts.">
+<style>
+  .grid-lanes {
+    display: grid-lanes;
+    grid-template-columns: [before] 20px repeat(auto-fill, [a] 50px [b]) [after] 40px [end];
+    width: 260px;
+    margin-bottom: 8px;
+    font: 10px/1 monospace;
+    background: lightgrey;
+  }
+  .wide { width: 360px; }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    background: yellow;
+  }
+  .item { height: 24px; }
+  .before { grid-column: before / a; background: green; }
+  .first { grid-column: a 1 / b 1; background: blue; }
+  .last { grid-column: a -1 / b -1; background: orange; }
+  .after { grid-column: after / end; background: purple; }
+</style>
+<div class="grid-lanes">
+  <div class="subgrid">
+    <div class="item before">1</div>
+    <div class="item first">2</div>
+    <div class="item last">3</div>
+    <div class="item after">4</div>
+  </div>
+</div>
+<div class="grid-lanes wide">
+  <div class="subgrid">
+    <div class="item before">1</div>
+    <div class="item first">2</div>
+    <div class="item last">3</div>
+    <div class="item after">4</div>
+  </div>
+</div>

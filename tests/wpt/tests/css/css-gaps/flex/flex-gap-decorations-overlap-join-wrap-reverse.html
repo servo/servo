@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations: overlap-join uses row rule widths in wrap-reverse placement order</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#valdef-inset-value-overlap-join">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#assigning">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#flex-wrap-property">
+<link rel="match" href="flex-gap-decorations-overlap-join-wrap-reverse-ref.html">
+<style>
+  body { margin: 0; }
+  .container {
+    display: flex;
+    flex-wrap: wrap-reverse;
+    width: 120px;
+    gap: 20px;
+    row-rule: solid orange;
+    row-rule-width: 4px, 16px;
+    row-rule-break: none;
+    column-rule: 8px solid blue;
+    column-rule-break: intersection;
+    column-rule-inset-junction-end: overlap-join;
+    rule-overlap: column-over-row;
+  }
+  .item {
+    width: 50px;
+    height: 50px;
+    background: lightgray;
+  }
+</style>
+<div class="container">
+  <div class="item"></div><div class="item"></div>
+  <div class="item"></div><div class="item"></div>
+  <div class="item"></div><div class="item"></div>
+</div>

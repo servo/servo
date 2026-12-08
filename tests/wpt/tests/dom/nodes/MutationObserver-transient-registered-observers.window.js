@@ -169,6 +169,37 @@ promise_test(async t => {
   assert_array_equals(order, ["observer", "promise"]);
 }, "Removing a node from an observed subtree queues the mutation observer microtask");
 
+promise_test(async t => {
+  const parent = document.createElement("div");
+  const text = parent.appendChild(document.createTextNode("text"));
+  const order = [];
+  const observer = new MutationObserver(() => order.push("observer"));
+  observer.observe(parent, { attributes: true, subtree: true });
+
+  // This queues no record, as observer does not observe childList mutations.
+  text.remove();
+  Promise.resolve().then(() => order.push("promise"));
+  parent.setAttribute("data-test", "");
+  await nextTask(t);
+
+  assert_array_equals(order, ["observer", "promise"]);
+}, "Removing a text node from an observed subtree queues the mutation observer microtask");
+
+test(() => {
+  const parent = document.createElement("div");
+  const text = parent.appendChild(document.createTextNode("text"));
+  const observer = new MutationObserver(() => {});
+  observer.observe(parent, { characterData: true, subtree: true });
+
+  text.remove();
+  text.data = "changed";
+
+  const records = observer.takeRecords();
+  assert_equals(records.length, 1);
+  assert_equals(records[0].type, "characterData");
+  assert_equals(records[0].target, text);
+}, "Character data mutations of a removed text node are observed until mutation observers are notified");
+
 test(() => {
   const { parent, child } = createTree();
   const observer = new MutationObserver(() => {});

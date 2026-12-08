@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>CSS Masking: no crash when local mask-image is referenced across shadow DOM</title>
+<link rel="help" href="https://drafts.fxtf.org/css-masking-1/#the-mask-image">
+<link rel="help" href="https://crbug.com/591913153">
+<style>.x { mask-image: url(#m); }</style>
+<div id="a">
+  <template shadowrootmode="open">
+    <style>.x { mask-image: url(#m); }</style>
+    <svg><mask id="m"></mask><clipPath><rect class="x"/></clipPath></svg>
+  </template>
+</div>
+<div id="target" style="position: absolute; top: 0; left: 0; width: 10px; height: 10px"></div>
+<svg width="20" height="20" style="position: absolute; top: 0; left: 0">
+  <clipPath id="c"><rect class="x"/></clipPath>
+  <rect id="v" width="20" height="20" clip-path="url(#c)"/>
+</svg>
+<iframe id="f" srcdoc="<div id=host><template shadowrootmode=open><slot></slot></template><div id=wrap>x</div></div>"></iframe>
+<script>
+const frame = () => new Promise(r => requestAnimationFrame(r));
+onload = async () => {
+  const doc = f.contentDocument;
+  const host = doc.getElementById('host');
+  const wrap = doc.getElementById('wrap');
+  host.append(a);
+  wrap.style.contentVisibility = 'hidden';
+  await frame();
+  f.style.contentVisibility = 'hidden';
+  await frame();
+  wrap.slot = 'x';
+  v.style.cursor = 'pointer';
+  new IntersectionObserver(() => {
+    document.documentElement.classList.remove('test-wait');
+  }, { trackVisibility: true, delay: 100 }).observe(target);
+};
+</script>
+</html>

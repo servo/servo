@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interaction.html#sequential-focus-navigation">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="resources/shadow-dom.js"></script>
+<script src="resources/focus-utils.js"></script>
+
+<div>
+  <input id=a-before>
+  <slot><slot><input id=a1><input id=a2></slot></slot>
+  <input id=a-after>
+</div>
+
+<div>
+  <input id=b-before>
+  <slot><slot><input id=b1><input id=b2></slot><input id=b3></slot>
+  <input id=b-after>
+</div>
+
+<div>
+  <input id=c-before>
+  <slot><input id=c1><slot><input id=c2><input id=c3></slot></slot>
+  <input id=c-after>
+</div>
+
+<div>
+  <input id=d-before>
+  <div id=d-outer-host style="display: contents"><template shadowrootmode=open><slot></slot></template><div id=d-inner-host style="display: contents"><template shadowrootmode=open><input id=d1><input id=d2></template></div>
+  </div>
+  <input id=d-after>
+</div>
+
+<div>
+  <input id=e-before>
+  <slot tabindex=-1><div style="display: contents"><template shadowrootmode=open><input id=e-ignored></template></div></slot><div id=e-host style="display: contents"><template shadowrootmode=open><input id=e1></template></div>
+  <input id=e-after>
+</div>
+
+<div>
+  <input id=f-before>
+  <div id=f-host1><template shadowrootmode=open><input id=f1></template></div><div id=f-host2 style="display: contents"><template shadowrootmode=open><input id=f2></template></div>
+  <input id=f-after>
+</div>
+
+<div>
+  <input id=g-before>
+  <div id=g-host1 style="display: contents"><template shadowrootmode=open><input id=g1></template></div><div id=g-host2 tabindex=0><template shadowrootmode=open><input id=g2></template></div>
+  <input id=g-after>
+</div>
+
+<script>
+promise_test(() => {
+  return assert_focus_navigation_bidirectional(
+      ['a-before', 'a1', 'a2', 'a-after']);
+}, 'Focus navigation should leave a slot nested in another slot, both without a shadow root.');
+
+promise_test(() => {
+  return assert_focus_navigation_bidirectional(
+      ['b-before', 'b1', 'b2', 'b3', 'b-after']);
+}, 'Focus navigation should leave an outer slot after visiting a nested slot followed by a sibling, both slots without a shadow root.');
+
+promise_test(() => {
+  return assert_focus_navigation_bidirectional(
+      ['c-before', 'c1', 'c2', 'c3', 'c-after']);
+}, 'Focus navigation should leave an outer slot whose last child is a nested slot, both slots without a shadow root.');
+
+promise_test(() => {
+  return assert_focus_navigation_bidirectional(
+      ['d-before', 'd-inner-host/d1', 'd-inner-host/d2', 'd-after']);
+}, 'Focus navigation should leave a display: contents shadow host slotted into another display: contents shadow host.');
+
+promise_test(() => {
+  return assert_focus_navigation_bidirectional(
+      ['e-before', 'e-host/e1', 'e-after']);
+}, 'Focus navigation should skip a display: contents shadow host nested in a slot with negative tabindex, both slot and host without a frame.');
+
+promise_test(() => {
+  return assert_focus_navigation_bidirectional(
+      ['f-before', 'f-host1/f1', 'f-host2/f2', 'f-after']);
+}, 'Backward focus navigation from a display: contents shadow host should enter the scope of a preceding shadow host with a frame.');
+
+promise_test(() => {
+  return assert_focus_navigation_bidirectional(
+      ['g-before', 'g-host1/g1', 'g-host2', 'g-host2/g2', 'g-after']);
+}, 'Forward focus navigation from a display: contents shadow host should focus a following focusable shadow host before its shadow content.');
+</script>

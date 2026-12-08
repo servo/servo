@@ -1,0 +1,23 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset=utf-8>
+<title>drawImage() applies the svgView() fragment of a CSSImageValue's URL</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<link rel="help" href="https://svgwg.org/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<link rel="match" href="drawimage_css_image_value_view_fragment-ref.html">
+<style>
+  body { margin: 0; }
+  #source { width: 10px; height: 10px; background-image: url("resources/halves.svg?css#svgView(viewBox(100,0,100,100);preserveAspectRatio(none))"); }
+  canvas { display: block; }
+</style>
+<canvas id="canvas" width="200" height="100"></canvas>
+<div id="source"></div>
+<script>
+window.addEventListener('load', () => {
+  const image = document.getElementById('source').computedStyleMap().get('background-image');
+  document.getElementById('canvas').getContext('2d').drawImage(image, 0, 0);
+  document.getElementById('source').remove();
+  // Let the canvas be presented before the screenshot.
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('reftest-wait')));
+});
+</script>

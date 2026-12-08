@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<link rel="help" href="https://www.w3.org/TR/CSS22/box.html#collapsing-margins">
+<p>Test passes if there is a filled green square.</p>
+<div style="width:100px; min-height:50px; background: green;">
+  <span><div id="child" style="width:100px; height:49px; background:green; color:green; margin-bottom:10px;">X</div></span>
+</div>
+<div style="width: 100px; height: 50px; background: green;"></div>
+<script>
+document.body.offsetHeight;
+child.firstChild.data = "Y";
+</script>

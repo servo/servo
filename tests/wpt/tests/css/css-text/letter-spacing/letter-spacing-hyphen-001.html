@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: letter-spacing before a hyphen added at a soft wrap</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-hyphen-001-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+  width: 130px;
+  hyphens: manual;
+  hyphenate-character: "-";
+  letter-spacing: 10px;
+}
+</style>
+<div>aaa&shy;aaa</div>

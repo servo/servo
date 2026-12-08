@@ -1,0 +1,38 @@
+<!doctype html>
+<html class="test-wait">
+<head>
+<meta charset="utf-8">
+<title>Focus change with dirty slot assignment while selection is active should not crash</title>
+<script>
+"use strict";
+
+window.addEventListener("load", () => {
+  const iframe = document.getElementById("frame");
+  const childDoc = iframe.contentDocument;
+  const childWin = iframe.contentWindow;
+  const host = childDoc.getElementById("host");
+
+  childWin.focus();
+  const range = childDoc.createRange();
+  range.selectNodeContents(childDoc.body);
+  const selection = childWin.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+
+  // Wait for the rendering lifecycle to commit LayoutSelection across the
+  // shadow host and slotted text before dirtying slot assignment.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      host.appendChild(childDoc.createElement("span"));
+      document.getElementById("parent-input").focus();
+      document.documentElement.classList.remove("test-wait");
+    });
+  });
+}, {once: true});
+</script>
+</head>
+<body>
+  <input id="parent-input">
+  <iframe id="frame" srcdoc="foo<div id='host'><template shadowrootmode='open'><slot></slot></template><span id='slotted'>bar</span></div>"></iframe>
+</body>
+</html>

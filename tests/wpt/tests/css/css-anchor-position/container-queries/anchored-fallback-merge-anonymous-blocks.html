@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<title>CSS Anchor Positioning: Merging anonymous inline blocks on @container anchored(fallback)</title>
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-2/#anchored-container-queries">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #target {
+    position: absolute;
+    height: 9px;
+    container-type: anchored;
+    top: 100vh;
+    position-try-fallbacks: --f;
+  }
+  @position-try --f {
+    top: 0;
+  }
+  #toggle {
+    display: block;
+  }
+  @container anchored(fallback: --f) {
+    #toggle {
+      display: none;
+    }
+  }
+</style>
+<div id="target">
+  <div></div>
+  a
+  <div id="toggle"></div>
+  <span id="elm" style="display:inline-block; width:100px;"></span>
+</div>
+<script>
+  test(() => {
+    assert_equals(elm.offsetWidth, 100);
+  }, 'Merged inline-block is laid out after @container anchored(fallback)');
+</script>

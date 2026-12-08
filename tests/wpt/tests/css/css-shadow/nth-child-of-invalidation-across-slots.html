@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>:nth-child(An+B of S) invalidation between elements assigned to different slots</title>
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#flattening">
+<link rel="help" href="https://drafts.csswg.org/selectors/#nth-child-pseudo">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .n:nth-child(odd of .sel) { color: green }
+</style>
+
+<div id="light">
+  <div class="n sel"></div>
+  <div class="n" id="eL"></div>
+  <div class="n sel"></div>
+  <div class="n sel" id="targetL"></div>
+</div>
+
+<div id="oneslot">
+  <template shadowrootmode="open"><slot></slot></template>
+  <div class="n sel"></div>
+  <div class="n" id="eO"></div>
+  <div class="n sel"></div>
+  <div class="n sel" id="targetO"></div>
+</div>
+
+<div id="twoslots">
+  <template shadowrootmode="open"><slot name="a"></slot><slot name="b"></slot></template>
+  <div slot="a" class="n sel"></div>
+  <div slot="a" class="n" id="eT"></div>
+  <div slot="a" class="n sel"></div>
+  <div slot="b" class="n sel" id="targetT"></div>
+</div>
+
+<div id="twoslotsnoflush">
+  <template shadowrootmode="open"><slot name="a"></slot><slot name="b"></slot></template>
+  <div slot="a" class="n sel"></div>
+  <div slot="a" class="n" id="eN"></div>
+  <div slot="a" class="n sel"></div>
+  <div slot="b" class="n sel" id="targetN"></div>
+</div>
+
+<div id="twoslotsremove">
+  <template shadowrootmode="open"><slot name="a"></slot><slot name="b"></slot></template>
+  <div slot="a" class="n sel"></div>
+  <div slot="a" class="n sel" id="eR"></div>
+  <div slot="a" class="n sel"></div>
+  <div slot="b" class="n sel" id="targetR"></div>
+</div>
+
+<script>
+const GREEN = "rgb(0, 128, 0)";
+const color = id => getComputedStyle(document.getElementById(id)).color;
+function check(s, flush) {
+  assert_equals(color("target" + s), GREEN, "3rd of .sel initially");
+  document.getElementById("e" + s).classList.add("sel");
+  if (flush) document.body.offsetTop;
+  assert_not_equals(color("target" + s), GREEN, "4th of .sel after the class change");
+}
+test(() => check("L", true), "light DOM siblings (control)");
+test(() => check("O", true), "host children in one slot (control)");
+test(() => check("T", true), "later sibling in another slot, with flush");
+test(() => check("N", false), "later sibling in another slot, without flush");
+test(() => {
+  assert_not_equals(color("targetR"), GREEN, "4th of .sel initially");
+  document.getElementById("eR").classList.remove("sel");
+  document.body.offsetTop;
+  assert_equals(color("targetR"), GREEN, "3rd of .sel after the class change");
+}, "later sibling in another slot, class removed, with flush");
+</script>

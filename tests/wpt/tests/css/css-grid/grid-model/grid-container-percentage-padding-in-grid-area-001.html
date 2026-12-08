@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: Percentage padding of a grid container that is a grid item resolves against its grid area</title>
+<link rel="author" title="Sammy Gill" href="mailto:sammy.gill@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#grid-model">
+<link rel="help" href="https://drafts.csswg.org/css-box-4/#padding-props">
+<link rel="match" href="grid-container-percentage-padding-in-grid-area-001-ref.html">
+<meta name="assert" content="Percentage padding on a grid container that is a grid item resolves against the inline size of its grid area (200px -> 20px), not against the outer grid container's content box, including when the outer grid container is a scroll container.">
+<style>
+    .outer {
+        display: grid;
+        grid-template-columns: 100px 200px;
+        padding: 10px;
+        width: 300px;
+        margin-bottom: 10px;
+    }
+    .scrollContainer {
+        overflow: hidden;
+    }
+    .inner {
+        display: grid;
+        grid-template-columns: 100px;
+        grid-column: 2;
+        padding: 10%;
+    }
+    .item {
+        width: 100px;
+        height: 10px;
+        background: green;
+    }
+</style>
+<p>The test passes if the green bars below are each inset 20px from the top and left edges of their grid container.</p>
+<div class="outer">
+    <div class="inner">
+        <div class="item"></div>
+    </div>
+</div>
+<div class="outer scrollContainer">
+    <div class="inner">
+        <div class="item"></div>
+    </div>
+</div>

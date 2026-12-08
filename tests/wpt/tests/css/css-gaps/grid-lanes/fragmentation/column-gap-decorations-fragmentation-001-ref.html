@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: staggered row rules in two column grid lanes fragments</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 700px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 220px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .column { top: 0; width: 4px; height: 100%; background: blue; }
+  .row { width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 32px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 48px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 64px"></div>
+    <div class="item" style="left: 0; top: 52px; height: 48px"></div>
+    <div class="item" style="left: 80px; top: 68px; height: 32px"></div>
+    <div class="item" style="left: 160px; top: 84px; height: 16px"></div>
+    <div class="row" style="left: 0; top: 40px"></div>
+    <div class="row" style="left: 80px; top: 56px"></div>
+    <div class="row" style="left: 160px; top: 72px"></div>
+    <div class="column" style="left: 68px"></div>
+    <div class="column" style="left: 148px"></div>
+  </div>
+  <div class="fragment" style="left: 240px; height: 96px">
+    <div class="item" style="left: 0; top: 0; height: 36px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 46px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 56px"></div>
+    <div class="item" style="left: 0; top: 56px; height: 40px"></div>
+    <div class="item" style="left: 80px; top: 66px; height: 30px"></div>
+    <div class="item" style="left: 160px; top: 76px; height: 20px"></div>
+    <div class="row" style="left: 0; top: 44px"></div>
+    <div class="row" style="left: 80px; top: 54px"></div>
+    <div class="row" style="left: 160px; top: 64px"></div>
+    <div class="column" style="left: 68px"></div>
+    <div class="column" style="left: 148px"></div>
+  </div>
+</div>

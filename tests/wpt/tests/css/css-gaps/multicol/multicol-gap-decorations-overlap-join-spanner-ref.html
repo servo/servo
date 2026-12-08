@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<style>
+  body { margin: 0; }
+  .columns {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, 50px);
+    gap: 20px;
+    width: 120px;
+  }
+  .item { height: 40px; background: lightgray; }
+  .before-spanner { height: 20px; }
+  .after-spanner { height: 10px; }
+  .spanner { width: 120px; height: 10px; background: silver; }
+  .row-rule { position: absolute; width: 100%; background: orange; }
+  .column-rule { position: absolute; left: 56px; width: 8px; background: blue; }
+</style>
+<div class="container">
+  <div class="columns">
+    <div class="item"></div><div class="item"></div>
+    <div class="item before-spanner"></div><div class="item before-spanner"></div>
+    <div class="row-rule" style="top: 48px; height: 4px;"></div>
+    <div class="column-rule" style="top: 6px; height: 46px;"></div>
+    <div class="column-rule" style="top: 60px; height: 14px;"></div>
+  </div>
+  <div class="spanner"></div>
+  <div class="columns">
+    <div class="item after-spanner"></div><div class="item after-spanner"></div>
+    <div class="item"></div><div class="item"></div>
+    <div class="item"></div><div class="item"></div>
+    <div class="row-rule" style="top: 16px; height: 8px;"></div>
+    <div class="row-rule" style="top: 70px; height: 20px;"></div>
+    <div class="column-rule" style="top: 6px; height: 18px;"></div>
+    <div class="column-rule" style="top: 30px; height: 60px;"></div>
+    <div class="column-rule" style="top: 90px; height: 34px;"></div>
+  </div>
+</div>

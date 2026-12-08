@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<title>CSS Containment: the last child's bottom margin does not collapse through a size-contained box that min-height makes taller</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#containment-size">
+<link rel="help" href="https://drafts.csswg.org/css2/#collapsing-margins">
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div style="width: 100px; height: 100px; background: red;">
+  <div style="width: 100px; contain: size; min-height: 50px; background: green;">
+    <div style="height: 60px; margin-bottom: 100px;"></div>
+  </div>
+  <div style="width: 100px; height: 50px; background: green;"></div>
+</div>

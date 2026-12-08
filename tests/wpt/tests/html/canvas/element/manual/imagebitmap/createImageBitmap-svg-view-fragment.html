@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>createImageBitmap() applies the svgView() fragment of an SVG image's URL</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/imagebitmap-and-animations.html#dom-createimagebitmap">
+<link rel="help" href="https://svgwg.org/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/canvas-tests.js"></script>
+<script src="../drawing-images-to-the-canvas/resources/svg-view-fragment.js"></script>
+<body>
+<svg width="200" height="100">
+  <image id="image" width="200" height="100" href="../drawing-images-to-the-canvas/resources/halves.svg?bitmap-image-element#svgView(viewBox(100,0,100,100))"/>
+</svg>
+<script>
+async function drawnBitmap(source) {
+  const bitmap = await createImageBitmap(source);
+  assert_equals(bitmap.width, 200);
+  assert_equals(bitmap.height, 100);
+  const canvas = canvasForImage();
+  canvas.getContext('2d').drawImage(bitmap, 0, 0);
+  return canvas;
+}
+
+promise_test(async () => {
+  assertView(await drawnBitmap(await loadImage(svgURL('bitmap-detached', VIEW))));
+}, 'Detached Image()');
+
+promise_test(async () => {
+  assertView(await drawnBitmap(await loadImage(svgURL('bitmap-attached', VIEW), { attach: true })));
+}, 'Attached <img>');
+
+promise_test(async () => {
+  const response = await fetch(svgURL('bitmap-blob'));
+  const url = URL.createObjectURL(await response.blob());
+  assertView(await drawnBitmap(await loadImage(url + VIEW)));
+}, 'blob: URL');
+
+promise_test(async () => {
+  const img = await loadImage(svgURL('bitmap-property'), { attach: true, style: 'link-parameters: param(--right, fuchsia)' });
+  assertNoView(await drawnBitmap(img), FUCHSIA);
+}, 'link-parameters on the <img>');
+
+promise_test(async () => {
+  if (document.readyState != 'complete')
+    await new Promise(resolve => window.addEventListener('load', resolve));
+  assertView(await drawnBitmap(document.getElementById('image')));
+}, 'SVG <image> with a relative href');
+</script>

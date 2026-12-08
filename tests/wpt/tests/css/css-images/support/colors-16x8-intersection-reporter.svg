@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"
+     width="16" height="8" viewBox="0 0 16 8">
+  <rect x="0" y="0" width="8px" height="4px" style="fill: blue"/>
+  <rect x="8" y="0" width="8px" height="4px" style="fill: black"/>
+  <rect x="0" y="4" width="8px" height="4px" style="fill: rgb(255,128,128)"/>
+  <rect x="8" y="4" width="8px" height="4px" style="fill: lime"/>
+  <script><![CDATA[
+    // Reports the size of the viewport to the embedding document, and an
+    // IntersectionObserver entry of the root element when the embedding
+    // document asks for one.
+    function reportViewport() {
+      parent.postMessage({type: 'viewport', size: [innerWidth, innerHeight]},
+                         '*');
+    }
+    function reportEntry() {
+      new IntersectionObserver((entries, observer) => {
+        observer.disconnect();
+        const r = entries[0].intersectionRect;
+        parent.postMessage({type: 'entry',
+                            intersectionRect: [r.x, r.y, r.width, r.height]},
+                           '*');
+      }).observe(document.documentElement);
+    }
+    addEventListener('load', reportViewport);
+    addEventListener('resize', reportViewport);
+    addEventListener('message', e => {
+      if (e.data == 'observe') {
+        reportEntry();
+      }
+    });
+  ]]></script>
+</svg>

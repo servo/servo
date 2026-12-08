@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates - markers whose data has ">" after the name attribute</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#the-template-element" />
+<link rel="help" href="https://dom.spec.whatwg.org/#update-attributes-from-data" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="placeholder"></div>
+<script>
+  // The HTML parser ends a processing instruction at the first ">", so these
+  // markers are inserted with DOM methods. Only the last one's data matches
+  // the pseudo-attribute grammar; the others have no attributes, so no
+  // template can target them.
+  document.getElementById("placeholder").append(
+    document.createProcessingInstruction("marker", 'name="a" ><lol'),
+    document.createProcessingInstruction("marker", 'name="b" ><lol></oops>'),
+    document.createProcessingInstruction("marker", '><lol="lol" name="c"'),
+    document.createProcessingInstruction("marker", 'name="d"'),
+  );
+</script>
+<template for="a">a</template>
+<template for="b">b</template>
+<template for="c">c</template>
+<template for="d">d</template>
+<script>
+  test(() => {
+    const placeholder = document.getElementById("placeholder");
+    assert_equals(placeholder.textContent, "d");
+    assert_equals(placeholder.childNodes.length, 4);
+    assert_equals(document.querySelectorAll("template[for]").length, 3);
+  }, "Markers whose data doesn't match the pseudo-attribute grammar have no name");
+</script>

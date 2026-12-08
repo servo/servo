@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: letter-spacing should be trimmed at end of text (shrink-to-fit)</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-end-001-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+  display: inline-block;
+  border: 1px solid gray;
+  margin: 5px;
+}
+.ls { letter-spacing: 20px; }
+</style>
+<div class=ls>XX</div>
+<div><span class=ls>XX</span>
+</div>
+<div class=ls>XX XX</div>

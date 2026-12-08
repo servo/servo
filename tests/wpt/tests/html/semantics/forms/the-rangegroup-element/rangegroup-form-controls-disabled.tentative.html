@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Rangegroup disabledness follows fieldset form-control inheritance</title>
+<link rel="help" href="https://open-ui.org/components/enhanced-range-input.explainer/#disabled-state">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<template id="fixture">
+  <form>
+    <rangegroup>
+      <legend>
+        <button id="legend-button" name="legend-button">Legend</button>
+        <textarea name="legend-text">legend</textarea>
+      </legend>
+      <button id="button" type="submit">Action</button>
+      <input name="number" type="number" value="4">
+      <textarea name="text">text</textarea>
+      <select name="select"><option value="selected">Selected</option></select>
+      <input name="range" type="range" value="25">
+      <a href="#target">Link</a>
+      <div tabindex="0">Focusable</div>
+    </rangegroup>
+  </form>
+</template>
+
+<template id="date-fixture">
+  <rangegroup disabled>
+    <legend>
+      <div><input type="date"></div>
+    </legend>
+    <legend>Second legend</legend>
+    <input type="range">
+  </rangegroup>
+</template>
+
+<script>
+function setupFixture(t) {
+  const form = document.importNode(
+      document.getElementById('fixture').content, true).firstElementChild;
+  document.body.append(form);
+  t.add_cleanup(() => form.remove());
+  return form;
+}
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  const controls = group.querySelectorAll(
+      ':scope > button, :scope > input, :scope > textarea, :scope > select');
+  const button = group.querySelector('#button');
+  let clicks = 0;
+  button.addEventListener('click', event => {
+    event.preventDefault();
+    ++clicks;
+  });
+  for (const control of controls) {
+    assert_true(control.matches(':enabled'));
+    assert_true(control.willValidate);
+  }
+  group.disabled = true;
+  button.click();
+  assert_equals(clicks, 0);
+  for (const control of controls) {
+    assert_true(control.matches(':disabled'), control.tagName);
+    assert_false(control.disabled);
+    assert_false(control.willValidate);
+    control.focus();
+    assert_not_equals(document.activeElement, control);
+  }
+  for (const control of group.querySelector('legend').children) {
+    assert_true(control.matches(':enabled'));
+    control.focus();
+    assert_equals(document.activeElement, control);
+  }
+  for (const element of group.querySelectorAll('a, [tabindex]')) {
+    assert_false(element.matches(':disabled'));
+    element.focus();
+    assert_equals(document.activeElement, element);
+  }
+  assert_array_equals([...new FormData(form).keys()], ['legend-text']);
+  group.disabled = false;
+  button.click();
+  assert_equals(clicks, 1);
+  for (const control of controls) {
+    assert_true(control.matches(':enabled'));
+    assert_true(control.willValidate);
+  }
+  assert_array_equals([...new FormData(form).keys()],
+                      ['legend-text', 'number', 'text', 'select', 'range']);
+}, 'Explicit group disabledness affects form controls but not links or tabindex elements');
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  const range = group.querySelector('[type=range]');
+  range.disabled = true;
+  assert_true(group.matches(':disabled'));
+  for (const control of group.querySelectorAll('button, textarea, select, [type=number]')) {
+    assert_true(control.matches(':enabled'));
+    control.focus();
+    assert_equals(document.activeElement, control);
+  }
+  range.disabled = false;
+  for (const control of group.querySelectorAll('button, textarea, select, [type=number]')) {
+    control.disabled = true;
+  }
+  assert_true(group.matches(':enabled'));
+}, 'Only range participants determine aggregate disabledness, which does not propagate');
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  const inner = document.createElement('rangegroup');
+  inner.innerHTML = '<input type="range"><button>Action</button>';
+  group.append(inner);
+  const outerRange = group.querySelector(':scope > input[type=range]');
+  const innerRange = inner.querySelector('input');
+  innerRange.disabled = true;
+  assert_true(inner.matches(':disabled'));
+  assert_true(group.matches(':enabled'));
+  outerRange.disabled = true;
+  innerRange.disabled = false;
+  assert_true(group.matches(':disabled'));
+  assert_true(inner.matches(':enabled'));
+  assert_true(innerRange.matches(':enabled'));
+  assert_true(inner.querySelector('button').matches(':enabled'));
+}, 'Nested-group participants do not affect the outer aggregate or inherit its aggregate state');
+
+test(t => {
+  const form = setupFixture(t);
+  const outer = form.querySelector('rangegroup');
+  const inner = document.createElement('rangegroup');
+  inner.innerHTML = '<legend><textarea></textarea></legend><button>Inner</button>';
+  outer.append(inner);
+  const button = inner.querySelector('button');
+  const textarea = inner.querySelector('textarea');
+  assert_true(button.matches(':enabled'));
+  outer.disabled = true;
+  assert_true(inner.matches(':disabled'));
+  assert_true(button.matches(':disabled'));
+  assert_true(textarea.matches(':disabled'));
+  outer.querySelector('legend').append(inner);
+  assert_true(button.matches(':enabled'));
+  assert_true(textarea.matches(':enabled'));
+  inner.disabled = true;
+  assert_true(button.matches(':disabled'));
+  assert_true(textarea.matches(':enabled'));
+}, 'Nested groups inherit explicit ancestor disabledness with independent legend exceptions');
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  const fieldset = document.createElement('fieldset');
+  fieldset.disabled = true;
+  form.append(fieldset);
+  fieldset.append(group);
+  const button = group.querySelector('#legend-button');
+  assert_true(button.matches(':disabled'));
+  fieldset.disabled = false;
+  group.disabled = true;
+  assert_true(button.matches(':enabled'));
+}, 'A rangegroup legend does not bypass a disabled ancestor fieldset');
+
+for (const atomic of [false, true]) {
+  test(t => {
+    const form = setupFixture(t);
+    const group = form.querySelector('rangegroup');
+    const legend = group.querySelector('legend');
+    const button = group.querySelector('#button');
+    const replacement = document.createElement('legend');
+    group.disabled = true;
+    assert_true(button.matches(':disabled'));
+    if (atomic) {
+      legend.moveBefore(button, null);
+    } else {
+      legend.append(button);
+    }
+    assert_true(button.matches(':enabled'));
+    group.prepend(replacement);
+    assert_true(button.matches(':disabled'));
+    if (atomic) {
+      group.moveBefore(legend, replacement);
+    } else {
+      group.insertBefore(legend, replacement);
+    }
+    assert_true(button.matches(':enabled'));
+    if (atomic) {
+      form.moveBefore(button, null);
+    } else {
+      form.append(button);
+    }
+    assert_true(button.matches(':enabled'));
+    if (atomic) {
+      group.moveBefore(button, null);
+    } else {
+      group.append(button);
+    }
+    assert_true(button.matches(':disabled'));
+    button.disabled = true;
+    group.disabled = false;
+    assert_true(button.matches(':disabled'));
+  }, `${atomic ? 'Atomic' : 'Ordinary'} control and legend moves update inherited disabledness`);
+}
+
+for (const moveLegend of [false, true]) {
+  test(t => {
+    const group = document.importNode(
+        document.getElementById('date-fixture').content, true).firstElementChild;
+    document.body.append(group);
+    t.add_cleanup(() => group.remove());
+    const date = group.querySelector('[type=date]');
+    date.focus();
+    assert_equals(document.activeElement, date);
+    const events = [];
+    date.addEventListener('blur', () => events.push('blur'));
+    date.addEventListener('focusout', () => events.push('focusout'));
+    group.moveBefore(group.querySelector(moveLegend ? 'legend' : 'div'), null);
+    assert_array_equals(events, [], 'Atomic moves do not dispatch focus events');
+    assert_true(date.matches(':disabled'), 'Disabledness updates synchronously');
+  }, `Moving a focused date input's ${moveLegend ? 'legend' : 'wrapper'} atomically does not fire focus events`);
+}
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  group.disabled = true;
+  const input = group.querySelector('[type=range]');
+  const legendButton = group.querySelector('#legend-button');
+  const destination = document.createElement('div');
+  form.append(destination);
+  assert_true(input.matches(':disabled'));
+  assert_true(legendButton.matches(':enabled'));
+  destination.moveBefore(group, null);
+  assert_true(group.matches(':disabled'));
+  assert_true(input.matches(':disabled'));
+  assert_true(legendButton.matches(':enabled'));
+  group.disabled = false;
+  input.disabled = true;
+  assert_true(group.matches(':disabled'));
+  form.moveBefore(group, destination);
+  assert_true(group.matches(':disabled'));
+  assert_true(group.querySelector('#button').matches(':enabled'));
+}, 'Moving a whole group between enabled containers preserves native and aggregate state');
+class RangeGroupTestControl extends HTMLElement {
+  static formAssociated = true;
+  constructor() {
+    super();
+    this.elementInternals = this.attachInternals();
+    this.disabledChanges = [];
+  }
+  formDisabledCallback(disabled) {
+    this.disabledChanges.push(disabled);
+  }
+}
+customElements.define('rangegroup-test-control', RangeGroupTestControl);
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  const oldLegendButton = group.querySelector('#legend-button');
+  group.disabled = true;
+  assert_true(oldLegendButton.matches(':enabled'));
+
+  const legend = document.createElement('legend');
+  const control = document.createElement('rangegroup-test-control');
+  legend.append(control);
+  assert_true(control.matches(':enabled'));
+  group.prepend(legend);
+
+  assert_array_equals(control.disabledChanges, [],
+                      'Inserting the first legend must not transiently disable its control');
+  assert_true(control.matches(':enabled'));
+  assert_true(oldLegendButton.matches(':disabled'));
+}, 'A prepended first legend does not queue spurious custom-element disabled callbacks');
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  const control = document.createElement('rangegroup-test-control');
+  control.setAttribute('name', 'custom');
+  control.elementInternals.setFormValue('value');
+  group.append(control);
+  assert_true(control.matches(':enabled'));
+  group.disabled = true;
+  assert_true(control.matches(':disabled'));
+  assert_array_equals(control.disabledChanges, [true]);
+  assert_false(new FormData(form).has('custom'));
+  group.querySelector('legend').append(control);
+  assert_true(control.matches(':enabled'));
+  assert_array_equals(control.disabledChanges, [true, false]);
+  assert_equals(new FormData(form).get('custom'), 'value');
+}, 'Form-associated custom elements inherit group disabledness and receive callbacks');
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  group.disabled = true;
+  const control = document.createElement('rangegroup-test-control');
+  group.append(control);
+  assert_true(control.matches(':disabled'));
+  assert_array_equals(control.disabledChanges, [true]);
+  group.querySelector('legend').moveBefore(control, null);
+  assert_true(control.matches(':enabled'));
+  assert_array_equals(control.disabledChanges, [true, false]);
+  group.moveBefore(control, null);
+  assert_true(control.matches(':disabled'));
+  assert_array_equals(control.disabledChanges, [true, false, true]);
+}, 'Custom-element insertion and atomic moves report inherited disabledness');
+
+for (const [tag, wrapped] of [
+  ['rangegroup', false],
+  ['rangegroup', true],
+  ['fieldset', false],
+  ['fieldset', true],
+]) {
+  test(t => {
+    const form = document.createElement('form');
+    document.body.append(form);
+    t.add_cleanup(() => form.remove());
+    const group = document.createElement(tag);
+    group.disabled = true;
+    const destination = document.createElement(tag);
+    destination.disabled = true;
+    const legend = document.createElement('legend');
+    destination.append(legend);
+    form.append(group, destination);
+    const control = document.createElement('rangegroup-test-control');
+    const moved = wrapped ? document.createElement('div') : control;
+    if (wrapped) {
+      moved.append(control);
+    }
+    group.append(moved);
+    assert_array_equals(control.disabledChanges, [true]);
+    control.disabledChanges.length = 0;
+
+    destination.moveBefore(moved, null);
+    assert_true(control.matches(':disabled'));
+    assert_array_equals(control.disabledChanges, [],
+                        'Moving between disabled groups preserves disabledness');
+
+    legend.moveBefore(moved, null);
+    assert_true(control.matches(':enabled'));
+    assert_array_equals(control.disabledChanges, [false],
+                        'Moving into the legend reports the final enabled state');
+
+    destination.moveBefore(moved, null);
+    assert_true(control.matches(':disabled'));
+    assert_array_equals(control.disabledChanges, [false, true],
+                        'Moving out of the legend reports the final disabled state');
+    control.disabledChanges.length = 0;
+
+    destination.moveBefore(moved, legend);
+    assert_true(control.matches(':disabled'));
+    assert_array_equals(control.disabledChanges, [],
+                        'Reordering within a disabled group preserves disabledness');
+
+    moved.remove();
+    assert_array_equals(control.disabledChanges, [false],
+                        'Ordinary removal still reports enabledness');
+    group.append(moved);
+    assert_array_equals(control.disabledChanges, [false, true],
+                        'Ordinary insertion still reports disabledness');
+  }, `Atomic moves between ${tag} elements report only final disabledness for a ${wrapped ? 'wrapped' : 'direct'} custom element`);
+}
+
+test(t => {
+  const form = setupFixture(t);
+  const group = form.querySelector('rangegroup');
+  group.disabled = true;
+  const firstLegend = group.querySelector('legend');
+  const secondLegend = document.createElement('legend');
+  const control = document.createElement('rangegroup-test-control');
+  secondLegend.append(control);
+  group.append(secondLegend);
+  assert_array_equals(control.disabledChanges, [true]);
+  control.disabledChanges.length = 0;
+
+  group.moveBefore(firstLegend, secondLegend);
+  assert_true(control.matches(':disabled'));
+  assert_array_equals(control.disabledChanges, [],
+                      'The first legend is unchanged after the move');
+
+  group.moveBefore(secondLegend, firstLegend);
+  assert_true(control.matches(':enabled'));
+  assert_array_equals(control.disabledChanges, [false],
+                      'Making the second legend first enables its control once');
+
+  group.moveBefore(firstLegend, secondLegend);
+  assert_true(control.matches(':disabled'));
+  assert_array_equals(control.disabledChanges, [false, true],
+                      'Restoring the first legend disables the control once');
+
+  const wrapper = document.createElement('div');
+  group.append(wrapper);
+  wrapper.moveBefore(firstLegend, null);
+  assert_true(control.matches(':enabled'));
+  assert_array_equals(control.disabledChanges, [false, true, false]);
+
+  group.moveBefore(firstLegend, secondLegend);
+  assert_true(control.matches(':disabled'));
+  assert_array_equals(control.disabledChanges, [false, true, false, true]);
+}, 'Atomic legend reordering reports only final custom-element disabledness');
+
+test(t => {
+  const container = document.createElement('div');
+  container.innerHTML = `
+    <rangegroup disabled>
+      <legend><rangegroup-test-control></rangegroup-test-control></legend>
+      <legend><rangegroup-test-control></rangegroup-test-control></legend>
+    </rangegroup>
+    <rangegroup disabled>
+      <legend><rangegroup-test-control></rangegroup-test-control></legend>
+    </rangegroup>`;
+  document.body.append(container);
+  t.add_cleanup(() => container.remove());
+  const [source, destination] = container.children;
+  const [movedControl, sourceControl, destinationControl] =
+      container.querySelectorAll('rangegroup-test-control');
+  for (const control of [movedControl, sourceControl, destinationControl]) {
+    control.disabledChanges.length = 0;
+  }
+
+  destination.moveBefore(source.firstElementChild, destination.firstElementChild);
+  assert_true(movedControl.matches(':enabled'));
+  assert_array_equals(movedControl.disabledChanges, []);
+  assert_true(sourceControl.matches(':enabled'));
+  assert_array_equals(sourceControl.disabledChanges, [false]);
+  assert_true(destinationControl.matches(':disabled'));
+  assert_array_equals(destinationControl.disabledChanges, [true]);
+}, 'An atomic legend move reports final disabledness in both groups');
+
+for (const tag of ['input', 'textarea']) {
+  test(t => {
+    const group = document.createElement('rangegroup');
+    group.disabled = true;
+    const control = document.createElement(tag);
+    if (tag === 'input') {
+      control.type = 'range';
+    }
+    group.append(control);
+    assert_true(control.matches(':disabled'), 'Before adoption');
+    const otherDocument = document.implementation.createHTMLDocument();
+    otherDocument.body.append(group);
+    t.add_cleanup(() => group.remove());
+    assert_equals(group.ownerDocument, otherDocument);
+    assert_equals(control.ownerDocument, otherDocument);
+    assert_true(control.matches(':disabled'), 'After adoption');
+    control.remove();
+    assert_true(control.matches(':enabled'), 'After removal from the group');
+  }, `Adopting a detached group preserves inherited disabledness for ${tag}`);
+}
+
+test(t => {
+  const otherDocument = document.implementation.createHTMLDocument();
+  const group = document.createElement('rangegroup');
+  const textarea = document.createElement('textarea');
+  group.append(textarea);
+  otherDocument.adoptNode(group);
+  assert_true(textarea.matches(':enabled'));
+  group.disabled = true;
+  assert_true(textarea.matches(':disabled'));
+  group.disabled = false;
+  assert_true(textarea.matches(':enabled'));
+}, 'Adopting a detached group activates disabledness checks in a fresh document');
+
+</script>

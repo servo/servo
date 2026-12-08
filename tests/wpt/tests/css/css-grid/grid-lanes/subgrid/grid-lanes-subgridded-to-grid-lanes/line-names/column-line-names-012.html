@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Column line names through reversed nested subgrids</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-line-name">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="column-line-names-012-ref.html">
+<meta name="assert" content="Nested grid-lanes subgrids reverse inherited column line coordinates across opposite directions, merge local names, and resolve positive and negative named occurrences within each span.">
+<style>
+  .grid-lanes {
+    display: grid-lanes;
+    grid-template-columns: 20px 40px 60px 80px 100px 120px;
+    width: max-content;
+    margin-bottom: 8px;
+    background: lightgrey;
+    font: 10px/1 monospace;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid [] [] [b];
+    grid-column: 2 / 6;
+    direction: rtl;
+    background: yellow;
+  }
+  .nested {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    grid-column: 2 / 5;
+    direction: ltr;
+    background: purple;
+  }
+  .item { height: 24px; background: green; }
+  .before { grid-column: 1 / b; }
+  .after { grid-column: b / -1; }
+  .merged { grid-template-columns: 20px 40px [a] 60px 80px 100px [a] 120px; }
+  .merged > .subgrid { grid-template-columns: subgrid [] [a] [a]; }
+  .merged .nested { grid-template-columns: subgrid [a]; }
+  .positive { grid-column: a 2 / a -1; }
+  .negative { grid-column: a -2 / a -1; }
+  .narrow .nested { grid-column: 2 / 4; }
+  .narrow .item { grid-column: a / a 2; }
+</style>
+<div class="grid-lanes">
+  <div class="subgrid"><div class="nested"><div class="item before">1</div></div></div>
+</div>
+<div class="grid-lanes">
+  <div class="subgrid"><div class="nested"><div class="item after">2</div></div></div>
+</div>
+<div class="grid-lanes merged">
+  <div class="subgrid"><div class="nested"><div class="item positive">3</div></div></div>
+</div>
+<div class="grid-lanes merged">
+  <div class="subgrid"><div class="nested"><div class="item negative">4</div></div></div>
+</div>
+<div class="grid-lanes merged narrow">
+  <div class="subgrid"><div class="nested"><div class="item">5</div></div></div>
+</div>

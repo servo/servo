@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<style>
+#float { float: left; width: 50px; height: 100px; }
+#ownFloat { float: right; width: 10px; height: 10px; }
+</style>
+<div style="display: flow-root; width: 200px">
+  <div id="first"><div id="float"></div></div>
+  <div id="wrapper">
+    <div id="skipped"><div>content</div><div id="ownFloat"></div></div>
+  </div>
+</div>
+<script>
+// #float intrudes into #wrapper and #skipped.
+document.body.offsetHeight;
+skipped.style.contentVisibility = "hidden";
+document.body.offsetHeight;
+// #float stops intruding into #wrapper while the layout of the content of #skipped is skipped.
+first.style.height = "200px";
+document.body.offsetHeight;
+document.getElementById("float").remove();
+// #skipped is visible again, but not laid out yet, when its own float goes.
+skipped.style.contentVisibility = "visible";
+getComputedStyle(skipped).contentVisibility;
+ownFloat.remove();
+document.body.offsetHeight;
+</script>

@@ -2,7 +2,8 @@
 # operations:
 #   - increment:
 #       Increments a value in the stash keyed by a given uuid, and returns an
-#       image file
+#       image file. With `delay=<seconds>`, waits that long before responding.
+#       With `broken`, responds with a 404 instead of the image.
 #   - read:
 #       Returns the value in the stash keyed by a given uuid or 0 otherwise.
 #       This is a read-only operation, and does not remove the value from the
@@ -10,6 +11,7 @@
 #       https://web-platform-tests.org/tools/wptserve/docs/stash.html.
 
 import os
+import time
 
 from wptserve.utils import isomorphic_decode
 
@@ -24,6 +26,12 @@ def main(request, response):
     if stash_value is None:
       stash_value = 0
     request.server.stash.put(uuid, stash_value + 1)
+
+    if b"delay" in request.GET:
+      time.sleep(float(request.GET[b"delay"]))
+
+    if b"broken" in request.GET:
+      return (404, [], "Not found")
 
     # Return a basic image.
     response_headers = [(b"Content-Type", b"image/png")]

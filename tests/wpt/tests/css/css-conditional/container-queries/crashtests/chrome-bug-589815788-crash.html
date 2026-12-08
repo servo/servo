@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>Chrome crash 589815788</title>
+<link rel="help" href="https://crbug.com/589815788">
+<div style="position: absolute; position-area: bottom">
+  <div style="container-type: inline-size">
+    <div id="c"></div>
+    <div id="d"></div>
+  </div>
+</div>
+<script>
+  document.body.offsetTop;
+  c.remove();
+  d.style.color = 'green';
+  document.body.offsetTop;
+</script>

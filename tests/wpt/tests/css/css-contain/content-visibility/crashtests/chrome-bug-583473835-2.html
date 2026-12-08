@@ -1,0 +1,17 @@
+<!doctype html>
+<link rel="help" href="https://crbug.com/583473835">
+<style>
+  body, #cq { container-type: size; }
+  @container (width < 1px) {
+    #c-v { content-visibility: hidden; }
+  }
+</style>
+<p>Pass if no crash</p>
+<div id="c-v">
+  <div id="cq"></div>
+</div>
+<script>
+  cq.offsetTop;
+  document.documentElement.style.width = "0";
+  cq.style.fontSize = "1px";
+</script>

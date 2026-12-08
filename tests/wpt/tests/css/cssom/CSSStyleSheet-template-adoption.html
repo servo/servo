@@ -57,5 +57,86 @@ test(function() {
   iframe.contentDocument.body.appendChild(host);
   assert_equals(root.adoptedStyleSheets.length, 0);
   assert_equals(adoptedStyleSheets, root.adoptedStyleSheets, "adoptedStyleSheets should be the same array");
+  iframe.remove();
 }, "adoptedStyleSheets won't be cleared when adopting into/from <template>s");
+
+test(function(t) {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const frameDoc = iframe.contentDocument;
+  const inertDoc = frameDoc.createElement("template").content.ownerDocument;
+  const host = frameDoc.createElement("div");
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = "<style>#target { color: rgb(0, 128, 0); }</style><div id='target'>text</div>";
+  const target = root.getElementById("target");
+
+  const frameSheet = new iframe.contentWindow.CSSStyleSheet();
+  const mainSheet = new CSSStyleSheet();
+  mainSheet.replaceSync("#target { --x: 1; }");
+
+  // Access the frame's style sheets for the disconnected shadow root.
+  root.styleSheets.length;
+  t.add_cleanup(() => host.remove());
+
+  // The first pass populates the frame's stale collection with [mainSheet];
+  // the second pass transitions it to [], testing shadow root dirtying behavior.
+  let n = 0;
+  for (const sheets of [[mainSheet], []]) {
+    frameDoc.adoptNode(host);
+    root.adoptedStyleSheets = [frameSheet];
+    inertDoc.appendChild(host);
+    frameSheet.replaceSync(`div { top: ${++n}px; }`);
+
+    document.body.appendChild(host);
+    root.adoptedStyleSheets = sheets;
+    assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+
+    frameDoc.body.offsetTop;
+  }
+
+  target.style.top = "0px";
+  assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+}, "Mutating constructed sheet while shadow root is connected in template document does not dirty original document");
+
+test(function(t) {
+  const iframe = document.createElement("iframe");
+  const deadIframe = document.createElement("iframe");
+  document.body.append(iframe, deadIframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const frameDoc = iframe.contentDocument;
+  const deadDoc = deadIframe.contentDocument;
+  deadIframe.remove();
+
+  const host = frameDoc.createElement("div");
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = "<style>#target { color: rgb(0, 128, 0); }</style><div id='target'>text</div>";
+  const target = root.getElementById("target");
+
+  const frameSheet = new iframe.contentWindow.CSSStyleSheet();
+  const mainSheet = new CSSStyleSheet();
+  mainSheet.replaceSync("#target { --x: 1; }");
+
+  root.styleSheets.length;
+  t.add_cleanup(() => host.remove());
+
+  let n = 0;
+  for (const sheets of [[mainSheet], []]) {
+    frameDoc.adoptNode(host);
+    root.adoptedStyleSheets = [frameSheet];
+    deadDoc.adoptNode(host);
+
+    document.body.appendChild(host);
+    root.adoptedStyleSheets = sheets;
+    frameSheet.replaceSync(`div { top: ${++n}px; }`);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+
+    frameDoc.body.offsetTop;
+  }
+
+  target.style.top = "0px";
+  assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+}, "Adopting shadow root through detached document clears constructed sheet references");
 </script>

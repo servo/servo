@@ -1,0 +1,27 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset=utf-8>
+<title>createPattern() applies the svgView() fragment of an SVG image element's href</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-createpattern">
+<link rel="help" href="https://svgwg.org/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<link rel="match" href="createpattern_svg_image_view_fragment-ref.html">
+<style>
+  body { margin: 0; }
+  canvas, svg { display: block; }
+  canvas { image-rendering: pixelated; }
+</style>
+<canvas id="canvas" width="200" height="100"></canvas>
+<svg width="0" height="0">
+  <image id="image" width="200" height="100"/>
+</svg>
+<script>
+const image = document.getElementById('image');
+image.addEventListener('load', () => {
+  const ctx = document.getElementById('canvas').getContext('2d');
+  ctx.fillStyle = ctx.createPattern(image, 'no-repeat');
+  ctx.fillRect(50, 0, 150, 100);
+  // Let the canvas be presented before the screenshot.
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('reftest-wait')));
+});
+image.setAttribute('href', 'resources/halves.svg?pattern-image-element#svgView(viewBox(100,0,100,100))');
+</script>

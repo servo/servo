@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Color HDR 1: rec2100-hlg</title>
+<link rel="help" href="https://drafts.csswg.org/css-color-hdr-1/#valdef-color-rec2100-hlg">
+<link rel="match" href="../css-color/yellowsquare-ref.html">
+<meta name="assert" content="rec2100-hlg with no alpha">
+<style>
+    body { background-color: grey; }
+    .test { background-color: red; width: 12em; height: 6em; margin-top: 0; }
+    .ref { background-color: yellow; width: 12em; height: 6em; margin-bottom: 0; }
+    /* sRGB yellow converted to rec2100-hlg */
+    .test { background-color: color(rec2100-hlg 0.741274 0.747745 0.288073); }
+</style>
+<body>
+    <p>Test passes if you see a yellow square, and no red.</p>
+    <div class="ref"></div>
+    <div class="test"></div>
+</body>

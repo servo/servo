@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<script>
+navigation.addEventListener("navigate", (event) => {
+  event.intercept({ handler: () => new Promise(() => {}) });
+  const asyncIterable = {
+    [Symbol.asyncIterator]() {
+      const iterator = { next: () => new Promise(() => {}) };
+      // Bound built-ins have no [[ScriptOrModule]], so determining the
+      // incumbent settings object during abort relies on the backup incumbent
+      // settings object stack.
+      Object.defineProperty(iterator, "return", {
+        get: parent.postMessage.bind(parent, "cross-origin-abort", "*"),
+      });
+      return iterator;
+    },
+  };
+  Observable.from(asyncIterable).subscribe({}, { signal: event.signal });
+  parent.postMessage("navigate-intercepted", "*");
+});
+navigation.navigate("#intercepted");
+</script>

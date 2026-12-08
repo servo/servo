@@ -1,0 +1,12 @@
+<!-- Requests the script_url parameter with a <script> element of the type
+     given in the script_type parameter. frame.js posts a violation to the
+     test. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'
+            src='/content-security-policy/url-hashes/tentative/support/frame.js'></script>
+    <script id='test-script' type='{{GET[script_type]}}'
+            src='{{GET[script_url]}}'></script>
+</body>
+</html>

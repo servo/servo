@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS test: trimmed letter-spacing is consistent in max-content and min-content sizing</title>
+<link rel=author href="mailto:jkew@mozilla.com">
+<link rel=match href="reference/letter-spacing-trim-start-004-ref.html">
+<link rel=help href="https://drafts.csswg.org/css-text-3/#letter-spacing-property">
+<link rel=help href="https://bugzilla.mozilla.org/show_bug.cgi?id=1911756">
+<link rel=stylesheet href="/fonts/ahem.css">
+<style>
+.flex { display: flex; }
+.grid { display: grid; }
+.container {
+  background-color: purple;
+  border: 5px solid blue;
+  width: max-content;
+  margin: 5px;
+}
+.thing {
+  font: 20px/1 Ahem;
+  background-color: orange;
+  letter-spacing: 50px;
+  white-space: nowrap;
+}
+.min { width: min-content; margin: 5px; }
+.narrow { width: 80px; display: flow-root; margin: 5px; }
+.float { float: left; }
+.inline { display: inline-block; }
+</style>
+<div class="container">
+  <div class="thing">
+    a
+  </div>
+</div>
+<div class="container">
+  <div class="thing">
+    ab
+  </div>
+</div>
+<div class="container flex">
+  <div class="thing">
+    a
+  </div>
+</div>
+<div class="container flex">
+  <div class="thing">
+    ab
+  </div>
+</div>
+<div class="container grid">
+  <div class="thing">
+    a
+  </div>
+</div>
+<div class="container grid">
+  <div class="thing">
+    ab
+  </div>
+</div>
+<div class="thing min">
+  a
+</div>
+<div class="thing min">
+  ab
+</div>
+<div class="narrow">
+  <div class="thing float">
+    ab
+  </div>
+</div>
+<div class="narrow">
+  <div class="thing inline">
+    ab
+  </div>
+</div>

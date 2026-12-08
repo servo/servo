@@ -1,0 +1,77 @@
+<!doctype html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>CSS Content Visibility: hiding ancestor of popover moved via moveBefore or slot reassignment does not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<style>
+  .lock { contain: strict; width: 200px; height: 200px; content-visibility: hidden; }
+  .pop { position: fixed; left: 0; top: 0; width: 100px; height: 100px; }
+  ::backdrop { display: none; }
+  .cq { width: 100%; height: 100px; container-type: inline-size; }
+  .target { width: 50px; height: 50px; overflow: scroll; }
+  @container (min-width: 150px) {
+    .target { display: none; }
+  }
+  #sink { display: none; }
+</style>
+<div id="sink"></div>
+<div id="source">
+  <div id="pop_moved" class="pop" popover="manual">
+    <div class="cq"><div id="t1" class="target"><div style="height:200px"></div></div></div>
+  </div>
+</div>
+<div id="lock1" class="lock"></div>
+
+<div id="host">
+  <template shadowrootmode="open">
+    <style>
+      #lock2 { contain: strict; width: 200px; height: 200px; content-visibility: hidden; }
+    </style>
+    <slot name="open"></slot>
+    <div id="lock2"><slot name="locked"></slot></div>
+  </template>
+  <div id="pop_slotted" class="pop" popover="manual" slot="open">
+    <div class="cq"><div id="t2" class="target"><div style="height:200px"></div></div></div>
+  </div>
+</div>
+
+<script>
+const frames = async n => { while (n--) await new Promise(requestAnimationFrame); };
+onload = async () => {
+  const lock2 = host.shadowRoot.getElementById('lock2');
+  lock1.style.contentVisibility = 'visible';
+  lock2.style.contentVisibility = 'visible';
+  document.body.offsetWidth;
+
+  pop_moved.showPopover();
+  pop_slotted.showPopover();
+  document.body.offsetWidth;
+  t1.scrollTop = 20;
+  t2.scrollTop = 20;
+
+  lock1.moveBefore(pop_moved, null);
+  pop_slotted.slot = 'locked';
+  document.body.offsetWidth;
+
+  lock1.style.contentVisibility = 'hidden';
+  lock2.style.contentVisibility = 'hidden';
+  document.body.offsetWidth;
+  await frames(2);
+
+  pop_moved.style.width = '200px';
+  pop_slotted.style.width = '200px';
+  document.body.offsetWidth;
+  await frames(2);
+
+  getComputedStyle(sink).display;
+  sink.moveBefore(t1, null);
+  sink.moveBefore(t2, null);
+  sink.style.color = 'red';
+  document.body.offsetWidth;
+  sink.remove();
+
+  await frames(2);
+  document.documentElement.classList.remove('test-wait');
+};
+</script>
+</html>

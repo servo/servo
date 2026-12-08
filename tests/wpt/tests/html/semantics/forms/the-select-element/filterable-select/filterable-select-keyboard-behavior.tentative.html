@@ -99,14 +99,14 @@ document.querySelectorAll('.test').forEach(testContainer => {
       select.showPicker();
     }
 
-    assert_array_equals(activeOptions(), expectedSelectedOptions,
+    assert_array_equals(activeOptions(), [],
       'Nothing should match :active-option at the start of the test.');
     assert_array_equals(selectedOptions(), expectedSelectedOptions,
       'No options should be selected at the start of the test.');
 
     input.focus();
-    assert_array_equals(activeOptions(), [optionOne],
-      'First option should match :active-option after focusing input.');
+    assert_array_equals(activeOptions(), [],
+      'Nothing should match :active-option after focusing input.');
     assert_array_equals(selectedOptions(), expectedSelectedOptions,
       'No options should be selected after focusing the input.');
     if (!dropdown) {
@@ -117,9 +117,15 @@ document.querySelectorAll('.test').forEach(testContainer => {
     }
 
     await pressKey(arrowDown);
+    assert_array_equals(activeOptions(), [optionOne],
+      'First option should match :active-option after pressing down arrow once.');
+    assert_array_equals(selectedOptions(), expectedSelectedOptions,
+      'No options should be selected after pressing down arrow once.');
+
+    await pressKey(arrowDown);
     await pressKey(arrowDown);
     assert_array_equals(activeOptions(), [optionThree],
-      'Last option should match :active-option after pressing down arrow twice.');
+      'Last option should match :active-option after pressing down arrow three times.');
     assert_array_equals(selectedOptions(), expectedSelectedOptions,
       'No options should be selected after pressing down arrow twice.');
     if (!dropdown) {
@@ -175,8 +181,8 @@ document.querySelectorAll('.test').forEach(testContainer => {
     await pressKey(spaceKey);
     assert_array_equals(selectedOptions(), [optionTwo],
       'Active option should not become selected after pressing space.');
-    assert_array_equals(activeOptions(), [optionThree],
-      'Same option should match :active-option after pressing space.');
+    assert_array_equals(activeOptions(), [],
+      'Typing a space should make no option match :active-option.');
   }, `${description}: Keyboard behavior for filterable select.`);
 });
 
@@ -228,7 +234,44 @@ promise_test(async () => {
 
   input.setAttribute('filter', select.id);
   input.focus();
-  assert_equals(select.querySelector(':active-option'), optionOne,
-    'Focusing input again should not crash when active_option_ was already set.');
+  assert_equals(select.querySelector(':active-option'), null,
+    'Focusing input again should clear the active option when active_option_ was already set.');
 }, 'No active option, removal of active option, and re-focusing.');
+
+promise_test(async t => {
+  const form = document.createElement('form');
+  const input = document.createElement('input');
+  const select = document.createElement('select');
+  select.id = 'form-select';
+  select.size = 2;
+  input.setAttribute('filter', select.id);
+  const option = document.createElement('option');
+  option.textContent = 'one';
+  select.append(option);
+  form.append(input, select);
+  document.body.append(form);
+  t.add_cleanup(() => form.remove());
+
+  let submitCount = 0;
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    submitCount++;
+  });
+
+  input.focus();
+  await pressKey(enterKey);
+  assert_equals(submitCount, 1,
+    'Pressing enter with no active option should submit the form.');
+  assert_equals(select.selectedOptions.length, 0,
+    'Pressing enter with no active option should not select anything.');
+
+  await pressKey(arrowDown);
+  assert_equals(select.querySelector(':active-option'), option,
+    'Option should become active after pressing arrow down.');
+  await pressKey(enterKey);
+  assert_equals(submitCount, 1,
+    'Pressing enter with an active option should not submit the form.');
+  assert_array_equals([...select.selectedOptions], [option],
+    'Pressing enter with an active option should select it.');
+}, 'Enter submits the form only when no option matches :active-option.');
 </script>

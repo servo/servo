@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/">
+<link rel="help" href="https://issues.chromium.org/issues/591253706">
+<style>
+#rm { columns: 3; column-fill: auto; width: 600px; height: 100px; gap: 0; }
+.rg { display: inline; margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.rf { float: left; width: 180px; }
+.ra { float: left; width: 100px; height: 120px; contain: size; }
+.rd { container: d / inline-size; }
+.rcut { display: contents; }
+@container d (min-width: 150px) { .rcut { display: block; } }
+.i { container-type: inline-size; }
+</style>
+<div id="rm"></div>
+<script>
+const f = '<fieldset class="rg"><div class="rf"><div style="height: 10px"></div><div class="ra"></div><div class="rd"><div class="rcut"><div style="height: 150px"></div><div class="i"><div class="d">x</div></div></div></div></div></fieldset>';
+const cases = [
+  `a<ruby>b${f}<rt>c</rt></ruby>`,
+  `<ruby>${f}<rt></rt></ruby>a`,
+  `a<ruby>b<rt>c${f}</rt></ruby>`,
+  `a<ruby>b<rt>${f}</rt></ruby>`,
+];
+const rm = document.getElementById('rm');
+for (const html of cases) {
+  rm.innerHTML = `<div>${html}</div>`;
+  document.body.offsetTop;
+  rm.querySelector('.rg').style.display = 'contents';
+  document.body.offsetTop;
+  const i = rm.querySelector('.i');
+  const d = rm.querySelector('.d');
+  getComputedStyle(d).color;
+  d.style.color = i.style.color = 'red';
+  document.body.offsetTop;
+}
+</script>

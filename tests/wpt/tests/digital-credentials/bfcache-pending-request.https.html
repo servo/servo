@@ -1,0 +1,226 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="timeout" content="long" />
+<title>
+  Digital Credentials: a pending request is aborted when its document enters the
+  back/forward cache
+</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/document-lifecycle.html#unloading-documents" />
+<link rel="help" href="https://w3c-fedid.github.io/digital-credentials/" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/html/browsers/browsing-the-web/back-forward-cache/resources/helper.sub.js"></script>
+<script>
+  const click = (windowHandle) =>
+    test_driver.action_sequence(
+      [
+        {
+          type: "pointer",
+          id: "mouse",
+          parameters: { pointerType: "mouse" },
+          actions: [
+            { type: "pointerMove", x: 10, y: 10, origin: "viewport" },
+            { type: "pointerDown", button: 0 },
+            { type: "pointerUp", button: 0 },
+          ],
+        },
+      ],
+      windowHandle,
+    );
+
+  promise_test(async (t) => {
+    const pageA = new RemoteContext(token());
+    const pageB = new RemoteContext(token());
+    const urlA = originSameOrigin + executorPath + pageA.context_id;
+    const urlB = originCrossSite + executorPath + pageB.context_id;
+
+    // A window from create_window() has no opener, so its page can enter the cache. The test only gets its handle.
+    const windowHandle = await test_driver.create_window();
+    await test_driver.navigate(urlA, windowHandle);
+    await pageA.execute_script(waitForPageShow);
+
+    // Scope the wallet to page A's window: the request runs there, not in the test window.
+    await test_driver.set_virtual_wallet_behavior(
+      "wait",
+      null,
+      null,
+      windowHandle,
+    );
+    t.add_cleanup(() =>
+      test_driver.set_virtual_wallet_behavior(
+        "clear",
+        null,
+        null,
+        windowHandle,
+      ),
+    );
+
+    // The request starts inside the click handler, so it runs with the user activation that click gives the page.
+    await pageA.execute_script(async () => {
+      const { makeGetOptions } =
+        await import("/digital-credentials/support/helper.js");
+      addEventListener(
+        "click",
+        () => {
+          window.request = navigator.credentials.get(
+            makeGetOptions({ protocol: "org-iso-mdoc" }),
+          );
+          window.request.catch(() => {});
+        },
+        { once: true },
+      );
+    });
+    await click(windowHandle);
+
+    // Racing the request itself against a resolved promise reports "pending" only if the request has not settled.
+    const stateBeforeLeaving = await pageA.execute_script(() =>
+      window.request === undefined
+        ? "no request"
+        : Promise.race([window.request, Promise.resolve("pending")]).then(
+            (value) => (value === "pending" ? "pending" : "settled"),
+            () => "settled",
+          ),
+    );
+    assert_equals(
+      stateBeforeLeaving,
+      "pending",
+      "the click started a request that is still pending",
+    );
+
+    // Inline navigateAndThenBack() so the test window can click page B while page A is cached.
+    await pageA.execute_script(
+      (url) => {
+        prepareNavigation(() => {
+          location.href = url;
+        });
+      },
+      [urlB],
+    );
+    await pageB.execute_script(waitForPageShow);
+
+    // Run a request on page B before going back so a lazy abort on pageshow rejects with NotAllowedError.
+    await test_driver.set_virtual_wallet_behavior(
+      "respond",
+      "org-iso-mdoc",
+      { response: "pageB-response" },
+      windowHandle,
+    );
+    await pageB.execute_script(async () => {
+      const { makeGetOptions } =
+        await import("/digital-credentials/support/helper.js");
+      addEventListener(
+        "click",
+        () => {
+          window.request = navigator.credentials.get(
+            makeGetOptions({ protocol: "org-iso-mdoc" }),
+          );
+        },
+        { once: true },
+      );
+    });
+    await click(windowHandle);
+    const pageBOutcome = await pageB.execute_script(() =>
+      window.request === undefined
+        ? { error: "no request" }
+        : window.request.then(
+            (credential) => ({
+              protocol: credential.protocol,
+              response: credential.data.response,
+            }),
+            (error) => ({ error: error?.name }),
+          ),
+    );
+    assert_equals(
+      pageBOutcome.error,
+      undefined,
+      `a request on page B starts while page A is cached (got ${pageBOutcome.error})`,
+    );
+    assert_equals(
+      pageBOutcome.protocol,
+      "org-iso-mdoc",
+      "a request on page B starts while page A is cached",
+    );
+    assert_equals(
+      pageBOutcome.response,
+      "pageB-response",
+      "the page B request returns the expected response",
+    );
+
+    await pageB.execute_script(() => {
+      prepareNavigation(() => {
+        history.back();
+      });
+    });
+    await pageA.execute_script(waitForPageShow);
+    await assert_bfcached(pageA);
+
+    // The promise lives in page A, so promise_rejects_dom() cannot take it. Describe the rejection there and assert it here.
+    const rejection = await pageA.execute_script(() =>
+      window.request.then(
+        () => {
+          throw new Error(
+            "get() fulfilled instead of rejecting with AbortError",
+          );
+        },
+        (error) => ({
+          isDOMException: error instanceof DOMException,
+          name: error?.name,
+        }),
+      ),
+    );
+    assert_true(rejection.isDOMException, "get() rejects with a DOMException");
+    assert_equals(rejection.name, "AbortError", "get() rejects with AbortError");
+
+    // A second request can only start if the aborted one left the coordinator idle.
+    await test_driver.set_virtual_wallet_behavior(
+      "respond",
+      "org-iso-mdoc",
+      { response: "second-response" },
+      windowHandle,
+    );
+    await pageA.execute_script(async () => {
+      const { makeGetOptions } =
+        await import("/digital-credentials/support/helper.js");
+      addEventListener(
+        "click",
+        () => {
+          window.secondRequest = navigator.credentials.get(
+            makeGetOptions({ protocol: "org-iso-mdoc" }),
+          );
+        },
+        { once: true },
+      );
+    });
+    await click(windowHandle);
+    const secondOutcome = await pageA.execute_script(() =>
+      window.secondRequest === undefined
+        ? { error: "no request" }
+        : window.secondRequest.then(
+            (credential) => ({
+              protocol: credential.protocol,
+              response: credential.data.response,
+            }),
+            (error) => ({ error: error?.name }),
+          ),
+    );
+    assert_equals(
+      secondOutcome.error,
+      undefined,
+      `a second request starts after the first was aborted (got ${secondOutcome.error})`,
+    );
+    assert_equals(
+      secondOutcome.protocol,
+      "org-iso-mdoc",
+      "a second request starts after the first was aborted",
+    );
+    assert_equals(
+      secondOutcome.response,
+      "second-response",
+      "the second request returns the expected response",
+    );
+  }, "A pending request is aborted when its document enters the back/forward cache.");
+</script>

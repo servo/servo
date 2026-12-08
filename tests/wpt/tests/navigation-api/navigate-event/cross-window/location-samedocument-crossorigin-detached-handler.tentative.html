@@ -1,0 +1,76 @@
+<!doctype html>
+<link rel="help" href="https://github.com/whatwg/webidl/issues/993">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  let globalErrorFired = false;
+  let unhandledRejectionFired = false;
+  const onError = () => { globalErrorFired = true; };
+  const onUnhandledRejection = () => { unhandledRejectionFired = true; };
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onUnhandledRejection);
+  t.add_cleanup(() => {
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onUnhandledRejection);
+  });
+
+  const iframeURL = new URL(
+      "resources/cross-origin-detached-handler-helper.html", location.href);
+  iframeURL.hostname = get_host_info().REMOTE_HOST;
+
+  const iframe = document.createElement("iframe");
+  iframe.src = iframeURL.href;
+  document.body.append(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  await new Promise(resolve => {
+    window.addEventListener("message", function onReady(e) {
+      if (e.data && e.data.type === "ready") {
+        window.removeEventListener("message", onReady);
+        resolve();
+      }
+    });
+  });
+
+  for (const hash of ["#handler", "#precommit"]) {
+    const navigateErrorPromise = new Promise(resolve => {
+      window.addEventListener("message", function onNavigateError(e) {
+        if (e.data && e.data.type === "navigateerror" && e.data.hash === hash) {
+          window.removeEventListener("message", onNavigateError);
+          resolve(e.data);
+        }
+      });
+    });
+
+    let threw = false;
+    try {
+      iframe.contentWindow.location.href = iframeURL.href + hash;
+    } catch (e) {
+      void e?.name;
+      void e?.leaked;
+      threw = true;
+    }
+    assert_false(
+        threw,
+        `cross-origin location.href assignment must not throw synchronously for ${hash}`);
+
+    const report = await navigateErrorPromise;
+    assert_true(
+        report.isOwnRealmError,
+        `navigateerror.error must be an own-realm Error for ${hash}`);
+    assert_false(
+        report.isDetachedError,
+        `navigateerror.error must not be an instance of DetachedError for ${hash}`);
+    assert_false(
+        report.detachedGetterRan,
+        `detached realm's Error.prototype getter must never run for ${hash}`);
+    assert_false(globalErrorFired, `no global error event must fire for ${hash}`);
+    assert_false(
+        unhandledRejectionFired,
+        `no unhandledrejection event must fire for ${hash}`);
+  }
+}, "same-site cross-origin same-document location.href navigation with detached-iframe intercept handlers");
+</script>

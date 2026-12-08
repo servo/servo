@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Stroke-box transform with non-scaling-stroke text descendants</title>
+<link rel="help" href="https://drafts.csswg.org/css-transforms-1/#transform-box">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/9640">
+<svg width="200" height="100">
+  <g style="transform-box: stroke-box; transform: translateX(25%)" stroke="black">
+    <text x="10" y="30" vector-effect="non-scaling-stroke">A</text>
+    <text x="10" y="60">B<tspan vector-effect="non-scaling-stroke">C</tspan></text>
+  </g>
+</svg>

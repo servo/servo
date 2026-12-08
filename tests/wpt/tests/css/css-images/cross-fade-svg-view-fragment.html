@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>cross-fade() applies the svgView() fragment of an input image's URL</title>
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#cross-fade-function">
+<link rel="help" href="https://svgwg.org/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<link rel="match" href="cross-fade-svg-view-fragment-ref.html">
+<meta name="assert" content="The view selects the lime right half and stretches it over the whole image.">
+<style>
+  body { margin: 0; }
+  div {
+    width: 200px;
+    height: 100px;
+    background-image: cross-fade(url("support/blue-lime-200x100.svg#svgView(viewBox(100,0,100,100);preserveAspectRatio(none))") 100%);
+  }
+</style>
+<div></div>

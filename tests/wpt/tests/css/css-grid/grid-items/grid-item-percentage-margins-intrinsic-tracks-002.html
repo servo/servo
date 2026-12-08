@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Percentage margin of a grid item in an intrinsic row</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#item-margins">
+<link rel="match" href="grid-item-percentage-margins-intrinsic-tracks-002-ref.html">
+<meta name="assert" content="Checks that a grid item's percentage margin in the block axis resolves against the inline size of its grid area for its contribution to a max-content row.">
+<style>
+.grid {
+  display: grid;
+  grid-template-columns: 100px;
+  grid-template-rows: max-content;
+  width: 100px;
+  min-height: 100px;
+  background-color: red;
+}
+.item {
+  grid-area: 1 / 1;
+  margin-top: 100%;
+}
+.cover {
+  grid-area: 1 / 1;
+  max-height: 100px;
+  background-color: green;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div class="grid">
+  <div class="item"></div>
+  <div class="cover"></div>
+</div>

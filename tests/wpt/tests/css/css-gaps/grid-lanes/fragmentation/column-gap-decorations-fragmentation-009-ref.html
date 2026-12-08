@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: Row rule colors continue in each column track</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 300px; height: 120px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 140px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .column-rule { left: 68px; top: 0; width: 4px; height: 100%; background: blue; }
+  .row-rule { width: 60px; height: 4px; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 120px">
+    <div class="item" style="left: 0; top: 0; height: 24px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 34px"></div>
+    <div class="item" style="left: 0; top: 44px; height: 76px"></div>
+    <div class="item" style="left: 80px; top: 54px; height: 66px"></div>
+    <div class="row-rule" style="left: 0; top: 32px; background: orange"></div>
+    <div class="row-rule" style="left: 80px; top: 42px; background: orange"></div>
+    <div class="column-rule"></div>
+  </div>
+  <div class="fragment" style="left: 160px; height: 116px">
+    <div class="item" style="left: 0; top: 0; height: 24px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 40px"></div>
+    <div class="item" style="left: 0; top: 44px; height: 20px"></div>
+    <div class="item" style="left: 80px; top: 60px; height: 24px"></div>
+    <div class="item" style="left: 0; top: 84px; height: 20px"></div>
+    <div class="item" style="left: 80px; top: 104px; height: 12px"></div>
+    <div class="row-rule" style="left: 0; top: 32px; background: teal"></div>
+    <div class="row-rule" style="left: 80px; top: 48px; background: teal"></div>
+    <div class="row-rule" style="left: 0; top: 72px; background: purple"></div>
+    <div class="row-rule" style="left: 80px; top: 92px; background: purple"></div>
+    <div class="column-rule"></div>
+  </div>
+</div>

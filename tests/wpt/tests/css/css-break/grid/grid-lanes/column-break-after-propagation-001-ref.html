@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference for break-after propagation from column grid lanes</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<style>
+  .box {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    background: lightgray;
+  }
+  .box > div { position: absolute; }
+  .col1 { top: 0; left: 0; width: 25px; height: 50px; background: blue; }
+  .col2 { top: 0; left: 25px; width: 25px; height: 50px; background: teal; }
+  .after { top: 0; left: 50px; width: 50px; height: 50px; background: green; }
+</style>
+<div class="box">
+  <div class="col1"></div>
+  <div class="col2"></div>
+  <div class="after"></div>
+</div>

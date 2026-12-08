@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Declarative Fragment: template src rejects non-HTML targets</title>
+<link rel="help" href="https://github.com/WICG/declarative-partial-updates">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+
+<svg id="svg-target"><?start name="svg-marker"?>Original<?end?></svg>
+<template id="svg-tpl"
+          for="svg-marker"
+          src="../resources/chunked-html.py?delay=0&mime=text/fragment&chunk1=%3Cg%20id%3D%22svg-patched%22%3ESVG_PATCHED%3C%2Fg%3E"></template>
+
+<math id="math-target"><?start name="math-marker"?>Original<?end?></math>
+<template id="math-tpl"
+          for="math-marker"
+          src="../resources/chunked-html.py?delay=0&mime=text/fragment&chunk1=%3Cmi%20id%3D%22math-patched%22%3EMATH_PATCHED%3C%2Fmi%3E"></template>
+
+<svg id="svg-point-target"><?marker name="svg-point-marker"?></svg>
+<template id="svg-point-tpl"
+          for="svg-point-marker"
+          src="../resources/chunked-html.py?delay=0&mime=text/fragment&chunk1=%3Cg%20id%3D%22svg-point-patched%22%3ESVG_POINT_PATCHED%3C%2Fg%3E"></template>
+
+<div id="html-target"><?start name="html-marker"?>Original<?end?></div>
+<template id="html-tpl"
+          for="html-marker"
+          src="../resources/chunked-html.py?delay=0&mime=text/fragment&chunk1=%3Cspan%20id%3D%22html-patched%22%3EHTML_OK%3C%2Fspan%3E"></template>
+
+<script>
+function processingInstructions(root) {
+  const walker = root.ownerDocument.createTreeWalker(
+    root, NodeFilter.SHOW_PROCESSING_INSTRUCTION);
+  const result = [];
+  while (walker.nextNode()) {
+    result.push(walker.currentNode);
+  }
+  return result;
+}
+
+function waitForElement(container, selector) {
+  return new Promise(resolve => {
+    const existing = container.querySelector(selector);
+    if (existing) {
+      resolve(existing);
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      const found = container.querySelector(selector);
+      if (found) {
+        observer.disconnect();
+        resolve(found);
+      }
+    });
+    observer.observe(container, { childList: true, subtree: true });
+  });
+}
+
+promise_test(async () => {
+  const htmlTarget = document.getElementById("html-target");
+  const htmlPatched = await waitForElement(htmlTarget, "#html-patched");
+  assert_equals(htmlPatched.textContent, "HTML_OK");
+
+  // Allow time for any erroneous fetches or tasks to settle.
+  await new Promise(resolve => step_timeout(resolve, 100));
+
+  const svgTarget = document.getElementById("svg-target");
+  const svgPis = processingInstructions(svgTarget);
+  assert_equals(svgPis.length, 2, "<svg> <?start?> and <?end?> markers must remain");
+  assert_equals(svgPis[0].target, "start");
+  assert_equals(svgPis[1].target, "end");
+  assert_equals(svgTarget.textContent, "Original", "<svg> original content must remain");
+  assert_equals(document.getElementById("svg-patched"), null);
+  assert_not_equals(document.getElementById("svg-tpl"), null,
+    "<template for src> targeting <svg> must remain attached");
+
+  const mathTarget = document.getElementById("math-target");
+  const mathPis = processingInstructions(mathTarget);
+  assert_equals(mathPis.length, 2, "<math> <?start?> and <?end?> markers must remain");
+  assert_equals(mathPis[0].target, "start");
+  assert_equals(mathPis[1].target, "end");
+  assert_equals(mathTarget.textContent, "Original", "<math> original content must remain");
+  assert_equals(document.getElementById("math-patched"), null);
+  assert_not_equals(document.getElementById("math-tpl"), null,
+    "<template for src> targeting <math> must remain attached");
+
+  const svgPointTarget = document.getElementById("svg-point-target");
+  const svgPointPis = processingInstructions(svgPointTarget);
+  assert_equals(svgPointPis.length, 1, "<svg> <?marker?> PI must remain");
+  assert_equals(svgPointPis[0].target, "marker");
+  assert_equals(document.getElementById("svg-point-patched"), null);
+  assert_not_equals(document.getElementById("svg-point-tpl"), null);
+}, "<template for src> rejects <svg> and <math> targets, preserving markers and original content");
+</script>
+</body>

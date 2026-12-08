@@ -1,0 +1,126 @@
+<!DOCTYPE HTML>
+<meta charset=utf-8>
+<title>Long Animation Frame Timing: opaque scripts should not expose //# sourceURL</title>
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/utils.js"></script>
+
+<body>
+<h1>Long Animation Frame: //# sourceURL in opaque scripts</h1>
+<div id="log"></div>
+<script>
+
+const {REMOTE_ORIGIN} = get_host_info();
+
+function scriptURL(path, cors) {
+  const url = new URL(path, REMOTE_ORIGIN);
+  if (cors) {
+    url.searchParams.set("pipe", "header(Access-Control-Allow-Origin, *)");
+  }
+  return url.href;
+}
+
+promise_test(async t => {
+  const VERY_LONG_FRAME_DURATION = 360;
+  const url = scriptURL("/long-animation-frame/resources/promise-generates-loaf-sourceurl.js", false);
+  const [entry, script] = await expect_long_frame_with_script((t, busy_wait) => {
+    const script = document.createElement("script");
+    script.src = url;
+    document.body.appendChild(script);
+    t.add_cleanup(() => script.remove());
+  }, script => script.duration >= VERY_LONG_FRAME_DURATION - 5, t);
+
+  assert_false(script.sourceURL.includes("leaked.example"),
+      `Opaque script must not expose //# sourceURL: ${script.sourceURL}`);
+  assert_true(script.sourceURL === url || script.sourceURL === "",
+      `Unexpected sourceURL for opaque script: ${script.sourceURL}`);
+  assert_equals(script.sourceCharPosition, -1);
+  assert_equals(script.sourceLine, -1);
+  assert_equals(script.sourceColumn, -1);
+}, "No-CORS classic script promise attribution must not expose //# sourceURL");
+
+promise_test(async t => {
+  const VERY_LONG_FRAME_DURATION = 360;
+  const url = scriptURL("/long-animation-frame/resources/promise-generates-loaf-sourceurl.js", true);
+  const [entry, script] = await expect_long_frame_with_script((t, busy_wait) => {
+    const script = document.createElement("script");
+    script.src = url;
+    script.crossOrigin = "anonymous";
+    document.body.appendChild(script);
+    t.add_cleanup(() => script.remove());
+  }, script => script.duration >= VERY_LONG_FRAME_DURATION - 5, t);
+
+  assert_equals(script.sourceURL, "https://leaked.example/secret.js");
+}, "CORS-ok classic script promise attribution may expose //# sourceURL");
+
+promise_test(async t => {
+  const VERY_LONG_FRAME_DURATION = 360;
+  const url = scriptURL("/long-animation-frame/resources/eval-promise-generates-loaf-sourceurl.js", false);
+  const [entry, script] = await expect_long_frame_with_script((t, busy_wait) => {
+    const script = document.createElement("script");
+    script.src = url;
+    document.body.appendChild(script);
+    t.add_cleanup(() => script.remove());
+  }, script => script.duration >= VERY_LONG_FRAME_DURATION - 5, t);
+
+  assert_equals(script.sourceURL, "",
+      "Opaque eval must report empty sourceURL instead of //# sourceURL");
+  assert_equals(script.sourceCharPosition, -1);
+  assert_equals(script.sourceLine, -1);
+  assert_equals(script.sourceColumn, -1);
+}, "eval inside no-CORS classic script promise attribution must not expose //# sourceURL");
+
+promise_test(async t => {
+  const VERY_LONG_FRAME_DURATION = 360;
+  const url = scriptURL("/long-animation-frame/resources/raf-generates-loaf-sourceurl.js", false);
+  const [entry, script] = await expect_long_frame_with_script((t, busy_wait) => {
+    const script = document.createElement("script");
+    script.src = url;
+    document.body.appendChild(script);
+    t.add_cleanup(() => script.remove());
+  }, script => script.duration >= VERY_LONG_FRAME_DURATION - 5, t);
+
+  assert_false(script.sourceURL.includes("leaked.example"),
+      `Opaque script must not expose //# sourceURL: ${script.sourceURL}`);
+  assert_true(script.sourceURL === url || script.sourceURL === "",
+      `Unexpected sourceURL for opaque script: ${script.sourceURL}`);
+  assert_equals(script.sourceCharPosition, -1);
+  assert_equals(script.sourceLine, -1);
+  assert_equals(script.sourceColumn, -1);
+}, "No-CORS classic script callback attribution must not expose //# sourceURL");
+
+promise_test(async t => {
+  const VERY_LONG_FRAME_DURATION = 360;
+  const url = scriptURL("/long-animation-frame/resources/raf-generates-loaf-sourceurl.js", true);
+  const [entry, script] = await expect_long_frame_with_script((t, busy_wait) => {
+    const script = document.createElement("script");
+    script.src = url;
+    script.crossOrigin = "anonymous";
+    document.body.appendChild(script);
+    t.add_cleanup(() => script.remove());
+  }, script => script.duration >= VERY_LONG_FRAME_DURATION - 5, t);
+
+  assert_equals(script.sourceURL, "https://leaked.example/secret-callback.js");
+}, "CORS-ok classic script callback attribution may expose //# sourceURL");
+
+promise_test(async t => {
+  const VERY_LONG_FRAME_DURATION = 360;
+  const url = scriptURL("/long-animation-frame/resources/eval-raf-generates-loaf-sourceurl.js", false);
+  const [entry, script] = await expect_long_frame_with_script((t, busy_wait) => {
+    const script = document.createElement("script");
+    script.src = url;
+    document.body.appendChild(script);
+    t.add_cleanup(() => script.remove());
+  }, script => script.duration >= VERY_LONG_FRAME_DURATION - 5, t);
+
+  assert_equals(script.sourceURL, "",
+      "Opaque eval callback must report empty sourceURL instead of //# sourceURL");
+  assert_equals(script.sourceCharPosition, -1);
+  assert_equals(script.sourceLine, -1);
+  assert_equals(script.sourceColumn, -1);
+}, "eval inside no-CORS classic script callback attribution must not expose //# sourceURL");
+
+</script>
+</body>

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Color HDR 1: rec2100-hlg</title>
+<link rel="help" href="https://drafts.csswg.org/css-color-hdr-1/#valdef-color-rec2100-hlg">
+<link rel="match" href="../css-color/greensquare-ref.html">
+<meta name="assert" content="rec2100-hlg with no alpha">
+<style>
+    .test { background-color: red; width: 12em; height: 12em; }
+    .test { background-color: color(rec2100-hlg 0.237692 0.397205 0.122886); } /* green (sRGB #008000) converted to rec2100-hlg */
+</style>
+<body>
+    <p>Test passes if you see a green square, and no red.</p>
+    <div class="test"></div>
+</body>

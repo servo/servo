@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>EventTarget.when() Observable preserves subscription incumbent context</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+"use strict";
+
+const CROSS_ORIGIN_FOCUS_FRAME_URL =
+  get_host_info().REMOTE_ORIGIN +
+  new URL("resources/focus-frame.html", location.href).pathname;
+
+function appendBlankIframe(t) {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  document.body.appendChild(iframe);
+  return iframe;
+}
+
+function loadIframe(t, src) {
+  return new Promise((resolve) => {
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.onload = () => resolve(iframe);
+    iframe.src = src;
+    document.body.appendChild(iframe);
+  });
+}
+
+function waitForMessage(t, predicate) {
+  return new Promise((resolve) => {
+    function onMessage(event) {
+      if (predicate(event)) {
+        window.removeEventListener("message", onMessage);
+        resolve(event);
+      }
+    }
+    window.addEventListener("message", onMessage);
+    t.add_cleanup(() => window.removeEventListener("message", onMessage));
+  });
+}
+
+promise_test(async (t) => {
+  const crossOriginFrame = await loadIframe(t, CROSS_ORIGIN_FOCUS_FRAME_URL);
+  const input = document.createElement("input");
+  document.body.appendChild(input);
+  t.add_cleanup(() => {
+    input.remove();
+    delete Event.prototype.then;
+  });
+
+  input.focus();
+
+  // Bound built-ins have no [[ScriptOrModule]], so determining the incumbent
+  // settings object relies on the backup incumbent settings object stack
+  // during the synchronous `blur` dispatch triggered by cross-origin `focus()`.
+  Object.defineProperty(Event.prototype, "then", {
+    configurable: true,
+    get: Reflect.set.bind(
+      null,
+      crossOriginFrame.contentWindow,
+      "location",
+      "javascript:void(0)"
+    ),
+  });
+
+  // Attach `.then()` directly rather than using `promise_rejects_dom()`, which
+  // re-wraps the promise via `resolve()` and would re-read `Event.prototype.then`
+  // in this realm if the promise erroneously fulfilled with the Event.
+  const errorPromise = input.when("blur").first().then(
+    () => {
+      assert_unreached("cross-origin javascript: navigation should reject");
+    },
+    (e) => e
+  );
+
+  crossOriginFrame.contentWindow.postMessage("focus", "*");
+  const error = await errorPromise;
+  assert_throws_dom("SecurityError", () => {
+    throw error;
+  });
+}, "Cross-origin focus() -> blur preserves subscription incumbent in EventTarget.when().first()");
+
+promise_test(async (t) => {
+  const dataHtml = `<!DOCTYPE html><script>
+    Object.defineProperty(Event.prototype, "then", {
+      configurable: true,
+      get: parent.postMessage.bind(parent, "data-pagehide", "*"),
+    });
+    window.when("pagehide").first();
+  <\/script>`;
+
+  const dataFrame = await loadIframe(
+    t,
+    "data:text/html;charset=utf-8," + encodeURIComponent(dataHtml)
+  );
+
+  const messagePromise = waitForMessage(t, (e) => e.data === "data-pagehide");
+  // Removing the iframe synchronously dispatches `pagehide` while this parent
+  // frame is on the JS stack.
+  dataFrame.remove();
+
+  const event = await messagePromise;
+  assert_equals(event.origin, "null");
+  assert_not_equals(event.source, window);
+}, "Removing a data: iframe preserves its opaque incumbent during pagehide");
+
+promise_test(async (t) => {
+  const targetFrame = appendBlankIframe(t);
+  const subscriberFrame = appendBlankIframe(t);
+  const targetWin = targetFrame.contentWindow;
+  const subscriberWin = subscriberFrame.contentWindow;
+
+  t.add_cleanup(() => {
+    delete targetWin.Event.prototype.then;
+  });
+
+  Object.defineProperty(targetWin.Event.prototype, "then", {
+    configurable: true,
+    get: window.postMessage.bind(window, "multi-realm", "*"),
+  });
+
+  const messagePromise = waitForMessage(t, (e) => e.data === "multi-realm");
+
+  // Subscribe from `subscriberWin` on `targetWin`'s EventTarget, then dispatch
+  // from `window` so dispatcher, target, and incumbent all differ.
+  subscriberWin.eval("(target => target.when('test').first())")(targetWin);
+  targetWin.dispatchEvent(new targetWin.Event("test"));
+
+  const event = await messagePromise;
+  assert_equals(event.source, subscriberWin);
+}, "Same-origin multi-realm EventTarget.when() preserves subscribing incumbent");
+
+promise_test(async (t) => {
+  const targetFrame = appendBlankIframe(t);
+  const subscriberFrame = appendBlankIframe(t);
+  const targetWin = targetFrame.contentWindow;
+  const subscriberWin = subscriberFrame.contentWindow;
+
+  t.add_cleanup(() => {
+    delete targetWin.Event.prototype.then;
+  });
+
+  let observedSource = null;
+  function onMessage(event) {
+    if (event.data === "detached-incumbent") {
+      observedSource = event.source;
+    }
+  }
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  Object.defineProperty(targetWin.Event.prototype, "then", {
+    configurable: true,
+    get: window.postMessage.bind(window, "detached-incumbent", "*"),
+  });
+
+  subscriberWin.eval("(target => target.when('test').first())")(targetWin);
+
+  subscriberFrame.remove();
+  targetWin.dispatchEvent(new targetWin.Event("test"));
+
+  const flushPromise = waitForMessage(
+    t,
+    (e) => e.data === "detached-incumbent-flush"
+  );
+  window.postMessage("detached-incumbent-flush", "*");
+  await flushPromise;
+
+  // No MessageEvent with a forged source may be received.
+  assert_not_equals(observedSource, window);
+  assert_not_equals(observedSource, targetWin);
+}, "Detached subscribing incumbent does not fall back to dispatching or target frame");
+</script>
+</body>

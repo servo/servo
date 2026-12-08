@@ -44,6 +44,25 @@ class ThrowingGetterProcessProcessor extends AudioWorkletProcessor {
 }
 
 /**
+ * @class ThrowingProcessProcessor
+ * @extends AudioWorkletProcessor
+ *
+ * A processor that fills its output with ones on every call, returns true on
+ * the first render quantum and throws from process() on the next.
+ */
+class ThrowingProcessProcessor extends AudioWorkletProcessor {
+  process(inputs, outputs) {
+    for (const channel of outputs[0]) {
+      channel.fill(1);
+    }
+    if (currentFrame > 0) {
+      throw new Error('process error');
+    }
+    return true;
+  }
+}
+
+/**
  * @class LateBoundProcessProcessor
  * @extends AudioWorkletProcessor
  *
@@ -70,4 +89,5 @@ registerProcessor('non-callable-data-process', NonCallableDataProcessProcessor);
 registerProcessor('non-callable-getter-process',
                   NonCallableGetterProcessProcessor);
 registerProcessor('throwing-getter-process', ThrowingGetterProcessProcessor);
+registerProcessor('throwing-process', ThrowingProcessProcessor);
 registerProcessor('late-bound-process', LateBoundProcessProcessor);

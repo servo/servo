@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations Reference: A forced break moves the whole second row</title>
+<style>
+  body { margin: 0; }
+  .scene { position: relative; width: 340px; height: 140px; background: #eee; }
+  .scene > div { position: absolute; top: 0; }
+  .fragment { width: 160px; background: #ddd; }
+  .item { width: 70px; background: skyblue; }
+  .row-rule { left: 180px; width: 160px; height: 4px; background: gold; }
+  .column-rule { width: 4px; background: navy; }
+</style>
+<div class="scene">
+  <div class="fragment" style="left: 0; height: 140px"></div>
+  <div class="fragment" style="left: 180px; height: 80px"></div>
+  <div class="item" style="left: 0; height: 100px"></div>
+  <div class="item" style="left: 90px; height: 100px"></div>
+  <div class="item" style="left: 180px; height: 20px"></div>
+  <div class="item" style="left: 270px; height: 20px"></div>
+  <div class="item" style="left: 180px; top: 40px; height: 40px"></div>
+  <div class="item" style="left: 270px; top: 40px; height: 40px"></div>
+  <div class="row-rule" style="top: 28px"></div>
+  <div class="column-rule" style="left: 78px; height: 100px"></div>
+  <div class="column-rule" style="left: 258px; height: 20px"></div>
+  <div class="column-rule" style="left: 258px; top: 40px; height: 40px"></div>
+</div>

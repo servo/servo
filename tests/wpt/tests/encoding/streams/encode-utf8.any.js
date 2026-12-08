@@ -13,6 +13,9 @@ const astralCharacterEncoded = [0xf0, 0x9f, 0x92, 0x99];
 const leading = astralCharacter[0];
 const trailing = astralCharacter[1];
 const replacementEncoded = [0xef, 0xbf, 0xbd];
+// Long enough that implementations might encode it in a different way.
+const longASCII = 'a'.repeat(100);
+const longASCIIEncoded = Array(100).fill(0x61);
 
 // These tests assume that the implementation correctly classifies leading and
 // trailing surrogates and treats all the code units in each set equivalently.
@@ -127,6 +130,25 @@ const testCases = [
     input: ['\xff'],
     output: [[195, 191]],
     description: 'characters in the ISO-8859-1 range should be encoded correctly'
+  },
+  {
+    input: [longASCII + trailing + longASCII + astralCharacter],
+    output: [[...longASCIIEncoded, ...replacementEncoded, ...longASCIIEncoded,
+              ...astralCharacterEncoded]],
+    description: 'an unmatched surrogate in a long chunk should be replaced'
+  },
+  {
+    input: [longASCII + leading, trailing + longASCII + leading, trailing],
+    output: [longASCIIEncoded, [...astralCharacterEncoded, ...longASCIIEncoded],
+             astralCharacterEncoded],
+    description: 'characters split between long chunks should be correctly ' +
+        'encoded'
+  },
+  {
+    input: [leading, '\xff'.repeat(100)],
+    output: [[...replacementEncoded, ...Array(100).fill([195, 191]).flat()]],
+    description: 'a leading surrogate followed by a long chunk in the ' +
+        'ISO-8859-1 range should be replaced'
   },
 ];
 

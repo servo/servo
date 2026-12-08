@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Capability elements cannot host a view transition</title>
+<link rel="help" href="https://github.com/WICG/PEPC/blob/main/explainer.md#locking-the-pepc-style">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { margin: 0; }
+  #geo::view-transition {
+    position: absolute;
+    left: -5000px;
+    top: -5000px;
+    width: 10000px;
+    height: 10000px;
+  }
+</style>
+<geolocation id="geo"></geolocation>
+<script>
+promise_test(async (t) => {
+  const geo = document.getElementById("geo");
+  const rect = geo.getBoundingClientRect();
+  const x = window.innerWidth - 5;
+  const y = window.innerHeight - 5;
+  assert_false(x >= rect.left && x <= rect.right &&
+               y >= rect.top && y <= rect.bottom,
+               "test point must be outside the element");
+
+  const vt = geo.startViewTransition(() => {});
+  const finishedPromise = vt.finished.catch(() => {});
+  t.add_cleanup(() => vt.skipTransition());
+
+  await promise_rejects_dom(t, "InvalidStateError", vt.ready,
+      "startViewTransition on a capability element must reject ready with InvalidStateError");
+  await finishedPromise;
+  assert_equals(geo.activeViewTransition, null);
+  assert_not_equals(document.elementFromPoint(x, y), geo,
+      "::view-transition must not cover the viewport");
+}, "Element-scoped view transition on a capability element is skipped");
+
+promise_test(async (t) => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const doc = iframe.contentDocument;
+  doc.documentElement.replaceWith(doc.createElement("geolocation"));
+
+  const vt = doc.startViewTransition(() => {});
+  const finishedPromise = vt.finished.catch(() => {});
+  t.add_cleanup(() => vt.skipTransition());
+
+  await promise_rejects_dom(t, "InvalidStateError",
+      iframe.contentWindow.DOMException, vt.ready,
+      "document view transition with a capability documentElement must reject ready with InvalidStateError");
+  await finishedPromise;
+  assert_equals(doc.activeViewTransition, null);
+}, "Document view transition with a capability documentElement is skipped");
+
+promise_test(async (t) => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const doc = iframe.contentDocument;
+  const vt = doc.startViewTransition(() => {
+    doc.documentElement.replaceWith(doc.createElement("geolocation"));
+  });
+  const finishedPromise = vt.finished.catch(() => {});
+  t.add_cleanup(() => vt.skipTransition());
+
+  await promise_rejects_dom(t, "InvalidStateError",
+      iframe.contentWindow.DOMException, vt.ready,
+      "document view transition must reject ready when documentElement becomes a capability element");
+  await finishedPromise;
+  assert_equals(doc.activeViewTransition, null);
+}, "Document view transition is skipped when documentElement becomes a capability element");
+
+promise_test(async (t) => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const doc = iframe.contentDocument;
+  const vt = doc.startViewTransition(() => {});
+  // Keep the transition active until the test finishes or skips it.
+  let resolveWait;
+  vt.waitUntil(new Promise((r) => { resolveWait = r; }));
+  t.add_cleanup(() => { resolveWait(); vt.skipTransition(); });
+  await vt.ready;
+
+  doc.documentElement.replaceWith(doc.createElement("geolocation"));
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  assert_equals(doc.activeViewTransition, null,
+      "active document view transition must be skipped once documentElement becomes a capability element");
+}, "Active document view transition is skipped if documentElement becomes a capability element");
+</script>

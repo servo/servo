@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+#p1 { counter-reset: c; }
+#p1::first-line { text-transform: uppercase; }
+#g1::before { content: 'x'; }
+#p1::after { content: ''; display: inline-block; width: 60px; height: 9px; }
+
+#p2 { counter-reset: c; }
+#g2::before { content: '\05d0'; }
+#p2::after { content: ''; display: inline-block; width: 60px; height: 9px; }
+</style>
+<div id="b1">
+  <div>aaa</div>
+  <div id="p1"><template shadowrootmode="open"><slot name="s"></slot></template><span slot="s">&#xdf;</span><i id="g1" slot="s"></i></div>
+</div>
+<div id="b2">
+  <div>aaa</div>
+  <div id="p2"><template shadowrootmode="open"><slot name="s"></slot></template><span slot="s">&#x05d1;</span><i id="g2" slot="s"></i></div>
+</div>
+<script>
+for (const [bId, pId] of [['b1', 'p1'], ['b2', 'p2']]) {
+  const b = document.getElementById(bId);
+  const p = document.getElementById(pId);
+  const s = getSelection();
+  s.collapse(p.firstChild.firstChild, 0);
+  s.modify('move', 'forward', 'lineboundary');
+  b.contentEditable = true;
+  document.execCommand('insertParagraph');
+}
+</script>

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>Selection range + &lt;marquee&gt; (UA shadow root slot) must not crash on paint</title>
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2075748">
+<p id="p">hello</p>
+<marquee>marquee <i>text</i></marquee>
+<script>
+  const r = document.createRange();
+  r.selectNodeContents(document.getElementById('p'));
+  const s = getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+  // Make sure at least one frame is painted with the selection present.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.classList.remove('test-wait');
+  }));
+</script>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Document-Isolation-Policy: a data: URL document restored from session history keeps the policy it was created with, in a document with isolate-and-require-corp</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="./resources/common.js"></script>
+<body>
+<script>
+"use strict";
+
+const dataURL = "data:text/html," + encodeURIComponent(`<script>parent.postMessage({ crossOriginIsolated, SharedArrayBuffer: typeof SharedArrayBuffer }, "*");<\/script>`);
+
+// A navigation before the frame's document is completely loaded would replace its session history entry.
+async function navigateAndGoBack(frame, url, uuid) {
+  await new Promise(resolve => step_timeout(resolve, 0));
+  frame.src = url;
+  await runInContext(uuid, "return true");
+  const reply = new Promise(resolve => window.onmessage = ({ data }) => resolve(data));
+  history.back();
+  return reply;
+}
+
+promise_test(async t => {
+  const frame = await createFrame(t, dataURL);
+  const uuid = token();
+  assert_object_equals(await navigateAndGoBack(frame, executorURL("", uuid), uuid), { crossOriginIsolated: true, SharedArrayBuffer: "function" });
+}, "A data: URL document with isolate-and-require-corp that is restored from session history in a frame whose document has no policy is cross-origin isolated and exposes SharedArrayBuffer");
+</script>

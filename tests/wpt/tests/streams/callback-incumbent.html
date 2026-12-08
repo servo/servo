@@ -1,0 +1,285 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Streams callbacks preserve their incumbent settings object</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+"use strict";
+
+function addSameOriginFrame(t) {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => { iframe.remove(); });
+  return iframe;
+}
+
+function createSameOriginFrames(t) {
+  const creatorFrame = addSameOriginFrame(t);
+  const targetFrame = addSameOriginFrame(t);
+  return {
+    creatorFrame,
+    creatorWin: creatorFrame.contentWindow,
+    targetWin: targetFrame.contentWindow,
+  };
+}
+
+function nextMessage(t, targetWin, predicate) {
+  return new Promise((resolve) => {
+    const onMessage = (event) => {
+      if (predicate(event)) {
+        targetWin.removeEventListener("message", onMessage);
+        resolve(event);
+      }
+    };
+    targetWin.addEventListener("message", onMessage);
+    t.add_cleanup(() => {
+      targetWin.removeEventListener("message", onMessage);
+    });
+  });
+}
+
+promise_test(async (t) => {
+  const remoteOrigin = get_host_info().REMOTE_ORIGIN;
+  const token = `pipeTo-${Math.random()}`;
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => { iframe.remove(); });
+
+  const readyPromise = nextMessage(
+    t,
+    window,
+    (e) => e.data && e.data.token === token && e.data.kind === "ready"
+  );
+  const cancelMessagePromise = nextMessage(
+    t,
+    window,
+    (e) => e.data && e.data.token === token && e.data.kind === "cancel"
+  );
+
+  iframe.src =
+    `${remoteOrigin}/streams/resources/navigate-abort-stream-frame.html` +
+    `?token=${encodeURIComponent(token)}`;
+  document.body.appendChild(iframe);
+  await readyPromise;
+
+  // Removing the iframe synchronously cancels its ongoing navigation and runs
+  // the NavigateEvent AbortSignal algorithms while this window is on the stack.
+  iframe.remove();
+
+  const event = await cancelMessagePromise;
+  assert_equals(
+    event.origin,
+    remoteOrigin,
+    "Bound postMessage cancel callback must use the stream creator's incumbent origin"
+  );
+  assert_not_equals(
+    event.source,
+    window,
+    "Bound postMessage cancel callback must not attribute this window as source"
+  );
+}, "Cross-origin pipeTo abort via NavigateEvent.signal preserves cancel callback incumbent");
+
+promise_test(async (t) => {
+  const { creatorWin, targetWin } = createSameOriginFrames(t);
+
+  const sizeEventPromise = nextMessage(t, targetWin, (e) => e.data === "rs:size");
+  const pullEventPromise = nextMessage(t, targetWin, (e) => e.data === "rs:pull");
+  const cancelEventPromise = nextMessage(
+    t,
+    targetWin,
+    (e) => e.data === "rs:cancel"
+  );
+
+  // Construct the streams from creatorWin so creatorWin is the callback context
+  // for size, pull, and cancel, while this window triggers each operation.
+  creatorWin.targetWin = targetWin;
+  const { stream, sizeController } = creatorWin.eval(`(() => {
+    let sizeController;
+    new parent.ReadableStream(
+      {
+        start(c) { sizeController = c; },
+      },
+      {
+        highWaterMark: 2,
+        size: targetWin.postMessage.bind(targetWin, "rs:size", "*", []),
+      }
+    );
+    const stream = new parent.ReadableStream({
+      pull: targetWin.postMessage.bind(targetWin, "rs:pull", "*", []),
+      cancel: targetWin.postMessage.bind(targetWin, "rs:cancel", "*", []),
+    });
+    return { stream, sizeController };
+  })()`);
+
+  // Bound postMessage returns undefined (NaN size), which throws RangeError
+  // after invoking the size callback.
+  assert_throws_js(RangeError, () => sizeController.enqueue("chunk"));
+  const sizeEvent = await sizeEventPromise;
+  const pullEvent = await pullEventPromise;
+
+  const reader = stream.getReader();
+  const readPromise = reader.read();
+  await reader.cancel();
+  await readPromise;
+  const cancelEvent = await cancelEventPromise;
+
+  assert_equals(sizeEvent.source, creatorWin, "size incumbent");
+  assert_equals(pullEvent.source, creatorWin, "pull incumbent");
+  assert_equals(cancelEvent.source, creatorWin, "cancel incumbent");
+}, "ReadableStream pull, cancel, and strategy.size preserve constructing incumbent");
+
+promise_test(async (t) => {
+  const { creatorWin, targetWin } = createSameOriginFrames(t);
+
+  const pullEventPromise = nextMessage(
+    t,
+    targetWin,
+    (e) => e.data === "rbs:pull"
+  );
+  const cancelEventPromise = nextMessage(
+    t,
+    targetWin,
+    (e) => e.data === "rbs:cancel"
+  );
+
+  creatorWin.targetWin = targetWin;
+  const stream = creatorWin.eval(`
+    new parent.ReadableStream({
+      type: "bytes",
+      pull: targetWin.postMessage.bind(targetWin, "rbs:pull", "*", []),
+      cancel: targetWin.postMessage.bind(targetWin, "rbs:cancel", "*", []),
+    })
+  `);
+
+  const reader = stream.getReader();
+  const readPromise = reader.read();
+  const pullEvent = await pullEventPromise;
+  await reader.cancel();
+  await readPromise;
+  const cancelEvent = await cancelEventPromise;
+
+  assert_equals(pullEvent.source, creatorWin, "byte pull incumbent");
+  assert_equals(cancelEvent.source, creatorWin, "byte cancel incumbent");
+}, "ReadableStream byte source pull and cancel preserve constructing incumbent");
+
+promise_test(async (t) => {
+  const { creatorWin, targetWin } = createSameOriginFrames(t);
+
+  const received = new Map();
+  const allReceived = new Promise((resolve) => {
+    targetWin.addEventListener("message", (event) => {
+      if (typeof event.data === "string" && event.data.startsWith("wst:")) {
+        received.set(event.data, event.source);
+        if (received.size === 6) {
+          resolve();
+        }
+      }
+    });
+  });
+
+  creatorWin.targetWin = targetWin;
+  const { wsClose, wsSize, wsAbort, ts } = creatorWin.eval(`(() => {
+    const wsClose = new parent.WritableStream({
+      write: targetWin.postMessage.bind(targetWin, "wst:write", "*", []),
+      close: targetWin.postMessage.bind(targetWin, "wst:close", "*", []),
+    });
+    const wsSize = new parent.WritableStream(
+      {},
+      {
+        highWaterMark: 2,
+        size: targetWin.postMessage.bind(targetWin, "wst:size", "*", []),
+      }
+    );
+    const wsAbort = new parent.WritableStream({
+      abort: targetWin.postMessage.bind(targetWin, "wst:abort", "*", []),
+    });
+    const ts = new parent.TransformStream(
+      {
+        transform: targetWin.postMessage.bind(targetWin, "wst:transform", "*", []),
+        flush: targetWin.postMessage.bind(targetWin, "wst:flush", "*", []),
+      },
+      {},
+      { highWaterMark: 1 }
+    );
+    return { wsClose, wsSize, wsAbort, ts };
+  })()`);
+
+  const writerClose = wsClose.getWriter();
+  await writerClose.write("a");
+  await writerClose.close();
+
+  await wsSize.getWriter().write("a").catch(() => {});
+
+  await wsAbort.abort("reason");
+
+  const tsWriter = ts.writable.getWriter();
+  await tsWriter.write("b");
+  await tsWriter.close();
+
+  await allReceived;
+
+  assert_equals(received.get("wst:size"), creatorWin, "writable size incumbent");
+  assert_equals(received.get("wst:write"), creatorWin, "writable write incumbent");
+  assert_equals(received.get("wst:close"), creatorWin, "writable close incumbent");
+  assert_equals(received.get("wst:abort"), creatorWin, "writable abort incumbent");
+  assert_equals(received.get("wst:transform"), creatorWin, "transform incumbent");
+  assert_equals(received.get("wst:flush"), creatorWin, "flush incumbent");
+}, "WritableStream and TransformStream callbacks preserve constructing incumbent");
+
+promise_test(async (t) => {
+  const { creatorFrame, creatorWin, targetWin } = createSameOriginFrames(t);
+
+  const sources = [];
+  let flushResolve;
+  const flushed = new Promise((resolve) => { flushResolve = resolve; });
+  targetWin.addEventListener("message", (event) => {
+    if (event.data === "detached-flush") {
+      flushResolve();
+    } else if (
+      event.data === "detached-size" ||
+      event.data === "detached-cancel"
+    ) {
+      sources.push(event.source);
+    }
+  });
+
+  // Construct the streams from creatorWin with bound postMessage callbacks
+  // created in targetWin, then detach creatorWin before invoking them.
+  creatorWin.targetWin = targetWin;
+  const { stream, sizeController } = creatorWin.eval(`(() => {
+    let sizeController;
+    new parent.ReadableStream(
+      {
+        start(c) { sizeController = c; },
+      },
+      {
+        highWaterMark: 2,
+        size: targetWin.postMessage.bind(targetWin, "detached-size", "*", []),
+      }
+    );
+    const stream = new parent.ReadableStream({
+      cancel: targetWin.postMessage.bind(targetWin, "detached-cancel", "*", []),
+    });
+    return { stream, sizeController };
+  })()`);
+
+  creatorFrame.remove();
+
+  try {
+    sizeController.enqueue("chunk");
+  } catch (e) {}
+  await stream.cancel().catch(() => {});
+
+  // Flush the message queue in FIFO order so any queued postMessage has arrived.
+  targetWin.postMessage("detached-flush", "*");
+  await flushed;
+
+  // No MessageEvent with a forged source may be received.
+  for (const source of sources) {
+    assert_not_equals(source, window, "must not attribute triggering window");
+    assert_not_equals(source, targetWin, "must not attribute callback realm");
+  }
+}, "Detached constructing incumbent does not forge source for stream callbacks");
+</script>
+</body>

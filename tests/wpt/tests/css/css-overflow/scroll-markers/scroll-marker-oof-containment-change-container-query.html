@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Scroller layout updates after ::scroll-marker leaves its containing block</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-marker-group">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#container-queries">
+<link rel="help" href="https://crbug.com/591927056">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #outer { position: relative; width: 200px; }
+  #scroller { overflow: hidden; scroll-marker-group: after; position: relative; }
+  #oof { position: absolute; width: 50%; container-type: inline-size; }
+  #item::scroll-marker { content: "m"; }
+  @container (width < 75px) { #item { display: flex; } }
+  #target { width: 20px; }
+</style>
+<div id="outer">
+  <div id="scroller">
+    <div id="oof"><div id="item"></div></div>
+    <div id="target"></div>
+  </div>
+</div>
+<script>
+  test(() => {
+    assert_implements(
+        CSS.supports("scroll-marker-group: after") &&
+        CSS.supports("selector(::scroll-marker)"),
+        "scroll-marker-group and ::scroll-marker are supported");
+    assert_equals(target.offsetWidth, 20);
+    scroller.style.position = "static";
+    document.body.offsetTop;
+    outer.style.width = "100px";
+    document.body.offsetTop;
+    target.style.width = "9px";
+    assert_equals(target.offsetWidth, 9);
+  }, "Scroller layout updates after ::scroll-marker leaves its containing block");
+</script>

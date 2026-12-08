@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<title>Custom scrollbar with an SVG image that is laid out while scroll offsets are being clamped</title>
+<link rel="help" href="https://crbug.com/589094220">
+<style>
+#flex { display: flex }
+#container { container-type: size; width: 100px }
+#tall { height: 400px; background: url(data:,1), url(data:,2), url(data:,3), url(data:,4) }
+#scroller { height: 50px; overflow: auto; scrollbar-gutter: stable }
+#scroller::-webkit-scrollbar { width: 10px }
+@container (height > 200px) {
+  #scroller::-webkit-scrollbar {
+    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><style>@import 'data:text/css,';@font-face{font-family:a;src:url(data:text/css,)}%3C/style></svg>"),
+                url(data:,5), url(data:,6), url(data:,7);
+  }
+}
+</style>
+<div id="flex"><div id="container"><div id="scroller"></div></div><div id="tall"></div></div>

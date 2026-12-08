@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#text-wrap-style">
+<style>
+body {
+  margin: 0;
+  font: 16px/20px monospace;
+}
+.multicol {
+  columns: 3;
+  column-fill: auto;
+  height: 150px;
+  width: 750px;
+  gap: 0;
+}
+.w {
+  float: right;
+  width: 20px;
+  height: 200px;
+}
+.v {
+  float: right;
+  clear: right;
+  width: 64px;
+  height: 20px;
+}
+.pretty {
+  text-wrap: pretty;
+}
+.balance {
+  text-wrap: balance;
+}
+.h {
+  float: left;
+  width: 0;
+  height: 0;
+}
+.g {
+  text-wrap-mode: nowrap;
+}
+.f {
+  float: left;
+  clear: left;
+  width: 78%;
+  margin-right: -78%;
+}
+.a {
+  float: left;
+  width: 100px;
+  height: 60px;
+  contain: size;
+}
+.d {
+  container-type: inline-size;
+}
+.cut {
+  height: 300px;
+}
+@container (max-width: 149px) {
+  .cut {
+    display: contents;
+  }
+}
+.e {
+  height: 70px;
+  contain: size;
+}
+</style>
+<div class="multicol">
+  <div class="w"></div>
+  <div id="v1" class="v"></div>
+  <div style="display: flow-root">
+    <div style="height: 50px"></div>
+    <div class="pretty"><div class="h"></div><span class="g"><div class="f"><div class="a"></div><div class="d"><div style="height: 40px"></div><div class="cut"><div id="e1" class="e"></div></div></div></div>wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww</span></div>
+  </div>
+</div>
+<div class="multicol">
+  <div class="w"></div>
+  <div id="v2" class="v"></div>
+  <div style="display: flow-root">
+    <div style="height: 50px"></div>
+    <div class="balance"><div class="h"></div><span class="g"><div class="f"><div class="a"></div><div class="d"><div style="height: 40px"></div><div class="cut"><div id="e2" class="e"></div></div></div></div>wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww</span></div>
+  </div>
+</div>
+<script>
+document.body.offsetTop;
+document.getElementById('e1').remove();
+document.getElementById('v1').style.width = '32px';
+document.getElementById('e2').remove();
+document.getElementById('v2').style.width = '32px';
+document.body.offsetTop;
+</script>

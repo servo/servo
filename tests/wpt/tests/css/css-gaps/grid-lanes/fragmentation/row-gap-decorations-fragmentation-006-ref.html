@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>CSS Gap Decorations Reference: Color lists retain their gap assignments</title>
+<style>
+  body { margin: 0; }
+  .scene { position: relative; width: 340px; height: 150px; background: #eee; }
+  .scene > div { position: absolute; }
+  .fragment { top: 0; width: 160px; background: #ddd; }
+  .item { width: 40px; height: 30px; background: skyblue; }
+  .row-rule { width: 160px; height: 4px; background: teal; }
+  .column-rule { width: 4px; height: 30px; background: navy; }
+  .second { background: crimson; }
+</style>
+<div class="scene">
+  <div class="fragment" style="left: 0; height: 150px"></div>
+  <div class="fragment" style="left: 180px; height: 80px"></div>
+  <div class="item" style="left: 0; top: 0"></div>
+  <div class="item" style="left: 60px; top: 0; width: 100px"></div>
+  <div class="item" style="left: 0; top: 50px"></div>
+  <div class="item" style="left: 60px; top: 50px"></div>
+  <div class="item" style="left: 120px; top: 50px"></div>
+  <div class="item" style="left: 0; top: 100px"></div>
+  <div class="item" style="left: 60px; top: 100px; width: 100px"></div>
+  <div class="item" style="left: 180px; top: 0; width: 100px"></div>
+  <div class="item" style="left: 300px; top: 0"></div>
+  <div class="item" style="left: 180px; top: 50px"></div>
+  <div class="item" style="left: 240px; top: 50px"></div>
+  <div class="item" style="left: 300px; top: 50px"></div>
+  <div class="row-rule" style="left: 0; top: 38px; background: orange"></div>
+  <div class="row-rule" style="left: 0; top: 88px"></div>
+  <div class="row-rule" style="left: 180px; top: 38px"></div>
+  <div class="column-rule" style="left: 48px; top: 0"></div>
+  <div class="column-rule" style="left: 48px; top: 50px"></div>
+  <div class="column-rule second" style="left: 108px; top: 50px"></div>
+  <div class="column-rule" style="left: 48px; top: 100px"></div>
+  <div class="column-rule" style="left: 288px; top: 0"></div>
+  <div class="column-rule" style="left: 228px; top: 50px"></div>
+  <div class="column-rule second" style="left: 288px; top: 50px"></div>
+</div>

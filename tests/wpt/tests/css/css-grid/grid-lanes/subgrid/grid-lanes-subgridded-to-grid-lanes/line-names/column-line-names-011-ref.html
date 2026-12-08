@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: 20px repeat(4, 50px) 40px;
+    grid-template-rows: 24px;
+    width: max-content;
+    margin-bottom: 8px;
+    font: 10px/1 monospace;
+    background: yellow;
+  }
+  .wide { grid-template-columns: 20px repeat(6, 50px) 40px; }
+  .item { grid-row: 1; }
+  .before { grid-column: 1 / 2; background: green; }
+  .first { grid-column: 2 / 3; background: blue; }
+  .last { grid-column: -3 / -2; background: orange; }
+  .after { grid-column: -2 / -1; background: purple; }
+</style>
+<div class="grid">
+  <div class="item before">1</div>
+  <div class="item first">2</div>
+  <div class="item last">3</div>
+  <div class="item after">4</div>
+</div>
+<div class="grid wide">
+  <div class="item before">1</div>
+  <div class="item first">2</div>
+  <div class="item last">3</div>
+  <div class="item after">4</div>
+</div>

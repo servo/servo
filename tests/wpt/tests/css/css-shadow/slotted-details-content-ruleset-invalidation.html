@@ -1,0 +1,37 @@
+<!doctype html>
+<title>Stylesheet mutation invalidates ::slotted(details)::details-content</title>
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#slotted-pseudo">
+<link rel="help" href="https://crbug.com/590200902">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="host">
+  <template shadowrootmode="open">
+    <style>
+      ::slotted(details)::details-content { background-color: rgb(255, 0, 0); }
+    </style>
+    <slot></slot>
+  </template>
+  <details id="details" open>
+    <summary>Summary</summary>
+    <div>Details content</div>
+  </details>
+</div>
+<script>
+test(() => {
+  const sheet = host.shadowRoot.querySelector("style").sheet;
+
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(255, 0, 0)",
+    "initial ::slotted(details)::details-content style applies");
+
+  const idx = sheet.insertRule(
+    "::slotted(details)::details-content { background-color: rgb(0, 128, 0); }",
+    sheet.cssRules.length
+  );
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(0, 128, 0)",
+    "insertRule invalidates ::slotted(details)::details-content");
+
+  sheet.deleteRule(idx);
+  assert_equals(getComputedStyle(details, "::details-content").backgroundColor, "rgb(255, 0, 0)",
+    "deleteRule invalidates ::slotted(details)::details-content");
+}, "Stylesheet rule mutation invalidates ::slotted(details)::details-content");
+</script>

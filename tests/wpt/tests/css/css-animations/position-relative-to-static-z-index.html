@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<title>CSS Animations: z-index does not apply when position is animated from relative to static</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#position-property">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @keyframes make-static { from, to { position: static; } }
+  #back {
+    position: relative;
+    z-index: 10;
+    will-change: z-index;
+    width: 100px;
+    height: 100px;
+    background: red;
+    animation: make-static 1000s;
+  }
+  #front {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    background: green;
+  }
+</style>
+<div style="height:0;">
+  <div id="back"></div>
+</div>
+<div id="front"></div>
+<script>
+  test(() => {
+    assert_equals(getComputedStyle(back).position, "static");
+    const rect = front.getBoundingClientRect();
+    assert_equals(document.elementFromPoint(rect.left + 50, rect.top + 50), front);
+  }, "z-index is ignored when position is animated from relative to static");
+</script>

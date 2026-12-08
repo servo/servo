@@ -28,7 +28,7 @@ promise_test(async () => {
   // Populate the a11y tree.
   inner.showPopover();
 
-  assert_equals(await test_driver.get_computed_role(outer), 'list', 'Outer menu should get list role because the violation was reparented into it');
-  assert_equals(await test_driver.get_computed_role(inner), 'list', 'Inner menu should retain its list role');
-}, 'Synchronous reparenting correctly distributes the list role to the new root');
+  assert_equals(await test_driver.get_computed_role(outer), 'group', 'Outer menu should get group role because the violation was reparented into it');
+  assert_equals(await test_driver.get_computed_role(inner), 'group', 'Inner menu should retain its group role');
+}, 'Synchronous reparenting correctly distributes the group role to the new root');
 </script>

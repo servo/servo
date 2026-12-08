@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Inherited CSP preserves encoded image source paths</title>
+<link rel="help" href="https://w3c.github.io/webappsec-csp/#security-inherit-csp">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<iframe srcdoc="<!doctype html>"></iframe>
+<script>
+const frameReady = new Promise(resolve => {
+  window.addEventListener("load", resolve, { once: true });
+});
+
+function loadImage(doc, url) {
+  return new Promise(resolve => {
+    const image = doc.createElement("img");
+    image.onload = () => resolve("load");
+    image.onerror = () => resolve("error");
+    image.src = url;
+    doc.body.append(image);
+  });
+}
+
+promise_test(async () => {
+  await frameReady;
+  const child = document.querySelector("iframe").contentDocument;
+  const allowed = new URL("support/a%3Bb/pixel.svg", location.href);
+  assert_equals(await loadImage(document, allowed), "load", "Parent control");
+  assert_equals(await loadImage(child, allowed), "load", "Allowed by inherited CSP");
+
+  const violation = new Promise(resolve => {
+    child.addEventListener("securitypolicyviolation", resolve, { once: true });
+  });
+  assert_equals(await loadImage(child, "/images/green.png"), "error",
+                "Image outside the allowed directory is blocked");
+  const event = await violation;
+  assert_equals(event.effectiveDirective, "img-src");
+  assert_true(event.originalPolicy.includes("/a%3Bb/"),
+              "The inherited policy preserves the encoded path");
+}, "An iframe enforces the inherited CSP image source path");
+</script>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Reference: Percentage padding of a grid container that is a grid item resolves against its grid area</title>
+<link rel="author" title="Sammy Gill" href="mailto:sammy.gill@apple.com">
+<style>
+    .outer {
+        display: grid;
+        grid-template-columns: 100px 200px;
+        padding: 10px;
+        width: 300px;
+        margin-bottom: 10px;
+    }
+    .scrollContainer {
+        overflow: hidden;
+    }
+    .inner {
+        display: grid;
+        grid-template-columns: 100px;
+        grid-column: 2;
+        padding: 20px;
+    }
+    .item {
+        width: 100px;
+        height: 10px;
+        background: green;
+    }
+</style>
+<p>The test passes if the green bars below are each inset 20px from the top and left edges of their grid container.</p>
+<div class="outer">
+    <div class="inner">
+        <div class="item"></div>
+    </div>
+</div>
+<div class="outer scrollContainer">
+    <div class="inner">
+        <div class="item"></div>
+    </div>
+</div>
