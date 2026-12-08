@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use atomic_refcell::AtomicRefCell;
 use devtools_traits::DevtoolScriptControlMsg::{
-    GetChildren, GetDocumentElement, GetInnerOrOuterHTML, GetRootNode,
+    GetChildren, GetDocumentElement, GetInnerOrOuterHTML, GetRootNode, SetOuterHTML,
 };
 use devtools_traits::{DomMutation, GetHTMLType};
 use malloc_size_of_derive::MallocSizeOf;
@@ -96,6 +96,12 @@ enum MutationVariant {
         #[serde(rename = "newValue")]
         new_value: Option<String>,
     },
+    ChildList {
+        added: Vec<String>,
+        removed: Vec<String>,
+        #[serde(rename = "numChildren")]
+        num_children: u32,
+    },
 }
 
 #[derive(Serialize)]
@@ -146,6 +152,8 @@ impl Actor for WalkerActor {
     ///   node and its ascendents
     ///
     /// - `outerHTML`: Return outer html element or text from specified node
+    ///
+    /// - `setOuterHTML`: Replace the specified node with the result of parsing the given HTML
     ///
     /// - `innerHTML`: Return inner html element or text from specified node
     fn handle_message(
@@ -280,6 +288,30 @@ impl Actor for WalkerActor {
             "outerHTML" => {
                 self.handle_get_inner_or_outer_html(request, registry, msg, GetHTMLType::OuterHTML)?
             },
+            "setOuterHTML" => {
+                let target = msg
+                    .get("node")
+                    .ok_or(ActorError::MissingParameter)?
+                    .as_str()
+                    .ok_or(ActorError::BadParameterType)?;
+                let value = msg
+                    .get("value")
+                    .ok_or(ActorError::MissingParameter)?
+                    .as_str()
+                    .ok_or(ActorError::BadParameterType)?;
+                browsing_context_actor
+                    .script_chan()
+                    .send(SetOuterHTML(
+                        browsing_context_actor.pipeline_id(),
+                        registry.actor_to_script(target.into()),
+                        value.into(),
+                    ))
+                    .map_err(|_| ActorError::Internal)?;
+                let msg = EmptyReplyMsg {
+                    from: self.name().into(),
+                };
+                request.reply_final(&msg)?
+            },
             "innerHTML" => {
                 self.handle_get_inner_or_outer_html(request, registry, msg, GetHTMLType::InnerHTML)?
             },
@@ -333,18 +365,21 @@ impl WalkerActor {
 
         // Discard all previous modifications to that same attribute
         // which we didn't tell the devtools client about yet.
-        let DomMutation::AttributeModified {
+        if let DomMutation::AttributeModified {
             node,
             attribute_name,
             ..
-        } = &dom_mutation;
-        pending_mutations.retain(|pending_mutation| match pending_mutation {
-            DomMutation::AttributeModified {
-                node: old_node,
-                attribute_name: old_attribute_name,
-                ..
-            } => old_node != node || old_attribute_name != attribute_name,
-        });
+        } = &dom_mutation
+        {
+            pending_mutations.retain(|pending_mutation| match pending_mutation {
+                DomMutation::AttributeModified {
+                    node: old_node,
+                    attribute_name: old_attribute_name,
+                    ..
+                } => old_node != node || old_attribute_name != attribute_name,
+                DomMutation::ChildListModified { .. } => true,
+            });
+        }
 
         pending_mutations.push(dom_mutation);
 
@@ -378,6 +413,29 @@ impl WalkerActor {
                         },
                         target: registry.script_to_actor(&node),
                         type_: "attributes".to_owned(),
+                    },
+                    DomMutation::ChildListModified {
+                        node,
+                        added,
+                        removed,
+                        num_children,
+                    } => {
+                        let to_actors = |nodes: Vec<String>| {
+                            nodes
+                                .iter()
+                                .filter(|node| registry.script_actor_registered(node))
+                                .map(|node| registry.script_to_actor(node))
+                                .collect()
+                        };
+                        MutationMsg {
+                            variant: MutationVariant::ChildList {
+                                added: to_actors(added),
+                                removed: to_actors(removed),
+                                num_children,
+                            },
+                            target: registry.script_to_actor(&node),
+                            type_: "childList".to_owned(),
+                        }
                     },
                 })
                 .collect(),

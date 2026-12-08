@@ -445,6 +445,33 @@ class TestInspectorTab:
             inner_html = walker.outer_html(target_node)
             assert inner_html["initial"] == "<button>Button</button>"
 
+    def test_inspector_set_outer_html(self, run_servoshell, web_server_urls):
+        run_servoshell(url=f"{web_server_urls[0]}/inspector/demo_dom.html")
+        with Devtools.connect() as devtools:
+            inspector = InspectorActor(devtools.client, devtools.targets[0]["inspectorActor"])
+            walker = WalkerActor(devtools.client, inspector.get_walker()["actor"])
+            document_element = walker.document_element("")["actor"]
+            body = walker.query_selector(document_element, "body")["node"]["actor"]
+            div = walker.children(body)[0]["actor"]
+
+            mutation_result = Future()
+
+            async def on_new_mutations(data):
+                mutation_result.set_result(data)
+
+            devtools.client.add_event_listener(walker.actor_id, Events.Walker.NEW_MUTATIONS, on_new_mutations)
+
+            walker.set_outer_html(div, "<p>hello</p>")
+            mutation_result.result(1)
+
+            mutation = walker.get_mutations(False)[0]
+            assert mutation["type"] == "childList"
+            assert mutation["target"] == body
+            assert mutation["added"] == []
+            assert mutation["removed"] == [div]
+
+            assert walker.outer_html(walker.children(body)[0]["actor"])["initial"] == "<p>hello</p>"
+
     def test_about_memory_report_with_connected_client(self, run_servoshell):
         run_servoshell(url="data:text/html,")
         with Devtools.connect() as devtools:

@@ -2247,6 +2247,16 @@ impl ScriptThread {
                     html_type,
                 )
             },
+            DevtoolScriptControlMsg::SetOuterHTML(id, node_id, value) => {
+                devtools::handle_set_outer_html(
+                    cx,
+                    &self.devtools_state,
+                    &documents,
+                    id,
+                    &node_id,
+                    value,
+                )
+            },
             DevtoolScriptControlMsg::ModifyAttribute(id, node_id, modifications) => {
                 devtools::handle_modify_attribute(
                     cx,
