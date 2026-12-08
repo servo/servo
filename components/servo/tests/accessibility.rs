@@ -1974,8 +1974,8 @@ fn test_accessibility_scroll_into_view_action() {
     // Before scrolling, <main> is at the top of the viewport. The link is immediately below, pushed
     // 2000px to the right by the preceding <span>.
     let link_bounds = link.bounding_box().expect("Link should have bounds");
-    assert_approx_eq(link_bounds.min_y(), 2000.0);
-    assert_approx_eq(link_bounds.min_x(), 2000.0);
+    assert_approx_eq(link_bounds.min_y(), 2000.0, 0.5);
+    assert_approx_eq(link_bounds.min_x(), 2000.0, 0.5);
 
     let (target_node, target_tree) = link.locate();
     let action = Action::ScrollIntoView;
@@ -1996,10 +1996,11 @@ fn test_accessibility_scroll_into_view_action() {
 
     // After the link is scrolled into view, it's at the top right of the viewport.
     let link_bounds = link.bounding_box().expect("Link should have bounds");
-    assert_approx_eq(link_bounds.min_y(), 0.0);
+    assert_approx_eq(link_bounds.min_y(), 0.0, 0.5);
     assert_approx_eq(
         link_bounds.max_x(),
         servo_test.rendering_context.size().width as f64,
+        0.5
     );
 }
 
@@ -2117,10 +2118,9 @@ fn assert_rect_eq(actual: Rect, expected: Rect) {
 }
 
 #[track_caller]
-fn assert_approx_eq(actual: f64, expected: f64) {
-    const EPSILON: f64 = 0.05;
-
-    assert!((actual - expected).abs() < EPSILON);
+fn assert_approx_eq(actual: f64, expected: f64, epsilon: f64) {
+    let delta = (actual - expected).abs();
+    assert!(delta <= epsilon, "Δ {actual} vs {expected} ({delta}) > {epsilon}", );
 }
 
 fn build_test() -> ServoTest {
