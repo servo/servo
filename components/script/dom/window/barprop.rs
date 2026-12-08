@@ -3,8 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use dom_struct::dom_struct;
+use js::context::JSContext;
+use script_bindings::root::DomRoot;
+use crate::dom::Window;
 use script_bindings::codegen::GenericBindings::BarPropBinding::BarPropMethods;
-use script_bindings::reflector::Reflector;
+use script_bindings::reflector::{Reflector, reflect_dom_object};
 
 use crate::dom::bindings::reflector::DomGlobal;
 
@@ -18,6 +21,13 @@ impl BarProp {
         BarProp {
             reflector_: Reflector::new(),
         }
+    }
+
+    pub(crate) fn new(
+        cx: &mut JSContext,
+        window: &Window,
+    ) -> DomRoot<BarProp> {
+        reflect_dom_object(cx, Box::new(BarProp::new_inherited()), window)
     }
 }
 
