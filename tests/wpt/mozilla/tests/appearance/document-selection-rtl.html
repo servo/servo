@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Selection highlight is painted on the logical start side of RTL text</title>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<link rel="match" href="document-selection-rtl-ref.html">
+<style>
+  div {
+    font: 20px/1 Ahem;
+    width: 100px;
+    color: transparent;
+    direction: rtl;
+  }
+  ::selection {
+    color: green;
+    background: green;
+  }
+  #target {
+      unicode-bidi: bidi-override;
+  }
+</style>
+<p>Test passes if there is a green rectangle at the right below.</p>
+<div><span id="target">XXXXX</span></div>
+<script>
+  const text = document.getElementById("target").firstChild;
+  getSelection().setBaseAndExtent(text, 0, text, 2);
+</script>

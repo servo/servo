@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use app_units::Au;
+use euclid::Box2D;
 use style::computed_values::image_rendering::T as ComputedImageRendering;
 use style::computed_values::mix_blend_mode::T as ComputedMixBlendMode;
 use style::computed_values::text_decoration_style::T as ComputedTextDecorationStyle;
@@ -10,6 +11,7 @@ use style::computed_values::transform_style::T as ComputedTransformStyle;
 use style::properties::ComputedValues;
 use style::values::computed::Filter as ComputedFilter;
 use style::values::specified::border::BorderImageRepeatKeyword;
+use style_traits::CSSPixel;
 use webrender_api::{
     FilterOp, ImageRendering, LineStyle, MixBlendMode, RepeatMode, Shadow, TransformStyle, units,
 };
@@ -107,6 +109,13 @@ impl ToWebRender for PhysicalRect<Au> {
             self.origin.to_webrender(),
             self.size.to_webrender(),
         )
+    }
+}
+
+impl ToWebRender for Box2D<Au, CSSPixel> {
+    type Type = units::LayoutRect;
+    fn to_webrender(&self) -> Self::Type {
+        units::LayoutRect::new(self.min.to_webrender(), self.max.to_webrender())
     }
 }
 
