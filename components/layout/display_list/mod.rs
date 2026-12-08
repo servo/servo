@@ -1234,7 +1234,7 @@ impl Fragment {
         // paint`), we just need to make sure these boundaries are big enough to
         // contain the inked portion of the glyphs. We assume that the descent and
         // ascent are big enough and then just expand the advance-based boundaries by
-        // twice the size of the biggest advance in the advance dimention.
+        // twice the size of the biggest advance in the advance dimension.
         let glyph_bounds = rect.inflate(largest_advance * 2, Au::zero()).to_webrender();
         let common = builder.common_properties(state, glyph_bounds, &parent_style);
 
@@ -1256,20 +1256,17 @@ impl Fragment {
             );
         }
 
+        let baseline = Box2D::from_points([
+            baseline_origin,
+            baseline_origin + Vector2D::new(rect.width(), Au::zero()),
+        ]);
         for decoration in [
             TextDecorationLine::UNDERLINE,
             TextDecorationLine::SPELLING_ERROR,
             TextDecorationLine::GRAMMAR_ERROR,
             TextDecorationLine::OVERLINE,
         ] {
-            Self::build_display_list_for_text_decoration_line(
-                state,
-                &parent_style,
-                builder,
-                rect,
-                fragment.font.horizontal_metrics(),
-                decoration,
-            );
+            fragment.build_text_decoration_line(state, builder, &baseline, decoration);
         }
 
         // For glyphs, we use `-webkit-text-fill-color` resolved against `color`, rather than `color` directly.
@@ -1325,164 +1322,15 @@ impl Fragment {
             }
         }
 
-        Self::build_display_list_for_text_decoration_line(
+        fragment.build_text_decoration_line(
             state,
-            &parent_style,
             builder,
-            rect,
-            fragment.font.horizontal_metrics(),
+            &baseline,
             TextDecorationLine::LINE_THROUGH,
         );
 
         if !shadows.0.is_empty() {
             builder.wr().pop_all_shadows();
-        }
-    }
-
-    fn build_display_list_for_text_decoration_line(
-        state: &TraversalState,
-        parent_style: &ServoArc<ComputedValues>,
-        builder: &mut DisplayListBuilder,
-        rect: PhysicalRect<Au>,
-        font_metrics: &FontMetrics,
-        text_decoration_line: TextDecorationLine,
-    ) {
-        if state.text_decorations.is_empty() {
-            return;
-        }
-
-        let font_size = parent_style.get_font().font_size;
-        let dppx = builder.device_pixel_ratio.get();
-        let resolve_thickness = |thickness: &TextDecorationThickness| -> Au {
-            let resolved = match thickness {
-                TextDecorationThickness::LengthPercentage(length_percentage) => {
-                    length_percentage.resolve(font_size.computed_size.0).px()
-                },
-                TextDecorationThickness::Auto | TextDecorationThickness::FromFont => {
-                    font_metrics.underline_size.to_f32_px()
-                },
-            };
-
-            // If zero, return zero.
-            // Else round down to the nearest physical pixel; floor at 1 physical pixel.
-            // See: <https://drafts.csswg.org/css-values-4/#snap-as-a-line-width>
-            if resolved == 0.0 {
-                Au::zero()
-            } else {
-                Au::from_f32_px((resolved * dppx).floor().max(1.0) / dppx)
-            }
-        };
-
-        for text_decoration in state.text_decorations.iter() {
-            if !text_decoration.line.contains(text_decoration_line) {
-                continue;
-            }
-
-            let (color, style, y_offset, height) = match text_decoration_line {
-                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-underline>
-                TextDecorationLine::UNDERLINE => (
-                    text_decoration.color,
-                    text_decoration.style,
-                    underline_position(font_metrics, text_decoration.underline_offset),
-                    resolve_thickness(&text_decoration.thickness),
-                ),
-                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-spelling-error>
-                //
-                // From <https://drafts.csswg.org/css-text-decor-4/#text-decoration-line-property>
-                // > When spelling-error or grammar-error apply, the user agent must disregard the other
-                // > sub-properties of text-decoration, as well any other properties typically affecting
-                // > the appearance of line decorations (such as text-underline-position, color, stroke,
-                // > or fill) when rendering these decorations. However, the user agent may take into
-                // > account the accent-color property.
-                //
-                // This is why color and style are ignored here and for grammar errors.
-                TextDecorationLine::SPELLING_ERROR => (
-                    AbsoluteColor::srgb_legacy(255, 0, 0, 1.0),
-                    ComputedTextDecorationStyle::Wavy,
-                    font_metrics.ascent - font_metrics.underline_offset,
-                    resolve_thickness(&TextDecorationThickness::Auto),
-                ),
-                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-grammar-error>
-                TextDecorationLine::GRAMMAR_ERROR => (
-                    AbsoluteColor::srgb_legacy(0, 128, 0, 1.0),
-                    ComputedTextDecorationStyle::Wavy,
-                    font_metrics.ascent - font_metrics.underline_offset,
-                    resolve_thickness(&TextDecorationThickness::Auto),
-                ),
-                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-line-through>
-                TextDecorationLine::LINE_THROUGH => (
-                    text_decoration.color,
-                    text_decoration.style,
-                    font_metrics.ascent - font_metrics.strikeout_offset,
-                    resolve_thickness(&text_decoration.thickness),
-                ),
-                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-overline>
-                TextDecorationLine::OVERLINE => (
-                    text_decoration.color,
-                    text_decoration.style,
-                    Au::zero(),
-                    resolve_thickness(&text_decoration.thickness),
-                ),
-                _ => unreachable!("Got unexpected text decoration line"),
-            };
-
-            if style == ComputedTextDecorationStyle::None {
-                continue;
-            }
-
-            let mut rect = rect;
-            rect.origin.y += y_offset;
-            rect.size.height = height;
-
-            let mut rect = rect.to_webrender();
-            let wavy_line_thickness = rect.height().ceil();
-            if style == ComputedTextDecorationStyle::Wavy {
-                rect = rect.inflate(0.0, wavy_line_thickness);
-            }
-
-            let common_properties = builder.common_properties(state, rect, parent_style);
-
-            // In Servo, text decorations can span multiple text fragments. In order to have dots,
-            // dashes, and wavy line segments match up between multiple fragments, this code extends
-            // the painting rect for the decoration types for which this matters to the origin. As
-            // the rectangle starts at the origin, all painted decorations will be in phase. As the
-            // clipping rectangle is left unchanged, the actual painted region remains the size of
-            // the original rectangle.
-            if matches!(
-                style,
-                ComputedTextDecorationStyle::Dotted |
-                    ComputedTextDecorationStyle::Dashed |
-                    ComputedTextDecorationStyle::Wavy,
-            ) {
-                rect.min.x = rect.min.x.min(0.0);
-            }
-
-            builder.wr().push_line(
-                &common_properties,
-                &rect,
-                wavy_line_thickness,
-                wr::LineOrientation::Horizontal,
-                &rgba(color),
-                style.to_webrender(),
-            );
-
-            if style == ComputedTextDecorationStyle::Double {
-                let half_height = (rect.height() / 2.0).floor().max(1.0);
-                let y_offset = match text_decoration_line {
-                    TextDecorationLine::OVERLINE => -rect.height() - half_height,
-                    _ => rect.height() + half_height,
-                };
-                let rect = rect.translate(Vector2D::new(0.0, y_offset));
-                let common_properties = builder.common_properties(state, rect, parent_style);
-                builder.wr().push_line(
-                    &common_properties,
-                    &rect,
-                    wavy_line_thickness,
-                    wr::LineOrientation::Horizontal,
-                    &rgba(color),
-                    style.to_webrender(),
-                );
-            }
         }
     }
 
@@ -2502,21 +2350,6 @@ fn collect_glyphs(
     largest_advance
 }
 
-/// The position of an underline relative to the top of the text fragment box.
-/// <https://drafts.csswg.org/css-text-decor-4/#text-underline-position-property>
-/// <https://drafts.csswg.org/css-text-decor-4/#underline-offset>
-fn underline_position(font_metrics: &FontMetrics, underline_offset: AuOrAuto) -> Au {
-    // `text-underline-offset` sets the offset of underlines from their "zero position".
-    // TODO: Now we always set the "zero position" at the baseline, this will need refinement
-    // once we support `text-underline-position`.
-    let zero_position = font_metrics.ascent;
-    zero_position +
-        match underline_offset {
-            AuOrAuto::Auto => -font_metrics.underline_offset,
-            AuOrAuto::LengthPercentage(offset) => offset,
-        }
-}
-
 /// Given a set of corner radii for a rectangle, this function returns the corresponding radii
 /// for the [outer rectangle][`Rect::outer_rect`] resulting from expanding the original
 /// rectangle by the given offsets.
@@ -2866,5 +2699,217 @@ impl TextFragment {
             insertion_point_rect,
             property_binding,
         );
+    }
+
+    fn build_text_decoration_line(
+        &self,
+        state: &TraversalState,
+        builder: &mut DisplayListBuilder,
+        baseline: &Box2D<Au, StyloCSSPixel>,
+        text_decoration_line: TextDecorationLine,
+    ) {
+        if state.text_decorations.is_empty() {
+            return;
+        }
+
+        let font_metrics = self.font.horizontal_metrics();
+        let style = self.style();
+        let font_size = style.get_font().font_size;
+        let dppx = builder.device_pixel_ratio.get();
+        let resolve_thickness = |thickness: &TextDecorationThickness| -> Au {
+            let resolved = match thickness {
+                TextDecorationThickness::LengthPercentage(length_percentage) => {
+                    length_percentage.resolve(font_size.computed_size.0).px()
+                },
+                TextDecorationThickness::Auto | TextDecorationThickness::FromFont => {
+                    font_metrics.underline_size.to_f32_px()
+                },
+            };
+
+            // <https://drafts.csswg.org/css-values-4/#snap-as-a-line-width>
+            // > Step 1. If len is an integer number of device pixels, do nothing.
+            // > Step 2. If the absolute value of len is greater than zero, but less than 1 device
+            // > pixel, round it away from zero to 1 or -1 device pixel.
+            // > Step 3. If the absolute value of len is greater than 1 device pixel, round it towards
+            // > zero to the nearest integer number of device pixels.
+            if resolved == 0.0 {
+                Au::zero()
+            } else {
+                Au::from_f32_px((resolved * dppx).floor().max(1.0) / dppx)
+            }
+        };
+
+        for text_decoration in state.text_decorations.iter() {
+            if !text_decoration.line.contains(text_decoration_line) {
+                continue;
+            }
+
+            let (color, text_decoration_style, block_offset, thickness) = match text_decoration_line
+            {
+                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-underline>
+                TextDecorationLine::UNDERLINE => (
+                    text_decoration.color,
+                    text_decoration.style,
+                    Self::underline_position(font_metrics, text_decoration.underline_offset),
+                    resolve_thickness(&text_decoration.thickness),
+                ),
+                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-spelling-error>
+                //
+                // From <https://drafts.csswg.org/css-text-decor-4/#text-decoration-line-property>
+                // > When spelling-error or grammar-error apply, the user agent must disregard the other
+                // > sub-properties of text-decoration, as well any other properties typically affecting
+                // > the appearance of line decorations (such as text-underline-position, color, stroke,
+                // > or fill) when rendering these decorations. However, the user agent may take into
+                // > account the accent-color property.
+                //
+                // This is why color and style are ignored here and for grammar errors.
+                TextDecorationLine::SPELLING_ERROR => (
+                    AbsoluteColor::srgb_legacy(255, 0, 0, 1.0),
+                    ComputedTextDecorationStyle::Wavy,
+                    Self::underline_position(font_metrics, AuOrAuto::Auto),
+                    resolve_thickness(&TextDecorationThickness::Auto),
+                ),
+                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-grammar-error>
+                TextDecorationLine::GRAMMAR_ERROR => (
+                    AbsoluteColor::srgb_legacy(0, 128, 0, 1.0),
+                    ComputedTextDecorationStyle::Wavy,
+                    Self::underline_position(font_metrics, AuOrAuto::Auto),
+                    resolve_thickness(&TextDecorationThickness::Auto),
+                ),
+                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-line-through>
+                TextDecorationLine::LINE_THROUGH => {
+                    let center_of_line =
+                        -font_metrics.strikeout_offset + font_metrics.strikeout_size.scale_by(0.5);
+                    let thickness = resolve_thickness(&text_decoration.thickness);
+                    (
+                        text_decoration.color,
+                        text_decoration.style,
+                        center_of_line - thickness.scale_by(0.5),
+                        thickness,
+                    )
+                },
+                // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-overline>
+                TextDecorationLine::OVERLINE => (
+                    text_decoration.color,
+                    text_decoration.style,
+                    -font_metrics.ascent,
+                    resolve_thickness(&text_decoration.thickness),
+                ),
+                _ => unreachable!("Got unexpected text decoration line"),
+            };
+            if text_decoration_style == ComputedTextDecorationStyle::None {
+                continue;
+            }
+
+            let wavy_line_thickness = thickness.to_f32_px().ceil();
+            let block_range = if text_decoration_style == ComputedTextDecorationStyle::Wavy {
+                let extra_thickness_for_wavy = Au::from_f32_px(wavy_line_thickness);
+                block_offset - extra_thickness_for_wavy..
+                    block_offset + thickness + extra_thickness_for_wavy
+            } else {
+                block_offset..block_offset + thickness
+            };
+            let mut line_rect =
+                Self::rect_relative_to_baseline(baseline, block_range).to_webrender();
+            let common_properties = builder.common_properties(state, line_rect, &style);
+
+            // In Servo, text decorations can span multiple text fragments. In order to have dots,
+            // dashes, and wavy line segments match up between multiple fragments, this code extends
+            // the painting rect for the decoration types for which this matters to the origin. As
+            // the rectangle starts at the origin, all painted decorations will be in phase. As the
+            // clipping rectangle is left unchanged, the actual painted region remains the size of
+            // the original rectangle.
+            if matches!(
+                text_decoration_style,
+                ComputedTextDecorationStyle::Dotted |
+                    ComputedTextDecorationStyle::Dashed |
+                    ComputedTextDecorationStyle::Wavy,
+            ) {
+                line_rect.min.x = line_rect.min.x.min(0.0);
+            }
+
+            builder.wr().push_line(
+                &common_properties,
+                &line_rect,
+                wavy_line_thickness,
+                wr::LineOrientation::Horizontal,
+                &rgba(color),
+                text_decoration_style.to_webrender(),
+            );
+
+            if text_decoration_style == ComputedTextDecorationStyle::Double {
+                let gap = Au::from_f32_px(
+                    thickness
+                        .scale_by(0.5)
+                        .to_nearest_pixel(builder.device_pixel_ratio.get())
+                        .max(1.0),
+                );
+                let block_range = if text_decoration_line == TextDecorationLine::OVERLINE {
+                    let end = block_offset - gap;
+                    end - thickness..end
+                } else {
+                    let start = block_offset + thickness + gap;
+                    start..start + thickness
+                };
+                let line_rect =
+                    Self::rect_relative_to_baseline(baseline, block_range).to_webrender();
+
+                let common_properties = builder.common_properties(state, line_rect, &style);
+                builder.wr().push_line(
+                    &common_properties,
+                    &line_rect,
+                    wavy_line_thickness,
+                    wr::LineOrientation::Horizontal,
+                    &rgba(color),
+                    text_decoration_style.to_webrender(),
+                );
+            }
+        }
+    }
+
+    /// Given a baseline (the line defined by the two points of `baseline`) and a block range offset
+    /// (where positive values move toward the line-under side of the line), create a rectangle that
+    /// spans the entire inline width of the baseline and has one edge at `block_range.start` and
+    /// one edge at `block_range.end`.
+    fn rect_relative_to_baseline(
+        baseline: &Box2D<Au, StyloCSSPixel>,
+        block_range_relative_to_baseline: Range<Au>,
+    ) -> Box2D<Au, StyloCSSPixel> {
+        let start_point =
+            baseline.min + Vector2D::new(Au::zero(), block_range_relative_to_baseline.start);
+        // Note: `baseline` is a line, which means that the block position is the same as for
+        // `baseline.min`.
+        let end_point =
+            baseline.max + Vector2D::new(Au::zero(), block_range_relative_to_baseline.end);
+        Box2D::from_points([start_point, end_point])
+    }
+
+    /// Find the "zero position" of the underline relative to the baseline of this text fragment,
+    /// with positive values moving toward line-under side.
+    ///
+    /// <https://drafts.csswg.org/css-text-decor-4/#text-underline-position-property>
+    fn underline_zero_position() -> Au {
+        // TODO: For now, we always hard-code the "zero position" to be at the baseline, this will
+        // need refinement once we support `text-underline-position`.
+        Au::zero()
+    }
+
+    /// Find the default underline gap relative to the baseline of this text fragment, with
+    /// positive values moving toward line-under side.
+    fn underline_gap(metrics: &FontMetrics) -> Au {
+        -metrics.underline_offset
+    }
+
+    /// The position of an underline relative to the baseline of this text fragment with positive
+    /// values moving toward line-under side.
+    ///
+    /// <https://drafts.csswg.org/css-text-decor-4/#underline-offset>
+    fn underline_position(metrics: &FontMetrics, underline_offset: AuOrAuto) -> Au {
+        // `text-underline-offset` sets the offset of underlines from their "zero position".
+        Self::underline_zero_position() +
+            match underline_offset {
+                AuOrAuto::Auto => Self::underline_gap(metrics),
+                AuOrAuto::LengthPercentage(offset) => offset,
+            }
     }
 }
