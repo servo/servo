@@ -17,6 +17,7 @@ use servo_config::pref;
 
 use crate::WebView;
 
+/// A requested utterance
 pub struct UtteranceRequest {
     id: SpeechSynthesisRequestId,
     utterance: SpeechSynthesisUtteranceData,
@@ -38,14 +39,17 @@ impl UtteranceRequest {
         }
     }
 
+    /// Unique identifier of the utterance
     pub fn id(&self) -> SpeechSynthesisRequestId {
         self.id
     }
 
+    /// See [`SpeechSynthesisUtteranceData`]
     pub fn utterance(&self) -> &SpeechSynthesisUtteranceData {
         &self.utterance
     }
 
+    /// Report progress to the script thread via [`SpeechSynthesisProgress`] in a callback
     pub fn report(&mut self, progress: SpeechSynthesisProgress) {
         if self.finished {
             return;
@@ -152,7 +156,9 @@ enum FakeEngineMessage {
 
 struct FakeUtterance {
     request: UtteranceRequest,
+    /// Time left, calculated by the (time per character * # of characters) - covered so far
     remaining: Duration,
+    /// Time last started
     resumed_at: Option<Instant>,
 }
 
