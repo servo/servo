@@ -12,7 +12,6 @@ import android.system.ErrnoException
 import android.system.Os
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.component1
 import androidx.activity.result.component2
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -59,21 +59,12 @@ import org.servo.servoview.LoadingState
 import org.servo.servoview.Servo
 import org.servo.servoview.ServoNavigator
 
-class MainActivity : ComponentActivity(), Servo.Client {
-    private var alertMessage by mutableStateOf<String?>(null)
-
-    private class Settings(preferences: SharedPreferences) {
-        var experimental = preferences.getBoolean("experimental", false)
-    }
-
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val urlTextFieldState = TextFieldState()
-        val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(applicationContext)
-        val settings = Settings(sharedPreferences)
         val navigator = ServoNavigator()
-        var experimentalModeEnabled by mutableStateOf(settings.experimental)
 
         val historyActivityResultLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -88,181 +79,20 @@ class MainActivity : ComponentActivity(), Servo.Client {
             }
 
         setContent {
-            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                val settings = Settings(sharedPreferences)
-                experimentalModeEnabled = settings.experimental
-            }
-
-            val isWindowWidthAtLeastMedium =
-                currentWindowAdaptiveInfo()
-                    .windowSizeClass
-                    .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-
-            var loadingState by remember { mutableStateOf(LoadingState.Loading) }
-            val servoFocusRequester = remember { FocusRequester() }
-            Scaffold(
-                topBar = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (isWindowWidthAtLeastMedium) {
-                            IconButton(
-                                onClick = { onHistoryBackMenuItemClicked(navigator) },
-                                enabled = navigator.canGoBack,
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.arrow_back),
-                                    stringResource(R.string.history_back),
-                                )
-                            }
-                            IconButton(
-                                onClick = { onHistoryForwardMenuItemClicked(navigator) },
-                                enabled = navigator.canGoForward,
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.arrow_forward),
-                                    stringResource(R.string.history_forward),
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    when (loadingState) {
-                                        LoadingState.Loading -> onCancelMenuItemClicked(navigator)
-                                        LoadingState.Finished -> onRefreshMenuItemClicked(navigator)
-                                    }
-                                },
-                            ) {
-                                when (loadingState) {
-                                    LoadingState.Loading ->
-                                        Icon(
-                                            painterResource(R.drawable.cancel),
-                                            stringResource(R.string.cancel),
-                                        )
-                                    LoadingState.Finished ->
-                                        Icon(
-                                            painterResource(R.drawable.refresh),
-                                            stringResource(R.string.refresh),
-                                        )
-                                }
-                            }
-                        }
-                        Omnibox(
-                            urlTextFieldState,
-                            onSearch = { search ->
-                                navigator.navigate(search)
-                                servoFocusRequester.requestFocus()
-                            },
-                            modifier = Modifier.weight(1f).padding(end = 10.dp),
-                        )
-                        if (loadingState == LoadingState.Loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.padding(end = 10.dp).size(20.dp),
-                            )
-                        }
-                        if (isWindowWidthAtLeastMedium) {
-                            IconButton(onClick = ::onSettingsMenuItemClicked) {
-                                Icon(
-                                    painterResource(R.drawable.settings),
-                                    stringResource(R.string.options),
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    onHistoryMenuItemClicked(historyActivityResultLauncher)
-                                },
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.history),
-                                    stringResource(R.string.history_title),
-                                )
-                            }
-                        }
-                    }
+            BrowserContent(
+                urlTextFieldState = urlTextFieldState,
+                servoArgs = intent.getStringExtra("servoargs"),
+                initialUrl =
+                    if (Intent.ACTION_VIEW == intent.action) intent.data.toString() else null,
+                servoLog = intent.getStringExtra("servolog"),
+                navigator = navigator,
+                onHistoryMenuItemClick = {
+                    historyActivityResultLauncher.launch(Intent(this, HistoryActivity::class.java))
                 },
-                bottomBar = {
-                    if (!isWindowWidthAtLeastMedium) {
-                        NavigationBar {
-                            NavigationBarItem(
-                                selected = false,
-                                enabled = navigator.canGoBack,
-                                onClick = { onHistoryBackMenuItemClicked(navigator) },
-                                icon = { Icon(painterResource(R.drawable.arrow_back), null) },
-                                label = { Text(stringResource(R.string.history_back)) },
-                            )
-                            NavigationBarItem(
-                                selected = false,
-                                enabled = navigator.canGoForward,
-                                onClick = { onHistoryForwardMenuItemClicked(navigator) },
-                                icon = { Icon(painterResource(R.drawable.arrow_forward), null) },
-                                label = { Text(stringResource(R.string.history_forward)) },
-                            )
-                            when (loadingState) {
-                                LoadingState.Loading ->
-                                    NavigationBarItem(
-                                        selected = false,
-                                        onClick = { onCancelMenuItemClicked(navigator) },
-                                        icon = { Icon(painterResource(R.drawable.cancel), null) },
-                                        label = { Text(stringResource(R.string.cancel)) },
-                                    )
-                                LoadingState.Finished ->
-                                    NavigationBarItem(
-                                        selected = false,
-                                        onClick = { onRefreshMenuItemClicked(navigator) },
-                                        icon = { Icon(painterResource(R.drawable.refresh), null) },
-                                        label = { Text(stringResource(R.string.refresh)) },
-                                    )
-                            }
-                            NavigationBarItem(
-                                selected = false,
-                                onClick = ::onSettingsMenuItemClicked,
-                                icon = { Icon(painterResource(R.drawable.settings), null) },
-                                label = { Text(stringResource(R.string.options)) },
-                            )
-                            NavigationBarItem(
-                                selected = false,
-                                onClick = {
-                                    onHistoryMenuItemClicked(historyActivityResultLauncher)
-                                },
-                                icon = { Icon(painterResource(R.drawable.history), null) },
-                                label = { Text(stringResource(R.string.history_title)) },
-                            )
-                        }
-                    }
+                onSettingsMenuItemClick = {
+                    startActivity(Intent(this, SettingsActivity::class.java))
                 },
-            ) { innerPadding ->
-                var title by remember { mutableStateOf<String?>(null) }
-                var url by remember { mutableStateOf<String?>(null) }
-                Servo(
-                    experimentalModeEnabled = experimentalModeEnabled,
-                    args = intent.getStringExtra("servoargs"),
-                    initialUrl =
-                        if (Intent.ACTION_VIEW == intent.action) intent.data.toString() else null,
-                    logStr = intent.getStringExtra("servolog"),
-                    onLoadingStateChange = { loadingState = it },
-                    onTitleChange = { title = it },
-                    onUrlChange = {
-                        urlTextFieldState.edit { replace(0, length, it) }
-                        url = it
-                    },
-                    client = this,
-                    navigator = navigator,
-                    modifier = Modifier.padding(innerPadding).focusRequester(servoFocusRequester),
-                )
-                val historyManager = remember { HistoryManager(this) }
-                if (loadingState == LoadingState.Finished) {
-                    url?.let { url -> historyManager.addEntry(url, title) }
-                }
-                LaunchedEffect(servoFocusRequester) { servoFocusRequester.requestFocus() }
-                alertMessage?.let { alertMessage ->
-                    AlertDialog(
-                        onDismissRequest = { this.alertMessage = null },
-                        confirmButton = {
-                            TextButton(onClick = { this.alertMessage = null }) {
-                                Text(stringResource(android.R.string.ok))
-                            }
-                        },
-                        text = { Text(alertMessage) },
-                    )
-                }
-            }
+            )
         }
 
         val sdcard = getExternalFilesDir("")
@@ -273,36 +103,217 @@ class MainActivity : ComponentActivity(), Servo.Client {
             e.printStackTrace()
         }
     }
+}
 
-    private fun onHistoryBackMenuItemClicked(navigator: ServoNavigator) {
-        navigator.back()
+private class Settings(preferences: SharedPreferences) {
+    var experimental = preferences.getBoolean("experimental", false)
+}
+
+@Composable
+private fun BrowserContent(
+    urlTextFieldState: TextFieldState,
+    servoArgs: String?,
+    initialUrl: String?,
+    servoLog: String?,
+    navigator: ServoNavigator,
+    onHistoryMenuItemClick: () -> Unit,
+    onSettingsMenuItemClick: () -> Unit,
+) {
+    val context = LocalContext.current
+
+    val sharedPreferences = remember {
+        PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+    }
+    val settings = remember { Settings(sharedPreferences) }
+    var experimentalModeEnabled by remember { mutableStateOf(settings.experimental) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        val settings = Settings(sharedPreferences)
+        experimentalModeEnabled = settings.experimental
     }
 
-    private fun onHistoryForwardMenuItemClicked(navigator: ServoNavigator) {
-        navigator.forward()
-    }
+    val isWindowWidthAtLeastMedium =
+        currentWindowAdaptiveInfo()
+            .windowSizeClass
+            .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
-    private fun onRefreshMenuItemClicked(navigator: ServoNavigator) {
-        navigator.reload()
+    var loadingState by remember { mutableStateOf(LoadingState.Loading) }
+    val servoFocusRequester = remember { FocusRequester() }
+    Scaffold(
+        topBar = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isWindowWidthAtLeastMedium) {
+                    IconButton(
+                        onClick = { onHistoryBackMenuItemClicked(navigator) },
+                        enabled = navigator.canGoBack,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.arrow_back),
+                            stringResource(R.string.history_back),
+                        )
+                    }
+                    IconButton(
+                        onClick = { onHistoryForwardMenuItemClicked(navigator) },
+                        enabled = navigator.canGoForward,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.arrow_forward),
+                            stringResource(R.string.history_forward),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            when (loadingState) {
+                                LoadingState.Loading -> onCancelMenuItemClicked(navigator)
+                                LoadingState.Finished -> onRefreshMenuItemClicked(navigator)
+                            }
+                        },
+                    ) {
+                        when (loadingState) {
+                            LoadingState.Loading ->
+                                Icon(
+                                    painterResource(R.drawable.cancel),
+                                    stringResource(R.string.cancel),
+                                )
+                            LoadingState.Finished ->
+                                Icon(
+                                    painterResource(R.drawable.refresh),
+                                    stringResource(R.string.refresh),
+                                )
+                        }
+                    }
+                }
+                Omnibox(
+                    urlTextFieldState,
+                    onSearch = { search ->
+                        navigator.navigate(search)
+                        servoFocusRequester.requestFocus()
+                    },
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                )
+                if (loadingState == LoadingState.Loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(end = 10.dp).size(20.dp),
+                    )
+                }
+                if (isWindowWidthAtLeastMedium) {
+                    IconButton(onClick = onSettingsMenuItemClick) {
+                        Icon(
+                            painterResource(R.drawable.settings),
+                            stringResource(R.string.options),
+                        )
+                    }
+                    IconButton(
+                        onClick = onHistoryMenuItemClick,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.history),
+                            stringResource(R.string.history_title),
+                        )
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            if (!isWindowWidthAtLeastMedium) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = false,
+                        enabled = navigator.canGoBack,
+                        onClick = { onHistoryBackMenuItemClicked(navigator) },
+                        icon = { Icon(painterResource(R.drawable.arrow_back), null) },
+                        label = { Text(stringResource(R.string.history_back)) },
+                    )
+                    NavigationBarItem(
+                        selected = false,
+                        enabled = navigator.canGoForward,
+                        onClick = { onHistoryForwardMenuItemClicked(navigator) },
+                        icon = { Icon(painterResource(R.drawable.arrow_forward), null) },
+                        label = { Text(stringResource(R.string.history_forward)) },
+                    )
+                    when (loadingState) {
+                        LoadingState.Loading ->
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { onCancelMenuItemClicked(navigator) },
+                                icon = { Icon(painterResource(R.drawable.cancel), null) },
+                                label = { Text(stringResource(R.string.cancel)) },
+                            )
+                        LoadingState.Finished ->
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { onRefreshMenuItemClicked(navigator) },
+                                icon = { Icon(painterResource(R.drawable.refresh), null) },
+                                label = { Text(stringResource(R.string.refresh)) },
+                            )
+                    }
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = onSettingsMenuItemClick,
+                        icon = { Icon(painterResource(R.drawable.settings), null) },
+                        label = { Text(stringResource(R.string.options)) },
+                    )
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = onHistoryMenuItemClick,
+                        icon = { Icon(painterResource(R.drawable.history), null) },
+                        label = { Text(stringResource(R.string.history_title)) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        var title by remember { mutableStateOf<String?>(null) }
+        var url by remember { mutableStateOf<String?>(null) }
+        var alertMessage by remember { mutableStateOf<String?>(null) }
+        Servo(
+            experimentalModeEnabled = experimentalModeEnabled,
+            args = servoArgs,
+            initialUrl = initialUrl,
+            logStr = servoLog,
+            onLoadingStateChange = { loadingState = it },
+            onTitleChange = { title = it },
+            onUrlChange = {
+                urlTextFieldState.edit { replace(0, length, it) }
+                url = it
+            },
+            onAlert = { alertMessage = it },
+            navigator = navigator,
+            modifier = Modifier.padding(innerPadding).focusRequester(servoFocusRequester),
+        )
+        val historyManager = remember { HistoryManager(context) }
+        if (loadingState == LoadingState.Finished) {
+            url?.let { url -> historyManager.addEntry(url, title) }
+        }
+        LaunchedEffect(servoFocusRequester) { servoFocusRequester.requestFocus() }
+        alertMessage?.let {
+            AlertDialog(
+                onDismissRequest = { alertMessage = null },
+                confirmButton = {
+                    TextButton(onClick = { alertMessage = null }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                },
+                text = { Text(it) },
+            )
+        }
     }
+}
 
-    private fun onCancelMenuItemClicked(navigator: ServoNavigator) {
-        navigator.stop()
-    }
+private fun onHistoryBackMenuItemClicked(navigator: ServoNavigator) {
+    navigator.back()
+}
 
-    private fun onSettingsMenuItemClicked() {
-        startActivity(Intent(this, SettingsActivity::class.java))
-    }
+private fun onHistoryForwardMenuItemClicked(navigator: ServoNavigator) {
+    navigator.forward()
+}
 
-    private fun onHistoryMenuItemClicked(
-        historyActivityResultLauncher: ActivityResultLauncher<Intent>,
-    ) {
-        historyActivityResultLauncher.launch(Intent(this, HistoryActivity::class.java))
-    }
+private fun onRefreshMenuItemClicked(navigator: ServoNavigator) {
+    navigator.reload()
+}
 
-    override fun onAlert(message: String) {
-        alertMessage = message
-    }
+private fun onCancelMenuItemClicked(navigator: ServoNavigator) {
+    navigator.stop()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

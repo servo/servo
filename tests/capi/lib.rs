@@ -6,6 +6,9 @@ unsafe extern "C" {
     fn run_c_api_tests() -> i32;
     fn run_c_integration_tests() -> i32;
     fn run_c_refresh_driver_tests() -> i32;
+    fn run_c_input_tests() -> i32;
+    fn run_c_custom_scheme_tests() -> i32;
+    fn run_c_javascript_tests() -> i32;
 }
 
 pub fn c_api_tests() {
@@ -21,4 +24,19 @@ pub fn c_integration_tests() {
 pub fn c_refresh_driver_tests() {
     let result = unsafe { run_c_refresh_driver_tests() };
     assert_eq!(result, 0, "C refresh driver tests failed");
+}
+
+pub fn c_input_tests() {
+    let result = unsafe { run_c_input_tests() };
+    assert_eq!(result, 0, "C input tests failed");
+}
+
+pub fn c_custom_scheme_tests() {
+    let result = unsafe { run_c_custom_scheme_tests() };
+    assert_eq!(result, 0, "C custom scheme tests failed");
+}
+
+pub fn c_javascript_tests() {
+    let result = unsafe { run_c_javascript_tests() };
+    assert_eq!(result, 0, "C JavaScript tests failed");
 }

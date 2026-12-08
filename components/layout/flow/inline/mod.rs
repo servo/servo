@@ -617,23 +617,18 @@ impl LineUnderConstruction {
             .iter()
             .rev()
             .filter_map(|item| match item {
-                LineItem::TextRun(_, text_run) => Some(
-                    text_run
-                        .text
-                        .iter()
-                        .rev()
-                        .map(|shaped_text_slice| {
-                            let mut word_separators = shaped_text_slice.total_word_separators();
-                            if !saw_content {
-                                word_separators -=
-                                    shaped_text_slice.hanging_and_removable_word_separators();
-                            }
-                            saw_content |=
-                                shaped_text_slice.has_non_hangable_non_removable_content();
-                            word_separators
-                        })
-                        .sum::<usize>(),
-                ),
+                LineItem::TextRun(_, text_run) => Some(text_run.shaped_text_slice.as_ref().map_or(
+                    0,
+                    |shaped_text_slice| {
+                        let mut word_separators = shaped_text_slice.total_word_separators();
+                        if !saw_content {
+                            word_separators -=
+                                shaped_text_slice.hanging_and_removable_word_separators();
+                        }
+                        saw_content |= shaped_text_slice.has_non_hangable_non_removable_content();
+                        word_separators
+                    },
+                )),
                 LineItem::Atomic(..) | LineItem::Tab { .. } => {
                     saw_content = true;
                     None
@@ -1408,7 +1403,7 @@ impl InlineFormattingContextLayout<'_> {
 
         let fragment = Fragment::Positioning(PositioningFragment::new_anonymous(
             self.root_nesting_level.style.clone(),
-            line_size.to_physical_size(containing_block_writing_mode),
+            line_size,
             FragmentChildren(fragments),
             true, /* is_line_box */
         ));
@@ -1538,6 +1533,7 @@ impl InlineFormattingContextLayout<'_> {
             state.current_containing_block_offset();
         float.fragment.logical_rect = state.place_float_fragment(
             &float.fragment.fragment,
+            &float.fragment.logical_rect,
             self.placement_state.containing_block,
             CollapsedMargin::zero(),
             block_offset_from_containining_block_top,
@@ -1842,7 +1838,7 @@ impl InlineFormattingContextLayout<'_> {
         self.push_line_item_to_unbreakable_segment(LineItem::TextRun(
             current_inline_box_identifier,
             TextRunLineItem {
-                text: vec![slice],
+                shaped_text_slice: Some(slice),
                 text_fragment_run_data: text_run.run_data.clone(),
                 base_fragment_info: text_run.base_fragment_info,
                 info: info.clone(),
@@ -1879,7 +1875,7 @@ impl InlineFormattingContextLayout<'_> {
         self.push_line_item_to_unbreakable_segment(LineItem::TextRun(
             self.current_inline_box_identifier(),
             TextRunLineItem {
-                text: Default::default(),
+                shaped_text_slice: None,
                 text_fragment_run_data: caret_placeholder.run_data,
                 base_fragment_info: caret_placeholder.base_fragment_info,
                 info: FontAndScriptInfo::simple_for_font(font),

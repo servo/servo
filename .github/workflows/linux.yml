@@ -136,10 +136,17 @@ jobs:
       capi: ${{ inputs.capi }}
       perf-analysis: ${{ inputs.bencher && inputs.profile == 'checked-release' && github.event_name != 'workflow_dispatch' && github.event_name != 'merge_group' }}
 
+  # Finds published WPT image or build it if necessary.
+  build-wpt-image:
+    if: ${{ inputs.wpt }}
+    uses: ./.github/workflows/wpt-image-build.yml
+    with:
+      artifact-name: wpt-image.tar.zst
+
   wpt-2020:
     if: ${{ inputs.wpt }}
     name: Linux WPT
-    needs: ["common"]
+    needs: ["common", "build-wpt-image"]
     uses: ./.github/workflows/linux-wpt.yml
     with:
       wpt-args: ${{ inputs.wpt-args }}
@@ -147,6 +154,8 @@ jobs:
       wpt-sync-from-upstream: ${{ inputs.wpt-sync-from-upstream }}
       number-of-wpt-chunks: ${{ inputs.number-of-wpt-chunks }}
       binary-path: servo/servoshell
+      wpt-image: ${{ needs.build-wpt-image.outputs.image }}
+      wpt-image-artifact: ${{ needs.build-wpt-image.outputs.artifact }}
     secrets: inherit
 
   bencher:

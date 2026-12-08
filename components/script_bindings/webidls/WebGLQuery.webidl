@@ -5,9 +5,9 @@
 
 //
 // WebGL IDL definitions scraped from the Khronos specification:
-// https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.8
+// https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.2
 //
 
-[Exposed=Window, Pref="dom_webgl2_enabled"]
+[Exposed=(Window,Worker), Pref="dom_webgl2_enabled"]
 interface WebGLQuery : WebGLObject {
 };

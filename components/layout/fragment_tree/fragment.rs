@@ -128,7 +128,7 @@ pub(crate) struct TextFragment {
     pub font: FontRef,
     pub font_key: FontInstanceKey,
     #[conditional_malloc_size_of]
-    pub glyphs: Vec<Arc<ShapedTextSlice>>,
+    pub shaped_text_slice: Option<Arc<ShapedTextSlice>>,
     /// Extra space to add for each justification opportunity.
     pub justification_adjustment: Au,
     /// The range of characters this [`TextFragment`] represents within the text of its
@@ -483,10 +483,9 @@ impl TextFragment {
         tree.add_item(format!(
             "Text {:?} num_glyphs={}",
             self.base,
-            self.glyphs
-                .iter()
-                .map(|shaped_text_slice| shaped_text_slice.glyph_count())
-                .sum::<usize>(),
+            self.shaped_text_slice
+                .as_ref()
+                .map_or(0, |shaped_text_slice| shaped_text_slice.glyph_count())
         ));
     }
 
@@ -563,8 +562,8 @@ impl TextFragment {
 
         let mut current_character = self.character_range_in_dom_node.start;
         let mut current_offset = Au::zero();
-        for glyph_store in &self.glyphs {
-            for glyph in glyph_store.glyphs() {
+        if let Some(shaped_text_slice) = &self.shaped_text_slice {
+            for glyph in shaped_text_slice.glyphs() {
                 let mut advance = glyph.advance();
                 if glyph.char_is_word_separator() {
                     advance += self.justification_adjustment;
@@ -582,13 +581,10 @@ impl TextFragment {
 
     fn scrollable_overflow_for_parent(&self) -> PhysicalRect<Au> {
         let rect = self.base.rect();
-        let mut hanging_advance = Au::zero();
-        for slice in self.glyphs.iter().rev() {
-            hanging_advance += slice.hangable_advance();
-            if slice.has_non_hangable_non_removable_content() {
-                break;
-            }
-        }
+        let hanging_advance = self
+            .shaped_text_slice
+            .as_ref()
+            .map_or_else(Au::zero, |slice| slice.hangable_advance());
 
         let writing_mode = self.writing_mode();
         let size = LogicalVec2::from_physical_size(&rect.size, writing_mode);
@@ -606,8 +602,8 @@ impl TextFragment {
     fn writing_mode(&self) -> WritingMode {
         let mut writing_mode = self.style().writing_mode;
         let is_rtl = self
-            .glyphs
-            .first()
+            .shaped_text_slice
+            .as_ref()
             .is_some_and(|shaped_text| shaped_text.is_rtl());
 
         // If the directionality of the run is different from the parent writing mode then,

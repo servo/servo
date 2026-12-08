@@ -4,7 +4,6 @@
 
 //! Utilities for the implementation of JSAPI proxy handlers.
 
-use std::ffi::CString;
 use std::ops::{Deref, DerefMut};
 use std::os::raw::c_char;
 use std::ptr;
@@ -31,10 +30,11 @@ use js::jsval::{ObjectValue, UndefinedValue};
 use js::realm::{AutoRealm, CurrentRealm};
 use js::rust::wrappers2::{
     AppendToIdVector, Call, GetObjectProto, GetRealmKeyObject, GetWeakMapEntry, GetWellKnownSymbol,
-    JS_AlreadyHasOwnPropertyById, JS_AtomizeAndPinString, JS_DefineFunctions, JS_DefineProperties,
-    JS_DefinePropertyById, JS_DeletePropertyById, JS_ValueToSource, JS_WrapObject, JS_WrapValue,
-    NewWeakMapObject, RUST_INTERNED_STRING_TO_JSID, RUST_JSID_IS_VOID, SetDataPropertyDescriptor,
-    SetPropertyIgnoringNamedGetter, SetWeakMapEntry, int_to_jsid,
+    JS_AlreadyHasOwnPropertyById, JS_AtomizeAndPinString, JS_AtomizeUCStringN, JS_DefineFunctions,
+    JS_DefineProperties, JS_DefinePropertyById, JS_DeletePropertyById, JS_StringToId,
+    JS_ValueToSource, JS_WrapObject, JS_WrapValue, NewWeakMapObject, RUST_INTERNED_STRING_TO_JSID,
+    RUST_JSID_IS_VOID, SetDataPropertyDescriptor, SetPropertyIgnoringNamedGetter, SetWeakMapEntry,
+    int_to_jsid,
 };
 use js::rust::{
     Handle, HandleId, HandleObject, HandleValue, IntoHandle, MutableHandle, MutableHandleObject,
@@ -1034,15 +1034,14 @@ where
 
         if let Some(properties) = config.supported_named_properties {
             for name in properties(unwrapped_proxy, &mut cx) {
-                let cstring = CString::new(name).unwrap();
-                let jsstring = JS_AtomizeAndPinString(&cx, cstring.as_ptr());
-                rooted!(&in(cx) let rooted = jsstring);
+                let name: Vec<u16> = name.str().encode_utf16().collect();
+                rooted!(&in(cx) let rooted = JS_AtomizeUCStringN(&cx, name.as_ptr(), name.len()));
                 rooted!(&in(cx) let mut rooted_jsid: jsid);
-                RUST_INTERNED_STRING_TO_JSID(
-                    &mut cx,
-                    rooted.handle().get(),
-                    rooted_jsid.handle_mut(),
-                );
+                if rooted.is_null() ||
+                    !JS_StringToId(&mut cx, rooted.handle(), rooted_jsid.handle_mut())
+                {
+                    return false;
+                }
                 AppendToIdVector(props, rooted_jsid.handle());
             }
         }

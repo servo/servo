@@ -16,6 +16,7 @@ use style::computed_values::direction::T as Direction;
 use style::computed_values::white_space_collapse::T as WhiteSpaceCollapse;
 use style::dom::NodeInfo;
 use style::selector_parser::PseudoElement;
+use style::values::computed::UnicodeBidi;
 use unicode_bidi::Level;
 use unicode_categories::UnicodeCategories;
 
@@ -139,7 +140,7 @@ impl InlineFormattingContextBuilder {
         should_process_first_letter: bool,
     ) -> Self {
         let has_right_to_left_content = info.style.get_inherited_box().direction == Direction::Rtl;
-        Self {
+        let mut builder = Self {
             // For the purposes of `text-transform: capitalize` the start of the IFC is a word boundary.
             on_word_boundary: true,
             is_empty: true,
@@ -149,7 +150,19 @@ impl InlineFormattingContextBuilder {
             has_right_to_left_content,
             should_process_first_letter,
             ..Default::default()
+        };
+
+        // FIXME: This is only pushing control characters the override values of `bidi-override`,
+        // because other ones have negative effects on segmentation. Once that is addressed, this
+        // conditional can be removed.
+        if matches!(
+            info.style.get_text().unicode_bidi,
+            UnicodeBidi::BidiOverride | UnicodeBidi::IsolateOverride
+        ) {
+            builder.push_control_character_string(info.style.bidi_control_chars().0);
         }
+
+        builder
     }
 
     pub(crate) fn currently_processing_inline_box(&self) -> bool {

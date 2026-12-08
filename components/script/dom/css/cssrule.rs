@@ -20,6 +20,7 @@ use super::csslayerstatementrule::CSSLayerStatementRule;
 use super::cssmediarule::CSSMediaRule;
 use super::cssnamespacerule::CSSNamespaceRule;
 use super::cssnesteddeclarations::CSSNestedDeclarations;
+use super::csspositiontryrule::CSSPositionTryRule;
 use super::csspropertyrule::CSSPropertyRule;
 use super::cssstylerule::CSSStyleRule;
 use super::cssstylesheet::CSSStyleSheet;
@@ -76,6 +77,8 @@ impl CSSRule {
         } else if let Some(rule) = self.downcast::<CSSLayerBlockRule>() {
             rule as &dyn SpecificCSSRule
         } else if let Some(rule) = self.downcast::<CSSLayerStatementRule>() {
+            rule as &dyn SpecificCSSRule
+        } else if let Some(rule) = self.downcast::<CSSPositionTryRule>() {
             rule as &dyn SpecificCSSRule
         } else if let Some(rule) = self.downcast::<CSSNestedDeclarations>() {
             rule as &dyn SpecificCSSRule
@@ -180,7 +183,13 @@ impl CSSRule {
             StyleCssRule::Margin(_) => unimplemented!(), // TODO
             StyleCssRule::Scope(_) => unimplemented!(),  // TODO
             StyleCssRule::StartingStyle(_) => unimplemented!(), // TODO
-            StyleCssRule::PositionTry(_) => unimplemented!(), // TODO
+            StyleCssRule::PositionTry(s) => DomRoot::upcast(CSSPositionTryRule::new(
+                cx,
+                window,
+                parent_rule,
+                parent_stylesheet,
+                s,
+            )),
             StyleCssRule::CustomMedia(_) => unimplemented!(), // TODO
             StyleCssRule::NestedDeclarations(s) => DomRoot::upcast(CSSNestedDeclarations::new(
                 cx,
@@ -286,7 +295,11 @@ impl CSSRule {
             StyleCssRule::Margin(_) => unimplemented!(), // TODO
             StyleCssRule::Scope(_) => unimplemented!(),  // TODO
             StyleCssRule::StartingStyle(_) => unimplemented!(), // TODO
-            StyleCssRule::PositionTry(_) => unimplemented!(), // TODO
+            StyleCssRule::PositionTry(s) => {
+                if let Some(rule) = self.downcast::<CSSPositionTryRule>() {
+                    rule.update_rule(s.clone());
+                }
+            },
             StyleCssRule::CustomMedia(_) => unimplemented!(), // TODO
             StyleCssRule::NestedDeclarations(s) => {
                 if let Some(rule) = self.downcast::<CSSNestedDeclarations>() {

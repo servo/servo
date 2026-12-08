@@ -11,8 +11,8 @@ use crossbeam_channel::unbounded;
 use embedder_traits::{EmbedderMsg, EmbedderProxy, EventLoopWaker, GenericEmbedderProxy};
 use futures::future::ready;
 use http_body_util::combinators::BoxBody;
-use http_body_util::{BodyExt, Empty, Full};
-use hyper::body::{Bytes, Incoming};
+use http_body_util::{BodyExt, Empty, Full, StreamBody};
+use hyper::body::{Bytes, Frame, Incoming};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{Request as HyperRequest, Response as HyperResponse};
@@ -145,6 +145,13 @@ where
         },
         url,
     )
+}
+
+/// Of particular relevance to backpressure tests.
+pub fn make_frame_body(frames: Vec<Bytes>) -> BoxBody<Bytes, hyper::Error> {
+    let iter = frames.into_iter().map(|b| Ok(Frame::data(b)));
+    let stream_body = StreamBody::new(tokio_stream::iter(iter));
+    stream_body.boxed()
 }
 
 /// Given a path to a file containing PEM certificates, load and parse them into

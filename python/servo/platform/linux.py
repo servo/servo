@@ -37,7 +37,8 @@ def apt_packages() -> list[str]:
             apt_pkgs.extend(parse_pkg_file(filepath))
     if len(apt_pkgs) == 0:
         raise RuntimeError("No apt packages found.")
-    return apt_pkgs
+    # Lists may overlap, so we de-duplicate by creating a `dict` first.
+    return list(dict.fromkeys(apt_pkgs))
 
 
 def dnf_packages() -> list[str]:

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<title>Half-filled meter (optimal)</title>
+<link rel="author" title="Oriol Brufau" href="obrufau@igalia.com">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#the-meter-element">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#the-meter-element-2">
+<link rel="help" href="https://github.com/servo/servo/issues/50491">
+<link rel="match" href="meter-half.html">
+<meta name="assert" content="
+  Should look the same as a meter with no optimum point
+">
+
+<meter value=".5" low=".1" high=".2" optimum="1"></meter>

@@ -1042,12 +1042,11 @@ impl HTMLElement {
         }
 
         // 3. If node has a form owner and node is a submit button, then return null.
-        if self
-            .downcast::<HTMLButtonElement>()
-            .is_some_and(|button| button.form_owner().is_some() && button.is_submit_button()) ||
-            self.downcast::<HTMLInputElement>()
-                .is_some_and(|input| input.form_owner().is_some() && input.is_submit_button())
-        {
+        if self.downcast::<HTMLButtonElement>().is_some_and(|button| {
+            button.form_owner_unrooted(cx.no_gc()).is_some() && button.is_submit_button()
+        }) || self.downcast::<HTMLInputElement>().is_some_and(|input| {
+            input.form_owner_unrooted(cx.no_gc()).is_some() && input.is_submit_button()
+        }) {
             return None;
         }
 
@@ -2547,6 +2546,13 @@ impl FormControl for HTMLElement {
         self.element
             .get_element_internals()
             .and_then(|e| e.form_owner())
+    }
+
+    fn form_owner_unrooted<'a>(&self, no_gc: &'a NoGC) -> Option<UnrootedDom<'a, HTMLFormElement>> {
+        debug_assert!(self.is_form_associated_custom_element());
+        self.element
+            .get_element_internals()
+            .and_then(|e| e.form_owner_unrooted(no_gc))
     }
 
     fn set_form_owner(&self, cx: &mut JSContext, form: Option<&HTMLFormElement>) {

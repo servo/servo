@@ -216,6 +216,9 @@ skip = [
     "jiff",
     "jiff-core",
 
+    # duplicated by wgpu
+    "glow",
+
     # Duplicated by libwebrtc
     "jni",
     "windows-targets",
