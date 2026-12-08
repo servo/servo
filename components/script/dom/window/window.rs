@@ -198,6 +198,7 @@ use crate::dom::types::{FontFace, ImageBitmap, SVGSVGElement, UIEvent};
 use crate::dom::visualviewport::{VisualViewport, VisualViewportChanges};
 #[cfg(feature = "webgpu")]
 use crate::dom::webgpu::identityhub::IdentityHub;
+use crate::dom::window::barprop::BarProp;
 use crate::dom::window::layout_image::fetch_image_for_layout;
 use crate::dom::window::screen::Screen;
 use crate::dom::window::scrolling_box::{ScrollingBox, ScrollingBoxSource};
@@ -527,6 +528,19 @@ pub(crate) struct Window {
 
     /// <https://html.spec.whatwg.org/multipage/#close-watcher-manager>
     close_watcher_manager: CloseWatcherManager,
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-locationbar>
+    location_bar: Dom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-menubar>
+    menu_bar: Dom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-personalbar>
+    personal_bar: Dom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-scrollbars>
+    scrollbars: Dom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-statusbar>
+    status_bar: Dom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-toolbar>
+    toolbar: Dom<BarProp>,
 }
 
 impl Window {
@@ -2555,6 +2569,30 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         self.trusted_types
             .or_init(|| TrustedTypePolicyFactory::new(cx, self.as_global_scope()))
     }
+
+    fn Locationbar(&self) -> DomRoot<BarProp> {
+        self.location_bar.as_rooted()
+    }
+
+    fn Menubar(&self) -> DomRoot<BarProp> {
+        self.menu_bar.as_rooted()
+    }
+
+    fn Personalbar(&self) -> DomRoot<BarProp> {
+        self.personal_bar.as_rooted()
+    }
+
+    fn Scrollbars(&self) -> DomRoot<BarProp> {
+        self.scrollbars.as_rooted()
+    }
+
+    fn Statusbar(&self) -> DomRoot<BarProp> {
+        self.status_bar.as_rooted()
+    }
+
+    fn Toolbar(&self) -> DomRoot<BarProp> {
+        self.toolbar.as_rooted()
+    }
 }
 
 impl Window {
@@ -4394,6 +4432,12 @@ impl Window {
                 UserActivationTimestamp::PositiveInfinity,
             ),
             close_watcher_manager: CloseWatcherManager::new(),
+            location_bar: Dom::from_ref(&BarProp::new_inherited()),
+            menu_bar: Dom::from_ref(&BarProp::new_inherited()),
+            personal_bar: Dom::from_ref(&BarProp::new_inherited()),
+            scrollbars: Dom::from_ref(&BarProp::new_inherited()),
+            status_bar: Dom::from_ref(&BarProp::new_inherited()),
+            toolbar: Dom::from_ref(&BarProp::new_inherited()),
         });
 
         WindowBinding::Wrap::<crate::DomTypeHolder>(cx, &origin, win)
