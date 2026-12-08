@@ -114,14 +114,12 @@ impl DroppableWebGLProgram {
         if let Some(ref mut shader) = self.fragment_shader {
             if let Some(root) = shader.root() {
                 root.decrement_attached_counter();
-                self.send_command(WebGLCommand::DetachShader(self.id, root.id()));
             }
             self.fragment_shader = None;
         }
         if let Some(ref mut shader) = self.vertex_shader {
             if let Some(root) = shader.root() {
                 root.decrement_attached_counter();
-                self.send_command(WebGLCommand::DetachShader(self.id, root.id()));
             }
             self.vertex_shader = None;
         }
