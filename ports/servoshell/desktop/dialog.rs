@@ -7,7 +7,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
-use egui::{Area, Button, CornerRadius, Frame, Id, Modal, Order, RichText, Sense, Stroke, Vec2};
+use egui::{Button, CornerRadius, Id, Modal, RichText, Sense, Stroke, Vec2};
 use itertools::Either;
 use log::{error, warn};
 use rfd::AsyncFileDialog;
@@ -472,22 +472,13 @@ impl Dialog {
             },
             Dialog::SelectElement { maybe_prompt } => {
                 let Some(prompt) = maybe_prompt else {
-                    // Prompt was dismissed, so the dialog should be closed too.
                     return false;
                 };
-                let mut is_open = true;
-
-                let rect = Self::webview_rect_to_egui_rect(ctx, webview_rect, prompt.position());
-                let area = egui::Area::new(egui::Id::unique("select-window"))
-                    .fixed_pos(rect.left_bottom());
-
                 let mut selected_options = prompt.selected_options();
-
                 fn display_option(
                     ui: &mut egui::Ui,
                     option: &SelectElementOption,
                     selected_options: &mut Vec<usize>,
-                    is_open: &mut bool,
                     in_group: bool,
                     allow_multiple: bool,
                 ) {
@@ -526,22 +517,25 @@ impl Dialog {
                             selected_options.push(option.id);
                         }
                         if !allow_multiple {
-                            *is_open = false;
+                            ui.close();
                         }
                     }
 
                     if clickable_area.hovered() && option.is_disabled {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
                     }
-
-                    if ui.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
-                        *is_open = false;
-                    }
                 }
 
-                let modal = Modal::new(Id::unique("select_element_picker")).area(area);
-                let backdrop_response = modal
-                    .show(ctx, |ui| {
+                let rect = Self::webview_rect_to_egui_rect(ctx, webview_rect, prompt.position());
+                let is_open = show_popup(
+                    ctx,
+                    Id::unique("select-dropdown"),
+                    rect,
+                    rect.width(),
+                    |ui| {
+                        // Prevent menu options from wrapping.
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+
                         egui::ScrollArea::vertical().show(ui, |ui| {
                             for option_or_optgroup in prompt.options() {
                                 match &option_or_optgroup {
@@ -550,7 +544,6 @@ impl Dialog {
                                             ui,
                                             option,
                                             &mut selected_options,
-                                            &mut is_open,
                                             false,
                                             prompt.allow_select_multiple(),
                                         );
@@ -563,7 +556,6 @@ impl Dialog {
                                                 ui,
                                                 option,
                                                 &mut selected_options,
-                                                &mut is_open,
                                                 true,
                                                 prompt.allow_select_multiple(),
                                             );
@@ -572,16 +564,10 @@ impl Dialog {
                                 }
                             }
                         });
-                    })
-                    .backdrop_response;
-
-                // FIXME: Doesn't update until you move your mouse or press a key - why?
-                if backdrop_response.clicked() {
-                    is_open = false;
-                }
+                    },
+                );
 
                 prompt.select(selected_options);
-
                 if !is_open {
                     maybe_prompt.take().unwrap().submit();
                 }
@@ -593,18 +579,16 @@ impl Dialog {
                 maybe_prompt,
             } => {
                 let Some(prompt) = maybe_prompt else {
-                    // Prompt was dismissed, so the dialog should be closed too.
                     return false;
                 };
-                let mut is_open = true;
 
                 let rect = Self::webview_rect_to_egui_rect(ctx, webview_rect, prompt.position());
-                let area = egui::Area::new(egui::Id::unique("select-window"))
-                    .fixed_pos(rect.left_bottom());
-
-                let modal = Modal::new(Id::unique("select_element_picker")).area(area);
-                let backdrop_response = modal
-                    .show(ctx, |ui| {
+                let is_open = show_popup(
+                    ctx,
+                    Id::unique("color-picker"),
+                    rect,
+                    MINIMUM_UI_ELEMENT_WIDTH,
+                    |ui| {
                         egui::widgets::color_picker::color_picker_color32(
                             ui,
                             current_color,
@@ -616,11 +600,11 @@ impl Dialog {
                         if ui.button("Dismiss").clicked() ||
                             ui.input(|i| i.key_pressed(egui::Key::Escape))
                         {
-                            is_open = false;
+                            ui.close();
                             prompt.select(None);
                         }
                         if ui.button("Select").clicked() {
-                            is_open = false;
+                            ui.close();
                             let selected_color = RgbColor {
                                 red: current_color.r(),
                                 green: current_color.g(),
@@ -628,94 +612,81 @@ impl Dialog {
                             };
                             prompt.select(Some(selected_color));
                         }
-                    })
-                    .backdrop_response;
+                    },
+                );
 
-                // FIXME: Doesn't update until you move your mouse or press a key - why?
-                if backdrop_response.clicked() {
-                    is_open = false;
+                if !is_open {
+                    prompt.select(prompt.current_color());
                 }
-
                 is_open
             },
             Dialog::ContextMenu { menu } => {
-                let mut is_open = true;
-                if let Some(context_menu) = menu {
-                    let mut selected_action = None;
-                    let rect =
-                        Self::webview_rect_to_egui_rect(ctx, webview_rect, context_menu.position());
+                let Some(context_menu) = menu else {
+                    return false;
+                };
+                let mut selected_action = None;
+                let rect =
+                    Self::webview_rect_to_egui_rect(ctx, webview_rect, context_menu.position());
+                let is_open = show_popup(
+                    ctx,
+                    Id::unique("context-menu"),
+                    rect,
+                    MINIMUM_UI_ELEMENT_WIDTH,
+                    |ui| {
+                        for item in context_menu.items() {
+                            match item {
+                                ContextMenuItem::Item {
+                                    label,
+                                    action,
+                                    enabled,
+                                } => {
+                                    let (color, sense) = match enabled {
+                                        true => (ui.visuals().strong_text_color(), Sense::click()),
+                                        false => (ui.visuals().weak_text_color(), Sense::empty()),
+                                    };
 
-                    let response = Area::new(Id::unique("context_menu"))
-                        .fixed_pos(rect.left_bottom())
-                        .order(Order::Foreground)
-                        .show(ctx, |ui| {
-                            Frame::popup(ui.style()).show(ui, |ui| {
-                                ui.set_min_width(MINIMUM_UI_ELEMENT_WIDTH);
-                                for item in context_menu.items() {
-                                    match item {
-                                        ContextMenuItem::Item {
-                                            label,
-                                            action,
-                                            enabled,
-                                        } => {
-                                            let (color, sense) = match enabled {
-                                                true => (
-                                                    ui.visuals().strong_text_color(),
-                                                    Sense::click(),
-                                                ),
-                                                false => {
-                                                    (ui.visuals().weak_text_color(), Sense::empty())
-                                                },
-                                            };
+                                    {
+                                        let panel_fill = ui.visuals().panel_fill;
+                                        let style = ui.style_mut();
+                                        let widgets = &mut style.visuals.widgets;
 
-                                            {
-                                                let panel_fill = ui.visuals().panel_fill;
-                                                let style = ui.style_mut();
-                                                let widgets = &mut style.visuals.widgets;
+                                        widgets.inactive.weak_bg_fill = panel_fill;
+                                        widgets.inactive.bg_fill = panel_fill;
 
-                                                widgets.inactive.weak_bg_fill = panel_fill;
-                                                widgets.inactive.bg_fill = panel_fill;
-
-                                                // Disable stroke for all button types in the menu.
-                                                widgets.active.bg_stroke = Stroke::NONE;
-                                                widgets.inactive.bg_stroke = Stroke::NONE;
-                                                widgets.hovered.bg_stroke = Stroke::NONE;
-                                                widgets.noninteractive.bg_stroke = Stroke::NONE;
-                                            }
-
-                                            let button =
-                                                Button::new(RichText::new(label).color(color))
-                                                    .sense(sense)
-                                                    .corner_radius(CornerRadius::ZERO)
-                                                    .wrap_mode(egui::TextWrapMode::Extend)
-                                                    .min_size(Vec2 {
-                                                        x: MINIMUM_UI_ELEMENT_WIDTH,
-                                                        y: 0.0,
-                                                    });
-
-                                            if ui.add(button).clicked() {
-                                                selected_action = Some(*action);
-                                                ui.close();
-                                            }
-                                        },
-                                        ContextMenuItem::Separator => {
-                                            ui.separator();
-                                        },
+                                        // Disable stroke for all button types in the menu.
+                                        widgets.active.bg_stroke = Stroke::NONE;
+                                        widgets.inactive.bg_stroke = Stroke::NONE;
+                                        widgets.hovered.bg_stroke = Stroke::NONE;
+                                        widgets.noninteractive.bg_stroke = Stroke::NONE;
                                     }
-                                }
-                            })
-                        });
 
-                    if response.response.clicked_elsewhere() {
-                        is_open = false;
-                    }
+                                    let button = Button::new(RichText::new(label).color(color))
+                                        .sense(sense)
+                                        .corner_radius(CornerRadius::ZERO)
+                                        .wrap_mode(egui::TextWrapMode::Extend)
+                                        .min_size(Vec2 {
+                                            x: MINIMUM_UI_ELEMENT_WIDTH,
+                                            y: 0.0,
+                                        });
 
-                    if let Some(action) = selected_action &&
-                        let Some(context_menu) = menu.take()
-                    {
-                        context_menu.select(action);
-                        return false;
-                    }
+                                    if ui.add(button).clicked() {
+                                        selected_action = Some(*action);
+                                        ui.close();
+                                    }
+                                },
+                                ContextMenuItem::Separator => {
+                                    ui.separator();
+                                },
+                            }
+                        }
+                    },
+                );
+
+                if let Some(action) = selected_action &&
+                    let Some(context_menu) = menu.take()
+                {
+                    context_menu.select(action);
+                    return false;
                 }
                 is_open
             },
@@ -761,4 +732,25 @@ fn make_dialog_label(message: &str, ui: &mut egui::Ui, input_text: Option<&mut S
         frame.content_ui.text_edit_singleline(input_text);
     }
     frame.end(ui);
+}
+
+fn show_popup(
+    ctx: &egui::Context,
+    id: Id,
+    anchor: egui::Rect,
+    min_width: f32,
+    content: impl FnOnce(&mut egui::Ui),
+) -> bool {
+    let mut is_open = true;
+    egui::Popup::new(id, ctx.clone(), anchor, egui::LayerId::background())
+        .open_bool(&mut is_open)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .align(egui::RectAlign::BOTTOM_START)
+        .align_alternatives(&[egui::RectAlign::TOP_START])
+        .width(min_width)
+        .show(|ui| {
+            ui.set_min_width(min_width);
+            content(ui);
+        });
+    is_open
 }
