@@ -230,9 +230,10 @@ impl SharedWorkerThread {
                 .ok_or_else(|| {
                     io::Error::other("Could not create SharedWorker devtools channel")
                 })?;
-            start.creation.init.from_devtools_sender = Some(devtools_sender.clone());
-            if let Some(channel) = &start.creation.init.to_devtools_sender &&
-                let Err(error) = channel.send(ScriptToDevtoolsControlMsg::NewGlobal(
+            if let Some(channel) = &start.creation.init.to_devtools_sender {
+                start.creation.init.from_devtools_sender = Some(devtools_sender.clone());
+
+                if let Err(error) = channel.send(ScriptToDevtoolsControlMsg::NewGlobal(
                     (
                         start.creation.browsing_context_id,
                         start.creation.init.pipeline_id,
@@ -246,9 +247,9 @@ impl SharedWorkerThread {
                         is_top_level_global: false,
                         is_service_worker: false,
                     },
-                ))
-            {
-                warn!("Failed to register SharedWorker with devtools: {error}");
+                )) {
+                    warn!("Failed to register SharedWorker with devtools: {error}");
+                }
             }
             devtools_receiver
         };
