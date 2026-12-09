@@ -604,6 +604,13 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
             .safe_borrow_mut(current_realm.no_gc())
             .push(p.to_traced());
         self.create_offer();
+
+        // FIXME: Remove this promise rejection when implementing the backend part of this method.
+        p.reject_error(
+            current_realm,
+            Error::NotSupported(Some("Not supported this method".into())),
+        );
+
         p
     }
 
@@ -622,6 +629,13 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
             .safe_borrow_mut(current_realm.no_gc())
             .push(p.to_traced());
         self.create_answer();
+
+        // FIXME: Remove this promise rejection when implementing the backend part of this method.
+        p.reject_error(
+            current_realm,
+            Error::NotSupported(Some("Not supported this method".into())),
+        );
+
         p
     }
 
@@ -675,6 +689,13 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
                     }));
                 }),
             );
+
+        // FIXME: Remove this promise rejection when implementing the backend part of this method.
+        p.reject_error(
+            current_realm,
+            Error::NotSupported(Some("Not supported this method".into())),
+        );
+
         p
     }
 
@@ -718,6 +739,13 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
                     }));
                 }),
             );
+
+        // FIXME: Remove this promise rejection when implementing the backend part of this method.
+        p.reject_error(
+            current_realm,
+            Error::NotSupported(Some("Not supported this method".into())),
+        );
+
         p
     }
 
