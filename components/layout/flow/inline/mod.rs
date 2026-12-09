@@ -110,6 +110,7 @@ use style::computed_values::text_wrap_mode::T as TextWrapMode;
 use style::computed_values::white_space_collapse::T as WhiteSpaceCollapse;
 use style::computed_values::word_break::T as WordBreak;
 use style::context::{QuirksMode, SharedStyleContext};
+use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
 use style::values::computed::BaselineShift;
 use style::values::generics::box_::BaselineShiftKeyword;
@@ -2961,10 +2962,20 @@ impl IndependentFormattingContext {
         pbm_sums: &LogicalSides<Au>,
         content_baseline: Option<Au>,
     ) -> (LineBlockSizes, Au, Au) {
-        // TODO: This is wrong for vertical-lr where the line-under is at 0, but fixing this
-        // requires making inline layout line-relative.
         let baseline_offset_in_item = content_baseline
-            .map(|baseline| pbm_sums.block_start + baseline)
+            .map(|baseline| {
+                let distance_to_block_start = pbm_sums.block_start + baseline;
+                if ifc
+                    .containing_block()
+                    .style
+                    .writing_mode
+                    .contains(WritingMode::LINE_INVERTED)
+                {
+                    block_size - distance_to_block_start
+                } else {
+                    distance_to_block_start
+                }
+            })
             .unwrap_or(block_size);
         let ascent = baseline_offset_in_item;
         let descent = block_size - ascent;
