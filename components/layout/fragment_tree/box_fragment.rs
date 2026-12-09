@@ -222,7 +222,7 @@ impl BoxFragment {
         base_fragment_info: BaseFragmentInfo,
         style: ServoArc<ComputedValues>,
         children: FragmentChildren,
-        content_size: PhysicalSize<Au>,
+        content_size: LogicalVec2<Au>,
         sides: PhysicalBoxSides,
         specific_layout_info: Option<SpecificLayoutInfo>,
     ) -> Self {
@@ -242,19 +242,16 @@ impl BoxFragment {
         base_fragment_info: BaseFragmentInfo,
         style: ServoArc<ComputedValues>,
         children: FragmentChildren,
-        content_size: PhysicalSize<Au>,
+        content_size: LogicalVec2<Au>,
         sides: PhysicalBoxSides,
         specific_layout_info: Option<SpecificLayoutInfo>,
         writing_mode: WritingMode,
     ) -> Self {
         let rare_data = BoxFragmentRareData::new(specific_layout_info);
-        let children = children.into_physical_fragments(
-            writing_mode,
-            LogicalVec2::from_physical_size(&content_size, writing_mode),
-        );
+        let children = children.into_physical_fragments(writing_mode, content_size);
 
         Self {
-            base: BaseFragment::new(base_fragment_info, content_size),
+            base: BaseFragment::new(base_fragment_info),
             style: style.into(),
             children,
             cumulative_parent_content_rect: Default::default(),
@@ -287,7 +284,7 @@ impl BoxFragment {
 
     /// Get the baselines for this [`BoxFragment`] if they are compatible with the given [`WritingMode`].
     /// If they are not compatible, [`Baselines::default()`] is returned.
-    pub(crate) fn baselines(&self, writing_mode: WritingMode) -> Baselines {
+    pub(crate) fn baselines(&self, writing_mode: WritingMode, content_rect_size: &LogicalVec2<Au>) -> Baselines {
         let style = self.style();
         let mut baselines = if writing_mode.is_horizontal() == style.writing_mode.is_horizontal() {
             self.baselines
@@ -307,8 +304,6 @@ impl BoxFragment {
         // This applies even if there is no baseline set, so we unconditionally set the value here
         // and ignore anything that is set via [`Self::with_baselines`].
         if style.establishes_scroll_container(self.base.flags) {
-            let content_rect_size =
-                LogicalVec2::from_physical_size(&self.content_rect().size, writing_mode);
             let padding = LogicalSides::from_physical(&self.sides.padding, writing_mode);
             let border = LogicalSides::from_physical(&self.sides.border, writing_mode);
             let margin = LogicalSides::from_physical(&self.sides.margin, writing_mode);
@@ -480,6 +475,14 @@ impl BoxFragment {
         self.sides.padding + self.sides.border + self.sides.margin
     }
 
+    pub(crate) fn padding_border_block_sum(&self, writing_mode: WritingMode) -> Au {
+        if writing_mode.is_vertical() {
+            self.sides.padding.left + self.sides.padding.right + self.sides.border.left + self.sides.border.right
+        } else {
+            self.sides.padding.top + self.sides.padding.bottom + self.sides.border.top + self.sides.border.bottom
+        }
+    }
+
     pub(crate) fn is_root_element(&self) -> bool {
         self.base.flags.intersects(FragmentFlags::IS_ROOT_ELEMENT)
     }
@@ -564,17 +567,17 @@ impl BoxFragment {
     pub(crate) fn containing_block_rect_for_absolute(
         &self,
         item_style: &ComputedValues,
+        content_size: PhysicalSize<Au>,
     ) -> PhysicalRect<Au> {
         self.grid_info()
             .map(|grid_info| {
                 // Resolve the hoisted node's grid area from its own grid position styles
                 // into a rectangle in `Au` units relative to the container's content box.
-                grid_info.resolve_grid_area(self, item_style)
+                grid_info.resolve_grid_area(self, item_style, content_size)
             })
             .unwrap_or_else(|| {
                 // Get the padding box of this fragment relative to the content box.
-                PhysicalRect::new(PhysicalPoint::origin(), self.content_rect().size)
-                    .outer_rect(self.sides.padding)
+                PhysicalRect::from_size(content_size).outer_rect(self.sides.padding)
             })
     }
 

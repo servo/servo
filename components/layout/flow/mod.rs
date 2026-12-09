@@ -477,7 +477,7 @@ impl OutsideMarker {
                 base_fragment_info,
                 style.clone(),
                 layout.fragments,
-                content_size.to_physical_size(containing_block.style.writing_mode),
+                content_size,
                 PhysicalBoxSides::zero(),
                 layout.specific_layout_info,
             )
@@ -1447,7 +1447,7 @@ impl IndependentFormattingContext {
             base_fragment_info,
             self.base.style.clone(),
             layout.fragments,
-            content_size.to_physical_size(containing_block_writing_mode),
+            content_size,
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             layout.specific_layout_info,
         )
@@ -1828,7 +1828,7 @@ impl IndependentFormattingContext {
             base_fragment_info,
             style.clone(),
             layout.fragments,
-            content_size.to_physical_size(containing_block_writing_mode),
+            content_size,
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             layout.specific_layout_info,
         )
@@ -2329,7 +2329,7 @@ impl<'container> PlacementState<'container> {
 
         let box_block_offset = fragment.logical_rect.start_corner.block;
         let box_fragment_baselines =
-            box_fragment.baselines(self.containing_block.style.writing_mode);
+            box_fragment.baselines(self.containing_block.style.writing_mode, &fragment.logical_rect.size);
         if let (None, Some(first)) = (self.inflow_baselines.first, box_fragment_baselines.first) {
             self.inflow_baselines.first = Some(first + box_block_offset);
         }
@@ -2377,11 +2377,7 @@ impl<'container> PlacementState<'container> {
                     .block_level_layout_info
                     .clone()
                     .expect("A block-level fragment should have a BlockLevelLayoutInfo.");
-                let mut fragment_block_size = LogicalVec2::from_physical_size(
-                    &box_fragment.border_rect().size,
-                    self.containing_block.style.writing_mode,
-                )
-                .block;
+                let mut fragment_block_size = fragment.logical_rect.size.block + box_fragment.padding_border_block_sum(self.containing_block.style.writing_mode);
 
                 // We use `last_in_flow_margin_collapses_with_parent_end_margin` to implement
                 // this quote from https://drafts.csswg.org/css2/#collapsing-margins
@@ -2611,15 +2607,14 @@ impl IndependentFormattingContext {
             &lazy_block_size,
         );
 
-        let logical_content_size = LogicalVec2 {
+        let content_size = LogicalVec2 {
             inline: content_inline_size_for_table.unwrap_or(inline_size),
             block: lazy_block_size.resolve(|| content_block_size),
         };
-        let logical_rect = LogicalRect {
+        let content_rect = LogicalRect {
             start_corner: LogicalVec2::zero(),
-            size: logical_content_size,
+            size: content_size,
         };
-        let content_size = logical_content_size.to_physical_size(container_writing_mode);
 
         let mut base_fragment_info = self.base_fragment_info();
         if content_box_sizes_and_pbm.depends_on_block_constraints {
@@ -2641,7 +2636,7 @@ impl IndependentFormattingContext {
         );
 
         IndependentFloatOrAtomicLayoutResult {
-            fragment: WithLogicalRect::new(fragment, logical_rect),
+            fragment: WithLogicalRect::new(fragment, content_rect),
             baselines,
             pbm_sums,
         }

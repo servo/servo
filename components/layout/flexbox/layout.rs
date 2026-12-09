@@ -270,14 +270,11 @@ impl FlexLineItem<'_> {
         let container_writing_mode = containing_block.style.writing_mode;
         let style = self.item.box_.style();
 
-        let physical_content_size = content_rect
-            .size
-            .to_physical_size(flex_context.containing_block.style.writing_mode);
         let mut fragment = BoxFragment::new(
             fragment_info,
             style.clone(),
             self.layout_result.fragments,
-            physical_content_size,
+            content_rect.size,
             PhysicalBoxSides::from_logical(
                 flex_context.sides_to_flow_relative(self.item.padding),
                 flex_context.sides_to_flow_relative(self.item.border),
@@ -293,7 +290,7 @@ impl FlexLineItem<'_> {
         if style.establishes_containing_block_for_absolute_descendants(flags) {
             self.layout_result
                 .positioning_context
-                .layout_collected_children(flex_context.layout_context, &mut fragment);
+                .layout_collected_children(flex_context.layout_context, &mut fragment, &content_rect.size);
         }
 
         if style.get_box().position == Position::Relative {

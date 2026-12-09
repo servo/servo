@@ -662,14 +662,6 @@ impl From<LogicalRect<CSSPixelLength>> for LogicalRect<Au> {
 pub(crate) struct SyncPhysicalRectAu(PhysicalRect<AtomicI32>);
 
 impl SyncPhysicalRectAu {
-    #[inline]
-    pub(crate) fn new(rect: PhysicalRect<Au>) -> Self {
-        Self(PhysicalRect::new(
-            PhysicalPoint::new(rect.origin.x.0.into(), rect.origin.y.0.into()),
-            PhysicalSize::new(rect.size.width.0.into(), rect.size.height.0.into()),
-        ))
-    }
-
     pub(crate) fn get(&self) -> PhysicalRect<Au> {
         PhysicalRect::new(self.origin(), self.size())
     }

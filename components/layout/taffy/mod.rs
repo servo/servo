@@ -204,6 +204,7 @@ impl SpecificTaffyGridInfo {
         &self,
         containing_block_fragment: &BoxFragment,
         item_style: &ComputedValues,
+        content_size: PhysicalSize<Au>,
     ) -> PhysicalRect<Au> {
         // Fragment flags are not used when resolving the grid area, so empty flags are
         // sufficient here.
@@ -221,12 +222,12 @@ impl SpecificTaffyGridInfo {
         let border_left = containing_block_border.left.to_f32_px();
         let border_top = containing_block_border.top.to_f32_px();
 
-        let containing_block_padding_rect = containing_block_fragment.padding_rect();
+        let padding = &containing_block_fragment.padding();
         let padding_box = taffy::Rect {
             left: border_left,
-            right: border_left + containing_block_padding_rect.width().to_f32_px(),
+            right: border_left + (padding.left + content_size.width + padding.right).to_f32_px(),
             top: border_top,
-            bottom: border_top + containing_block_padding_rect.height().to_f32_px(),
+            bottom: border_top + (padding.top + content_size.height + padding.bottom).to_f32_px(),
         };
 
         // Call into Taffy to resolve grid area

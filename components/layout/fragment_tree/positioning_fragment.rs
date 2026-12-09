@@ -17,7 +17,7 @@ use super::{BaseFragment, BaseFragmentInfo, Fragment};
 use crate::SharedStyle;
 use crate::fragment_tree::debug::PrintableRect;
 use crate::fragment_tree::{CumulativeContentRectCalculation, FragmentChildren};
-use crate::geom::{LogicalVec2, PhysicalRect, PhysicalSize, SyncPhysicalRectAu};
+use crate::geom::{LogicalVec2, PhysicalRect, SyncPhysicalRectAu};
 
 /// Can contain child fragments with relative coordinates, but does not contribute to painting
 /// itself. [`PositioningFragment`]s may be completely anonymous, or just non-painting Fragments
@@ -78,7 +78,6 @@ impl PositioningFragment {
         Self::new_with_base_fragment_info(
             BaseFragmentInfo::anonymous(),
             style,
-            content_size.to_physical_size(writing_mode),
             children,
             is_line_box,
         )
@@ -86,13 +85,11 @@ impl PositioningFragment {
 
     pub fn new_empty(
         base_fragment_info: BaseFragmentInfo,
-        content_size: PhysicalSize<Au>,
         style: ServoArc<ComputedValues>,
     ) -> Arc<Self> {
         Self::new_with_base_fragment_info(
             base_fragment_info,
             style,
-            content_size,
             Vec::new(),
             false,
         )
@@ -101,12 +98,11 @@ impl PositioningFragment {
     fn new_with_base_fragment_info(
         base_fragment_info: BaseFragmentInfo,
         style: ServoArc<ComputedValues>,
-        content_size: PhysicalSize<Au>,
         children: Vec<Fragment>,
         is_line_box: bool,
     ) -> Arc<Self> {
         Arc::new(Self {
-            base: BaseFragment::new(base_fragment_info, content_size),
+            base: BaseFragment::new(base_fragment_info),
             style: style.into(),
             children,
             scrollable_overflow: Default::default(),
