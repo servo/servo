@@ -39,8 +39,9 @@ use js::jsapi::JSObject;
 use js::realm::CurrentRealm;
 use js::rust::{HandleObject, HandleValue};
 use layout_api::{
-    ContainerTimingRecord, LCPCandidate, PendingRestyle, ReflowGoal, ReflowPhasesRun,
-    ReflowStatistics, RestyleReason, ScrollContainerQueryFlags, TrustedNodeAddress,
+    AccessibilityDamage, ContainerTimingRecord, LCPCandidate, PendingRestyle, ReflowGoal,
+    ReflowPhasesRun, ReflowStatistics, RestyleReason, ScrollContainerQueryFlags,
+    TrustedNodeAddress,
 };
 use malloc_size_of::MallocSizeOfOps;
 use metrics::{InteractiveFlag, InteractiveWindow, ProgressiveWebMetrics};
@@ -4181,6 +4182,14 @@ impl Document {
 
         accessibility_data.unroot_all_removed_nodes();
         None
+    }
+
+    pub(crate) fn add_pending_accessibility_damage(
+        &self,
+        no_gc: &NoGC,
+        damage: AccessibilityDamage,
+    ) {
+        self.node.add_pending_accessibility_damage(no_gc, damage);
     }
 
     pub(crate) fn get_document_element_unrooted<'a>(

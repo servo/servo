@@ -18,6 +18,10 @@ bitflags! {
         const Children = 1 << 1;
         /// This node and its descendants have bounds damage from layout.
         const Layout = 1 << 2;
+        /// The document's selection changed.
+        const DocumentSelection = 1 << 3;
+        /// This node is now the start or end of the document selection.
+        const DocumentSelectionBoundary = 1 << 4;
     }
 }
 malloc_size_of::malloc_size_of_is_0!(AccessibilityDamage);

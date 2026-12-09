@@ -9,7 +9,7 @@ use atomic_refcell::{AtomicRef, AtomicRefCell};
 use bitflags::bitflags;
 use dom_struct::dom_struct;
 use js::context::{JSContext, NoGC};
-use layout_api::QueryMsg;
+use layout_api::{AccessibilityDamage, QueryMsg};
 use rustc_hash::{FxHashMap, FxHashSet};
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::ShadowRootBinding::ShadowRootMethods;
@@ -227,7 +227,7 @@ impl Selection {
     }
 
     #[cfg_attr(crown, expect(crown::unrooted_must_root))]
-    fn set_range(&self, _no_gc: &NoGC, new_range: Option<SelectionRange>) -> bool {
+    fn set_range(&self, no_gc: &NoGC, new_range: Option<SelectionRange>) -> bool {
         let changed;
         {
             let mut range = self.range.borrow_mut();
@@ -245,7 +245,21 @@ impl Selection {
         if changed {
             self.selection_boundaries_changed();
             #[cfg(debug_assertions)]
-            self.assert_valid_selection(_no_gc);
+            self.assert_valid_selection(no_gc);
+
+            self.document
+                .add_pending_accessibility_damage(no_gc, AccessibilityDamage::DocumentSelection);
+
+            if let Some(range) = self.range.borrow().as_ref() {
+                range.start.container.add_pending_accessibility_damage(
+                    no_gc,
+                    AccessibilityDamage::DocumentSelectionBoundary,
+                );
+                range.end.container.add_pending_accessibility_damage(
+                    no_gc,
+                    AccessibilityDamage::DocumentSelectionBoundary,
+                );
+            }
         }
 
         changed

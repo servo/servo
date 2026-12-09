@@ -2204,6 +2204,104 @@ fn test_aria_label_dynamic() {
     assert_eq!(heading_2.label(), Some("Heading 2".to_owned()));
 }
 
+#[test]
+fn test_selection_from_dom() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <h1 id=h1>\
+                 When the Times Darken (Bertolt Brecht)\
+               </h1>\
+               <p id=p>\
+                 When the times darken<br>\
+                 will there be singing even then?<br>\
+                 There will be singing even then.<br>\
+                 Of how the times darken.\
+               </p>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().setBaseAndExtent(h1, 0, p, 0);",
+    );
+
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area
+        .text_selection()
+        .expect("Should have a text selection on the document root");
+    assert_eq!(selection.text(), "When the Times Darken (Bertolt Brecht)");
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().collapseToEnd()",
+    );
+
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area
+        .text_selection()
+        .expect("Should have a text selection on the document root");
+    assert_eq!(selection.text(), "");
+    let p = find_first_matching_node(root_web_area, |node| node.html_id() == Some("p"))
+        .expect("Should be a node with ID p");
+    let p_text = p.deepest_first_child().expect("p has text children");
+    assert_eq!(selection.start().inner_node().id(), p_text.id());
+    assert_eq!(selection.start(), selection.end());
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().setBaseAndExtent(p.childNodes[2], 22, p.childNodes[4], 10);",
+    );
+
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area
+        .text_selection()
+        .expect("Should have a text selection on the document root");
+    assert_eq!(selection.text(), "even then?\nThere will");
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().empty();",
+    );
+
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area.text_selection();
+    assert!(selection.is_none());
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().setBaseAndExtent(document, 0, document, 0);",
+    );
+
+    let update = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area
+        .text_selection()
+        .expect("Should have a text selection on the document root");
+    assert_eq!(selection.text(), "");
+    let h1 = find_first_matching_node(root_web_area, |node| node.html_id() == Some("h1"))
+        .expect("Should be a node with ID h1");
+    let h1_text = h1.deepest_first_child().expect("h1 has text children");
+    assert_eq!(selection.start().inner_node().id(), h1_text.id());
+    assert_eq!(selection.start(), selection.end());
+}
+
 // ************************************************************************************************
 // If you're adding a new test here, consider adding a matching test in
 // tests/wpt/mozilla/tests/accessibility-tree/
