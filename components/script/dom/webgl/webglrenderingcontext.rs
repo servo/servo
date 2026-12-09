@@ -2327,8 +2327,12 @@ impl CanvasContext for WebGLRenderingContext {
         }
 
         // Dirtying the canvas is unnecessary if we're actively displaying immersive
-        // XR content right now.
-        if self.global().as_window().in_immersive_xr_session() {
+        // XR content right now. Offscreen contexts/workers have no window.
+        if self
+            .global()
+            .downcast::<Window>()
+            .is_some_and(|window| window.in_immersive_xr_session())
+        {
             return;
         }
 
@@ -3946,7 +3950,7 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
         let (range_min, range_max, precision) = receiver.recv().unwrap();
         Some(WebGLShaderPrecisionFormat::new(
             cx,
-            self.global().as_window(),
+            &self.global(),
             range_min,
             range_max,
             precision,
