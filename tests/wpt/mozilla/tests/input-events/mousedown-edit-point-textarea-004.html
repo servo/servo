@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<title>Clicking in &lt;textarea&gt; should move the edit point</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="input-events.js"></script>
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css" />
+
+<textarea id="target" style="color: rgba(255, 0, 0, 0.2);  inline-size: 400px; block-size: 300px; font: 50px/1 Ahem;">
+12345
+12345
+12345
+12345</textarea>
+
+<script>
+async function runTestForWritingMode(writingMode) {
+  target.style.writingMode = writingMode;
+
+  let point = (offsetInline, offsetBlock) => {
+    let targetRect = getTextEntryContentRect(target);
+    switch (writingMode) {
+      case "horizontal-tb": return [targetRect.left + offsetInline, targetRect.top + offsetBlock];
+      case "vertical-rl": return [targetRect.right - offsetBlock, targetRect.top + offsetInline];
+      case "vertical-lr": return [targetRect.left + offsetBlock, targetRect.top + offsetInline];
+      case "sideways-rl": return [targetRect.right - offsetBlock, targetRect.top + offsetInline];
+      case "sideways-lr": return [targetRect.left + offsetBlock, targetRect.bottom - offsetInline];
+    }
+  };
+
+  let middleOfFirstLine = (50 / 2);
+  await new test_driver.Actions()
+    .pointerMove(...point(10, middleOfFirstLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 0);
+  assert_equals(target.selectionEnd, 0);
+
+  await new test_driver.Actions()
+    .pointerMove(...point(50, middleOfFirstLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 1);
+  assert_equals(target.selectionEnd, 1);
+
+  target.setSelectionRange(0, 0);
+
+  // Click on the right half of a character should move the cursor to the next index.
+  await new test_driver.Actions()
+    .pointerMove(...point(40, middleOfFirstLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 1);
+  assert_equals(target.selectionEnd, 1);
+
+  target.setSelectionRange(0, 0);
+
+  // Click on the right half of a character should move the cursor to the next index.
+  await new test_driver.Actions()
+    .pointerMove(...point((50 * 5), middleOfFirstLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 5);
+  assert_equals(target.selectionEnd, 5);
+
+  target.setSelectionRange(0, 0);
+
+  // Clicking past the end of the text should move the edit point to the end.
+  await new test_driver.Actions()
+    .pointerMove(...point((50 * 7), middleOfFirstLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 5);
+  assert_equals(target.selectionEnd, 5);
+
+  target.setSelectionRange(0, 0);
+
+  let middleOfThirdLine = (50 * 2) + 25;
+  await new test_driver.Actions()
+    .pointerMove(...point(10, middleOfThirdLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 12);
+  assert_equals(target.selectionEnd, 12);
+
+  await new test_driver.Actions()
+    .pointerMove(...point(50, middleOfThirdLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 13);
+  assert_equals(target.selectionEnd, 13);
+
+  target.setSelectionRange(0, 0);
+
+  // Click on the right half of a character should move the cursor to the next index.
+  await new test_driver.Actions()
+    .pointerMove(...point(40, middleOfThirdLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 13);
+  assert_equals(target.selectionEnd, 13);
+
+  target.setSelectionRange(0, 0);
+
+  // Click on the right half of a character should move the cursor to the next index.
+  await new test_driver.Actions()
+    .pointerMove(...point(50 * 5, middleOfThirdLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 17);
+  assert_equals(target.selectionEnd, 17);
+
+  target.setSelectionRange(0, 0);
+
+  // Clicking past the end of the text should move the edit point to the end.
+  await new test_driver.Actions()
+    .pointerMove(...point(50 * 7, middleOfThirdLine))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 17);
+  assert_equals(target.selectionEnd, 17);
+
+  // Clicking past the end of the last line should move the edit point to the end.
+  await new test_driver.Actions()
+    .pointerMove(...point(1, (50 * 4) + 20))
+    .pointerDown().pointerUp()
+        .send();
+  assert_equals(target.selectionStart, 23);
+  assert_equals(target.selectionEnd, 23);
+}
+
+for (let writingMode of [
+  "horizontal-tb",
+  "vertical-rl",
+  "vertical-lr",
+  "sideways-rl",
+  "sideways-lr"
+]) {
+  promise_test(
+      async test => runTestForWritingMode(writingMode),
+      `Mouse events move the edit point in <textarea> with '${writingMode}`
+  );
+}
+
+</script>

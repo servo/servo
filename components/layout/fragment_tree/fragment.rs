@@ -493,14 +493,15 @@ impl TextFragment {
         ));
     }
 
-    /// Whether or not the given point is within the vertical boundaries of this
-    /// [`TextFragment`].
-    pub(crate) fn point_is_within_vertical_boundaries(
+    /// Whether or not the given point is within the block boundaries of this [`TextFragment`].
+    pub(crate) fn point_is_within_block_boundaries(
         &self,
         point_in_fragment: Point2D<Au, CSSPixel>,
     ) -> bool {
-        let rect = &self.base.rect();
-        rect.min_y() <= point_in_fragment.y && rect.max_y() >= point_in_fragment.y
+        let block_position = self.block_position_of_point_in_fragment(point_in_fragment);
+        let size =
+            LogicalVec2::from_physical_size(&self.base.rect().size, self.style().writing_mode);
+        block_position > Au::zero() && block_position < size.block
     }
 
     /// Find the distance between for point relative to a [`TextFragment`] for the
@@ -529,8 +530,10 @@ impl TextFragment {
     ///
     /// Note that the given point may be outside the [`TextFragment`]'s content rect:
     ///
-    ///  - If the point is vertically above the [`TextFragment`] the first offset will be returned.
-    ///  - If the point is vertically below the [`TextFragment`], `None` will be returned.
+    /// - If the point comes before the block-start [`TextFragment`] the first offset will be
+    ///   returned.
+    /// - If the point is comes after the block-end of the [`TextFragment`], `None` will be
+    ///   returned.
     pub(crate) fn character_offset(
         &self,
         point_in_fragment: Point2D<Au, CSSPixel>,
@@ -542,6 +545,29 @@ impl TextFragment {
             })
     }
 
+    fn inline_position_of_point_in_fragment(&self, point_in_fragment: Point2D<Au, CSSPixel>) -> Au {
+        match self.orientation {
+            TypesetOrientation::Horizontal => point_in_fragment.x,
+            TypesetOrientation::VerticalUpright | TypesetOrientation::VerticalSidewaysRight => {
+                point_in_fragment.y
+            },
+            TypesetOrientation::VerticalSidewaysLeft => {
+                self.base.rect().size.height - point_in_fragment.y
+            },
+        }
+    }
+
+    fn block_position_of_point_in_fragment(&self, point_in_fragment: Point2D<Au, CSSPixel>) -> Au {
+        let writing_mode = self.style().writing_mode;
+        if writing_mode.is_horizontal() {
+            point_in_fragment.y
+        } else if writing_mode.is_vertical_lr() {
+            point_in_fragment.x
+        } else {
+            self.base.rect().size.width - point_in_fragment.x
+        }
+    }
+
     /// Like [`Self::character_offset`], but returning the character offset in layout text (after
     /// applying white space collapse and the `text-transform` property), instead of the original DOM
     /// text.
@@ -549,38 +575,53 @@ impl TextFragment {
         &self,
         point_in_fragment: Point2D<Au, CSSPixel>,
     ) -> Option<Utf32CodeUnits> {
-        // If the click was far enough above the top of the fragment, then pick the first index.
-        let max_vertical_offset = self.base.rect().height().scale_by(0.25);
-        if point_in_fragment.y < -max_vertical_offset {
+        let writing_mode = self.style().writing_mode;
+        let size = LogicalVec2::from_physical_size(&self.base.rect().size, writing_mode);
+        let inline_position = self.inline_position_of_point_in_fragment(point_in_fragment);
+        let block_position = self.block_position_of_point_in_fragment(point_in_fragment);
+
+        // If the click was far enough before the block-start of the fragment, then pick the first
+        // index.
+        let max_block_offset = size.block.scale_by(0.25);
+        if block_position < -max_block_offset {
             return Some(self.character_range_in_dom_node.start);
         }
-
-        // If the click was below the fragment, return `None`, which will cause the
+        // If the click was after the block-end the fragment, return `None`, which will cause the
         // caller to move the cursor to the end.
         //
         // TODO: It would be nice to just return the last offset here, but <textarea>
         // does not currently make a fragment for all selection indices.
-        if point_in_fragment.y > self.base.rect().max_y() + max_vertical_offset {
+        if block_position > size.block + max_block_offset {
             return None;
         }
 
-        let mut current_character = self.character_range_in_dom_node.start;
+        let shaped_text_slice = self.shaped_text_slice.as_ref();
+        let is_rtl = shaped_text_slice.is_some_and(|slice| slice.is_rtl());
+        let last_character = if is_rtl {
+            self.character_range_in_dom_node.start
+        } else {
+            self.character_range_in_dom_node.end
+        };
+
+        let Some(shaped_text_slice) = shaped_text_slice else {
+            return Some(last_character);
+        };
         let mut current_offset = Au::zero();
-        if let Some(shaped_text_slice) = &self.shaped_text_slice {
-            for glyph in shaped_text_slice.glyphs() {
-                let mut advance = glyph.advance();
-                if glyph.char_is_word_separator() {
-                    advance += self.justification_adjustment;
-                }
-                if current_offset + advance.scale_by(0.5) >= point_in_fragment.x {
-                    return Some(current_character);
-                }
-                current_offset += advance;
-                current_character += glyph.character_count();
+        for (character_range, advance) in shaped_text_slice.glyph_character_range_and_offsets(
+            self.character_range_in_dom_node.start,
+            self.justification_adjustment,
+        ) {
+            if current_offset + advance.scale_by(0.5) >= inline_position {
+                return if is_rtl {
+                    Some(character_range.end)
+                } else {
+                    Some(character_range.start)
+                };
             }
+            current_offset += advance;
         }
 
-        Some(current_character)
+        Some(last_character)
     }
 
     fn scrollable_overflow_for_parent(&self) -> PhysicalRect<Au> {

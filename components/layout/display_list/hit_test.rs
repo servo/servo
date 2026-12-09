@@ -495,7 +495,7 @@ impl ClosestFragmentSearch {
         let (distance, point_in_vertical_bounds) = {
             (
                 text_fragment.distance_to_point_for_glyph_offset(point_in_fragment),
-                text_fragment.point_is_within_vertical_boundaries(point_in_fragment),
+                text_fragment.point_is_within_block_boundaries(point_in_fragment),
             )
         };
 
