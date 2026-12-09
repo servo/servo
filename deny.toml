@@ -124,6 +124,10 @@ skip = [
     # Duplicated by winit.
     "windows-sys",
 
+    # Duplicated by quite a few crates. The ecosystem seems
+    # to be upgrading slowly.
+    "windows-link",
+
     # Duplicated by gilrs.
     "core-foundation",
 
