@@ -249,7 +249,14 @@ impl OffscreenCanvas {
         self.global()
             .downcast::<Window>()
             .and_then(|window| {
-                WebGLRenderingContext::new(cx, window, &canvas, WebGLVersion::WebGL1, size, attrs)
+                WebGLRenderingContext::new(
+                    cx,
+                    window.upcast::<GlobalScope>(),
+                    &canvas,
+                    WebGLVersion::WebGL1,
+                    size,
+                    attrs,
+                )
             })
             .map(|context| {
                 // Step 2. If context is null, then return null;
@@ -288,7 +295,15 @@ impl OffscreenCanvas {
         let attrs = Self::get_gl_attributes(cx, options)?;
         self.global()
             .downcast::<Window>()
-            .and_then(|window| WebGL2RenderingContext::new(cx, window, &canvas, size, attrs))
+            .and_then(|window| {
+                WebGL2RenderingContext::new(
+                    cx,
+                    window.upcast::<GlobalScope>(),
+                    &canvas,
+                    size,
+                    attrs,
+                )
+            })
             .map(|context| {
                 // Step 2. If context is null, then return null;
                 // otherwise set this's context mode to webgl or webgl2.
