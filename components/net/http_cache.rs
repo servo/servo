@@ -222,6 +222,12 @@ impl CachedResource {
 
         true
     }
+
+    #[cfg(feature = "test-util")]
+    /// The body. Only used for testing.
+    pub fn body(&self) -> Arc<ParkingLotMutex<ResponseBody>> {
+        self.body.clone()
+    }
 }
 
 /// Metadata about a loaded resource, such as is obtained from HTTP headers.
