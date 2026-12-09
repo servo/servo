@@ -93,7 +93,7 @@ impl<T: WeakReferenceable> Eq for WeakRef<T> {}
 
 impl<T: WeakReferenceable> Hash for WeakRef<T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        self.weak.as_ptr().cast::<()>().hash(state);
+        self.weak.as_ptr().cast::<T>().hash(state);
     }
 }
 
