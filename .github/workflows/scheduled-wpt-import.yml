@@ -36,7 +36,7 @@ jobs:
       - name: Add upstream remote
         run: |
           git config --local user.email "ghbot+wpt-sync@servo.org"
-          git config --local user.name "WPT Sync Bot"
+          git config --local user.name "Servo WPT Sync"
           git remote add upstream https://github.com/servo/servo.git
           git fetch --unshallow upstream
       - name: Fetch upstream changes before syncing
