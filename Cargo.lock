@@ -9045,6 +9045,7 @@ dependencies = [
  "servo-media-streams",
  "servo-media-traits",
  "servo-media-webrtc",
+ "servo-webrtc",
  "url",
 ]
 
@@ -9901,6 +9902,14 @@ dependencies = [
  "webrender_api",
  "wgpu-core-remote-types",
  "wgpu-types",
+]
+
+[[package]]
+name = "servo-webrtc"
+version = "0.9.0"
+dependencies = [
+ "servo-media-streams",
+ "servo-media-webrtc",
 ]
 
 [[package]]

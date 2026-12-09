@@ -348,13 +348,13 @@ impl AudioBackend for GStreamerBackend {
 }
 
 impl WebRtcBackend for GStreamerBackend {
-    type Controller = webrtc::GStreamerWebRtcController;
+    type Controller = ::webrtc::GenericWebRtcController;
 
     fn construct_webrtc_controller(
         signaller: Box<dyn WebRtcSignaller>,
-        thread: WebRtcController,
+        controller: WebRtcController,
     ) -> Self::Controller {
-        webrtc::construct(signaller, thread).expect("WebRTC creation failed")
+        ::webrtc::construct(signaller, controller).expect("WebRTC creation failed")
     }
 }
 
