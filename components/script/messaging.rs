@@ -13,6 +13,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError, Select, SelectedOperation, S
 #[cfg(feature = "devtools")]
 use devtools_traits::{DevtoolScriptControlMsg, ScriptToDevtoolsControlMsg};
 use embedder_traits::{EmbedderControlId, EmbedderControlResponse, ScriptToEmbedderChan};
+use js::context::NoGC;
 use net_traits::FetchResponseMsg;
 use net_traits::image_cache::ImageCacheResponseMessage;
 use profile_traits::mem::{self as profile_mem, OpaqueSender, ReportsChan};
@@ -470,6 +471,7 @@ impl ScriptThreadReceivers {
     /// or the given [`TaskQueue`] or [`TimerScheduler`]. Return the first message received.
     pub(crate) fn recv(
         &self,
+        no_gc: &NoGC,
         task_queue: &TaskQueue<MainThreadScriptMsg>,
         timer_scheduler: &TimerScheduler,
         fully_active: &FxHashSet<PipelineId>,
@@ -492,7 +494,7 @@ impl ScriptThreadReceivers {
             let index = operation.index();
             if index == task_index {
                 let msg = operation.recv(task_recv).unwrap();
-                task_queue.take_tasks(msg, fully_active);
+                task_queue.take_tasks(no_gc, msg, fully_active);
                 let event = task_queue.recv().expect(
                     "Spurious wake-up of the event-loop, task-queue has no tasks available",
                 );
@@ -543,6 +545,7 @@ impl ScriptThreadReceivers {
     /// [`TaskQueue`]. Return `None` if no messages are ready to be received.
     pub(crate) fn try_recv(
         &self,
+        no_gc: &NoGC,
         task_queue: &TaskQueue<MainThreadScriptMsg>,
         fully_active: &FxHashSet<PipelineId>,
     ) -> Option<MixedMessage> {
@@ -557,7 +560,7 @@ impl ScriptThreadReceivers {
                 .ok()?;
             return MixedMessage::FromConstellation(message).into();
         }
-        if let Ok(message) = task_queue.take_tasks_and_recv(fully_active) {
+        if let Ok(message) = task_queue.take_tasks_and_recv(no_gc, fully_active) {
             return MixedMessage::FromScript(message).into();
         }
         #[cfg(feature = "devtools")]

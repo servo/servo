@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use std::default::Default;
 
 use crossbeam_channel::{self, Receiver};
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use rustc_hash::{FxHashMap, FxHashSet};
 use script_bindings::cell::DomRefCell;
 use script_bindings::root::DomRoot;
@@ -66,9 +66,11 @@ impl<T: QueuedTaskConversion> TaskQueue<T> {
     /// Remove any tasks for an exiting pipeline. This only clears tasks that
     /// were stored from a previously inactive pipeline, as others will be drained
     /// the next time the queue is processed.
-    pub(crate) fn remove_tasks_for_exiting_pipeline(&self, pipeline_id: &PipelineId) {
-        self.inactive.borrow_mut().remove(pipeline_id);
-        self.closed_pipelines.borrow_mut().insert(*pipeline_id);
+    pub(crate) fn remove_tasks_for_exiting_pipeline(&self, no_gc: &NoGC, pipeline_id: &PipelineId) {
+        self.inactive.safe_borrow_mut(no_gc).remove(pipeline_id);
+        self.closed_pipelines
+            .safe_borrow_mut(no_gc)
+            .insert(*pipeline_id);
     }
 
     pub(crate) fn is_pipeline_closed(&self, pipeline_id: &PipelineId) -> bool {
@@ -79,10 +81,11 @@ impl<T: QueuedTaskConversion> TaskQueue<T> {
     /// <https://html.spec.whatwg.org/multipage/#event-loop-processing-model:fully-active>
     fn release_tasks_for_fully_active_documents(
         &self,
+        no_gc: &NoGC,
         fully_active: &FxHashSet<PipelineId>,
     ) -> Vec<T> {
         self.inactive
-            .borrow_mut()
+            .safe_borrow_mut(no_gc)
             .iter_mut()
             .filter(|(pipeline_id, _)| fully_active.contains(pipeline_id))
             .flat_map(|(_, inactive_queue)| {
@@ -116,9 +119,14 @@ impl<T: QueuedTaskConversion> TaskQueue<T> {
     }
 
     /// Drain the queue for the current iteration of the event-loop.
-    pub(crate) fn take_tasks(&self, first_message: T, fully_active: &FxHashSet<PipelineId>) {
+    pub(crate) fn take_tasks(
+        &self,
+        no_gc: &NoGC,
+        first_message: T,
+        fully_active: &FxHashSet<PipelineId>,
+    ) {
         // 1. Make any previously stored task from now fully-active document available.
-        let mut incoming = self.release_tasks_for_fully_active_documents(fully_active);
+        let mut incoming = self.release_tasks_for_fully_active_documents(no_gc, fully_active);
 
         // 2. Process the first message (artifact of the fact that select always returns a message).
         if !first_message.is_wake_up() {
@@ -159,9 +167,10 @@ impl<T: QueuedTaskConversion> TaskQueue<T> {
     /// Take all tasks again and then run `recv()`.
     pub(crate) fn take_tasks_and_recv(
         &self,
+        no_gc: &NoGC,
         fully_active: &FxHashSet<PipelineId>,
     ) -> Result<T, ()> {
-        self.take_tasks(T::wake_up_msg(), fully_active);
+        self.take_tasks(no_gc, T::wake_up_msg(), fully_active);
         self.recv()
     }
 

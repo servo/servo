@@ -1411,6 +1411,7 @@ impl ScriptThread {
         debug!("Waiting for event.");
         let fully_active = self.get_fully_active_document_ids();
         let mut event = self.receivers.recv(
+            cx.no_gc(),
             &self.task_queue,
             &self.timer_scheduler.borrow(),
             &fully_active,
@@ -1446,7 +1447,10 @@ impl ScriptThread {
             // If any of our input sources has an event pending, we'll perform another
             // iteration and check for events. If there are no events pending, we'll move
             // on and execute the sequential events.
-            match self.receivers.try_recv(&self.task_queue, &fully_active) {
+            match self
+                .receivers
+                .try_recv(cx.no_gc(), &self.task_queue, &fully_active)
+            {
                 Some(new_event) => event = new_event,
                 None => break,
             }
@@ -3374,7 +3378,7 @@ impl ScriptThread {
 
         // Prevent any further work for this Pipeline.
         self.task_queue
-            .remove_tasks_for_exiting_pipeline(&pipeline_id);
+            .remove_tasks_for_exiting_pipeline(cx.no_gc(), &pipeline_id);
 
         debug!("{pipeline_id}: Sending PipelineExited message to constellation");
         self.senders
