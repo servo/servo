@@ -1681,6 +1681,7 @@ impl LayoutThread {
         let (paint_timing_report, lcp_candidate) = paint_timing_handler.mark_paint_timing(
             reflow_request.paint_timing_eligible,
             reflow_request.halt_lcp,
+            &stacking_context_tree.paint_info.scroll_tree,
         );
         stacking_context_tree.paint_info.paint_timing_report = paint_timing_report;
 
