@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 
 use dom_struct::dom_struct;
-use js::context::{JSContext, NoGC};
+use js::context::JSContext;
 use script_bindings::reflector::reflect_dom_object;
 use servo_arc::Arc;
 use style::properties::{LonghandId, PropertyDeclarationBlock, PropertyId, ShorthandId};

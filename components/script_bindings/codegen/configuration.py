@@ -482,6 +482,7 @@ class Descriptor(DescriptorProvider):
         self.prototypeDepth = len(self.prototypeChain) - 1
         config.maxProtoChainLength = max(config.maxProtoChainLength, len(self.prototypeChain))
         self.implicitCxSetters = desc.get("implicitCxSetters", "Element" in self.prototypeChain)
+        self.implicitCxGetters = desc.get("implicitCxGetters", False)
         self.implicitNoGCGetters = desc.get("implicitNoGCGetters", False)
 
         self._binaryNames = desc.get("binaryNames", {})
@@ -511,6 +512,7 @@ class Descriptor(DescriptorProvider):
             or "Length" in self.cx_no_gcMethods
             or "Length" in self.no_gcMethods
             or self.implicitNoGCGetters
+            or self.implicitCxGetters
         )
 
     def contextForMember(self, member: IDLInterfaceMember, nativeName: str, methodType: MethodType) -> Context:
@@ -518,6 +520,8 @@ class Descriptor(DescriptorProvider):
             return Context.CurrentRealm
 
         if methodType == MethodType.Setter and self.implicitCxSetters:
+            return Context.Cx
+        if methodType == MethodType.Getter and self.implicitCxGetters:
             return Context.Cx
         if isinstance(member, IDLAttribute) and isEventHandlerCallback(member):
             return Context.Cx
