@@ -191,6 +191,7 @@ use crate::dom::sanitizer::Sanitizer;
 use crate::dom::servoparser::ServoParser;
 use crate::dom::shadowroot::shadowroot::{IsUserAgentWidget, ShadowRoot};
 use crate::dom::svg::svgelement::SVGElement;
+use crate::dom::svg::svgsvgelement::SVGSVGElement;
 use crate::dom::text::Text;
 use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
 use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
@@ -549,10 +550,15 @@ impl Element {
     /// <https://drafts.csswg.org/css-display-4/#box>
     ///
     /// This version is deprecated because it's not specification compliant. It only checks whether
-    /// the element is styled and isn't `display: none`. Callers should be examined to see if they
-    /// should really be calling `Self::has_css_layout_box` instead.
+    /// the element is styled, isn't `display: none` and isn't inside an `<svg>`, whose contents are
+    /// rendered as an image. Callers should be examined to see if they should really be calling
+    /// `Self::has_css_layout_box` instead.
     pub(crate) fn has_css_layout_box_deprecated(&self, cx: &mut JSContext) -> bool {
-        self.style(cx).is_some_and(|s| !s.get_display().is_none())
+        self.style(cx).is_some_and(|s| !s.get_display().is_none()) &&
+            !self
+                .upcast::<Node>()
+                .ancestors()
+                .any(|ancestor| ancestor.is::<SVGSVGElement>())
     }
 
     /// <https://drafts.csswg.org/css-display-4/#box>
