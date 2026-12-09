@@ -2211,17 +2211,51 @@ where
         pipeline_id: &PipelineId,
         origin: &ImmutableOrigin,
     ) -> Result<(), ()> {
-        let pipeline_origin = match self.pipelines.get(pipeline_id) {
-            Some(pipeline) => pipeline.load_data.url.origin(),
-            None => {
-                warn!("Received message from closed or unknown pipeline.");
-                return Err(());
-            },
-        };
-        if &pipeline_origin == origin {
+        if !self.pipelines.contains_key(pipeline_id) {
+            warn!("Received message from closed or unknown pipeline.");
+            return Err(());
+        }
+        if self.pipeline_origin(*pipeline_id).as_ref() == Some(origin) {
             return Ok(());
         }
         Err(())
+    }
+
+    /// The origin of the document in a pipeline, determined as script does when it creates the
+    /// document, see `determine_the_origin`. `None` if the origin is opaque, or if it is
+    /// inherited from a pipeline that is gone.
+    ///
+    /// Unlike script, this only inherits origins from pipelines the constellation knows: from
+    /// the parent of an `about:srcdoc` document, and from the creator of an `about:blank` or
+    /// `javascript:` URL document. It also doesn't know the sandboxing flags that a document's
+    /// response adds, so it can't tell that the origin of such a document is opaque.
+    fn pipeline_origin(&self, mut pipeline_id: PipelineId) -> Option<ImmutableOrigin> {
+        // Each step moves to the pipeline the origin is inherited from, which is an older one.
+        // The ids come from script though, so don't rely on that to stop.
+        for _ in 0..=self.pipelines.len() {
+            let pipeline = self.pipelines.get(&pipeline_id)?;
+            let load_data = &pipeline.load_data;
+            if load_data
+                .creation_sandboxing_flag_set
+                .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
+            {
+                return None;
+            }
+            let source_pipeline_id = if load_data.url.as_str() == "about:srcdoc" {
+                self.browsing_contexts
+                    .get(&pipeline.browsing_context_id)?
+                    .parent_pipeline_id
+            } else if load_data.url.as_str() == "about:blank" || load_data.js_eval_result.is_some()
+            {
+                load_data.creator_pipeline_id
+            } else {
+                // The URL after redirects.
+                let origin = pipeline.url.origin();
+                return origin.is_tuple().then_some(origin);
+            };
+            pipeline_id = source_pipeline_id?;
+        }
+        None
     }
 
     fn reject_shared_worker_connection(&mut self, request: SharedWorkerConnect) {
