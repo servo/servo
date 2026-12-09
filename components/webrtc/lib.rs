@@ -2,8 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use libwebrtc::peer_connection::PeerConnection;
-use libwebrtc::peer_connection_factory::PeerConnectionFactory;
 use servo_media_streams::registry::MediaStreamId;
 use servo_media_webrtc::datachannel::{DataChannelId, DataChannelInit, DataChannelMessage};
 use servo_media_webrtc::thread::InternalEvent;
@@ -12,19 +10,16 @@ use servo_media_webrtc::{
     WebRtcDataChannelResult, WebRtcError, WebRtcResult, WebRtcSignaller,
 };
 
-pub struct LibwebrtcWebRtcController {
+pub struct GenericWebRtcController {
     /// Signaller used to trigger callback functions at script thread.
     #[expect(dead_code)]
     signaller: Box<dyn WebRtcSignaller>,
     /// Controller containing an event loop that listen events from script thread.
     #[expect(dead_code)]
     controller: WebRtcController,
-    /// libwebrtc's PeerConnection
-    #[expect(dead_code)]
-    peer_connection: PeerConnection,
 }
 
-impl WebRtcControllerBackend for LibwebrtcWebRtcController {
+impl WebRtcControllerBackend for GenericWebRtcController {
     fn configure(&mut self, _: &str, _: BundlePolicy) -> WebRtcResult {
         Ok(())
     }
@@ -93,15 +88,9 @@ impl WebRtcControllerBackend for LibwebrtcWebRtcController {
 pub fn construct(
     signaller: Box<dyn WebRtcSignaller>,
     controller: WebRtcController,
-) -> Result<LibwebrtcWebRtcController, WebRtcError> {
-    let peer_connection_factory = PeerConnectionFactory::default();
-    let peer_connection = peer_connection_factory
-        .create_peer_connection(Default::default())
-        .map_err(|_| WebRtcError::Backend("Failed to create PeerConnection in libwebrtc".into()))?;
-
-    Ok(LibwebrtcWebRtcController {
+) -> Result<GenericWebRtcController, WebRtcError> {
+    Ok(GenericWebRtcController {
         signaller,
         controller,
-        peer_connection,
     })
 }

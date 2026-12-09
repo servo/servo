@@ -149,7 +149,6 @@ keccak = "0.2"
 keyboard-types = { version = "0.8.3", features = ["serde", "webdriver"] }
 kurbo = { version = "0.13.1", features = ["euclid"] }
 libc = "0.2"
-libwebrtc = "0.4.2"
 log = "0.4.32"
 mach2 = "0.7"
 malloc_size_of_derive = "0.1"
