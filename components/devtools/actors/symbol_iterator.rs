@@ -25,4 +25,8 @@ impl Actor for SymbolIteratorActor {
     fn name(&self) -> &str {
         &self.name
     }
+
+    fn memory_category(&self) -> &'static str {
+        "objects"
+    }
 }

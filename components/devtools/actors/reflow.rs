@@ -23,6 +23,10 @@ impl Actor for ReflowActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
     /// The reflow actor can handle the following messages:
     ///
     /// - `start`: Does nothing yet. This doesn't need a reply like other messages.

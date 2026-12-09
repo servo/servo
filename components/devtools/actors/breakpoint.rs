@@ -40,6 +40,10 @@ impl Actor for BreakpointListActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "debugger"
+    }
+
     fn handle_message(
         &self,
         request: ClientRequest,

@@ -18,7 +18,7 @@ use serde_json::{self, Map, Value};
 use servo_base::generic_channel;
 
 use crate::actor::{
-    Actor, ActorEncode, ActorError, ActorRegistry, DowncastableActorArc, new_actor_name,
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, DowncastableActorArc, new_actor_name,
 };
 use crate::actors::inspector::walker::WalkerActor;
 use crate::protocol::ClientRequest;
@@ -146,6 +146,10 @@ pub(crate) struct NodeActor {
 impl Actor for NodeActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn memory_category(&self) -> &'static str {
+        "inspector"
     }
 
     /// The node actor can handle the following messages:
@@ -297,6 +301,10 @@ impl NodeActor {
         let unique_id = &node_info.unique_id;
 
         if !registry.script_actor_registered(unique_id) {
+            let pipeline_id = registry
+                .find::<WalkerActor>(walker_name)
+                .browsing_context_actor(registry)
+                .pipeline_id();
             let name = new_actor_name::<Self>();
             registry.register_script_actor(unique_id.clone(), name.clone());
 
@@ -307,7 +315,9 @@ impl NodeActor {
                 node_info: AtomicRefCell::new(node_info),
             };
 
-            registry.register(actor).into()
+            registry
+                .register_with_scope(actor, ActorScope::Pipeline(pipeline_id))
+                .into()
         } else {
             let name = registry.script_to_actor(unique_id);
             let actor = registry.find::<NodeActor>(&name);

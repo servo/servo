@@ -43,6 +43,10 @@ impl Actor for BlackboxingActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "debugger"
+    }
+
     fn handle_message(
         &self,
         request: crate::protocol::ClientRequest,

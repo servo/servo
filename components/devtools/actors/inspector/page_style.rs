@@ -100,6 +100,10 @@ impl Actor for PageStyleActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
     /// The page style actor can handle the following messages:
     ///
     /// - `getApplied`: Returns the applied styles for a node, they represent the explicit css

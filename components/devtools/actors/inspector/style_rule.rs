@@ -93,6 +93,10 @@ impl Actor for StyleRuleActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
     /// The style rule configuration actor can handle the following messages:
     ///
     /// - `setRuleText`: Applies a set of modifications to the css rules that this actor manages.
@@ -149,13 +153,16 @@ impl StyleRuleActor {
         node: String,
         selector: Option<MatchedRule>,
     ) -> Arc<Self> {
+        let scope = registry
+            .scope_of(&node)
+            .unwrap_or_else(ActorRegistry::current_scope);
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
             node_name: node,
             selector,
         };
-        registry.register::<Self>(actor)
+        registry.register_with_scope::<Self>(actor, scope)
     }
 
     pub fn applied(&self, registry: &ActorRegistry) -> Option<AppliedRule> {

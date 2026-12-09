@@ -16,6 +16,7 @@ use devtools_traits::{
     GetEnvironmentRequest, PageError, StackFrame, get_time_stamp,
 };
 use embedder_traits::ConsoleLogLevel;
+use malloc_size_of::{MallocShallowSizeOf, MallocSizeOf, MallocSizeOfOps};
 use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{self, Map, Value};
@@ -23,7 +24,7 @@ use servo_base::generic_channel::{self, GenericSender, channel};
 use servo_base::id::{PipelineId, TEST_PIPELINE_ID};
 use uuid::Uuid;
 
-use crate::actor::{Actor, ActorError, ActorRegistry};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::environment::EnvironmentActor;
 use crate::actors::worker::WorkerTargetActor;
@@ -61,18 +62,49 @@ fn console_table_arguments(registry: &ActorRegistry, arguments: Vec<DebuggerValu
     grips
 }
 
-#[derive(Clone, Serialize, MallocSizeOf)]
+fn size_of_json_value(value: &Value, ops: &mut MallocSizeOfOps) -> usize {
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) => 0,
+        Value::String(s) => s.size_of(ops),
+        Value::Array(items) => {
+            items.shallow_size_of(ops) +
+                items
+                    .iter()
+                    .map(|item| size_of_json_value(item, ops))
+                    .sum::<usize>()
+        },
+        Value::Object(map) => {
+            map.len() * (std::mem::size_of::<String>() + std::mem::size_of::<Value>()) +
+                map.iter()
+                    .map(|(k, v)| k.size_of(ops) + size_of_json_value(v, ops))
+                    .sum::<usize>()
+        },
+    }
+}
+
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DevtoolsConsoleMessage {
     #[serde(flatten)]
     fields: ConsoleMessageFields,
-    #[ignore_malloc_size_of = "Currently no way to have serde_json::Value"]
     arguments: Vec<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     stacktrace: Option<Vec<StackFrame>>,
     // Not implemented in Servo
     // inner_window_id
     // source_id
+}
+
+impl MallocSizeOf for DevtoolsConsoleMessage {
+    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
+        self.fields.size_of(ops) +
+            self.arguments.shallow_size_of(ops) +
+            self.arguments
+                .iter()
+                .map(|arg| size_of_json_value(arg, ops))
+                .sum::<usize>() +
+            self.stacktrace.size_of(ops)
+    }
 }
 
 impl DevtoolsConsoleMessage {
@@ -222,7 +254,6 @@ pub(crate) enum Root {
     DedicatedWorker(String),
 }
 
-#[derive(MallocSizeOf)]
 pub(crate) struct ConsoleActor {
     name: String,
     root: Root,
@@ -233,6 +264,15 @@ pub(crate) struct ConsoleActor {
     /// resources for the first time. Otherwise we would be sending messages
     /// before the client is ready to receive them.
     client_ready_to_receive_messages: AtomicBool,
+}
+
+impl MallocSizeOf for ConsoleActor {
+    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
+        self.name.size_of(ops) +
+            self.root.size_of(ops) +
+            self.cached_events.borrow().shallow_size_of(ops) +
+            self.client_ready_to_receive_messages.size_of(ops)
+    }
 }
 
 impl ConsoleActor {
@@ -422,6 +462,31 @@ impl ConsoleActor {
 impl Actor for ConsoleActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn memory_category(&self) -> &'static str {
+        "console"
+    }
+
+    fn active_scope(&self, registry: &ActorRegistry, _registered_scope: ActorScope) -> ActorScope {
+        match self.current_unique_id(registry) {
+            UniqueId::Pipeline(pipeline_id) => ActorScope::Pipeline(pipeline_id),
+            UniqueId::Worker(worker_id) => ActorScope::Worker(worker_id),
+        }
+    }
+
+    fn collect_extra_memory_reports(
+        &self,
+        ops: &mut MallocSizeOfOps,
+        add: &mut dyn FnMut(ActorScope, &'static str, usize),
+    ) {
+        for (id, events) in self.cached_events.borrow().iter() {
+            let scope = match id {
+                UniqueId::Pipeline(pipeline_id) => ActorScope::Pipeline(*pipeline_id),
+                UniqueId::Worker(worker_id) => ActorScope::Worker(*worker_id),
+            };
+            add(scope, "console", id.size_of(ops) + events.size_of(ops));
+        }
     }
 
     fn handle_message(

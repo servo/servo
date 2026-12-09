@@ -26,6 +26,10 @@ impl Actor for ThreadConfigurationActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "debugger"
+    }
+
     /// The thread configuration actor can handle the following messages:
     ///
     /// - `updateConfiguration`: Receives new configuration flags from the devtools host.

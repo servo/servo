@@ -21,6 +21,10 @@ impl Actor for NetworkParentActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "network"
+    }
+
     /// The network parent actor can handle the following messages:
     ///
     /// - `setSaveRequestAndResponseBodies`: Doesn't do anything yet

@@ -19,7 +19,7 @@ use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::PipelineId;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope};
 use crate::actors::framerate::FramerateActor;
 use crate::actors::memory::{MemoryActor, TimelineMemoryReply};
 use crate::protocol::{ClientRequest, DevtoolsConnection, JsonPacketStream};
@@ -190,6 +190,10 @@ impl TimelineActor {
 impl Actor for TimelineActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn active_scope(&self, _registry: &ActorRegistry, _registered_scope: ActorScope) -> ActorScope {
+        ActorScope::Pipeline(self.pipeline_id)
     }
 
     fn handle_message(

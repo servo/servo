@@ -34,6 +34,10 @@ impl Actor for CssPropertiesActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
     /// The css properties actor can handle the following messages:
     ///
     /// - `getCSSDatabase`: Returns a big list of every supported css property so that the

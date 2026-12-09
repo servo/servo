@@ -67,6 +67,10 @@ impl Actor for AccessibilityActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
     /// The accesibility actor can handle the following messages:
     ///
     /// - `bootstrap`: It is required but it doesn't do anything yet

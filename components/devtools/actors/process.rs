@@ -43,6 +43,10 @@ impl Actor for ProcessActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "server"
+    }
+
     /// The process actor can handle the following messages:
     ///
     /// - `listWorkers`: Returns a list of web workers, not supported yet.

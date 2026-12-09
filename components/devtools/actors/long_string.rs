@@ -41,6 +41,10 @@ impl Actor for LongStringActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "objects"
+    }
+
     fn handle_message(
         &self,
         request: ClientRequest,

@@ -37,6 +37,10 @@ impl Actor for LayoutInspectorActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
     /// The layout inspector actor can handle the following messages:
     ///
     /// - `getGrids`: Returns a list of CSS grids, non functional at the moment

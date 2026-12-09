@@ -35,6 +35,10 @@ impl Actor for HighlighterActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
     /// The highligher actor can handle the following messages:
     ///
     /// - `show`: Enables highlighting for the selected node

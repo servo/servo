@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use servo_base::generic_channel::GenericSender;
 
 use super::source::{SourceManager, SourcesReply};
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::frame::{FrameActor, FrameActorMsg};
 use crate::actors::pause::PauseActor;
@@ -138,6 +138,22 @@ impl ThreadActor {
 impl Actor for ThreadActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn memory_category(&self) -> &'static str {
+        "debugger"
+    }
+
+    fn active_scope(&self, registry: &ActorRegistry, registered_scope: ActorScope) -> ActorScope {
+        if let Some(ref browsing_context_name) = self.browsing_context_name {
+            ActorScope::Pipeline(
+                registry
+                    .find::<BrowsingContextActor>(browsing_context_name)
+                    .pipeline_id(),
+            )
+        } else {
+            registered_scope
+        }
     }
 
     fn handle_message(

@@ -70,6 +70,10 @@ impl Actor for FrameActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "debugger"
+    }
+
     // https://searchfox.org/firefox-main/source/devtools/shared/specs/frame.js
     fn handle_message(
         &self,

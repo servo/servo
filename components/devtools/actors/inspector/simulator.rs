@@ -25,4 +25,8 @@ impl Actor for SimulatorActor {
     fn name(&self) -> &str {
         &self.name
     }
+
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
 }

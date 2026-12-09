@@ -372,6 +372,10 @@ impl Actor for NetworkEventActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "network"
+    }
+
     fn handle_message(
         &self,
         client_request: ClientRequest,

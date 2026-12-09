@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{self, Map, Value};
 
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, new_actor_name};
 use crate::actors::inspector::highlighter::HighlighterActor;
 use crate::actors::inspector::page_style::{PageStyleActor, PageStyleMsg};
 use crate::actors::inspector::walker::{WalkerActor, WalkerMsg};
@@ -64,6 +64,15 @@ pub(crate) struct InspectorActor {
 impl Actor for InspectorActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn memory_category(&self) -> &'static str {
+        "inspector"
+    }
+
+    fn active_scope(&self, registry: &ActorRegistry, _registered_scope: ActorScope) -> ActorScope {
+        let walker = registry.find::<WalkerActor>(&self.walker_name);
+        ActorScope::Pipeline(walker.browsing_context_actor(registry).pipeline_id())
     }
 
     fn handle_message(

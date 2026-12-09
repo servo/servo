@@ -185,6 +185,10 @@ impl Actor for SourceActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "sources"
+    }
+
     fn handle_message(
         &self,
         request: ClientRequest,

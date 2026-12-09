@@ -59,6 +59,10 @@ impl Actor for PerformanceActor {
         &self.name
     }
 
+    fn memory_category(&self) -> &'static str {
+        "server"
+    }
+
     fn handle_message(
         &self,
         request: ClientRequest,

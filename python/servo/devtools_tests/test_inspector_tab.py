@@ -16,6 +16,7 @@ from typing import Any, Optional
 from geckordp.actors.events import Events
 from geckordp.actors.inspector import InspectorActor
 from geckordp.actors.node import NodeActor
+from geckordp.actors.resources import Resources
 from geckordp.actors.string import StringActor
 from geckordp.actors.targets.window_global import WindowGlobalActor
 from geckordp.actors.walker import WalkerActor
@@ -499,3 +500,80 @@ class TestInspectorTab:
             children = walker.children(reports_div["actor"])
             assert len(children) >= 1
             assert children[0]["attrs"] == [{"name": "class", "value": "process"}]
+
+    def test_about_memory_devtools_breakdown(self, run_servoshell, web_server_urls):
+        page_url = f"{web_server_urls[0]}/console/log_object.html"
+        run_servoshell(url=page_url)
+        with Devtools.connect() as devtools:
+            initial_inspector = InspectorActor(devtools.client, devtools.targets[0]["inspectorActor"])
+            initial_inspector.get_walker()
+
+            devtools.watcher.watch_resources([Resources.CONSOLE_MESSAGE])
+            console = WebConsoleActor(devtools.client, devtools.targets[0]["consoleActor"])
+            console_logged = Future()
+
+            async def on_resource_available(data):
+                for resource in data["array"]:
+                    if resource[0] == "console-message" and not console_logged.done():
+                        console_logged.set_result(resource[1][0])
+                        return
+
+            devtools.client.add_event_listener(
+                devtools.targets[0]["actor"],
+                Events.Watcher.RESOURCES_AVAILABLE_ARRAY,
+                on_resource_available,
+            )
+            console.evaluate_js_async("log_object();")
+            console_logged.result(5)
+
+            target_available = Future()
+
+            def on_target_available(data):
+                target = data.get("target", {})
+                if target.get("url") == "about:memory?report=1" and not target_available.done():
+                    target_available.set_result(target)
+
+            devtools.client.add_event_listener(
+                devtools.watcher.actor_id,
+                Events.Watcher.TARGET_AVAILABLE_FORM,
+                on_target_available,
+            )
+            window = WindowGlobalActor(devtools.client, devtools.tab.actor_id)
+            window.navigate_to("about:memory?report=1")
+            new_target = target_available.result(5)
+
+            inspector = InspectorActor(devtools.client, new_target["inspectorActor"])
+            walker_info = inspector.get_walker()
+            walker = WalkerActor(devtools.client, walker_info["actor"])
+            root_node = walker_info["root"]["actor"]
+
+            mutation_result = Future()
+
+            async def on_new_mutations(data):
+                if not mutation_result.done():
+                    mutation_result.set_result(data)
+
+            devtools.client.add_event_listener(
+                walker_info["actor"],
+                Events.Walker.NEW_MUTATIONS,
+                on_new_mutations,
+            )
+
+            reports_div = walker.query_selector(root_node, "div")["node"]
+            attrs = {attr["name"]: attr["value"] for attr in reports_div["attrs"]}
+            if attrs.get("class") == "hidden":
+                mutation_result.result(10)
+                walker.get_mutations(False)
+
+            inner_html = walker.inner_html(reports_div["actor"])
+            string_actor = StringActor(devtools.client, inner_html["actor"])
+            report_html = string_actor.substring(0, inner_html["length"])
+
+            assert "-- devtools</summary>" in report_html
+            assert "-- registry</div>" in report_html
+            assert "-- server</div>" in report_html
+            assert "-- browsing-context(1)</summary>" in report_html
+            assert f"-- global({page_url}, pipeline=" in report_html
+            assert "-- global(about:memory?report=1, pipeline=" in report_html
+            for category in ("console", "inspector", "network", "objects", "sources", "target"):
+                assert f"-- {category}</div>" in report_html
