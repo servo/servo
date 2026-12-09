@@ -1751,7 +1751,7 @@ where
                 origin,
             ) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to add broadcast router from an unexpected origin.");
@@ -1765,7 +1765,7 @@ where
                 origin,
             ) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to add channel name from an unexpected origin.");
@@ -1779,7 +1779,7 @@ where
                 origin,
             ) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to remove channel name from an unexpected origin.");
@@ -1789,7 +1789,7 @@ where
             },
             ScriptToConstellationMessage::RemoveBroadcastChannelRouter(router_id, origin) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to remove broadcast router from an unexpected origin.");
@@ -1799,7 +1799,7 @@ where
             },
             ScriptToConstellationMessage::ScheduleBroadcast(router_id, message) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &message.origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &message.origin)
                     .is_err()
                 {
                     return warn!(
@@ -2222,6 +2222,23 @@ where
             return Ok(());
         }
         Err(())
+    }
+
+    /// Check the origin of a BroadcastChannel message against that of the pipeline it came from.
+    ///
+    /// Channels are kept per origin, so a global with an opaque origin only reaches the channels
+    /// of that origin. As opaque origins are unique to the documents that have them, and the
+    /// constellation can't tell which opaque origin a document has, there is nothing to check
+    /// for them.
+    fn check_broadcast_channel_origin(
+        &self,
+        pipeline_id: &PipelineId,
+        origin: &ImmutableOrigin,
+    ) -> Result<(), ()> {
+        if !origin.is_tuple() && self.pipelines.contains_key(pipeline_id) {
+            return Ok(());
+        }
+        self.check_origin_against_pipeline(pipeline_id, origin)
     }
 
     /// The origin of the document in a pipeline, determined as script does when it creates the
