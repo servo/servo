@@ -181,17 +181,21 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
         if let Some(element) = self.as_element() {
             element.style(context)
         } else {
-            // Text nodes are not styled during traversal,instead we simply
+            // Text nodes are not styled during traversal, instead we simply
             // return parent style here and do cascading during layout.
             debug_assert!(self.is_text_node());
             self.parent_style(context)
+                .expect("Text nodes must have a parent element")
         }
     }
 
-    fn parent_style(&self, context: &SharedStyleContext) -> Arc<ComputedValues> {
+    fn parent_style(&self, context: &SharedStyleContext) -> Option<Arc<ComputedValues>> {
         unsafe { self.dangerous_flat_tree_parent_considering_pseudos() }
-            .unwrap()
-            .style(context)
+            .map(|parent| parent.style(context))
+    }
+
+    fn parent_element_style(&self, context: &SharedStyleContext) -> Option<Arc<ComputedValues>> {
+        unsafe { self.dangerous_flat_tree_parent() }.map(|parent| parent.style(context))
     }
 
     fn selected_style(&self, context: &SharedStyleContext) -> Arc<ComputedValues> {

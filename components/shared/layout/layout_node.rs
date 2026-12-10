@@ -145,8 +145,14 @@ pub trait LayoutNode<'dom>: Copy + Debug + NodeInfo + Send + Sync {
     /// - Calling this method will panic if it is a non-element node without a parent element.
     fn style(&self, context: &SharedStyleContext) -> Arc<ComputedValues>;
 
-    /// Returns the style for a text node. This is computed on the fly from the
-    /// parent style to avoid traversing text nodes in the style system.
+    /// For a pseudo-element, returns the style of the originating element (which might be
+    /// another pseudo-element). <https://www.w3.org/TR/selectors-4/#originating-element>
+    ///
+    /// Otherwise, returns the style of the parent element, or None if there is no parent
+    /// element.
+    ///
+    /// This is useful for text nodes: we can avoid traversing them in the style system
+    /// by simply using the parent style instead.
     ///
     /// # Safety
     ///
@@ -158,10 +164,26 @@ pub trait LayoutNode<'dom>: Copy + Debug + NodeInfo + Send + Sync {
     ///
     /// # Panics
     ///
-    /// - Calling this method will panic if the parent element has no style data, whether
-    ///   because styling has not run yet or was not run for this element.
-    /// - Calling this method will panic if it is a non-element node without a parent element.
-    fn parent_style(&self, context: &SharedStyleContext) -> Arc<ComputedValues>;
+    /// Calling this method will panic if the parent element has no style data, whether
+    /// because styling has not run yet or was not run for this element.
+    fn parent_style(&self, context: &SharedStyleContext) -> Option<Arc<ComputedValues>>;
+
+    /// For a pseudo-element, returns the style of parent element of the ultimate
+    /// originating element, or None if the ultimate originating element has no parent.
+    /// <https://www.w3.org/TR/selectors-4/#ultimate-originating-element>
+    ///
+    /// Otherwise, returns the style of the parent element, or None if there is no parent
+    /// element.
+    ///
+    /// # Safety
+    ///
+    /// Same as [`Self::parent_style()`].
+    ///
+    /// # Panics
+    ///
+    /// Calling this method will panic if the parent element has no style data, whether
+    /// because styling has not run yet or was not run for this element.
+    fn parent_element_style(&self, context: &SharedStyleContext) -> Option<Arc<ComputedValues>>;
 
     /// Returns the computed `:selected` style for the given node, properly handling
     /// pseudo-elements. For elements this returns their style and for other nodes, this
