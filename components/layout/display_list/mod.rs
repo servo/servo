@@ -1211,8 +1211,8 @@ impl Fragment {
         line_box_rect: &PhysicalRect<Au>,
     ) {
         let parent_style = fragment.style();
-        let metrics_type = parent_style.typographic_mode();
-        let metrics = fragment.font.metrics(metrics_type);
+        let typographic_mode = parent_style.typographic_mode();
+        let metrics = fragment.font.metrics(typographic_mode);
         let rect = fragment.base.rect().translate(state.origin.to_vector());
         let orientation = fragment.orientation;
 
@@ -1233,16 +1233,22 @@ impl Fragment {
         // The baseline for this fragment might be different from the baseline of the entire
         // `TextRun`. If the line was laid out in a vertical writing mode with `text-orientation:
         // mixed` and this fragment contains glyphs rotated sideways clockwise, we need to move the
-        // baseline to the alphabetic baseline, while preserving `text_run_baseline`.
-        // `fragment_baseline` is used to position glyphs and `text_run_baseline` is used to
-        // position text decorations which should be consistent across the entire `TextRun`.
+        // baseline to the alphabetic baseline.
         //
-        // We cannot check text orientation directly, because its value is `mixed` by default with
-        // `writing-mode: sideways-rl`. We specifically want to test `text-orientation: mixed` +
-        // `writing-mode: vertical-*` here.
+        // This *only* happens when:
+        //  - The writing mode is either `vertical-rl` / `vertical-lr`.
+        //  - The text is composed of characters with a rotated vertical orientation Unicode
+        //    property (e.g. Latin text).
+        //
+        // `sideways-rl` / `sideways-lr` *always* use the baseline from the horizontal typographic
+        // mode so they do not need adjustment even if `text-orientation` is `mixed`.
+        //
+        // `fragment_baseline` is used to position glyphs and `text_run_baseline` is used to
+        // position text decorations which should be continuous across the entire `TextRun`. That is
+        // why this code does not adjust `text_run_baseline`.
         let mut fragment_baseline = text_run_baseline;
         if orientation == TypesetOrientation::VerticalSidewaysRight &&
-            metrics_type == TypographicMode::Vertical
+            typographic_mode == TypographicMode::Vertical
         {
             fragment_baseline = fragment_baseline.translate(Vector2D::new(
                 fragment.font.vertical_baselines().alphabetic,

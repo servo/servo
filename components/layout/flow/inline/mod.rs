@@ -1801,8 +1801,8 @@ impl InlineFormattingContextLayout<'_> {
         // If the metrics of this font don't match the default font, we are likely using another
         // font from the font list or a fallback and should incorporate its block size into the block
         // size of the container.
-        let metrics_type = current_inline_container_state.style.typographic_mode();
-        let font_metrics = info.font_info.font.metrics(metrics_type);
+        let typographic_mode = current_inline_container_state.style.typographic_mode();
+        let font_metrics = info.font_info.font.metrics(typographic_mode);
         if current_inline_container_state
             .font_metrics
             .block_metrics_meaningfully_differ(font_metrics)
@@ -2614,14 +2614,14 @@ impl InlineContainerState {
         parent_container: Option<&InlineContainerState>,
         default_font: Option<FontRef>,
     ) -> Self {
-        let metrics_type = style.typographic_mode();
+        let typographic_mode = style.typographic_mode();
         let font_metrics = default_font
             .as_ref()
-            .map(|font| font.metrics(metrics_type).clone())
+            .map(|font| font.metrics(typographic_mode).clone())
             .unwrap_or_else(FontMetrics::empty);
         let font_baselines = default_font
             .as_ref()
-            .map(|font| font.baselines(metrics_type).clone())
+            .map(|font| font.baselines(typographic_mode).clone())
             .unwrap_or_else(BaselineSet::empty);
         let mut baseline_offset = Au::zero();
         let mut strut_block_sizes = {
@@ -3007,13 +3007,13 @@ impl IndependentFormattingContext {
     /// TODO: Atomics should propagate their full baseline set, but for now we are synthesizing the
     /// full set from the margin box. See <https://drafts.csswg.org/css-align-3/#baseline-export>.
     fn baseline_set(&self, content_baseline: Option<Au>, ascent: Au, descent: Au) -> BaselineSet {
-        let metrics_type = self.style().typographic_mode();
-        let alphabetic = match metrics_type {
+        let typographic_mode = self.style().typographic_mode();
+        let alphabetic = match typographic_mode {
             TypographicMode::Horizontal => Au::zero(),
             TypographicMode::Vertical => -descent,
         };
         let midpoint = (ascent - descent).scale_by(0.5);
-        let central = match metrics_type {
+        let central = match typographic_mode {
             TypographicMode::Horizontal => midpoint,
             // The content baseline of an atomic with vertical metrics is the central baseline,
             // so that becomes the origin of the set.

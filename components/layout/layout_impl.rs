@@ -1994,12 +1994,12 @@ impl FontMetricsProvider for LayoutFontMetricsProvider {
             return Default::default();
         };
 
-        let metrics_type = if vertical {
+        let typographic_mode = if vertical {
             TypographicMode::Vertical
         } else {
             TypographicMode::Horizontal
         };
-        let first_font_metrics = first_font.metrics(metrics_type);
+        let first_font_metrics = first_font.metrics(typographic_mode);
 
         // Only use the x-height of this font if it is non-zero. Some fonts return
         // inaccurate metrics, which shouldn't be used.
@@ -2017,7 +2017,7 @@ impl FontMetricsProvider for LayoutFontMetricsProvider {
                 }
                 font_group
                     .find_by_codepoint(font_context, '0', None, Language::UNKNOWN)?
-                    .metrics(metrics_type)
+                    .metrics(typographic_mode)
                     .zero_advance
             })
             .map(CSSPixelLength::from);
@@ -2032,7 +2032,7 @@ impl FontMetricsProvider for LayoutFontMetricsProvider {
                 }
                 font_group
                     .find_by_codepoint(font_context, '\u{6C34}', None, Language::UNKNOWN)?
-                    .metrics(metrics_type)
+                    .metrics(typographic_mode)
                     .ic_advance
             })
             .map(CSSPixelLength::from);

@@ -411,8 +411,8 @@ impl Font {
     }
 
     /// Return either the horizontal or vertical metrics for this font.
-    pub fn metrics(&self, metrics_type: TypographicMode) -> &Arc<FontMetrics> {
-        match metrics_type {
+    pub fn metrics(&self, typographic_mode: TypographicMode) -> &Arc<FontMetrics> {
+        match typographic_mode {
             TypographicMode::Horizontal => self.horizontal_metrics(),
             TypographicMode::Vertical => self.vertical_metrics(),
         }
@@ -562,15 +562,15 @@ impl Font {
     }
 
     /// Return either the horizontal or vertical [`BaselineSet`] of this font depending on
-    /// `metrics_type`.
+    /// `typographic_mode`.
     ///
     /// From <https://drafts.csswg.org/css-inline-3/#baseline-tables>:
     /// > For an individual glyph, the baseline set derives from the font’s baseline table. For an
     /// > inline box, it derives from its first available font regardless of whether the box actually
     /// > contains any glyphs from that font. If the requisite metrics are missing from a font, the UA
     /// > must synthesize them, see A.2: Synthesizing Baselines (and Other Font Metrics) for Text.
-    pub fn baselines(&self, metrics_type: TypographicMode) -> &Arc<BaselineSet> {
-        match metrics_type {
+    pub fn baselines(&self, typographic_mode: TypographicMode) -> &Arc<BaselineSet> {
+        match typographic_mode {
             TypographicMode::Horizontal => self.horizontal_baselines(),
             TypographicMode::Vertical => self.vertical_baselines(),
         }
