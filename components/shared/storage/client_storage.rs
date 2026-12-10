@@ -130,18 +130,6 @@ impl DerefMut for ClientStorageThreadHandle {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-pub enum CreateBucketError<T> {
-    BucketAlreadyExists,
-    Internal(T),
-}
-
-impl<T> From<T> for CreateBucketError<T> {
-    fn from(err: T) -> Self {
-        CreateBucketError::Internal(err)
-    }
-}
-
 /// <https://storage.spec.whatwg.org/#storage-proxy-map>
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct StorageProxyMap {
