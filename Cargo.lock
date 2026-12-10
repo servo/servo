@@ -2853,7 +2853,8 @@ dependencies = [
 [[package]]
 name = "fontsan"
 version = "0.8.0"
-source = "git+https://github.com/servo/fontsan.git?rev=refs%2Fpull%2F50%2Fhead#9b437d39028561ad725749e713739fe08a54cbf5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4dda152d4c1a045a719c6f6947c5624458f494a63b1d27596fd52e657d9567b5"
 dependencies = [
  "cc",
  "glob",
