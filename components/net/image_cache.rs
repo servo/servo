@@ -7,7 +7,7 @@ use std::cmp::min;
 use std::collections::hash_map::Entry::{self, Occupied, Vacant};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::{mem, thread_local};
 
 use embedder_traits::resources::ResourceBytes;
@@ -34,6 +34,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::id::{PipelineId, WebViewId};
 use servo_base::threadpool::ThreadPool;
+use servo_config::pref;
 use servo_url::{ImmutableOrigin, ServoUrl};
 use uuid::Uuid;
 use webrender_api::ImageKey as WebRenderImageKey;
@@ -496,9 +497,25 @@ impl SvgRasterizationTaskStore {
 #[derive(Default, MallocSizeOf)]
 struct RasterizedVectorImages {
     inner: FxHashMap<PendingImageId, FxHashMap<DeviceIntSize, RasterizationTask>>,
+    #[ignore_malloc_size_of = "Not owning"]
+    image_cache_impl: Weak<ImageCacheImpl>,
+    #[ignore_malloc_size_of = "Not owning"]
+    pool: Weak<ThreadPool>,
 }
 
 impl RasterizedVectorImages {
+    fn new(image_cache_impl: &Weak<ImageCacheImpl>, pool: Weak<ThreadPool>) -> Self {
+        RasterizedVectorImages {
+            inner: Default::default(),
+            image_cache_impl: image_cache_impl.clone(),
+            pool,
+        }
+    }
+
+    fn clear(&mut self) {
+        self.inner = Default::default();
+    }
+
     fn get_mut(&mut self, key: &(PendingImageId, DeviceIntSize)) -> Option<&mut RasterizationTask> {
         self.inner
             .get_mut(&key.0)
@@ -523,14 +540,11 @@ impl RasterizedVectorImages {
     }
 
     fn keys(&self) -> impl Iterator<Item = (PendingImageId, DeviceIntSize)> {
-        self.inner
-            .iter()
-            .map(|(pending_image_id, entry)| {
-                entry
-                    .keys()
-                    .map(|device_int_size| (*pending_image_id, *device_int_size))
-            })
-            .flatten()
+        self.inner.iter().flat_map(|(pending_image_id, entry)| {
+            entry
+                .keys()
+                .map(|device_int_size| (*pending_image_id, *device_int_size))
+        })
     }
 
     fn entry(
@@ -538,6 +552,54 @@ impl RasterizedVectorImages {
         key: (PendingImageId, DeviceIntSize),
     ) -> Entry<'_, DeviceIntSize, RasterizationTask> {
         self.inner.entry(key.0).or_default().entry(key.1)
+    }
+
+    fn insert_image_and_get_listeners(
+        &mut self,
+        key: &(PendingImageId, DeviceIntSize),
+        rasterized_image: RasterImage,
+    ) -> Vec<(PipelineId, ImageCacheResponseCallback)> {
+        let listeners = if let Some(task) = self.get_mut(key) {
+            task.result = Some(rasterized_image);
+            // clean old images
+            mem::take(&mut task.listeners)
+        } else {
+            vec![]
+        };
+
+        let key_area = key.1.area();
+        if let Some(image_id_hashset) = self.inner.get_mut(&key.0) {
+            let size_difference = pref!(image_svg_rasterized_size_differences_allowed)
+                .try_into()
+                .unwrap_or(0);
+            let sizes_to_be_deleted: Vec<_> = image_id_hashset
+                .keys()
+                .filter(|size| **size != key.1)
+                .flat_map(|size| {
+                    // We want to remove iamges that are close enough in area, namely,
+                    if key_area <= size.area().saturating_add(size_difference) {
+                        Some(size)
+                    } else {
+                        None
+                    }
+                })
+                .cloned()
+                .collect();
+            if let Some(pool) = self.pool.upgrade() &&
+                let Some(image_cache_store) = self.image_cache_impl.upgrade()
+            {
+                let key = *key;
+                // The current function holds a lock on store, so we cannot do anything and have to do it later.
+                pool.spawn(move || {
+                    let mut image_cache_store = image_cache_store.store.lock();
+                    for size in sizes_to_be_deleted {
+                        image_cache_store.remove_rasterized_vector_image(&key.0, &size);
+                    }
+                });
+            }
+        }
+
+        listeners
     }
 }
 
@@ -701,15 +763,9 @@ impl ImageCacheStore {
         pending_image_id: PendingImageId,
         requested_size: DeviceIntSize,
     ) {
-        let listeners = {
-            self.rasterized_vector_images
-                .get_mut(&(pending_image_id, requested_size))
-                .map(|task| {
-                    task.result = Some(rasterized_image);
-                    std::mem::take(&mut task.listeners)
-                })
-                .unwrap_or_default()
-        };
+        let listeners = self
+            .rasterized_vector_images
+            .insert_image_and_get_listeners(&(pending_image_id, requested_size), rasterized_image);
 
         for (pipeline_id, callback) in listeners {
             callback(ImageCacheResponseMessage::VectorImageRasterizationComplete(
@@ -905,12 +961,15 @@ impl ImageCacheFactory for ImageCacheFactoryImpl {
             ..usvg::Options::default()
         };
 
-        Arc::new(ImageCacheImpl {
+        Arc::new_cyclic(|weak| ImageCacheImpl {
             store: Arc::new(Mutex::new(ImageCacheStore {
                 pending_loads: AllPendingLoads::new(),
                 completed_loads: HashMap::new(),
                 vector_images: FxHashMap::default(),
-                rasterized_vector_images: Default::default(),
+                rasterized_vector_images: RasterizedVectorImages::new(
+                    weak,
+                    Arc::downgrade(&self.thread_pool),
+                ),
                 broken_image_icon_image: OnceCell::new(),
                 paint_api: paint_api.clone(),
                 pipeline_id,
@@ -1480,7 +1539,7 @@ impl ImageCacheStore {
         // since we could forget to explicitly clear).
         self.completed_loads = Default::default();
         self.vector_images = Default::default();
-        self.rasterized_vector_images = Default::default();
+        self.rasterized_vector_images.clear();
         self.svg_rasterization_task_store = Default::default();
         self.pending_loads = Default::default();
         self.key_cache = Default::default();

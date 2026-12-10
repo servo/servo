@@ -297,6 +297,8 @@ pub struct Preferences {
     pub gfx_texture_swizzling_enabled: bool,
     /// The amount of image keys we request per batch for the image cache.
     pub image_key_batch_size: u64,
+    /// We will delete svgs that are rasterized with an area close to already existing svgs, if it is less than this number apart.
+    pub image_svg_rasterized_size_differences_allowed: u64,
     /// Whether or not the DOM inspector should show shadow roots of user-agent shadow trees
     pub inspector_show_servo_internal_shadow_roots: bool,
     /// A locale tag (eg. es-ES) to use for language negotiation instead of the system locale.
@@ -574,6 +576,7 @@ impl Preferences {
             gfx_subpixel_text_antialiasing_enabled: true,
             gfx_texture_swizzling_enabled: true,
             image_key_batch_size: 10,
+            image_svg_rasterized_size_differences_allowed: 50,
             inspector_show_servo_internal_shadow_roots: false,
             intl_locale_override: String::new(),
             js_asmjs_enabled: true,
