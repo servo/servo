@@ -93,7 +93,11 @@ impl CSSStyleRule {
         if let Some(ref style_decl) = self.style_declaration.get() {
             style_decl
                 .upcast::<CSSStyleDeclaration>()
-                .update_property_declaration_block(&stylerule.read_with(guard).block);
+                .update_property_declaration_block(
+                    CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
+                        stylerule.read_with(guard).block.clone(),
+                    ),
+                );
         }
 
         *self.style_rule.borrow_mut() = stylerule;

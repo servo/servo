@@ -73,7 +73,11 @@ impl CSSNestedDeclarations {
         if let Some(ref style_decl) = self.style_declaration.get() {
             style_decl
                 .upcast::<CSSStyleDeclaration>()
-                .update_property_declaration_block(&nesteddeclarationsrule.read_with(guard).block);
+                .update_property_declaration_block(
+                    CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
+                        nesteddeclarationsrule.read_with(guard).block.clone(),
+                    ),
+                );
         }
         *self.nesteddeclarationsrule.borrow_mut() = nesteddeclarationsrule;
     }

@@ -74,7 +74,11 @@ impl CSSKeyframeRule {
         if let Some(ref style_decl) = self.style_declaration.get() {
             style_decl
                 .upcast::<CSSStyleDeclaration>()
-                .update_property_declaration_block(&keyframerule.read_with(guard).block);
+                .update_property_declaration_block(
+                    CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
+                        keyframerule.read_with(guard).block.clone(),
+                    ),
+                );
         }
         *self.keyframe_rule.borrow_mut() = keyframerule;
     }
