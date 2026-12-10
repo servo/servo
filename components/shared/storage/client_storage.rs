@@ -130,15 +130,42 @@ impl DerefMut for ClientStorageThreadHandle {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-pub enum CreateBucketError<T> {
-    BucketAlreadyExists,
-    Internal(T),
+/// <https://storage.spec.whatwg.org/#storage-key>
+///
+/// A storage key is currently just a tuple origin. It can only be obtained for
+/// origins that are allowed to use storage, see [`StorageKey::new`].
+#[derive(Clone, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
+pub struct StorageKey {
+    origin: ImmutableOrigin,
 }
 
-impl<T> From<T> for CreateBucketError<T> {
-    fn from(err: T) -> Self {
-        CreateBucketError::Internal(err)
+impl StorageKey {
+    /// <https://storage.spec.whatwg.org/#obtain-a-storage-key>
+    ///
+    /// Returns `None` if the origin can not obtain a storage key.
+    pub fn new(origin: ImmutableOrigin) -> Option<StorageKey> {
+        // Step 1. Let key be the result of running obtain a storage key for
+        // non-storage purposes with environment.
+
+        // Step 2. If key’s origin is an opaque origin, then return failure.
+        if !origin.is_tuple() {
+            return None;
+        }
+
+        // Step 3. If the user has disabled storage, then return failure.
+        // Note: not implemented.
+
+        // Step 4. Return key.
+        Some(StorageKey { origin })
+    }
+
+    pub fn origin(&self) -> &ImmutableOrigin {
+        &self.origin
+    }
+
+    /// The serialization used by the client storage registry.
+    pub fn serialize(&self) -> String {
+        self.origin.ascii_serialization().into_owned()
     }
 }
 
