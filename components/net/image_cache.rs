@@ -495,6 +495,7 @@ impl SvgRasterizationTaskStore {
 }
 
 #[derive(Default, MallocSizeOf)]
+/// Store for rasterized vector images.
 struct RasterizedVectorImages {
     inner: FxHashMap<PendingImageId, FxHashMap<DeviceIntSize, RasterizationTask>>,
     #[ignore_malloc_size_of = "Not owning"]
@@ -512,6 +513,7 @@ impl RasterizedVectorImages {
         }
     }
 
+    /// Frees the memory of the struct by replacing the inner HashMap.
     fn clear(&mut self) {
         self.inner = Default::default();
     }
@@ -547,6 +549,7 @@ impl RasterizedVectorImages {
         })
     }
 
+    /// See [`HashMap::entry`]
     fn entry(
         &mut self,
         key: (PendingImageId, DeviceIntSize),
@@ -554,6 +557,8 @@ impl RasterizedVectorImages {
         self.inner.entry(key.0).or_default().entry(key.1)
     }
 
+    /// Inserts the image and returns the used listeners. Needs the task already stored in the struct.
+    /// Returns the listeners needing to be notified which are removed from the struct.
     fn insert_image_and_get_listeners(
         &mut self,
         key: &(PendingImageId, DeviceIntSize),
