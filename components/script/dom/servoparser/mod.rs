@@ -106,6 +106,7 @@ use crate::runtime::script_runtime::IntroductionType;
 
 mod async_html;
 pub(crate) mod encoding;
+pub(crate) mod fast_fragment;
 pub(crate) mod html;
 mod prefetch;
 mod xml;
