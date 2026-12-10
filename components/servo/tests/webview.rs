@@ -393,8 +393,7 @@ fn test_cursor_change() {
         DevicePoint::new(10., 10.).into(),
     )));
 
-    let captured_delegate = delegate.clone();
-    servo_test.spin(move || !captured_delegate.cursor_changed.get());
+    servo_test.spin(|| !delegate.cursor_changed.get());
     assert_eq!(webview.cursor(), Cursor::Crosshair);
 
     delegate.reset();
@@ -402,8 +401,7 @@ fn test_cursor_change() {
         MouseLeftViewportEvent::default(),
     ));
 
-    let captured_delegate = delegate.clone();
-    servo_test.spin(move || !captured_delegate.cursor_changed.get());
+    servo_test.spin(|| !delegate.cursor_changed.get());
     assert_eq!(webview.cursor(), Cursor::Default);
 }
 
@@ -440,6 +438,35 @@ fn test_cursor_unchanged_input_color() {
     let captured_delegate = delegate.clone();
     servo_test.spin(move || !captured_delegate.cursor_changed.get());
     assert_eq!(webview.cursor(), Cursor::Default);
+}
+
+#[test]
+fn test_cursor_vertical_writing_modes() {
+    let servo_test = ServoTest::new_with_builder(|builder| {
+        let mut preferences = Preferences::default();
+        preferences.layout_css_writing_mode_enabled = true;
+        builder.preferences(preferences)
+    });
+
+    let delegate = Rc::new(WebViewDelegateImpl::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(delegate.clone())
+        .url(
+            Url::parse(
+                "data:text/html,<!DOCTYPE html> \
+                    <div style=\"width: 100px; height: 100px; writing-mode: vertical-rl; cursor: text;\"></div>
+                ",
+            )
+            .unwrap(),
+        )
+        .build();
+    show_webview_and_wait_for_rendering_to_be_ready(&servo_test, &webview, &delegate);
+    webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
+        DevicePoint::new(50., 50.).into(),
+    )));
+    let captured_delegate = delegate.clone();
+    servo_test.spin(move || !captured_delegate.cursor_changed.get());
+    assert_eq!(webview.cursor(), Cursor::VerticalText);
 }
 
 /// A test that ensure that negative resize requests do not get passed to the embedder.

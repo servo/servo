@@ -239,7 +239,7 @@ impl Fragment {
              fragment_rect: PhysicalRect<Au>,
              border_radius: BorderRadius,
              fragment_flags: FragmentFlags,
-             auto_cursor: Cursor| {
+             auto_cursor: CursorKind| {
                 let is_root_element = fragment_flags.contains(FragmentFlags::IS_ROOT_ELEMENT);
 
                 if !is_root_element {
@@ -301,7 +301,7 @@ impl Fragment {
                 hit_test.items.push(HitTestResultItem {
                     node: tag.node,
                     point_in_target,
-                    cursor: cursor(style.get_inherited_ui().cursor.keyword, auto_cursor),
+                    cursor: cursor(style, auto_cursor),
                 });
 
                 // Selection boundaries cannot intersect generated content, which is what
@@ -333,15 +333,18 @@ impl Fragment {
                 box_fragment.border_rect(),
                 box_fragment.border_radius(),
                 box_fragment.base.flags,
-                Cursor::Default,
+                CursorKind::Default,
             ),
-            Fragment::Text(text) => hit_test_fragment_inner(
-                &text.style(),
-                text.base.rect(),
-                BorderRadius::zero(),
-                FragmentFlags::empty(),
-                Cursor::Text,
-            ),
+            Fragment::Text(text) => {
+                let style = text.style();
+                hit_test_fragment_inner(
+                    &style,
+                    text.base.rect(),
+                    BorderRadius::zero(),
+                    FragmentFlags::empty(),
+                    CursorKind::Text,
+                )
+            },
             _ => false,
         }
     }
@@ -393,9 +396,13 @@ fn rounded_rect_contains_point(
         check_corner(rect.bottom_left(), &border_radius.bottom_left, false, true)
 }
 
-fn cursor(kind: CursorKind, auto_cursor: Cursor) -> Cursor {
-    match kind {
+fn cursor(style: &ComputedValues, auto_cursor: CursorKind) -> Cursor {
+    let cursor = match style.get_inherited_ui().cursor.keyword {
         CursorKind::Auto => auto_cursor,
+        cursor => cursor,
+    };
+    match cursor {
+        CursorKind::Auto => unreachable!("Should be resolved above"),
         CursorKind::None => Cursor::None,
         CursorKind::Default => Cursor::Default,
         CursorKind::Pointer => Cursor::Pointer,
@@ -405,7 +412,18 @@ fn cursor(kind: CursorKind, auto_cursor: Cursor) -> Cursor {
         CursorKind::Wait => Cursor::Wait,
         CursorKind::Cell => Cursor::Cell,
         CursorKind::Crosshair => Cursor::Crosshair,
-        CursorKind::Text => Cursor::Text,
+        // From <https://drafts.csswg.org/css-ui/#valdef-cursor-text>:
+        // Indicates text that may be selected. Often rendered as a vertical I-beam. User agents may
+        // automatically display a horizontal I-beam/cursor (e.g. same as the vertical-text keyword)
+        // for vertical text, or for that matter, any angle of I-beam/cursor for text that is
+        // rendered at any particular angle.
+        CursorKind::Text => {
+            if style.writing_mode.is_horizontal() {
+                Cursor::Text
+            } else {
+                Cursor::VerticalText
+            }
+        },
         CursorKind::VerticalText => Cursor::VerticalText,
         CursorKind::Alias => Cursor::Alias,
         CursorKind::Copy => Cursor::Copy,
