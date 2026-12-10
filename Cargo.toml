@@ -91,7 +91,7 @@ fft-convolver = "0.4"
 flate2 = "1.1"
 font-types = "0.12"
 fontconfig_sys = { package = "yeslogic-fontconfig-sys", version = "6" }
-fontsan = { version = "0.8", default-features = false, features = ["libz-sys", "wuff"], git = "https://github.com/servo/fontsan.git", rev = "refs/pull/50/head" }
+fontsan = { version = "0.8", default-features = false, features = ["libz-sys", "wuff"] }
 freetype-sys = "0.23"
 fst = "0.4"
 futures = { version = "0.3", default-features = false }
