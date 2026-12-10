@@ -47,7 +47,7 @@ struct DiskCacheInner {
 
 #[derive(MallocSizeOf)]
 /// A struct representing the disk cache.
-pub(crate) struct DiskCache {
+pub struct DiskCache {
     path: PathBuf,
     max_size: usize,
     // the non constant data.
@@ -79,8 +79,6 @@ impl Iden for DiskCacheTable {
 impl DiskCache {
     /// Try to create a new [`DiskCache`], returning `None` if this fails. This creates the SQLite
     /// table in the cache file if it does not exist and starts a database connection.
-    ///
-    /// TODO: Implement WAL and other sqlite pragma.
     pub(crate) fn new(cache_directory: PathBuf) -> Option<Arc<DiskCache>> {
         let disk_cache_path = cache_directory.join("cache.sqlite3");
         let Ok(max_disk_cache_size) = pref!(network_http_disk_cache_size).try_into() else {
@@ -337,5 +335,24 @@ impl DiskCache {
         }
         inner.entries.clear();
         inner.size = 0;
+    }
+
+    #[cfg(feature = "test-util")]
+    pub fn keys_in_database(&self) -> Vec<CacheKey> {
+        use url::Url;
+
+        let (query, params) = Query::select()
+            .columns([DiskCacheTable::Key])
+            .from(DiskCacheTable::Table)
+            .build_rusqlite(SqliteQueryBuilder);
+        let inner = self.inner.blocking_lock();
+        let mut statement = inner.db.prepare(query.as_str()).unwrap();
+        statement
+            .query_map(&*params.as_params(), |row| Ok(row.get_unwrap("key")))
+            .unwrap()
+            .flatten()
+            .flat_map(|string: String| Url::parse(&string))
+            .map(|url| CacheKey::from_url(ServoUrl::from_url(url)))
+            .collect()
     }
 }

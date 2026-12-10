@@ -9,6 +9,7 @@ mod cookie;
 mod cookie_http_state;
 mod data_loader;
 mod decoder;
+mod disk_cache;
 mod fetch;
 
 fn fetch(request: Request, dc: Option<Sender<DevtoolsControlMsg>>) -> Response {
@@ -22,6 +23,7 @@ mod http_loader;
 mod image_cache;
 mod resource_thread;
 mod subresource_integrity;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use content_security_policy as csp;
@@ -106,17 +108,25 @@ fn receive_credential_prompt_msgs(
     })
 }
 
-fn create_http_state(fc: Option<GenericEmbedderProxy<NetToEmbedderMsg>>) -> HttpState {
+fn create_http_state(
+    fc: Option<GenericEmbedderProxy<NetToEmbedderMsg>>,
+    disk_cache_path: Option<PathBuf>,
+) -> HttpState {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
     let override_manager = net::connector::CertificateErrorOverrideManager::new();
+    let assignment = if let Some(disk_cache_path) = disk_cache_path {
+        net::http_cache::HttpCacheAssignment::Public(disk_cache_path)
+    } else {
+        net::http_cache::HttpCacheAssignment::Private
+    };
     HttpState {
         hsts_list: RwLock::new(net::hsts::HstsList::default()),
         cookie_jar: RwLock::new(net::cookie_storage::CookieStorage::new(150)),
         auth_cache: RwLock::new(net::resource_thread::AuthCache::default()),
         cors_cache: RwLock::new(net::fetch::cors_cache::CorsCache::default()),
         history_states: RwLock::new(FxHashMap::default()),
-        http_cache: net::http_cache::HttpCache::new(net::http_cache::HttpCacheAssignment::Private),
+        http_cache: net::http_cache::HttpCache::new(assignment),
         client: create_http_client(create_tls_config(
             net::connector::CACertificates::Default,
             false, /* ignore_certificate_errors */
@@ -132,10 +142,19 @@ fn new_fetch_context(
     fc: Option<GenericEmbedderProxy<NetToEmbedderMsg>>,
     backpressure_listener: Option<BackpressureListener>,
 ) -> FetchContext {
+    new_fetch_context_with_cache(devtools_chan, fc, backpressure_listener, None)
+}
+
+fn new_fetch_context_with_cache(
+    devtools_chan: Option<Sender<DevtoolsControlMsg>>,
+    fc: Option<GenericEmbedderProxy<NetToEmbedderMsg>>,
+    backpressure_listener: Option<BackpressureListener>,
+    disk_cache_path: Option<PathBuf>,
+) -> FetchContext {
     let sender = fc.unwrap_or_else(|| create_generic_embedder_proxy());
 
     FetchContext {
-        state: Arc::new(create_http_state(Some(sender.clone()))),
+        state: Arc::new(create_http_state(Some(sender.clone()), disk_cache_path)),
         user_agent: DEFAULT_USER_AGENT.into(),
         devtools_chan,
         filemanager: FileManager::new(sender.clone(), BlobTokenCommunicator::stub_for_testing()),

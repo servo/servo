@@ -222,6 +222,12 @@ impl CachedResource {
 
         true
     }
+
+    #[cfg(feature = "test-util")]
+    #[expect(missing_docs)]
+    pub fn body(&self) -> Arc<ParkingLotMutex<ResponseBody>> {
+        self.body.clone()
+    }
 }
 
 /// Metadata about a loaded resource, such as is obtained from HTTP headers.
@@ -358,6 +364,12 @@ impl HttpCache {
                 disk_cache.store(key, entry).await;
             }
         }
+    }
+
+    #[cfg(feature = "test-util")]
+    #[expect(missing_docs)]
+    pub fn disk_cache(&self) -> Option<StdArc<DiskCache>> {
+        self.disk_cache.clone()
     }
 }
 
