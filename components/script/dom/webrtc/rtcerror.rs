@@ -79,11 +79,12 @@ impl RTCErrorMethods<crate::DomTypeHolder> for RTCError {
         // Step 3. Let e be a new RTCError object.
         // Step 4. Invoke the DOMException constructor of e with the message argument set to message
         // and the name argument set to "OperationError".
+        //
+        // NOTE: Step 4 is done in `RTCError::new_inherited`.
+        //
         // Step 5. Set all RTCError attributes of e to the value of the corresponding attribute in
         // init if it is present, otherwise set it to null.
         // Step 6. Return e.
-        //
-        // NOTE: Step 4 is done in `RTCError::new_inherited`.
         RTCError::new_with_proto(cx, window, proto, init, message)
     }
 
