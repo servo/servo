@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Attached shaders of a current program flagged for deletion</title>
+<link rel="help" href="https://registry.khronos.org/webgl/specs/latest/1.0/#5.14.9">
+<link rel="author" title="Euclid Ye" href="mailto:yezhizhenjiakang@gmail.com">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src=common.js></script>
+<script>
+test(function() {
+  var gl = getGl();
+  var vs = gl.createShader(gl.VERTEX_SHADER);
+  gl.shaderSource(vs, "void main() { gl_Position = vec4(0); }");
+  gl.compileShader(vs);
+  var fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(fs, "precision mediump float; void main() { gl_FragColor = vec4(0); }");
+  gl.compileShader(fs);
+  var program = gl.createProgram();
+  gl.attachShader(program, vs);
+  gl.attachShader(program, fs);
+  gl.linkProgram(program);
+
+  gl.useProgram(program);
+  gl.deleteProgram(program);
+  assert_true(gl.getProgramParameter(program, gl.DELETE_STATUS),
+              "Program should be flagged for deletion.");
+
+  assert_equals(gl.getProgramParameter(program, gl.ATTACHED_SHADERS), 2,
+                "ATTACHED_SHADERS should still report the attached shaders.");
+  var shaders = gl.getAttachedShaders(program);
+  assert_equals(shaders.length, 2, "getAttachedShaders should still report both shaders.");
+  assert_in_array(vs, shaders);
+  assert_in_array(fs, shaders);
+  assert_equals(gl.getError(), gl.NO_ERROR);
+  gl.useProgram(null);
+}, "Attached shaders are reported for a current program flagged for deletion");
+</script>
