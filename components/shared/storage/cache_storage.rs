@@ -5,7 +5,7 @@
 use std::ops::{Deref, DerefMut};
 
 use malloc_size_of_derive::MallocSizeOf;
-use net_traits::request::RequestBuilder;
+use net_traits::request::{RequestBuilder, RequestClient};
 use net_traits::response::{OpaqueResponseBody, Response};
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{GenericCallback, GenericSender};
@@ -66,8 +66,23 @@ pub struct CacheQueryOptions {
 /// <https://w3c.github.io/ServiceWorker/#dfn-relevant-request-response-list>
 pub type CacheHandle = GenericCallback<CacheOperation>;
 
+/// <https://w3c.github.io/ServiceWorker/#dfn-request-response-list>
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct CachedResponse {
+    pub response: Box<Response>,
+    pub opaque_body: Option<OpaqueResponseBody>,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheOperation {
+    /// <https://w3c.github.io/ServiceWorker/#cache-match>
+    Match {
+        request: Box<RequestBuilder>,
+        options: CacheQueryOptions,
+        origin: ImmutableOrigin,
+        client: Box<RequestClient>,
+        callback: GenericCallback<CacheOperationResponse>,
+    },
     /// <https://w3c.github.io/ServiceWorker/#cache-keys>
     Keys {
         request: Option<Box<RequestBuilder>>,
@@ -84,7 +99,15 @@ pub enum CacheOperation {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub enum CacheMatchError {
+    CrossOriginResourcePolicy,
+    Storage(String),
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheOperationResponse {
+    /// <https://w3c.github.io/ServiceWorker/#cache-match>
+    MatchResult(Result<Vec<CachedResponse>, CacheMatchError>),
     /// <https://w3c.github.io/ServiceWorker/#cache-keys>
     KeysResult(Result<Vec<RequestBuilder>, String>),
     /// <https://w3c.github.io/ServiceWorker/#cache-put>

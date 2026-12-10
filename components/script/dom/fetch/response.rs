@@ -12,8 +12,12 @@ use http::header::HeaderMap as HyperHeaders;
 use hyper_serde::Serde;
 use js::rust::{HandleObject, HandleValue};
 use net_traits::http_status::HttpStatus;
-use net_traits::response::{OpaqueResponseBody, Response as NetworkResponse, ResponseType};
-use net_traits::{Metadata, NetworkError, ResourceFetchTiming, ResourceTimingType};
+use net_traits::response::{
+    OpaqueResponseBody, Response as NetworkResponse, ResponseBody, ResponseType,
+};
+use net_traits::{
+    CacheResponseMetadata, Metadata, NetworkError, ResourceFetchTiming, ResourceTimingType,
+};
 use script_bindings::cell::DomRefCell;
 use script_bindings::cformat;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
@@ -147,6 +151,69 @@ impl Response {
         *self.network_metadata.borrow_mut() = Some(Rc::new(metadata));
     }
 
+    /// <https://fetch.spec.whatwg.org/#response-create>
+    pub(crate) fn from_cache(
+        cx: &mut js::context::JSContext,
+        global: &GlobalScope,
+        cached: NetworkResponse,
+        opaque_body: Option<OpaqueResponseBody>,
+    ) -> Fallible<DomRoot<Response>> {
+        // Step 1: Let responseObject be a new Response object with realm.
+        let response = Self::new(cx, global);
+
+        // Step 2: Set responseObject’s response to response.
+        let response_type = match cached.response_type {
+            ResponseType::Basic => DOMResponseType::Basic,
+            ResponseType::Cors => DOMResponseType::Cors,
+            ResponseType::Default => DOMResponseType::Default,
+            ResponseType::Error(_) => DOMResponseType::Error,
+            ResponseType::Opaque => DOMResponseType::Opaque,
+            ResponseType::OpaqueRedirect => DOMResponseType::Opaqueredirect,
+        };
+        let internal = cached.actual_response();
+        if let Ok(metadata) = internal.metadata() {
+            let mut metadata = Metadata::from(metadata);
+            metadata.cache_response = Some(Box::new(
+                CacheResponseMetadata::from_internal_response(internal, opaque_body),
+            ));
+            response.set_network_metadata(metadata);
+        }
+        if matches!(
+            response_type,
+            DOMResponseType::Basic | DOMResponseType::Cors | DOMResponseType::Default
+        ) && !is_null_body_status(cached.status.raw_code())
+        {
+            let bytes = match &*internal.body.lock() {
+                ResponseBody::Empty => None,
+                ResponseBody::Done(bytes) => Some(bytes.clone()),
+                ResponseBody::Receiving(_) => {
+                    return Err(Error::Operation(Some(
+                        "The cached response body is incomplete.".to_owned(),
+                    )));
+                },
+            };
+            if let Some(bytes) = bytes {
+                let stream =
+                    ReadableStream::new_from_bytes_with_byte_reading_support(cx, global, bytes)?;
+                response.body_stream.set(Some(&stream));
+            }
+        }
+        *response.response_type.borrow_mut() = response_type;
+        *response.url.borrow_mut() = cached.url().cloned();
+        response.set_redirected(cached.url_list.len() > 1);
+        *response.url_list.borrow_mut() = cached.url_list;
+        *response.status.borrow_mut() = cached.status;
+
+        // Step 3: Set responseObject’s headers to a new Headers object with realm,
+        // whose headers list is response’s headers list and guard is guard.
+        let headers = response.Headers(cx);
+        headers.set_headers(cached.headers);
+        headers.set_guard(Guard::Immutable);
+
+        // Step 4: Return responseObject.
+        Ok(response)
+    }
+
     /// <https://w3c.github.io/ServiceWorker/#cache-put>
     pub(crate) fn for_cache(
         &self,
@@ -245,7 +312,8 @@ fn is_valid_status_text(status_text: &ByteString) -> bool {
 
 /// <https://fetch.spec.whatwg.org/#null-body-status>
 fn is_null_body_status(status: u16) -> bool {
-    status == 101 || status == 204 || status == 205 || status == 304
+    // A null body status is a status that is 101, 103, 204, 205, or 304.
+    matches!(status, 101 | 103 | 204 | 205 | 304)
 }
 
 impl ResponseMethods<crate::DomTypeHolder> for Response {
