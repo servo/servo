@@ -152,7 +152,7 @@ impl From<&FontAndScriptInfo> for ShapingOptions {
             flags.insert(ShapingFlags::RTL_FLAG);
         }
         if info.orientation == TypesetOrientation::VerticalUpright {
-            flags.insert(ShapingFlags::VERTICAL_FLAG);
+            flags.insert(ShapingFlags::TOP_TO_BOTTOM);
         }
 
         // From https://www.w3.org/TR/css-text-3/#cursive-script:

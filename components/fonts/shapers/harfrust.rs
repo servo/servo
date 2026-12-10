@@ -20,16 +20,17 @@ use crate::{
 
 pub(crate) struct HarfrustGlyphShapingResult {
     data: Buffer,
-    is_vertical: bool,
+    is_top_to_bottom: bool,
 }
 
 struct ShapedGlyphIterator<'a> {
-    is_vertical: bool,
+    /// Whether or not this run was shaped top-to-bottom (i.e. vertically in upright orientation).
+    is_top_to_bottom: bool,
     shaped_glyph_data: &'a HarfrustGlyphShapingResult,
     current_glyph_offset: usize,
-    /// The current cross axis position, accumulated via cross-axis advances. This
-    /// is a vector in order to make the math simpler below.
-    cross_axis_position: Vector2D<Au>,
+    /// The current block position, accumulated via non-inline-axis advances. This is a vector in
+    /// order to make the math simpler below.
+    block_position: Vector2D<Au>,
 }
 
 impl<'a> Iterator for ShapedGlyphIterator<'a> {
@@ -58,14 +59,14 @@ impl<'a> Iterator for ShapedGlyphIterator<'a> {
         let y_advance = -y_advance;
         let y_offset = -y_offset;
 
-        let offset = Point2D::new(x_offset, y_offset) + self.cross_axis_position;
+        let offset = Point2D::new(x_offset, y_offset) + self.block_position;
         let offset = (offset != Point2D::zero()).then_some(offset);
 
-        let inline_advance = if self.is_vertical {
-            self.cross_axis_position.x += x_advance;
+        let inline_advance = if self.is_top_to_bottom {
+            self.block_position.x += x_advance;
             y_advance
         } else {
-            self.cross_axis_position.y += y_advance;
+            self.block_position.y += y_advance;
             x_advance
         };
 
@@ -96,10 +97,10 @@ impl GlyphShapingResult for HarfrustGlyphShapingResult {
 
     fn iter(&self) -> impl Iterator<Item = ShapedGlyph> {
         ShapedGlyphIterator {
-            is_vertical: self.is_vertical,
+            is_top_to_bottom: self.is_top_to_bottom,
             shaped_glyph_data: self,
             current_glyph_offset: 0,
-            cross_axis_position: Default::default(),
+            block_position: Default::default(),
         }
     }
 }
@@ -129,8 +130,8 @@ impl Shaper {
         options: &crate::ShapingOptions,
         font_features: &[(Tag, u32)],
     ) -> HarfrustGlyphShapingResult {
-        let is_vertical = options.flags.contains(ShapingFlags::VERTICAL_FLAG);
-        let direction = if is_vertical {
+        let is_top_to_bottom = options.flags.contains(ShapingFlags::TOP_TO_BOTTOM);
+        let direction = if is_top_to_bottom {
             harfrust::Direction::TopToBottom
         } else if options.flags.contains(ShapingFlags::RTL_FLAG) {
             harfrust::Direction::RightToLeft
@@ -184,7 +185,7 @@ impl Shaper {
 
         HarfrustGlyphShapingResult {
             data: buffer,
-            is_vertical,
+            is_top_to_bottom,
         }
     }
 

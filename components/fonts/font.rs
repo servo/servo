@@ -777,7 +777,7 @@ bitflags! {
         /// Text direction is right-to-left.
         const RTL_FLAG = 1 << 4;
         /// Shape this run top-to-bottom with upright orientation.
-        const VERTICAL_FLAG = 1 << 5;
+        const TOP_TO_BOTTOM = 1 << 5;
         /// Set if word-break is set to keep-all.
         const KEEP_ALL_FLAG = 1 << 6;
     }
