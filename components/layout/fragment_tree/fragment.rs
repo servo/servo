@@ -27,6 +27,7 @@ use webrender_api::{FontInstanceKey, ImageKey};
 use super::{BaseFragment, BoxFragment, HoistedSharedFragment, PositioningFragment, Tag};
 use crate::SharedStyle;
 use crate::cell::{ArcRefCell, RefOrAtomicRef};
+use crate::flow::inline::TypesetOrientation;
 use crate::flow::inline::text_run::SharedTextRunData;
 use crate::fragment_tree::FragmentStatus;
 use crate::geom::{LogicalRect, LogicalSides, LogicalVec2, PhysicalPoint, PhysicalRect};
@@ -127,6 +128,9 @@ pub(crate) struct TextFragment {
     pub run_data: Arc<SharedTextRunData>,
     pub font: FontRef,
     pub font_key: FontInstanceKey,
+    /// The orientation of the text in this [`TextFragment`]. This may be different
+    /// from other fragments produced by the same `TextRun`.
+    pub orientation: TypesetOrientation,
     #[conditional_malloc_size_of]
     pub shaped_text_slice: Option<Arc<ShapedTextSlice>>,
     /// Extra space to add for each justification opportunity.

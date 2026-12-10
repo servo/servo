@@ -401,7 +401,7 @@ pub(crate) trait ComputedValuesExt {
     /// i.e. if it is `white-space-collapse: preserve` and `text-wrap-mode: wrap`.
     fn white_space_may_hang_conditionally(&self) -> bool;
     /// Get the [`FontMetricsType`] for these [`ComputedValues`] based on the writing mode.
-    fn font_metrics_type(&self) -> FontMetricsType;
+    fn typographic_mode(&self) -> FontMetricsType;
 }
 
 impl ComputedValuesExt for ComputedValues {
@@ -1222,7 +1222,8 @@ impl ComputedValuesExt for ComputedValues {
             *self.get_text_wrap_mode() == TextWrapMode::Wrap
     }
 
-    fn font_metrics_type(&self) -> FontMetricsType {
+    /// <https://www.w3.org/TR/css-writing-modes-3/#typographic-mode>
+    fn typographic_mode(&self) -> FontMetricsType {
         if self.writing_mode.is_horizontal() || self.writing_mode.is_sideways() {
             FontMetricsType::Horizontal
         } else {

@@ -13,6 +13,7 @@ use itertools::Either;
 use servo_base::text::Utf32CodeUnits;
 use style::Zero;
 use style::computed_values::position::T as Position;
+use style::logical_geometry::WritingMode;
 use style::values::computed::BaselineShift;
 use style::values::generics::box_::BaselineShiftKeyword;
 use style::values::specified::align::AlignFlags;
@@ -44,7 +45,22 @@ pub(super) struct LineMetrics {
     pub block_size: Au,
 
     /// The block offset of this line's baseline from [`Self::block_offset`].
-    pub baseline_block_offset: Au,
+    pub baseline_offset_in_line: Au,
+
+    /// True if the line uses inverted layout (i.e. the line-over side is the block-end side). This
+    /// is true for some vertical writing modes.
+    is_inverted: bool,
+}
+
+impl LineMetrics {
+    /// Given a block start and block size, calculcate the final block start in the line. This
+    /// accounts for lines that have inverted line layout (i.e. where line-under is block-start).
+    fn flow_relative_block_start(&self, block_start: Au, block_size: Au) -> Au {
+        if !self.is_inverted {
+            return block_start;
+        }
+        self.block_size - (block_start + block_size)
+    }
 }
 
 bitflags! {
@@ -77,12 +93,17 @@ pub(super) struct LineItemLayoutInlineContainerState {
 
     /// The offset of the parent, relative to the start position of the line, including any block
     /// and leading padding, border, and margin (in the writing mode of the containing block).
-    pub parent_offset: LogicalVec2<Au>,
+    ///
+    /// This is in *flow relative* coordinates, which means that when the writing mode indicates
+    /// that the block direction of line is inverted, this will be inverted as well.
+    pub content_box_offset_in_line: LogicalVec2<Au>,
 
-    /// The block offset of the parent's baseline relative to the block start of the line. This
-    /// is often the same as [`Self::parent_offset`], but can be different for the root
-    /// element.
-    pub baseline_offset: Au,
+    /// The block offset of the parent's baseline relative to the block position of the line. This
+    /// is often the same as [`Self::parent_offset`], but can be different for the root element.
+    ///
+    /// This is in *line relative* coordinates, which means that it measured with respect to the
+    /// line's block start no matter whether the writing mode indicates that the line is inverted.
+    pub baseline_offset_in_line: Au,
 
     /// The adjustment to this inline container's final position due to relative positioning.
     /// This is used to find the offset from the line start for floats, which are positioned
@@ -100,9 +121,9 @@ pub(super) struct LineItemLayoutInlineContainerState {
 impl LineItemLayoutInlineContainerState {
     fn new(
         identifier: Option<InlineBoxIdentifier>,
-        parent_offset: LogicalVec2<Au>,
+        content_box_offset_in_line: LogicalVec2<Au>,
         relative_offset: LogicalVec2<Au>,
-        baseline_offset: Au,
+        baseline_offset_in_line: Au,
         positioning_context_or_start_offset_in_parent: Either<
             PositioningContext,
             PositioningContextLength,
@@ -114,8 +135,8 @@ impl LineItemLayoutInlineContainerState {
             fragments_and_logical_rect: Vec::new(),
             inline_advance: Au::zero(),
             flags,
-            parent_offset,
-            baseline_offset,
+            content_box_offset_in_line,
+            baseline_offset_in_line,
             relative_offset,
             positioning_context_or_start_offset_in_parent,
         }
@@ -179,6 +200,11 @@ impl LineItemLayout<'_, '_> {
         for_block_level: bool,
     ) -> Vec<FragmentAndLogicalRect> {
         let baseline_offset = effective_block_advance.find_baseline_offset();
+        let is_inverted = layout
+            .containing_block()
+            .style
+            .writing_mode
+            .contains(WritingMode::LINE_INVERTED);
         LineItemLayout {
             layout,
             state_stack: Vec::new(),
@@ -189,7 +215,8 @@ impl LineItemLayout<'_, '_> {
             line_metrics: LineMetrics {
                 block_offset: start_position.block,
                 block_size: effective_block_advance.resolve(),
-                baseline_block_offset: baseline_offset,
+                baseline_offset_in_line: baseline_offset,
+                is_inverted,
             },
             justification_adjustment,
             is_phantom_line,
@@ -368,6 +395,12 @@ impl LineItemLayout<'_, '_> {
             Au::zero()
         };
 
+        let block_size = if self.is_phantom_line {
+            Au::zero()
+        } else {
+            inline_box_state.base.font_metrics.line_height
+        };
+
         let positioning_context_or_start_offset_in_parent =
             match PositioningContext::new_for_layout_box_base(&inline_box.base) {
                 Some(positioning_context) => Either::Left(positioning_context),
@@ -384,9 +417,11 @@ impl LineItemLayout<'_, '_> {
 
         let parent_offset = LogicalVec2 {
             inline: self.current_state.inline_advance +
-                self.current_state.parent_offset.inline +
+                self.current_state.content_box_offset_in_line.inline +
                 leading_pbm,
-            block: block_start_offset,
+            block: self
+                .line_metrics
+                .flow_relative_block_start(block_start_offset, block_size),
         };
 
         self.cumulative_relative_offset += relative_offset;
@@ -461,7 +496,8 @@ impl LineItemLayout<'_, '_> {
         let content_rect = LogicalRect {
             start_corner: LogicalVec2 {
                 inline: self.current_state.inline_advance + pbm_sums.inline_start,
-                block: inner_state.parent_offset.block - self.current_state.parent_offset.block,
+                block: inner_state.content_box_offset_in_line.block -
+                    self.current_state.content_box_offset_in_line.block,
             } + inner_state.relative_offset,
             size: content_size,
         };
@@ -540,10 +576,16 @@ impl LineItemLayout<'_, '_> {
                 self.line_metrics.block_size - line_height + half_leading
             },
             _ => {
-                self.line_metrics.baseline_block_offset + inline_box_state.base.baseline_offset -
+                self.line_metrics.baseline_offset_in_line + inline_box_state.base.baseline_offset -
                     space_above_baseline
             },
         }
+    }
+
+    fn block_start_position_in_current_container(&self, block_start: Au, block_size: Au) -> Au {
+        self.line_metrics
+            .flow_relative_block_start(block_start, block_size) -
+            self.current_state.content_box_offset_in_line.block
     }
 
     fn layout_text_run(&mut self, text_item: TextRunLineItem) {
@@ -576,13 +618,17 @@ impl LineItemLayout<'_, '_> {
             .inline_styles
             .style
             .borrow()
-            .font_metrics_type();
+            .typographic_mode();
         let font_metrics = text_item.info.font_info.font.metrics(metrics_type);
+
+        let block_size = font_metrics.line_height;
+        let block_start = self.block_start_position_in_current_container(
+            self.current_state.baseline_offset_in_line - font_metrics.ascent,
+            block_size,
+        );
         let start_corner = LogicalVec2 {
             inline: self.current_state.inline_advance,
-            block: self.current_state.baseline_offset -
-                font_metrics.ascent -
-                self.current_state.parent_offset.block,
+            block: block_start,
         };
         let content_rect = LogicalRect {
             start_corner,
@@ -596,6 +642,7 @@ impl LineItemLayout<'_, '_> {
         let font_key = font.key(
             self.layout.layout_context.painter_id,
             &self.layout.layout_context.font_context,
+            text_item.info.orientation.webrender_font_instance_flags(),
         );
 
         self.current_state.inline_advance += inline_advance;
@@ -607,6 +654,7 @@ impl LineItemLayout<'_, '_> {
                     run_data: text_item.text_fragment_run_data,
                     font,
                     font_key,
+                    orientation: text_item.info.orientation,
                     shaped_text_slice: text_item.shaped_text_slice,
                     justification_adjustment: self.justification_adjustment,
                     character_range_in_dom_node: text_item.character_range_in_dom_node,
@@ -625,17 +673,19 @@ impl LineItemLayout<'_, '_> {
         let ifc_writing_mode = containing_block.style.writing_mode;
         let content_rect = {
             let atomic_fragment = &atomic.fragment;
-            let block_start = atomic.calculate_block_start(&self.line_metrics);
             let padding_border_margin_sides = LogicalSides::from_physical(
                 &atomic_fragment.padding_border_margin(),
                 ifc_writing_mode,
             );
 
+            let block_start = self.block_start_position_in_current_container(
+                atomic.calculate_block_start(&self.line_metrics),
+                atomic.size.block,
+            );
             let mut atomic_offset = LogicalVec2 {
                 inline: self.current_state.inline_advance +
                     padding_border_margin_sides.inline_start,
-                block: block_start - self.current_state.parent_offset.block +
-                    padding_border_margin_sides.block_start,
+                block: block_start + padding_border_margin_sides.block_start,
             };
 
             let style = atomic_fragment.style();
@@ -687,7 +737,7 @@ impl LineItemLayout<'_, '_> {
         // at the top of the line, but if it's block it would be placed in a new
         // block position after the linebox established by this line.
         let block_position = self.layout.placement_state.current_margin.solve() -
-            self.current_state.parent_offset.block;
+            self.current_state.content_box_offset_in_line.block;
         let initial_start_corner =
             if style.get_box().original_display.outside() == DisplayOutside::Inline {
                 // Top of the line at the current inline position.
@@ -700,7 +750,7 @@ impl LineItemLayout<'_, '_> {
                 // Note that phantom lines are treated as being zero-height for this purpose.
                 // <https://drafts.csswg.org/css-inline-3/#invisible-line-boxes>
                 LogicalVec2 {
-                    inline: -self.current_state.parent_offset.inline,
+                    inline: -self.current_state.content_box_offset_in_line.inline,
                     block: if absolute.preceding_line_content_would_produce_phantom_line {
                         block_position
                     } else {
@@ -747,7 +797,7 @@ impl LineItemLayout<'_, '_> {
         let offset = LogicalVec2 {
             inline: Au::zero(),
             block: -self.line_metrics.block_offset,
-        } - self.current_state.parent_offset -
+        } - self.current_state.content_box_offset_in_line -
             self.cumulative_relative_offset;
         float.fragment.logical_rect.start_corner += offset;
 
@@ -759,7 +809,7 @@ impl LineItemLayout<'_, '_> {
     fn layout_block_level(&mut self, mut block_level: FragmentAndLogicalRect) {
         let content_rect = &mut block_level.logical_rect;
         // Block-level boxes are always placed at the logical origin of the line.
-        content_rect.start_corner.inline -= self.current_state.parent_offset.inline;
+        content_rect.start_corner.inline -= self.current_state.content_box_offset_in_line.inline;
         content_rect.start_corner.block -= self.line_metrics.block_offset;
         self.current_state
             .fragments_and_logical_rect
@@ -917,7 +967,8 @@ impl AtomicLineItem {
 
             // This covers all baseline-relative vertical alignment.
             _ => {
-                let baseline = line_metrics.baseline_block_offset + self.baseline_offset_in_parent;
+                let baseline =
+                    line_metrics.baseline_offset_in_line + self.baseline_offset_in_parent;
                 baseline - self.baseline_offset_in_item
             },
         }

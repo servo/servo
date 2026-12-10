@@ -481,13 +481,14 @@ impl FontContext {
         &self,
         font: &Font,
         painter_id: PainterId,
+        extra_font_instance_flags: FontInstanceFlags,
     ) -> FontInstanceKey {
         let font_template_identifier = font.template.identifier();
         match &*font_template_identifier {
             FontIdentifier::Local(_) => self.system_font_service_proxy.get_system_font_instance(
                 font.template.identifier().to_owned(),
                 font.descriptor.pt_size,
-                font.webrender_font_instance_flags(),
+                font.webrender_font_instance_flags() | extra_font_instance_flags,
                 font.webrender_font_instance_platform_options(),
                 font.webrender_variations(),
                 painter_id,
@@ -496,7 +497,7 @@ impl FontContext {
                 .create_web_font_instance(
                     font.template.clone(),
                     font.descriptor.pt_size,
-                    font.webrender_font_instance_flags(),
+                    font.webrender_font_instance_flags() | extra_font_instance_flags,
                     font.webrender_font_instance_platform_options(),
                     font.webrender_variations(),
                     painter_id,
