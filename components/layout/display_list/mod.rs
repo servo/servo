@@ -11,7 +11,7 @@ use app_units::{AU_PER_PX, Au};
 use clip::Clip;
 pub(crate) use clip::ClipId;
 use euclid::{Box2D, Point2D, Rect, Scale, SideOffsets2D, Size2D, UnknownUnit, Vector2D};
-use fonts::{FontMetrics, ShapedTextSlice};
+use fonts::{FontMetrics, ShapedTextSlice, TypographicMode};
 use gradient::WebRenderGradient;
 use layout_api::ReflowStatistics;
 use paint_api::display_list::{PaintDisplayListInfo, SpatialTreeNodeInfo};
@@ -45,7 +45,7 @@ use style::values::generics::rect::Rect as StyleRect;
 use style::values::specified::text::TextDecorationLine;
 use style_traits::{CSSPixel as StyloCSSPixel, DevicePixel as StyloDevicePixel};
 use webrender_api::units::{
-    DeviceIntSize, DevicePixel, LayoutPixel, LayoutPoint, LayoutRect, LayoutSideOffsets, LayoutSize,
+    DeviceIntSize, DevicePixel, LayoutPixel, LayoutRect, LayoutSideOffsets, LayoutSize,
 };
 use webrender_api::{
     self as wr, BorderDetails, BorderRadius, BorderSide, BoxShadowClipMode, BuiltDisplayList,
@@ -54,6 +54,7 @@ use webrender_api::{
     PropertyBinding, PropertyBindingKey, RasterSpace, SpatialId, StackingContextFlags,
     TransformStyle, units,
 };
+use wr::LineOrientation;
 use wr::units::LayoutVector2D;
 
 use crate::context::{ImageResolver, ResolvedImage};
@@ -61,6 +62,7 @@ use crate::display_list::background::BackgroundPainter;
 use crate::display_list::conversions::FilterToWebRender;
 pub(crate) use crate::display_list::conversions::ToWebRender;
 use crate::display_list::paint_traversal::{PaintTraversal, PaintTraversalHandler, TraversalState};
+use crate::flow::inline::TypesetOrientation;
 use crate::fragment_tree::{
     BackgroundMode, BaseFragment, BoxFragment, BoxFragmentWithStyle,
     CumulativeContentRectCalculation, Fragment, FragmentFlags, FragmentStatus, FragmentTree,
@@ -1198,17 +1200,58 @@ impl InspectorHighlight {
 }
 
 impl Fragment {
+    /// Build the display list components of a text fragment.
+    ///
+    /// The order of painting text components (CSS Text Decoration Module Level 3) is:
+    /// shadows, underline, overline, text, text-emphasis, and then line-through.
     fn build_display_list_for_text_fragment(
         fragment: &TextFragment,
         builder: &mut DisplayListBuilder,
         state: &TraversalState,
         line_box_rect: &PhysicalRect<Au>,
     ) {
-        // NB: The order of painting text components (CSS Text Decoration Module Level 3) is:
-        // shadows, underline, overline, text, text-emphasis, and then line-through.
+        let parent_style = fragment.style();
+        let typographic_mode = parent_style.typographic_mode();
+        let metrics = fragment.font.metrics(typographic_mode);
         let rect = fragment.base.rect().translate(state.origin.to_vector());
-        let mut baseline_origin = rect.origin;
-        baseline_origin.y += fragment.font.horizontal_metrics().ascent;
+        let orientation = fragment.orientation;
+
+        // This is the calculation of the baseline of the entire `TextRun`. In vertical typographic
+        // mode this baseline is *always* the central baseline.
+        let mut text_run_baseline_origin = orientation.line_left_and_line_over_corner(&rect) +
+            orientation.line_under_offset_to_physical(metrics.ascent);
+        let inline_size = if orientation == TypesetOrientation::Horizontal {
+            rect.width()
+        } else {
+            rect.height()
+        };
+        let text_run_baseline = Box2D::from_points([
+            text_run_baseline_origin,
+            text_run_baseline_origin + orientation.line_right_advance_to_physical(inline_size),
+        ]);
+
+        // The baseline for this fragment might be different from the baseline of the entire
+        // `TextRun`. If the line was laid out in a vertical writing mode with `text-orientation:
+        // mixed` and this fragment contains glyphs rotated sideways clockwise, we need to move the
+        // baseline to the alphabetic baseline.
+        //
+        // This *only* happens when:
+        //  - The writing mode is either `vertical-rl` / `vertical-lr`.
+        //  - The text is composed of characters with a rotated vertical orientation Unicode
+        //    property (e.g. Latin text).
+        //
+        // `sideways-rl` / `sideways-lr` *always* use the baseline from the horizontal typographic
+        // mode so they do not need adjustment even if `text-orientation` is `mixed`.
+        //
+        // `fragment_baseline` is used to position glyphs and `text_run_baseline` is used to
+        // position text decorations which should be continuous across the entire `TextRun`. That is
+        // why this code does not adjust `text_run_baseline`.
+        if orientation == TypesetOrientation::VerticalSidewaysRight &&
+            typographic_mode == TypographicMode::Vertical
+        {
+            text_run_baseline_origin +=
+                Vector2D::new(fragment.font.vertical_baselines().alphabetic, Au::zero());
+        };
 
         let shaped_text_slice = fragment.shaped_text_slice.as_ref();
         let largest_advance = shaped_text_slice
@@ -1216,7 +1259,8 @@ impl Fragment {
                 collect_glyphs(
                     &mut builder.glyph_buffer,
                     shaped_text_slice,
-                    baseline_origin,
+                    text_run_baseline_origin,
+                    orientation,
                     fragment.justification_adjustment,
                 )
             })
@@ -1228,14 +1272,16 @@ impl Fragment {
             return;
         };
 
-        let parent_style = fragment.style();
         // Gecko gets the text bounding box based on the ink overflow bounds. Since
         // we don't need to calculate this yet (as we do not implement `contain:
         // paint`), we just need to make sure these boundaries are big enough to
         // contain the inked portion of the glyphs. We assume that the descent and
         // ascent are big enough and then just expand the advance-based boundaries by
         // twice the size of the biggest advance in the advance dimension.
-        let glyph_bounds = rect.inflate(largest_advance * 2, Au::zero()).to_webrender();
+        let inflation = orientation.line_right_advance_to_physical(largest_advance * 2);
+        let glyph_bounds = rect
+            .inflate(inflation.x.abs(), inflation.y.abs())
+            .to_webrender();
         let common = builder.common_properties(state, glyph_bounds, &parent_style);
 
         // Shadows. According to CSS-BACKGROUNDS, text shadows render in *reverse* order (front to
@@ -1256,17 +1302,19 @@ impl Fragment {
             );
         }
 
-        let baseline = Box2D::from_points([
-            baseline_origin,
-            baseline_origin + Vector2D::new(rect.width(), Au::zero()),
-        ]);
         for decoration in [
             TextDecorationLine::UNDERLINE,
             TextDecorationLine::SPELLING_ERROR,
             TextDecorationLine::GRAMMAR_ERROR,
             TextDecorationLine::OVERLINE,
         ] {
-            fragment.build_text_decoration_line(state, builder, &baseline, decoration);
+            fragment.build_text_decoration_line(
+                state,
+                builder,
+                &text_run_baseline,
+                metrics,
+                decoration,
+            );
         }
 
         // For glyphs, we use `-webkit-text-fill-color` resolved against `color`, rather than `color` directly.
@@ -1325,7 +1373,8 @@ impl Fragment {
         fragment.build_text_decoration_line(
             state,
             builder,
-            &baseline,
+            &text_run_baseline,
+            metrics,
             TextDecorationLine::LINE_THROUGH,
         );
 
@@ -1392,7 +1441,6 @@ impl Fragment {
             return;
         }
 
-        // TODO: This caret/text selection implementation currently does not account for vertical text.
         if !selection_character_range.is_empty() {
             fragment.build_text_selection_rectangle(
                 builder,
@@ -2323,30 +2371,30 @@ fn collect_glyphs(
     glyphs: &mut Vec<GlyphInstance>,
     shaped_text_slice: &ShapedTextSlice,
     mut baseline_origin: PhysicalPoint<Au>,
+    orientation: TypesetOrientation,
     justification_adjustment: Au,
 ) -> Au {
     glyphs.clear();
     let mut largest_advance = Au::zero();
+
     for glyph in shaped_text_slice.glyphs() {
         let glyph_offset = glyph.offset().unwrap_or(Point2D::zero());
-        let point = LayoutPoint::new(
-            baseline_origin.x.to_f32_px() + glyph_offset.x.to_f32_px(),
-            baseline_origin.y.to_f32_px() + glyph_offset.y.to_f32_px(),
-        );
+        let point = baseline_origin + orientation.glyph_offset_to_physical(glyph_offset);
         let glyph_instance = GlyphInstance {
             index: glyph.id(),
-            point,
+            point: point.map(Au::to_f32_px).cast_unit(),
         };
         glyphs.push(glyph_instance);
 
+        let mut advance = glyph.advance();
         if glyph.char_is_word_separator() {
-            baseline_origin.x += justification_adjustment;
+            advance += justification_adjustment;
         }
 
-        let advance = glyph.advance();
-        baseline_origin.x += advance;
+        baseline_origin += orientation.line_right_advance_to_physical(advance);
         largest_advance.max_assign(advance);
     }
+
     largest_advance
 }
 
@@ -2612,6 +2660,35 @@ impl TextFragment {
             .sum()
     }
 
+    /// Get the text selection rectangle given the inline start and inline end lengths in this
+    /// [`TextFragment`]. The `rect_for_block` argument is used to limit the rectangle in the block
+    /// direction, for instance so that it takes the entire line rect for non-empty selections.
+    fn text_selection_rectangle(
+        &self,
+        state: &TraversalState,
+        inline_start: Au,
+        inline_end: Au,
+        rect_for_block: &PhysicalRect<Au>,
+    ) -> LayoutRect {
+        let orientation = self.orientation;
+        let paint_origin = orientation
+            .line_left_and_line_over_corner(&self.base.rect().translate(state.origin.to_vector()));
+        let start = paint_origin + orientation.line_right_advance_to_physical(inline_start);
+        let end = paint_origin + orientation.line_right_advance_to_physical(inline_end);
+        if orientation == TypesetOrientation::Horizontal {
+            Box2D::from_points([
+                Point2D::new(start.x, rect_for_block.min_y()),
+                Point2D::new(end.x, rect_for_block.max_y()),
+            ])
+        } else {
+            Box2D::from_points([
+                Point2D::new(rect_for_block.min_x(), start.y),
+                Point2D::new(rect_for_block.max_x(), end.y),
+            ])
+        }
+        .to_webrender()
+    }
+
     fn build_text_selection_rectangle(
         &self,
         builder: &mut DisplayListBuilder<'_>,
@@ -2621,16 +2698,12 @@ impl TextFragment {
     ) {
         if self.shaped_text_slice.is_none() {
             return;
-        };
+        }
 
         let inline_start = self.inline_advance_of_selection_offset(selection_character_range.start);
         let inline_end = self.inline_advance_of_selection_offset(selection_character_range.end);
-        let fragment_rect = self.base.rect().translate(state.origin.to_vector());
-        let selection_rect = Box2D::from_points([
-            Point2D::new(fragment_rect.min_x() + inline_start, line_box_rect.min_y()),
-            Point2D::new(fragment_rect.min_x() + inline_end, line_box_rect.max_y()),
-        ])
-        .to_webrender();
+        let selection_rect =
+            self.text_selection_rectangle(state, inline_start, inline_end, line_box_rect);
 
         let unfocused_color = *UNFOCUSED_SELECTION_COLOR;
         let selected_style = self.selected_style();
@@ -2664,22 +2737,19 @@ impl TextFragment {
 
         let fragment_rect = self.base.rect().translate(state.origin.to_vector());
         let inline_offset = self.inline_advance_of_selection_offset(selection_offset);
-        let origin = fragment_rect.origin + Vector2D::new(inline_offset, Au::zero());
-        let insertion_point_rect = Box2D::from_points([
-            origin,
-            Point2D::new(
-                origin.x + INSERTION_POINT_LOGICAL_WIDTH,
-                fragment_rect.max_y(),
-            ),
-        ])
-        .to_webrender();
+        let caret_rect = self.text_selection_rectangle(
+            state,
+            inline_offset,
+            inline_offset + INSERTION_POINT_LOGICAL_WIDTH,
+            &fragment_rect,
+        );
 
         let style = &self.style();
         let caret_color = match style.get_caret_color().0 {
             ColorOrAuto::Color(ref caret_color) => style.resolve_color(caret_color),
             ColorOrAuto::Auto => *style.get_color(),
         };
-        let insertion_point_common = builder.common_properties(state, insertion_point_rect, style);
+        let common = builder.common_properties(state, caret_rect, style);
 
         let caret_color = rgba(caret_color);
         let property_binding = if prefs::get().editing_caret_blink_time().is_some() {
@@ -2694,11 +2764,9 @@ impl TextFragment {
             PropertyBinding::Value(caret_color)
         };
 
-        builder.wr().push_rect_with_animation(
-            &insertion_point_common,
-            insertion_point_rect,
-            property_binding,
-        );
+        builder
+            .wr()
+            .push_rect_with_animation(&common, caret_rect, property_binding);
     }
 
     fn build_text_decoration_line(
@@ -2706,13 +2774,13 @@ impl TextFragment {
         state: &TraversalState,
         builder: &mut DisplayListBuilder,
         baseline: &Box2D<Au, StyloCSSPixel>,
+        font_metrics: &FontMetrics,
         text_decoration_line: TextDecorationLine,
     ) {
         if state.text_decorations.is_empty() {
             return;
         }
 
-        let font_metrics = self.font.horizontal_metrics();
         let style = self.style();
         let font_size = style.get_font().font_size;
         let dppx = builder.device_pixel_ratio.get();
@@ -2750,7 +2818,7 @@ impl TextFragment {
                 TextDecorationLine::UNDERLINE => (
                     text_decoration.color,
                     text_decoration.style,
-                    Self::underline_position(font_metrics, text_decoration.underline_offset),
+                    self.underline_position(font_metrics, text_decoration.underline_offset),
                     resolve_thickness(&text_decoration.thickness),
                 ),
                 // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-spelling-error>
@@ -2766,14 +2834,14 @@ impl TextFragment {
                 TextDecorationLine::SPELLING_ERROR => (
                     AbsoluteColor::srgb_legacy(255, 0, 0, 1.0),
                     ComputedTextDecorationStyle::Wavy,
-                    Self::underline_position(font_metrics, AuOrAuto::Auto),
+                    self.underline_position(font_metrics, AuOrAuto::Auto),
                     resolve_thickness(&TextDecorationThickness::Auto),
                 ),
                 // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-grammar-error>
                 TextDecorationLine::GRAMMAR_ERROR => (
                     AbsoluteColor::srgb_legacy(0, 128, 0, 1.0),
                     ComputedTextDecorationStyle::Wavy,
-                    Self::underline_position(font_metrics, AuOrAuto::Auto),
+                    self.underline_position(font_metrics, AuOrAuto::Auto),
                     resolve_thickness(&TextDecorationThickness::Auto),
                 ),
                 // <https://drafts.csswg.org/css-text-decor-4/#valdef-text-decoration-line-line-through>
@@ -2809,9 +2877,16 @@ impl TextFragment {
             } else {
                 block_offset..block_offset + thickness
             };
-            let mut line_rect =
-                Self::rect_relative_to_baseline(baseline, block_range).to_webrender();
+            let mut line_rect = self
+                .rect_relative_to_baseline(baseline, block_range)
+                .to_webrender();
             let common_properties = builder.common_properties(state, line_rect, &style);
+
+            let line_orientation = if style.writing_mode.is_horizontal() {
+                LineOrientation::Horizontal
+            } else {
+                LineOrientation::Vertical
+            };
 
             // In Servo, text decorations can span multiple text fragments. In order to have dots,
             // dashes, and wavy line segments match up between multiple fragments, this code extends
@@ -2825,14 +2900,18 @@ impl TextFragment {
                     ComputedTextDecorationStyle::Dashed |
                     ComputedTextDecorationStyle::Wavy,
             ) {
-                line_rect.min.x = line_rect.min.x.min(0.0);
+                if line_orientation == LineOrientation::Horizontal {
+                    line_rect.min.x = line_rect.min.x.min(0.0);
+                } else {
+                    line_rect.min.y = line_rect.min.y.min(0.0);
+                }
             }
 
             builder.wr().push_line(
                 &common_properties,
                 &line_rect,
                 wavy_line_thickness,
-                wr::LineOrientation::Horizontal,
+                line_orientation,
                 &rgba(color),
                 text_decoration_style.to_webrender(),
             );
@@ -2851,15 +2930,16 @@ impl TextFragment {
                     let start = block_offset + thickness + gap;
                     start..start + thickness
                 };
-                let line_rect =
-                    Self::rect_relative_to_baseline(baseline, block_range).to_webrender();
+                let line_rect = self
+                    .rect_relative_to_baseline(baseline, block_range)
+                    .to_webrender();
 
                 let common_properties = builder.common_properties(state, line_rect, &style);
                 builder.wr().push_line(
                     &common_properties,
                     &line_rect,
                     wavy_line_thickness,
-                    wr::LineOrientation::Horizontal,
+                    line_orientation,
                     &rgba(color),
                     text_decoration_style.to_webrender(),
                 );
@@ -2872,43 +2952,62 @@ impl TextFragment {
     /// spans the entire inline width of the baseline and has one edge at `block_range.start` and
     /// one edge at `block_range.end`.
     fn rect_relative_to_baseline(
+        &self,
         baseline: &Box2D<Au, StyloCSSPixel>,
-        block_range_relative_to_baseline: Range<Au>,
+        block_range: Range<Au>,
     ) -> Box2D<Au, StyloCSSPixel> {
-        let start_point =
-            baseline.min + Vector2D::new(Au::zero(), block_range_relative_to_baseline.start);
-        // Note: `baseline` is a line, which means that the block position is the same as for
-        // `baseline.min`.
-        let end_point =
-            baseline.max + Vector2D::new(Au::zero(), block_range_relative_to_baseline.end);
-        Box2D::from_points([start_point, end_point])
+        let start_corner = self
+            .orientation
+            .line_left_and_line_over_corner(&baseline.to_rect());
+        // `baseline` has no size in the block direction, so the block values for `start_corner` and
+        // `end_corner` are the same.
+        let end_corner = self
+            .orientation
+            .line_right_and_line_under_corner(&baseline.to_rect());
+        Box2D::from_points([
+            start_corner +
+                self.orientation
+                    .line_under_offset_to_physical(block_range.start),
+            end_corner +
+                self.orientation
+                    .line_under_offset_to_physical(block_range.end),
+        ])
     }
 
     /// Find the "zero position" of the underline relative to the baseline of this text fragment,
     /// with positive values moving toward line-under side.
     ///
     /// <https://drafts.csswg.org/css-text-decor-4/#text-underline-position-property>
-    fn underline_zero_position() -> Au {
-        // TODO: For now, we always hard-code the "zero position" to be at the baseline, this will
-        // need refinement once we support `text-underline-position`.
-        Au::zero()
+    ///
+    /// TODO: For now, we always hard-code the "zero position" to be at the baseline, this will
+    /// need refinement once we support `text-underline-position`.
+    fn underline_zero_position(&self, metrics: &FontMetrics) -> Au {
+        match self.style().typographic_mode() {
+            TypographicMode::Horizontal => Au::zero(),
+            // This matches Gecko's calculation of the underline position for vertical text.
+            TypographicMode::Vertical => metrics.em_size.scale_by(0.5),
+        }
     }
 
     /// Find the default underline gap relative to the baseline of this text fragment, with
     /// positive values moving toward line-under side.
-    fn underline_gap(metrics: &FontMetrics) -> Au {
-        -metrics.underline_offset
+    fn underline_gap(&self, metrics: &FontMetrics) -> Au {
+        match self.style().typographic_mode() {
+            TypographicMode::Horizontal => -metrics.underline_offset,
+            // This matches Gecko's calculation of the underline gap for vertical text.
+            TypographicMode::Vertical => -metrics.underline_offset.scale_by(0.5),
+        }
     }
 
     /// The position of an underline relative to the baseline of this text fragment with positive
     /// values moving toward line-under side.
     ///
     /// <https://drafts.csswg.org/css-text-decor-4/#underline-offset>
-    fn underline_position(metrics: &FontMetrics, underline_offset: AuOrAuto) -> Au {
+    fn underline_position(&self, metrics: &FontMetrics, underline_offset: AuOrAuto) -> Au {
         // `text-underline-offset` sets the offset of underlines from their "zero position".
-        Self::underline_zero_position() +
+        self.underline_zero_position(metrics) +
             match underline_offset {
-                AuOrAuto::Auto => Self::underline_gap(metrics),
+                AuOrAuto::Auto => self.underline_gap(metrics),
                 AuOrAuto::LengthPercentage(offset) => offset,
             }
     }

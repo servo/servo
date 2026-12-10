@@ -78,6 +78,7 @@ mod shaping_queue;
 mod small_kana;
 pub mod text_run;
 pub mod text_transform;
+mod typeset_orientation;
 
 use std::cell::{Cell, OnceCell};
 use std::mem;
@@ -89,7 +90,7 @@ use app_units::{Au, MAX_AU};
 use atomic_refcell::AtomicRef;
 use bitflags::bitflags;
 use construct::InlineFormattingContextBuilder;
-use fonts::{BaselineSet, FontMetrics, FontMetricsType, FontRef, ShapedTextSlice};
+use fonts::{BaselineSet, FontMetrics, FontRef, ShapedTextSlice, TypographicMode};
 use icu_locale_core::LanguageIdentifier;
 use icu_properties::props::{EnumeratedProperty, LineBreak as ICULineBreak};
 use icu_segmenter::options::{LineBreakOptions, LineBreakStrictness, LineBreakWordOption};
@@ -119,6 +120,7 @@ use style::values::specified::{AlignmentBaseline, DominantBaseline, TextAlignLas
 use text_run::{TextRun, get_font_for_first_font_for_style};
 use unicode_bidi::{BidiInfo, Level};
 
+pub use self::typeset_orientation::TypesetOrientation;
 use super::float::{Clear, PlacementAmongFloats};
 use super::{IndependentFloatOrAtomicLayoutResult, IndependentFormattingContextLayoutResult};
 use crate::SharedStyle;
@@ -1799,8 +1801,8 @@ impl InlineFormattingContextLayout<'_> {
         // If the metrics of this font don't match the default font, we are likely using another
         // font from the font list or a fallback and should incorporate its block size into the block
         // size of the container.
-        let metrics_type = current_inline_container_state.style.font_metrics_type();
-        let font_metrics = info.font_info.font.metrics(metrics_type);
+        let typographic_mode = current_inline_container_state.style.typographic_mode();
+        let font_metrics = info.font_info.font.metrics(typographic_mode);
         if current_inline_container_state
             .font_metrics
             .block_metrics_meaningfully_differ(font_metrics)
@@ -2612,14 +2614,14 @@ impl InlineContainerState {
         parent_container: Option<&InlineContainerState>,
         default_font: Option<FontRef>,
     ) -> Self {
-        let metrics_type = style.font_metrics_type();
+        let typographic_mode = style.typographic_mode();
         let font_metrics = default_font
             .as_ref()
-            .map(|font| font.metrics(metrics_type).clone())
+            .map(|font| font.metrics(typographic_mode).clone())
             .unwrap_or_else(FontMetrics::empty);
         let font_baselines = default_font
             .as_ref()
-            .map(|font| font.baselines(metrics_type).clone())
+            .map(|font| font.baselines(typographic_mode).clone())
             .unwrap_or_else(BaselineSet::empty);
         let mut baseline_offset = Au::zero();
         let mut strut_block_sizes = {
@@ -2767,7 +2769,7 @@ impl InlineContainerState {
                     // > modes when text-orientation is sideways. Equivalent to central in vertical
                     // > writing modes when text-orientation is mixed or upright.
                     DominantBaseline::Auto
-                        if self.style.font_metrics_type() == FontMetricsType::Horizontal =>
+                        if self.style.typographic_mode() == TypographicMode::Horizontal =>
                     {
                         AlignmentBaseline::Alphabetic
                     },
@@ -3005,20 +3007,20 @@ impl IndependentFormattingContext {
     /// TODO: Atomics should propagate their full baseline set, but for now we are synthesizing the
     /// full set from the margin box. See <https://drafts.csswg.org/css-align-3/#baseline-export>.
     fn baseline_set(&self, content_baseline: Option<Au>, ascent: Au, descent: Au) -> BaselineSet {
-        let metrics_type = self.style().font_metrics_type();
-        let alphabetic = match metrics_type {
-            FontMetricsType::Horizontal => Au::zero(),
-            FontMetricsType::Vertical => -descent,
+        let typographic_mode = self.style().typographic_mode();
+        let alphabetic = match typographic_mode {
+            TypographicMode::Horizontal => Au::zero(),
+            TypographicMode::Vertical => -descent,
         };
         let midpoint = (ascent - descent).scale_by(0.5);
-        let central = match metrics_type {
-            FontMetricsType::Horizontal => midpoint,
+        let central = match typographic_mode {
+            TypographicMode::Horizontal => midpoint,
             // The content baseline of an atomic with vertical metrics is the central baseline,
             // so that becomes the origin of the set.
-            FontMetricsType::Vertical if content_baseline.is_some() => Au::zero(),
+            TypographicMode::Vertical if content_baseline.is_some() => Au::zero(),
             // When there is no content baseline with vertical metrics, the central baseline must
             // be synthesized halfway between line-under and line-over.
-            FontMetricsType::Vertical => midpoint,
+            TypographicMode::Vertical => midpoint,
         };
 
         // From <https://drafts.csswg.org/css-inline-3/#baseline-synthesis-box>:

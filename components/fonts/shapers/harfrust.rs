@@ -5,13 +5,12 @@
 use std::sync::Arc;
 
 use app_units::Au;
-use euclid::default::Point2D;
+use euclid::default::{Point2D, Vector2D};
 use fonts_traits::SkrifaFont;
 use harfrust::{
     Buffer, ClusterLevel, Feature, Language, Script, ShapeOptions, ShapePlan, ShapePlanKey,
     ShaperFont, Tag,
 };
-use num_traits::Zero as _;
 use read_fonts::types::GlyphId;
 
 use super::{GlyphShapingResult, unicode_script_to_iso15924_tag};
@@ -21,12 +20,17 @@ use crate::{
 
 pub(crate) struct HarfrustGlyphShapingResult {
     data: Buffer,
+    is_top_to_bottom: bool,
 }
 
 struct ShapedGlyphIterator<'a> {
+    /// Whether or not this run was shaped top-to-bottom (i.e. vertically in upright orientation).
+    is_top_to_bottom: bool,
     shaped_glyph_data: &'a HarfrustGlyphShapingResult,
     current_glyph_offset: usize,
-    y_position: Au,
+    /// The current block position, accumulated via non-inline-axis advances. This is a vector in
+    /// order to make the math simpler below.
+    block_position: Vector2D<Au>,
 }
 
 impl<'a> Iterator for ShapedGlyphIterator<'a> {
@@ -50,21 +54,26 @@ impl<'a> Iterator for ShapedGlyphIterator<'a> {
         let x_advance = Au::from_f64_px(Shaper::fixed_to_float(pos_info_i.x_advance));
         let y_advance = Au::from_f64_px(Shaper::fixed_to_float(pos_info_i.y_advance));
 
-        let offset = if x_offset.is_zero() && y_offset.is_zero() && y_advance.is_zero() {
-            None
-        } else {
-            // adjust the pen..
-            if y_advance > Au::zero() {
-                self.y_position -= y_advance;
-            }
+        // HarfBuzz advances and offsets are physical with positive y moving upward, so this code
+        // compensates for that.
+        let y_advance = -y_advance;
+        let y_offset = -y_offset;
 
-            Some(Point2D::new(x_offset, self.y_position - y_offset))
+        let offset = Point2D::new(x_offset, y_offset) + self.block_position;
+        let offset = (offset != Point2D::zero()).then_some(offset);
+
+        let inline_advance = if self.is_top_to_bottom {
+            self.block_position.x += x_advance;
+            y_advance
+        } else {
+            self.block_position.y += y_advance;
+            x_advance
         };
 
         Some(ShapedGlyph {
             glyph_id: glyph_info_i.glyph_id,
             string_byte_offset: glyph_info_i.cluster as usize,
-            advance: x_advance,
+            advance: inline_advance,
             offset,
         })
     }
@@ -88,9 +97,10 @@ impl GlyphShapingResult for HarfrustGlyphShapingResult {
 
     fn iter(&self) -> impl Iterator<Item = ShapedGlyph> {
         ShapedGlyphIterator {
+            is_top_to_bottom: self.is_top_to_bottom,
             shaped_glyph_data: self,
             current_glyph_offset: 0,
-            y_position: Au::zero(),
+            block_position: Default::default(),
         }
     }
 }
@@ -120,7 +130,10 @@ impl Shaper {
         options: &crate::ShapingOptions,
         font_features: &[(Tag, u32)],
     ) -> HarfrustGlyphShapingResult {
-        let direction = if options.flags.contains(ShapingFlags::RTL_FLAG) {
+        let is_top_to_bottom = options.flags.contains(ShapingFlags::TOP_TO_BOTTOM);
+        let direction = if is_top_to_bottom {
+            harfrust::Direction::TopToBottom
+        } else if options.flags.contains(ShapingFlags::RTL_FLAG) {
             harfrust::Direction::RightToLeft
         } else {
             harfrust::Direction::LeftToRight
@@ -170,7 +183,10 @@ impl Shaper {
         )
         .expect("Error shaping text with HarfRust");
 
-        HarfrustGlyphShapingResult { data: buffer }
+        HarfrustGlyphShapingResult {
+            data: buffer,
+            is_top_to_bottom,
+        }
     }
 
     #[allow(dead_code)]

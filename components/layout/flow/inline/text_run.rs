@@ -39,7 +39,9 @@ use crate::context::LayoutContext;
 use crate::dom::WeakLayoutBox;
 use crate::flow::inline::shaping_queue::{ShapingQueueEntry, breaks_for_break_spaces};
 use crate::flow::inline::text_transform::OffsetMap;
-use crate::flow::inline::{BidiLevels, LineBlockSizes, LineItem, SegmentContentFlags};
+use crate::flow::inline::{
+    BidiLevels, LineBlockSizes, LineItem, SegmentContentFlags, TypesetOrientation,
+};
 use crate::fragment_tree::BaseFragmentInfo;
 use crate::style_ext::ComputedValuesExt;
 
@@ -62,6 +64,8 @@ enum SegmentStartSoftWrapPolicy {
 pub(crate) struct FontAndScriptInfo {
     /// The script used when shaping a [`TextRunSegment`].
     pub script: Script,
+    /// The orientation to use when shaping a [`TextRunSegment`].
+    pub orientation: TypesetOrientation,
     /// The rest of the font information which is never modified.
     #[conditional_malloc_size_of]
     pub font_info: Arc<FontInfo>,
@@ -74,6 +78,7 @@ impl FontAndScriptInfo {
     pub(crate) fn simple_for_font(font: FontRef) -> Self {
         Self {
             script: Script::Common,
+            orientation: TypesetOrientation::Horizontal,
             font_info: Arc::new(FontInfo::simple_for_font(font)),
         }
     }
@@ -145,6 +150,9 @@ impl From<&FontAndScriptInfo> for ShapingOptions {
         let mut flags = ShapingFlags::empty();
         if info.font_info.bidi_level.is_rtl() {
             flags.insert(ShapingFlags::RTL_FLAG);
+        }
+        if info.orientation == TypesetOrientation::VerticalUpright {
+            flags.insert(ShapingFlags::TOP_TO_BOTTOM);
         }
 
         // From https://www.w3.org/TR/css-text-3/#cursive-script:
@@ -234,6 +242,7 @@ impl TextRunSegment {
         &self,
         new_font: &Option<FontRef>,
         new_script: Script,
+        new_orientation: TypesetOrientation,
         new_bidi_level: Level,
     ) -> bool {
         if self.info.font_info.bidi_level != new_bidi_level {
@@ -243,6 +252,10 @@ impl TextRunSegment {
             .as_ref()
             .is_some_and(|new_font| !Arc::ptr_eq(&self.info.font_info.font, new_font))
         {
+            return false;
+        }
+
+        if new_orientation != self.info.orientation {
             return false;
         }
 
@@ -262,6 +275,7 @@ impl TextRunSegment {
         if !script_is_specific(self.info.script) && script_is_specific(new_script) {
             self.info = FontAndScriptInfo {
                 script: new_script,
+                orientation: self.info.orientation,
                 font_info: self.info.font_info.clone(),
             };
         }
@@ -610,11 +624,19 @@ impl TextRun {
                 continue;
             }
 
-            let (font, script, bidi_level) = if character_cannot_change_font(character) {
+            let orientation_from_character =
+                || TypesetOrientation::from_character_and_style(character, parent_style);
+            let (font, script, bidi_level, orientation) = if character_cannot_change_font(character)
+            {
                 (
                     None,
                     Script::Common,
                     bidi_levels.level(current_byte_index.into()),
+                    current
+                        .as_ref()
+                        .map_or_else(orientation_from_character, |current| {
+                            current.info.orientation
+                        }),
                 )
             } else {
                 (
@@ -626,12 +648,13 @@ impl TextRun {
                     ),
                     Script::from(character),
                     bidi_levels.level(current_byte_index.into()),
+                    orientation_from_character(),
                 )
             };
 
             // If the existing segment is compatible with the character, just merge the character into it.
             if let Some(current) = current.as_mut() &&
-                current.is_compatible(&font, script, bidi_level)
+                current.is_compatible(&font, script, orientation, bidi_level)
             {
                 current.update(
                     next_byte_index,
@@ -654,6 +677,7 @@ impl TextRun {
                 );
             let info = FontAndScriptInfo {
                 script,
+                orientation,
                 font_info: Arc::new(FontInfo {
                     font,
                     bidi_level,
