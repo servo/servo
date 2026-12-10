@@ -4,7 +4,7 @@
  */
 
 .input {
-    display: inline-block;
+    display: inline-flex;
     background: white;
     border: solid grey 1px;
     padding: 1px 2px;
