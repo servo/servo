@@ -21,7 +21,7 @@ use style::properties::{
 use style::selector_parser::PseudoElement;
 use style::shared_lock::Locked;
 use style::stylesheets::{CssRuleType, CssRuleTypes, Origin, StylesheetInDocument, UrlExtraData};
-use style_traits::ParsingMode;
+use style_traits::{ParsingMode, ToCss};
 
 use super::cssrule::CSSRule;
 use crate::dom::bindings::codegen::Bindings::CSSStyleDeclarationBinding::CSSStyleDeclarationMethods;
@@ -296,6 +296,10 @@ impl CSSStyleDeclaration {
         }
     }
 
+    fn is_computed_style(&self) -> bool {
+        self.readonly && !matches!(self.owner, CSSStyleOwner::CSSRule(..))
+    }
+
     fn get_computed_style(&self, cx: &mut JSContext, property: PropertyId) -> DOMString {
         match self.owner {
             CSSStyleOwner::CSSRule(..) => {
@@ -319,7 +323,7 @@ impl CSSStyleDeclaration {
             return DOMString::new();
         }
 
-        if self.readonly {
+        if self.is_computed_style() {
             // Readonly style declarations are used for getComputedStyle.
             return self.get_computed_style(cx, id);
         }
@@ -330,7 +334,7 @@ impl CSSStyleDeclaration {
             if let CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) = pdb {
                 pdb_inner.property_value_to_css(&id, &mut string).unwrap()
             } else {
-                unreachable!("CSSFontFaceDescriptor is currently read-only")
+                unreachable!("CSSFontFaceDescriptor cannot be accessed via PropertyId")
             }
         });
 
@@ -508,17 +512,18 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
             return 0;
         }
 
-        if self.readonly {
+        if self.is_computed_style() {
             // Readonly style declarations are used for getComputedStyle.
             // TODO: include custom properties whose computed value is not the guaranteed-invalid value.
             return ENABLED_LONGHAND_PROPERTIES.len() as u32;
         }
-        self.owner.with_block(|pdb| {
-            if let CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) = pdb {
+        self.owner.with_block(|pdb| match pdb {
+            CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) => {
                 pdb_inner.declarations().len() as u32
-            } else {
-                unreachable!("CSSFontFaceDescriptor is currently read-only")
-            }
+            },
+            CSSPropertyDeclarationBlockRef::FontFaceRule(rule_inner) => {
+                rule_inner.descriptors.len() as u32
+            },
         })
     }
 
@@ -565,7 +570,7 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
                     DOMString::new()
                 }
             } else {
-                unreachable!("CSSFontFaceDescriptor is currently read-only")
+                unreachable!("CSSFontFaceDescriptors do not have priority")
             }
         })
     }
@@ -624,7 +629,7 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
         if self.is_empty(no_gc) {
             return None;
         }
-        if self.readonly {
+        if self.is_computed_style() {
             // Readonly style declarations are used for getComputedStyle.
             // TODO: include custom properties whose computed value is not the guaranteed-invalid value.
             let longhand = ENABLED_LONGHAND_PROPERTIES.get(index as usize)?;
@@ -635,26 +640,28 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
                 let declaration = pdb_inner.declarations().get(index as usize)?;
                 Some(DOMString::from(declaration.id().name()))
             },
-            CSSPropertyDeclarationBlockRef::FontFaceRule(_rule) => {
-                unreachable!("CSSFontFace is read-only currently")
+            CSSPropertyDeclarationBlockRef::FontFaceRule(rule_inner) => {
+                let descriptor_id_at_index = rule_inner.descriptors.at(index as usize)?;
+                Some(descriptor_id_at_index.name().into())
             },
         })
     }
 
     /// <https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext>
     fn CssText(&self, _: &NoGC) -> DOMString {
-        if self.readonly {
+        if self.is_computed_style() {
             // Readonly style declarations are used for getComputedStyle.
             return DOMString::new();
         }
-        self.owner.with_block(|pdb| {
-            if let CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) = pdb {
+        self.owner.with_block(|pdb| match pdb {
+            CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) => {
                 let mut serialization = String::new();
                 pdb_inner.to_css(&mut serialization).unwrap();
                 DOMString::from(serialization)
-            } else {
-                unreachable!("CSSFontFaceDescriptor is currently read-only")
-            }
+            },
+            CSSPropertyDeclarationBlockRef::FontFaceRule(rule_inner) => {
+                rule_inner.descriptors.to_css_string().trim_end().into()
+            },
         })
     }
 
