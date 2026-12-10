@@ -292,6 +292,12 @@ impl<T: DomObject> MutNullableDom<T> {
         self.set(None)
     }
 
+    /// Returns whether a value is currently set, without rooting it.
+    pub fn is_some(&self) -> bool {
+        assert_in_script();
+        unsafe { (*self.ptr.get()).is_some() }
+    }
+
     /// Runs the given callback on the object if it's not null.
     pub fn if_is_some<F, R>(&self, cb: F) -> Option<&R>
     where
