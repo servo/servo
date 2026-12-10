@@ -20,7 +20,6 @@ pub(crate) struct RTCError {
     exception: DOMException,
     error_detail: RTCErrorDetailType,
     sdp_line_number: Option<i32>,
-    http_request_status_code: Option<i32>,
     sctp_cause_code: Option<i32>,
     received_alert: Option<u32>,
     sent_alert: Option<u32>,
@@ -35,7 +34,6 @@ impl RTCError {
             ),
             error_detail: init.errorDetail,
             sdp_line_number: init.sdpLineNumber,
-            http_request_status_code: init.httpRequestStatusCode,
             sctp_cause_code: init.sctpCauseCode,
             received_alert: init.receivedAlert,
             sent_alert: init.sentAlert,
@@ -76,6 +74,17 @@ impl RTCErrorMethods<crate::DomTypeHolder> for RTCError {
         init: &RTCErrorInit,
         message: DOMString,
     ) -> DomRoot<RTCError> {
+        // Step 1. Let init be the constructor's first argument.
+        // Step 2. Let message be the constructor's second argument.
+        // Step 3. Let e be a new RTCError object.
+        // Step 4. Invoke the DOMException constructor of e with the message argument set to message
+        // and the name argument set to "OperationError".
+        //
+        // NOTE: Step 4 is done in `RTCError::new_inherited`.
+        //
+        // Step 5. Set all RTCError attributes of e to the value of the corresponding attribute in
+        // init if it is present, otherwise set it to null.
+        // Step 6. Return e.
         RTCError::new_with_proto(cx, window, proto, init, message)
     }
 
@@ -87,11 +96,6 @@ impl RTCErrorMethods<crate::DomTypeHolder> for RTCError {
     /// <https://www.w3.org/TR/webrtc/#dom-rtcerror-sdplinenumber>
     fn GetSdpLineNumber(&self) -> Option<i32> {
         self.sdp_line_number
-    }
-
-    /// <https://www.w3.org/TR/webrtc/#dom-rtcerror>
-    fn GetHttpRequestStatusCode(&self) -> Option<i32> {
-        self.http_request_status_code
     }
 
     /// <https://www.w3.org/TR/webrtc/#dom-rtcerror-sctpcausecode>

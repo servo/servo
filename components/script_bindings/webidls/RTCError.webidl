@@ -3,27 +3,26 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // https://w3c.github.io/webrtc-pc/#dom-rtcerror
-
 [Exposed=Window, Pref="dom_webrtc_enabled"]
 interface RTCError : DOMException {
   constructor(RTCErrorInit init, optional DOMString message = "");
   readonly attribute RTCErrorDetailType errorDetail;
   readonly attribute long? sdpLineNumber;
-  readonly attribute long? httpRequestStatusCode;
   readonly attribute long? sctpCauseCode;
   readonly attribute unsigned long? receivedAlert;
   readonly attribute unsigned long? sentAlert;
 };
 
+// https://w3c.github.io/webrtc-pc/#dom-rtcerrorinit
 dictionary RTCErrorInit {
   required RTCErrorDetailType errorDetail;
   long sdpLineNumber;
-  long httpRequestStatusCode;
   long sctpCauseCode;
   unsigned long receivedAlert;
   unsigned long sentAlert;
 };
 
+// https://w3c.github.io/webrtc-pc/#dom-rtcerrordetailtype
 enum RTCErrorDetailType {
   "data-channel-failure",
   "dtls-failure",
