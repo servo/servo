@@ -1218,7 +1218,7 @@ impl Fragment {
 
         // This is the calculation of the baseline of the entire `TextRun`. In vertical typographic
         // mode this baseline is *always* the central baseline.
-        let baseline_origin = orientation.line_left_and_line_over_corner(&rect) +
+        let mut text_run_baseline_origin = orientation.line_left_and_line_over_corner(&rect) +
             orientation.line_under_offset_to_physical(metrics.ascent);
         let inline_size = if orientation == TypesetOrientation::Horizontal {
             rect.width()
@@ -1226,8 +1226,8 @@ impl Fragment {
             rect.height()
         };
         let text_run_baseline = Box2D::from_points([
-            baseline_origin,
-            baseline_origin + orientation.line_right_advance_to_physical(inline_size),
+            text_run_baseline_origin,
+            text_run_baseline_origin + orientation.line_right_advance_to_physical(inline_size),
         ]);
 
         // The baseline for this fragment might be different from the baseline of the entire
@@ -1246,14 +1246,11 @@ impl Fragment {
         // `fragment_baseline` is used to position glyphs and `text_run_baseline` is used to
         // position text decorations which should be continuous across the entire `TextRun`. That is
         // why this code does not adjust `text_run_baseline`.
-        let mut fragment_baseline = text_run_baseline;
         if orientation == TypesetOrientation::VerticalSidewaysRight &&
             typographic_mode == TypographicMode::Vertical
         {
-            fragment_baseline = fragment_baseline.translate(Vector2D::new(
-                fragment.font.vertical_baselines().alphabetic,
-                Au::zero(),
-            ));
+            text_run_baseline_origin +=
+                Vector2D::new(fragment.font.vertical_baselines().alphabetic, Au::zero());
         };
 
         let shaped_text_slice = fragment.shaped_text_slice.as_ref();
@@ -1262,7 +1259,7 @@ impl Fragment {
                 collect_glyphs(
                     &mut builder.glyph_buffer,
                     shaped_text_slice,
-                    fragment_baseline.min,
+                    text_run_baseline_origin,
                     orientation,
                     fragment.justification_adjustment,
                 )
