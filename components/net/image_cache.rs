@@ -4,7 +4,7 @@
 
 use std::cell::{Cell, OnceCell};
 use std::cmp::min;
-use std::collections::hash_map::Entry::{Occupied, Vacant};
+use std::collections::hash_map::Entry::{self, Occupied, Vacant};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
@@ -493,6 +493,54 @@ impl SvgRasterizationTaskStore {
     }
 }
 
+#[derive(Default, MallocSizeOf)]
+struct RasterizedVectorImages {
+    inner: FxHashMap<PendingImageId, FxHashMap<DeviceIntSize, RasterizationTask>>,
+}
+
+impl RasterizedVectorImages {
+    fn get_mut(&mut self, key: &(PendingImageId, DeviceIntSize)) -> Option<&mut RasterizationTask> {
+        self.inner
+            .get_mut(&key.0)
+            .and_then(|entry| entry.get_mut(&key.1))
+    }
+
+    fn contains_key(&self, key: &(PendingImageId, DeviceIntSize)) -> bool {
+        self.inner
+            .get(&key.0)
+            .map(|entry| entry.contains_key(&key.1))
+            .unwrap_or(false)
+    }
+
+    fn remove(&mut self, key: &(PendingImageId, DeviceIntSize)) -> Option<RasterizationTask> {
+        self.inner
+            .get_mut(&key.0)
+            .and_then(|entry| entry.remove(&key.1))
+    }
+
+    fn values(&self) -> impl Iterator<Item = &RasterizationTask> {
+        self.inner.values().flat_map(|entry| entry.values())
+    }
+
+    fn keys(&self) -> impl Iterator<Item = (PendingImageId, DeviceIntSize)> {
+        self.inner
+            .iter()
+            .map(|(pending_image_id, entry)| {
+                entry
+                    .keys()
+                    .map(|device_int_size| (*pending_image_id, *device_int_size))
+            })
+            .flatten()
+    }
+
+    fn entry(
+        &mut self,
+        key: (PendingImageId, DeviceIntSize),
+    ) -> Entry<'_, DeviceIntSize, RasterizationTask> {
+        self.inner.entry(key.0).or_default().entry(key.1)
+    }
+}
+
 /// ## Image cache implementation.
 #[derive(MallocSizeOf)]
 struct ImageCacheStore {
@@ -510,7 +558,7 @@ struct ImageCacheStore {
     /// Vector images for which rasterization at a particular size has started
     /// or completed. If completed, the `result` member of `RasterizationTask`
     /// contains the rasterized image.
-    rasterized_vector_images: FxHashMap<(PendingImageId, DeviceIntSize), RasterizationTask>,
+    rasterized_vector_images: RasterizedVectorImages,
 
     /// Maps a pending image id to a set of sizes for which that image was requested
     svg_rasterization_task_store: SvgRasterizationTaskStore,
@@ -862,7 +910,7 @@ impl ImageCacheFactory for ImageCacheFactoryImpl {
                 pending_loads: AllPendingLoads::new(),
                 completed_loads: HashMap::new(),
                 vector_images: FxHashMap::default(),
-                rasterized_vector_images: FxHashMap::default(),
+                rasterized_vector_images: Default::default(),
                 broken_image_icon_image: OnceCell::new(),
                 paint_api: paint_api.clone(),
                 pipeline_id,
@@ -1243,7 +1291,6 @@ impl ImageCache for ImageCacheImpl {
                 .rasterized_vector_images
                 .keys()
                 .filter(|(id, _size)| *id == mapped_image_id)
-                .cloned()
                 .collect::<Vec<_>>();
             for (id, requested_size) in images_to_remove {
                 store.remove_rasterized_vector_image(&id, &requested_size);
