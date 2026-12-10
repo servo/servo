@@ -24,7 +24,7 @@ use serde_json::{Map, Value};
 use servo_url::ServoUrl;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::long_string::LongStringActor;
 use crate::network_handler::Cause;
@@ -372,8 +372,8 @@ impl Actor for NetworkEventActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "network"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Network
     }
 
     fn handle_message(

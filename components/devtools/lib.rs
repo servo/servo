@@ -44,7 +44,7 @@ use servo_config::pref;
 use servo_url::ServoUrl;
 use uuid::Uuid;
 
-use crate::actor::{Actor, ActorEncode, ActorRegistry, ActorScope, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::console::{ConsoleActor, ConsoleResource, DevtoolsConsoleMessage, Root};
 use crate::actors::environment::EnvironmentActor;
@@ -388,18 +388,27 @@ impl DevtoolsInstance {
                 )) => self.handle_create_frame_actor(result_sender, pipeline_id, frame_info),
                 DevtoolsControlMsg::FromScript(ScriptToDevtoolsControlMsg::CreateObjectActor(
                     result_sender,
+                    pipeline_id,
+                    worker_id,
                     value,
-                )) => self.handle_create_object_actor(result_sender, value),
+                )) => self.handle_create_object_actor(result_sender, pipeline_id, worker_id, value),
                 DevtoolsControlMsg::FromScript(
                     ScriptToDevtoolsControlMsg::CreateEnvironmentActor(
                         result_sender,
+                        pipeline_id,
+                        worker_id,
                         environment,
                         parent,
                         actor,
                     ),
-                ) => {
-                    self.handle_create_environment_actor(result_sender, environment, parent, actor)
-                },
+                ) => self.handle_create_environment_actor(
+                    result_sender,
+                    pipeline_id,
+                    worker_id,
+                    environment,
+                    parent,
+                    actor,
+                ),
                 DevtoolsControlMsg::FromChrome(ChromeToDevtoolsControlMsg::NetworkEvent(
                     request_id,
                     network_event,
@@ -566,7 +575,7 @@ impl DevtoolsInstance {
                 .browsing_contexts
                 .entry(browsing_context_id)
                 .or_insert_with(|| {
-                    ActorRegistry::with_scope(bc_scope, || {
+                    let name: String = ActorRegistry::with_scope(bc_scope, || {
                         BrowsingContextActor::register(
                             &self.registry,
                             console_name.clone(),
@@ -579,7 +588,10 @@ impl DevtoolsInstance {
                         )
                         .name()
                         .into()
-                    })
+                    });
+                    self.registry
+                        .register_browsing_context(browsing_context_id, name.clone());
+                    name
                 });
             let browsing_context_actor = self
                 .registry
@@ -726,12 +738,7 @@ impl DevtoolsInstance {
         let scope = ActorScope::Pipeline(pipeline_id);
 
         let network_event_name = match self.actor_requests.get(&request_id) {
-            Some(name) => {
-                if event_pipeline_id.is_some() {
-                    self.registry.set_scope(name, scope);
-                }
-                name.clone()
-            },
+            Some(name) => name.clone(),
             None => ActorRegistry::with_scope(scope, || {
                 self.create_network_event_actor(request_id, browsing_context_name)
             }),
@@ -943,7 +950,7 @@ impl DevtoolsInstance {
     }
 
     fn collect_memory_reports(&self, ops: &mut MallocSizeOfOps) -> Vec<Report> {
-        let mut buckets: FxHashMap<(ActorScope, &'static str), usize> = FxHashMap::default();
+        let mut buckets: FxHashMap<(ActorScope, MemoryCategory), usize> = FxHashMap::default();
         let registry_bytes = self.registry.conditional_shallow_size_of(ops) +
             self.registry
                 .collect_memory_reports(ops, &mut |scope, category, size| {
@@ -1000,7 +1007,7 @@ impl DevtoolsInstance {
                 },
             };
             reports.push(Report {
-                path: path!["devtools", scope_segment, category],
+                path: path!["devtools", scope_segment, category.as_str()],
                 kind: ReportKind::ExplicitJemallocHeapSize,
                 size,
             });
@@ -1019,6 +1026,8 @@ impl DevtoolsInstance {
     fn handle_create_object_actor(
         &mut self,
         result_sender: GenericSender<String>,
+        pipeline_id: PipelineId,
+        worker_id: Option<WorkerId>,
         value: DebuggerValue,
     ) {
         let DebuggerValue::ObjectValue {
@@ -1032,26 +1041,33 @@ impl DevtoolsInstance {
             return;
         };
 
-        let object_actor = ObjectActor::register(
-            &self.registry,
-            actor,
-            class,
-            own_property_length,
-            preview.map(|preview| *preview),
-            prototype.map(|prototype| *prototype),
-        );
+        let scope = worker_id.map_or(ActorScope::Pipeline(pipeline_id), ActorScope::Worker);
+        let object_actor = ActorRegistry::with_scope(scope, || {
+            ObjectActor::register(
+                &self.registry,
+                actor,
+                class,
+                own_property_length,
+                preview.map(|preview| *preview),
+                prototype.map(|prototype| *prototype),
+            )
+        });
         let _ = result_sender.send(object_actor);
     }
 
     fn handle_create_environment_actor(
         &mut self,
         result_sender: GenericSender<String>,
+        pipeline_id: PipelineId,
+        worker_id: Option<WorkerId>,
         environment_info: EnvironmentInfo,
         parent: Option<String>,
         actor: Option<String>,
     ) {
-        let environment_name =
-            EnvironmentActor::register_or_update(&self.registry, environment_info, parent, actor);
+        let scope = worker_id.map_or(ActorScope::Pipeline(pipeline_id), ActorScope::Worker);
+        let environment_name = ActorRegistry::with_scope(scope, || {
+            EnvironmentActor::register_or_update(&self.registry, environment_info, parent, actor)
+        });
         let _ = result_sender.send(environment_name);
     }
 }

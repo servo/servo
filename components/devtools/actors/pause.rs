@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 
-use crate::actor::{Actor, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorRegistry, MemoryCategory, new_actor_name};
 
 /// Referenced by `ThreadActor` when replying to `interupt` messages.
 /// <https://searchfox.org/firefox-main/source/devtools/server/actors/thread.js#1699>
@@ -20,8 +20,8 @@ impl Actor for PauseActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "debugger"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Debugger
     }
 }
 

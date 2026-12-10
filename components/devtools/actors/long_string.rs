@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::protocol::ClientRequest;
 
 const INITIAL_LENGTH: usize = 500;
@@ -41,8 +41,8 @@ impl Actor for LongStringActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "objects"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Objects
     }
 
     fn handle_message(

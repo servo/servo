@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::object::ObjectPropertyDescriptor;
 use crate::protocol::ClientRequest;
 use crate::{StreamId, debugger_value_to_json};
@@ -87,8 +87,8 @@ impl Actor for PropertyIteratorActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "objects"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Objects
     }
 
     fn handle_message(

@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::inspector::accessible_walker::AccessibleWalkerActor;
 use crate::actors::inspector::simulator::SimulatorActor;
 use crate::protocol::ClientRequest;
@@ -67,8 +67,8 @@ impl Actor for AccessibilityActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "inspector"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The accesibility actor can handle the following messages:

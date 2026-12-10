@@ -24,7 +24,7 @@ use servo_base::generic_channel::{self, GenericSender, channel};
 use servo_base::id::{PipelineId, TEST_PIPELINE_ID};
 use uuid::Uuid;
 
-use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::environment::EnvironmentActor;
 use crate::actors::worker::WorkerTargetActor;
@@ -464,28 +464,25 @@ impl Actor for ConsoleActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "console"
-    }
-
-    fn active_scope(&self, registry: &ActorRegistry, _registered_scope: ActorScope) -> ActorScope {
-        match self.current_unique_id(registry) {
-            UniqueId::Pipeline(pipeline_id) => ActorScope::Pipeline(pipeline_id),
-            UniqueId::Worker(worker_id) => ActorScope::Worker(worker_id),
-        }
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Console
     }
 
     fn collect_extra_memory_reports(
         &self,
         ops: &mut MallocSizeOfOps,
-        add: &mut dyn FnMut(ActorScope, &'static str, usize),
+        add: &mut dyn FnMut(ActorScope, MemoryCategory, usize),
     ) {
         for (id, events) in self.cached_events.borrow().iter() {
             let scope = match id {
                 UniqueId::Pipeline(pipeline_id) => ActorScope::Pipeline(*pipeline_id),
                 UniqueId::Worker(worker_id) => ActorScope::Worker(*worker_id),
             };
-            add(scope, "console", id.size_of(ops) + events.size_of(ops));
+            add(
+                scope,
+                MemoryCategory::Console,
+                id.size_of(ops) + events.size_of(ops),
+            );
         }
     }
 

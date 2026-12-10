@@ -9,7 +9,7 @@ use std::sync::Arc;
 use malloc_size_of_derive::MallocSizeOf;
 use serde_json::{Map, Value};
 
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::protocol::ClientRequest;
 use crate::{EmptyReplyMsg, StreamId};
 
@@ -23,8 +23,8 @@ impl Actor for ReflowActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "inspector"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The reflow actor can handle the following messages:

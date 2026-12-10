@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::root::DescriptorTraits;
 use crate::protocol::ClientRequest;
 
@@ -43,8 +43,8 @@ impl Actor for ProcessActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "server"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Server
     }
 
     /// The process actor can handle the following messages:

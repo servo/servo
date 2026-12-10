@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::actor::{Actor, ActorEncode, ActorRegistry, ActorScope, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::console::ConsoleActor;
 use crate::actors::object::ObjectPropertyDescriptor;
 use crate::debugger_value_to_json;
@@ -61,8 +61,8 @@ impl Actor for EnvironmentActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "debugger"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Debugger
     }
 }
 
@@ -74,10 +74,6 @@ impl EnvironmentActor {
         actor_name: Option<String>,
     ) -> String {
         if let Some(actor_name) = actor_name {
-            let scope = ActorRegistry::current_scope();
-            if scope != ActorScope::Server {
-                registry.set_scope(&actor_name, scope);
-            }
             let environment_actor = registry.find::<Self>(&actor_name);
             *environment_actor.environment.borrow_mut() = environment;
             return actor_name;
@@ -109,10 +105,6 @@ impl EnvironmentActor {
     }
 
     fn recurse_identifiers(&self, registry: &ActorRegistry, prefix: &str, names: &mut Vec<String>) {
-        let scope = ActorRegistry::current_scope();
-        if scope != ActorScope::Server {
-            registry.set_scope(&self.name, scope);
-        }
         let environment = self.environment.borrow();
         names.extend(
             environment
@@ -124,27 +116,18 @@ impl EnvironmentActor {
         );
 
         if let Some(DebuggerValue::ObjectValue {
-            ref actor,
-            ref preview,
+            preview: Some(preview),
             ..
-        }) = environment.object
+        }) = &environment.object &&
+            let Some(props) = &preview.own_properties
         {
-            if scope != ActorScope::Server &&
-                let Some(object_actor) = actor
-            {
-                registry.set_scope(object_actor, scope);
-            }
-            if let Some(preview) = preview &&
-                let Some(props) = &preview.own_properties
-            {
-                names.extend(
-                    props
-                        .iter()
-                        .map(|p| &p.name)
-                        .filter(|name| ConsoleActor::autocomplete_match(prefix, name))
-                        .cloned(),
-                );
-            }
+            names.extend(
+                props
+                    .iter()
+                    .map(|p| &p.name)
+                    .filter(|name| ConsoleActor::autocomplete_match(prefix, name))
+                    .cloned(),
+            );
         }
 
         if let Some(parent_name) = &self.parent_name {
@@ -157,10 +140,6 @@ impl EnvironmentActor {
 
 impl ActorEncode<EnvironmentActorMsg> for EnvironmentActor {
     fn encode(&self, registry: &ActorRegistry) -> EnvironmentActorMsg {
-        let scope = ActorRegistry::current_scope();
-        if scope != ActorScope::Server {
-            registry.set_scope(&self.name, scope);
-        }
         let parent = self
             .parent_name
             .as_ref()

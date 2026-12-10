@@ -14,7 +14,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::protocol::ClientRequest;
 
 #[derive(MallocSizeOf)]
@@ -34,8 +34,8 @@ impl Actor for CssPropertiesActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "inspector"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The css properties actor can handle the following messages:

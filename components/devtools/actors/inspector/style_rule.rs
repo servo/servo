@@ -19,7 +19,7 @@ use serde_json::{Map, Value};
 use servo_base::generic_channel;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::inspector::node::NodeActor;
 use crate::actors::inspector::walker::WalkerActor;
 use crate::protocol::ClientRequest;
@@ -93,8 +93,8 @@ impl Actor for StyleRuleActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "inspector"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The style rule configuration actor can handle the following messages:
@@ -153,16 +153,13 @@ impl StyleRuleActor {
         node: String,
         selector: Option<MatchedRule>,
     ) -> Arc<Self> {
-        let scope = registry
-            .scope_of(&node)
-            .unwrap_or_else(ActorRegistry::current_scope);
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
             node_name: node,
             selector,
         };
-        registry.register_with_scope::<Self>(actor, scope)
+        registry.register::<Self>(actor)
     }
 
     pub fn applied(&self, registry: &ActorRegistry) -> Option<AppliedRule> {

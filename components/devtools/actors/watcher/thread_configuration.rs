@@ -11,7 +11,7 @@ use std::sync::Arc;
 use malloc_size_of_derive::MallocSizeOf;
 use serde_json::{Map, Value};
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::protocol::ClientRequest;
 use crate::{ActorMsg, EmptyReplyMsg, StreamId};
 
@@ -26,8 +26,8 @@ impl Actor for ThreadConfigurationActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "debugger"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Debugger
     }
 
     /// The thread configuration actor can handle the following messages:

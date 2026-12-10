@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::protocol::{ActorDescription, ClientRequest, Method};
 
 #[derive(MallocSizeOf)]
@@ -59,8 +59,8 @@ impl Actor for PerformanceActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "server"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Server
     }
 
     fn handle_message(

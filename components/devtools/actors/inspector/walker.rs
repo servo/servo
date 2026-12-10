@@ -17,7 +17,8 @@ use serde_json::{self, Map, Value};
 use servo_base::generic_channel;
 
 use crate::actor::{
-    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, DowncastableActorArc, new_actor_name,
+    Actor, ActorEncode, ActorError, ActorRegistry, DowncastableActorArc, MemoryCategory,
+    new_actor_name,
 };
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::inspector::layout::LayoutInspectorActor;
@@ -128,12 +129,8 @@ impl Actor for WalkerActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "inspector"
-    }
-
-    fn active_scope(&self, registry: &ActorRegistry, _registered_scope: ActorScope) -> ActorScope {
-        ActorScope::Pipeline(self.browsing_context_actor(registry).pipeline_id())
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The walker actor can handle the following messages:

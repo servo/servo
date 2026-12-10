@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use servo_base::generic_channel::GenericSender;
 use servo_base::id::PipelineId;
 
-use crate::actor::{Actor, ActorRegistry, ActorScope, new_actor_name};
+use crate::actor::{Actor, ActorRegistry, new_actor_name};
 use crate::actors::timeline::HighResolutionStamp;
 
 #[derive(MallocSizeOf)]
@@ -45,7 +45,7 @@ impl FramerateActor {
         };
 
         actor.start_recording();
-        registry.register_with_scope(actor, ActorScope::Pipeline(pipeline_id));
+        registry.register(actor);
         actor_name
     }
 

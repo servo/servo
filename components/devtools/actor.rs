@@ -22,6 +22,7 @@ use serde_json::{Map, Value, json};
 use servo_base::id::{BrowsingContextId, PipelineId};
 
 use crate::StreamId;
+use crate::actors::browsing_context::BrowsingContextActor;
 use crate::protocol::{ClientRequest, DevtoolsConnection, JsonPacketStream};
 
 /// Error replies.
@@ -83,6 +84,34 @@ pub(crate) enum ActorScope {
     Worker(WorkerId),
 }
 
+/// Subsystem category of a DevTools actor for `about:memory` reporting.
+#[derive(Clone, Copy, Debug, Eq, Hash, MallocSizeOf, PartialEq)]
+pub(crate) enum MemoryCategory {
+    Console,
+    Debugger,
+    Inspector,
+    Network,
+    Objects,
+    Server,
+    Sources,
+    Target,
+}
+
+impl MemoryCategory {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Console => "console",
+            Self::Debugger => "debugger",
+            Self::Inspector => "inspector",
+            Self::Network => "network",
+            Self::Objects => "objects",
+            Self::Server => "server",
+            Self::Sources => "sources",
+            Self::Target => "target",
+        }
+    }
+}
+
 thread_local! {
     static CURRENT_SCOPE: Cell<ActorScope> = const { Cell::new(ActorScope::Server) };
 }
@@ -113,16 +142,13 @@ pub(crate) trait Actor: Any + ActorAsAny + Send + Sync + MallocSizeOf {
     }
     fn name(&self) -> &str;
     fn cleanup(&self, _id: StreamId) {}
-    fn memory_category(&self) -> &'static str {
-        "target"
-    }
-    fn active_scope(&self, _registry: &ActorRegistry, registered_scope: ActorScope) -> ActorScope {
-        registered_scope
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Target
     }
     fn collect_extra_memory_reports(
         &self,
         _ops: &mut MallocSizeOfOps,
-        _add: &mut dyn FnMut(ActorScope, &'static str, usize),
+        _add: &mut dyn FnMut(ActorScope, MemoryCategory, usize),
     ) {
     }
 }
@@ -235,6 +261,7 @@ impl<'a> Drop for WriteGuard<'a> {
 struct ActorRegistryInner {
     actors: HashSet<RegisteredActor>,
     actor_scopes: HashMap<String, ActorScope>,
+    browsing_contexts: HashMap<BrowsingContextId, String>,
     script_to_actor: HashMap<String, String>,
     actor_to_script: HashMap<String, String>,
     source_actor_names: HashMap<PipelineId, Vec<String>>,
@@ -263,10 +290,6 @@ impl ActorRegistry {
 }
 
 impl ActorRegistry {
-    pub(crate) fn current_scope() -> ActorScope {
-        CURRENT_SCOPE.with(Cell::get)
-    }
-
     pub(crate) fn with_scope<R>(scope: ActorScope, f: impl FnOnce() -> R) -> R {
         let previous = CURRENT_SCOPE.with(|cell| cell.replace(scope));
         let _guard = ScopeGuard { previous };
@@ -276,11 +299,7 @@ impl ActorRegistry {
     /// Add an actor to the registry of known actors that can receive messages,
     /// attributing it to the current thread-local [`ActorScope`].
     pub(crate) fn register<T: Actor>(&self, actor: T) -> Arc<T> {
-        self.register_with_scope(actor, Self::current_scope())
-    }
-
-    /// Add an actor to the registry under an explicit [`ActorScope`].
-    pub(crate) fn register_with_scope<T: Actor>(&self, actor: T, scope: ActorScope) -> Arc<T> {
+        let scope = CURRENT_SCOPE.with(Cell::get);
         let actor = Arc::new(actor);
         let mut lock = self.write();
         lock.actor_scopes.insert(actor.name().to_owned(), scope);
@@ -288,12 +307,14 @@ impl ActorRegistry {
         actor
     }
 
-    pub(crate) fn scope_of(&self, name: &str) -> Option<ActorScope> {
-        self.read().actor_scopes.get(name).copied()
-    }
-
-    pub(crate) fn set_scope(&self, name: &str, scope: ActorScope) {
-        self.write().actor_scopes.insert(name.to_owned(), scope);
+    pub(crate) fn register_browsing_context(
+        &self,
+        browsing_context_id: BrowsingContextId,
+        actor_name: String,
+    ) {
+        self.write()
+            .browsing_contexts
+            .insert(browsing_context_id, actor_name);
     }
 
     /// Find an actor by registered name
@@ -329,7 +350,7 @@ impl ActorRegistry {
             return Err(());
         };
 
-        let (actor, registered_scope) = {
+        let (actor, registered_scope, browsing_context_actor_name) = {
             let lock = self.read();
             let actor = lock
                 .actors
@@ -340,7 +361,11 @@ impl ActorRegistry {
                 .get(actor_name)
                 .copied()
                 .unwrap_or(ActorScope::Server);
-            (actor, scope)
+            let browsing_context_actor_name = match scope {
+                ActorScope::BrowsingContext(id) => lock.browsing_contexts.get(&id).cloned(),
+                _ => None,
+            };
+            (actor, scope, browsing_context_actor_name)
         };
         match actor {
             None => {
@@ -355,8 +380,15 @@ impl ActorRegistry {
                     );
                     return Ok(());
                 };
-                let active_scope = actor.active_scope(self, registered_scope);
-                if let Err(error) = Self::with_scope(active_scope, || {
+                // Shared browsing-context actors (`WalkerActor`, `PageStyleActor`, `ConsoleActor`,
+                // etc.) handle client requests on behalf of that browsing context's active pipeline.
+                let message_scope = match browsing_context_actor_name {
+                    Some(bc_name) => ActorScope::Pipeline(
+                        self.find::<BrowsingContextActor>(&bc_name).pipeline_id(),
+                    ),
+                    None => registered_scope,
+                };
+                if let Err(error) = Self::with_scope(message_scope, || {
                     ClientRequest::handle(stream.clone(), actor_name, |req| {
                         actor.handle_message(req, self, msg_type, msg, stream_id)
                     })
@@ -443,17 +475,18 @@ impl ActorRegistry {
         }
     }
 
-    /// Measure all actors and inline source contents by [`ActorScope`] and category,
+    /// Measure all actors and inline source contents by [`ActorScope`] and [`MemoryCategory`],
     /// returning the heap bytes used by [`ActorRegistry`] bookkeeping tables themselves.
     pub(crate) fn collect_memory_reports(
         &self,
         ops: &mut MallocSizeOfOps,
-        add: &mut dyn FnMut(ActorScope, &'static str, usize),
+        add: &mut dyn FnMut(ActorScope, MemoryCategory, usize),
     ) -> usize {
         let (registry_bytes, inline_sources, actors) = {
             let lock = self.read();
             let registry_bytes = lock.actors.shallow_size_of(ops) +
                 lock.actor_scopes.size_of(ops) +
+                lock.browsing_contexts.size_of(ops) +
                 lock.script_to_actor.size_of(ops) +
                 lock.actor_to_script.size_of(ops) +
                 lock.source_actor_names.size_of(ops) +
@@ -479,7 +512,11 @@ impl ActorRegistry {
         };
 
         for (pipeline_id, size) in inline_sources {
-            add(ActorScope::Pipeline(pipeline_id), "sources", size);
+            add(
+                ActorScope::Pipeline(pipeline_id),
+                MemoryCategory::Sources,
+                size,
+            );
         }
 
         for (actor, scope) in actors {

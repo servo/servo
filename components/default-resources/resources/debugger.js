@@ -13,6 +13,17 @@ const blackboxing = new Map;
 let suspendedFrame = null;
 let lastPauseLocation = null;
 let debuggerPaused = false;
+let currentDebuggee = null;
+
+function withDebuggee(pipelineId, workerId, callback) {
+    const previous = currentDebuggee;
+    currentDebuggee = { pipelineId, workerId: workerId ?? null };
+    try {
+        return callback();
+    } finally {
+        currentDebuggee = previous;
+    }
+}
 
 // <https://searchfox.org/firefox-main/source/devtools/server/actors/thread.js#155>
 // Possible values for the `why.type` attribute in "paused" event
@@ -137,7 +148,11 @@ function createValueGrip(value, depth) {
             objectValue.preview = preview;
 
             if (!objectActorId) {
-                objectActorId = registerObjectActor(JSON.stringify({ ObjectValue: objectValue }));
+                objectActorId = registerObjectActor(
+                    currentDebuggee.pipelineId,
+                    currentDebuggee.workerId,
+                    JSON.stringify({ ObjectValue: objectValue }),
+                );
                 if (!objectActorId) {
                     console.error("[debugger] Couldn't create object actor");
                     return { ObjectValue: objectValue };
@@ -440,34 +455,35 @@ addEventListener("eval", event => {
         }
 
         // Completion values: <https://firefox-source-docs.mozilla.org/devtools/backend/protocol.html#completion-values>
-        let resultValue;
-        if (completionValue === null) {
-            resultValue = {
-                value: createValueGrip(undefined, 0),
-                hasException: false,
-            };
-        } else if ("throw" in completionValue) {
-            let exceptionMessage = null;
-            if (typeof completionValue.throw.unsafeDereference === "function") {
-                const deref = completionValue.throw.unsafeDereference();
-                if (typeof deref.message === "string") {
-                    exceptionMessage = deref.message;
+        const resultValue = withDebuggee(pipelineId, workerId, () => {
+            if (completionValue === null) {
+                return {
+                    value: createValueGrip(undefined, 0),
+                    hasException: false,
+                };
+            } else if ("throw" in completionValue) {
+                let exceptionMessage = null;
+                if (typeof completionValue.throw.unsafeDereference === "function") {
+                    const deref = completionValue.throw.unsafeDereference();
+                    if (typeof deref.message === "string") {
+                        exceptionMessage = deref.message;
+                    }
                 }
+                if (!exceptionMessage) {
+                    exceptionMessage = `Uncaught ${completionValue.throw}`;
+                }
+                return {
+                    value: createValueGrip(completionValue.throw, 0),
+                    exceptionMessage,
+                    hasException: true,
+                };
+            } else if ("return" in completionValue) {
+                return {
+                    value: createValueGrip(completionValue.return, 0),
+                    hasException: false,
+                };
             }
-            if (!exceptionMessage) {
-                exceptionMessage = `Uncaught ${completionValue.throw}`;
-            }
-            resultValue = {
-                value: createValueGrip(completionValue.throw, 0),
-                exceptionMessage,
-                hasException: true,
-            };
-        } else if ("return" in completionValue) {
-            resultValue = {
-                value: createValueGrip(completionValue.return, 0),
-                hasException: false,
-            };
-        }
+        });
 
         evalResult(event, {
             serializedValue: JSON.stringify(resultValue.value),
@@ -564,8 +580,9 @@ addEventListener("getPossibleBreakpoints", event => {
 function createFrameActor(frame, pipelineId) {
     let frameActorId = findKeyByValue(frameActorsToFrames, frame);
     if (!frameActorId) {
+        const workerId = debuggeesToWorkerIds.get(frame.script.global) ?? null;
         // TODO: Check if we already have an actor for this frame
-        frameActorId = registerFrameActor(pipelineId, {
+        frameActorId = withDebuggee(pipelineId, workerId, () => registerFrameActor(pipelineId, {
             // TODO: Some properties throw if terminated is true
             // TODO: arguments: frame.arguments,
             displayName: frame.script.displayName ?? null,
@@ -575,7 +592,7 @@ function createFrameActor(frame, pipelineId) {
             terminated: frame.terminated,
             type_: frame.type,
             url: frame.script.url,
-        });
+        }));
 
         if (!frameActorId) {
             console.error("[debugger] Couldn't create frame");
@@ -858,7 +875,13 @@ function createEnvironmentActor(environment) {
     info.serializedBindings = JSON.stringify(bindingVariables);
 
     let actor = environmentsToEnvironmentActors.get(environment);
-    actor = registerEnvironmentActor(info, parent, actor);
+    actor = registerEnvironmentActor(
+        currentDebuggee.pipelineId,
+        currentDebuggee.workerId,
+        info,
+        parent,
+        actor,
+    );
     environmentsToEnvironmentActors.set(environment, actor);
     return actor;
 }
@@ -889,13 +912,18 @@ function buildBindings(environment) {
 addEventListener("getEnvironment", event => {
     const { frameActorId, pipelineId } = event;
     let environment;
+    let envPipelineId = pipelineId;
+    let envWorkerId = null;
     if (frameActorId) {
-        environment = frameActorsToFrames.get(frameActorId).environment;
+        const frame = frameActorsToFrames.get(frameActorId);
+        environment = frame.environment;
+        envPipelineId = envPipelineId ?? debuggeesToPipelineIds.get(frame.script.global);
+        envWorkerId = debuggeesToWorkerIds.get(frame.script.global) ?? null;
     } else {
         environment = findDebuggeeByPipelineId(pipelineId).asEnvironment();
     }
 
-    const actor = createEnvironmentActor(environment);
+    const actor = withDebuggee(envPipelineId, envWorkerId, () => createEnvironmentActor(environment));
     getEnvironmentResult(actor);
 });
 

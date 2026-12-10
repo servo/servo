@@ -9,7 +9,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Deserialize;
 use serde_json::Map;
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::thread::ThreadActor;
 use crate::protocol::ClientRequest;
@@ -40,8 +40,8 @@ impl Actor for BreakpointListActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "debugger"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Debugger
     }
 
     fn handle_message(

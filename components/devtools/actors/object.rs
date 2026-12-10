@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::property_iterator::{PropertyIteratorActor, PropertyIteratorEntry};
 use crate::actors::symbol_iterator::SymbolIteratorActor;
 use crate::protocol::ClientRequest;
@@ -144,8 +144,8 @@ impl Actor for ObjectActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "objects"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Objects
     }
 
     // https://searchfox.org/firefox-main/source/devtools/shared/specs/object.js
@@ -280,10 +280,6 @@ impl ObjectActor {
         prototype: Option<DebuggerValue>,
     ) -> String {
         if let Some(name) = actor_name {
-            let scope = ActorRegistry::current_scope();
-            if scope != ActorScope::Server {
-                registry.set_scope(&name, scope);
-            }
             let actor = registry.find::<Self>(&name);
             let mut data = actor.data.borrow_mut();
 

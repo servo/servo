@@ -12,7 +12,7 @@ use servo_base::generic_channel;
 use servo_base::generic_channel::GenericSender;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::long_string::{LongStringActor, LongStringObj};
 use crate::protocol::ClientRequest;
@@ -80,16 +80,8 @@ impl Actor for StyleSheetsActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "inspector"
-    }
-
-    fn active_scope(&self, registry: &ActorRegistry, _registered_scope: ActorScope) -> ActorScope {
-        ActorScope::Pipeline(
-            registry
-                .find::<BrowsingContextActor>(&self.browsing_context_name)
-                .pipeline_id(),
-        )
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
     fn handle_message(
         &self,

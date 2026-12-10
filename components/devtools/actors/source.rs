@@ -16,7 +16,9 @@ use servo_base::id::PipelineId;
 use servo_url::ServoUrl;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, DowncastableActorArc, new_actor_name};
+use crate::actor::{
+    Actor, ActorError, ActorRegistry, DowncastableActorArc, MemoryCategory, new_actor_name,
+};
 use crate::actors::breakpoint::BreakpointRequestLocation;
 use crate::protocol::ClientRequest;
 
@@ -185,8 +187,8 @@ impl Actor for SourceActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "sources"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Sources
     }
 
     fn handle_message(

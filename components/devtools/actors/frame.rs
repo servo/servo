@@ -11,7 +11,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use servo_base::generic_channel::channel;
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
 use crate::actors::environment::{EnvironmentActor, EnvironmentActorMsg};
 use crate::actors::source::SourceActor;
 use crate::protocol::{ClientRequest, JsonPacketStream};
@@ -70,8 +70,8 @@ impl Actor for FrameActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "debugger"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Debugger
     }
 
     // https://searchfox.org/firefox-main/source/devtools/shared/specs/frame.js

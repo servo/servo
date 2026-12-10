@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 
-use crate::actor::{Actor, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorRegistry, MemoryCategory, new_actor_name};
 
 #[derive(MallocSizeOf)]
 pub(crate) struct SymbolIteratorActor {
@@ -26,7 +26,7 @@ impl Actor for SymbolIteratorActor {
         &self.name
     }
 
-    fn memory_category(&self) -> &'static str {
-        "objects"
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Objects
     }
 }
