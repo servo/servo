@@ -158,6 +158,12 @@ pub enum DomMutation {
         attribute_name: String,
         new_value: Option<String>,
     },
+    ChildListModified {
+        node: String,
+        added: Vec<String>,
+        removed: Vec<String>,
+        num_children: u32,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
@@ -440,6 +446,8 @@ pub enum DevtoolScriptControlMsg {
         GenericSender<Option<String>>,
         GetHTMLType,
     ),
+    /// Replace a given node with the result of parsing the given HTML.
+    SetOuterHTML(PipelineId, String, String),
     /// Update a given node's attributes with a list of modifications.
     ModifyAttribute(PipelineId, String, Vec<AttrModification>),
     /// Update a given node's style rules with a list of modifications.

@@ -4,6 +4,8 @@
 
 use std::cell::LazyCell;
 
+#[cfg(feature = "devtools")]
+use devtools_traits::{DomMutation, ScriptToDevtoolsControlMsg};
 use dom_struct::dom_struct;
 use html5ever::{LocalName, Namespace, ns};
 use js::context::JSContext;
@@ -19,12 +21,18 @@ use crate::dom::bindings::codegen::Bindings::MutationObserverBinding::{
     MutationCallback, MutationObserverInit,
 };
 use crate::dom::bindings::error::{Error, Fallible};
+#[cfg(feature = "devtools")]
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::DOMString;
+#[cfg(feature = "devtools")]
+use crate::dom::globalscope::GlobalScope;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::mutationrecord::MutationRecord;
 use crate::dom::node::Node;
+#[cfg(feature = "devtools")]
+use crate::dom::node::NodeTraits;
 use crate::dom::window::Window;
 use crate::event_loop::script_thread::ScriptThread;
 
@@ -108,6 +116,9 @@ impl MutationObserver {
     ) where
         F: FnOnce() -> Mutation<'a>,
     {
+        #[cfg(feature = "devtools")]
+        Self::notify_devtools(target, &attr_type);
+
         if !target.global().as_window().get_exists_mut_observer() {
             return;
         }
@@ -240,6 +251,47 @@ impl MutationObserver {
         // Step 5 Queue a mutation observer microtask.
         let mutation_observers = ScriptThread::mutation_observers();
         mutation_observers.queue_mutation_observer_microtask(cx);
+    }
+}
+
+#[cfg(feature = "devtools")]
+impl MutationObserver {
+    fn notify_devtools<'a, F>(target: &Node, mutation: &LazyCell<Mutation<'a>, F>)
+    where
+        F: FnOnce() -> Mutation<'a>,
+    {
+        let window = target.owner_window();
+        if !window.live_devtools_updates() {
+            return;
+        }
+        let global = window.upcast::<GlobalScope>();
+        let Some(sender) = global.devtools_chan() else {
+            return;
+        };
+        let pipeline_id = global.pipeline_id();
+        if !ScriptThread::devtools_want_updates_for_node(pipeline_id, target) {
+            return;
+        }
+        let Mutation::ChildList { added, removed, .. } = &**mutation else {
+            return;
+        };
+        let known_node_ids = |nodes: &Option<&[&Node]>| -> Vec<String> {
+            nodes
+                .unwrap_or_default()
+                .iter()
+                .filter(|node| ScriptThread::devtools_want_updates_for_node(pipeline_id, node))
+                .map(|node| node.unique_id(pipeline_id))
+                .collect()
+        };
+        let _ = sender.send(ScriptToDevtoolsControlMsg::DomMutation(
+            pipeline_id,
+            DomMutation::ChildListModified {
+                node: target.unique_id(pipeline_id),
+                added: known_node_ids(added),
+                removed: known_node_ids(removed),
+                num_children: target.children_count(),
+            },
+        ));
     }
 }
 

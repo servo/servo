@@ -44,6 +44,7 @@ use crate::dom::bindings::codegen::Bindings::ElementBinding::ElementMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLElementBinding::HTMLElementMethods;
 use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeConstants;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
+use crate::dom::bindings::codegen::UnionTypes::TrustedHTMLOrNullIsEmptyString;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
@@ -863,6 +864,36 @@ pub(crate) fn handle_get_inner_or_outer_html(
     });
 
     reply.send(selector).unwrap();
+}
+
+pub(crate) fn handle_set_outer_html(
+    cx: &mut JSContext,
+    state: &DevtoolsState,
+    documents: &DocumentCollection,
+    pipeline: PipelineId,
+    node_id: &str,
+    value: String,
+) {
+    let Some(document) = documents.find_document(pipeline) else {
+        return warn!("Document for pipeline id {} is not found", pipeline);
+    };
+    let mut realm = enter_auto_realm(cx, document.window());
+    let cx = &mut realm.current_realm();
+
+    let Some(node) = state.find_node_by_unique_id(pipeline, node_id) else {
+        return warn!(
+            "Node id {} for pipeline id {} is not found",
+            node_id, pipeline
+        );
+    };
+    let Some(element) = node.downcast::<Element>() else {
+        return warn!("Node id {} is not an element", node_id);
+    };
+
+    let value = TrustedHTMLOrNullIsEmptyString::NullIsEmptyString(DOMString::from(value));
+    if let Err(error) = element.SetOuterHTML(cx, value) {
+        warn!("Failed to set outerHTML of node {}: {:?}", node_id, error);
+    }
 }
 
 pub(crate) fn handle_modify_attribute(
