@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use app_units::Au;
-use euclid::Rect;
+use euclid::{Rect, Size2D};
 use layout_api::{ContainerTimingRecord, LCPCandidate};
 use malloc_size_of_derive::MallocSizeOf;
 use paint_api::display_list::PaintTimingReport;
@@ -18,7 +18,7 @@ use servo_geometry::FastLayoutTransform;
 use servo_url::ServoUrl;
 use style::dom::OpaqueNode;
 use style::properties::ComputedValues;
-use webrender_api::units::{LayoutRect, LayoutSize};
+use webrender_api::units::{LayoutPixel, LayoutRect, LayoutSize};
 
 use super::painted_region::PaintedRegion;
 use crate::fragment_tree::{BaseFragment, FragmentFlags, Tag};
@@ -306,7 +306,7 @@ impl PaintTimingHandler {
         &self,
         intersection_rect: LayoutRect,
         candidate_type: LCPCandidateType<'_>,
-    ) -> Option<(usize, usize, usize)> {
+    ) -> Option<(usize, Size2D<u32, LayoutPixel>)> {
         // Step 1. Let width be intersectionRect's width, rounded up to the
         // nearest integer.
         let mut width = intersection_rect.width().ceil();
@@ -399,7 +399,7 @@ impl PaintTimingHandler {
 
         // Step 9: Return an effective visual size result with size set to size,
         // width set to width, and height set to height.
-        Some((size as usize, width as usize, height as usize))
+        Some((size as usize, Size2D::new(width as u32, height as u32)))
     }
 
     /// <https://www.w3.org/TR/largest-contentful-paint/#compute-a-new-largest-contentful-paint-candidate>
@@ -453,7 +453,7 @@ impl PaintTimingHandler {
                 self.effective_visual_size(intersection_rect, LCPCandidateType::Image(&record));
 
             // Step 4.5. If result is null, continue.
-            let Some((size, width, height)) = result else {
+            let Some((size, dimensions)) = result else {
                 continue;
             };
             // Step 4.6. If result's size is less than or equal to
@@ -469,8 +469,7 @@ impl PaintTimingHandler {
             new_candidate = Some(LCPCandidate::new(
                 self.next_lcp_candidate_id(),
                 size,
-                width,
-                height,
+                dimensions,
                 record.url,
                 record.tag.map(|tag| tag.node),
                 record.load_time,
@@ -511,7 +510,7 @@ impl PaintTimingHandler {
             let result = self.effective_visual_size(intersection_rect, LCPCandidateType::Text);
 
             // Step 5.5. If result is null, continue.
-            let Some((size, width, height)) = result else {
+            let Some((size, dimensions)) = result else {
                 continue;
             };
             // Step 5.6. If result's size is less than or equal to
@@ -527,8 +526,7 @@ impl PaintTimingHandler {
             new_candidate = Some(LCPCandidate::new(
                 self.next_lcp_candidate_id(),
                 size,
-                width,
-                height,
+                dimensions,
                 None,
                 Some(record.tag.node),
                 None,

@@ -4,12 +4,14 @@
 
 //! Definitions for the largest-contentful-paint candidate.
 
+use euclid::Size2D;
 use malloc_size_of_derive::MallocSizeOf;
 use serde::{Deserialize, Serialize};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::id::LCPCandidateID;
 use servo_url::ServoUrl;
 use style::dom::OpaqueNode;
+use webrender_api::units::LayoutPixel;
 
 /// A largest-contentful-paint candidate
 ///
@@ -21,9 +23,8 @@ pub struct LCPCandidate {
     /// <https://www.w3.org/TR/largest-contentful-paint/#largest-contentful-paint-candidate-size>
     pub size: usize,
     /// <https://www.w3.org/TR/largest-contentful-paint/#largest-contentful-paint-candidate-width>
-    pub width: usize,
     /// <https://www.w3.org/TR/largest-contentful-paint/#largest-contentful-paint-candidate-height>
-    pub height: usize,
+    pub dimensions: Size2D<u32, LayoutPixel>,
     /// <https://www.w3.org/TR/largest-contentful-paint/#largestcontentfulpaint-url>
     pub url: Option<ServoUrl>,
     /// The time at which image finished loading, None for text candidates.
@@ -37,8 +38,7 @@ impl LCPCandidate {
     pub fn new(
         id: LCPCandidateID,
         size: usize,
-        width: usize,
-        height: usize,
+        dimensions: Size2D<u32, LayoutPixel>,
         url: Option<ServoUrl>,
         node: Option<OpaqueNode>,
         load_time: Option<CrossProcessInstant>,
@@ -46,8 +46,7 @@ impl LCPCandidate {
         Self {
             id,
             size,
-            width,
-            height,
+            dimensions,
             url,
             node,
             load_time,
