@@ -90,7 +90,7 @@ use app_units::{Au, MAX_AU};
 use atomic_refcell::AtomicRef;
 use bitflags::bitflags;
 use construct::InlineFormattingContextBuilder;
-use fonts::{BaselineSet, FontMetrics, FontMetricsType, FontRef, ShapedTextSlice};
+use fonts::{BaselineSet, FontMetrics, FontRef, ShapedTextSlice, TypographicMode};
 use icu_locale_core::LanguageIdentifier;
 use icu_properties::props::{EnumeratedProperty, LineBreak as ICULineBreak};
 use icu_segmenter::options::{LineBreakOptions, LineBreakStrictness, LineBreakWordOption};
@@ -2769,7 +2769,7 @@ impl InlineContainerState {
                     // > modes when text-orientation is sideways. Equivalent to central in vertical
                     // > writing modes when text-orientation is mixed or upright.
                     DominantBaseline::Auto
-                        if self.style.typographic_mode() == FontMetricsType::Horizontal =>
+                        if self.style.typographic_mode() == TypographicMode::Horizontal =>
                     {
                         AlignmentBaseline::Alphabetic
                     },
@@ -3009,18 +3009,18 @@ impl IndependentFormattingContext {
     fn baseline_set(&self, content_baseline: Option<Au>, ascent: Au, descent: Au) -> BaselineSet {
         let metrics_type = self.style().typographic_mode();
         let alphabetic = match metrics_type {
-            FontMetricsType::Horizontal => Au::zero(),
-            FontMetricsType::Vertical => -descent,
+            TypographicMode::Horizontal => Au::zero(),
+            TypographicMode::Vertical => -descent,
         };
         let midpoint = (ascent - descent).scale_by(0.5);
         let central = match metrics_type {
-            FontMetricsType::Horizontal => midpoint,
+            TypographicMode::Horizontal => midpoint,
             // The content baseline of an atomic with vertical metrics is the central baseline,
             // so that becomes the origin of the set.
-            FontMetricsType::Vertical if content_baseline.is_some() => Au::zero(),
+            TypographicMode::Vertical if content_baseline.is_some() => Au::zero(),
             // When there is no content baseline with vertical metrics, the central baseline must
             // be synthesized halfway between line-under and line-over.
-            FontMetricsType::Vertical => midpoint,
+            TypographicMode::Vertical => midpoint,
         };
 
         // From <https://drafts.csswg.org/css-inline-3/#baseline-synthesis-box>:

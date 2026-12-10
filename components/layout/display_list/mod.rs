@@ -11,7 +11,7 @@ use app_units::{AU_PER_PX, Au};
 use clip::Clip;
 pub(crate) use clip::ClipId;
 use euclid::{Box2D, Point2D, Rect, Scale, SideOffsets2D, Size2D, UnknownUnit, Vector2D};
-use fonts::{FontMetrics, FontMetricsType, ShapedTextSlice};
+use fonts::{FontMetrics, TypographicMode, ShapedTextSlice};
 use gradient::WebRenderGradient;
 use layout_api::ReflowStatistics;
 use paint_api::display_list::{PaintDisplayListInfo, SpatialTreeNodeInfo};
@@ -1242,7 +1242,7 @@ impl Fragment {
         // `writing-mode: vertical-*` here.
         let mut fragment_baseline = text_run_baseline;
         if orientation == TypesetOrientation::VerticalSidewaysRight &&
-            metrics_type == FontMetricsType::Vertical
+            metrics_type == TypographicMode::Vertical
         {
             fragment_baseline = fragment_baseline.translate(Vector2D::new(
                 fragment.font.vertical_baselines().alphabetic,
@@ -2977,9 +2977,9 @@ impl TextFragment {
     /// need refinement once we support `text-underline-position`.
     fn underline_zero_position(&self, metrics: &FontMetrics) -> Au {
         match self.style().typographic_mode() {
-            FontMetricsType::Horizontal => Au::zero(),
+            TypographicMode::Horizontal => Au::zero(),
             // This matches Gecko's calculation of the underline position for vertical text.
-            FontMetricsType::Vertical => metrics.em_size.scale_by(0.5),
+            TypographicMode::Vertical => metrics.em_size.scale_by(0.5),
         }
     }
 
@@ -2987,9 +2987,9 @@ impl TextFragment {
     /// positive values moving toward line-under side.
     fn underline_gap(&self, metrics: &FontMetrics) -> Au {
         match self.style().typographic_mode() {
-            FontMetricsType::Horizontal => -metrics.underline_offset,
+            TypographicMode::Horizontal => -metrics.underline_offset,
             // This matches Gecko's calculation of the underline gap for vertical text.
-            FontMetricsType::Vertical => -metrics.underline_offset.scale_by(0.5),
+            TypographicMode::Vertical => -metrics.underline_offset.scale_by(0.5),
         }
     }
 

@@ -18,7 +18,7 @@ use embedder_traits::{
 };
 use encoding_rs::ISO_8859_8;
 use euclid::{Point2D, Rect, Scale, Size2D};
-use fonts::{FontContext, FontContextWebFontMethods, FontMetricsType};
+use fonts::{FontContext, FontContextWebFontMethods, TypographicMode};
 use fonts_traits::{StylesheetWebFontLoadFinishedCallback, WebFontSetDifference};
 use icu_locale_core::subtags::Language;
 use layout_api::{
@@ -1995,9 +1995,9 @@ impl FontMetricsProvider for LayoutFontMetricsProvider {
         };
 
         let metrics_type = if vertical {
-            FontMetricsType::Vertical
+            TypographicMode::Vertical
         } else {
-            FontMetricsType::Horizontal
+            TypographicMode::Horizontal
         };
         let first_font_metrics = first_font.metrics(metrics_type);
 
