@@ -359,7 +359,11 @@ pub(crate) trait ComputedValuesExt {
     fn effective_z_index(&self, fragment_flags: FragmentFlags) -> i32;
     fn effective_overflow(&self, fragment_flags: FragmentFlags) -> AxesOverflow;
     fn used_transform_style(&self, fragment_flags: FragmentFlags) -> ComputedTransformStyle;
-    fn establishes_block_formatting_context(&self, fragment_flags: FragmentFlags) -> bool;
+    fn establishes_block_formatting_context(
+        &self,
+        fragment_flags: FragmentFlags,
+        parent_box_style: &Self,
+    ) -> bool;
     fn establishes_stacking_context(&self, fragment_flags: FragmentFlags) -> bool;
     fn establishes_scroll_container(&self, fragment_flags: FragmentFlags) -> bool;
     fn establishes_or_extends_3d_rendering_context(&self, fragment_flags: FragmentFlags) -> bool;
@@ -765,7 +769,11 @@ impl ComputedValuesExt for ComputedValues {
     /// NOTE: This should be kept in sync with the checks in `impl
     /// TElement::compute_layout_damage` for `ServoLayoutElement` in
     /// `components/script/layout_dom/element.rs`.
-    fn establishes_block_formatting_context(&self, fragment_flags: FragmentFlags) -> bool {
+    fn establishes_block_formatting_context(
+        &self,
+        fragment_flags: FragmentFlags,
+        parent_box_style: &Self,
+    ) -> bool {
         if self.establishes_scroll_container(fragment_flags) {
             return true;
         }
@@ -784,6 +792,15 @@ impl ComputedValuesExt for ComputedValues {
         // for block containers, but we do not support subgrid containers yet which is the
         // only other case.
         if self.get_position().align_content.primary() != AlignFlags::NORMAL {
+            return true;
+        }
+
+        // Per <https://www.w3.org/TR/css-writing-modes-4/#block-flow>:
+        // > If a box has a different writing-mode value than its parent box (i.e. nearest
+        // > ancestor without display: contents): [...]
+        // > - If the box is a block container, then it establishes an independent block
+        // >   formatting context.
+        if self.get_writing_mode() != parent_box_style.get_writing_mode() {
             return true;
         }
 

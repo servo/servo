@@ -101,6 +101,7 @@ impl BlockLevelCreator {
         display_inside: DisplayInside,
         contents: Contents,
         propagated_data: PropagatedBoxTreeData,
+        parent_box_style: &ComputedValues,
     ) -> Self {
         match contents {
             Contents::NonReplaced(contents) => match display_inside {
@@ -110,7 +111,8 @@ impl BlockLevelCreator {
                     // already checked that the former is not the case.
                     // TODO(#39932): empty flags are wrong when propagating `overflow` to the viewport.
                     if !info.style.establishes_block_formatting_context(
-                        FragmentFlags::empty()
+                        FragmentFlags::empty(),
+                        parent_box_style,
                     ) =>
                 {
                     Self::SameFormattingContextBlock(
@@ -606,6 +608,7 @@ impl<'dom> BlockContainerBuilder<'dom, '_> {
             display_inside,
             contents,
             propagated_data,
+            &self.info.style,
         );
         let job = BlockLevelJob {
             info: info.clone(),
