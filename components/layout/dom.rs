@@ -949,14 +949,23 @@ impl<'dom> NodeExt<'dom> for ServoLayoutNode<'dom> {
                         else {
                             return false;
                         };
-                        if !matches!(
+                        let Some(parent_box) = independent_formatting_context.base.parent_box()
+                        else {
+                            // Above we already returned false for the root element.
+                            return false;
+                        };
+                        let block_level_creator = parent_box.with_base(|parent_box_base| {
                             BlockLevelCreator::new_for_inflow_block_level_element(
                                 &info,
                                 display_inside,
                                 contents.into_inner().unwrap_or_else(compute_contents),
                                 independent_formatting_context.propagated_data,
-                            ),
-                            BlockLevelCreator::Independent { .. }
+                                &parent_box_base.style,
+                            )
+                        });
+                        if !matches!(
+                            block_level_creator,
+                            Some(BlockLevelCreator::Independent { .. })
                         ) {
                             return false;
                         }
