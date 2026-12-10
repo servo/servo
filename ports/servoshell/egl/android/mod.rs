@@ -51,15 +51,6 @@ unsafe extern "C" {
     fn ANativeWindow_fromSurface(env: *mut jni::sys::JNIEnv, surface: jobject) -> *mut c_void;
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn android_main() {
-    // FIXME(mukilan): this android_main is only present to stop
-    // the java side 'System.loadLibrary('servoshell') call from
-    // failing due to undefined reference to android_main introduced
-    // by winit's android-activity crate. There is no way to disable
-    // this currently.
-}
-
 fn call<F>(env: &mut Env, f: F)
 where
     F: FnOnce(&App),
