@@ -138,13 +138,6 @@ pub trait PlatformFontMethods: Sized {
     /// returned font is `self`.
     fn copy_with_synthetic_bold(self) -> Result<Self, &'static str>;
 
-    /// Create a platform font with synthetic oblique from an existing font.
-    ///
-    /// `self` is consumed to work around platform differences. On some platforms, making a font
-    /// have synthetic oblique requires creating an entirely new font face, whereas on others the
-    /// returned font is `self`.
-    fn copy_with_synthetic_oblique(self) -> Result<Self, &'static str>;
-
     fn glyph_index(&self, codepoint: char) -> Option<GlyphId>;
     fn glyph_h_advance(&self, _: GlyphId) -> Option<FractionalPixel>;
 
@@ -159,9 +152,6 @@ pub trait PlatformFontMethods: Sized {
     fn webrender_font_instance_platform_options(&self) -> FontInstancePlatformOptions {
         Default::default()
     }
-
-    /// Return the value of the `synthetic_oblique` field.
-    fn synthetic_oblique(&self) -> bool;
 }
 
 // Used to abstract over the shaper's choice of fixed int representation.
@@ -307,6 +297,9 @@ pub struct Font {
     /// This is the name as it is declared in the `name` table, *not* the name provided by the system
     /// font service.
     family_name: OnceLock<Result<Atom, NoUsableFamilyName>>,
+
+    /// Whether or not synthetic oblique is applied ot this font.
+    synthetic_oblique: bool,
 }
 
 /// An error indicating that the `name` table contained no usable family names.
@@ -386,32 +379,29 @@ impl Font {
         // See <https://learn.microsoft.com/en-us/typography/opentype/spec/fvar>:
         // The OpenType specification doesn't mention that any axis tag (i.e. 'wght', 'ital', etc.)
         // is mandatory. This means that even if an OpenType font is a variable font, we cannot
-        // assume that the font can provide bolded or italicized typeface.
+        // assume that the font can provide a bold or italic typeface.
         //
-        // Therefore, add the following checks: if we need a bolded typeface, check if `wght` axis
-        // exists. If it doesn't exist, apply synthetic bold. Similarly, if we need an italicized
+        // Therefore, add the following checks: if we need a bold typeface, check if the `wght` axis
+        // exists. If it doesn't exist, apply synthetic bold. Similarly, if we need an italic
         // typeface, check if either the `ital` or `slnt` axes exist. If both of them don't exist,
         // apply synthetic oblique.
-        {
-            let template_descriptor = template.descriptor();
-            if Font::should_apply_synthetic_bold(
-                &descriptor,
-                &template_descriptor,
-                &skrifa_font,
-                &variation_axes,
-            ) {
-                handle = handle.copy_with_synthetic_bold()?;
-            }
-
-            if Font::should_apply_synthetic_oblique(
-                &descriptor,
-                &template_descriptor,
-                &skrifa_font,
-                &variation_axes,
-            ) {
-                handle = handle.copy_with_synthetic_oblique()?;
-            }
+        let template_descriptor = template.descriptor();
+        if Font::should_apply_synthetic_bold(
+            &descriptor,
+            &template_descriptor,
+            &skrifa_font,
+            &variation_axes,
+        ) {
+            handle = handle.copy_with_synthetic_bold()?;
         }
+
+        let synthetic_oblique = Font::should_apply_synthetic_oblique(
+            &descriptor,
+            &template_descriptor,
+            &skrifa_font,
+            &variation_axes,
+        );
+        drop(template_descriptor);
 
         Ok(Font {
             handle,
@@ -431,6 +421,7 @@ impl Font {
             synthesized_small_caps,
             has_color_bitmap_or_colr_table: OnceLock::new(),
             family_name: Default::default(),
+            synthetic_oblique,
         })
     }
 
@@ -440,10 +431,20 @@ impl Font {
         skrifa_font: &SkrifaFont,
         variation_axes: &VariationAxes,
     ) -> bool {
+        // We must be requesting a bold font.
+        if descriptor.weight < FontWeight::BOLD_THRESHOLD {
+            return false;
+        }
+        // If font synthesis for the weight is disabled by the descriptor, never synthesize.
+        if !matches!(descriptor.synthesis_weight, FontSynthesis::Auto) {
+            return false;
+        }
+        // Only apply synthetic bold if the font does not claim to be bold.
+        if template_descriptor.weight.1 >= FontWeight::BOLD_THRESHOLD {
+            return false;
+        }
+        // The font is not a variable font that has a variation in the weight axis.
         !variation_axes.contains(VariationAxes::WGHT) &&
-            descriptor.weight >= FontWeight::BOLD_THRESHOLD &&
-            matches!(descriptor.synthesis_weight, FontSynthesis::Auto) &&
-            template_descriptor.weight.1 < FontWeight::BOLD_THRESHOLD &&
             skrifa_font.default_attributes().weight < Weight::SEMI_BOLD
     }
 
@@ -453,15 +454,29 @@ impl Font {
         skrifa_font: &SkrifaFont,
         variation_axes: &VariationAxes,
     ) -> bool {
+        // We must be requesting an italic or oblique font.
+        if descriptor.style == FontStyle::NORMAL {
+            return false;
+        }
+        // If font synthesis for the style is disabled by the descriptor, never synthesize.
+        if descriptor.synthesis_style == FontSynthesisStyle::None {
+            return false;
+        }
+        if descriptor.synthesis_style == FontSynthesisStyle::ObliqueOnly &&
+            descriptor.style == FontStyle::ITALIC
+        {
+            return false;
+        }
+        // Only apply synthetic oblique if the font does not claim to be italic or oblique.
+        if template_descriptor.style.0 != FontStyle::NORMAL ||
+            template_descriptor.style.1 != FontStyle::NORMAL
+        {
+            return false;
+        }
+        // The font is not a variable font that has a variation in the italic or slant axis.
         !(variation_axes.contains(VariationAxes::ITAL) ||
             variation_axes.contains(VariationAxes::SLNT)) &&
-            descriptor.style != FontStyle::NORMAL &&
-            (matches!(descriptor.synthesis_style, FontSynthesisStyle::Auto) ||
-                (matches!(descriptor.synthesis_style, FontSynthesisStyle::ObliqueOnly) &&
-                    !matches!(descriptor.style, FontStyle::ITALIC))) &&
-            (template_descriptor.style.0 == FontStyle::NORMAL &&
-                template_descriptor.style.1 == FontStyle::NORMAL) &&
-            skrifa_font.default_attributes().style != Style::Normal
+            skrifa_font.default_attributes().style == Style::Normal
     }
 
     /// A unique identifier for the font, allowing comparison.
@@ -741,16 +756,16 @@ impl Font {
 
     pub fn webrender_font_instance_options(
         &self,
-        descriptor: &FontDescriptor,
+        extra_font_instance_flags: FontInstanceFlags,
     ) -> FontInstanceOptions {
-        let angle = if descriptor.style == FontStyle::ITALIC {
+        let angle = if self.descriptor.style == FontStyle::ITALIC {
             FontStyle::DEFAULT_OBLIQUE_DEGREES as f32
         } else {
-            descriptor.style.oblique_degrees()
+            self.descriptor.style.oblique_degrees()
         };
         FontInstanceOptions {
-            flags: self.handle.webrender_font_instance_flags(),
-            synthetic_italics: if self.handle.synthetic_oblique() {
+            flags: self.handle.webrender_font_instance_flags() | extra_font_instance_flags,
+            synthetic_italics: if self.synthetic_oblique {
                 SyntheticItalics::from_degrees(angle)
             } else {
                 SyntheticItalics::disabled()
@@ -824,7 +839,7 @@ impl Font {
     }
 
     pub fn synthetic_oblique(&self) -> bool {
-        self.handle.synthetic_oblique()
+        self.synthetic_oblique
     }
 }
 
