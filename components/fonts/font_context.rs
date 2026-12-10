@@ -140,7 +140,7 @@ pub struct FontContext {
     /// resolved [`FontGroup`] which contains information about all fonts that
     /// can be selected with that style.
     #[conditional_malloc_size_of]
-    resolved_font_groups: RwLock<HashMap<FontGroupCacheKey, FontGroupRef>>,
+    resolved_font_groups: RwLock<FxHashMap<FontGroupCacheKey, FontGroupRef>>,
 
     web_fonts: CrossThreadFontStore,
 
@@ -150,7 +150,7 @@ pub struct FontContext {
 
     /// A collection of WebRender [`FontInstanceKey`]s generated for the web fonts that
     /// this [`FontContext`] controls.
-    webrender_font_instance_keys: RwLock<HashMap<FontParameters, FontInstanceKey>>,
+    webrender_font_instance_keys: RwLock<FxHashMap<FontParameters, FontInstanceKey>>,
 
     /// The data for each web font [`FontIdentifier`]. This data might be used by more than one
     /// [`FontTemplate`] as each identifier refers to a URL.
