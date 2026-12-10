@@ -11,7 +11,7 @@ use app_units::{AU_PER_PX, Au};
 use clip::Clip;
 pub(crate) use clip::ClipId;
 use euclid::{Box2D, Point2D, Rect, Scale, SideOffsets2D, Size2D, UnknownUnit, Vector2D};
-use fonts::{FontMetrics, TypographicMode, ShapedTextSlice};
+use fonts::{FontMetrics, ShapedTextSlice, TypographicMode};
 use gradient::WebRenderGradient;
 use layout_api::ReflowStatistics;
 use paint_api::display_list::{PaintDisplayListInfo, SpatialTreeNodeInfo};
@@ -2657,15 +2657,19 @@ impl TextFragment {
             .sum()
     }
 
+    /// Get the text selection rectangle given the inline start and inline end lengths in this
+    /// [`TextFragment`]. The `rect_for_block` argument is used to limit the rectangle in the block
+    /// direction, for instance so that it takes the entire line rect for non-empty selections.
     fn text_selection_rectangle(
         &self,
+        state: &TraversalState,
         inline_start: Au,
         inline_end: Au,
-        rect_for_inline: &PhysicalRect<Au>,
         rect_for_block: &PhysicalRect<Au>,
     ) -> LayoutRect {
         let orientation = self.orientation;
-        let paint_origin = orientation.line_left_and_line_over_corner(rect_for_inline);
+        let paint_origin = orientation
+            .line_left_and_line_over_corner(&self.base.rect().translate(state.origin.to_vector()));
         let start = paint_origin + orientation.line_right_advance_to_physical(inline_start);
         let end = paint_origin + orientation.line_right_advance_to_physical(inline_end);
         if orientation == TypesetOrientation::Horizontal {
@@ -2695,9 +2699,8 @@ impl TextFragment {
 
         let inline_start = self.inline_advance_of_selection_offset(selection_character_range.start);
         let inline_end = self.inline_advance_of_selection_offset(selection_character_range.end);
-        let fragment_rect = self.base.rect().translate(state.origin.to_vector());
         let selection_rect =
-            self.text_selection_rectangle(inline_start, inline_end, &fragment_rect, line_box_rect);
+            self.text_selection_rectangle(state, inline_start, inline_end, line_box_rect);
 
         let unfocused_color = *UNFOCUSED_SELECTION_COLOR;
         let selected_style = self.selected_style();
@@ -2732,9 +2735,9 @@ impl TextFragment {
         let fragment_rect = self.base.rect().translate(state.origin.to_vector());
         let inline_offset = self.inline_advance_of_selection_offset(selection_offset);
         let caret_rect = self.text_selection_rectangle(
+            state,
             inline_offset,
             inline_offset + INSERTION_POINT_LOGICAL_WIDTH,
-            &fragment_rect,
             &fragment_rect,
         );
 
