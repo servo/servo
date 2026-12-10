@@ -85,6 +85,7 @@ use style::context::QuirksMode;
 use style::dom::OpaqueNode;
 use style::invalidation::element::restyle_hints::RestyleHint;
 use style::selector_parser::Snapshot;
+use style::servo::selector_parser::SnapshotFlags;
 use style::shared_lock::{SharedRwLock, SharedRwLockReadGuard};
 use style::str::{split_html_space_chars, str_join};
 use style::stylesheet_set::DocumentStylesheetSet;
@@ -5046,7 +5047,12 @@ impl Document {
         })
     }
 
-    pub(crate) fn element_attr_will_change(&self, el: &Element, attr: AttrRef<'_>) {
+    pub(crate) fn element_attr_will_change(
+        &self,
+        cx: &mut JSContext,
+        el: &Element,
+        attr: AttrRef<'_>,
+    ) {
         if !el.upcast::<Node>().is_connected() {
             // Disconnected elements don’t need styling, and will get a full restyle when/if
             // connected later. For elements created by scripts, it is common to set attributes
@@ -5085,17 +5091,19 @@ impl Document {
 
         let snapshot = entry.snapshot.as_mut().unwrap();
         if attr.local_name() == &local_name!("id") {
-            if snapshot.id_changed {
+            if snapshot.id_changed() {
                 return;
             }
-            snapshot.id_changed = true;
+            snapshot.flags.insert(SnapshotFlags::ID_CHANGED);
         } else if attr.local_name() == &local_name!("class") {
-            if snapshot.class_changed {
+            if snapshot.class_changed() {
                 return;
             }
-            snapshot.class_changed = true;
+            snapshot.flags.insert(SnapshotFlags::CLASS_CHANGED);
         } else {
-            snapshot.other_attributes_changed = true;
+            snapshot
+                .flags
+                .insert(SnapshotFlags::OTHER_ATTRIBUTES_CHANGED);
         }
         let local_name = style::LocalName::cast(attr.local_name());
         if !snapshot.changed_attrs.contains(local_name) {
@@ -5109,6 +5117,9 @@ impl Document {
                 .map(|attr| (attr.as_identifier(), attr.value().clone()))
                 .collect();
             snapshot.attrs = Some(attrs);
+        }
+        if el.attribute_influences_other_pseudo_class_state(attr) {
+            el.add_other_pseudo_class_state_to_snapshot(cx, snapshot);
         }
     }
 
