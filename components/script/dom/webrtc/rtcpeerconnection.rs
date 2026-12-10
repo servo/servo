@@ -16,7 +16,7 @@ use servo_media::ServoMedia;
 use servo_media::streams::MediaStreamType;
 use servo_media::streams::registry::MediaStreamId;
 use servo_media::webrtc::{
-    BundlePolicy, DataChannelEvent, DataChannelId, DataChannelState, GatheringState, IceCandidate,
+    DataChannelEvent, DataChannelId, DataChannelState, GatheringState, IceCandidate,
     IceConnectionState, SdpType, SessionDescription, SignalingState, WebRtcController,
     WebRtcSignaller,
 };
@@ -25,15 +25,14 @@ use crate::conversions::Convert;
 use crate::dom::bindings::codegen::Bindings::RTCDataChannelBinding::RTCDataChannelInit;
 use crate::dom::bindings::codegen::Bindings::RTCIceCandidateBinding::RTCIceCandidateInit;
 use crate::dom::bindings::codegen::Bindings::RTCPeerConnectionBinding::{
-    RTCAnswerOptions, RTCBundlePolicy, RTCConfiguration, RTCIceConnectionState,
-    RTCIceGatheringState, RTCOfferOptions, RTCPeerConnectionMethods, RTCRtpTransceiverInit,
-    RTCSignalingState,
+    RTCAnswerOptions, RTCConfiguration, RTCIceConnectionState, RTCIceGatheringState,
+    RTCOfferOptions, RTCPeerConnectionMethods, RTCRtpTransceiverInit, RTCSignalingState,
 };
 use crate::dom::bindings::codegen::Bindings::RTCSessionDescriptionBinding::{
     RTCSdpType, RTCSessionDescriptionInit,
 };
-use crate::dom::bindings::codegen::UnionTypes::{MediaStreamTrackOrString, StringOrStringSequence};
-use crate::dom::bindings::error::{Error, Fallible};
+use crate::dom::bindings::codegen::UnionTypes::MediaStreamTrackOrString;
+use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
@@ -60,17 +59,19 @@ pub(crate) struct RTCPeerConnection {
     eventtarget: EventTarget,
     #[no_trace]
     controller: DomRefCell<Option<WebRtcController>>,
-    closed: Cell<bool>,
+    configuration: DomRefCell<Option<RTCConfiguration>>,
+    is_closed: Cell<bool>,
+    signaling_state: Cell<RTCSignalingState>,
+    ice_connection_state: Cell<RTCIceConnectionState>,
+    ice_gathering_state: Cell<RTCIceGatheringState>,
+    current_local_description: MutNullableDom<RTCSessionDescription>,
+    current_remote_description: MutNullableDom<RTCSessionDescription>,
+
     // Helps track state changes between the time createOffer/createAnswer
     // is called and resolved
     offer_answer_generation: Cell<u32>,
     offer_promises: DomRefCell<Vec<TracedPromise>>,
     answer_promises: DomRefCell<Vec<TracedPromise>>,
-    local_description: MutNullableDom<RTCSessionDescription>,
-    remote_description: MutNullableDom<RTCSessionDescription>,
-    gathering_state: Cell<RTCIceGatheringState>,
-    ice_connection_state: Cell<RTCIceConnectionState>,
-    signaling_state: Cell<RTCSignalingState>,
     data_channels: DomRefCell<FxHashMap<DataChannelId, Dom<RTCDataChannel>>>,
 }
 
@@ -160,15 +161,16 @@ impl RTCPeerConnection {
         RTCPeerConnection {
             eventtarget: EventTarget::new_inherited(),
             controller: DomRefCell::new(None),
-            closed: Cell::new(false),
+            configuration: DomRefCell::new(None),
+            is_closed: Cell::new(false),
+            signaling_state: Cell::new(RTCSignalingState::Stable),
+            ice_connection_state: Cell::new(RTCIceConnectionState::New),
+            ice_gathering_state: Cell::new(RTCIceGatheringState::New),
+            current_local_description: MutNullableDom::new(None),
+            current_remote_description: MutNullableDom::new(None),
             offer_answer_generation: Cell::new(0),
             offer_promises: DomRefCell::new(vec![]),
             answer_promises: DomRefCell::new(vec![]),
-            local_description: Default::default(),
-            remote_description: Default::default(),
-            gathering_state: Cell::new(RTCIceGatheringState::New),
-            ice_connection_state: Cell::new(RTCIceConnectionState::New),
-            signaling_state: Cell::new(RTCSignalingState::Stable),
             data_channels: DomRefCell::new(FxHashMap::default()),
         }
     }
@@ -177,37 +179,103 @@ impl RTCPeerConnection {
         cx: &mut JSContext,
         window: &Window,
         proto: Option<HandleObject>,
-        config: &RTCConfiguration,
     ) -> DomRoot<RTCPeerConnection> {
-        let this = reflect_weak_referenceable_dom_object_with_proto(
+        let peer_connection = reflect_weak_referenceable_dom_object_with_proto(
             cx,
             Rc::new(RTCPeerConnection::new_inherited()),
             window,
             proto,
         );
-        let signaller = this.make_signaller();
-        *this.controller.safe_borrow_mut(cx) = Some(ServoMedia::get().create_webrtc(signaller));
-        if let Some(ref servers) = config.iceServers &&
-            let Some(server) = servers.first()
-        {
-            let server = match server.urls {
-                StringOrStringSequence::String(ref s) => Some(s.clone()),
-                StringOrStringSequence::StringSequence(ref s) => s.first().cloned(),
-            };
-            if let Some(server) = server {
-                let policy = match config.bundlePolicy {
-                    RTCBundlePolicy::Balanced => BundlePolicy::Balanced,
-                    RTCBundlePolicy::Max_compat => BundlePolicy::MaxCompat,
-                    RTCBundlePolicy::Max_bundle => BundlePolicy::MaxBundle,
-                };
-                this.controller
-                    .borrow()
-                    .as_ref()
-                    .unwrap()
-                    .configure(String::from(server), policy);
+        let signaller = peer_connection.make_signaller();
+        *peer_connection.controller.safe_borrow_mut(cx) =
+            Some(ServoMedia::get().create_webrtc(signaller));
+        peer_connection
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#set-the-configuration>
+    fn set_configuration(
+        &self,
+        cx: &mut JSContext,
+        configuration: &RTCConfiguration,
+    ) -> ErrorResult {
+        // Step 1. Let connection be the target RTCPeerConnection object.
+
+        // Step 2. Let oldConfig be connection.[[Configuration]].
+        // Step 3. If oldConfig is not null, run the following steps, and if any of them fail, throw
+        // an InvalidModificationError:
+        if let Some(old_config) = &*self.configuration.borrow() {
+            // TODO:
+            // Step 3.1. If the length of configuration.certificates is different from the length of
+            // oldConfig.certificates, fail.
+            // Step 3.2. Let index be 0.
+            // Step 3.3. While index is less than the length of configuration.certificates, run the
+            // following steps:
+            // Step 3.3.1. If the ECMAScript object represented by the value of
+            // configuration.certificates at index is not the same as the ECMAScript object
+            // represented by the value of oldConfig.certificates at index, then fail.
+            // Step 3.3.2. Increment index by 1.
+
+            // Step 3.4. If the value of configuration.bundlePolicy differs from
+            // oldConfig.bundlePolicy, then fail.
+            if configuration.bundlePolicy != old_config.bundlePolicy {
+                return Err(Error::InvalidModification(Some(
+                    "Invalid modification of bundlePolicy".into(),
+                )));
+            }
+
+            // Step 3.5. If the value of configuration.rtcpMuxPolicy differs from
+            // oldConfig.rtcpMuxPolicy, then fail.
+            if configuration.rtcpMuxPolicy != old_config.rtcpMuxPolicy {
+                return Err(Error::InvalidModification(Some(
+                    "Invalid modification of rtcpMuxPolicy".into(),
+                )));
+            }
+
+            // Step 3.6. If the value of configuration.iceCandidatePoolSize differs from
+            // oldConfig.iceCandidatePoolSize, and setLocalDescription has already been called, then
+            // fail.
+            // FIXME: Track whether setLocalDescription has already been called.
+            if configuration.iceCandidatePoolSize != old_config.iceCandidatePoolSize {
+                return Err(Error::InvalidModification(Some(
+                    "Invalid modification of iceCandidatePoolSize".into(),
+                )));
             }
         }
-        this
+
+        // TODO:
+        // Step 4. Let iceServers be configuration.iceServers.
+        //
+        // Step 5. Truncate iceServers to the maximum number of supported elements.
+        //
+        // Step 6. For each server in iceServers, run the following steps:
+        // Step 6.1. Let urls be server.urls.
+        // Step 6.2. If urls is a string, set urls to a list consisting of just that string.
+        // Step 6.3. If urls is empty, throw a "SyntaxError" DOMException.
+        // Step 6.4. For each url in urls, run the validate an ICE server URL algorithm on url.
+        //
+        // Step 7. Set the ICE Agent's ICE transports setting to the value of
+        // configuration.iceTransportPolicy. As defined in [RFC9429] (section 4.1.18.), if the new
+        // ICE transports setting changes the existing setting, no action will be taken until the
+        // next gathering phase. If a script wants this to happen immediately, it should do an ICE
+        // restart.
+        //
+        // Step 8. Set the ICE Agent's prefetched ICE candidate pool size as defined in [RFC9429]
+        // (section 3.5.4. and section 4.1.1.) to the value of configuration.iceCandidatePoolSize.
+        // If the new ICE candidate pool size changes the existing setting, this may result in
+        // immediate gathering of new pooled candidates, or discarding of existing pooled
+        // candidates, as defined in [RFC9429] (section 4.1.18.).
+        //
+        // Step 9. Set the ICE Agent's ICE servers list to iceServers.
+        // As defined in [RFC9429] (section 4.1.18.), if a new list of servers replaces the ICE
+        // Agent's existing ICE servers list, no action will be taken until the next gathering
+        // phase. If a script wants this to happen immediately, it should do an ICE restart.
+        // However, if the ICE candidate pool has a nonzero size, any existing pooled candidates
+        // will be discarded, and new candidates will be gathered from the new servers.
+
+        // Step 10. Store configuration in the [[Configuration]] internal slot.
+        *self.configuration.safe_borrow_mut(cx.no_gc()) = Some(configuration.clone());
+
+        Ok(())
     }
 
     pub(crate) fn get_webrtc_controller(&self) -> &DomRefCell<Option<WebRtcController>> {
@@ -223,7 +291,7 @@ impl RTCPeerConnection {
     }
 
     fn on_ice_candidate(&self, cx: &mut JSContext, candidate: IceCandidate) {
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
         let candidate = RTCIceCandidate::new(
@@ -246,7 +314,7 @@ impl RTCPeerConnection {
     }
 
     fn on_negotiation_needed(&self, cx: &mut JSContext) {
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
         let event = Event::new(
@@ -260,7 +328,7 @@ impl RTCPeerConnection {
     }
 
     fn on_add_stream(&self, cx: &mut JSContext, id: MediaStreamId, ty: MediaStreamType) {
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
         let track = MediaStreamTrack::new(cx, &self.global(), id, ty);
@@ -281,7 +349,7 @@ impl RTCPeerConnection {
         channel_id: DataChannelId,
         event: DataChannelEvent,
     ) {
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
 
@@ -348,7 +416,7 @@ impl RTCPeerConnection {
     /// <https://www.w3.org/TR/webrtc/#update-ice-gathering-state>
     fn update_gathering_state(&self, cx: &mut JSContext, state: GatheringState) {
         // step 1
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
 
@@ -356,12 +424,12 @@ impl RTCPeerConnection {
         let state: RTCIceGatheringState = state.convert();
 
         // step 3
-        if state == self.gathering_state.get() {
+        if state == self.ice_gathering_state.get() {
             return;
         }
 
         // step 4
-        self.gathering_state.set(state);
+        self.ice_gathering_state.set(state);
 
         // step 5
         let event = Event::new(
@@ -390,7 +458,7 @@ impl RTCPeerConnection {
     /// <https://www.w3.org/TR/webrtc/#update-ice-connection-state>
     fn update_ice_connection_state(&self, cx: &mut JSContext, state: IceConnectionState) {
         // step 1
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
 
@@ -417,7 +485,7 @@ impl RTCPeerConnection {
     }
 
     fn update_signaling_state(&self, cx: &mut JSContext, state: SignalingState) {
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
 
@@ -506,9 +574,80 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         cx: &mut JSContext,
         window: &Window,
         proto: Option<HandleObject>,
-        config: &RTCConfiguration,
+        configuration: &RTCConfiguration,
     ) -> Fallible<DomRoot<RTCPeerConnection>> {
-        Ok(RTCPeerConnection::new(cx, window, proto, config))
+        // Step 1. If any of the steps enumerated below fails for a reason not specified here, throw
+        // an UnknownError with the message attribute set to an appropriate description.
+
+        // Step 2. Let connection be a newly created RTCPeerConnection object.
+        let connection = RTCPeerConnection::new(cx, window, proto);
+
+        // TODO:
+        // Step 3. Let connection have a [[DocumentOrigin]] internal slot, initialized to the
+        // relevant settings object's origin.
+
+        // Step 4. Let configuration be the method's first argument.
+
+        // TODO:
+        // Step 5. If the certificates value in configuration is non-empty, run the following steps
+        // for each certificate in certificates:
+        // Step 5.1. If the value of certificate.expires is less than the current time, throw an
+        // InvalidAccessError.
+        // Step 5.2. If certificate.[[Origin]] is not same origin with
+        // connection.[[DocumentOrigin]], throw an InvalidAccessError.
+        // Step 5.3. Store certificate.
+        // Step 6. Else, generate one or more new RTCCertificate instances with this
+        // RTCPeerConnection instance and store them. This MAY happen asynchronously and the value
+        // of certificates remains undefined for the subsequent steps. As noted in Section 4.3.2.3
+        // of [RFC8826], WebRTC utilizes self-signed rather than Public Key Infrastructure (PKI)
+        // certificates, so that the expiration check is to ensure that keys are not used
+        // indefinitely and additional certificate checks are unnecessary.
+        // Step 7. Initialize connection's ICE Agent.
+
+        // Step 8. Let connection have a [[Configuration]] internal slot, initialized to null. Set
+        // the configuration specified by configuration.
+        //
+        // NOTE: Internal slots are initialized by `RTCPeerConnection::new` in Step 2.
+        connection.set_configuration(cx, configuration)?;
+
+        // TODO: The list of internal slots is incomplete.
+        // Step 9. Let connection have an [[IsClosed]] internal slot, initialized to false.
+        // Step 10. Let connection have a [[NegotiationNeeded]] internal slot, initialized to false.
+        // Step 11. Let connection have an [[SctpTransport]] internal slot, initialized to null.
+        // Step 12. Let connection have an [[LastStableStateSctpTransport]] internal slot,
+        // initialized to null.
+        // Step 13. Let connection have a [[DataChannels]] internal slot, initialized to an empty
+        // ordered set.
+        // Step 14. Let connection have an [[Operations]] internal slot, representing an operations
+        // chain, initialized to an empty list.
+        // Step 15. Let connection have a [[UpdateNegotiationNeededFlagOnEmptyChain]] internal slot,
+        // initialized to false.
+        // Step 16. Let connection have an [[LastCreatedOffer]] internal slot, initialized to "".
+        // Step 17. Let connection have an [[LastCreatedAnswer]] internal slot, initialized to "".
+        // Step 18. Let connection have an [[EarlyCandidates]] internal slot, initialized to an
+        // empty list.
+        // Step 19. Let connection have an [[SignalingState]] internal slot, initialized to
+        // "stable".
+        // Step 20. Let connection have an [[IceConnectionState]] internal slot, initialized to
+        // "new".
+        // Step 21. Let connection have an [[IceGatheringState]] internal slot, initialized to
+        // "new".
+        // Step 22. Let connection have an [[ConnectionState]] internal slot, initialized to "new".
+        // Step 23. Let connection have a [[PendingLocalDescription]] internal slot, initialized to
+        // null.
+        // Step 24. Let connection have a [[CurrentLocalDescription]] internal slot, initialized to
+        // null.
+        // Step 25. Let connection have a [[PendingRemoteDescription]] internal slot, initialized to
+        // null.
+        // Step 26. Let connection have a [[CurrentRemoteDescription]] internal slot, initialized to
+        // null.
+        // Step 27. Let connection have a [[LocalIceCredentialsToReplace]] internal slot,
+        // initialized to an empty set.
+        //
+        // NOTE: Internal slots are initialized by `RTCPeerConnection::new` in Step 2.
+
+        // Step 28. Return connection.
+        Ok(connection)
     }
 
     // https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-icecandidate
@@ -596,7 +735,7 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         _options: &RTCOfferOptions,
     ) -> RootedPromise {
         let p = Promise::new_in_realm(current_realm);
-        if self.closed.get() {
+        if self.is_closed.get() {
             p.reject_error(current_realm, Error::InvalidState(None));
             return p;
         }
@@ -621,7 +760,7 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         _options: &RTCAnswerOptions,
     ) -> RootedPromise {
         let p = Promise::new_in_realm(current_realm);
-        if self.closed.get() {
+        if self.is_closed.get() {
             p.reject_error(current_realm, Error::InvalidState(None));
             return p;
         }
@@ -641,12 +780,12 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-localdescription>
     fn GetLocalDescription(&self) -> Option<DomRoot<RTCSessionDescription>> {
-        self.local_description.get()
+        self.current_local_description.get()
     }
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-remotedescription>
     fn GetRemoteDescription(&self) -> Option<DomRoot<RTCSessionDescription>> {
-        self.remote_description.get()
+        self.current_remote_description.get()
     }
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-setlocaldescription>
@@ -684,7 +823,7 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
                             desc.type_,
                             desc.sdp,
                         );
-                        this.local_description.set(Some(&desc));
+                        this.current_local_description.set(Some(&desc));
                         trusted_promise.root(current_realm).resolve_native(current_realm, &())
                     }));
                 }),
@@ -734,7 +873,7 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
                             desc.type_,
                             desc.sdp,
                         );
-                        this.remote_description.set(Some(&desc));
+                        this.current_remote_description.set(Some(&desc));
                         trusted_promise.root(current_realm).resolve_native(current_realm, &())
                     }));
                 }),
@@ -762,7 +901,7 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
 
     /// <https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-icegatheringstate>
     fn IceGatheringState(&self) -> RTCIceGatheringState {
-        self.gathering_state.get()
+        self.ice_gathering_state.get()
     }
 
     /// <https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-iceconnectionstate>
@@ -778,11 +917,11 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
     /// <https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-close>
     fn Close(&self, cx: &mut JSContext) {
         // Step 1
-        if self.closed.get() {
+        if self.is_closed.get() {
             return;
         }
         // Step 2
-        self.closed.set(true);
+        self.is_closed.set(true);
 
         // Step 4
         self.signaling_state.set(RTCSignalingState::Closed);
