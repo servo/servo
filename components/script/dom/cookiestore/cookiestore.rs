@@ -28,6 +28,7 @@ use time::OffsetDateTime;
 use crate::dom::bindings::codegen::Bindings::CookieStoreBinding::{
     CookieInit, CookieListItem, CookieStoreDeleteOptions, CookieStoreGetOptions, CookieStoreMethods,
 };
+use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::error::Error;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
@@ -193,7 +194,7 @@ impl CookieStore {
                 .task_manager()
                 .dom_manipulation_task_source()
                 .to_sendable();
-            (global.creation_url(), task_source)
+            (cookie_url(&global), task_source)
         };
 
         let context = Trusted::new(self);
@@ -219,6 +220,13 @@ impl CookieStore {
         if res.is_err() {
             error!("Failed to send cookiestore message to resource threads");
         }
+    }
+}
+
+fn cookie_url(global: &GlobalScope) -> ServoUrl {
+    match global.downcast::<Window>() {
+        Some(window) => window.Document().cookie_url(),
+        None => global.creation_url(),
     }
 }
 
@@ -292,7 +300,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         }
 
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         let name = CookieStore::normalize(&name);
 
@@ -340,7 +350,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         }
 
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         // 5. If options is empty, then return a promise rejected with a TypeError.
         // "is empty" is not strictly defined anywhere in the spec but the only value we require here is "url"
@@ -425,7 +437,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
             return p;
         }
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         // Normalize name here rather than passing the un-nomarlized name around to the resource thread and back
         let name = CookieStore::normalize(&name);
@@ -474,7 +488,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         }
 
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         let mut final_url = creation_url.clone();
 
@@ -554,7 +570,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         }
 
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         // 6.1 Let r be the result of running set a cookie with url, name, value, null, null, "/", "strict", false, and null.
         let properties = CookieInit {
@@ -618,7 +636,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         }
 
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         // 6.1. Let r be the result of running set a cookie with url, options["name"], options["value"],
         // options["expires"], options["domain"], options["path"], options["sameSite"], options["partitioned"],
@@ -674,7 +694,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         }
 
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         // 6.1. Let r be the result of running delete a cookie with url, name, null, "/", and true.
         let options = CookieStoreDeleteOptions {
@@ -733,7 +755,9 @@ impl CookieStoreMethods<crate::DomTypeHolder> for CookieStore {
         }
 
         // 4. Let url be settings’s creation URL.
-        let creation_url = global.creation_url();
+        //
+        // In line with other browsers we inherit a seperate cookie URL.
+        let creation_url = cookie_url(&global);
 
         // 6.1. Let r be the result of running delete a cookie with url, options["name"],
         // options["domain"], options["path"], and options["partitioned"].

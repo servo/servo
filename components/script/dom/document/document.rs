@@ -556,6 +556,9 @@ pub(crate) struct Document {
     /// The document's origin.
     #[no_trace]
     origin: DomRefCell<MutableOrigin>,
+    /// The URL used for cookie access when this is `about:blank` or `about:srcdoc`.
+    #[no_trace]
+    inherited_cookie_url: Option<ServoUrl>,
     /// <https://html.spec.whatwg.org/multipage/#dom-document-referrer>
     referrer: Option<String>,
     /// <https://html.spec.whatwg.org/multipage/#target-element>
@@ -1312,6 +1315,18 @@ impl Document {
 
     pub(crate) fn set_about_base_url(&self, about_base_url: Option<ServoUrl>) {
         *self.about_base_url.borrow_mut() = about_base_url;
+    }
+
+    /// The URL used for accessing cookies via the documents `CookieStore`. An `about:blank` or
+    /// `about:srcdoc` document inherits its origin from the creator.
+    pub(crate) fn cookie_url(&self) -> ServoUrl {
+        let url = self.window.as_global_scope().creation_url();
+        if (url.matches_about_blank() || url.matches_about_srcdoc()) &&
+            let Some(inherited_cookie_url) = self.inherited_cookie_url.clone()
+        {
+            return inherited_cookie_url;
+        }
+        url
     }
 
     /// <https://html.spec.whatwg.org/multipage/#fallback-base-url>
@@ -4383,6 +4398,7 @@ impl Document {
         url: Option<ServoUrl>,
         about_base_url: Option<ServoUrl>,
         origin: MutableOrigin,
+        inherited_cookie_url: Option<ServoUrl>,
         is_html_document: IsHTMLDocument,
         content_type: Option<Mime>,
         last_modified: Option<String>,
@@ -4501,6 +4517,7 @@ impl Document {
             pending_restyles: DomRefCell::new(FxHashMap::default()),
             needs_restyle: Cell::new(RestyleReason::DOMChanged),
             origin: DomRefCell::new(origin),
+            inherited_cookie_url,
             referrer,
             target_element: MutNullableDom::new(None),
             policy_container: DomRefCell::new(StdArc::new(PolicyContainer::default())),
@@ -4719,6 +4736,7 @@ impl Document {
         url: Option<ServoUrl>,
         about_base_url: Option<ServoUrl>,
         origin: MutableOrigin,
+        inherited_cookie_url: Option<ServoUrl>,
         doctype: IsHTMLDocument,
         content_type: Option<Mime>,
         last_modified: Option<String>,
@@ -4743,6 +4761,7 @@ impl Document {
             url,
             about_base_url,
             origin,
+            inherited_cookie_url,
             doctype,
             content_type,
             last_modified,
@@ -4770,6 +4789,7 @@ impl Document {
         url: Option<ServoUrl>,
         about_base_url: Option<ServoUrl>,
         origin: MutableOrigin,
+        inherited_cookie_url: Option<ServoUrl>,
         doctype: IsHTMLDocument,
         content_type: Option<Mime>,
         last_modified: Option<String>,
@@ -4795,6 +4815,7 @@ impl Document {
                 url,
                 about_base_url,
                 origin,
+                inherited_cookie_url,
                 doctype,
                 content_type,
                 last_modified,
@@ -4988,6 +5009,7 @@ impl Document {
                     None,
                     // https://github.com/whatwg/html/issues/2109
                     MutableOrigin::new(ImmutableOrigin::new_opaque()),
+                    None,
                     doctype,
                     None,
                     None,
@@ -5868,6 +5890,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
             None,
             None,
             doc.origin().clone(),
+            None,
             IsHTMLDocument::NonHTMLDocument,
             None,
             None,
@@ -5919,6 +5942,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
             Some(ServoUrl::parse("about:blank").unwrap()),
             None,
             doc.origin().clone(),
+            None,
             IsHTMLDocument::HTMLDocument,
             Some(content_type),
             None,
@@ -5972,6 +5996,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
             Some(ServoUrl::parse("about:blank").unwrap()),
             None,
             doc.origin().clone(),
+            None,
             IsHTMLDocument::HTMLDocument,
             Some(content_type),
             None,
