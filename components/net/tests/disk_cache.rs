@@ -13,12 +13,12 @@ use http_body_util::combinators::BoxBody;
 use hyper::body::Incoming;
 use hyper::{Request as HyperRequest, Response as HyperResponse};
 use net::async_runtime::{self, spawn_task};
+use net::http_cache::CacheKey;
 use net::test_util::{make_body, make_server};
 use net_traits::request::{CacheMode, Referrer, RequestBuilder};
 use net_traits::response::ResponseBody;
 use parking_lot::Mutex;
 use servo_base::id::TEST_PIPELINE_ID;
-use servo_config::opts::Opts;
 use servo_config::prefs::Preferences;
 
 use crate::{fetch_with_context, new_fetch_context_with_cache};
@@ -35,11 +35,6 @@ fn simple_disk_restore() {
         ..Default::default()
     });
 
-    servo_config::opts::initialize_options(Opts {
-        cache_directory: Some(disk_cache_path.clone()),
-        ..Default::default()
-    });
-
     let mut fetch_context = new_fetch_context_with_cache(None, None, None, Some(disk_cache_path));
     {
         let cache = &fetch_context.state.http_cache;
@@ -49,9 +44,9 @@ fn simple_disk_restore() {
         assert!(disk_cache.keys_in_database().is_empty());
     }
 
-    let mut key_to_bytes: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut key_to_bytes: HashMap<CacheKey, Vec<u8>> = HashMap::new();
 
-    // Put 4 elements in the cache
+    // Put 4 elements in the cache. As the memory size is 1, 3 should be evicted.
     for _i in 0..4 {
         let mut bytes = [0u8; 10];
         rand::fill(&mut bytes);
@@ -74,7 +69,7 @@ fn simple_disk_restore() {
             .policy_container(Default::default())
             .build();
 
-        key_to_bytes.insert(url.to_string(), bytes.to_vec());
+        key_to_bytes.insert(CacheKey::from_url(url.url()), bytes.to_vec());
 
         let _response = fetch_with_context(request, &mut fetch_context);
         server.close();
@@ -91,6 +86,7 @@ fn simple_disk_restore() {
         if disk_cache_clone.keys_in_database().len() == 3 {
             break;
         }
+        std::thread::sleep(Duration::from_millis(1));
     }
 
     let values_in_database = disk_cache.keys_in_database();
@@ -106,15 +102,11 @@ fn simple_disk_restore() {
     let state = fetch_context.state.clone();
     let key_to_bytes_clone = key_to_bytes.clone();
     spawn_task(async move {
-        let bytes = key_to_bytes_clone
-            .lock()
-            .get(&value1.as_ref().to_string())
-            .unwrap()
-            .to_owned();
+        let bytes = key_to_bytes_clone.lock().get(&value1).unwrap().to_owned();
         let mut value = state.http_cache.get_or_guard(value1).await;
         assert!(
             value.try_as_mut().is_some(),
-            "Could not restore value that was send to disk"
+            "Could not restore value that was sent to disk"
         );
         assert_eq!(
             *value.try_as_mut().unwrap().first().unwrap().body().lock(),
@@ -126,15 +118,11 @@ fn simple_disk_restore() {
     let state = fetch_context.state.clone();
     let key_to_bytes_clone = key_to_bytes.clone();
     spawn_task(async move {
-        let bytes = key_to_bytes_clone
-            .lock()
-            .get(&value2.as_ref().to_string())
-            .unwrap()
-            .to_owned();
+        let bytes = key_to_bytes_clone.lock().get(&value2).unwrap().to_owned();
         let mut value = state.http_cache.get_or_guard(value2).await;
         assert!(
             value.try_as_mut().is_some(),
-            "Could not restore value that was send to disk"
+            "Could not restore value that was sent to disk"
         );
         assert_eq!(
             *value.try_as_mut().unwrap().first().unwrap().body().lock(),

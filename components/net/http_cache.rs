@@ -224,7 +224,7 @@ impl CachedResource {
     }
 
     #[cfg(feature = "test-util")]
-    /// The body. Only used for testing.
+    #[expect(missing_docs)]
     pub fn body(&self) -> Arc<ParkingLotMutex<ResponseBody>> {
         self.body.clone()
     }
@@ -367,7 +367,7 @@ impl HttpCache {
     }
 
     #[cfg(feature = "test-util")]
-    /// Returns the disk cache struct.
+    #[expect(missing_docs)]
     pub fn disk_cache(&self) -> Option<StdArc<DiskCache>> {
         self.disk_cache.clone()
     }
