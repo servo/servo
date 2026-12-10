@@ -12,7 +12,9 @@ use style::shared_lock::{Locked, SharedRwLockReadGuard, ToCssWithGuard};
 use style::stylesheets::{CssRuleType, NestedDeclarationsRule};
 
 use super::cssrule::{CSSRule, SpecificCSSRule};
-use super::cssstyledeclaration::{CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner};
+use super::cssstyledeclaration::{
+    CSSModificationAccess, CSSPropertyDeclarationBlock, CSSStyleDeclaration, CSSStyleOwner,
+};
 use super::cssstyleproperties::CSSStyleProperties;
 use super::cssstylesheet::CSSStyleSheet;
 use crate::dom::bindings::codegen::Bindings::CSSNestedDeclarationsBinding::CSSNestedDeclarationsMethods;
@@ -102,13 +104,13 @@ impl CSSNestedDeclarationsMethods<crate::DomTypeHolder> for CSSNestedDeclaration
                 self.global().as_window(),
                 CSSStyleOwner::CSSRule(
                     Dom::from_ref(self.upcast()),
-                    RefCell::new(
+                    RefCell::new(CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
                         self.nesteddeclarationsrule
                             .borrow()
                             .read_with(&guard)
                             .block
                             .clone(),
-                    ),
+                    )),
                 ),
                 None,
                 CSSModificationAccess::ReadWrite,

@@ -16,7 +16,9 @@ use style::shared_lock::{Locked, SharedRwLockReadGuard, ToCssWithGuard};
 use style::stylesheets::{CssRuleType, CssRules, Origin, StyleRule, StylesheetInDocument};
 
 use super::cssrule::SpecificCSSRule;
-use super::cssstyledeclaration::{CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner};
+use super::cssstyledeclaration::{
+    CSSModificationAccess, CSSPropertyDeclarationBlock, CSSStyleDeclaration, CSSStyleOwner,
+};
 use super::cssstyleproperties::CSSStyleProperties;
 use super::cssstylesheet::CSSStyleSheet;
 use crate::dom::bindings::codegen::Bindings::CSSStyleRuleBinding::CSSStyleRuleMethods;
@@ -134,7 +136,9 @@ impl CSSStyleRuleMethods<crate::DomTypeHolder> for CSSStyleRule {
                 self.global().as_window(),
                 CSSStyleOwner::CSSRule(
                     Dom::from_ref(self.upcast()),
-                    RefCell::new(self.style_rule.borrow().read_with(&guard).block.clone()),
+                    RefCell::new(CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
+                        self.style_rule.borrow().read_with(&guard).block.clone(),
+                    )),
                 ),
                 None,
                 CSSModificationAccess::ReadWrite,

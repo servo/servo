@@ -61,8 +61,12 @@ pub(crate) enum CSSStyleOwner {
         Dom<CSSRule>,
         #[ignore_malloc_size_of = "Stylo"]
         #[no_trace]
-        RefCell<Arc<Locked<PropertyDeclarationBlock>>>,
+        RefCell<CSSPropertyDeclarationBlock>,
     ),
+}
+
+pub(crate) enum CSSPropertyDeclarationBlock {
+    PropertyDeclarationBlock(Arc<Locked<PropertyDeclarationBlock>>),
 }
 
 impl CSSStyleOwner {
@@ -130,11 +134,13 @@ impl CSSStyleOwner {
                 );
                 result
             },
-            CSSStyleOwner::CSSRule(ref rule, ref pdb) => {
+            CSSStyleOwner::CSSRule(ref rule, ref block) => {
                 rule.parent_stylesheet().will_modify(cx.no_gc());
                 let result = {
+                    let CSSPropertyDeclarationBlock::PropertyDeclarationBlock(ref pdb) =
+                        *block.borrow();
                     let mut guard = rule.shared_lock().write();
-                    f(&mut *pdb.borrow().write_with(&mut guard), &mut changed)
+                    f(&mut *pdb.write_with(&mut guard), &mut changed)
                 };
                 if changed {
                     rule.parent_stylesheet().notify_invalidations(cx.no_gc());
@@ -163,9 +169,11 @@ impl CSSStyleOwner {
                     f(&pdb)
                 },
             },
-            CSSStyleOwner::CSSRule(ref rule, ref pdb) => {
-                let guard = rule.shared_lock().read();
-                f(pdb.borrow().read_with(&guard))
+            CSSStyleOwner::CSSRule(ref rule, ref block) => match *block.borrow() {
+                CSSPropertyDeclarationBlock::PropertyDeclarationBlock(ref pdb) => {
+                    let guard = rule.shared_lock().read();
+                    f(pdb.read_with(&guard))
+                },
             },
         }
     }
@@ -262,8 +270,9 @@ impl CSSStyleDeclaration {
         &self,
         pdb: &Arc<Locked<PropertyDeclarationBlock>>,
     ) {
-        if let CSSStyleOwner::CSSRule(_, pdb_cell) = &self.owner {
-            *pdb_cell.borrow_mut() = pdb.clone();
+        if let CSSStyleOwner::CSSRule(_, block) = &self.owner {
+            *block.borrow_mut() =
+                CSSPropertyDeclarationBlock::PropertyDeclarationBlock(pdb.clone());
         } else {
             panic!("update_rule called on CSSStyleDeclaration with a Element owner");
         }
