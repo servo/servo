@@ -12,7 +12,7 @@ use indexmap::IndexMap;
 use log::error;
 use net_traits::fetch::headers::{get_decode_and_split_header_name, get_value_from_header_list};
 use net_traits::request::RequestBuilder;
-use net_traits::response::Response;
+use net_traits::response::{OpaqueResponseBody, Response};
 use parking_lot::Mutex;
 use servo_base::generic_channel::{self, GenericReceiver, GenericSender, RoutedReceiver};
 use servo_url::ImmutableOrigin;
@@ -56,7 +56,12 @@ trait CacheStorageEngine {
 /// <https://w3c.github.io/ServiceWorker/#dfn-request-response-list>
 struct RequestResponseList {
     /// A list of tuples consisting of a request (a request) and a response (a response)
-    list: Vec<(RequestBuilder, Response)>,
+    list: Vec<(RequestBuilder, CachedResponse)>,
+}
+
+struct CachedResponse {
+    response: Response,
+    _opaque_body: Option<OpaqueResponseBody>,
 }
 
 /// <https://w3c.github.io/ServiceWorker/#request-matches-cached-item-algorithm>
@@ -135,7 +140,12 @@ impl RequestResponseList {
                 // Step 5.3: If Request Matches Cached Item with requestQuery, cachedRequest,
                 // cachedResponse, and options returns true, then:
                 request.is_none_or(|query| {
-                    request_matches_cached_item(query, cached_request, cached_response, options)
+                    request_matches_cached_item(
+                        query,
+                        cached_request,
+                        &cached_response.response,
+                        options,
+                    )
                 })
             })
             // Step 5.3.1: Let requestCopy be a copy of cachedRequest.
@@ -146,6 +156,31 @@ impl RequestResponseList {
             .map(|(cached_request, _)| cached_request.clone())
             .collect()
     }
+
+    /// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+    fn put(&mut self, request: RequestBuilder, response: CachedResponse) -> Result<(), String> {
+        // Step 4.2.6.3: If r’s url’s scheme is not one of "http" and "https", throw a TypeError.
+        // Step 4.2.6.4: If r’s method is not `GET`, throw a TypeError.
+        if !matches!(request.url.scheme(), "http" | "https") || request.method.as_str() != "GET" {
+            return Err("Cache.put requires an HTTP(S) GET request".into());
+        }
+        // Step 4.2.6.6: Set requestResponses to the result of running Query Cache with operation’s
+        // request.
+        let options = CacheQueryOptions::default();
+        // Step 4.2.6.7: For each requestResponse of requestResponses:
+        // Step 4.2.6.7.1: Remove the item whose value matches requestResponse from cache.
+        self.list.retain(|(cached_request, cached_response)| {
+            !request_matches_cached_item(
+                &request,
+                cached_request,
+                &cached_response.response,
+                &options,
+            )
+        });
+        // Step 4.2.6.8: Append operation’s request/operation’s response to cache.
+        self.list.push((request, response));
+        Ok(())
+    }
 }
 
 struct PendingCacheOperation {
@@ -154,16 +189,40 @@ struct PendingCacheOperation {
 }
 
 impl PendingCacheOperation {
-    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
+    /// <https://w3c.github.io/ServiceWorker/#cache-interface>
     fn run(mut self) {
-        let CacheOperation::Keys {
-            request,
-            options,
-            callback,
-        } = self.operation.take().unwrap();
-        // Step 5: Run these substeps in parallel:
-        let requests = self.cache.lock().keys(request.as_deref(), &options);
-        let response = CacheOperationResponse::KeysResult(Ok(requests));
+        let (callback, response) = match self.operation.take().unwrap() {
+            CacheOperation::Keys {
+                request,
+                options,
+                callback,
+            } => {
+                // <https://w3c.github.io/ServiceWorker/#cache-keys>
+                // Step 5: Run these substeps in parallel:
+                let requests = self.cache.lock().keys(request.as_deref(), &options);
+                (callback, CacheOperationResponse::KeysResult(Ok(requests)))
+            },
+            CacheOperation::Put {
+                request,
+                response,
+                opaque_body,
+                callback,
+            } => {
+                let response = CachedResponse {
+                    response: *response,
+                    _opaque_body: opaque_body,
+                };
+                // <https://w3c.github.io/ServiceWorker/#cache-put>
+                // Step 19.2.1: Let errorData be null.
+                // Step 19.2.2: Invoke Batch Cache Operations with operations. If this throws an
+                // exception, set errorData to the exception.
+                // <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+                // Step 1: Let cache be the relevant request response list.
+                // Step 4: Try running the following substeps atomically:
+                let result = self.cache.lock().put(*request, response);
+                (callback, CacheOperationResponse::PutResult(result))
+            },
+        };
         if callback.send(response).is_err() {
             error!("Failed to send Cache operation response to script.");
         }
@@ -177,8 +236,15 @@ impl Drop for PendingCacheOperation {
             return;
         };
         let message = "The cache storage thread has stopped".to_owned();
-        let CacheOperation::Keys { callback, .. } = operation;
-        let _ = callback.send(CacheOperationResponse::KeysResult(Err(message)));
+        let (callback, response) = match operation {
+            CacheOperation::Keys { callback, .. } => {
+                (callback, CacheOperationResponse::KeysResult(Err(message)))
+            },
+            CacheOperation::Put { callback, .. } => {
+                (callback, CacheOperationResponse::PutResult(Err(message)))
+            },
+        };
+        let _ = callback.send(response);
     }
 }
 

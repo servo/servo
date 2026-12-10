@@ -5,6 +5,7 @@
 // https://w3c.github.io/ServiceWorker/#cache
 [Pref="dom_serviceworker_enabled", SecureContext, Exposed=(Window,Worker)]
 interface Cache {
+  [NewObject] Promise<undefined> put(RequestInfo request, Response response);
   // [NewObject] Promise<FrozenArray<Request>> keys(optional RequestInfo request, optional CacheQueryOptions options = {});
   // Workaround until FrozenArray get implemented.
   [NewObject] Promise<sequence<Request>> keys(optional RequestInfo request, optional CacheQueryOptions options = {});
