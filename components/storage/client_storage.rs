@@ -8,7 +8,7 @@ use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
 use servo_base::id::{BrowsingContextId, WebViewId};
 use servo_url::ImmutableOrigin;
 use storage_traits::client_storage::{
-    ClientStorageThreadHandle, ClientStorageThreadMessage, StorageProxyMap, StorageType,
+    ClientStorageThreadHandle, ClientStorageThreadMessage, StorageKey, StorageProxyMap, StorageType,
 };
 use vedro::{ClientStorageError, RegistryEngine, Shed, SqliteEngine};
 
@@ -75,14 +75,10 @@ fn storage_shed<E>(
 }
 
 /// The origin used by the registry engine for "obtain a local storage shelf".
-///
-/// Storage is unavailable for opaque origins, see
-/// <https://storage.spec.whatwg.org/#obtain-a-storage-key>.
 fn local_storage_origin(origin: &ImmutableOrigin) -> Result<String, String> {
-    if !origin.is_tuple() {
-        return Err("Storage is unavailable for opaque origins".to_owned());
-    }
-    Ok(origin.ascii_serialization().into_owned())
+    StorageKey::new(origin.clone())
+        .map(|storage_key| storage_key.serialize())
+        .ok_or_else(|| "Storage is unavailable for opaque origins".to_owned())
 }
 
 impl<E> ClientStorageThread<E>
