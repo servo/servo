@@ -1134,10 +1134,30 @@ impl ImageCache for ImageCacheImpl {
 
         let store = self.store.clone();
         self.thread_pool.spawn(move || {
-            let transform = tiny_skia::Transform::from_scale(
-                tinyskia_requested_size.width() as f32 / natural_size.width() as f32,
-                tinyskia_requested_size.height() as f32 / natural_size.height() as f32,
-            );
+            // Inline SVG is rasterized from a usvg tree whose viewBox has already been
+            // mapped into `natural_size` using the default `preserveAspectRatio` of
+            // `xMidYMid meet`. Scaling width and height independently here stretches the
+            // glyph to fill the CSS box (e.g. a `viewBox="0 0 17 32"` squeezed into an
+            // 18x18 box is squashed vertically by 1.88x). Use uniform `meet` scaling and
+            // center the result, matching other browsers. This only applies to inline
+            // SVG (`svg_id` is `Some`, coming from SVGSVGElement serialization);
+            // `<img src="*.svg">` keeps its `object-fit: fill` behaviour.
+            let natural_w = natural_size.width() as f32;
+            let natural_h = natural_size.height() as f32;
+            let requested_w = tinyskia_requested_size.width() as f32;
+            let requested_h = tinyskia_requested_size.height() as f32;
+            let transform = if svg_id.is_some() {
+                let scale = (requested_w / natural_w).min(requested_h / natural_h);
+                tiny_skia::Transform::from_scale(scale, scale).post_translate(
+                    (requested_w - natural_w * scale) / 2.0,
+                    (requested_h - natural_h * scale) / 2.0,
+                )
+            } else {
+                tiny_skia::Transform::from_scale(
+                    requested_w / natural_w,
+                    requested_h / natural_h,
+                )
+            };
             let mut pixmap = tiny_skia::Pixmap::new(
                 tinyskia_requested_size.width(),
                 tinyskia_requested_size.height(),
