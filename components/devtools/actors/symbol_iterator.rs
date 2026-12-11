@@ -6,17 +6,18 @@ use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 
-use crate::actor::{Actor, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 
 #[derive(MallocSizeOf)]
 pub(crate) struct SymbolIteratorActor {
     name: String,
+    scope: ActorScope,
 }
 
 impl SymbolIteratorActor {
-    pub fn register(registry: &ActorRegistry) -> Arc<Self> {
+    pub fn register(registry: &ActorRegistry, scope: ActorScope) -> Arc<Self> {
         let name = new_actor_name::<Self>();
-        let actor = Self { name };
+        let actor = Self { name, scope };
         registry.register::<Self>(actor)
     }
 }
@@ -24,5 +25,13 @@ impl SymbolIteratorActor {
 impl Actor for SymbolIteratorActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Objects
     }
 }

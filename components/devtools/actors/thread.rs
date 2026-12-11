@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use servo_base::generic_channel::GenericSender;
 
 use super::source::{SourceManager, SourcesReply};
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::frame::{FrameActor, FrameActorMsg};
 use crate::actors::pause::PauseActor;
@@ -111,6 +111,7 @@ impl ResumeRequest {
 #[derive(MallocSizeOf)]
 pub(crate) struct ThreadActor {
     name: String,
+    scope: ActorScope,
     pub source_manager: SourceManager,
     script_sender: GenericSender<DevtoolScriptControlMsg>,
     pub frames: AtomicRefCell<HashSet<String>>,
@@ -120,12 +121,14 @@ pub(crate) struct ThreadActor {
 impl ThreadActor {
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         script_sender: GenericSender<DevtoolScriptControlMsg>,
         browsing_context_name: Option<String>,
     ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = ThreadActor {
             name,
+            scope,
             source_manager: SourceManager::new(),
             script_sender,
             frames: Default::default(),
@@ -140,6 +143,14 @@ impl Actor for ThreadActor {
         &self.name
     }
 
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Debugger
+    }
+
     fn handle_message(
         &self,
         mut request: ClientRequest,
@@ -150,7 +161,15 @@ impl Actor for ThreadActor {
     ) -> Result<(), ActorError> {
         match msg_type {
             "attach" => {
-                let pause_actor = PauseActor::register(registry);
+                let pause_scope = match self.browsing_context_name {
+                    Some(ref browsing_context_name) => ActorScope::Pipeline(
+                        registry
+                            .find::<BrowsingContextActor>(browsing_context_name)
+                            .pipeline_id(),
+                    ),
+                    None => self.scope,
+                };
+                let pause_actor = PauseActor::register(registry, pause_scope);
                 let msg = ThreadAttached {
                     from: self.name().into(),
                     type_: "paused".to_owned(),

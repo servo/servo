@@ -16,7 +16,10 @@ use servo_base::id::PipelineId;
 use servo_url::ServoUrl;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, DowncastableActorArc, new_actor_name};
+use crate::actor::{
+    Actor, ActorError, ActorRegistry, ActorScope, DowncastableActorArc, MemoryCategory,
+    new_actor_name,
+};
 use crate::actors::breakpoint::BreakpointRequestLocation;
 use crate::protocol::ClientRequest;
 
@@ -88,6 +91,7 @@ impl SourceManager {
 pub(crate) struct SourceActor {
     /// Actor name.
     name: String,
+    scope: ActorScope,
 
     /// URL of the script, or URL of the page for inline scripts.
     url: ServoUrl,
@@ -147,6 +151,7 @@ impl SourceActor {
     #[expect(clippy::too_many_arguments)]
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         pipeline_id: PipelineId,
         url: ServoUrl,
         content: Option<String>,
@@ -158,6 +163,7 @@ impl SourceActor {
         let name = new_actor_name::<Self>();
         let actor = Self {
             name: name.clone(),
+            scope,
             url,
             content: AtomicRefCell::new(content),
             content_type,
@@ -183,6 +189,14 @@ impl SourceActor {
 impl Actor for SourceActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Sources
     }
 
     fn handle_message(

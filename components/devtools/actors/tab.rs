@@ -18,7 +18,9 @@ use serde_json::{Map, Value};
 use servo_base::generic_channel;
 use servo_url::ServoUrl;
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::browsing_context::{BrowsingContextActor, BrowsingContextActorMsg};
 use crate::actors::root::{DescriptorTraits, RootActor};
 use crate::actors::watcher::{WatcherActor, WatcherActorMsg};
@@ -65,12 +67,21 @@ struct GetWatcherReply {
 #[derive(MallocSizeOf)]
 pub(crate) struct TabDescriptorActor {
     name: String,
+    scope: ActorScope,
     pub browsing_context_name: String,
 }
 
 impl Actor for TabDescriptorActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Target
     }
 
     /// The tab actor can handle the following messages:
@@ -172,12 +183,17 @@ impl Actor for TabDescriptorActor {
 }
 
 impl TabDescriptorActor {
-    pub(crate) fn register(registry: &ActorRegistry, browsing_context_name: String) -> Arc<Self> {
+    pub(crate) fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        browsing_context_name: String,
+    ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let root_actor = registry.find::<RootActor>("root");
         root_actor.tabs.borrow_mut().push(name.clone());
         let actor = Self {
             name,
+            scope,
             browsing_context_name,
         };
         registry.register::<Self>(actor)

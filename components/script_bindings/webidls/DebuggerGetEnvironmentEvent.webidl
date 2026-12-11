@@ -12,6 +12,8 @@ interface DebuggerGetEnvironmentEvent : Event {
 
 partial interface DebuggerGlobalScope {
     DOMString? registerEnvironmentActor(
+        PipelineIdInit pipelineId,
+        DOMString? workerId,
         EnvironmentInfo result,
         DOMString? parent,
         optional DOMString? actor = null

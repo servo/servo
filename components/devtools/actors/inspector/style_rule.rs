@@ -19,7 +19,9 @@ use serde_json::{Map, Value};
 use servo_base::generic_channel;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::inspector::node::NodeActor;
 use crate::actors::inspector::walker::WalkerActor;
 use crate::protocol::ClientRequest;
@@ -84,6 +86,7 @@ pub(crate) struct StyleRuleActorMsg {
 #[derive(MallocSizeOf)]
 pub(crate) struct StyleRuleActor {
     name: String,
+    scope: ActorScope,
     node_name: String,
     selector: Option<MatchedRule>,
 }
@@ -91,6 +94,14 @@ pub(crate) struct StyleRuleActor {
 impl Actor for StyleRuleActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The style rule configuration actor can handle the following messages:
@@ -146,12 +157,14 @@ impl Actor for StyleRuleActor {
 impl StyleRuleActor {
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         node: String,
         selector: Option<MatchedRule>,
     ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
+            scope,
             node_name: node,
             selector,
         };

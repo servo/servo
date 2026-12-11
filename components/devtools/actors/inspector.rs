@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{self, Map, Value};
 
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::inspector::highlighter::HighlighterActor;
 use crate::actors::inspector::page_style::{PageStyleActor, PageStyleMsg};
 use crate::actors::inspector::walker::{WalkerActor, WalkerMsg};
@@ -56,6 +56,7 @@ struct SupportsHighlightersReply {
 #[derive(MallocSizeOf)]
 pub(crate) struct InspectorActor {
     name: String,
+    scope: ActorScope,
     highlighter_name: String,
     page_style_name: String,
     pub(crate) walker_name: String,
@@ -64,6 +65,14 @@ pub(crate) struct InspectorActor {
 impl Actor for InspectorActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     fn handle_message(
@@ -114,13 +123,19 @@ impl Actor for InspectorActor {
 }
 
 impl InspectorActor {
-    pub fn register(registry: &ActorRegistry, browsing_context_name: String) -> Arc<Self> {
-        let highlighter_actor = HighlighterActor::register(registry, browsing_context_name.clone());
-        let page_style_actor = PageStyleActor::register(registry);
-        let walker_actor = WalkerActor::register(registry, browsing_context_name);
+    pub fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        browsing_context_name: String,
+    ) -> Arc<Self> {
+        let highlighter_actor =
+            HighlighterActor::register(registry, scope, browsing_context_name.clone());
+        let page_style_actor = PageStyleActor::register(registry, scope);
+        let walker_actor = WalkerActor::register(registry, scope, browsing_context_name);
 
         let actor = Self {
             name: new_actor_name::<InspectorActor>(),
+            scope,
             highlighter_name: highlighter_actor.name().into(),
             page_style_name: page_style_actor.name().into(),
             walker_name: walker_actor.name().into(),

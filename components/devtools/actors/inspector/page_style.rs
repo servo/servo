@@ -17,7 +17,9 @@ use serde_json::{self, Map, Value};
 use servo_base::generic_channel::{self};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::inspector::node::NodeActor;
 use crate::actors::inspector::style_rule::{AppliedRule, ComputedDeclaration, StyleRuleActor};
 use crate::actors::inspector::walker::{WalkerActor, find_child};
@@ -93,11 +95,20 @@ pub(crate) struct PageStyleMsg {
 #[derive(MallocSizeOf)]
 pub(crate) struct PageStyleActor {
     pub name: String,
+    scope: ActorScope,
 }
 
 impl Actor for PageStyleActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The page style actor can handle the following messages:
@@ -130,9 +141,9 @@ impl Actor for PageStyleActor {
 }
 
 impl PageStyleActor {
-    pub fn register(registry: &ActorRegistry) -> Arc<Self> {
+    pub fn register(registry: &ActorRegistry, scope: ActorScope) -> Arc<Self> {
         let name = new_actor_name::<Self>();
-        let actor = Self { name };
+        let actor = Self { name, scope };
         registry.register::<Self>(actor)
     }
 
@@ -198,6 +209,7 @@ impl PageStyleActor {
                         .or_insert_with(|| {
                             StyleRuleActor::register(
                                 registry,
+                                node_actor.scope(),
                                 node_actor.name().into(),
                                 (matched_rule.stylesheet_index != usize::MAX)
                                     .then_some(matched_rule.clone()),
@@ -255,7 +267,7 @@ impl PageStyleActor {
             .borrow_mut()
             .entry(style_attribute_rule)
             .or_insert_with(|| {
-                StyleRuleActor::register(registry, node_name.into(), None)
+                StyleRuleActor::register(registry, node_actor.scope(), node_name.into(), None)
                     .name()
                     .into()
             })

@@ -90,7 +90,7 @@ addEventListener("addDebuggee", event => {
 
 // Convert debuggee value to property descriptor value
 // <https://searchfox.org/firefox-main/source/devtools/server/actors/object/utils.js#116>
-function createValueGrip(value, depth) {
+function createValueGrip(value, depth, scope) {
     switch (typeof value) {
         case "undefined":
             return "VoidValue";
@@ -129,7 +129,7 @@ function createValueGrip(value, depth) {
             };
             // Debugger.Object - get preview using registered previewers
             // <https://firefox-source-docs.mozilla.org/devtools-user/debugger-api/debugger.object/index.html>
-            const preview = getPreview(value, depth + 1);
+            const preview = getPreview(value, depth + 1, scope);
             if (!preview) {
                 // Reusing an actor with a stored preview can cause recursion, we should handle it properly at some point.
                 return { ObjectValue: objectValue };
@@ -137,7 +137,11 @@ function createValueGrip(value, depth) {
             objectValue.preview = preview;
 
             if (!objectActorId) {
-                objectActorId = registerObjectActor(JSON.stringify({ ObjectValue: objectValue }));
+                objectActorId = registerObjectActor(
+                    scope.pipelineId,
+                    scope.workerId,
+                    JSON.stringify({ ObjectValue: objectValue }),
+                );
                 if (!objectActorId) {
                     console.error("[debugger] Couldn't create object actor");
                     return { ObjectValue: objectValue };
@@ -153,7 +157,7 @@ function createValueGrip(value, depth) {
 
 // Extract own properties from a debuggee object
 // <https://firefox-source-docs.mozilla.org/devtools-user/debugger-api/debugger.object/index.html#function-properties-of-the-debugger-object-prototype>
-function extractOwnProperties(obj, depth) {
+function extractOwnProperties(obj, depth, scope) {
     const ownProperties = [];
     let totalLength = 0;
 
@@ -175,16 +179,16 @@ function extractOwnProperties(obj, depth) {
                     enumerable: desc.enumerable ?? false,
                     writable: desc.writable ?? false,
                     isAccessor: desc.get !== undefined || desc.set !== undefined,
-                    value: createValueGrip(undefined, depth + 1),
+                    value: createValueGrip(undefined, depth + 1, scope),
                 };
 
                 if (desc.value !== undefined) {
-                    prop.value = createValueGrip(desc.value, depth + 1);
+                    prop.value = createValueGrip(desc.value, depth + 1, scope);
                 } else if (desc.get) {
                     try {
                         const result = desc.get.call(obj);
                         if (result && "return" in result) {
-                            prop.value = createValueGrip(result.return, depth + 1);
+                            prop.value = createValueGrip(result.return, depth + 1, scope);
                         }
                     } catch (e) { }
                 }
@@ -292,7 +296,7 @@ setGetFunctionParameterNamesCallback(fn => {
 });
 
 // <https://searchfox.org/mozilla-central/source/devtools/server/actors/object/previewers.js#125>
-previewers.Function = [ function FunctionPreviewer(obj, depth) {
+previewers.Function = [ function FunctionPreviewer(obj, depth, scope) {
     let functionDetails = {
         name: obj.name,
         displayName: obj.displayName,
@@ -306,7 +310,7 @@ previewers.Function = [ function FunctionPreviewer(obj, depth) {
         return undefined;
     }
 
-    const { ownProperties, ownPropertiesLength } = extractOwnProperties(obj, depth);
+    const { ownProperties, ownPropertiesLength } = extractOwnProperties(obj, depth, scope);
     preview.ownProperties = ownProperties;
     preview.ownPropertiesLength = ownPropertiesLength;
 
@@ -314,7 +318,7 @@ previewers.Function = [ function FunctionPreviewer(obj, depth) {
 } ];
 
 // <https://searchfox.org/mozilla-central/source/devtools/server/actors/object/previewers.js#172>
-previewers.Array = [ function ArrayPreviewer(obj, depth) {
+previewers.Array = [ function ArrayPreviewer(obj, depth, scope) {
     const lengthDescriptor = obj.getOwnPropertyDescriptor("length");
     const arrayLength = lengthDescriptor ? lengthDescriptor.value : 0;
 
@@ -327,7 +331,7 @@ previewers.Array = [ function ArrayPreviewer(obj, depth) {
     for (let i = 0; i < arrayLength; i++) {
         const desc = obj.getOwnPropertyDescriptor(i);
         if (desc && desc.value !== undefined) {
-            preview.items.push(createValueGrip(desc.value, depth + 1));
+            preview.items.push(createValueGrip(desc.value, depth + 1, scope));
         }
     }
 
@@ -335,7 +339,7 @@ previewers.Array = [ function ArrayPreviewer(obj, depth) {
 } ];
 
 // <https://searchfox.org/firefox-main/source/devtools/server/actors/object/property-iterator.js#298>
-function enumMapEntries(obj, depth) {
+function enumMapEntries(obj, depth, scope) {
     const entries = makeDebuggeeIterator(callPropertyOnObject(obj, "entries"));
     return {
         *[Symbol.iterator]() {
@@ -343,14 +347,14 @@ function enumMapEntries(obj, depth) {
                 yield [
                     getProperty(entry, 0),
                     getProperty(entry, 1),
-                ].map(value => createValueGrip(value, depth));
+                ].map(value => createValueGrip(value, depth, scope));
             }
         }
     };
 }
 
 // <https://searchfox.org/firefox-main/source/devtools/server/actors/object/previewers.js#450>
-previewers.Map = [ function MapPreviewer(object, depth) {
+previewers.Map = [ function MapPreviewer(object, depth, scope) {
     const size = getProperty(object, "size");
     if (typeof size !== "number") {
         return undefined;
@@ -362,7 +366,7 @@ previewers.Map = [ function MapPreviewer(object, depth) {
     }
 
     preview.entries = [];
-    for (const entry of enumMapEntries(object, depth)) {
+    for (const entry of enumMapEntries(object, depth, scope)) {
         preview.entries.push(entry);
     }
 
@@ -371,27 +375,27 @@ previewers.Map = [ function MapPreviewer(object, depth) {
 
 // Generic fallback for object previewer
 // <https://searchfox.org/mozilla-central/source/devtools/server/actors/object/previewers.js#856>
-previewers.Object = [ function ObjectPreviewer(obj, depth) {
+previewers.Object = [ function ObjectPreviewer(obj, depth, scope) {
     let preview = { kind: "Object" };
     if (depth > 1) {
        return undefined;
     }
 
-    const { ownProperties, ownPropertiesLength } = extractOwnProperties(obj, depth);
+    const { ownProperties, ownPropertiesLength } = extractOwnProperties(obj, depth, scope);
     preview.ownProperties = ownProperties;
     preview.ownPropertiesLength = ownPropertiesLength;
 
     return preview;
 } ];
 
-function getPreview(obj, depth) {
+function getPreview(obj, depth, scope) {
     const className = obj.class;
 
     // <https://searchfox.org/mozilla-central/source/devtools/server/actors/object.js#295>
     const typePreviewers = previewers[className] || previewers.Object;
     for (const previewer of typePreviewers) {
         try {
-            const result = previewer(obj, depth);
+            const result = previewer(obj, depth, scope);
             if (result) return result;
         } catch (e) {
             console.error(`[debugger] Couldn't populate ${className} preview: ${e}`);
@@ -440,10 +444,11 @@ addEventListener("eval", event => {
         }
 
         // Completion values: <https://firefox-source-docs.mozilla.org/devtools/backend/protocol.html#completion-values>
+        const scope = { pipelineId, workerId: workerId ?? null };
         let resultValue;
         if (completionValue === null) {
             resultValue = {
-                value: createValueGrip(undefined, 0),
+                value: createValueGrip(undefined, 0, scope),
                 hasException: false,
             };
         } else if ("throw" in completionValue) {
@@ -458,13 +463,13 @@ addEventListener("eval", event => {
                 exceptionMessage = `Uncaught ${completionValue.throw}`;
             }
             resultValue = {
-                value: createValueGrip(completionValue.throw, 0),
+                value: createValueGrip(completionValue.throw, 0, scope),
                 exceptionMessage,
                 hasException: true,
             };
         } else if ("return" in completionValue) {
             resultValue = {
-                value: createValueGrip(completionValue.return, 0),
+                value: createValueGrip(completionValue.return, 0, scope),
                 hasException: false,
             };
         }
@@ -564,6 +569,10 @@ addEventListener("getPossibleBreakpoints", event => {
 function createFrameActor(frame, pipelineId) {
     let frameActorId = findKeyByValue(frameActorsToFrames, frame);
     if (!frameActorId) {
+        const scope = {
+            pipelineId,
+            workerId: debuggeesToWorkerIds.get(frame.script.global) ?? null,
+        };
         // TODO: Check if we already have an actor for this frame
         frameActorId = registerFrameActor(pipelineId, {
             // TODO: Some properties throw if terminated is true
@@ -571,7 +580,7 @@ function createFrameActor(frame, pipelineId) {
             displayName: frame.script.displayName ?? null,
             onStack: frame.onStack,
             oldest: frame.older == null,
-            serializedThis: JSON.stringify(createValueGrip(frame.this, 0)),
+            serializedThis: JSON.stringify(createValueGrip(frame.this, 0, scope)),
             terminated: frame.terminated,
             type_: frame.type,
             url: frame.script.url,
@@ -827,7 +836,7 @@ addEventListener("clearBreakpoint", event => {
 });
 
 // TODO: Get variables (scopes don't show if they don't have a variable)
-function createEnvironmentActor(environment) {
+function createEnvironmentActor(environment, scope) {
     let info = {};
     if (environment.type == "declarative") {
         info.type_ = environment.calleeScript ? "function" : "block";
@@ -843,27 +852,33 @@ function createEnvironmentActor(environment) {
 
     let parent = null;
     if (environment.parent) {
-        parent = createEnvironmentActor(environment.parent);
+        parent = createEnvironmentActor(environment.parent, scope);
     }
 
     let bindingVariables = [];
     if (environment.type == "declarative") {
-        bindingVariables = buildBindings(environment);
+        bindingVariables = buildBindings(environment, scope);
     }
 
     // <https://searchfox.org/firefox-main/source/devtools/server/actors/environment.js#62>
     if (environment.type == "object" || environment.type == "with") {
-        info.serializedObject = JSON.stringify(createValueGrip(environment.object, 0));
+        info.serializedObject = JSON.stringify(createValueGrip(environment.object, 0, scope));
     }
     info.serializedBindings = JSON.stringify(bindingVariables);
 
     let actor = environmentsToEnvironmentActors.get(environment);
-    actor = registerEnvironmentActor(info, parent, actor);
+    actor = registerEnvironmentActor(
+        scope.pipelineId,
+        scope.workerId,
+        info,
+        parent,
+        actor,
+    );
     environmentsToEnvironmentActors.set(environment, actor);
     return actor;
 }
 
-function buildBindings(environment) {
+function buildBindings(environment, scope) {
     const bindingVariables = [];
     for (const name of environment.names()) {
         const value = environment.getVariable(name);
@@ -876,7 +891,7 @@ function buildBindings(environment) {
                 (value.optimizedOut || value.uninitialized || value.missingArguments)
             ),
             isAccessor: false,
-            value: createValueGrip(value, 0),
+            value: createValueGrip(value, 0, scope),
         };
 
         bindingVariables.push(property);
@@ -889,13 +904,19 @@ function buildBindings(environment) {
 addEventListener("getEnvironment", event => {
     const { frameActorId, pipelineId } = event;
     let environment;
+    let envPipelineId = pipelineId;
+    let envWorkerId = null;
     if (frameActorId) {
-        environment = frameActorsToFrames.get(frameActorId).environment;
+        const frame = frameActorsToFrames.get(frameActorId);
+        environment = frame.environment;
+        envPipelineId = envPipelineId ?? debuggeesToPipelineIds.get(frame.script.global);
+        envWorkerId = debuggeesToWorkerIds.get(frame.script.global) ?? null;
     } else {
         environment = findDebuggeeByPipelineId(pipelineId).asEnvironment();
     }
 
-    const actor = createEnvironmentActor(environment);
+    const scope = { pipelineId: envPipelineId, workerId: envWorkerId };
+    const actor = createEnvironmentActor(environment, scope);
     getEnvironmentResult(actor);
 });
 

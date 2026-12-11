@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::protocol::ClientRequest;
 
 const INITIAL_LENGTH: usize = 500;
@@ -16,6 +16,7 @@ const INITIAL_LENGTH: usize = 500;
 #[derive(MallocSizeOf)]
 pub(crate) struct LongStringActor {
     name: String,
+    scope: ActorScope,
     full_string: String,
 }
 
@@ -39,6 +40,14 @@ struct SubstringReply {
 impl Actor for LongStringActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Objects
     }
 
     fn handle_message(
@@ -75,9 +84,13 @@ impl Actor for LongStringActor {
 }
 
 impl LongStringActor {
-    pub fn register(registry: &ActorRegistry, full_string: String) -> Arc<Self> {
+    pub fn register(registry: &ActorRegistry, scope: ActorScope, full_string: String) -> Arc<Self> {
         let name = new_actor_name::<Self>();
-        let actor = Self { name, full_string };
+        let actor = Self {
+            name,
+            scope,
+            full_string,
+        };
         registry.register::<Self>(actor)
     }
 

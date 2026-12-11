@@ -18,7 +18,8 @@ use serde_json::{self, Map, Value};
 use servo_base::generic_channel;
 
 use crate::actor::{
-    Actor, ActorEncode, ActorError, ActorRegistry, DowncastableActorArc, new_actor_name,
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, DowncastableActorArc,
+    MemoryCategory, new_actor_name,
 };
 use crate::actors::inspector::walker::WalkerActor;
 use crate::protocol::ClientRequest;
@@ -138,6 +139,7 @@ pub(crate) struct NodeActorMsg {
 #[derive(MallocSizeOf)]
 pub(crate) struct NodeActor {
     name: String,
+    scope: ActorScope,
     pub walker_name: String,
     pub style_rules: AtomicRefCell<HashMap<MatchedRule, String>>,
     node_info: AtomicRefCell<NodeInfo>,
@@ -146,6 +148,14 @@ pub(crate) struct NodeActor {
 impl Actor for NodeActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The node actor can handle the following messages:
@@ -291,6 +301,7 @@ impl Actor for NodeActor {
 impl NodeActor {
     pub fn register_or_update(
         registry: &ActorRegistry,
+        scope: ActorScope,
         walker_name: &str,
         node_info: NodeInfo,
     ) -> DowncastableActorArc<Self> {
@@ -302,6 +313,7 @@ impl NodeActor {
 
             let actor = Self {
                 name,
+                scope,
                 walker_name: walker_name.into(),
                 style_rules: AtomicRefCell::new(HashMap::new()),
                 node_info: AtomicRefCell::new(node_info),
@@ -360,7 +372,8 @@ impl ActorEncode<NodeActorMsg> for NodeActor {
             let mut children = rx.recv().ok()??;
 
             let child = children.pop()?;
-            let node_actor = NodeActor::register_or_update(registry, &self.walker_name, child);
+            let node_actor =
+                NodeActor::register_or_update(registry, self.scope, &self.walker_name, child);
             let msg = node_actor.encode(registry);
 
             // If the node child is not a text node, do not represent it inline.
