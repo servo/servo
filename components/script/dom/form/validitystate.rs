@@ -76,8 +76,7 @@ impl fmt::Display for ValidationFlags {
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 pub(crate) struct ValidityStateData {
     invalid_flags: Cell<ValidationFlags>,
-    has_custom_error: Cell<bool>,
-    custom_error_message: DomRefCell<Option<Box<TracedDOMString>>>,
+    custom_error_message: DomRefCell<Option<TracedDOMString>>,
     reflector: MutNullableDom<ValidityState>,
 }
 
@@ -92,13 +91,13 @@ impl ValidityStateData {
     }
 
     pub(crate) fn has_custom_error(&self) -> bool {
-        self.has_custom_error.get()
+        self.custom_error_message.borrow().is_some()
     }
 
     /// <https://html.spec.whatwg.org/multipage/#custom-validity-error-message>
     pub(crate) fn custom_error_message(&self) -> DOMString {
         match &*self.custom_error_message.borrow() {
-            Some(msg) => (**msg).clone().root(),
+            Some(msg) => (*msg).clone().root(),
             None => DOMString::new(),
         }
     }
@@ -106,11 +105,9 @@ impl ValidityStateData {
     /// <https://html.spec.whatwg.org/multipage/#custom-validity-error-message>
     pub(crate) fn set_custom_error_message(&self, cx: &mut JSContext, error: DOMString) {
         if error.is_empty() {
-            self.has_custom_error.set(false);
             *self.custom_error_message.safe_borrow_mut(cx.no_gc()) = None;
         } else {
-            self.has_custom_error.set(true);
-            *self.custom_error_message.safe_borrow_mut(cx.no_gc()) = Some(Box::new(error.traced()));
+            *self.custom_error_message.safe_borrow_mut(cx.no_gc()) = Some(error.traced());
         }
     }
 
