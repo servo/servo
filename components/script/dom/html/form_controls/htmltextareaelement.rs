@@ -49,7 +49,7 @@ use crate::dom::nodelist::NodeList;
 use crate::dom::text_input::EmbedderClipboardProvider;
 use crate::dom::types::FocusEvent;
 use crate::dom::validation::{Validatable, is_barred_by_datalist_ancestor};
-use crate::dom::validitystate::{ValidationFlags, ValidityState};
+use crate::dom::validitystate::{ValidationFlags, ValidityState, ValidityStateData};
 
 #[dom_struct]
 pub(crate) struct HTMLTextAreaElement {
@@ -64,7 +64,7 @@ pub(crate) struct HTMLTextAreaElement {
     changed_by_user_while_focused: Cell<bool>,
     form_owner: MutNullableDom<HTMLFormElement>,
     labels_node_list: MutNullableDom<NodeList>,
-    validity_state: MutNullableDom<ValidityState>,
+    validity_state: ValidityStateData,
     /// A [`TextInputWidget`] that manages the shadow DOM for this `<textarea>`.
     text_input_widget: DomRefCell<TextInputWidget>,
 
@@ -176,8 +176,7 @@ impl HTMLTextAreaElement {
     }
 
     fn update_related_validity_states(&self, cx: &mut JSContext) {
-        self.validity_state(cx)
-            .perform_validation_and_update(cx, ValidationFlags::all());
+        self.perform_validation_and_update(cx, ValidationFlags::all());
         self.update_user_valid_state(cx.no_gc());
     }
 
@@ -622,7 +621,7 @@ impl HTMLTextAreaElementMethods<crate::DomTypeHolder> for HTMLTextAreaElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-cva-setcustomvalidity>
     fn SetCustomValidity(&self, cx: &mut JSContext, error: DOMString) {
-        self.validity_state(cx).set_custom_error_message(cx, error);
+        self.set_custom_error_message(cx, error);
     }
 }
 
@@ -871,16 +870,8 @@ impl Validatable for HTMLTextAreaElement {
         self.upcast()
     }
 
-    fn validity_state(&self, cx: &mut JSContext) -> DomRoot<ValidityState> {
-        self.validity_state
-            .or_init(|| ValidityState::new(cx, &self.owner_window(), self.upcast()))
-    }
-
-    fn satisfies_constraints(&self) -> bool {
-        let Some(validity_state) = self.validity_state.get() else {
-            return true;
-        };
-        validity_state.invalid_flags().is_empty()
+    fn validity_data(&self) -> &ValidityStateData {
+        &self.validity_state
     }
 
     fn is_instance_validatable(&self, no_gc: &NoGC) -> bool {

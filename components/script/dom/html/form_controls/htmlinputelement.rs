@@ -83,7 +83,7 @@ use crate::dom::nodelist::NodeList;
 use crate::dom::text_input::EmbedderClipboardProvider;
 use crate::dom::types::{FocusEvent, InputEvent};
 use crate::dom::validation::{Validatable, is_barred_by_datalist_ancestor};
-use crate::dom::validitystate::{ValidationFlags, ValidityState};
+use crate::dom::validitystate::{ValidationFlags, ValidityState, ValidityStateData};
 use crate::realms::enter_auto_realm;
 
 #[derive(Debug, PartialEq)]
@@ -136,7 +136,7 @@ pub(crate) struct HTMLInputElement {
     text_input: AtomicRefCell<TextInput<EmbedderClipboardProvider>>,
     form_owner: MutNullableDom<HTMLFormElement>,
     labels_node_list: MutNullableDom<NodeList>,
-    validity_state: MutNullableDom<ValidityState>,
+    validity_state: ValidityStateData,
     #[no_trace]
     pending_webdriver_response: RefCell<Option<Box<PendingWebDriverResponse>>>,
     /// <https://html.spec.whatwg.org/multipage/#concept-input-value-dirty-flag>
@@ -1898,7 +1898,7 @@ impl HTMLInputElementMethods<crate::DomTypeHolder> for HTMLInputElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-cva-setcustomvalidity>
     fn SetCustomValidity(&self, cx: &mut JSContext, error: DOMString) {
-        self.validity_state(cx).set_custom_error_message(cx, error);
+        self.set_custom_error_message(cx, error);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-input-showpicker>
@@ -2407,8 +2407,7 @@ impl HTMLInputElement {
                 perform_radio_group_validation(cx, self, self.radio_group_name().as_ref())
             },
             _ => {
-                self.validity_state(cx)
-                    .perform_validation_and_update(cx, ValidationFlags::all());
+                self.perform_validation_and_update(cx, ValidationFlags::all());
             },
         }
         self.update_user_valid_state(cx.no_gc());
@@ -2613,8 +2612,7 @@ impl VirtualMethods for HTMLInputElement {
                 self.update_default_state_indirectly(cx.no_gc());
             },
             local_name!("min") | local_name!("max") => {
-                self.validity_state(cx)
-                    .perform_validation_and_update(cx, ValidationFlags::all());
+                self.perform_validation_and_update(cx, ValidationFlags::all());
             },
             local_name!("size") => {
                 let new_size = mutation
@@ -2734,8 +2732,7 @@ impl VirtualMethods for HTMLInputElement {
                     .as_specific()
                     .update_placeholder_contents(cx, self);
 
-                self.validity_state(cx)
-                    .perform_validation_and_update(cx, ValidationFlags::all());
+                self.perform_validation_and_update(cx, ValidationFlags::all());
                 self.update_checked_state(cx.no_gc());
                 self.update_indeterminate_state(cx.no_gc());
                 self.update_default_state_indirectly(cx.no_gc());
@@ -2884,8 +2881,7 @@ impl VirtualMethods for HTMLInputElement {
             .as_specific()
             .unbind_from_tree(cx, self, form_owner, context);
 
-        self.validity_state(cx)
-            .perform_validation_and_update(cx, ValidationFlags::all());
+        self.perform_validation_and_update(cx, ValidationFlags::all());
     }
 
     // This represents behavior for which the UIEvents spec and the
@@ -2986,16 +2982,8 @@ impl Validatable for HTMLInputElement {
         self.does_value_as_number_apply() && (self.minimum().is_some() || self.maximum().is_some())
     }
 
-    fn validity_state(&self, cx: &mut JSContext) -> DomRoot<ValidityState> {
-        self.validity_state
-            .or_init(|| ValidityState::new(cx, &self.owner_window(), self.upcast()))
-    }
-
-    fn satisfies_constraints(&self) -> bool {
-        let Some(validity_state) = self.validity_state.get() else {
-            return true;
-        };
-        validity_state.invalid_flags().is_empty()
+    fn validity_data(&self) -> &ValidityStateData {
+        &self.validity_state
     }
 
     fn is_instance_validatable(&self, no_gc: &NoGC) -> bool {

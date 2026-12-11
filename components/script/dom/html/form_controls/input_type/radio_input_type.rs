@@ -175,8 +175,7 @@ impl SpecificInputType for RadioInputType {
             form_owner.as_deref(),
             &root,
         ) {
-            r.validity_state(cx)
-                .perform_validation_and_update(cx, ValidationFlags::all());
+            r.perform_validation_and_update(cx, ValidationFlags::all());
         }
     }
 
@@ -258,8 +257,7 @@ pub(crate) fn perform_radio_group_validation(
         .GetRootNode(&GetRootNodeOptions::empty());
     let form = elem.form_owner();
     for r in radio_group_iter(elem, group, form.as_deref(), &root) {
-        r.validity_state(cx)
-            .perform_validation_and_update(cx, ValidationFlags::all());
+        r.perform_validation_and_update(cx, ValidationFlags::all());
     }
 }
 
