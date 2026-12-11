@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use servo_base::id::PainterId;
 use servo_base::text::{UnicodeBlock, UnicodeBlockMethod};
 use skrifa::font::Variation;
-use skrifa::font::attribute::{Style, Weight};
+use skrifa::font::attribute::{Attributes, Style, Weight};
 use smallvec::SmallVec;
 use style::Atom;
 use style::computed_values::font_optical_sizing::T as FontOpticalSizing;
@@ -298,7 +298,7 @@ pub struct Font {
     /// font service.
     family_name: OnceLock<Result<Atom, NoUsableFamilyName>>,
 
-    /// Whether or not synthetic oblique is applied ot this font.
+    /// Whether or not synthetic oblique is applied to this font.
     synthetic_oblique: bool,
 }
 
@@ -376,31 +376,13 @@ impl Font {
             }
         }
 
-        // See <https://learn.microsoft.com/en-us/typography/opentype/spec/fvar>:
-        // The OpenType specification doesn't mention that any axis tag (i.e. 'wght', 'ital', etc.)
-        // is mandatory. This means that even if an OpenType font is a variable font, we cannot
-        // assume that the font can provide a bold or italic typeface.
-        //
-        // Therefore, add the following checks: if we need a bold typeface, check if the `wght` axis
-        // exists. If it doesn't exist, apply synthetic bold. Similarly, if we need an italic
-        // typeface, check if either the `ital` or `slnt` axes exist. If both of them don't exist,
-        // apply synthetic oblique.
+        let attributes = Attributes::from_variations(&skrifa_font, variations.iter().copied());
         let template_descriptor = template.descriptor();
-        if Font::should_apply_synthetic_bold(
-            &descriptor,
-            &template_descriptor,
-            &skrifa_font,
-            &variation_axes,
-        ) {
+        if Font::should_apply_synthetic_bold(&descriptor, &template_descriptor, &attributes) {
             handle = handle.copy_with_synthetic_bold()?;
         }
-
-        let synthetic_oblique = Font::should_apply_synthetic_oblique(
-            &descriptor,
-            &template_descriptor,
-            &skrifa_font,
-            &variation_axes,
-        );
+        let synthetic_oblique =
+            Font::should_apply_synthetic_oblique(&descriptor, &template_descriptor, &attributes);
         drop(template_descriptor);
 
         Ok(Font {
@@ -428,8 +410,7 @@ impl Font {
     fn should_apply_synthetic_bold(
         descriptor: &FontDescriptor,
         template_descriptor: &FontTemplateDescriptor,
-        skrifa_font: &SkrifaFont,
-        variation_axes: &VariationAxes,
+        attributes: &Attributes,
     ) -> bool {
         // We must be requesting a bold font.
         if descriptor.weight < FontWeight::BOLD_THRESHOLD {
@@ -443,16 +424,15 @@ impl Font {
         if template_descriptor.weight.1 >= FontWeight::BOLD_THRESHOLD {
             return false;
         }
-        // The font is not a variable font that has a variation in the weight axis.
-        !variation_axes.contains(VariationAxes::WGHT) &&
-            skrifa_font.default_attributes().weight < Weight::SEMI_BOLD
+        // Only synthesize if the font attributes after variations are applied do not indicate that
+        // it is bold.
+        attributes.weight < Weight::SEMI_BOLD
     }
 
     fn should_apply_synthetic_oblique(
         descriptor: &FontDescriptor,
         template_descriptor: &FontTemplateDescriptor,
-        skrifa_font: &SkrifaFont,
-        variation_axes: &VariationAxes,
+        attributes: &Attributes,
     ) -> bool {
         // We must be requesting an italic or oblique font.
         if descriptor.style == FontStyle::NORMAL {
@@ -473,10 +453,9 @@ impl Font {
         {
             return false;
         }
-        // The font is not a variable font that has a variation in the italic or slant axis.
-        !(variation_axes.contains(VariationAxes::ITAL) ||
-            variation_axes.contains(VariationAxes::SLNT)) &&
-            skrifa_font.default_attributes().style == Style::Normal
+        // Only synthesize if the font attributes after variations are applied do not indicate that
+        // it is oblique or italic.
+        attributes.style == Style::Normal
     }
 
     /// A unique identifier for the font, allowing comparison.
