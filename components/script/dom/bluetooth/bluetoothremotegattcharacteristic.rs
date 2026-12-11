@@ -37,7 +37,7 @@ use crate::dom::promise::{Promise, RootedPromise};
 // https://www.bluetooth.org/DocMan/handlers/DownloadDoc.ashx?doc_id=286439 (Vol. 3, page 2169)
 pub(crate) const MAXIMUM_ATTRIBUTE_LENGTH: usize = 512;
 
-// https://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattcharacteristic
+/// <https://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattcharacteristic>
 #[dom_struct]
 pub(crate) struct BluetoothRemoteGATTCharacteristic {
     eventtarget: EventTarget,

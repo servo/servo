@@ -17,7 +17,7 @@ use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
 use crate::dom::globalscope::GlobalScope;
 
-// https://webbluetoothcg.github.io/web-bluetooth/tests#test-runner
+/// <https://webbluetoothcg.github.io/web-bluetooth/tests#test-runner>
 #[dom_struct]
 pub(crate) struct TestRunner {
     reflector_: Reflector,
@@ -40,7 +40,7 @@ impl TestRunner {
 }
 
 impl TestRunnerMethods<crate::DomTypeHolder> for TestRunner {
-    // https://webbluetoothcg.github.io/web-bluetooth/tests#setBluetoothMockDataSet
+    /// <https://webbluetoothcg.github.io/web-bluetooth/tests#setBluetoothMockDataSet>
     #[expect(non_snake_case)]
     fn SetBluetoothMockDataSet(&self, dataSetName: DOMString) -> ErrorResult {
         let (sender, receiver) =

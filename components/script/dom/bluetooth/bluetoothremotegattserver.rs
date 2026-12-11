@@ -22,7 +22,7 @@ use crate::dom::bluetoothuuid::{BluetoothServiceUUID, BluetoothUUID};
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::{Promise, RootedPromise};
 
-// https://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattserver
+/// <https://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattserver>
 #[dom_struct]
 pub(crate) struct BluetoothRemoteGATTServer {
     reflector_: Reflector,
@@ -71,7 +71,7 @@ impl BluetoothRemoteGATTServerMethods<crate::DomTypeHolder> for BluetoothRemoteG
         self.connected.get()
     }
 
-    // https://webbluetoothcg.github.io/web-bluetooth/#dom-bluetoothremotegattserver-connect
+    /// <https://webbluetoothcg.github.io/web-bluetooth/#dom-bluetoothremotegattserver-connect>
     fn Connect(&self, cx: &mut CurrentRealm) -> RootedPromise {
         // Step 1.
         let p = Promise::new_in_realm(cx);

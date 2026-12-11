@@ -156,7 +156,7 @@ where
     }
 }
 
-// https://webbluetoothcg.github.io/web-bluetooth/#bluetooth
+/// <https://webbluetoothcg.github.io/web-bluetooth/#bluetooth>
 #[dom_struct]
 pub(crate) struct Bluetooth {
     eventtarget: EventTarget,
@@ -300,7 +300,7 @@ pub(crate) fn response_async<T: AsyncBluetoothListener + DomObject + 'static>(
     .expect("Could not create callback")
 }
 
-// https://webbluetoothcg.github.io/web-bluetooth/#getgattchildren
+/// <https://webbluetoothcg.github.io/web-bluetooth/#getgattchildren>
 #[expect(clippy::too_many_arguments)]
 pub(crate) fn get_gatt_children<T, F>(
     cx: &mut CurrentRealm,
