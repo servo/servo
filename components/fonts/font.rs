@@ -15,7 +15,7 @@ use euclid::default::Rect;
 use euclid::num::Zero;
 use font_types::{BigEndian, F48Dot16, NameId};
 use fonts_traits::tag::{CBDT, COLR, ITAL, SBIX, SLNT, WDTH, WGHT};
-use fonts_traits::{FontDescriptor, FontTemplateDescriptor, SkrifaFont};
+use fonts_traits::{FontDescriptor, FontFaceRuleInfo, FontTemplateDescriptor, SkrifaFont};
 use hashlink::LruCache;
 use icu_locale_core::subtags::Language;
 use icu_properties::props::{EnumeratedProperty, GeneralCategory};
@@ -28,10 +28,10 @@ use read_fonts::collections::int_set::Domain;
 use read_fonts::types::Tag;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
+use servo_arc::Arc as ServoArc;
 use servo_base::id::PainterId;
 use servo_base::text::{UnicodeBlock, UnicodeBlockMethod};
 use skrifa::font::Variation;
-use skrifa::font::attribute::{Attributes, Style, Weight};
 use smallvec::SmallVec;
 use style::Atom;
 use style::computed_values::font_optical_sizing::T as FontOpticalSizing;
@@ -376,14 +376,24 @@ impl Font {
             }
         }
 
-        let attributes = Attributes::from_variations(&skrifa_font, variations.iter().copied());
         let template_descriptor = template.descriptor();
-        if Font::should_apply_synthetic_bold(&descriptor, &template_descriptor, &attributes) {
+        let font_face_rule = template.font_face_rule();
+        if Font::should_apply_synthetic_bold(
+            &descriptor,
+            &template_descriptor,
+            font_face_rule.as_deref(),
+            &variation_axes,
+        ) {
             handle = handle.copy_with_synthetic_bold()?;
         }
-        let synthetic_oblique =
-            Font::should_apply_synthetic_oblique(&descriptor, &template_descriptor, &attributes);
+        let synthetic_oblique = Font::should_apply_synthetic_oblique(
+            &descriptor,
+            &template_descriptor,
+            font_face_rule.as_deref(),
+            &variation_axes,
+        );
         drop(template_descriptor);
+        drop(font_face_rule);
 
         Ok(Font {
             handle,
@@ -410,7 +420,8 @@ impl Font {
     fn should_apply_synthetic_bold(
         descriptor: &FontDescriptor,
         template_descriptor: &FontTemplateDescriptor,
-        attributes: &Attributes,
+        font_face_rule: Option<&ServoArc<FontFaceRuleInfo>>,
+        variation_axes: &VariationAxes,
     ) -> bool {
         // We must be requesting a bold font.
         if descriptor.weight < FontWeight::BOLD_THRESHOLD {
@@ -424,15 +435,33 @@ impl Font {
         if template_descriptor.weight.1 >= FontWeight::BOLD_THRESHOLD {
             return false;
         }
-        // Only synthesize if the font attributes after variations are applied do not indicate that
-        // it is bold.
-        attributes.weight < Weight::SEMI_BOLD
+
+        // From <https://www.w3.org/TR/css-fonts-4/#font-prop-desc>:
+        // > User agents that implement synthetic bolding and obliquing must only apply synthetic
+        // > styling in cases where the font descriptors imply this is needed, rather than based on
+        // > the style attributes implied by the font data. However, variation values applied to fonts
+        // > defined with '@font-face' will be clamped to both the values specified in these
+        // > descriptors, or implied by the application of variation parameters (such as manipulation
+        // > of the wght axis to satisfy the requested font-weight), as well as the values supported
+        // > by the font file itself.
+        //
+        // If the original font face rule declared a font-weight and the resolved font weight was
+        // variable or there is an variation axis that controls weight, we consider this font to
+        // have variable weight and synthetic bold should not be applied.
+        let weight_is_variable = match font_face_rule
+            .and_then(|font_face_rule| font_face_rule.descriptors.font_weight.as_ref())
+        {
+            Some(_) => template_descriptor.weight.0 != template_descriptor.weight.1,
+            None => variation_axes.contains(VariationAxes::WGHT),
+        };
+        !weight_is_variable
     }
 
     fn should_apply_synthetic_oblique(
         descriptor: &FontDescriptor,
         template_descriptor: &FontTemplateDescriptor,
-        attributes: &Attributes,
+        font_face_rule: Option<&ServoArc<FontFaceRuleInfo>>,
+        variation_axes: &VariationAxes,
     ) -> bool {
         // We must be requesting an italic or oblique font.
         if descriptor.style == FontStyle::NORMAL {
@@ -453,9 +482,25 @@ impl Font {
         {
             return false;
         }
-        // Only synthesize if the font attributes after variations are applied do not indicate that
-        // it is oblique or italic.
-        attributes.style == Style::Normal
+        // From <https://www.w3.org/TR/css-fonts-4/#font-prop-desc>:
+        // > User agents that implement synthetic bolding and obliquing must only apply synthetic
+        // > styling in cases where the font descriptors imply this is needed, rather than based on
+        // > the style attributes implied by the font data. However, variation values applied to fonts
+        // > defined with '@font-face' will be clamped to both the values specified in these
+        // > descriptors, or implied by the application of variation parameters (such as manipulation
+        // > of the wght axis to satisfy the requested font-weight), as well as the values supported
+        // > by the font file itself.
+        //
+        // If the original font face rule declared a font-style and the resolved font style was
+        // variable or there is an variation axis that controls style, we consider this font to
+        // have variable style and synthetic oblique should not be applied.
+        let style_is_variable = match font_face_rule
+            .and_then(|font_face_rule| font_face_rule.descriptors.font_style.as_ref())
+        {
+            Some(_) => template_descriptor.style.0 != template_descriptor.style.1,
+            None => variation_axes.intersects(VariationAxes::SLNT | VariationAxes::ITAL),
+        };
+        !style_is_variable
     }
 
     /// A unique identifier for the font, allowing comparison.
