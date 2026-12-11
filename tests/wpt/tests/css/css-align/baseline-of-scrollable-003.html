@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>CSS Test: baseline of scroll container gets clamped to border edge</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-exports">
+<link rel="help" href="https://github.com/servo/servo/issues/50726">
+<link rel="match" href="reference/baseline-of-scrollable-003-ref.html">
+<meta name="assert" content="If the position of a scroll container’s first/last baseline
+    is outside its border edge, that baseline’s position is clamped to the border edge.">
+
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+.container {
+  font: 50px/1 Ahem;
+}
+.square {
+  display: inline-block;
+  outline: 1em solid;
+}
+.scroller {
+  display: inline-flex;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+}
+</style>
+
+<p>Test passes if the orange and blue squares are aligned with the bottom and top (respectively) of the black square.</p>
+
+<div class="container">
+  <div class="scroller" style="background: orange">
+    <div style="margin-top: -3em">X</div>
+  </div>
+  <span class="square"></span>
+  <div class="scroller" style="background: blue">
+    <div style="margin-top: 3em">X</div>
+  </div>
+</div>

@@ -1278,10 +1278,16 @@ impl Fragment {
         // contain the inked portion of the glyphs. We assume that the descent and
         // ascent are big enough and then just expand the advance-based boundaries by
         // twice the size of the biggest advance in the advance dimension.
-        let inflation = orientation.line_right_advance_to_physical(largest_advance * 2);
+        //
+        // If synthetic oblique is applied, then the "text bounding box" will shear to form a
+        // trapezoid, which will need additional space, so use 4 here in that case.
+        let inflation_factor = if fragment.synthetic_oblique { 4 } else { 2 };
+        let inflation =
+            orientation.line_right_advance_to_physical(largest_advance * inflation_factor);
         let glyph_bounds = rect
             .inflate(inflation.x.abs(), inflation.y.abs())
             .to_webrender();
+        let parent_style = fragment.style();
         let common = builder.common_properties(state, glyph_bounds, &parent_style);
 
         // Shadows. According to CSS-BACKGROUNDS, text shadows render in *reverse* order (front to

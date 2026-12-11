@@ -261,7 +261,7 @@ impl CanvasRenderingContext2DMethods<crate::DomTypeHolder> for CanvasRenderingCo
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-gettransform>
     fn GetTransform(&self, cx: &mut JSContext) -> DomRoot<DOMMatrix> {
-        self.canvas_state.get_transform(&self.global(), cx)
+        self.canvas_state.get_transform(cx, &self.global())
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-settransform>
@@ -419,7 +419,7 @@ impl CanvasRenderingContext2DMethods<crate::DomTypeHolder> for CanvasRenderingCo
     /// <https://html.spec.whatwg.org/multipage/#textmetrics>
     fn MeasureText(&self, cx: &mut JSContext, text: DOMString) -> DomRoot<TextMetrics> {
         self.canvas_state
-            .measure_text(&self.global(), self.canvas.canvas().as_deref(), text, cx)
+            .measure_text(cx, &self.global(), self.canvas.canvas().as_deref(), text)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-font>
@@ -682,7 +682,7 @@ impl CanvasRenderingContext2DMethods<crate::DomTypeHolder> for CanvasRenderingCo
         y1: Finite<f64>,
     ) -> DomRoot<CanvasGradient> {
         self.canvas_state
-            .create_linear_gradient(&self.global(), cx, x0, y0, x1, y1)
+            .create_linear_gradient(cx, &self.global(), x0, y0, x1, y1)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-createradialgradient>
@@ -697,7 +697,7 @@ impl CanvasRenderingContext2DMethods<crate::DomTypeHolder> for CanvasRenderingCo
         r1: Finite<f64>,
     ) -> Fallible<DomRoot<CanvasGradient>> {
         self.canvas_state
-            .create_radial_gradient(&self.global(), cx, x0, y0, r0, x1, y1, r1)
+            .create_radial_gradient(cx, &self.global(), x0, y0, r0, x1, y1, r1)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-createpattern>
@@ -708,7 +708,7 @@ impl CanvasRenderingContext2DMethods<crate::DomTypeHolder> for CanvasRenderingCo
         repetition: DOMString,
     ) -> Fallible<Option<DomRoot<CanvasPattern>>> {
         self.canvas_state
-            .create_pattern(&self.global(), cx, image, repetition)
+            .create_pattern(cx, &self.global(), image, repetition)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-linewidth>

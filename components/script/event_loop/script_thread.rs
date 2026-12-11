@@ -3244,6 +3244,7 @@ impl ScriptThread {
         pipeline_id: PipelineId,
         metadata: Option<&Metadata>,
         origin: MutableOrigin,
+        inherited_cookie_url: Option<ServoUrl>,
     ) -> Option<DomRoot<Document>> {
         if self.task_queue.is_pipeline_closed(&pipeline_id) {
             // If the pipeline closed, do not process the headers.
@@ -3295,7 +3296,7 @@ impl ScriptThread {
         };
 
         let load = self.incomplete_loads.borrow_mut().remove(idx);
-        metadata.map(|meta| self.load(cx, meta, load, origin))
+        metadata.map(|meta| self.load(cx, meta, load, origin, inherited_cookie_url))
     }
 
     /// Handles a request for the window title.
@@ -3571,6 +3572,7 @@ impl ScriptThread {
         metadata: &Metadata,
         incomplete: InProgressLoad,
         origin: MutableOrigin,
+        inherited_cookie_url: Option<ServoUrl>,
     ) -> DomRoot<Document> {
         let webview_id = incomplete.webview_id();
         let script_to_constellation_chan = ScriptToConstellationChan {
@@ -3748,6 +3750,7 @@ impl ScriptThread {
             Some(final_url.clone()),
             incomplete.load_data.about_base_url,
             origin,
+            inherited_cookie_url,
             is_html_document,
             content_type,
             last_modified,
@@ -4153,7 +4156,7 @@ impl ScriptThread {
             }
         };
 
-        let preserved_origin = || -> Option<MutableOrigin> {
+        let preserved_origin_and_cookie_url = || -> Option<(MutableOrigin, ServoUrl)> {
             // When loading `about:blank`, `about:srcdoc` and `javascript:`
             // URLs, the specification says that the origin should be aliased
             // from the creator origin. This means that changes to the creator
@@ -4163,23 +4166,23 @@ impl ScriptThread {
             //
             // TODO: This should be eliminated by not having these types of pages
             // use the parser at at all.
+            // In line with other browsers, we inherit the URL for cookies aswell.
             let creator_pipeline_id = incomplete.load_data.creator_pipeline_id?;
-            Some(
-                ScriptThread::find_document(creator_pipeline_id)?
-                    .origin()
-                    .clone(),
-            )
+            let creator = ScriptThread::find_document(creator_pipeline_id)?;
+            Some((creator.origin().clone(), creator.cookie_url()))
         };
 
         let url_str = incomplete.load_data.url.as_str();
         if url_str == "about:blank" || incomplete.load_data.js_eval_result.is_some() {
-            let source_origin = preserved_origin().or(origin_from_snapshot());
-            self.start_synchronous_page_load(cx, incomplete, source_origin);
+            let (source_origin, cookie_url) = preserved_origin_and_cookie_url().unzip();
+            let source_origin = source_origin.or_else(origin_from_snapshot);
+            self.start_synchronous_page_load(cx, incomplete, source_origin, cookie_url);
             return;
         }
         if url_str == "about:srcdoc" {
-            let source_origin = preserved_origin().or(origin_from_snapshot());
-            self.page_load_about_srcdoc(cx, incomplete, source_origin);
+            let (source_origin, cookie_url) = preserved_origin_and_cookie_url().unzip();
+            let source_origin = source_origin.or_else(origin_from_snapshot);
+            self.page_load_about_srcdoc(cx, incomplete, source_origin, cookie_url);
             return;
         }
 
@@ -4408,6 +4411,7 @@ impl ScriptThread {
         cx: &mut JSContext,
         mut incomplete: InProgressLoad,
         source_origin: Option<MutableOrigin>,
+        inherited_cookie_url: Option<ServoUrl>,
     ) {
         let mut context = ParserContext::new(
             incomplete.webview_id(),
@@ -4434,6 +4438,7 @@ impl ScriptThread {
         let about_base_url = incomplete.load_data.about_base_url.clone();
         self.incomplete_loads.borrow_mut().push(incomplete);
 
+        context.set_inherited_cookie_url(inherited_cookie_url);
         context.process_response(self, cx, Ok(FetchMetadata::Unfiltered(meta)));
         context.set_policy_container(policy_container);
         context.set_about_base_url(about_base_url);
@@ -4451,6 +4456,7 @@ impl ScriptThread {
         cx: &mut JSContext,
         mut incomplete: InProgressLoad,
         source_origin: Option<MutableOrigin>,
+        inherited_cookie_url: Option<ServoUrl>,
     ) {
         let url = ServoUrl::parse("about:srcdoc").unwrap();
         let mut meta = Metadata::default(url.clone());
@@ -4479,6 +4485,7 @@ impl ScriptThread {
             target_snapshot_params,
             source_origin,
         );
+        context.set_inherited_cookie_url(inherited_cookie_url);
         context.process_response(self, cx, Ok(FetchMetadata::Unfiltered(meta)));
         context.set_policy_container(policy_container);
         context.set_about_base_url(about_base_url);

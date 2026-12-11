@@ -552,8 +552,8 @@ impl Paint {
                 font_instance_key,
                 font_key,
                 size,
-                flags,
-                platform_options,
+                font_instance_options,
+                font_instance_platform_options,
                 variations,
             ) => {
                 debug_assert!(painter_id == font_key.into());
@@ -564,8 +564,8 @@ impl Paint {
                         font_instance_key,
                         font_key,
                         size,
-                        flags,
-                        platform_options,
+                        font_instance_options,
+                        font_instance_platform_options,
                         variations,
                     );
                 }

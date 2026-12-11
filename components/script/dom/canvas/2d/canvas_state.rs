@@ -2,8 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-#![cfg_attr(crown, allow(crown::jscontext_first_arg))]
-
 use std::cell::Cell;
 use std::fmt;
 use std::str::FromStr;
@@ -1387,16 +1385,16 @@ impl CanvasState {
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-createlineargradient>
     pub(super) fn create_linear_gradient(
         &self,
-        global: &GlobalScope,
         cx: &mut JSContext,
+        global: &GlobalScope,
         x0: Finite<f64>,
         y0: Finite<f64>,
         x1: Finite<f64>,
         y1: Finite<f64>,
     ) -> DomRoot<CanvasGradient> {
         CanvasGradient::new(
-            global,
             cx,
+            global,
             CanvasGradientStyle::Linear(LinearGradientStyle::new(*x0, *y0, *x1, *y1, Vec::new())),
         )
     }
@@ -1405,8 +1403,8 @@ impl CanvasState {
     #[expect(clippy::too_many_arguments)]
     pub(super) fn create_radial_gradient(
         &self,
-        global: &GlobalScope,
         cx: &mut JSContext,
+        global: &GlobalScope,
         x0: Finite<f64>,
         y0: Finite<f64>,
         r0: Finite<f64>,
@@ -1421,8 +1419,8 @@ impl CanvasState {
         }
 
         Ok(CanvasGradient::new(
-            global,
             cx,
+            global,
             CanvasGradientStyle::Radial(RadialGradientStyle::new(
                 *x0,
                 *y0,
@@ -1438,8 +1436,8 @@ impl CanvasState {
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-createpattern>
     pub(super) fn create_pattern(
         &self,
-        global: &GlobalScope,
         cx: &mut JSContext,
+        global: &GlobalScope,
         image: CanvasImageSource,
         mut repetition: DOMString,
     ) -> Fallible<Option<DomRoot<CanvasPattern>>> {
@@ -1513,8 +1511,8 @@ impl CanvasState {
         if let Ok(rep) = RepetitionStyle::from_str(&repetition.str()) {
             let size = snapshot.size();
             Ok(Some(CanvasPattern::new(
-                global,
                 cx,
+                global,
                 snapshot,
                 size.cast(),
                 rep,
@@ -1688,10 +1686,10 @@ impl CanvasState {
     /// <https://html.spec.whatwg.org/multipage/#textmetrics>
     pub(super) fn measure_text(
         &self,
+        cx: &mut JSContext,
         global: &GlobalScope,
         canvas: Option<&HTMLCanvasElement>,
         text: DOMString,
-        cx: &mut JSContext,
     ) -> DomRoot<TextMetrics> {
         // > Step 1: If maxWidth was provided but is less than or equal to zero or equal to NaN, then return an empty array.0
         // Max width is not provided for `measureText()`.
@@ -1715,7 +1713,7 @@ impl CanvasState {
         let font_group = font_context.font_group(font_style);
         let Some(font) = font_group.first(font_context) else {
             warn!("Could not measure canvas text, because there was no first font.");
-            return TextMetrics::new(global, cx, 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.);
+            return TextMetrics::new(cx, global, 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.);
         };
         let ascent = font.horizontal_metrics().ascent.to_f64_px();
         let descent = font.horizontal_metrics().descent.to_f64_px();
@@ -1748,8 +1746,8 @@ impl CanvasState {
         let baselines = font.horizontal_baselines();
         let anchor_y = anchor_from_baseline_and_font(state.text_baseline, &font);
         TextMetrics::new(
-            global,
             cx,
+            global,
             total_advance as f64,
             anchor_x - bounding_box.min_x(),
             bounding_box.max_x() - anchor_x,
@@ -2336,8 +2334,8 @@ impl CanvasState {
     /// <https://html.spec.whatwg.org/multipage/#dom-context-2d-gettransform>
     pub(super) fn get_transform(
         &self,
-        global: &GlobalScope,
         cx: &mut JSContext,
+        global: &GlobalScope,
     ) -> DomRoot<DOMMatrix> {
         let transform = self.state.safe_borrow_mut(cx.no_gc()).transform;
         DOMMatrix::new(cx, global, true, transform.to_3d())
