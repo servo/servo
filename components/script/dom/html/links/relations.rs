@@ -15,8 +15,6 @@ use style::str::HTML_SPACE_CHARACTERS;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::str::DOMString;
 use crate::dom::element::referrer_policy_for_element;
-use crate::dom::html::htmlanchorelement::HTMLAnchorElement;
-use crate::dom::html::htmlareaelement::HTMLAreaElement;
 use crate::dom::html::htmlformelement::HTMLFormElement;
 use crate::dom::html::htmllinkelement::HTMLLinkElement;
 use crate::dom::node::NodeTraits;
@@ -205,7 +203,7 @@ impl LinkRelations {
 
         let allowed_relations = if element.is::<HTMLLinkElement>() {
             Self::ALLOWED_LINK_RELATIONS
-        } else if element.is::<HTMLAnchorElement>() || element.is::<HTMLAreaElement>() {
+        } else if element.as_maybe_hyperlink().is_some() {
             Self::ALLOWED_ANCHOR_OR_AREA_RELATIONS
         } else if element.is::<HTMLFormElement>() {
             Self::ALLOWED_FORM_RELATIONS
@@ -344,11 +342,7 @@ pub(crate) fn get_element_target(
     subject: &Element,
     target: Option<DOMString>,
 ) -> Option<DOMString> {
-    assert!(
-        subject.is::<HTMLAreaElement>() ||
-            subject.is::<HTMLAnchorElement>() ||
-            subject.is::<HTMLFormElement>()
-    );
+    assert!(subject.as_maybe_hyperlink().is_some() || subject.is::<HTMLFormElement>());
 
     // Step 1. If target is null, then:
     let target = target.or_else(|| {
@@ -407,19 +401,16 @@ pub(crate) fn follow_hyperlink(
     // Also allow the user to open links in a new WebView by pressing either the meta or
     // control key (depending on the platform).
     let document = subject.owner_document();
-    let target_attribute_value =
-        if subject.is::<HTMLAreaElement>() || subject.is::<HTMLAnchorElement>() {
-            if document
-                .event_handler()
-                .alternate_action_keyboard_modifier_active()
-            {
-                Some(DOMString::from_static("_blank"))
-            } else {
-                get_element_target(subject, None)
-            }
+    let target_attribute_value = subject.as_maybe_hyperlink().and_then(|_| {
+        if document
+            .event_handler()
+            .alternate_action_keyboard_modifier_active()
+        {
+            Some(DOMString::from_static("_blank"))
         } else {
-            None
-        };
+            get_element_target(subject, None)
+        }
+    });
 
     // Step 4: Let urlRecord be the result of encoding-parsing a URL given subject's href
     //         attribute value, relative to subject's node document.
