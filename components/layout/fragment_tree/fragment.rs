@@ -25,13 +25,13 @@ use style_traits::CSSPixel;
 use webrender_api::{FontInstanceKey, ImageKey};
 
 use super::{BaseFragment, BoxFragment, HoistedSharedFragment, PositioningFragment, Tag};
-use crate::SharedStyle;
 use crate::cell::{ArcRefCell, RefOrAtomicRef};
 use crate::flow::inline::TypesetOrientation;
 use crate::flow::inline::text_run::SharedTextRunData;
 use crate::fragment_tree::FragmentStatus;
 use crate::geom::{LogicalRect, LogicalSides, LogicalVec2, PhysicalPoint, PhysicalRect};
 use crate::layout_impl::LayoutThread;
+use crate::{DisplayListBuilderToken, SharedStyle};
 
 #[derive(Clone, MallocSizeOf)]
 pub(crate) enum Fragment {
@@ -477,6 +477,16 @@ impl Fragment {
 impl TextFragment {
     pub(crate) fn style<'a>(&'a self) -> AtomicRef<'a, ServoArc<ComputedValues>> {
         self.run_data.inline_styles.style.borrow()
+    }
+
+    pub(crate) fn style_for_displaylist_builder(
+        &self,
+        builder: &DisplayListBuilderToken,
+    ) -> &ServoArc<ComputedValues> {
+        self.run_data
+            .inline_styles
+            .style
+            .inner_for_displaylistbuilder(builder)
     }
 
     pub(crate) fn selected_style<'a>(&'a self) -> AtomicRef<'a, ServoArc<ComputedValues>> {

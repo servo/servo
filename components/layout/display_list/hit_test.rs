@@ -24,6 +24,7 @@ use style_traits::CSSPixel;
 use webrender_api::BorderRadius;
 use webrender_api::units::{LayoutPoint, LayoutRect, LayoutSize, RectExt};
 
+use crate::DisplayListBuilderToken;
 use crate::display_list::clip::{Clip, ClipId};
 use crate::display_list::paint_traversal::{PaintTraversal, PaintTraversalHandler};
 use crate::display_list::{StackingContext, StackingContextTree, ToWebRender, TraversalState};
@@ -63,6 +64,7 @@ impl<'a> HitTest<'a> {
         flags: HitTestFlags,
         stacking_context_tree: &'a StackingContextTree,
         point_to_test: LayoutPoint,
+        token: Option<&DisplayListBuilderToken>,
     ) -> HitTestResult {
         let mut hit_test = Self {
             flags,
@@ -75,7 +77,11 @@ impl<'a> HitTest<'a> {
             collected_reference_frame_clips: Default::default(),
         };
 
-        PaintTraversal::traverse(&stacking_context_tree.root_stacking_context, &mut hit_test);
+        PaintTraversal::traverse(
+            &stacking_context_tree.root_stacking_context,
+            &mut hit_test,
+            token,
+        );
 
         // PaintTraversal::traverse walks forward through all fragments via the stacking
         // context tree, so results will be in back-to-front order. We want results to be
