@@ -145,7 +145,7 @@ impl RequestResponseList {
     /// <https://w3c.github.io/ServiceWorker/#cache-matchall>
     fn match_all(
         &self,
-        request: &RequestBuilder,
+        request: Option<&RequestBuilder>,
         options: &CacheQueryOptions,
         origin: ImmutableOrigin,
         client: &RequestClient,
@@ -154,8 +154,8 @@ impl RequestResponseList {
         // Step 5.1: Let responses be an empty list.
         let mut responses = Vec::new();
         // Step 5.3.1: Let requestResponses be the result of running Query Cache with r and options.
-        for (_, cached) in self.query_cache(Some(request), options) {
-            // Step 5.3.2.1: Add a copy of requestResponse’s response to responses.
+        for (_, cached) in self.query_cache(request, options) {
+            // Steps 5.2.1.1 and 5.3.2.1: Add a copy of requestResponse’s response to responses.
             responses.push(cached.clone());
         }
         // Step 5.4: For each response of responses:
@@ -229,7 +229,7 @@ impl RequestResponseList {
             } => {
                 // <https://w3c.github.io/ServiceWorker/#cache-matchall>
                 // Step 5: Run these substeps in parallel:
-                let result = self.match_all(&request, &options, origin, &client);
+                let result = self.match_all(request.as_deref(), &options, origin, &client);
                 (callback, CacheOperationResponse::MatchResult(result))
             },
             CacheOperation::Keys {
