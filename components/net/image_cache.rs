@@ -606,6 +606,29 @@ impl RasterizedVectorImages {
 
         listeners
     }
+
+    fn get_for_similar_size(
+        &self,
+        key: (PendingImageId, DeviceIntSize),
+    ) -> Option<&RasterizationTask> {
+        let target_area = key.1.area();
+        let size_difference = pref!(image_svg_rasterized_size_differences_allowed)
+            .try_into()
+            .unwrap_or(0);
+        self.inner.get(&key.0).and_then(|entry| {
+            entry
+                .iter()
+                .find(|(size, _result)| {
+                    size.area().saturating_sub(size_difference) <= target_area &&
+                        target_area <= size.area().saturating_add(size_difference)
+                })
+                .map(|(_size, result)| result)
+        })
+    }
+
+    fn insert_default(&mut self, key: (PendingImageId, DeviceIntSize)) {
+        self.entry(key).or_default();
+    }
 }
 
 /// ## Image cache implementation.
@@ -1180,15 +1203,16 @@ impl ImageCache for ImageCacheImpl {
             return RasterizationResult::InvalidSvgParameters;
         };
 
-        // This early return relies on the fact that the result of image rasterization cannot
-        // ever be `None`. If that were the case we would need to check whether the entry
-        // in the `HashMap` was `Occupied` or not.
-        let entry = store
+        if let Some(entry) = store
             .rasterized_vector_images
-            .entry((image_id, requested_size))
-            .or_default();
-        if let Some(result) = entry.result.as_ref() {
+            .get_for_similar_size((image_id, requested_size)) &&
+            let Some(result) = entry.result.as_ref()
+        {
             return RasterizationResult::Image(result.clone());
+        } else {
+            store
+                .rasterized_vector_images
+                .insert_default((image_id, requested_size));
         }
 
         if let Some(svg_id) = svg_id &&
