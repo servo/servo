@@ -144,7 +144,7 @@ impl RequestResponseList {
     /// <https://w3c.github.io/ServiceWorker/#cache-matchall>
     fn match_all(
         &self,
-        request: &RequestBuilder,
+        request: Option<&RequestBuilder>,
         options: &CacheQueryOptions,
         origin: ImmutableOrigin,
         client: &RequestClient,
@@ -152,13 +152,16 @@ impl RequestResponseList {
         let origin = Origin::Origin(origin);
         // Step 5.1: Let responses be an empty list.
         let mut responses = Vec::new();
+        // Step 5.2: If the optional argument request is omitted, then:
+        // Step 5.2.1: For each requestResponse of the relevant request response list:
         // Step 5.3: Else:
         // Step 5.3.1: Let requestResponses be the result of running Query Cache with r and options.
         // Step 5.3.2: For each requestResponse of requestResponses:
-        for (_, cached) in self.query_cache(Some(request), options) {
+        for (_, cached) in self.query_cache(request, options) {
             // <https://w3c.github.io/ServiceWorker/#query-cache-algorithm>
             // Step 5.3.2: Let responseCopy be a copy of cachedResponse.
             // <https://w3c.github.io/ServiceWorker/#cache-matchall>
+            // Step 5.2.1.1: Add a copy of requestResponse’s response to responses.
             // Step 5.3.2.1: Add a copy of requestResponse’s response to responses.
             responses.push(cached.clone());
         }
@@ -250,10 +253,12 @@ impl PendingCacheOperation {
                 // <https://w3c.github.io/ServiceWorker/#cache-match>
                 // Step 2.1: Let p be the result of running the algorithm specified in
                 // matchAll(request, options) method with request and options.
-                let result = self
-                    .cache
-                    .lock()
-                    .match_all(&request, &options, origin, &client);
+                // <https://w3c.github.io/ServiceWorker/#cache-matchall>
+                // Step 5: Run these substeps in parallel:
+                let result =
+                    self.cache
+                        .lock()
+                        .match_all(request.as_deref(), &options, origin, &client);
                 (callback, CacheOperationResponse::MatchResult(result))
             },
             CacheOperation::Keys {
