@@ -3,16 +3,17 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::collections::HashMap;
+use std::io::Write;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use http::header::CACHE_CONTROL;
+use http::header::{CACHE_CONTROL, CONTENT_ENCODING};
 use http::{HeaderValue, Method, StatusCode};
 use http_body_util::combinators::BoxBody;
 use hyper::body::Incoming;
 use hyper::{Request as HyperRequest, Response as HyperResponse};
-use net::async_runtime::{self, spawn_task};
+use net::async_runtime::{self, spawn_blocking_task, spawn_task};
 use net::http_cache::CacheKey;
 use net::test_util::{make_body, make_server};
 use net_traits::request::{CacheMode, Referrer, RequestBuilder};
@@ -69,7 +70,7 @@ fn simple_disk_restore() {
             .policy_container(Default::default())
             .build();
 
-        key_to_bytes.insert(CacheKey::from_url(url.url()), bytes.to_vec());
+        key_to_bytes.insert(CacheKey::from(url.url()), bytes.to_vec());
 
         let _response = fetch_with_context(request, &mut fetch_context);
         server.close();
@@ -137,4 +138,163 @@ fn simple_disk_restore() {
     receiver2
         .recv_deadline(Instant::now() + Duration::from_secs(2))
         .expect("Timeout");
+}
+
+#[test]
+fn test_reconstructing_gzip_response() {
+    let _runtime = async_runtime::init_async_runtime();
+    let disk_cache_folder = tempfile::tempdir().unwrap();
+    let disk_cache_path = disk_cache_folder.path().to_owned();
+
+    servo_config::prefs::set(Preferences {
+        network_http_cache_size: 1,
+        network_http_disk_cache_enabled: true,
+        ..Default::default()
+    });
+
+    #[derive(Clone, Hash)]
+    struct Response {
+        encoded: Vec<u8>,
+        decoded: Vec<u8>,
+    }
+
+    let mut responses = Vec::new();
+    for _i in 0..3 {
+        let mut decoded = [0u8; 10];
+        rand::fill(&mut decoded);
+        let decoded = decoded.to_vec();
+        let mut gzip_encoder =
+            flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+
+        assert!(gzip_encoder.write_all(&decoded).is_ok());
+        let encoded_vector = gzip_encoder.finish().unwrap();
+
+        responses.push(Response {
+            decoded: decoded,
+            encoded: encoded_vector,
+        });
+    }
+
+    let mut fetch_context = new_fetch_context_with_cache(None, None, None, Some(disk_cache_path));
+    {
+        let cache = &fetch_context.state.http_cache;
+        let disk_cache = cache.disk_cache();
+        assert!(disk_cache.is_some());
+        let disk_cache = disk_cache.unwrap();
+        assert!(disk_cache.values_in_database().is_empty());
+    }
+
+    let url_to_response_map: Arc<Mutex<HashMap<CacheKey, Response>>> =
+        Arc::new(Mutex::new(HashMap::new()));
+
+    // One element will stay in the memory cache.
+    for _i in 0..3 {
+        let url_to_response_map = url_to_response_map.clone();
+        let constructed_response = responses.pop().unwrap();
+        let encoded = constructed_response.encoded.clone();
+
+        let handler =
+            move |_request: HyperRequest<Incoming>,
+                  response: &mut HyperResponse<BoxBody<Bytes, hyper::Error>>| {
+                response
+                    .headers_mut()
+                    .insert(CACHE_CONTROL, HeaderValue::from_static("max-age=36000"));
+                response
+                    .headers_mut()
+                    .insert(CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+                *response.body_mut() = make_body(encoded.clone());
+                *response.status_mut() = StatusCode::OK;
+            };
+        let (server, url) = make_server(handler);
+        url_to_response_map
+            .lock()
+            .insert(CacheKey::from(url.url()), constructed_response.clone());
+
+        let request = RequestBuilder::new(None, url.clone(), Referrer::NoReferrer)
+            .method(Method::GET)
+            .cache_mode(CacheMode::ForceCache)
+            .origin(url.origin())
+            .pipeline_id(Some(TEST_PIPELINE_ID))
+            .policy_container(Default::default())
+            .build();
+
+        let _response = fetch_with_context(request, &mut fetch_context);
+        server.close();
+    }
+
+    assert!(fetch_context.state.http_cache.disk_cache().is_some());
+
+    // Preventing race as sending to disk cache is lazy
+    let now = Instant::now();
+    let disk_cache_clone = fetch_context.state.http_cache.disk_cache().unwrap();
+    while Instant::now() < now + Duration::from_secs(3) {
+        if disk_cache_clone.keys_in_database().len() == 2 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(
+        fetch_context
+            .state
+            .http_cache
+            .disk_cache()
+            .unwrap()
+            .keys_in_database()
+            .len(),
+        2
+    );
+
+    let disk_cache = fetch_context.state.http_cache.disk_cache().unwrap();
+    let values_in_database = disk_cache.values_in_database();
+    let value1 = values_in_database[0].key.clone();
+    let value2 = values_in_database[1].key.clone();
+
+    let (sender1, receiver1) = crossbeam_channel::unbounded();
+    let (sender2, receiver2) = crossbeam_channel::unbounded();
+
+    let state = fetch_context.state.clone();
+    let url_to_response_map_clone = url_to_response_map.clone();
+    spawn_blocking_task(async move {
+        let mut value = state.http_cache.get_or_guard(value1.clone()).await;
+        assert!(value.try_as_mut().is_some());
+        let cached_resource = &value.try_as_mut().unwrap()[0];
+        let body_for_testing = cached_resource.body();
+        let body = body_for_testing.lock();
+
+        let uncompressed = url_to_response_map_clone
+            .lock()
+            .get(&value1)
+            .unwrap()
+            .decoded
+            .clone();
+        assert_eq!(*body, ResponseBody::Done(uncompressed));
+
+        assert!(sender1.send(()).is_ok());
+    });
+
+    let state = fetch_context.state.clone();
+    let url_to_response_map_clone = url_to_response_map.clone();
+    spawn_blocking_task(async move {
+        let mut value = state.http_cache.get_or_guard(value2.clone()).await;
+        assert!(value.try_as_mut().is_some());
+        let cached_resource = &value.try_as_mut().unwrap()[0];
+        let body_for_testing = cached_resource.body();
+        let body = body_for_testing.lock();
+
+        let uncompressed = url_to_response_map_clone
+            .lock()
+            .get(&value2)
+            .unwrap()
+            .decoded
+            .clone();
+        assert_eq!(*body, ResponseBody::Done(uncompressed));
+        assert!(sender2.send(()).is_ok());
+    });
+
+    receiver1
+        .recv_deadline(Instant::now() + Duration::from_secs(5))
+        .expect("Deadline");
+    receiver2
+        .recv_deadline(Instant::now() + Duration::from_secs(5))
+        .expect("Deadlien");
 }

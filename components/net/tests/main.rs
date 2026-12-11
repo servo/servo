@@ -9,12 +9,12 @@ mod cookie;
 mod cookie_http_state;
 mod data_loader;
 mod decoder;
-mod disk_cache;
 mod fetch;
 
 fn fetch(request: Request, dc: Option<Sender<DevtoolsControlMsg>>) -> Response {
     fetch_with_context(request, &mut new_fetch_context(dc, None, None))
 }
+mod disk_cache;
 mod file_loader;
 mod filemanager_thread;
 mod hsts;
