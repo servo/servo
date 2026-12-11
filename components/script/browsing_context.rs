@@ -174,6 +174,7 @@ pub(crate) fn create_a_new_browsing_context_and_document(
         Some(about_blank.clone()),
         creator_base_url,
         origin,
+        creator.map(Document::cookie_url),
         IsHTMLDocument::HTMLDocument,
         "text/html".parse().ok(),
         None, // last modified

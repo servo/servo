@@ -1597,6 +1597,7 @@ impl XMLHttpRequest {
             parsed_url,
             None,
             doc.origin().clone(),
+            None,
             is_html_document,
             content_type,
             None,

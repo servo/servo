@@ -61,6 +61,7 @@ impl XMLDocument {
                 url,
                 None,
                 origin,
+                None,
                 is_html_document,
                 content_type,
                 last_modified,
