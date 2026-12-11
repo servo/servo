@@ -2,8 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-#![cfg_attr(crown, allow(crown::jscontext_first_arg))]
-
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use script_bindings::cell::DomRefCell;
@@ -45,8 +43,8 @@ impl CanvasGradient {
     }
 
     pub(crate) fn new(
-        global: &GlobalScope,
         cx: &mut JSContext,
+        global: &GlobalScope,
         style: CanvasGradientStyle,
     ) -> DomRoot<CanvasGradient> {
         reflect_dom_object(cx, Box::new(CanvasGradient::new_inherited(style)), global)
