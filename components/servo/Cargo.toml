@@ -167,6 +167,7 @@ net_traits = { workspace = true }
 paint = { workspace = true }
 paint_api = { workspace = true }
 parking_lot = { workspace = true }
+pixels = { workspace = true }
 profile = { workspace = true }
 profile_traits = { workspace = true }
 rustc-hash = { workspace = true }
@@ -233,6 +234,7 @@ ohos-pasteboard = { workspace = true, optional = true }
 
 [dev-dependencies]
 accesskit_consumer = { workspace = true }
+base64 = { workspace = true }
 content-security-policy = { workspace = true }
 gleam = { workspace = true }
 glow = { workspace = true }
@@ -254,4 +256,8 @@ workspace = true
 
 [[test]]
 name = "multiprocess"
+harness = false
+
+[[test]]
+name = "multiprocess_image_codec"
 harness = false
