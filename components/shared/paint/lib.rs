@@ -647,16 +647,25 @@ impl ExternalImageHandler for WebRenderExternalImageHandlers {
         _channel_index: u8,
         _is_composited: bool,
     ) -> ExternalImage<'_> {
-        let handler_type = self
-            .id_manager()
-            .get(&key)
-            .expect("Tried to get unknown external image");
+        // An external image key may be unregistered after this frame's display list has
+        // already been submitted: removing a video element, unloading the DOM, or
+        // navigating all call `id_manager().remove()` while WebRender still holds a
+        // display list referencing the key. Other engines skip sampling in this race;
+        // panicking here takes down the whole process. Fall back to an empty image.
+        let Some(handler_type) = self.id_manager().get(&key) else {
+            return invalid_external_image();
+        };
         match handler_type {
             WebRenderImageHandlerType::WebGl => {
-                let (source, size) = self.webgl_handler.as_mut().unwrap().lock(key.0);
+                let Some(handler) = self.webgl_handler.as_mut() else {
+                    return invalid_external_image();
+                };
+                let (source, size) = handler.lock(key.0);
                 let texture_id = match source {
                     ExternalImageSource::NativeTexture(b) => b,
-                    _ => panic!("Wrong type"),
+                    // The decoder has not handed over a GL texture for this frame yet
+                    // (reclaiming or before the first frame); sample empty rather than panic.
+                    _ => return invalid_external_image(),
                 };
                 ExternalImage {
                     uv: TexelRect::new(0.0, size.height as f32, size.width as f32, 0.0),
@@ -664,10 +673,13 @@ impl ExternalImageHandler for WebRenderExternalImageHandlers {
                 }
             },
             WebRenderImageHandlerType::Media => {
-                let (source, size) = self.media_handler.as_mut().unwrap().lock(key.0);
+                let Some(handler) = self.media_handler.as_mut() else {
+                    return invalid_external_image();
+                };
+                let (source, size) = handler.lock(key.0);
                 let texture_id = match source {
                     ExternalImageSource::NativeTexture(b) => b,
-                    _ => panic!("Wrong type"),
+                    _ => return invalid_external_image(),
                 };
                 ExternalImage {
                     uv: TexelRect::new(0.0, size.height as f32, size.width as f32, 0.0),
@@ -675,7 +687,10 @@ impl ExternalImageHandler for WebRenderExternalImageHandlers {
                 }
             },
             WebRenderImageHandlerType::WebGpu => {
-                let (source, size) = self.webgpu_handler.as_mut().unwrap().lock(key.0);
+                let Some(handler) = self.webgpu_handler.as_mut() else {
+                    return invalid_external_image();
+                };
+                let (source, size) = handler.lock(key.0);
                 ExternalImage {
                     uv: TexelRect::new(0.0, size.height as f32, size.width as f32, 0.0),
                     source,
@@ -687,17 +702,37 @@ impl ExternalImageHandler for WebRenderExternalImageHandlers {
     /// Unlock the external image. The WR should not read the image
     /// content after this call.
     fn unlock(&mut self, key: ExternalImageId, _channel_index: u8) {
-        let handler_type = self
-            .id_manager()
-            .get(&key)
-            .expect("Tried to get unknown external image");
+        // As with `lock`, the image may already have been destroyed by the time it is
+        // unlocked after sampling. Ignore it instead of panicking.
+        let Some(handler_type) = self.id_manager().get(&key) else {
+            return;
+        };
         match handler_type {
-            WebRenderImageHandlerType::WebGl => self.webgl_handler.as_mut().unwrap().unlock(key.0),
-            WebRenderImageHandlerType::Media => self.media_handler.as_mut().unwrap().unlock(key.0),
+            WebRenderImageHandlerType::WebGl => {
+                if let Some(handler) = self.webgl_handler.as_mut() {
+                    handler.unlock(key.0)
+                }
+            },
+            WebRenderImageHandlerType::Media => {
+                if let Some(handler) = self.media_handler.as_mut() {
+                    handler.unlock(key.0)
+                }
+            },
             WebRenderImageHandlerType::WebGpu => {
-                self.webgpu_handler.as_mut().unwrap().unlock(key.0)
+                if let Some(handler) = self.webgpu_handler.as_mut() {
+                    handler.unlock(key.0)
+                }
             },
         };
+    }
+}
+
+/// An empty sample (0x0, no texture) for an external image that is no longer available,
+/// letting WebRender draw an empty primitive instead of terminating the process.
+fn invalid_external_image() -> ExternalImage<'static> {
+    ExternalImage {
+        uv: TexelRect::new(0.0, 0.0, 0.0, 0.0),
+        source: ExternalImageSource::Invalid,
     }
 }
 
