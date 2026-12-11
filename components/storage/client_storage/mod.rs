@@ -1,18 +1,56 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+//! The client storage thread.
+//!
+//! The thread owns the client storage registry, which tracks the storage of
+//! each origin, and reads two kinds of input:
+//!
+//! - control messages ([`ClientStorageThreadMessage`]) on its control channel,
+//!   from the constellation and from the other storage threads
+//! - events from client storage connections, see `crate::connection`: the
+//!   requests of clients, such as globals in script, and the end of each
+//!   connection.
+//!
+//! For each connection, the thread keeps a `ClientStorageConnection`, and
+//! connections with the same storage key share an `OriginState`. Both are
+//! released when their connections end.
+//!
+//! The parts of the thread are split into files next to this one:
+//!
+//! - `connection.rs`: what the thread keeps for each connection
+//! - `origin.rs`: the state shared by all connections of a storage key
+//! - `storage_manager.rs`: StorageManager requests
+
+use std::collections::HashMap;
+use std::rc::{Rc, Weak};
 use std::thread;
 
+use crossbeam_channel::{Receiver, Select};
 use log::warn;
-use servo_base::generic_channel::{self, GenericReceiver, GenericSender};
+use servo_base::generic_channel::{
+    self, GenericCallback, GenericReceiver, GenericSender, RoutedReceiver,
+};
 use servo_base::id::{BrowsingContextId, WebViewId};
 use servo_url::ImmutableOrigin;
+use storage_traits::client_storage::connection::{
+    ClientStorageProtocol, Request, RequestId, Response, ToClient,
+};
 use storage_traits::client_storage::{
     ClientStorageThreadHandle, ClientStorageThreadMessage, StorageKey, StorageProxyMap, StorageType,
 };
 use vedro::{ClientStorageError, RegistryEngine, Shed, SqliteEngine};
 
+use self::connection::ClientStorageConnection;
+use self::origin::OriginState;
+use self::storage_manager::handle_storage_manager_request;
 use crate::DataDirectory;
+use crate::connection::{Acceptor, ConnectionId};
+
+mod connection;
+mod origin;
+mod storage_manager;
 
 pub trait ClientStorageThreadFactory {
     fn new(storage_directory: &DataDirectory) -> Self;
@@ -41,9 +79,25 @@ impl ClientStorageThreadFactory for ClientStorageThreadHandle {
 }
 
 struct ClientStorageThread<E: RegistryEngine> {
-    receiver: GenericReceiver<ClientStorageThreadMessage>,
+    receiver: RoutedReceiver<ClientStorageThreadMessage>,
     sender: GenericSender<ClientStorageThreadMessage>,
     engine: E,
+    acceptor: Acceptor<ClientStorageProtocol>,
+    client_storage_connections: HashMap<ConnectionId, ClientStorageConnection>,
+    /// The state of each storage key that has at least one connection.
+    origins: HashMap<StorageKey, Weak<OriginState>>,
+    /// Requests and disconnects from all connections, queued for this thread.
+    events: Receiver<ConnectionEvent>,
+}
+
+/// Queued for the client storage thread by its connections, see
+/// [`crate::connection`].
+type ConnectionEvent = crate::connection::ConnectionEvent<ClientStorageProtocol>;
+
+/// Something the client storage thread received.
+enum Event {
+    Control(Option<ClientStorageThreadMessage>),
+    Connection(ConnectionEvent),
 }
 
 /// <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>
@@ -90,15 +144,53 @@ where
         receiver: GenericReceiver<ClientStorageThreadMessage>,
         engine: E,
     ) -> ClientStorageThread<E> {
+        let (event_sender, events) = crossbeam_channel::unbounded();
         ClientStorageThread {
             sender,
-            receiver,
+            receiver: receiver.route_preserving_errors(),
             engine,
+            acceptor: Acceptor::new(event_sender),
+            client_storage_connections: HashMap::new(),
+            origins: HashMap::new(),
+            events,
+        }
+    }
+
+    /// Waits for a control message or for something from a connection.
+    fn next_event(&self) -> Event {
+        let mut select = Select::new();
+        let control = select.recv(&self.receiver);
+        select.recv(&self.events);
+        let operation = select.select();
+        if operation.index() == control {
+            Event::Control(operation.recv(&self.receiver).ok().and_then(Result::ok))
+        } else {
+            Event::Connection(
+                operation
+                    .recv(&self.events)
+                    .expect("The thread keeps a sender for its own events"),
+            )
         }
     }
 
     pub fn start(&mut self) {
-        while let Ok(message) = self.receiver.recv() {
+        loop {
+            let message = match self.next_event() {
+                Event::Control(Some(message)) => message,
+                Event::Control(None) => break,
+                Event::Connection(ConnectionEvent::Request {
+                    connection,
+                    id,
+                    request,
+                }) => {
+                    self.handle_request(connection, id, request);
+                    continue;
+                },
+                Event::Connection(ConnectionEvent::Disconnected(id)) => {
+                    self.remove_client_storage_connection(id);
+                    continue;
+                },
+            };
             match message {
                 ClientStorageThreadMessage::ObtainBottleMap {
                     storage_type,
@@ -161,6 +253,10 @@ where
                         .and_then(|origin| self.engine.estimate(&origin));
                     let _ = sender.send(result);
                 },
+                ClientStorageThreadMessage::NewConnection {
+                    storage_key,
+                    client,
+                } => self.add_client_storage_connection(storage_key, client),
                 ClientStorageThreadMessage::Exit(sender) => {
                     let _ = sender.send(());
                     break;
@@ -168,18 +264,139 @@ where
             }
         }
     }
+
+    /// Creates the thread's end of a connection that the constellation
+    /// approved, and sends it to the client.
+    fn add_client_storage_connection(
+        &mut self,
+        storage_key: StorageKey,
+        client: GenericCallback<ToClient>,
+    ) {
+        // If the client is already gone, a disconnect is queued and the
+        // connection removed again.
+        let Some(id) = self.acceptor.accept(&client) else {
+            return;
+        };
+        let origin = self.origin_state(storage_key);
+        self.client_storage_connections
+            .insert(id, ClientStorageConnection { origin, client });
+    }
+
+    /// Returns the state of `storage_key`, creating it if no client of it is
+    /// alive.
+    fn origin_state(&mut self, storage_key: StorageKey) -> Rc<OriginState> {
+        if let Some(origin) = self.origins.get(&storage_key).and_then(Weak::upgrade) {
+            return origin;
+        }
+        let origin = Rc::new(OriginState {
+            serialized_origin: storage_key.serialize(),
+            storage_key: storage_key.clone(),
+        });
+        self.origins.insert(storage_key, Rc::downgrade(&origin));
+        origin
+    }
+
+    /// The client went away: release everything kept for it, including the
+    /// state of its storage key if it was the last client of it.
+    fn remove_client_storage_connection(&mut self, id: ConnectionId) {
+        let Some(connection) = self.client_storage_connections.remove(&id) else {
+            return;
+        };
+        let storage_key = connection.origin.storage_key.clone();
+        drop(connection);
+        if self
+            .origins
+            .get(&storage_key)
+            .is_some_and(|origin| origin.strong_count() == 0)
+        {
+            self.origins.remove(&storage_key);
+        }
+    }
+
+    fn handle_request(&mut self, connection: ConnectionId, id: RequestId, request: Request) {
+        // Requests can still arrive for a connection that was just removed.
+        let Some(connection) = self.client_storage_connections.get(&connection) else {
+            return;
+        };
+        let response = match request {
+            Request::StorageManager(request) => Response::StorageManager(
+                handle_storage_manager_request(&mut self.engine, &connection.origin, request),
+            ),
+        };
+        let _ = connection.client.send(ToClient::Response { id, response });
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::rc::Rc;
 
     use servo_base::generic_channel;
+    use servo_url::ServoUrl;
+    use storage_traits::client_storage::StorageKey;
+    use storage_traits::client_storage::connection::ClientStorageConnection;
+    use vedro::SqliteEngine;
 
     use super::{
-        ClientStorageThreadFactory, ClientStorageThreadHandle, ClientStorageThreadMessage,
+        ClientStorageThread, ClientStorageThreadFactory, ClientStorageThreadHandle,
+        ClientStorageThreadMessage, ConnectionEvent, Event,
     };
     use crate::DataDirectory;
+
+    fn storage_key(url: &str) -> StorageKey {
+        StorageKey::new(ServoUrl::parse(url).unwrap().origin()).unwrap()
+    }
+
+    /// Connections with the same storage key share its state, which goes away
+    /// with the last of them.
+    #[test]
+    fn test_origin_state_lives_as_long_as_its_connections() {
+        let storage_directory = DataDirectory::temporary_with_fallback(None);
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        let engine = SqliteEngine::memory(storage_directory.path().to_owned()).unwrap();
+        let mut thread = ClientStorageThread::new(sender, receiver, engine);
+
+        let mut connect = |url: &str| {
+            let (connection, client) = ClientStorageConnection::new().unwrap();
+            thread.add_client_storage_connection(storage_key(url), client);
+            connection
+        };
+        let first = connect("https://example.com");
+        let second = connect("https://example.com");
+        let other = connect("https://example.org");
+
+        let example = thread.origins[&storage_key("https://example.com")]
+            .upgrade()
+            .unwrap();
+        assert_eq!(Rc::strong_count(&example), 3);
+        assert_eq!(thread.origins.len(), 2);
+        drop(example);
+
+        let disconnect = |thread: &mut ClientStorageThread<SqliteEngine>,
+                          connection: ClientStorageConnection| {
+            drop(connection);
+            let Event::Connection(ConnectionEvent::Disconnected(id)) = thread.next_event() else {
+                panic!("Expected a disconnect");
+            };
+            thread.remove_client_storage_connection(id);
+        };
+        disconnect(&mut thread, first);
+        assert!(
+            thread
+                .origins
+                .contains_key(&storage_key("https://example.com"))
+        );
+        disconnect(&mut thread, second);
+        assert!(
+            !thread
+                .origins
+                .contains_key(&storage_key("https://example.com"))
+        );
+        assert_eq!(thread.origins.len(), 1);
+        disconnect(&mut thread, other);
+        assert!(thread.origins.is_empty());
+    }
 
     /// <https://github.com/servo/servo/issues/49656>
     #[test]

@@ -2,17 +2,24 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::sync::mpsc;
+use std::time::Duration;
+
 use rusqlite::Connection;
 use servo_base::generic_channel;
 use servo_base::generic_channel::GenericCallback;
 use servo_base::id::{
     BrowsingContextId, PIPELINE_NAMESPACE, PipelineNamespace, PipelineNamespaceId, WebViewId,
 };
-use servo_url::ServoUrl;
+use servo_url::{ImmutableOrigin, ServoUrl};
 use storage::{ClientStorageThreadFactory, DataDirectory};
+use storage_traits::client_storage::connection::{
+    ClientStorageConnection, Request, Response, StorageManagerRequest, StorageManagerResponse,
+    ToClient,
+};
 use storage_traits::client_storage::{
-    ClientStorageThreadHandle, ClientStorageThreadMessage, StorageIdentifier, StorageProxyMap,
-    StorageType,
+    ClientStorageThreadHandle, ClientStorageThreadMessage, StorageIdentifier, StorageKey,
+    StorageProxyMap, StorageType,
 };
 
 fn install_test_namespace() {
@@ -305,4 +312,217 @@ fn test_storage_manager_operations_fail_for_opaque_origins() {
     let (cb, rx) = GenericCallback::new_blocking().unwrap();
     handle.estimate(origin, cb).unwrap();
     assert!(rx.recv().unwrap().is_err());
+}
+
+fn start_thread(storage_directory: &DataDirectory) -> ClientStorageThreadHandle {
+    <ClientStorageThreadHandle as ClientStorageThreadFactory>::new(storage_directory)
+}
+
+/// Opens a connection the way the constellation does once it approved the
+/// storage key.
+fn connect(handle: &ClientStorageThreadHandle, origin: ImmutableOrigin) -> ClientStorageConnection {
+    let (connection, client) = ClientStorageConnection::new().unwrap();
+    handle
+        .send(ClientStorageThreadMessage::NewConnection {
+            storage_key: StorageKey::new(origin).unwrap(),
+            client,
+        })
+        .unwrap();
+    connection
+}
+
+/// Sends a StorageManager request and returns a receiver for its response.
+fn storage_manager_request(
+    connection: &ClientStorageConnection,
+    request: StorageManagerRequest,
+) -> mpsc::Receiver<Result<StorageManagerResponse, String>> {
+    let (sender, receiver) = mpsc::channel();
+    connection.send_request(Request::StorageManager(request), move |response| {
+        let _ = sender.send(response.map(|Response::StorageManager(response)| response));
+    });
+    receiver
+}
+
+fn example_origin(url: &str) -> ImmutableOrigin {
+    ServoUrl::parse(url).unwrap().origin()
+}
+
+#[test]
+fn test_connection_storage_manager() {
+    install_test_namespace();
+    let storage_directory = DataDirectory::temporary_with_fallback(None);
+    let handle = start_thread(&storage_directory);
+    let connection = connect(&handle, example_origin("https://example.com"));
+
+    let response = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    assert!(matches!(
+        response.recv().unwrap(),
+        Ok(StorageManagerResponse::Persisted(Ok(false)))
+    ));
+
+    let response = storage_manager_request(
+        &connection,
+        StorageManagerRequest::Persist {
+            permission_granted: true,
+        },
+    );
+    assert!(matches!(
+        response.recv().unwrap(),
+        Ok(StorageManagerResponse::Persist(Ok(true)))
+    ));
+
+    let response = storage_manager_request(&connection, StorageManagerRequest::Estimate);
+    assert!(matches!(
+        response.recv().unwrap(),
+        Ok(StorageManagerResponse::Estimate(Ok((_, quota)))) if quota > 0
+    ));
+}
+
+#[test]
+fn test_connection_keeps_order_and_matches_responses() {
+    install_test_namespace();
+    let storage_directory = DataDirectory::temporary_with_fallback(None);
+    let handle = start_thread(&storage_directory);
+
+    // Send requests before the client storage thread knows about the
+    // connection, so they are queued by the client and sent once it is
+    // connected.
+    let (connection, client) = ClientStorageConnection::new().unwrap();
+    let before = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    let persist = storage_manager_request(
+        &connection,
+        StorageManagerRequest::Persist {
+            permission_granted: true,
+        },
+    );
+    let after = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    handle
+        .send(ClientStorageThreadMessage::NewConnection {
+            storage_key: StorageKey::new(example_origin("https://example.com")).unwrap(),
+            client,
+        })
+        .unwrap();
+
+    assert!(matches!(
+        after.recv().unwrap(),
+        Ok(StorageManagerResponse::Persisted(Ok(true)))
+    ));
+    assert!(matches!(
+        persist.recv().unwrap(),
+        Ok(StorageManagerResponse::Persist(Ok(true)))
+    ));
+    assert!(matches!(
+        before.recv().unwrap(),
+        Ok(StorageManagerResponse::Persisted(Ok(false)))
+    ));
+}
+
+#[test]
+fn test_connections_are_bound_to_their_storage_key() {
+    install_test_namespace();
+    let storage_directory = DataDirectory::temporary_with_fallback(None);
+    let handle = start_thread(&storage_directory);
+    let first = connect(&handle, example_origin("https://example.com"));
+    let second = connect(&handle, example_origin("https://example.org"));
+
+    let response = storage_manager_request(
+        &first,
+        StorageManagerRequest::Persist {
+            permission_granted: true,
+        },
+    );
+    assert!(matches!(
+        response.recv().unwrap(),
+        Ok(StorageManagerResponse::Persist(Ok(true)))
+    ));
+
+    let response = storage_manager_request(&second, StorageManagerRequest::Persisted);
+    assert!(matches!(
+        response.recv().unwrap(),
+        Ok(StorageManagerResponse::Persisted(Ok(false)))
+    ));
+}
+
+#[test]
+fn test_connection_released_when_client_goes_away() {
+    install_test_namespace();
+    let storage_directory = DataDirectory::temporary_with_fallback(None);
+    let handle = start_thread(&storage_directory);
+
+    // Build the client end by hand, so we can see when the thread drops its
+    // end.
+    struct SignalOnDrop(mpsc::Sender<()>);
+    impl Drop for SignalOnDrop {
+        fn drop(&mut self) {
+            let _ = self.0.send(());
+        }
+    }
+    let (dropped_sender, dropped) = mpsc::channel();
+    let signal = SignalOnDrop(dropped_sender);
+    let (connected_sender, connected) = mpsc::channel();
+    let client = GenericCallback::new(move |message: Result<ToClient, _>| {
+        let _ = &signal;
+        if let Ok(ToClient::Connected { to_backend }) = message {
+            let _ = connected_sender.send(to_backend);
+        }
+    })
+    .unwrap();
+    handle
+        .send(ClientStorageThreadMessage::NewConnection {
+            storage_key: StorageKey::new(example_origin("https://example.com")).unwrap(),
+            client,
+        })
+        .unwrap();
+
+    let to_backend = connected
+        .recv_timeout(Duration::from_secs(10))
+        .expect("The client storage thread should accept the connection");
+    drop(to_backend);
+    dropped
+        .recv_timeout(Duration::from_secs(10))
+        .expect("The client storage thread should release the connection");
+}
+
+#[test]
+fn test_connection_fails_pending_requests_when_closed() {
+    install_test_namespace();
+    let storage_directory = DataDirectory::temporary_with_fallback(None);
+    let handle = start_thread(&storage_directory);
+    let connection = connect(&handle, example_origin("https://example.com"));
+
+    let (sender, receiver) = generic_channel::channel().unwrap();
+    handle
+        .send(ClientStorageThreadMessage::Exit(sender))
+        .unwrap();
+    receiver.recv().unwrap();
+
+    // Whether the request is sent before or after the thread dropped the
+    // connection, it must fail rather than wait forever.
+    let response = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    assert!(
+        response
+            .recv_timeout(Duration::from_secs(10))
+            .unwrap()
+            .is_err()
+    );
+}
+
+#[test]
+fn test_requests_fail_when_connection_is_refused() {
+    // The constellation refuses a connection by dropping the client's
+    // callback.
+    let (connection, client) = ClientStorageConnection::new().unwrap();
+    let response = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    drop(client);
+    assert!(
+        response
+            .recv_timeout(Duration::from_secs(10))
+            .unwrap()
+            .is_err()
+    );
+}
+
+#[test]
+fn test_no_storage_key_for_opaque_origins() {
+    assert!(StorageKey::new(example_origin("data:text/plain,hello")).is_none());
 }
