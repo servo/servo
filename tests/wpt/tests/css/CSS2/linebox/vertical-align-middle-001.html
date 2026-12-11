@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test: vertical-align:middle</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+<link rel="help" href="https://www.w3.org/TR/CSS2/visudet.html#propdef-vertical-align">
+<link rel="help" href="https://github.com/servo/servo/issues/50724">
+<link rel="match" href="vertical-align-middle-001-ref.html">
+<meta name="fuzzy" content="maxDifference=0-1; totalPixels=0-1">
+<meta name="assert" content="
+  `vertical-align: middle` aligns the vertical midpoint of the box
+  with the baseline of the parent box plus half the x-height of the parent.
+">
+
+<link rel="stylesheet" href="/fonts/baseline-diagnostic/baseline-diagnostic-font.css">
+
+<body style="font: 400px/1 'BaselineDiagnosticAlphabeticZero'">
+  <span style="vertical-align: middle">X</span>X
+</body>
