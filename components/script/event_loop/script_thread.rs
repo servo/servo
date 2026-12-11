@@ -34,6 +34,7 @@ use background_hang_monitor_api::{
     HangAnnotation, MonitoredComponentId, MonitoredComponentType,
 };
 use bytes::Bytes;
+use content_security_policy::NavigationCheckType;
 use crossbeam_channel::unbounded;
 use data_url::mime::Mime;
 #[cfg(feature = "devtools")]
@@ -661,6 +662,7 @@ impl ScriptThread {
         initiator_global: &GlobalScope,
         target_global: &GlobalScope,
         load_data: &mut LoadData,
+        csp_navigation_type: NavigationCheckType,
         container: Option<&Element>,
     ) -> bool {
         // Step 3. If initiatorOrigin is not same origin-domain with targetNavigable's active document's origin, then return.
@@ -677,6 +679,7 @@ impl ScriptThread {
                 cx,
                 initiator_global,
                 load_data,
+                csp_navigation_type,
                 container,
             )
         }) {
@@ -693,6 +696,7 @@ impl ScriptThread {
         initiator_global: &GlobalScope,
         target_global: &GlobalScope,
         load_data: &mut LoadData,
+        csp_navigation_type: NavigationCheckType,
         container: Option<&Element>,
         initial_insertion: Option<bool>,
     ) -> bool {
@@ -703,6 +707,7 @@ impl ScriptThread {
             initiator_global,
             target_global,
             load_data,
+            csp_navigation_type,
             container,
         ) {
             return false;

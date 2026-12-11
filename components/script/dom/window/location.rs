@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use content_security_policy::NavigationCheckType;
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use net_traits::request::Referrer;
@@ -128,7 +129,14 @@ impl Location {
             history_handling
         };
         // Step 4. Navigate navigable to url using sourceDocument, with exceptionsEnabled set to true and historyHandling set to historyHandling.
-        navigate(cx, navigable, history_handling, false, load_data);
+        navigate(
+            cx,
+            navigable,
+            history_handling,
+            false,
+            load_data,
+            NavigationCheckType::Other,
+        );
     }
 
     /// Navigate the relevant `Document`'s browsing context.
@@ -205,7 +213,14 @@ impl Location {
             source_document.has_trustworthy_ancestor_origin(),
             source_document.creation_sandboxing_flag_set_considering_parent_iframe(),
         );
-        navigate(cx, window, history_handling, reload_triggered, load_data);
+        navigate(
+            cx,
+            window,
+            history_handling,
+            reload_triggered,
+            load_data,
+            NavigationCheckType::Other,
+        );
     }
 
     /// Get if this `Location`'s [relevant `Document`][1] is non-null.
