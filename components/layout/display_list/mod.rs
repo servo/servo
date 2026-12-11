@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::{OnceCell, RefCell};
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, LazyLock};
@@ -27,7 +28,6 @@ use style::color::{AbsoluteColor, ColorSpace};
 use style::computed_values::background_blend_mode::SingleComputedValue as BackgroundBlendMode;
 use style::computed_values::border_image_outset::T as BorderImageOutset;
 use style::computed_values::mix_blend_mode::T as ComputedMixBlendMode;
-use style::computed_values::overflow_x::T as ComputedOverflow;
 use style::computed_values::text_decoration_style::T as ComputedTextDecorationStyle;
 use style::computed_values::text_decoration_thickness::T as TextDecorationThickness;
 use style::dom::OpaqueNode;
@@ -49,10 +49,10 @@ use webrender_api::units::{
 };
 use webrender_api::{
     self as wr, BorderDetails, BorderRadius, BorderSide, BoxShadowClipMode, BuiltDisplayList,
-    ClipChainId, ClipMode, ColorF, CommonItemProperties, ComplexClipRegion, GlyphInstance,
-    MixBlendMode, NinePatchBorder, NinePatchBorderSource, NormalBorder, PrimitiveFlags,
-    PropertyBinding, PropertyBindingKey, RasterSpace, SpatialId, StackingContextFlags,
-    TransformStyle, units,
+    ClipChainId, ClipMode, ColorF, CommonItemProperties, ComplexClipRegion, ExternalScrollId,
+    GlyphInstance, MixBlendMode, NinePatchBorder, NinePatchBorderSource, NormalBorder,
+    PrimitiveFlags, PropertyBinding, PropertyBindingKey, RasterSpace, SpatialId,
+    StackingContextFlags, TransformStyle, units,
 };
 use wr::LineOrientation;
 use wr::units::LayoutVector2D;
@@ -92,6 +92,10 @@ pub(crate) use stacking_context::*;
 
 const INSERTION_POINT_LOGICAL_WIDTH: Au = Au(AU_PER_PX);
 
+/// The number of hit test items to record in our cache of details that prevent adding
+/// redundant hit test items.
+const RECENT_HIT_TEST_ITEMS_LIST_LENGTH: usize = 8;
+
 /// A color to use for the selection rectangle when the document isn't focused (does not
 /// have system focus or its frame itself does not have focus).
 ///
@@ -112,6 +116,36 @@ const OUTLINE_AUTO_WIDTH: f32 = 2.0;
 /// not already have a border radius.
 const OUTLINE_AUTO_BORDER_RADIUS: f32 = 2.0;
 
+/// A struct which stores the details of the previously added hit test item. This is used
+/// to avoid pushing redundant hit test items to the display list.
+struct HitTestItemDetails {
+    rect: LayoutRect,
+    clip_chain_id: ClipChainId,
+    spatial_id: ScrollTreeNodeId,
+    scrollable_node_tag: ExternalScrollId,
+}
+
+impl HitTestItemDetails {
+    fn fully_contains(&self, other: &Self) -> bool {
+        if self.clip_chain_id != other.clip_chain_id ||
+            self.spatial_id != other.spatial_id ||
+            self.scrollable_node_tag != other.scrollable_node_tag
+        {
+            return false;
+        }
+        self.rect.contains_box(&other.rect)
+    }
+
+    /// Whether or not this item (saved as a record of a previously added hit test item) might
+    /// prevent the potential hit test item represented by `details` from being made redudant by an
+    /// older item. For instance, if this item intersects `details`, but has a different spatial id,
+    /// then it is likely that `details` is not redundant and needs to be added to the display list.
+    fn prevents_looking_at_older_items(&self, details: &HitTestItemDetails) -> bool {
+        self.scrollable_node_tag != details.scrollable_node_tag &&
+            (self.spatial_id != details.spatial_id || self.rect.intersects(&details.rect))
+    }
+}
+
 pub(crate) struct DisplayListBuilder<'a> {
     /// The [`FragmentTree`] that we are building a display list for.
     fragment_tree: &'a FragmentTree,
@@ -127,6 +161,10 @@ pub(crate) struct DisplayListBuilder<'a> {
 
     /// The [`PaintDisplayListInfo`] used to collect display list items and metadata.
     pub paint_info: &'a mut PaintDisplayListInfo,
+
+    /// The details of the previously added hit test items. This is used to avoid pushing
+    /// redundant hit test items.
+    previous_hit_test_items: VecDeque<HitTestItemDetails>,
 
     /// Data about the fragments that are highlighted by the inspector, if any.
     ///
@@ -257,6 +295,7 @@ impl DisplayListBuilder<'_> {
             current_reference_frame_scroll_node_id: paint_info.root_reference_frame_id,
             webrender_display_list_builder: &mut webrender_display_list_builder,
             paint_info,
+            previous_hit_test_items: Default::default(),
             inspector_highlight: highlighted_dom_node.map(InspectorHighlight::for_node),
             paint_body_background: true,
             clip_map: Default::default(),
@@ -602,9 +641,6 @@ impl DisplayListBuilder<'_> {
         clip_rect: units::LayoutRect,
         style: &ComputedValues,
     ) -> wr::CommonItemProperties {
-        // TODO(mrobinson): We should take advantage of this field to pass hit testing
-        // information. This will allow us to avoid creating hit testing display items
-        // for fragments that paint their entire border rectangle.
         wr::CommonItemProperties {
             clip_rect,
             spatial_id: self.spatial_id(state.spatial_id),
@@ -841,6 +877,64 @@ impl DisplayListBuilder<'_> {
 
         (1, Some(old_reference_frame_spatial_id))
     }
+
+    fn is_redundant_hit_test_item(&self, details: &HitTestItemDetails) -> bool {
+        for previous_item in self.previous_hit_test_items.iter().rev() {
+            if previous_item.fully_contains(details) {
+                return true;
+            }
+            if previous_item.prevents_looking_at_older_items(details) {
+                return false;
+            }
+        }
+        false
+    }
+
+    fn push_new_hit_test_item_details(&mut self, details: HitTestItemDetails) {
+        if self.previous_hit_test_items.len() >= RECENT_HIT_TEST_ITEMS_LIST_LENGTH {
+            self.previous_hit_test_items.pop_front();
+        }
+        self.previous_hit_test_items.push_back(details);
+    }
+
+    fn push_hit_test(
+        &mut self,
+        state: &TraversalState,
+        style: &ComputedValues,
+        spatial_id_for_tag: ScrollTreeNodeId,
+        clip_override: Option<ClipChainId>,
+        rect: LayoutRect,
+    ) {
+        if rect.is_empty() {
+            return;
+        }
+
+        let mut common = self.common_properties(state, rect, style);
+        common.clip_chain_id = clip_override.unwrap_or(common.clip_chain_id);
+        let external_scroll_node_id = self.paint_info.external_scroll_id_for_scroll_tree_node(
+            spatial_id_for_tag,
+            true, /* only_user_scrollable */
+        );
+
+        let details = HitTestItemDetails {
+            rect,
+            clip_chain_id: common.clip_chain_id,
+            spatial_id: state.spatial_id,
+            scrollable_node_tag: external_scroll_node_id,
+        };
+        if self.is_redundant_hit_test_item(&details) {
+            return;
+        }
+        self.push_new_hit_test_item_details(details);
+
+        self.wr().push_hit_test(
+            common.clip_rect,
+            common.clip_chain_id,
+            common.spatial_id,
+            common.flags,
+            (external_scroll_node_id.0, 0), /* tag */
+        );
+    }
 }
 
 impl PaintTraversalHandler for DisplayListBuilder<'_> {
@@ -894,7 +988,7 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             return;
         };
 
-        BuilderForBoxFragment::new(fragment, state.origin).build(self, state)
+        BuilderForBoxFragment::new(fragment, state.origin).build(self, state);
     }
 
     fn visit_iframe(&mut self, state: &TraversalState, fragment: &Arc<IFrameFragment>) {
@@ -945,6 +1039,10 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
         // > boxes of the paintable iframes) but no first contentful paint.
         self.paint_timing_handler
             .check_if_paintable(rect, state.accumulated_opacity);
+
+        // The interior of the `<iframe>` will do its own hit testing, so anything painted after
+        // it cannot rely on hit test items underneath it.
+        self.previous_hit_test_items.clear();
     }
 
     fn visit_image(
@@ -1252,6 +1350,17 @@ impl Fragment {
             text_run_baseline_origin +=
                 Vector2D::new(fragment.font.vertical_baselines().alphabetic, Au::zero());
         };
+
+        let parent_style = fragment.style();
+        if parent_style.participates_in_hit_testing(fragment.base.flags) {
+            builder.push_hit_test(
+                state,
+                &parent_style,
+                state.spatial_id,
+                None, /* clip_override */
+                rect.to_webrender(),
+            );
+        }
 
         let shaped_text_slice = fragment.shaped_text_slice.as_ref();
         let largest_advance = shaped_text_slice
@@ -1602,52 +1711,23 @@ impl<'a> BuilderForBoxFragment<'a> {
             self.build_border(builder, state);
         }
 
-        let overflow = self
-            .fragment
-            .style()
-            .effective_overflow(self.fragment.base.flags);
-        let scrolls_via_user_input =
-            |overflow| matches!(overflow, ComputedOverflow::Scroll | ComputedOverflow::Auto);
-        if (scrolls_via_user_input(overflow.x) || scrolls_via_user_input(overflow.y)) &&
-            self.fragment.style().get_inherited_ui().pointer_events !=
-                style::computed_values::pointer_events::T::None
-        {
-            let mut inner_state = state.clone();
-            inner_state.spatial_id = self
+        let style = &self.fragment.style;
+        if style.participates_in_hit_testing(self.fragment.box_fragment.base.flags) {
+            let spatial_id_for_tag = self
                 .fragment
+                .box_fragment
                 .generated_scroll_tree_node_id()
                 .unwrap_or(state.spatial_id);
-            inner_state.clip_id = self.fragment.generated_clip_id().unwrap_or(state.clip_id);
 
-            self.build_hit_test(
-                builder,
-                &inner_state,
-                self.fragment
-                    .scrollable_overflow()
-                    .translate(self.containing_block_origin.to_vector())
-                    .to_webrender(),
+            let clip_override = self.border_edge_clip(builder, state, false);
+            builder.push_hit_test(
+                state,
+                style,
+                spatial_id_for_tag,
+                clip_override,
+                self.border_rect,
             );
         }
-    }
-
-    fn build_hit_test(
-        &self,
-        builder: &mut DisplayListBuilder,
-        state: &TraversalState,
-        rect: LayoutRect,
-    ) {
-        let external_scroll_node_id = builder
-            .paint_info
-            .external_scroll_id_for_scroll_tree_node(state.spatial_id);
-
-        let common = builder.common_properties(state, rect, self.fragment.style());
-        builder.wr().push_hit_test(
-            common.clip_rect,
-            common.clip_chain_id,
-            common.spatial_id,
-            common.flags,
-            (external_scroll_node_id.0, 0), /* tag */
-        );
     }
 
     fn build_background_for_painter(

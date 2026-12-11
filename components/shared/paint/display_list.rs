@@ -341,6 +341,12 @@ impl ScrollableNodeInfo {
 
         self.scroll_to_offset(self.offset + delta, context)
     }
+
+    pub(crate) fn sensitive_to_user_input(&self) -> bool {
+        let user_input = ScrollType::InputEvents | ScrollType::Touch;
+        self.scroll_sensitivity.x.intersects(user_input) ||
+            self.scroll_sensitivity.y.intersects(user_input)
+    }
 }
 
 /// A cached of transforms of a particular [`ScrollTree`] node in both directions:
@@ -886,12 +892,15 @@ impl ScrollTree {
     fn external_scroll_id_for_scroll_tree_node(
         &self,
         id: ScrollTreeNodeId,
+        only_user_scrollable: bool,
     ) -> Option<ExternalScrollId> {
         let mut maybe_node = Some(self.get_node(id));
 
         while let Some(node) = maybe_node {
-            if let Some(external_scroll_id) = node.external_id() {
-                return Some(external_scroll_id);
+            if let SpatialTreeNodeInfo::Scroll(ref info) = node.info &&
+                (!only_user_scrollable || info.sensitive_to_user_input())
+            {
+                return Some(info.external_id);
             }
             maybe_node = node.parent.map(|id| self.get_node(id));
         }
@@ -1142,12 +1151,17 @@ impl PaintDisplayListInfo {
     /// Find the [`ExternalScrollId`] of the scroll node identified by the given
     /// [`ScrollTreeNodeId`]. This will walk up the tree to find the first inclusive
     /// ancestor scroll node.
+    ///
+    /// If `only_user_scrollable` is true, this will look up the tree for the first
+    /// node sensitive to user input, which means that `overflow: hidden` nodes will
+    /// be skipped.
     pub fn external_scroll_id_for_scroll_tree_node(
         &self,
         id: ScrollTreeNodeId,
+        only_user_scrollable: bool,
     ) -> ExternalScrollId {
         self.scroll_tree
-            .external_scroll_id_for_scroll_tree_node(id)
+            .external_scroll_id_for_scroll_tree_node(id, only_user_scrollable)
             .unwrap_or(ExternalScrollId(0, self.pipeline_id))
     }
 }

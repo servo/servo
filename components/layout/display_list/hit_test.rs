@@ -14,12 +14,9 @@ use servo_base::id::ScrollTreeNodeId;
 use servo_base::text::{Utf32CodeUnits, Utf32CodeUnitsOrNodeOffset};
 use servo_geometry::FastLayoutTransform;
 use style::computed_values::backface_visibility::T as BackfaceVisibility;
-use style::computed_values::pointer_events::T as PointerEvents;
-use style::computed_values::visibility::T as Visibility;
 use style::dom::OpaqueNode;
 use style::properties::ComputedValues;
 use style::values::computed::ui::CursorKind;
-use style::values::computed::{Inert, Interactivity};
 use style_traits::CSSPixel;
 use webrender_api::BorderRadius;
 use webrender_api::units::{LayoutPoint, LayoutRect, LayoutSize, RectExt};
@@ -29,6 +26,7 @@ use crate::display_list::paint_traversal::{PaintTraversal, PaintTraversalHandler
 use crate::display_list::{StackingContext, StackingContextTree, ToWebRender, TraversalState};
 use crate::fragment_tree::{BoxFragmentWithStyle, Fragment, FragmentFlags, TextFragment};
 use crate::geom::PhysicalRect;
+use crate::style_ext::ComputedValuesExt;
 
 struct DomPositionCandidate {
     fragment: Fragment,
@@ -240,21 +238,8 @@ impl Fragment {
              border_radius: BorderRadius,
              fragment_flags: FragmentFlags,
              auto_cursor: CursorKind| {
-                let is_root_element = fragment_flags.contains(FragmentFlags::IS_ROOT_ELEMENT);
-
-                if !is_root_element {
-                    // <https://drafts.csswg.org/css-ui-4/#inertness>
-                    // > Hit-testing must act as if the pointer-events property were set to none.
-                    let inherited_ui = style.get_inherited_ui();
-                    if inherited_ui.pointer_events == PointerEvents::None ||
-                        inherited_ui._moz_inert == Inert::Inert ||
-                        inherited_ui.interactivity == Interactivity::Inert
-                    {
-                        return false;
-                    }
-                    if style.get_inherited_box().visibility != Visibility::Visible {
-                        return false;
-                    }
+                if !style.participates_in_hit_testing(fragment_flags) {
+                    return false;
                 }
 
                 let (point_in_spatial_node, transform) =
@@ -263,6 +248,7 @@ impl Fragment {
                         None => return false,
                     };
 
+                let is_root_element = fragment_flags.contains(FragmentFlags::IS_ROOT_ELEMENT);
                 if !is_root_element &&
                     style.get_box().backface_visibility == BackfaceVisibility::Hidden &&
                     transform.is_backface_visible()
