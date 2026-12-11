@@ -20,6 +20,8 @@ promise_test(async test => {
     let targetRect = getTextEntryContentRect(target);
     let middleOfFirstLine = (50 / 2) + targetRect.top;
 
+    clearClickCounter();
+
     await new test_driver.Actions()
       .pointerMove(targetRect.left + 10, middleOfFirstLine)
       .pointerDown().pointerUp()
