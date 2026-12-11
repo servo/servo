@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::actor::{Actor, ActorEncode, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{Actor, ActorEncode, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::console::ConsoleActor;
 use crate::actors::object::ObjectPropertyDescriptor;
 use crate::debugger_value_to_json;
@@ -52,6 +52,7 @@ pub(crate) struct EnvironmentActorMsg {
 #[derive(MallocSizeOf)]
 pub(crate) struct EnvironmentActor {
     name: String,
+    scope: ActorScope,
     environment: AtomicRefCell<EnvironmentInfo>,
     parent_name: Option<String>,
 }
@@ -59,6 +60,10 @@ pub(crate) struct EnvironmentActor {
 impl Actor for EnvironmentActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {
@@ -69,6 +74,7 @@ impl Actor for EnvironmentActor {
 impl EnvironmentActor {
     pub fn register_or_update(
         registry: &ActorRegistry,
+        scope: ActorScope,
         environment: EnvironmentInfo,
         parent_name: Option<String>,
         actor_name: Option<String>,
@@ -82,6 +88,7 @@ impl EnvironmentActor {
         let environment_name = new_actor_name::<Self>();
         let environment_actor = Self {
             name: environment_name.clone(),
+            scope,
             parent_name,
             environment: environment.into(),
         };
@@ -159,6 +166,7 @@ impl ActorEncode<EnvironmentActorMsg> for EnvironmentActor {
                             property_descriptor.name.clone(),
                             ObjectPropertyDescriptor::from_property_descriptor(
                                 registry,
+                                self.scope,
                                 property_descriptor,
                             ),
                         )
@@ -179,7 +187,7 @@ impl ActorEncode<EnvironmentActorMsg> for EnvironmentActor {
             object: environment
                 .object
                 .clone()
-                .map(|object| debugger_value_to_json(registry, object)),
+                .map(|object| debugger_value_to_json(registry, self.scope, object)),
             bindings,
         }
     }

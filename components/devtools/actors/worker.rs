@@ -16,7 +16,9 @@ use servo_base::id::{TEST_PIPELINE_ID, WorkerId};
 use servo_url::ServoUrl;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::protocol::{ClientRequest, JsonPacketStream};
 use crate::resource::ResourceAvailable;
 
@@ -74,6 +76,14 @@ impl WorkerTargetActor {
 impl Actor for WorkerTargetActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        ActorScope::Worker(self.worker_id)
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Target
     }
     fn handle_message(
         &self,

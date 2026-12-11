@@ -6,17 +6,18 @@ use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 
-use crate::actor::{Actor, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{Actor, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 
 #[derive(MallocSizeOf)]
 pub(crate) struct AccessibleWalkerActor {
     name: String,
+    scope: ActorScope,
 }
 
 impl AccessibleWalkerActor {
-    pub fn register(registry: &ActorRegistry) -> Arc<Self> {
+    pub fn register(registry: &ActorRegistry, scope: ActorScope) -> Arc<Self> {
         let name = new_actor_name::<Self>();
-        let actor = Self { name };
+        let actor = Self { name, scope };
         registry.register::<Self>(actor)
     }
 }
@@ -24,6 +25,10 @@ impl AccessibleWalkerActor {
 impl Actor for AccessibleWalkerActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {

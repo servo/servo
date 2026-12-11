@@ -39,16 +39,20 @@ use crate::{EmptyReplyMsg, StreamId, UniqueId, console_table_items, debugger_val
 /// - `arguments[0].ownProperties` holds the table rows (with one level of sub-properties),
 /// - `arguments[0].preview` is set to null,
 /// - only the first two arguments (data, columns) are sent.
-fn console_table_arguments(registry: &ActorRegistry, arguments: Vec<DebuggerValue>) -> Vec<Value> {
+fn console_table_arguments(
+    registry: &ActorRegistry,
+    scope: ActorScope,
+    arguments: Vec<DebuggerValue>,
+) -> Vec<Value> {
     let table_items = arguments
         .first()
-        .and_then(|data| console_table_items(registry, data, true));
+        .and_then(|data| console_table_items(registry, scope, data, true));
 
     // "Only return the 2 first params."
     let mut grips: Vec<Value> = arguments
         .into_iter()
         .take(2)
-        .map(|argument| debugger_value_to_json(registry, argument))
+        .map(|argument| debugger_value_to_json(registry, scope, argument))
         .collect();
 
     if let (Some(items), Some(grip)) = (
@@ -108,11 +112,15 @@ impl MallocSizeOf for DevtoolsConsoleMessage {
 }
 
 impl DevtoolsConsoleMessage {
-    pub(crate) fn new(message: ConsoleMessage, registry: &ActorRegistry) -> Self {
+    pub(crate) fn new(
+        message: ConsoleMessage,
+        registry: &ActorRegistry,
+        scope: ActorScope,
+    ) -> Self {
         if matches!(message.fields.level, ConsoleLogLevel::Table) {
             Self {
                 fields: message.fields,
-                arguments: console_table_arguments(registry, message.arguments),
+                arguments: console_table_arguments(registry, scope, message.arguments),
                 stacktrace: message.stacktrace,
             }
         } else {
@@ -121,7 +129,7 @@ impl DevtoolsConsoleMessage {
                 arguments: message
                     .arguments
                     .into_iter()
-                    .map(|argument| debugger_value_to_json(registry, argument))
+                    .map(|argument| debugger_value_to_json(registry, scope, argument))
                     .collect(),
                 stacktrace: message.stacktrace,
             }
@@ -256,6 +264,7 @@ pub(crate) enum Root {
 
 pub(crate) struct ConsoleActor {
     name: String,
+    scope: ActorScope,
     root: Root,
     cached_events: AtomicRefCell<HashMap<UniqueId, Vec<ConsoleResource>>>,
     /// Used to control whether to send resource array messages from
@@ -269,6 +278,7 @@ pub(crate) struct ConsoleActor {
 impl MallocSizeOf for ConsoleActor {
     fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
         self.name.size_of(ops) +
+            self.scope.size_of(ops) +
             self.root.size_of(ops) +
             self.cached_events.borrow().shallow_size_of(ops) +
             self.client_ready_to_receive_messages.size_of(ops)
@@ -276,9 +286,15 @@ impl MallocSizeOf for ConsoleActor {
 }
 
 impl ConsoleActor {
-    pub fn register(registry: &ActorRegistry, name: String, root: Root) -> Arc<Self> {
+    pub fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        name: String,
+        root: Root,
+    ) -> Arc<Self> {
         let actor = Self {
             name,
+            scope,
             root,
             cached_events: Default::default(),
             client_ready_to_receive_messages: false.into(),
@@ -343,15 +359,19 @@ impl ConsoleActor {
             .unwrap();
 
         let eval_result = port.recv().map_err(|_| ())?;
+        let eval_scope = match self.current_unique_id(registry) {
+            UniqueId::Pipeline(pipeline_id) => ActorScope::Pipeline(pipeline_id),
+            UniqueId::Worker(worker_id) => ActorScope::Worker(worker_id),
+        };
         let has_exception = eval_result.has_exception;
         let (result, exception) = if has_exception {
             (
                 Value::Null,
-                debugger_value_to_json(registry, eval_result.value),
+                debugger_value_to_json(registry, eval_scope, eval_result.value),
             )
         } else {
             (
-                debugger_value_to_json(registry, eval_result.value),
+                debugger_value_to_json(registry, eval_scope, eval_result.value),
                 Value::Null,
             )
         };
@@ -462,6 +482,10 @@ impl ConsoleActor {
 impl Actor for ConsoleActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {

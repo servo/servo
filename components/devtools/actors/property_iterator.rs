@@ -10,7 +10,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::object::ObjectPropertyDescriptor;
 use crate::protocol::ClientRequest;
 use crate::{StreamId, debugger_value_to_json};
@@ -38,6 +38,7 @@ struct MapEntryGrip {
 impl ObjectPropertyDescriptor {
     fn from_map_entry(
         registry: &ActorRegistry,
+        scope: ActorScope,
         key: &DebuggerValue,
         value: &DebuggerValue,
     ) -> Self {
@@ -45,8 +46,8 @@ impl ObjectPropertyDescriptor {
             value: serde_json::to_value(MapEntryGrip {
                 type_: "mapEntry",
                 preview: MapEntryPreview {
-                    key: debugger_value_to_json(registry, key.clone()),
-                    value: debugger_value_to_json(registry, value.clone()),
+                    key: debugger_value_to_json(registry, scope, key.clone()),
+                    value: debugger_value_to_json(registry, scope, value.clone()),
                 },
             })
             .unwrap_or_default(),
@@ -67,13 +68,22 @@ pub(crate) enum PropertyIteratorEntry {
 #[derive(MallocSizeOf)]
 pub(crate) struct PropertyIteratorActor {
     name: String,
+    scope: ActorScope,
     entries: Vec<PropertyIteratorEntry>,
 }
 
 impl PropertyIteratorActor {
-    pub fn register(registry: &ActorRegistry, entries: Vec<PropertyIteratorEntry>) -> Arc<Self> {
+    pub fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        entries: Vec<PropertyIteratorEntry>,
+    ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
-        let actor = Self { name, entries };
+        let actor = Self {
+            name,
+            scope,
+            entries,
+        };
         registry.register::<Self>(actor)
     }
 
@@ -85,6 +95,10 @@ impl PropertyIteratorActor {
 impl Actor for PropertyIteratorActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {
@@ -113,13 +127,17 @@ impl Actor for PropertyIteratorActor {
                         PropertyIteratorEntry::Property(prop) => {
                             own_properties.insert(
                                 prop.name.clone(),
-                                ObjectPropertyDescriptor::from_property_descriptor(registry, prop),
+                                ObjectPropertyDescriptor::from_property_descriptor(
+                                    registry, self.scope, prop,
+                                ),
                             );
                         },
                         PropertyIteratorEntry::MapEntry(key, value) => {
                             own_properties.insert(
                                 index.to_string(),
-                                ObjectPropertyDescriptor::from_map_entry(registry, key, value),
+                                ObjectPropertyDescriptor::from_map_entry(
+                                    registry, self.scope, key, value,
+                                ),
                             );
                         },
                     }

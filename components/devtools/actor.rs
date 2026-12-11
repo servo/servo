@@ -4,7 +4,6 @@
 
 use std::any::{Any, type_name};
 use std::borrow::Borrow;
-use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
@@ -22,7 +21,6 @@ use serde_json::{Map, Value, json};
 use servo_base::id::{BrowsingContextId, PipelineId};
 
 use crate::StreamId;
-use crate::actors::browsing_context::BrowsingContextActor;
 use crate::protocol::{ClientRequest, DevtoolsConnection, JsonPacketStream};
 
 /// Error replies.
@@ -112,20 +110,6 @@ impl MemoryCategory {
     }
 }
 
-thread_local! {
-    static CURRENT_SCOPE: Cell<ActorScope> = const { Cell::new(ActorScope::Server) };
-}
-
-struct ScopeGuard {
-    previous: ActorScope,
-}
-
-impl Drop for ScopeGuard {
-    fn drop(&mut self) {
-        CURRENT_SCOPE.with(|cell| cell.set(self.previous));
-    }
-}
-
 /// A common trait for all devtools actors that encompasses an immutable name
 /// and the ability to process messages that are directed to particular actors.
 pub(crate) trait Actor: Any + ActorAsAny + Send + Sync + MallocSizeOf {
@@ -141,10 +125,9 @@ pub(crate) trait Actor: Any + ActorAsAny + Send + Sync + MallocSizeOf {
         Err(ActorError::UnrecognizedPacketType)
     }
     fn name(&self) -> &str;
+    fn scope(&self) -> ActorScope;
     fn cleanup(&self, _id: StreamId) {}
-    fn memory_category(&self) -> MemoryCategory {
-        MemoryCategory::Target
-    }
+    fn memory_category(&self) -> MemoryCategory;
     fn collect_extra_memory_reports(
         &self,
         _ops: &mut MallocSizeOfOps,
@@ -260,8 +243,6 @@ impl<'a> Drop for WriteGuard<'a> {
 #[derive(Default, MallocSizeOf)]
 struct ActorRegistryInner {
     actors: HashSet<RegisteredActor>,
-    actor_scopes: HashMap<String, ActorScope>,
-    browsing_contexts: HashMap<BrowsingContextId, String>,
     script_to_actor: HashMap<String, String>,
     actor_to_script: HashMap<String, String>,
     source_actor_names: HashMap<PipelineId, Vec<String>>,
@@ -290,31 +271,11 @@ impl ActorRegistry {
 }
 
 impl ActorRegistry {
-    pub(crate) fn with_scope<R>(scope: ActorScope, f: impl FnOnce() -> R) -> R {
-        let previous = CURRENT_SCOPE.with(|cell| cell.replace(scope));
-        let _guard = ScopeGuard { previous };
-        f()
-    }
-
-    /// Add an actor to the registry of known actors that can receive messages,
-    /// attributing it to the current thread-local [`ActorScope`].
+    /// Add an actor to the registry of known actors that can receive messages.
     pub(crate) fn register<T: Actor>(&self, actor: T) -> Arc<T> {
-        let scope = CURRENT_SCOPE.with(Cell::get);
         let actor = Arc::new(actor);
-        let mut lock = self.write();
-        lock.actor_scopes.insert(actor.name().to_owned(), scope);
-        lock.actors.insert(RegisteredActor(actor.clone()));
+        self.write().actors.insert(RegisteredActor(actor.clone()));
         actor
-    }
-
-    pub(crate) fn register_browsing_context(
-        &self,
-        browsing_context_id: BrowsingContextId,
-        actor_name: String,
-    ) {
-        self.write()
-            .browsing_contexts
-            .insert(browsing_context_id, actor_name);
     }
 
     /// Find an actor by registered name
@@ -350,23 +311,11 @@ impl ActorRegistry {
             return Err(());
         };
 
-        let (actor, registered_scope, browsing_context_actor_name) = {
-            let lock = self.read();
-            let actor = lock
-                .actors
-                .get(actor_name)
-                .map(|registered_actor| registered_actor.0.clone());
-            let scope = lock
-                .actor_scopes
-                .get(actor_name)
-                .copied()
-                .unwrap_or(ActorScope::Server);
-            let browsing_context_actor_name = match scope {
-                ActorScope::BrowsingContext(id) => lock.browsing_contexts.get(&id).cloned(),
-                _ => None,
-            };
-            (actor, scope, browsing_context_actor_name)
-        };
+        let actor = self
+            .read()
+            .actors
+            .get(actor_name)
+            .map(|registered_actor| registered_actor.0.clone());
         match actor {
             None => {
                 // <https://firefox-source-docs.mozilla.org/devtools/backend/protocol.html#packets>
@@ -380,18 +329,8 @@ impl ActorRegistry {
                     );
                     return Ok(());
                 };
-                // Shared browsing-context actors (`WalkerActor`, `PageStyleActor`, `ConsoleActor`,
-                // etc.) handle client requests on behalf of that browsing context's active pipeline.
-                let message_scope = match browsing_context_actor_name {
-                    Some(bc_name) => ActorScope::Pipeline(
-                        self.find::<BrowsingContextActor>(&bc_name).pipeline_id(),
-                    ),
-                    None => registered_scope,
-                };
-                if let Err(error) = Self::with_scope(message_scope, || {
-                    ClientRequest::handle(stream.clone(), actor_name, |req| {
-                        actor.handle_message(req, self, msg_type, msg, stream_id)
-                    })
+                if let Err(error) = ClientRequest::handle(stream.clone(), actor_name, |req| {
+                    actor.handle_message(req, self, msg_type, msg, stream_id)
                 }) {
                     // <https://firefox-source-docs.mozilla.org/devtools/backend/protocol.html#error-packets>
                     let error = json!({
@@ -485,8 +424,6 @@ impl ActorRegistry {
         let (registry_bytes, inline_sources, actors) = {
             let lock = self.read();
             let registry_bytes = lock.actors.shallow_size_of(ops) +
-                lock.actor_scopes.size_of(ops) +
-                lock.browsing_contexts.size_of(ops) +
                 lock.script_to_actor.size_of(ops) +
                 lock.actor_to_script.size_of(ops) +
                 lock.source_actor_names.size_of(ops) +
@@ -496,17 +433,10 @@ impl ActorRegistry {
                 .iter()
                 .map(|(&pipeline_id, content)| (pipeline_id, content.size_of(ops)))
                 .collect();
-            let actors: Vec<(Arc<dyn Actor>, ActorScope)> = lock
+            let actors: Vec<Arc<dyn Actor>> = lock
                 .actors
                 .iter()
-                .map(|registered| {
-                    let scope = lock
-                        .actor_scopes
-                        .get(registered.0.name())
-                        .copied()
-                        .unwrap_or(ActorScope::Server);
-                    (registered.0.clone(), scope)
-                })
+                .map(|registered| registered.0.clone())
                 .collect();
             (registry_bytes, inline_sources, actors)
         };
@@ -519,8 +449,8 @@ impl ActorRegistry {
             );
         }
 
-        for (actor, scope) in actors {
-            add(scope, actor.memory_category(), actor.size_of(ops));
+        for actor in actors {
+            add(actor.scope(), actor.memory_category(), actor.size_of(ops));
             actor.collect_extra_memory_reports(ops, add);
         }
 

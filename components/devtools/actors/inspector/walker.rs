@@ -17,8 +17,8 @@ use serde_json::{self, Map, Value};
 use servo_base::generic_channel;
 
 use crate::actor::{
-    Actor, ActorEncode, ActorError, ActorRegistry, DowncastableActorArc, MemoryCategory,
-    new_actor_name,
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, DowncastableActorArc,
+    MemoryCategory, new_actor_name,
 };
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::inspector::layout::LayoutInspectorActor;
@@ -36,6 +36,7 @@ pub(crate) struct WalkerMsg {
 #[derive(MallocSizeOf)]
 pub(crate) struct WalkerActor {
     pub name: String,
+    scope: ActorScope,
     pub mutations: AtomicRefCell<Vec<DomMutation>>,
     /// Name of the [`BrowsingContextActor`] that owns this walker.
     pub browsing_context_name: String,
@@ -129,6 +130,10 @@ impl Actor for WalkerActor {
         &self.name
     }
 
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
     fn memory_category(&self) -> MemoryCategory {
         MemoryCategory::Inspector
     }
@@ -162,6 +167,7 @@ impl Actor for WalkerActor {
         _id: StreamId,
     ) -> Result<(), ActorError> {
         let browsing_context_actor = self.browsing_context_actor(registry);
+        let pipeline_scope = ActorScope::Pipeline(browsing_context_actor.pipeline_id());
         match msg_type {
             "children" => {
                 let target = msg
@@ -191,8 +197,12 @@ impl Actor for WalkerActor {
                     nodes: children
                         .into_iter()
                         .map(|child| {
-                            let node_actor =
-                                NodeActor::register_or_update(registry, &self.name, child);
+                            let node_actor = NodeActor::register_or_update(
+                                registry,
+                                pipeline_scope,
+                                &self.name,
+                                child,
+                            );
                             node_actor.encode(registry)
                         })
                         .collect(),
@@ -219,7 +229,8 @@ impl Actor for WalkerActor {
                     .map_err(|_| ActorError::Internal)?
                     .ok_or(ActorError::Internal)?;
 
-                let node_actor = NodeActor::register_or_update(registry, &self.name, node_info);
+                let node_actor =
+                    NodeActor::register_or_update(registry, pipeline_scope, &self.name, node_info);
                 let node = node_actor.encode(registry);
 
                 let msg = DocumentElementReply {
@@ -229,7 +240,8 @@ impl Actor for WalkerActor {
                 request.reply_final(&msg)?
             },
             "getLayoutInspector" => {
-                let layout_inspector_actor = LayoutInspectorActor::register(registry);
+                let layout_inspector_actor =
+                    LayoutInspectorActor::register(registry, pipeline_scope);
                 let msg = GetLayoutInspectorReply {
                     from: self.name().into(),
                     actor: layout_inspector_actor.encode(registry),
@@ -295,10 +307,15 @@ impl Actor for WalkerActor {
 }
 
 impl WalkerActor {
-    pub fn register(registry: &ActorRegistry, browsing_context_name: String) -> Arc<Self> {
+    pub fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        browsing_context_name: String,
+    ) -> Arc<Self> {
         let name = new_actor_name::<WalkerActor>();
         let actor = WalkerActor {
             name,
+            scope,
             mutations: AtomicRefCell::new(vec![]),
             browsing_context_name,
         };
@@ -325,7 +342,12 @@ impl WalkerActor {
             .map_err(|_| ActorError::Internal)?
             .ok_or(ActorError::Internal)?;
 
-        let node_actor = NodeActor::register_or_update(registry, &self.name, node_info);
+        let node_actor = NodeActor::register_or_update(
+            registry,
+            ActorScope::Pipeline(pipeline),
+            &self.name,
+            node_info,
+        );
         Ok(node_actor.encode(registry))
     }
 
@@ -409,9 +431,10 @@ impl WalkerActor {
         };
 
         let browsing_context_actor = self.browsing_context_actor(registry);
+        let pipeline_id = browsing_context_actor.pipeline_id();
 
         let handle_get_inner_or_outer_html = GetInnerOrOuterHTML(
-            browsing_context_actor.pipeline_id(),
+            pipeline_id,
             registry.actor_to_script(target.into()),
             tx,
             html_type,
@@ -427,7 +450,8 @@ impl WalkerActor {
             .map_err(|_| ActorError::Internal)?
             .ok_or(ActorError::Internal)?;
 
-        let long_string_actor = LongStringActor::register(registry, html_text);
+        let long_string_actor =
+            LongStringActor::register(registry, ActorScope::Pipeline(pipeline_id), html_text);
 
         let msg = GetInnerOrOuterHTMLReply {
             from: self.name().into(),
@@ -464,7 +488,12 @@ pub fn find_child(
     let children = rx.recv().unwrap().ok_or(vec![])?;
 
     for child in children {
-        let node_actor = NodeActor::register_or_update(registry, walker_name, child);
+        let node_actor = NodeActor::register_or_update(
+            registry,
+            ActorScope::Pipeline(pipeline),
+            walker_name,
+            child,
+        );
         let msg = node_actor.encode(registry);
 
         if compare_fn(&msg) {

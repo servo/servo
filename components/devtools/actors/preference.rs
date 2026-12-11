@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 use servo_config::pref;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::protocol::ClientRequest;
 
 #[derive(MallocSizeOf)]
@@ -29,6 +29,10 @@ impl PreferenceActor {
 impl Actor for PreferenceActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        ActorScope::Server
     }
 
     fn memory_category(&self) -> MemoryCategory {

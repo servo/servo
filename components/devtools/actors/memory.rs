@@ -5,7 +5,7 @@
 use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 
-use crate::actor::{Actor, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,20 +25,30 @@ pub(crate) struct TimelineMemoryReply {
 #[derive(MallocSizeOf)]
 pub(crate) struct MemoryActor {
     name: String,
+    scope: ActorScope,
 }
 
 impl Actor for MemoryActor {
     fn name(&self) -> &str {
         &self.name
     }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Target
+    }
 }
 
 impl MemoryActor {
     /// return name of actor
-    pub fn create(registry: &ActorRegistry) -> String {
+    pub fn create(registry: &ActorRegistry, scope: ActorScope) -> String {
         let actor_name = new_actor_name::<Self>();
         let actor = MemoryActor {
             name: actor_name.clone(),
+            scope,
         };
 
         registry.register(actor);

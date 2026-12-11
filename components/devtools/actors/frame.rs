@@ -11,7 +11,9 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use servo_base::generic_channel::channel;
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::environment::{EnvironmentActor, EnvironmentActorMsg};
 use crate::actors::source::SourceActor;
 use crate::protocol::{ClientRequest, JsonPacketStream};
@@ -60,6 +62,7 @@ pub(crate) struct FrameActorMsg {
 #[derive(MallocSizeOf)]
 pub(crate) struct FrameActor {
     name: String,
+    scope: ActorScope,
     source_name: String,
     frame_result: FrameInfo,
     current_offset: AtomicRefCell<(u32, u32)>,
@@ -68,6 +71,10 @@ pub(crate) struct FrameActor {
 impl Actor for FrameActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {
@@ -116,12 +123,14 @@ impl Actor for FrameActor {
 impl FrameActor {
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         source_name: String,
         frame_result: FrameInfo,
     ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
+            scope,
             source_name,
             frame_result,
             current_offset: Default::default(),
@@ -156,7 +165,11 @@ impl ActorEncode<FrameActorMsg> for FrameActor {
             arguments: vec![],
             async_cause,
             display_name: self.frame_result.display_name.clone(),
-            this: debugger_value_to_json(registry, self.frame_result.this_value.clone()),
+            this: debugger_value_to_json(
+                registry,
+                self.scope,
+                self.frame_result.this_value.clone(),
+            ),
             oldest: self.frame_result.oldest,
             state,
             where_: FrameWhere {

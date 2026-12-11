@@ -25,7 +25,9 @@ use self::network_parent::NetworkParentActor;
 use super::breakpoint::BreakpointListActor;
 use super::thread::ThreadActor;
 use super::worker::WorkerTargetActorMsg;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::blackboxing::BlackboxingActor;
 use crate::actors::browsing_context::{BrowsingContextActor, BrowsingContextActorMsg};
 use crate::actors::console::ConsoleActor;
@@ -192,6 +194,7 @@ pub(crate) struct WatcherActorMsg {
 #[derive(MallocSizeOf)]
 pub(crate) struct WatcherActor {
     name: String,
+    scope: ActorScope,
     browsing_context_name: String,
     network_parent_name: String,
     target_configuration_name: String,
@@ -217,6 +220,14 @@ pub(crate) struct WillNavigateMessage {
 impl Actor for WatcherActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Target
     }
 
     /// The watcher actor can handle the following messages:
@@ -474,19 +485,22 @@ impl ResourceAvailable for WatcherActor {
 impl WatcherActor {
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         browsing_context_name: String,
         session_context: SessionContext,
     ) -> Arc<Self> {
-        let network_parent_actor = NetworkParentActor::register(registry);
-        let target_configuration_actor = TargetConfigurationActor::register(registry);
-        let thread_configuration_actor = ThreadConfigurationActor::register(registry);
+        let network_parent_actor = NetworkParentActor::register(registry, scope);
+        let target_configuration_actor = TargetConfigurationActor::register(registry, scope);
+        let thread_configuration_actor = ThreadConfigurationActor::register(registry, scope);
         let breakpoint_list_actor =
-            BreakpointListActor::register(registry, browsing_context_name.clone());
-        let blackboxing_actor = BlackboxingActor::register(registry, browsing_context_name.clone());
+            BreakpointListActor::register(registry, scope, browsing_context_name.clone());
+        let blackboxing_actor =
+            BlackboxingActor::register(registry, scope, browsing_context_name.clone());
 
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
+            scope,
             browsing_context_name,
             network_parent_name: network_parent_actor.name().into(),
             target_configuration_name: target_configuration_actor.name().into(),

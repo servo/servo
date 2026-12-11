@@ -24,7 +24,9 @@ use serde_json::{Map, Value};
 use servo_url::ServoUrl;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::long_string::LongStringActor;
 use crate::network_handler::Cause;
@@ -33,6 +35,7 @@ use crate::protocol::ClientRequest;
 #[derive(Default, MallocSizeOf)]
 pub(crate) struct NetworkEventActor {
     name: String,
+    scope: ActorScope,
     request: AtomicRefCell<Option<NetworkEventRequest>>,
     resource_id: u64,
     response: AtomicRefCell<Option<NetworkEventResponse>>,
@@ -372,6 +375,10 @@ impl Actor for NetworkEventActor {
         &self.name
     }
 
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
     fn memory_category(&self) -> MemoryCategory {
         MemoryCategory::Network
     }
@@ -488,7 +495,8 @@ impl Actor for NetworkEventActor {
                     let (encoding, text) = if mime_type.is_some() {
                         // Queue a LongStringActor for this body
                         let body_string = String::from_utf8_lossy(&body.data).to_string();
-                        let long_string_actor = LongStringActor::register(registry, body_string);
+                        let long_string_actor =
+                            LongStringActor::register(registry, self.scope, body_string);
                         let value = long_string_actor.long_string_obj();
                         (None, serde_json::to_value(value).unwrap())
                     } else {
@@ -557,12 +565,14 @@ impl Actor for NetworkEventActor {
 impl NetworkEventActor {
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         resource_id: u64,
         browsing_context_name: String,
     ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = NetworkEventActor {
             name,
+            scope,
             resource_id,
             browsing_context_name,
             ..Default::default()

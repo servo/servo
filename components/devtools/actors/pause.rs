@@ -6,18 +6,23 @@ use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 
-use crate::actor::{Actor, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{Actor, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 
 /// Referenced by `ThreadActor` when replying to `interupt` messages.
 /// <https://searchfox.org/firefox-main/source/devtools/server/actors/thread.js#1699>
 #[derive(MallocSizeOf)]
 pub(crate) struct PauseActor {
     name: String,
+    scope: ActorScope,
 }
 
 impl Actor for PauseActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {
@@ -26,9 +31,9 @@ impl Actor for PauseActor {
 }
 
 impl PauseActor {
-    pub fn register(registry: &ActorRegistry) -> Arc<Self> {
+    pub fn register(registry: &ActorRegistry, scope: ActorScope) -> Arc<Self> {
         let name = new_actor_name::<Self>();
-        let actor = Self { name };
+        let actor = Self { name, scope };
         registry.register::<Self>(actor)
     }
 }

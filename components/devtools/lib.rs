@@ -315,9 +315,8 @@ impl DevtoolsInstance {
                 )) => {
                     let scope =
                         worker_id.map_or(ActorScope::Pipeline(pipeline_id), ActorScope::Worker);
-                    let console_message = ActorRegistry::with_scope(scope, || {
-                        DevtoolsConsoleMessage::new(console_message, &self.registry)
-                    });
+                    let console_message =
+                        DevtoolsConsoleMessage::new(console_message, &self.registry, scope);
                     self.handle_console_resource(
                         pipeline_id,
                         worker_id,
@@ -359,10 +358,11 @@ impl DevtoolsInstance {
                         arguments: vec![DebuggerValue::StringValue(css_error.msg)],
                         stacktrace: None,
                     };
-                    let console_message =
-                        ActorRegistry::with_scope(ActorScope::Pipeline(pipeline_id), || {
-                            DevtoolsConsoleMessage::new(console_message, &self.registry)
-                        });
+                    let console_message = DevtoolsConsoleMessage::new(
+                        console_message,
+                        &self.registry,
+                        ActorScope::Pipeline(pipeline_id),
+                    );
 
                     self.handle_console_resource(
                         pipeline_id,
@@ -531,25 +531,23 @@ impl DevtoolsInstance {
         let (parent_actor, console_scope) = if let Some(id) = worker_id {
             self.worker_urls.insert(id, page_info.url.clone());
             let scope = ActorScope::Worker(id);
-            let worker_actor = ActorRegistry::with_scope(scope, || {
-                let thread_actor =
-                    ThreadActor::register(&self.registry, script_sender.clone(), None);
+            let thread_actor =
+                ThreadActor::register(&self.registry, scope, script_sender.clone(), None);
 
-                let worker_type = if page_info.is_service_worker {
-                    WorkerType::Service
-                } else {
-                    WorkerType::Dedicated
-                };
-                WorkerTargetActor::register(
-                    &self.registry,
-                    console_name.clone(),
-                    thread_actor.name().into(),
-                    id,
-                    page_info.url,
-                    worker_type,
-                    script_sender,
-                )
-            });
+            let worker_type = if page_info.is_service_worker {
+                WorkerType::Service
+            } else {
+                WorkerType::Dedicated
+            };
+            let worker_actor = WorkerTargetActor::register(
+                &self.registry,
+                console_name.clone(),
+                thread_actor.name().into(),
+                id,
+                page_info.url,
+                worker_type,
+                script_sender,
+            );
             let root_actor = self.registry.find::<RootActor>("root");
             if page_info.is_service_worker {
                 root_actor
@@ -575,23 +573,19 @@ impl DevtoolsInstance {
                 .browsing_contexts
                 .entry(browsing_context_id)
                 .or_insert_with(|| {
-                    let name: String = ActorRegistry::with_scope(bc_scope, || {
-                        BrowsingContextActor::register(
-                            &self.registry,
-                            console_name.clone(),
-                            devtools_browser_id,
-                            devtools_browsing_context_id,
-                            page_info,
-                            pipeline_id,
-                            devtools_outer_window_id,
-                            script_sender.clone(),
-                        )
-                        .name()
-                        .into()
-                    });
-                    self.registry
-                        .register_browsing_context(browsing_context_id, name.clone());
-                    name
+                    BrowsingContextActor::register(
+                        &self.registry,
+                        bc_scope,
+                        console_name.clone(),
+                        devtools_browser_id,
+                        devtools_browsing_context_id,
+                        page_info,
+                        pipeline_id,
+                        devtools_outer_window_id,
+                        script_sender.clone(),
+                    )
+                    .name()
+                    .into()
                 });
             let browsing_context_actor = self
                 .registry
@@ -606,9 +600,7 @@ impl DevtoolsInstance {
             )
         };
 
-        ActorRegistry::with_scope(console_scope, || {
-            ConsoleActor::register(&self.registry, console_name, parent_actor);
-        });
+        ConsoleActor::register(&self.registry, console_scope, console_name, parent_actor);
     }
 
     fn handle_title_changed(&self, pipeline_id: PipelineId, title: String) {
@@ -739,24 +731,21 @@ impl DevtoolsInstance {
 
         let network_event_name = match self.actor_requests.get(&request_id) {
             Some(name) => name.clone(),
-            None => ActorRegistry::with_scope(scope, || {
-                self.create_network_event_actor(request_id, browsing_context_name)
-            }),
+            None => self.create_network_event_actor(scope, request_id, browsing_context_name),
         };
 
-        ActorRegistry::with_scope(scope, || {
-            handle_network_event(
-                Arc::clone(&self.registry),
-                network_event_name,
-                connections,
-                network_event,
-            )
-        })
+        handle_network_event(
+            Arc::clone(&self.registry),
+            network_event_name,
+            connections,
+            network_event,
+        )
     }
 
     /// Create a new NetworkEventActor for a given request ID and browsing context name.
     fn create_network_event_actor(
         &mut self,
+        scope: ActorScope,
         request_id: Uuid,
         browsing_context_name: String,
     ) -> String {
@@ -764,7 +753,7 @@ impl DevtoolsInstance {
         self.next_resource_id += 1;
 
         let network_event_actor =
-            NetworkEventActor::register(&self.registry, resource_id, browsing_context_name);
+            NetworkEventActor::register(&self.registry, scope, resource_id, browsing_context_name);
 
         self.actor_requests
             .insert(request_id, network_event_actor.name().into());
@@ -784,18 +773,17 @@ impl DevtoolsInstance {
         let source_content = source_info
             .content
             .or_else(|| self.registry.inline_source_content(pipeline_id));
-        let source_actor = ActorRegistry::with_scope(scope, || {
-            SourceActor::register(
-                &self.registry,
-                pipeline_id,
-                source_info.url,
-                source_content,
-                source_info.content_type,
-                source_info.spidermonkey_id,
-                source_info.introduction_type,
-                script_sender,
-            )
-        });
+        let source_actor = SourceActor::register(
+            &self.registry,
+            scope,
+            pipeline_id,
+            source_info.url,
+            source_content,
+            source_info.content_type,
+            source_info.spidermonkey_id,
+            source_info.introduction_type,
+            script_sender,
+        );
         let source_form = self
             .registry
             .find::<SourceActor>(source_actor.name())
@@ -891,13 +879,12 @@ impl DevtoolsInstance {
             .registry
             .find::<ThreadActor>(&browsing_context_actor.thread_name);
 
-        let (pause_name, frame) =
-            ActorRegistry::with_scope(ActorScope::Pipeline(pipeline_id), || {
-                let pause_name = PauseActor::register(&self.registry).name().into();
-                let frame_actor = self.registry.find::<FrameActor>(&frame_offset.actor);
-                frame_actor.set_offset(frame_offset.column, frame_offset.line);
-                (pause_name, frame_actor.encode(&self.registry))
-            });
+        let pause_name = PauseActor::register(&self.registry, ActorScope::Pipeline(pipeline_id))
+            .name()
+            .into();
+        let frame_actor = self.registry.find::<FrameActor>(&frame_offset.actor);
+        frame_actor.set_offset(frame_offset.column, frame_offset.line);
+        let frame = frame_actor.encode(&self.registry);
 
         let msg = ThreadInterruptedReply {
             from: thread_actor.name().into(),
@@ -942,9 +929,12 @@ impl DevtoolsInstance {
             },
         };
 
-        let frame_actor = ActorRegistry::with_scope(ActorScope::Pipeline(pipeline_id), || {
-            FrameActor::register(&self.registry, source_name, frame)
-        });
+        let frame_actor = FrameActor::register(
+            &self.registry,
+            ActorScope::Pipeline(pipeline_id),
+            source_name,
+            frame,
+        );
 
         let _ = result_sender.send(frame_actor.name().into());
     }
@@ -1042,16 +1032,15 @@ impl DevtoolsInstance {
         };
 
         let scope = worker_id.map_or(ActorScope::Pipeline(pipeline_id), ActorScope::Worker);
-        let object_actor = ActorRegistry::with_scope(scope, || {
-            ObjectActor::register(
-                &self.registry,
-                actor,
-                class,
-                own_property_length,
-                preview.map(|preview| *preview),
-                prototype.map(|prototype| *prototype),
-            )
-        });
+        let object_actor = ObjectActor::register(
+            &self.registry,
+            scope,
+            actor,
+            class,
+            own_property_length,
+            preview.map(|preview| *preview),
+            prototype.map(|prototype| *prototype),
+        );
         let _ = result_sender.send(object_actor);
     }
 
@@ -1065,9 +1054,13 @@ impl DevtoolsInstance {
         actor: Option<String>,
     ) {
         let scope = worker_id.map_or(ActorScope::Pipeline(pipeline_id), ActorScope::Worker);
-        let environment_name = ActorRegistry::with_scope(scope, || {
-            EnvironmentActor::register_or_update(&self.registry, environment_info, parent, actor)
-        });
+        let environment_name = EnvironmentActor::register_or_update(
+            &self.registry,
+            scope,
+            environment_info,
+            parent,
+            actor,
+        );
         let _ = result_sender.send(environment_name);
     }
 }
@@ -1154,7 +1147,11 @@ fn handle_client(
 }
 
 /// <https://searchfox.org/mozilla-central/source/devtools/server/actors/object/utils.js#148>
-pub(crate) fn debugger_value_to_json(registry: &ActorRegistry, value: DebuggerValue) -> Value {
+pub(crate) fn debugger_value_to_json(
+    registry: &ActorRegistry,
+    scope: ActorScope,
+    value: DebuggerValue,
+) -> Value {
     let mut v = Map::new();
     match value {
         DebuggerValue::VoidValue => {
@@ -1197,6 +1194,7 @@ pub(crate) fn debugger_value_to_json(registry: &ActorRegistry, value: DebuggerVa
         } => {
             let object_name = ObjectActor::register(
                 registry,
+                scope,
                 actor,
                 class,
                 own_property_length,
@@ -1213,6 +1211,7 @@ pub(crate) fn debugger_value_to_json(registry: &ActorRegistry, value: DebuggerVa
 /// Port of Firefox's `getConsoleTableMessageItems`.
 fn console_table_items(
     registry: &ActorRegistry,
+    scope: ActorScope,
     value: &DebuggerValue,
     load_sub_properties: bool,
 ) -> Option<Map<String, Value>> {
@@ -1230,7 +1229,7 @@ fn console_table_items(
         for (index, item) in array_items.iter().enumerate() {
             items.insert(
                 index.to_string(),
-                table_descriptor(registry, item, load_sub_properties, true, true, true),
+                table_descriptor(registry, scope, item, load_sub_properties, true, true, true),
             );
         }
     } else if let Some(entries) = &preview.entries {
@@ -1239,11 +1238,11 @@ fn console_table_items(
             let mut entry_preview = Map::new();
             entry_preview.insert(
                 "key".to_owned(),
-                debugger_value_to_json(registry, key.clone()),
+                debugger_value_to_json(registry, scope, key.clone()),
             );
             entry_preview.insert(
                 "value".to_owned(),
-                debugger_value_to_json(registry, value.clone()),
+                debugger_value_to_json(registry, scope, value.clone()),
             );
 
             let mut entry = Map::new();
@@ -1268,6 +1267,7 @@ fn console_table_items(
                 property.name.clone(),
                 table_descriptor(
                     registry,
+                    scope,
                     &property.value,
                     load_sub_properties,
                     property.configurable,
@@ -1283,18 +1283,19 @@ fn console_table_items(
 
 fn table_descriptor(
     registry: &ActorRegistry,
+    scope: ActorScope,
     value: &DebuggerValue,
     load_sub_properties: bool,
     configurable: bool,
     enumerable: bool,
     writable: bool,
 ) -> Value {
-    let mut grip = debugger_value_to_json(registry, value.clone());
+    let mut grip = debugger_value_to_json(registry, scope, value.clone());
 
     // "We need to load sub-properties as well to render the table in a nice way."
     // Firefox only goes one level deep.
     if load_sub_properties &&
-        let Some(sub_properties) = console_table_items(registry, value, false) &&
+        let Some(sub_properties) = console_table_items(registry, scope, value, false) &&
         let Some(grip_object) = grip.as_object_mut()
     {
         grip_object.insert("ownProperties".to_owned(), Value::Object(sub_properties));

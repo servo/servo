@@ -16,7 +16,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory};
+use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::device::DeviceActor;
 use crate::actors::performance::PerformanceActor;
@@ -174,6 +174,10 @@ pub(crate) struct RootActor {
 impl Actor for RootActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        ActorScope::Server
     }
 
     fn memory_category(&self) -> MemoryCategory {

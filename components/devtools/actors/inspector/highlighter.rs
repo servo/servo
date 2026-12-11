@@ -13,7 +13,8 @@ use serde::Serialize;
 use serde_json::{self, Map, Value};
 
 use crate::actor::{
-    Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, base_name, new_actor_name,
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, base_name,
+    new_actor_name,
 };
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::inspector::InspectorActor;
@@ -23,6 +24,7 @@ use crate::{ActorMsg, EmptyReplyMsg, StreamId};
 #[derive(MallocSizeOf)]
 pub(crate) struct HighlighterActor {
     pub name: String,
+    scope: ActorScope,
     pub browsing_context_name: String,
 }
 
@@ -35,6 +37,10 @@ struct ShowReply {
 impl Actor for HighlighterActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {
@@ -104,10 +110,15 @@ impl Actor for HighlighterActor {
 }
 
 impl HighlighterActor {
-    pub fn register(registry: &ActorRegistry, browsing_context_name: String) -> Arc<Self> {
+    pub fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        browsing_context_name: String,
+    ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
+            scope,
             browsing_context_name,
         };
         registry.register::<Self>(actor)

@@ -12,7 +12,7 @@ use servo_base::generic_channel;
 use servo_base::generic_channel::GenericSender;
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::long_string::{LongStringActor, LongStringObj};
 use crate::protocol::ClientRequest;
@@ -71,6 +71,7 @@ struct GetTextReply {
 #[derive(MallocSizeOf)]
 pub(crate) struct StyleSheetsActor {
     name: String,
+    scope: ActorScope,
     script_sender: GenericSender<DevtoolScriptControlMsg>,
     browsing_context_name: String,
 }
@@ -78,6 +79,10 @@ pub(crate) struct StyleSheetsActor {
 impl Actor for StyleSheetsActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {
@@ -126,7 +131,11 @@ impl Actor for StyleSheetsActor {
                         warn!("Stylesheet fetched without text content");
                         "Error fetching CSS text".to_string()
                     });
-                let long_string_actor = LongStringActor::register(registry, css_text);
+                let long_string_actor = LongStringActor::register(
+                    registry,
+                    ActorScope::Pipeline(browsing_context_actor.pipeline_id()),
+                    css_text,
+                );
                 let msg = GetTextReply {
                     from: self.name().into(),
                     text: long_string_actor.long_string_obj(),
@@ -142,12 +151,14 @@ impl Actor for StyleSheetsActor {
 impl StyleSheetsActor {
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         script_sender: GenericSender<DevtoolScriptControlMsg>,
         browsing_context_name: String,
     ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = StyleSheetsActor {
             name,
+            scope,
             script_sender,
             browsing_context_name,
         };

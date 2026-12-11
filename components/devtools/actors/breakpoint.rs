@@ -9,7 +9,9 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Deserialize;
 use serde_json::Map;
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, MemoryCategory, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::thread::ThreadActor;
 use crate::protocol::ClientRequest;
@@ -32,12 +34,17 @@ struct BreakpointRequest {
 #[derive(MallocSizeOf)]
 pub(crate) struct BreakpointListActor {
     name: String,
+    scope: ActorScope,
     browsing_context_name: String,
 }
 
 impl Actor for BreakpointListActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
     }
 
     fn memory_category(&self) -> MemoryCategory {
@@ -138,10 +145,15 @@ impl Actor for BreakpointListActor {
 }
 
 impl BreakpointListActor {
-    pub fn register(registry: &ActorRegistry, browsing_context_name: String) -> Arc<Self> {
+    pub fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        browsing_context_name: String,
+    ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
+            scope,
             browsing_context_name,
         };
         registry.register::<Self>(actor)
