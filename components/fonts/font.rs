@@ -857,11 +857,6 @@ impl Font {
             .collect()
     }
 
-    #[cfg(feature = "harfbuzz")]
-    pub(crate) fn variations(&self) -> &[Variation] {
-        &self.variations
-    }
-
     pub fn synthetic_oblique(&self) -> bool {
         self.synthetic_oblique
     }

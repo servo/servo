@@ -13,13 +13,10 @@ description.workspace = true
 name = "fonts_traits"
 path = "lib.rs"
 
-[features]
-harfrust = ["dep:harfrust"]
-
 [dependencies]
 atomic_refcell = { workspace = true }
 fontsan = { workspace = true }
-harfrust = { workspace = true, optional = true }
+harfrust = { workspace = true }
 log = { workspace = true }
 malloc_size_of = { workspace = true }
 malloc_size_of_derive = { workspace = true }
