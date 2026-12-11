@@ -5,7 +5,6 @@
  */
 package org.servo.servoview
 
-import android.content.Context
 import android.util.Size
 import android.view.Surface
 
@@ -16,7 +15,7 @@ internal class JNIServo {
     }
 
     external fun init(
-        context: Context,
+        filesDirAbsolutePath: String,
         args: String?,
         url: String?,
         logStr: String?,

@@ -76,7 +76,7 @@ where
 pub extern "C" fn Java_org_servo_servoview_JNIServo_init<'local>(
     mut env: EnvUnowned<'local>,
     _: JClass<'local>,
-    context: JObject<'local>,
+    files_dir_absolute_path: JString<'local>,
     args: JString<'local>,
     url: JString<'local>,
     logStr: JString<'local>,
@@ -168,7 +168,7 @@ pub extern "C" fn Java_org_servo_servoview_JNIServo_init<'local>(
 
         crate::init_crypto();
 
-        if let Err(error) = set_default_config_dir(env, &context) {
+        if let Err(error) = set_default_config_dir(&files_dir_absolute_path.to_string()) {
             error!("Failed to determine Android config directory: {error:?}");
         }
 
@@ -747,29 +747,8 @@ fn jni_coordinate_to_rust_viewport_rect<'local>(
     Ok(Rect::new(Point2D::origin(), Size2D::new(width, height)))
 }
 
-fn set_default_config_dir<'local>(
-    env: &mut Env<'local>,
-    context: &JObject<'local>,
-) -> Result<(), Error> {
-    let files_dir = env
-        .call_method(
-            context,
-            jni_str!("getFilesDir"),
-            jni_sig!("()Ljava/io/File;"),
-            &[],
-        )?
-        .l()?;
-    let path = env
-        .call_method(
-            &files_dir,
-            jni_str!("getAbsolutePath"),
-            jni_sig!("()Ljava/lang/String;"),
-            &[],
-        )?
-        .l()?;
-    let path = JString::cast_local(env, path)?.try_to_string(env)?;
-
-    let config_dir = PathBuf::from(path).join("servo");
+fn set_default_config_dir(files_dir_absolute_path: &str) -> Result<(), Error> {
+    let config_dir = PathBuf::from(files_dir_absolute_path).join("servo");
     if let Err(error) = std::fs::create_dir_all(&config_dir) {
         error!("Failed to create config directory at {config_dir:?}: {error:?}");
     }
