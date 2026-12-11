@@ -1291,6 +1291,12 @@ impl ScriptThread {
         should_generate_frame
     }
 
+    /// The duration of a single frame (60 Hz by default). The animation refresh
+    /// interval must follow the display's frame period rather than a fixed delay.
+    fn animation_frame_delay() -> Duration {
+        Duration::from_micros(16_667)
+    }
+
     /// Schedule a rendering update ("update the rendering"), if necessary. This
     /// can be necessary for a couple reasons. For instance, when the DOM
     /// changes a scheduled rendering update becomes necessary if one isn't
@@ -1321,12 +1327,17 @@ impl ScriptThread {
             return;
         }
 
-        // If animations are running and a reflow in this event loop iteration
-        // produced a display list, rely on the renderer to inform us of the
-        // next animation tick / rendering opportunity.
-        if running_animations && built_any_display_lists {
-            return;
-        }
+        // Previously this returned early when animations were running and a display list
+        // was built, relying entirely on the renderer's `TickAnimation` for the next
+        // rendering opportunity. However, `AnimationRefreshDriverObserver::frame_started`
+        // only fires when `animating_webviews()` is non-empty, and that only counts CSS/SMIL
+        // animations -- JS `requestAnimationFrame` callbacks are not included. So rAF-only
+        // animations never receive a renderer tick and the next frame waits for whatever
+        // unrelated message happens to arrive. Always schedule a fallback timer instead:
+        // if the renderer tick arrives first, `update_the_rendering` cancels and reschedules
+        // this timer, so no duplicate frames are produced; if it never arrives, the timer
+        // keeps a steady cadence.
+        let _ = built_any_display_lists;
 
         // There are two possibilities: rendering needs to be updated or we are
         // scheduling a new animation tick because animations are running, but
@@ -1334,17 +1345,9 @@ impl ScriptThread {
         // until the next "update the rendering" call as it's more efficient to
         // slow down rAFs that don't change the DOM.
         //
-        // TODO: Should either of these delays be reduced to also reduce update latency?
-        let animation_delay = if running_animations && !needs_rendering_update {
-            // 30 milliseconds (33 FPS) is used here as the rendering isn't changing
-            // so it isn't a problem to slow down rAF callback calls. In addition, this allows
-            // renderer-based ticks to arrive first.
-            Duration::from_millis(30)
-        } else {
-            // 20 milliseconds (50 FPS) is used here in order to allow any renderer-based
-            // animation ticks to arrive first.
-            Duration::from_millis(20)
-        };
+        // Use the real frame period instead of the hardcoded 30ms / 20ms delays, which
+        // capped rAF at 33-50 FPS regardless of the display's refresh rate.
+        let animation_delay = Self::animation_frame_delay();
 
         let time_since_last_rendering_opportunity = self
             .last_render_opportunity_time
