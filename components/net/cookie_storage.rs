@@ -111,7 +111,7 @@ impl CookieStorage {
         // named "cookiechange" for the changes matching its cookie change subscription list.
     }
 
-    // http://tools.ietf.org/html/rfc6265#section-5.3
+    /// <https://httpwg.org/http-extensions/draft-ietf-httpbis-rfc6265bis.html#section-5.7>
     pub fn remove(
         &mut self,
         cookie: &ServoCookie,
@@ -142,18 +142,24 @@ impl CookieStorage {
             }
         }
 
-        // Step 11.1
+        // Step 23. If the cookie store contains a cookie with the same name,
+        // domain, host-only-flag, and path as the newly-created cookie:
         let position = cookies.iter().position(|c| {
             c.cookie.domain() == cookie.cookie.domain() &&
+                c.host_only == cookie.host_only &&
                 c.cookie.path() == cookie.cookie.path() &&
                 c.cookie.name() == cookie.cookie.name()
         });
 
         if let Some(ind) = position {
-            // Step 11.4
+            // Step 23.1. Let old-cookie be the existing cookie with the same name,
+            // domain, host-only-flag, and path as the newly-created cookie.
+            // (Notice that this algorithm maintains the invariant that there is at most one such cookie.)
             let c = cookies.remove(ind);
 
-            // http://tools.ietf.org/html/rfc6265#section-5.3 step 11.2
+            // Step 23.2. If the newly-created cookie was received from a "non-HTTP" API
+            // and the old-cookie's http-only-flag is true,
+            // abort this algorithm and ignore the newly created cookie entirely.
             if c.cookie.http_only().unwrap_or(false) && source == CookieSource::NonHTTP {
                 // Undo the removal.
                 cookies.push(c);
