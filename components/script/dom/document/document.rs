@@ -4995,7 +4995,17 @@ impl Document {
         if entry.snapshot.is_none() {
             entry.snapshot = Some(Snapshot::new());
         }
+        // Repeated writes to the style attribute within the same frame take a fast path.
+        // RESTYLE_STYLE_ATTRIBUTE can only be set by a style attribute write, and once set
+        // the first write has already created the snapshot (recording the pre-change value,
+        // which is what restyle needs), and completed the presentational-hints and
+        // attribute-references checks (both depend only on the attribute name, so repeated
+        // writes in the same frame yield the same result). The snapshot's trailing
+        // changed_attrs/attrs records are likewise already populated by the first write.
         if attr.local_name() == &local_name!("style") {
+            if entry.hint.contains(RestyleHint::RESTYLE_STYLE_ATTRIBUTE) {
+                return;
+            }
             entry.hint.insert(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
         }
 
