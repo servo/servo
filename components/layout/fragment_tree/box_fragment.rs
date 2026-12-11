@@ -298,7 +298,7 @@ impl BoxFragment {
             Baselines::default()
         };
 
-        // From the https://drafts.csswg.org/css-align-3/#baseline-export section on "block containers":
+        // From the <https://drafts.csswg.org/css-align-3/#baseline-export> section on "block containers":
         // > However, for legacy reasons if its baseline-source is auto (the initial
         // > value) a block-level or inline-level block container that is a scroll container
         // > always has a last baseline set, whose baselines all correspond to its block-end
@@ -306,15 +306,30 @@ impl BoxFragment {
         //
         // This applies even if there is no baseline set, so we unconditionally set the value here
         // and ignore anything that is set via [`Self::with_baselines`].
+        // TODO(#50720): Only apply this adjustment for `baseline-source: auto`.
+        //
+        // Also from <https://drafts.csswg.org/css-align-3/#baseline-export>:
+        // > if the position of a scroll container’s first/last baseline is outside its border edge,
+        // > that baseline’s position is clamped to the border edge.
+        //
+        // TODO(#50726): For now we clamp the first baseline here, but e.g. flex layout doesn't use this
+        // method, so it remains unclamped.
+        // TODO(#50720): Once the last baseline adjustment gets restricted to `baseline-source: auto`,
+        // the last baseline will also need clamping for other `baseline-source` values.
         if style.establishes_scroll_container(self.base.flags) {
             let content_rect_size =
                 LogicalVec2::from_physical_size(&self.content_rect().size, writing_mode);
             let padding = LogicalSides::from_physical(&self.sides.padding, writing_mode);
             let border = LogicalSides::from_physical(&self.sides.border, writing_mode);
             let margin = LogicalSides::from_physical(&self.sides.margin, writing_mode);
-            baselines.last = Some(
-                content_rect_size.block + padding.block_end + border.block_end + margin.block_end,
-            )
+            let block_start_border_edge = -padding.block_start - border.block_start;
+            let block_end_border_edge =
+                content_rect_size.block + padding.block_end + border.block_end;
+            let block_end_margin_edge = block_end_border_edge + margin.block_end;
+            if let Some(ref mut baseline) = baselines.first {
+                *baseline = (*baseline).clamp(block_start_border_edge, block_end_border_edge);
+            }
+            baselines.last = Some(block_end_margin_edge);
         }
         baselines
     }
