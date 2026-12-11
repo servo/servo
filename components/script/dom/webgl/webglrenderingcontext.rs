@@ -3859,13 +3859,7 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
                 BooleanValue(receiver.recv().unwrap())
             },
             constants::ATTACHED_SHADERS => {
-                // FIXME(nox): This allocates a vector and roots a couple of shaders for nothing.
-                Int32Value(
-                    program
-                        .attached_shaders()
-                        .map(|shaders| shaders.len() as i32)
-                        .unwrap_or(0),
-                )
+                Int32Value(program.attached_shader_count().unwrap_or(0) as i32)
             },
             constants::ACTIVE_ATTRIBUTES => Int32Value(program.active_attribs().len() as i32),
             constants::ACTIVE_UNIFORMS => Int32Value(program.active_uniforms().len() as i32),
