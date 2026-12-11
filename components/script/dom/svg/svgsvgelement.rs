@@ -15,11 +15,13 @@ use js::rust::HandleObject;
 use layout_api::SVGElementData;
 use servo_url::ServoUrl;
 use style::attr::{AttrValue, parse_double};
+use style::color::{AbsoluteColor, ColorSpace};
 use style::parser::ParserContext;
 use style::str::char_is_whitespace;
 use style::stylesheets::Origin;
+use style::values::computed::svg::{SVGPaint, SVGPaintKind, SVGOpacity};
 use style::values::specified::LengthPercentage;
-use style_traits::ParsingMode;
+use style_traits::{ParsingMode, ToCss};
 use uuid::Uuid;
 use xml5ever::serialize::TraversalScope;
 
@@ -51,6 +53,12 @@ pub(crate) struct SVGSVGElement {
     // on each layout and must be invalidated when the subtree changes.
     #[no_trace]
     cached_serialized_data_url: AtomicRefCell<Option<Result<ServoUrl, ()>>>,
+    // True while serializing this element's subtree for rasterization. A clone made by
+    // `Node::clone` shares the original's `uuid`, so writing presentation attributes on
+    // the clone would reach `attribute_mutated` and invalidate the rasterized image that
+    // the original just registered, leaving inline SVG permanently blank. Skip that
+    // invalidation path on serialization clones.
+    serializing: Cell<bool>,
 }
 
 impl SVGSVGElement {
@@ -64,6 +72,7 @@ impl SVGSVGElement {
             uuid: Uuid::new_v4(),
             viewbox_ratio: Default::default(),
             cached_serialized_data_url: Default::default(),
+            serializing: Cell::new(false),
         }
     }
 
@@ -92,6 +101,12 @@ impl SVGSVGElement {
             CloneChildrenFlag::CloneChildren,
             None,
         );
+        // Mark the clone immediately so that the appendChild below (children_changed)
+        // and the attribute writes that follow (attribute_mutated) do not invalidate
+        // the cached rasterized image of the original element.
+        if let Some(cloned_svg) = cloned_node.downcast::<SVGSVGElement>() {
+            cloned_svg.serializing.set(true);
+        }
         if document_fragment
             .upcast::<Node>()
             .AppendChild(cx, &cloned_node)
@@ -101,6 +116,14 @@ impl SVGSVGElement {
             *self.cached_serialized_data_url.borrow_mut() = Some(Err(()));
             return;
         }
+
+        // Inline `<svg>` is serialized to a data URL and re-parsed by the SVG rasterizer.
+        // Serialization only carries DOM presentation attributes, so paint properties set
+        // via CSS (e.g. `fill`, `stroke`) are invisible to the rasterizer and default to
+        // black. Write the computed paint properties back as presentation attributes so
+        // the icon colors match style resolution. This must run before `process_use_elements`,
+        // which inserts nodes into the clone and breaks the one-to-one correspondence.
+        inline_svg_paint_attributes(cx, self.upcast::<Node>(), &cloned_node);
 
         self.process_use_elements(cx, &cloned_node);
 
@@ -168,10 +191,19 @@ impl SVGSVGElement {
             CloneChildrenFlag::CloneChildren,
             None,
         );
+        // `<use>` subtrees are cloned from the original document, so the main-tree write
+        // above does not reach them. Apply the same rules here (the two trees are still
+        // one-to-one at this point).
+        inline_svg_paint_attributes(cx, referenced_node, &cloned_node);
         let _ = root_node.AppendChild(cx, &cloned_node);
     }
 
     fn invalidate_cached_serialized_subtree_and_rasterization_result(&self, no_gc: &NoGC) {
+        // Attribute writes on a serialization clone must not invalidate the cached
+        // rasterized image of the original element (see the `serializing` field).
+        if self.serializing.get() {
+            return;
+        }
         let owner_window = self.owner_window();
         owner_window
             .image_cache()
@@ -222,6 +254,148 @@ impl SVGSVGElement {
             None
         }
     }
+}
+
+/// Write paint-related computed properties back as presentation attributes on the clone.
+/// The two trees are traversed in preorder and correspond one-to-one.
+fn inline_svg_paint_attributes(cx: &mut JSContext, source_root: &Node, clone_root: &Node) {
+    let mut cloned_nodes = clone_root.traverse_preorder(ShadowIncluding::No);
+    for source_node in source_root.traverse_preorder(ShadowIncluding::No) {
+        let Some(cloned_node) = cloned_nodes.next() else {
+            break;
+        };
+        let Some(source_element) = source_node.downcast::<Element>() else {
+            continue;
+        };
+        let Some(cloned_element) = cloned_node.downcast::<Element>() else {
+            continue;
+        };
+        let Some(style) = source_element.style() else {
+            continue;
+        };
+        // `color` is already an absolute color at computed-value time (`currentColor`
+        // resolved), so `fill: currentColor` / `stroke: currentColor` can use it directly.
+        let current_color = style.get_inherited_text().color;
+        let svg = style.get_inherited_svg();
+
+        if let Some((paint, paint_alpha)) = svg_paint_css(&svg.fill, &current_color) {
+            set_svg_attribute(cx, cloned_element, "fill", &paint);
+            let opacity = svg_opacity(&svg.fill_opacity) * paint_alpha;
+            if opacity < 1.0 {
+                set_svg_attribute(cx, cloned_element, "fill-opacity", &format_number(opacity));
+            }
+        }
+        if let Some((paint, paint_alpha)) = svg_paint_css(&svg.stroke, &current_color) {
+            set_svg_attribute(cx, cloned_element, "stroke", &paint);
+            let opacity = svg_opacity(&svg.stroke_opacity) * paint_alpha;
+            if opacity < 1.0 {
+                set_svg_attribute(cx, cloned_element, "stroke-opacity", &format_number(opacity));
+            }
+        }
+        set_svg_attribute(
+            cx,
+            cloned_element,
+            "stroke-width",
+            &svg.stroke_width.to_css_string(),
+        );
+        set_svg_attribute(
+            cx,
+            cloned_element,
+            "stroke-linecap",
+            &svg.stroke_linecap.to_css_string(),
+        );
+        set_svg_attribute(
+            cx,
+            cloned_element,
+            "stroke-linejoin",
+            &svg.stroke_linejoin.to_css_string(),
+        );
+        set_svg_attribute(
+            cx,
+            cloned_element,
+            "stroke-dasharray",
+            &svg.stroke_dasharray.to_css_string(),
+        );
+        set_svg_attribute(
+            cx,
+            cloned_element,
+            "stroke-miterlimit",
+            &svg.stroke_miterlimit.to_css_string(),
+        );
+        set_svg_attribute(cx, cloned_element, "fill-rule", &svg.fill_rule.to_css_string());
+
+        // Element-level opacity / visibility: the rasterizer only reads attributes, so
+        // these CSS values must be carried over explicitly. Only the element's own opacity
+        // is written -- an ancestor's opacity is applied by the compositor to the whole
+        // image, and multiplying it in here would decay it twice.
+        let opacity = style.get_effects().opacity.to_css_string();
+        if opacity != "1" {
+            set_svg_attribute(cx, cloned_element, "opacity", &opacity);
+        }
+        let visibility = style.get_inherited_box().visibility.to_css_string();
+        if visibility != "visible" {
+            set_svg_attribute(cx, cloned_element, "visibility", &visibility);
+        }
+        // `display` is deliberately not written back: SVG subtrees do not generate boxes
+        // in Servo, so `getComputedStyle(path).display` is always `none` even though the
+        // shapes are still rasterized. Copying it would make every shape `display="none"`
+        // and blank the image. Truly hidden icons are never rasterized in the first place.
+    }
+}
+
+/// Compute a color to an sRGB hex string plus alpha. Color spaces the SVG rasterizer does
+/// not understand (`oklch()`, `lab()`, ...) are degraded to sRGB, matching what the browser
+/// does before painting.
+fn absolute_color_hex(color: &AbsoluteColor) -> (String, f32) {
+    let srgb = if color.color_space == ColorSpace::Srgb {
+        *color
+    } else {
+        color.into_srgb_legacy()
+    };
+    let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
+    (
+        format!(
+            "#{:02x}{:02x}{:02x}",
+            byte(srgb.components.0),
+            byte(srgb.components.1),
+            byte(srgb.components.2)
+        ),
+        srgb.alpha.clamp(0.0, 1.0),
+    )
+}
+
+/// Resolve a `fill` / `stroke` value. Cases the rasterizer can use but that cannot be
+/// reconstructed from the computed value (e.g. `url(#gradient)`, `context-fill`) return
+/// `None`, preserving the original DOM attribute.
+fn svg_paint_css(paint: &SVGPaint, current_color: &AbsoluteColor) -> Option<(String, f32)> {
+    match &paint.kind {
+        SVGPaintKind::None => Some(("none".to_owned(), 1.0)),
+        SVGPaintKind::Color(color) => {
+            Some(absolute_color_hex(&color.resolve_to_absolute(current_color)))
+        },
+        _ => None,
+    }
+}
+
+fn svg_opacity(opacity: &SVGOpacity) -> f32 {
+    match opacity {
+        SVGOpacity::Opacity(value) => value
+            .to_css_string()
+            .parse::<f32>()
+            .map(|value| value.clamp(0.0, 1.0))
+            .unwrap_or(1.0),
+        _ => 1.0,
+    }
+}
+
+fn format_number(value: f32) -> String {
+    let rounded = (value * 1000.0).round() / 1000.0;
+    format!("{rounded}")
+}
+
+fn set_svg_attribute(cx: &mut JSContext, element: &Element, name: &str, value: &str) {
+    let name = LocalName::from(name);
+    element.set_attribute(cx, &name, AttrValue::String(value.to_owned()));
 }
 
 impl<'dom> LayoutDom<'dom, SVGSVGElement> {
