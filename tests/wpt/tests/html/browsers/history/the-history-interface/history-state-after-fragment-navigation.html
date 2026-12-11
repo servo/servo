@@ -1,0 +1,29 @@
+<!DOCTYPE HTML>
+<html>
+  <head>
+    <title>history.state is null after a fragment navigation and restored by back</title>
+    <link rel=help href="https://html.spec.whatwg.org/multipage/#navigate-fragid">
+    <script src="/resources/testharness.js"></script>
+    <script src="/resources/testharnessreport.js"></script>
+  </head>
+  <body>
+    <div id="log"></div>
+    <script>
+    promise_test(async t => {
+      // Until the document is completely loaded, a Location navigation without user activation
+      // replaces the current entry instead of adding one.
+      await new Promise(resolve => addEventListener("load", resolve, {once: true}));
+      await new Promise(resolve => t.step_timeout(resolve, 0));
+      history.replaceState({x: 1}, "");
+      location.hash = "#a";
+      assert_equals(history.state, null, "state is null after the fragment navigation");
+
+      await new Promise(resolve => {
+        addEventListener("popstate", resolve, {once: true});
+        history.back();
+      });
+      assert_equals(history.state?.x, 1, "back restores the earlier entry's state");
+    }, "history.state is null after a fragment navigation and restored by back");
+    </script>
+  </body>
+</html>
