@@ -125,6 +125,12 @@ pub(crate) struct StackingContextParentInfo {
     perspective_node: Option<ScrollTreeNodeId>,
     /// The [`ContainerTimingRoots`] established by the parent box.
     container_timing_roots: ContainerTimingRoots,
+    /// The `touch-action` restriction that applies to this box's children: the
+    /// intersection of the values of the boxes above it, up to the nearest element
+    /// that can be panned by touch. That element's own value is stored on its scroll
+    /// node and applied by the compositor instead.
+    /// <https://w3c.github.io/pointerevents/#determining-supported-direct-manipulation-behavior>
+    touch_action: TouchAction,
 }
 
 impl StackingContextParentInfo {
@@ -194,6 +200,19 @@ impl StackingContextParentInfo {
             })
         });
 
+        let touch_action = {
+            let overflow = style.effective_overflow(fragment.base.flags);
+            let scrolls_via_user_input =
+                |overflow| matches!(overflow, ComputedOverflow::Scroll | ComputedOverflow::Auto);
+            if scrolls_via_user_input(overflow.x) || scrolls_via_user_input(overflow.y) {
+                // The restriction chain starts fresh for boxes that can be panned by touch itself.
+                TouchAction::Auto
+            } else {
+                self.touch_action
+                    .intersect(TouchAction::from(style.get_box().touch_action))
+            }
+        };
+
         Self {
             text_decorations,
             participates_in_a_3d_rendering_context,
@@ -202,6 +221,7 @@ impl StackingContextParentInfo {
                 &self.container_timing_roots,
                 &fragment.base,
             ),
+            touch_action,
         }
     }
 }
@@ -502,6 +522,10 @@ pub struct StackingContext {
     #[conditional_malloc_size_of]
     pub(crate) container_timing_roots: ContainerTimingRoots,
 
+    /// The restriction that applies inside this [`StackingContext`], excluding its
+    /// own fragment's value.
+    pub(crate) touch_action: TouchAction,
+
     /// If this [`StackingContext`] also created a WebRender reference frame, this field
     /// holds information about that reference frame.
     pub(crate) reference_frame_info: Option<StackingContextReferenceFrameInfo>,
@@ -523,6 +547,7 @@ impl StackingContext {
             z_index: 0,
             text_decorations: Default::default(),
             container_timing_roots: None,
+            touch_action: TouchAction::Auto,
             reference_frame_info: None,
             participates_in_a_3d_rendering_context: false,
         }
@@ -552,6 +577,7 @@ impl StackingContext {
             z_index,
             text_decorations: parent_info.text_decorations.clone(),
             container_timing_roots: parent_info.container_timing_roots.clone(),
+            touch_action: parent_info.touch_action,
             reference_frame_info,
             participates_in_a_3d_rendering_context: parent_info
                 .participates_in_a_3d_rendering_context,
