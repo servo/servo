@@ -28,6 +28,6 @@ enum ServiceWorkerUpdateViaCache {
 
 // https://cookiestore.spec.whatwg.org/#dom-serviceworkerregistration-cookies
 partial interface ServiceWorkerRegistration {
-  [SameObject, Exposed=(ServiceWorker,Window), Pref="dom_cookiestore_enabled"]
+  [SameObject, Exposed=(ServiceWorker,Window)]
   readonly attribute CookieStoreManager cookies;
 };
