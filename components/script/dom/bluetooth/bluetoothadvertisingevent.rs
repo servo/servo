@@ -22,7 +22,7 @@ use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::window::Window;
 
-// https://webbluetoothcg.github.io/web-bluetooth/#bluetoothadvertisingevent
+/// <https://webbluetoothcg.github.io/web-bluetooth/#bluetoothadvertisingevent>
 #[dom_struct]
 pub(crate) struct BluetoothAdvertisingEvent {
     event: Event,
@@ -83,7 +83,7 @@ impl BluetoothAdvertisingEvent {
 }
 
 impl BluetoothAdvertisingEventMethods<crate::DomTypeHolder> for BluetoothAdvertisingEvent {
-    // https://webbluetoothcg.github.io/web-bluetooth/#dom-bluetoothadvertisingevent-bluetoothadvertisingevent
+    /// <https://webbluetoothcg.github.io/web-bluetooth/#dom-bluetoothadvertisingevent-bluetoothadvertisingevent>
     #[expect(non_snake_case)]
     fn Constructor(
         cx: &mut JSContext,

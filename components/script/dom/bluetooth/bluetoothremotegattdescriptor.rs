@@ -29,7 +29,7 @@ use crate::dom::bluetoothremotegattcharacteristic::{
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::{Promise, RootedPromise};
 
-// http://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattdescriptor
+/// <http://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattdescriptor>
 #[dom_struct]
 pub(crate) struct BluetoothRemoteGATTDescriptor {
     reflector_: Reflector,
