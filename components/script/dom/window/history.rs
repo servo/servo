@@ -216,9 +216,31 @@ impl History {
             Some(urlstring) => {
                 let document_url = document.url();
 
+                // Strip leading dot segments before resolving the URL. When the base is
+                // a `file:` URL, the URL parser keeps the leading drive letter and appends
+                // it again, turning "/./C:/dir/index.html" into "file:///C:/C:/dir/index.html".
+                // This is a common pattern for `base: './'` build output performing an
+                // initial `replaceState`, and the resulting URL points at a path that does
+                // not exist. Leading dot segments carry no meaning ("./a" == "a" and
+                // "/./a" == "/a"), so removing them preserves the URL's semantics while
+                // avoiding the parsing quirk.
+                let mut input: &str = urlstring.0.as_str();
+                loop {
+                    if let Some(rest) = input.strip_prefix("./") {
+                        input = rest;
+                    } else if input.starts_with("/./") {
+                        // Preserve the leading slash: "/./a" -> "/a".
+                        input = &input[2..];
+                    } else if input == "." || input == "/." {
+                        input = "";
+                    } else {
+                        break;
+                    }
+                }
+
                 // Step 6.1 Set newURL to the result of encoding-parsing a URL given url,
                 // relative to the relevant settings object of history.
-                let Ok(url) = ServoUrl::parse_with_base(Some(&document_url), &urlstring.0) else {
+                let Ok(url) = ServoUrl::parse_with_base(Some(&document_url), input) else {
                     // Step 6.2 If newURL is failure, then throw a "SecurityError" DOMException.
                     return Err(Error::Security(Some("Invalid target URL".into())));
                 };
