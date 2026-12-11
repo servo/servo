@@ -39,7 +39,6 @@ use crate::dom::bindings::utils::to_frozen_array;
 use crate::dom::document::{Document, RenderingUpdateReason};
 use crate::dom::domrectreadonly::DOMRectReadOnly;
 use crate::dom::element::Element;
-use crate::dom::html::htmliframeelement::HTMLIFrameElement;
 use crate::dom::intersectionobserverentry::IntersectionObserverEntry;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::window::Window;
@@ -93,7 +92,8 @@ pub type IntersectionRoot = Option<UnrootedElementOrDocument>;
 pub(crate) enum IntersectionObserverCallbackKind {
     /// A JavaScript function passed to `new IntersectionObserver(callback)`.
     Script(TracedCallback<IntersectionObserverCallback>),
-    /// The observer used for lazy-loading iframes. It runs Rust code instead of a script callback.
+    /// The observer used for lazy-loading iframes and images. It runs Rust code instead of a
+    /// script callback.
     /// <https://html.spec.whatwg.org/multipage/#lazy-load-intersection-observer>
     LazyLoad,
 }
@@ -463,12 +463,8 @@ impl IntersectionObserver {
                         continue;
                     }
                     let target = entry.Target();
-                    // Servo only lazy loads iframes so far.
-                    let Some(iframe) = target.downcast::<HTMLIFrameElement>() else {
-                        continue;
-                    };
                     // Step 2. If resumptionSteps is null, then continue.
-                    if !iframe.has_lazy_load_resumption_steps() {
+                    if !target.has_lazy_load_resumption_steps() {
                         continue;
                     }
                     // Step 3. Stop intersection-observing entry.target.
@@ -476,7 +472,7 @@ impl IntersectionObserver {
                         .owner_document()
                         .stop_intersection_observing_a_lazy_loading_element(cx.no_gc(), &target);
                     // Steps 4-5. Set the resumption steps to null and invoke them.
-                    iframe.resume_lazy_load(cx);
+                    target.resume_lazy_load(cx);
                 }
             },
         }

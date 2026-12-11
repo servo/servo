@@ -192,7 +192,7 @@ impl HTMLIFrameElement {
         // Step 11. If container is an iframe element and will lazy load element steps
         // given container returns true, then stop intersection-observing a lazy loading
         // element container and set container's lazy load resumption steps to null.
-        if self.will_lazy_load_element_steps() {
+        if self.upcast::<Element>().will_lazy_load_element_steps() {
             self.owner_document()
                 .stop_intersection_observing_a_lazy_loading_element(
                     cx.no_gc(),
@@ -379,17 +379,6 @@ impl HTMLIFrameElement {
         );
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#will-lazy-load-element-steps>
-    fn will_lazy_load_element_steps(&self) -> bool {
-        // Step 1. If scripting is disabled for element, then return false.
-        if !self.owner_document().scripting_enabled() {
-            return false;
-        }
-        // Step 2. If element's lazy loading attribute is in the Lazy state, then return true.
-        // Step 3. Return false.
-        self.Loading() == "lazy"
-    }
-
     /// Step 1.3. of <https://html.spec.whatwg.org/multipage/#process-the-iframe-attributes>
     fn navigate_to_the_srcdoc_resource(&self, cx: &mut JSContext, mode: ProcessingMode) {
         // Step 1.3. Navigate to the srcdoc resource: Navigate an iframe or frame given element,
@@ -443,7 +432,7 @@ impl HTMLIFrameElement {
             // Step 1.1. Set element's current navigation was lazy loaded boolean to false.
             self.current_navigation_was_lazy_loaded.set(false);
             // Step 1.2. If the will lazy load element steps given element return true, then:
-            if self.will_lazy_load_element_steps() {
+            if self.upcast::<Element>().will_lazy_load_element_steps() {
                 // Step 1.2.1. Set element's lazy load resumption steps to the rest of this algorithm
                 // starting with the step labeled navigate to the srcdoc resource.
                 self.lazy_load_resumption_steps
