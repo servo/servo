@@ -59,12 +59,19 @@ pub(crate) struct RTCPeerConnection {
     eventtarget: EventTarget,
     #[no_trace]
     controller: DomRefCell<Option<WebRtcController>>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-configuration>
     configuration: DomRefCell<Option<RTCConfiguration>>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-isclosed>
     is_closed: Cell<bool>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-signalingstate>
     signaling_state: Cell<RTCSignalingState>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-iceconnectionstate>
     ice_connection_state: Cell<RTCIceConnectionState>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-icegatheringstate>
     ice_gathering_state: Cell<RTCIceGatheringState>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-currentlocaldescription>
     current_local_description: MutNullableDom<RTCSessionDescription>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-currentremotedescription>
     current_remote_description: MutNullableDom<RTCSessionDescription>,
 
     // Helps track state changes between the time createOffer/createAnswer
