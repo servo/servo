@@ -153,7 +153,7 @@ impl Actor for NodeActor {
     /// - `modifyAttributes`: Asks the script to change a value in the attribute of the
     ///   corresponding node
     ///
-    /// - `getUniqueSelector`: Returns the display name of this node
+    /// - `getUniqueSelector`: Returns a unique css selector for the node
     fn handle_message(
         &self,
         request: ClientRequest,
@@ -221,17 +221,18 @@ impl Actor for NodeActor {
             "getUniqueSelector" => {
                 let (tx, rx) = generic_channel::channel().unwrap();
                 script_chan
-                    .send(DevtoolScriptControlMsg::GetDocumentElement(pipeline_id, tx))
-                    .unwrap();
-                let node_info = rx
-                    .recv()
-                    .map_err(|_| ActorError::Internal)?
-                    .ok_or(ActorError::Internal)?;
+                    .send(DevtoolScriptControlMsg::GetUniqueSelector(
+                        pipeline_id,
+                        registry.actor_to_script(self.name().into()),
+                        tx,
+                    ))
+                    .map_err(|_| ActorError::Internal)?;
 
-                self.update(node_info);
+                let selector = rx.recv().map_err(|_| ActorError::Internal)?;
+
                 let msg = GetUniqueSelectorReply {
                     from: self.name().into(),
-                    value: self.node_info.borrow().node_name.to_lowercase(),
+                    value: selector,
                 };
                 request.reply_final(&msg)?
             },
