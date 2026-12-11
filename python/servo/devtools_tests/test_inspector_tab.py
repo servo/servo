@@ -167,6 +167,38 @@ class TestInspectorTab:
             # Assert that white is returned when no non transparent background is found
             assert body_reply == [255, 255, 255, 1]
 
+    def test_inspector_get_unique_selector(self, run_servoshell, web_server_urls):
+        run_servoshell(url=f"{web_server_urls[0]}/inspector/rules.html")
+        with Devtools.connect() as devtools:
+            inspector = InspectorActor(devtools.client, devtools.targets[0]["inspectorActor"])
+            walker = WalkerActor(devtools.client, inspector.get_walker()["actor"])
+            document_element = walker.document_element("")["actor"]
+            body = NodeActor(devtools.client, walker.query_selector(document_element, "body")["node"]["actor"])
+            div = NodeActor(devtools.client, walker.query_selector(document_element, "div")["node"]["actor"])
+
+            # Assert that the div's id is directly used as its unique selector
+            assert div.get_unique_selector() == "#a"
+
+            # Assert body, having no id, get the path from root.
+            # No nth-of-type is needed as no sibling with the same tag.
+            assert body.get_unique_selector() == "html > body"
+
+    def test_walker_query_selector_css_selector(self, run_servoshell, web_server_urls):
+        run_servoshell(url=f"{web_server_urls[0]}/inspector/rules.html")
+        with Devtools.connect() as devtools:
+            inspector = InspectorActor(devtools.client, devtools.targets[0]["inspectorActor"])
+            walker = WalkerActor(devtools.client, inspector.get_walker()["actor"])
+            document_element = walker.document_element("")["actor"]
+
+            # Query the div by its id
+            reply = walker.query_selector(document_element, "#a")
+
+            # Assert that an id selector finds the div, not just a tag name.
+            assert reply["node"]["displayName"] == "div"
+
+            # Assert that the body, is the only new parent between root and div,
+            assert [p["displayName"] for p in reply["newParents"]] == ["body"]
+
     def test_inspector_modifying_id_attribute_doesnt_crash(self, run_servoshell, web_server_urls):
         run_servoshell(url=f"{web_server_urls[0]}/inspector/demo_dom.html")
         with Devtools.connect() as devtools:

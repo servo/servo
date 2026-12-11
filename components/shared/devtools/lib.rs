@@ -402,6 +402,14 @@ pub enum DevtoolScriptControlMsg {
     GetDocumentElement(PipelineId, GenericSender<Option<NodeInfo>>),
     /// Retrieve the details of the child nodes of the given node in the given pipeline.
     GetChildren(PipelineId, String, GenericSender<Option<Vec<NodeInfo>>>),
+    /// Find the first node matching a CSS selector under the given node,
+    /// with its ancestors up to that node.
+    QuerySelector(
+        PipelineId,
+        String,
+        String,
+        GenericSender<Option<Vec<NodeInfo>>>,
+    ),
     /// Retrieve the CSS style properties defined in the attribute tag for the given node.
     GetAttributeStyle(PipelineId, String, GenericSender<Option<Vec<NodeStyle>>>),
     /// Retrieve the CSS style properties defined in an stylesheet for the given selector.
@@ -430,6 +438,8 @@ pub enum DevtoolScriptControlMsg {
     ),
     /// Get a unique XPath selector for the node.
     GetXPath(PipelineId, String, GenericSender<String>),
+    /// Get a unique css selector for the node.
+    GetUniqueSelector(PipelineId, String, GenericSender<String>),
     /// Get the computed background color of the node or
     /// its nearest ancestor with a non-transparent background.
     GetBackgroundColor(PipelineId, String, GenericSender<Vec<f32>>),

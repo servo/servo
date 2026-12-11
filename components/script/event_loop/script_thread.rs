@@ -2201,6 +2201,16 @@ impl ScriptThread {
             DevtoolScriptControlMsg::GetChildren(id, node_id, reply) => {
                 devtools::handle_get_children(cx, &self.devtools_state, id, &node_id, reply)
             },
+            DevtoolScriptControlMsg::QuerySelector(id, node_id, selector, reply) => {
+                devtools::handle_query_selector(
+                    cx,
+                    &self.devtools_state,
+                    id,
+                    &node_id,
+                    selector,
+                    reply,
+                )
+            },
             DevtoolScriptControlMsg::GetAttributeStyle(id, node_id, reply) => {
                 devtools::handle_get_attribute_style(cx, &self.devtools_state, id, &node_id, reply)
             },
@@ -2233,6 +2243,9 @@ impl ScriptThread {
             },
             DevtoolScriptControlMsg::GetXPath(id, node_id, reply) => {
                 devtools::handle_get_xpath(&self.devtools_state, id, &node_id, reply)
+            },
+            DevtoolScriptControlMsg::GetUniqueSelector(id, node_id, reply) => {
+                devtools::handle_get_unique_selector(&self.devtools_state, id, &node_id, reply)
             },
             DevtoolScriptControlMsg::GetBackgroundColor(id, node_id, reply) => {
                 devtools::handle_get_background_color(cx, &self.devtools_state, id, &node_id, reply)

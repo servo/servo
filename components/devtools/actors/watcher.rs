@@ -395,7 +395,7 @@ impl Actor for WatcherActor {
                                 &browsing_context_actor.style_sheets_name,
                             );
                             browsing_context_actor.resources_array(
-                                style_sheets_actor.get_stylesheets_data(&browsing_context_actor),
+                                style_sheets_actor.get_stylesheets_data(&browsing_context_actor)?,
                                 resource.into(),
                                 ResourceArrayType::Available,
                                 &mut request,

@@ -9,7 +9,6 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use servo_base::generic_channel;
-use servo_base::generic_channel::GenericSender;
 
 use crate::StreamId;
 use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
@@ -71,7 +70,6 @@ struct GetTextReply {
 #[derive(MallocSizeOf)]
 pub(crate) struct StyleSheetsActor {
     name: String,
-    script_sender: GenericSender<DevtoolScriptControlMsg>,
     browsing_context_name: String,
 }
 
@@ -91,7 +89,7 @@ impl Actor for StyleSheetsActor {
             registry.find::<BrowsingContextActor>(&self.browsing_context_name);
         match msg_type {
             "getStyleSheets" => {
-                let style_sheets = self.get_stylesheets_data(&browsing_context_actor);
+                let style_sheets = self.get_stylesheets_data(&browsing_context_actor)?;
                 let msg = GetStyleSheetsReply {
                     from: self.name().into(),
                     style_sheets,
@@ -108,13 +106,13 @@ impl Actor for StyleSheetsActor {
                     .parse::<i32>()
                     .unwrap_or(0);
                 let (tx, rx) = generic_channel::channel().unwrap();
-                let _ = self
-                    .script_sender
-                    .send(DevtoolScriptControlMsg::GetStyleSheetText(
+                let _ = browsing_context_actor.script_chan().send(
+                    DevtoolScriptControlMsg::GetStyleSheetText(
                         browsing_context_actor.pipeline_id(),
                         index,
                         tx,
-                    ));
+                    ),
+                );
                 let css_text = rx
                     .recv()
                     .map_err(|_| ActorError::Internal)?
@@ -136,15 +134,10 @@ impl Actor for StyleSheetsActor {
 }
 
 impl StyleSheetsActor {
-    pub fn register(
-        registry: &ActorRegistry,
-        script_sender: GenericSender<DevtoolScriptControlMsg>,
-        browsing_context_name: String,
-    ) -> Arc<Self> {
+    pub fn register(registry: &ActorRegistry, browsing_context_name: String) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = StyleSheetsActor {
             name,
-            script_sender,
             browsing_context_name,
         };
         registry.register::<Self>(actor)
@@ -153,18 +146,18 @@ impl StyleSheetsActor {
     pub(crate) fn get_stylesheets_data(
         &self,
         browsing_context_actor: &BrowsingContextActor,
-    ) -> Vec<StyleSheetData> {
+    ) -> Result<Vec<StyleSheetData>, ActorError> {
         let (tx, rx) = generic_channel::channel().unwrap();
-        let _ = self
-            .script_sender
+        let _ = browsing_context_actor
+            .script_chan()
             .send(DevtoolScriptControlMsg::GetStyleSheets(
                 browsing_context_actor.pipeline_id(),
                 tx,
             ));
-        let style_sheets = rx.recv().unwrap();
+        let style_sheets = rx.recv().map_err(|_| ActorError::Internal)?;
         let url = browsing_context_actor.url();
         let browsing_context_id = browsing_context_actor.browsing_context_id.value();
-        style_sheets
+        Ok(style_sheets
             .into_iter()
             .map(|info| StyleSheetData {
                 resource_id: format!("{}-{}", browsing_context_id, info.style_sheet_index),
@@ -183,6 +176,6 @@ impl StyleSheetsActor {
                 rule_count: info.rule_count,
                 at_rules: vec![], // TODO: Populate with media query metadata for the Style Editor sidebar.
             })
-            .collect()
+            .collect())
     }
 }

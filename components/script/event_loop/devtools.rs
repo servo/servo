@@ -401,6 +401,39 @@ pub(crate) fn handle_get_children(
     reply.send(Some(children)).unwrap();
 }
 
+pub(crate) fn handle_query_selector(
+    cx: &mut JSContext,
+    state: &DevtoolsState,
+    pipeline: PipelineId,
+    node_id: &str,
+    selector: String,
+    reply: GenericSender<Option<Vec<NodeInfo>>>,
+) {
+    let Some(node) = state.find_node_by_unique_id(pipeline, node_id) else {
+        let _ = reply.send(None);
+        return;
+    };
+
+    let Ok(Some(element)) = node.query_selector(cx.no_gc(), selector.into()) else {
+        let _ = reply.send(None);
+        return;
+    };
+
+    let mut pipeline_state = state.mut_pipeline_state_for(pipeline).unwrap();
+
+    let nodes = element
+        .upcast::<Node>()
+        .inclusive_ancestors(ShadowIncluding::Yes)
+        .take_while(|ancestor| ancestor != &node)
+        .map(|ancestor| {
+            pipeline_state.register_node(&ancestor);
+            ancestor.summarize(cx)
+        })
+        .collect::<Vec<_>>();
+
+    let _ = reply.send(Some(nodes));
+}
+
 /// cssparser declaration parser; turns each declaration into `NodeStyle`; value keeps its original text and !important goes into priority
 struct NodeStyleParser;
 
@@ -779,6 +812,68 @@ pub(crate) fn handle_get_xpath(
         .join("");
 
     reply.send(selector).unwrap();
+}
+
+pub(crate) fn handle_get_unique_selector(
+    state: &DevtoolsState,
+    pipeline: PipelineId,
+    node_id: &str,
+    reply: GenericSender<String>,
+) {
+    let Some(node) = state.find_node_by_unique_id(pipeline, node_id) else {
+        let _ = reply.send(Default::default());
+        return;
+    };
+
+    if let Some(element) = node.downcast::<Element>() {
+        let id = element.Id();
+        if !id.is_empty() {
+            let mut result = "#".to_owned();
+            cssparser::serialize_identifier(&id.str(), &mut result).unwrap();
+            let _ = reply.send(result);
+            return;
+        }
+    }
+    let selector = node
+        .inclusive_ancestors(ShadowIncluding::Yes)
+        .filter_map(|ancestor| {
+            let Some(element) = ancestor.downcast::<Element>() else {
+                // TODO: figure out how to handle shadow roots here
+                return None;
+            };
+
+            let mut result = element.local_name().to_string();
+
+            let would_node_also_match_selector = |sibling: &Node| {
+                let Some(sibling) = sibling.downcast::<Element>() else {
+                    return false;
+                };
+                sibling.namespace() == element.namespace() &&
+                    sibling.local_name() == element.local_name()
+            };
+
+            let matching_elements_before = ancestor
+                .preceding_siblings()
+                .filter(|node| would_node_also_match_selector(node))
+                .count();
+            let matching_elements_after = ancestor
+                .following_siblings()
+                .filter(|node| would_node_also_match_selector(node))
+                .count();
+
+            if matching_elements_before + matching_elements_after != 0 {
+                write!(result, ":nth-of-type({})", matching_elements_before + 1).unwrap();
+            }
+
+            Some(result)
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>()
+        .join(" > ");
+
+    let _ = reply.send(selector);
 }
 
 pub(crate) fn handle_get_background_color(
