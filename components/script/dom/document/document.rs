@@ -4933,12 +4933,23 @@ impl Document {
                 } else {
                     IsHTMLDocument::NonHTMLDocument
                 };
+                // The template contents owner document has an `about:blank` URL. Give it
+                // the host document's base URL so relative URLs inside the template are
+                // resolved against the host document, matching other browsers. Creating
+                // nodes with `<template>`, setting `src`, and then inserting them into the
+                // document is a common pattern for static templates; without this,
+                // `<video src="/x.mp4">` is rejected as MEDIA_ERR_SRC_NOT_SUPPORTED before
+                // insertion and no request is ever made.
+                let about_base_url = {
+                    let base = self.base_url();
+                    (!base.matches_about_blank()).then_some(base)
+                };
                 let new_doc = Document::new(
                     cx,
                     self.window(),
                     HasBrowsingContext::No,
                     None,
-                    None,
+                    about_base_url,
                     // https://github.com/whatwg/html/issues/2109
                     MutableOrigin::new(ImmutableOrigin::new_opaque()),
                     doctype,
