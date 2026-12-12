@@ -110,7 +110,7 @@ def run_tests(default_binary_path: str, multiprocess: bool, **kwargs: Any) -> in
 
     prefs = kwargs.pop("prefs")
     if multiprocess:
-        kwargs.setdefault("binary_args", ["-M"])
+        kwargs.setdefault("binary_args", []).insert(0, "-M")
 
     given_http_proxy_uri = False
     given_https_proxy_uri = False
