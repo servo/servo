@@ -57,7 +57,7 @@ table[rules=none i], table[rules=groups i], table[rules=rows i], table[rules=col
   border-collapse: collapse;
 }
 
-table:-servo-nonzero-border {
+table:-moz-table-border-nonzero {
   border-style: outset;
 }
 /* These border styles are deliberately physical, not logical */
@@ -71,14 +71,14 @@ table[frame=vsides i] { border-style: hidden outset; }
 table[frame=box i], table[frame=border i] { border-style: outset; }
 
 
-table:-servo-nonzero-border > tr > td,
-table:-servo-nonzero-border > tr > th,
-table:-servo-nonzero-border > thead > tr > td,
-table:-servo-nonzero-border > thead > tr > th,
-table:-servo-nonzero-border > tbody > tr > td,
-table:-servo-nonzero-border > tbody > tr > th,
-table:-servo-nonzero-border > tfoot > tr > td,
-table:-servo-nonzero-border > tfoot > tr > th {
+table:-moz-table-border-nonzero > tr > td,
+table:-moz-table-border-nonzero > tr > th,
+table:-moz-table-border-nonzero > thead > tr > td,
+table:-moz-table-border-nonzero > thead > tr > th,
+table:-moz-table-border-nonzero > tbody > tr > td,
+table:-moz-table-border-nonzero > tbody > tr > th,
+table:-moz-table-border-nonzero > tfoot > tr > td,
+table:-moz-table-border-nonzero > tfoot > tr > th {
   border-width: 1px;
   border-style: inset;
 }

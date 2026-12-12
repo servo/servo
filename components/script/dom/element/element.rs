@@ -52,6 +52,7 @@ use servo_url::ServoUrl;
 use style::applicable_declarations::ApplicableDeclarationBlock;
 use style::attr::{AttrValue, LengthOrPercentageOrAuto};
 use style::context::QuirksMode;
+use style::invalidation::element::element_wrapper::ElementSnapshot;
 use style::invalidation::element::restyle_hints::RestyleHint;
 use style::properties::longhands::{
     self, background_image, border_spacing, font_family, font_size,
@@ -62,6 +63,7 @@ use style::properties::{
 };
 use style::rule_tree::{CascadeLevel, CascadeOrigin, StyleSourceBorrow};
 use style::selector_parser::{RestyleDamage, SelectorImpl, SelectorParser, Snapshot};
+use style::servo::selector_parser::SnapshotFlags;
 use style::shared_lock::Locked;
 use style::str::string_as_ascii_lowercase;
 use style::stylesheets::layer_rule::LayerOrder;
@@ -2239,7 +2241,7 @@ impl Element {
             value,
         };
         let attr_ref = AttrRef::Raw(&data);
-        self.will_mutate_attr(cx.no_gc(), attr_ref);
+        self.will_mutate_attr(cx, attr_ref);
         // Step 1: Append to attribute list (push clone, keep original on stack).
         self.attrs.push_raw(ContentAttributeData {
             identifier: data.identifier.clone(),
@@ -2301,7 +2303,7 @@ impl Element {
         // Clone to avoid double borrow
         let old_value = &attr.value().clone();
         // Step 2. Set attribute’s value to value.
-        self.will_mutate_attr(cx.no_gc(), AttrRef::Dom(attr));
+        self.will_mutate_attr(cx, AttrRef::Dom(attr));
         attr.swap_value(&mut value);
         // Step 3. Handle attribute changes for attribute with attribute’s element, oldValue, and value.
         //
@@ -2321,7 +2323,7 @@ impl Element {
         // Handled by callers of this function and asserted here.
         assert!(attr.upcast::<Node>().owner_doc() == self.node.owner_doc());
         // Step 1. Append attribute to element’s attribute list.
-        self.will_mutate_attr(cx.no_gc(), AttrRef::Dom(attr));
+        self.will_mutate_attr(cx, AttrRef::Dom(attr));
         self.attrs.push_dom(attr);
         // Step 4. Handle attribute changes for attribute with element, null, and attribute’s value.
         //
@@ -2496,7 +2498,6 @@ impl Element {
         if let Some(idx) = found_idx {
             let attr = self.attrs.ensure_dom(cx, idx, self);
             // Step 3. Change attribute to value.
-            self.will_mutate_attr(cx.no_gc(), AttrRef::Dom(&attr));
             self.change_attribute(cx, &attr, value);
         } else {
             // Step 2. If attribute is null, create an attribute whose namespace is namespace,
@@ -2553,7 +2554,7 @@ impl Element {
             let attr = self.attrs.ensure_dom(cx, idx, self);
 
             // Step 2. Remove attribute from element’s attribute list.
-            self.will_mutate_attr(cx.no_gc(), AttrRef::Dom(&attr));
+            self.will_mutate_attr(cx, AttrRef::Dom(&attr));
             self.attrs.remove(idx);
             // Step 3. Set attribute’s element to null.
             attr.set_owner(cx, None);
@@ -2583,10 +2584,10 @@ impl Element {
             .any(|attr| attr.local_name() == local_name && attr.namespace() == &ns!())
     }
 
-    pub(crate) fn will_mutate_attr(&self, no_gc: &NoGC, attr: AttrRef<'_>) {
+    pub(crate) fn will_mutate_attr(&self, cx: &mut JSContext, attr: AttrRef<'_>) {
         self.upcast::<Node>()
-            .owner_doc_unrooted(no_gc)
-            .element_attr_will_change(self, attr);
+            .owner_doc()
+            .element_attr_will_change(cx, self, attr);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#the-style-attribute>
@@ -2705,7 +2706,7 @@ impl Element {
             // Skipped, as that points to self.
 
             // Step 2. Replace oldAttribute by newAttribute in element’s attribute list.
-            self.will_mutate_attr(cx.no_gc(), AttrRef::Dom(attr));
+            self.will_mutate_attr(cx, AttrRef::Dom(&old_attr));
             self.attrs
                 .set(position, AttributeEntry::Dom(Dom::from_ref(attr)));
             // Step 3. Set newAttribute’s element to element.
@@ -6142,6 +6143,59 @@ impl Element {
     pub(crate) fn update_read_write_state_from_readonly_attribute(&self, no_gc: &NoGC) {
         let has_readonly_attribute = self.has_attribute(&local_name!("readonly"));
         self.set_read_write_state(no_gc, has_readonly_attribute);
+    }
+
+    #[inline]
+    pub(crate) fn attribute_influences_other_pseudo_class_state(&self, attr: AttrRef<'_>) -> bool {
+        match self.upcast::<Node>().type_id() {
+            NodeTypeId::Element(ElementTypeId::HTMLElement(
+                HTMLElementTypeId::HTMLTableElement,
+            )) => attr.local_name() == &local_name!("border"),
+            _ => false,
+        }
+    }
+
+    pub(crate) fn add_other_pseudo_class_state_to_snapshot(
+        &self,
+        cx: &mut JSContext,
+        snapshot: &mut Snapshot,
+    ) {
+        if snapshot.has_other_pseudo_class_state() {
+            return;
+        }
+        snapshot
+            .flags
+            .insert(SnapshotFlags::HAS_OTHER_PSEUDO_CLASS_STATE);
+
+        let mut attr = None;
+        let mut attr_value = None;
+        if Self::is_table_border_nonzero(
+            self.upcast::<Node>().type_id(),
+            |namespace, local_name| {
+                attr = self.get_attribute_with_namespace(cx, namespace, local_name);
+                attr_value = attr.as_ref().map(|attr| attr.value());
+                attr_value.as_deref()
+            },
+        ) {
+            snapshot
+                .flags
+                .insert(SnapshotFlags::IS_TABLE_BORDER_NONZERO);
+        }
+    }
+
+    pub(crate) fn is_table_border_nonzero<'a>(
+        type_id: NodeTypeId,
+        get_attr: impl FnOnce(&Namespace, &LocalName) -> Option<&'a AttrValue>,
+    ) -> bool {
+        if type_id !=
+            NodeTypeId::Element(ElementTypeId::HTMLElement(
+                HTMLElementTypeId::HTMLTableElement,
+            ))
+        {
+            return false;
+        }
+        let attr = get_attr(&ns!(), &local_name!("border"));
+        !matches!(attr, None | Some(AttrValue::UInt(_, 0)))
     }
 }
 

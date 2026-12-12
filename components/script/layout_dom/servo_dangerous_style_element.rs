@@ -24,7 +24,6 @@ use servo_arc::{Arc, ArcBorrow};
 use style::CaseSensitivityExt;
 use style::animation::AnimationSetKey;
 use style::applicable_declarations::ApplicableDeclarationBlock;
-use style::attr::AttrValue;
 use style::bloom::each_relevant_element_hash;
 use style::context::SharedStyleContext;
 use style::data::{ElementDataMut, ElementDataRef};
@@ -801,10 +800,9 @@ impl<'dom> ::selectors::Element for ServoDangerousStyleElement<'dom> {
             NonTSPseudoClass::CustomState(ref state) => self.has_custom_state(&state.0),
             NonTSPseudoClass::Lang(ref lang) => self.match_element_lang(None, lang),
 
-            NonTSPseudoClass::ServoNonZeroBorder => !matches!(
-                self.element
-                    .get_attr_for_layout(&ns!(), &local_name!("border")),
-                None | Some(&AttrValue::UInt(_, 0))
+            NonTSPseudoClass::MozTableBorderNonzero => Element::is_table_border_nonzero(
+                self.as_node().node.type_id_for_layout(),
+                |namespace, local_name| self.element.get_attr_for_layout(namespace, local_name),
             ),
             NonTSPseudoClass::ReadOnly => !self
                 .element
