@@ -166,7 +166,6 @@ impl<T: QueuedTaskConversion> TaskQueue<T> {
     }
 
     pub(crate) fn run_task(
-        &self,
         cx: &mut JSContext,
         pipeline_id: Option<PipelineId>,
         global: Option<DomRoot<GlobalScope>>,

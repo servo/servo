@@ -2131,8 +2131,7 @@ impl ScriptThread {
             MainThreadScriptMsg::Common(CommonScriptMsg::Task(_, task, pipeline_id, _)) => {
                 let global_scope =
                     pipeline_id.and_then(|id| self.documents.borrow().find_global(id));
-                self.task_queue
-                    .run_task(cx, pipeline_id, global_scope, task);
+                TaskQueue::<MainThreadScriptMsg>::run_task(cx, pipeline_id, global_scope, task);
             },
             MainThreadScriptMsg::Common(CommonScriptMsg::CollectReports(chan)) => {
                 self.collect_reports(cx, chan)
