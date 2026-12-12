@@ -25,17 +25,15 @@ use objc2_core_text::{
     kCTFontWidthTrait,
 };
 use read_fonts::collections::int_set::Domain;
-use skrifa::Tag;
 use skrifa::font::{Blob, TableFunction, Variation};
+use skrifa::{GlyphId, Tag};
 use style::font_face::{FontStyle, FontWidth};
 use style::values::computed::FontWeight;
 use webrender_api::FontInstanceFlags;
 
 use crate::font::{FontTableMethods, FractionalPixel, map_platform_values_to_style_values};
 use crate::platform::font_list::font_template_for_local_font_descriptor;
-use crate::{
-    FallbackFontSelectionOptions, Font, FontData, FontMetrics, GlyphId, PlatformFontMethods,
-};
+use crate::{FallbackFontSelectionOptions, Font, FontData, FontMetrics, PlatformFontMethods};
 
 #[derive(Clone)]
 pub struct FontTable {
@@ -227,14 +225,14 @@ impl PlatformFontMethods for PlatformFont {
             return None;
         }
 
-        Some(glyphs[0] as GlyphId)
+        Some(GlyphId::from(glyphs[0]))
     }
 
     fn glyph_h_advance(&self, glyph: GlyphId) -> Option<FractionalPixel> {
         let mut advance = unsafe {
             self.ctfont.advances_for_glyphs(
                 CTFontOrientation::Default,
-                NonNull::from(&mut (glyph as CGGlyph)),
+                NonNull::from(&mut (glyph.to_u32() as CGGlyph)),
                 ptr::null_mut(),
                 1,
             )
@@ -357,7 +355,7 @@ impl PlatformFontMethods for PlatformFont {
         let rect = unsafe {
             self.ctfont.bounding_rects_for_glyphs(
                 CTFontOrientation::Default,
-                NonNull::from(&mut (glyph_id as CGGlyph)),
+                NonNull::from(&mut (glyph_id.to_u32() as CGGlyph)),
                 std::ptr::null_mut(),
                 1,
             )

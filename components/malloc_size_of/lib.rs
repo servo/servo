@@ -1363,6 +1363,7 @@ malloc_size_of_is_0!(resvg::usvg::FontKey);
 // The Skrifa `Font` type isn't zero-sized, but it's opaque to us, so
 // we cannot effectively measure it.
 malloc_size_of_is_0!(skrifa::Font);
+malloc_size_of_is_0!(skrifa::GlyphId);
 malloc_size_of_is_0!(std::num::NonZeroU16);
 malloc_size_of_is_0!(std::num::NonZeroU32);
 malloc_size_of_is_0!(std::num::NonZeroU64);

@@ -10,13 +10,14 @@ use fonts_traits::tag::{
     ZERO,
 };
 use read_fonts::types::Tag;
+use skrifa::GlyphId;
 use smallvec::SmallVec;
 use style::computed_values::font_variant_position::T as FontVariantPosition;
 use style::values::computed::{
     FontVariantCaps, FontVariantEastAsian, FontVariantLigatures, FontVariantNumeric,
 };
 
-use crate::{Font, GlyphId, ShapingFlags, ShapingOptions};
+use crate::{Font, ShapingFlags, ShapingOptions};
 
 mod harfrust;
 pub(crate) use harfrust::Shaper;

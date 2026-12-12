@@ -2741,7 +2741,7 @@ impl UnshapedTextRun<'_> {
             .map(|glyph| {
                 let glyph_offset = glyph.offset().unwrap_or(Point2D::zero());
                 let glyph_and_position = GlyphAndPosition {
-                    id: glyph.id(),
+                    id: glyph.id().to_u32(),
                     point: Point2D::new(previous_advance + advance, glyph_offset.y.to_f32_px()),
                 };
 

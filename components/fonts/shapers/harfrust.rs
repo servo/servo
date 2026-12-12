@@ -8,8 +8,8 @@ use app_units::Au;
 use euclid::default::{Point2D, Vector2D};
 use fonts_traits::SkrifaFont;
 use harfrust::{
-    Buffer, ClusterLevel, Feature, Language, Script, ShapeOptions, ShapePlan, ShapePlanKey,
-    ShaperFont, Tag,
+    Advances, Buffer, ClusterLevel, Feature, Language, NominalGlyphs, Script, ShapeOptions,
+    ShapePlan, ShapePlanKey, ShaperFont, Tag,
 };
 use read_fonts::types::GlyphId;
 
@@ -71,7 +71,7 @@ impl<'a> Iterator for ShapedGlyphIterator<'a> {
         };
 
         Some(ShapedGlyph {
-            glyph_id: glyph_info_i.glyph_id,
+            glyph_id: GlyphId::from(glyph_info_i.glyph_id),
             string_byte_offset: glyph_info_i.cluster as usize,
             advance: inline_advance,
             offset,
@@ -230,16 +230,19 @@ struct FontFuncs<'a> {
 }
 
 impl harfrust::FontFuncs for FontFuncs<'_> {
-    /// Nominal character-to-glyph mapping callback.
-    fn nominal_glyph(&self, _font: &ShaperFont, c: u32) -> Option<GlyphId> {
-        self.font.glyph_index(char::from_u32(c)?).map(GlyphId::new)
+    fn nominal_glyph(&self, _font: &ShaperFont, codepoint: u32) -> Option<GlyphId> {
+        self.font.glyph_index(char::from_u32(codepoint)?)
     }
 
-    /// Horizontal advance callback.
-    ///
-    /// See "Metrics scaling" in the [trait-level docs](FontFuncs) for details
-    /// on what value this method should return.
-    fn glyph_h_advance(&self, _font: &ShaperFont, glyph: GlyphId) -> i32 {
-        Shaper::float_to_fixed(self.font.glyph_h_advance(glyph.to_u32()))
+    fn nominal_glyphs(&self, _font: &ShaperFont, glyphs: NominalGlyphs<'_>) -> usize {
+        self.font.nominal_glyphs(glyphs)
+    }
+
+    fn glyph_h_advance(&self, _font: &ShaperFont, glyph_id: GlyphId) -> i32 {
+        Shaper::float_to_fixed(self.font.glyph_h_advance(glyph_id))
+    }
+
+    fn glyph_h_advances(&self, _font: &ShaperFont, advances: Advances<'_>) {
+        self.font.glyph_h_advances(advances);
     }
 }

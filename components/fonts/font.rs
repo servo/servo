@@ -15,6 +15,7 @@ use euclid::num::Zero;
 use font_types::{BigEndian, F48Dot16, NameId};
 use fonts_traits::tag::{CBDT, COLR, ITAL, SBIX, SLNT, SMCP, WDTH, WGHT};
 use fonts_traits::{FontDescriptor, FontFaceRuleInfo, FontTemplateDescriptor, SkrifaFont};
+use harfrust::{Advances, NominalGlyphs};
 use hashlink::LruCache;
 use icu_locale_core::subtags::Language;
 use icu_properties::props::{EnumeratedProperty, GeneralCategory};
@@ -30,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use servo_arc::Arc as ServoArc;
 use servo_base::id::PainterId;
 use servo_base::text::{UnicodeBlock, UnicodeBlockMethod};
+use skrifa::GlyphId;
 use skrifa::font::Variation;
 use smallvec::SmallVec;
 use style::Atom;
@@ -57,7 +59,7 @@ use crate::platform::font_list::fallback_font_families;
 use crate::{
     EmojiPresentationPreference, FallbackFontSelectionOptions, FontContext, FontData,
     FontDataAndIndex, FontDataError, FontIdentifier, FontTemplateRef, FontTemplateRefMethods,
-    GlyphId, LocalFontIdentifier, ShapedText, Shaper, compute_used_font_features,
+    LocalFontIdentifier, ShapedText, Shaper, compute_used_font_features, float_to_fixed,
     unicode_script_to_iso15924_tag,
 };
 
@@ -1038,7 +1040,7 @@ impl Font {
     }
 
     #[inline]
-    pub fn glyph_index(&self, codepoint: char) -> Option<GlyphId> {
+    pub(crate) fn glyph_index(&self, codepoint: char) -> Option<GlyphId> {
         {
             let cache = self.cached_shape_data.read();
             if let Some(glyph) = cache.glyph_indices.get(&codepoint) {
@@ -1056,7 +1058,7 @@ impl Font {
         self.glyph_index(codepoint).is_some()
     }
 
-    pub fn glyph_h_advance(&self, glyph_id: GlyphId) -> FractionalPixel {
+    pub(crate) fn glyph_h_advance(&self, glyph_id: GlyphId) -> FractionalPixel {
         {
             let cache = self.cached_shape_data.read();
             if let Some(width) = cache.glyph_advances.get(&glyph_id) {
@@ -1071,6 +1073,85 @@ impl Font {
         let mut cache = self.cached_shape_data.write();
         cache.glyph_advances.insert(glyph_id, new_width);
         new_width
+    }
+
+    /// Batch nominal character-to-glyph mapping callback.
+    ///
+    /// Maps a run of codepoints to glyphs, stopping at the first codepoint the font has no glyph
+    /// for. Returns the number of consecutive codepoints mapped.
+    pub(crate) fn nominal_glyphs(&self, glyphs: NominalGlyphs<'_>) -> usize {
+        // This code takes the read lock on the cache first and then handles the uncached glyphs
+        // later in order to reduce contention on the cache lock.
+        let mut uncached_glyphs: SmallVec<[(usize, char, &mut GlyphId); 8]> = SmallVec::new();
+        let mut current_index = 0;
+        {
+            let cache = self.cached_shape_data.read();
+            for (codepoint, glyph_out) in glyphs {
+                let Some(character) = char::from_u32(codepoint) else {
+                    break;
+                };
+
+                match cache.glyph_indices.get(&character) {
+                    Some(Some(glyph)) => *glyph_out = *glyph,
+                    Some(None) => break,
+                    None => uncached_glyphs.push((current_index, character, glyph_out)),
+                }
+
+                current_index += 1;
+            }
+        }
+
+        if uncached_glyphs.is_empty() {
+            return current_index;
+        }
+
+        let mut cache = self.cached_shape_data.write();
+        for (index, character, glyph_out) in uncached_glyphs {
+            // Check the cache first. The same character might appear multiple times.
+            let glyph_index = cache
+                .glyph_indices
+                .entry(character)
+                .or_insert_with(|| self.handle.glyph_index(character));
+            match glyph_index {
+                Some(glyph_index) => *glyph_out = *glyph_index,
+                None => return index,
+            }
+        }
+
+        current_index
+    }
+
+    /// Batch horizontal-advance callback.
+    pub(crate) fn glyph_h_advances(&self, advances: Advances<'_>) {
+        // This code takes the read lock on the cache first and then handles the uncached advances
+        // later in order to reduce contention on the cache lock.
+        let mut uncached_advances: SmallVec<[(GlyphId, &mut i32); 8]> = SmallVec::new();
+        {
+            let cache = self.cached_shape_data.read();
+            for (glyph_id, advance_out) in advances {
+                if let Some(advance) = cache.glyph_advances.get(&glyph_id) {
+                    *advance_out = float_to_fixed(16, *advance);
+                } else {
+                    uncached_advances.push((glyph_id, advance_out));
+                }
+            }
+        }
+
+        if uncached_advances.is_empty() {
+            return;
+        }
+
+        let mut cache = self.cached_shape_data.write();
+
+        for (glyph_id, advance_out) in uncached_advances {
+            // Check the cache first. The same glyph might appear multiple times.
+            let advance = cache.glyph_advances.entry(glyph_id).or_insert_with(|| {
+                self.handle
+                    .glyph_h_advance(glyph_id)
+                    .unwrap_or(LAST_RESORT_GLYPH_ADVANCE as FractionalPixel)
+            });
+            *advance_out = float_to_fixed(16, *advance);
+        }
     }
 
     pub fn typographic_bounds(&self, glyph_id: GlyphId) -> Rect<f32> {
