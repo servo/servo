@@ -179,11 +179,6 @@ skip = [
 
     # Duplicated by wgpu/egui+dependencies
     "objc2-ui-kit",
-    "read-fonts",
-    "skrifa",
-    "vello_common",
-    "vello_cpu",
-    "fearless_simd",
 
     # Duplicated by resvg/image
     "roxmltree",
