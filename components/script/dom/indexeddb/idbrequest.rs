@@ -26,22 +26,62 @@ use crate::dom::bindings::codegen::Bindings::IDBRequestBinding::{
     IDBRequestMethods, IDBRequestReadyState,
 };
 use crate::dom::bindings::codegen::Bindings::IDBTransactionBinding::IDBTransactionMode;
+use crate::dom::bindings::codegen::UnionTypes::IDBObjectStoreOrIDBIndexOrIDBCursor;
 use crate::dom::bindings::error::{Error, Fallible, create_dom_exception};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
-use crate::dom::bindings::root::{DomRoot, MutNullableDom};
+use crate::dom::bindings::root::{Dom, DomRoot, MutNullableDom};
 use crate::dom::bindings::structuredclone;
 use crate::dom::domexception::DOMException;
 use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
-use crate::dom::indexeddb::idbcursor::{IterationParam, iterate_cursor};
+use crate::dom::indexeddb::idbcursor::{IDBCursor, IterationParam, iterate_cursor};
 use crate::dom::indexeddb::idbcursorwithvalue::IDBCursorWithValue;
+use crate::dom::indexeddb::idbindex::IDBIndex;
 use crate::dom::indexeddb::idbobjectstore::IDBObjectStore;
 use crate::dom::indexeddb::idbtransaction::IDBTransaction;
 use crate::dom::indexeddb::key::key_type_to_jsval;
 use crate::realms::enter_auto_realm;
+
+/// <https://w3c.github.io/IndexedDB/#request-source>
+#[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+pub(crate) enum IDBRequestSource {
+    ObjectStore(Dom<IDBObjectStore>),
+    Index(Dom<IDBIndex>),
+    Cursor(Dom<IDBCursor>),
+}
+
+impl IDBRequestSource {
+    /// The object store that requests with this source operate on.
+    fn object_store(&self) -> DomRoot<IDBObjectStore> {
+        match self {
+            IDBRequestSource::ObjectStore(store) => store.as_rooted(),
+            IDBRequestSource::Index(index) => index.object_store(),
+            IDBRequestSource::Cursor(cursor) => cursor.effective_object_store(),
+        }
+    }
+}
+
+impl From<&IDBObjectStore> for IDBRequestSource {
+    fn from(store: &IDBObjectStore) -> Self {
+        IDBRequestSource::ObjectStore(Dom::from_ref(store))
+    }
+}
+
+impl From<&IDBIndex> for IDBRequestSource {
+    fn from(index: &IDBIndex) -> Self {
+        IDBRequestSource::Index(Dom::from_ref(index))
+    }
+}
+
+impl From<&IDBCursor> for IDBRequestSource {
+    fn from(cursor: &IDBCursor) -> Self {
+        IDBRequestSource::Cursor(Dom::from_ref(cursor))
+    }
+}
 
 #[derive(Clone)]
 struct RequestListener {
@@ -305,15 +345,15 @@ impl RequestListener {
 
             Self::send_request_handled(cx, &transaction, self.request_id);
         } else {
-            // FIXME:(arihant2math) dispatch correct error
+            let error = match result {
+                Err(BackendError::Constraint) => Error::Constraint(Some(
+                    "A uniqueness constraint of an index was violated".to_owned(),
+                )),
+                // FIXME:(arihant2math) dispatch correct error
+                _ => Error::Data(None),
+            };
             // Substep 2
-            Self::handle_async_request_error(
-                &global,
-                cx,
-                request,
-                Error::Data(None),
-                self.request_id,
-            );
+            Self::handle_async_request_error(&global, cx, request, error, self.request_id);
         }
     }
 
@@ -400,30 +440,36 @@ pub struct IDBRequest {
     #[ignore_malloc_size_of = "mozjs"]
     result: Heap<JSVal>,
     error: MutNullableDom<DOMException>,
-    source: MutNullableDom<IDBObjectStore>,
+    source: Option<IDBRequestSource>,
     transaction: MutNullableDom<IDBTransaction>,
     ready_state: Cell<IDBRequestReadyState>,
 }
 
 impl IDBRequest {
-    pub fn new_inherited() -> IDBRequest {
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
+    pub(crate) fn new_inherited(source: Option<IDBRequestSource>) -> IDBRequest {
         IDBRequest {
             eventtarget: EventTarget::new_inherited(),
 
             result: Heap::default(),
             error: Default::default(),
-            source: Default::default(),
+            source,
             transaction: Default::default(),
             ready_state: Cell::new(IDBRequestReadyState::Pending),
         }
     }
 
-    pub fn new(cx: &mut JSContext, global: &GlobalScope) -> DomRoot<IDBRequest> {
-        reflect_dom_object(cx, Box::new(IDBRequest::new_inherited()), global)
-    }
-
-    pub fn set_source(&self, source: Option<&IDBObjectStore>) {
-        self.source.set(source);
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
+    fn new(
+        cx: &mut JSContext,
+        global: &GlobalScope,
+        source: IDBRequestSource,
+    ) -> DomRoot<IDBRequest> {
+        reflect_dom_object(
+            cx,
+            Box::new(IDBRequest::new_inherited(Some(source))),
+            global,
+        )
     }
 
     pub fn set_ready_state_done(&self) {
@@ -465,9 +511,10 @@ impl IDBRequest {
     }
 
     // https://www.w3.org/TR/IndexedDB-3/#asynchronously-execute-a-request
-    pub fn execute_async<T, F>(
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
+    pub(crate) fn execute_async<T, F>(
         cx: &mut JSContext,
-        source: &IDBObjectStore,
+        source: impl Into<IDBRequestSource>,
         operation_fn: F,
         request: Option<DomRoot<IDBRequest>>,
         iteration_param: Option<IterationParam>,
@@ -476,8 +523,10 @@ impl IDBRequest {
         T: Into<IdbResult> + for<'a> Deserialize<'a> + Serialize + Send + Sync + 'static,
         F: FnOnce(GenericCallback<BackendResult<T>>) -> AsyncOperation,
     {
+        let source = source.into();
+        let object_store = source.object_store();
         // Step 1: Let transaction be the transaction associated with source.
-        let transaction = source.transaction();
+        let transaction = object_store.transaction();
         let global = transaction.global();
         // Step 2: Assert: transaction is active.
         if !transaction.is_active() || !transaction.is_usable() {
@@ -488,8 +537,7 @@ impl IDBRequest {
 
         // Step 3: If request was not given, let request be a new request with source as source.
         let request = request.unwrap_or_else(|| {
-            let new_request = IDBRequest::new(cx, &global);
-            new_request.set_source(Some(source));
+            let new_request = IDBRequest::new(cx, &global, source);
             new_request.set_transaction(&transaction);
             new_request
         });
@@ -555,7 +603,7 @@ impl IDBRequest {
             .send(IndexedDBThreadMsg::Async(
                 global.origin().immutable().clone(),
                 String::from(transaction.get_db_name()),
-                String::from(source.get_name()),
+                String::from(object_store.get_name()),
                 transaction.get_serial_number(),
                 request_id,
                 transaction_mode,
@@ -601,8 +649,18 @@ impl IDBRequestMethods<crate::DomTypeHolder> for IDBRequest {
     }
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbrequest-source>
-    fn GetSource(&self) -> Option<DomRoot<IDBObjectStore>> {
-        self.source.get()
+    fn GetSource(&self) -> Option<IDBObjectStoreOrIDBIndexOrIDBCursor> {
+        Some(match self.source.as_ref()? {
+            IDBRequestSource::ObjectStore(store) => {
+                IDBObjectStoreOrIDBIndexOrIDBCursor::IDBObjectStore(store.as_rooted())
+            },
+            IDBRequestSource::Index(index) => {
+                IDBObjectStoreOrIDBIndexOrIDBCursor::IDBIndex(index.as_rooted())
+            },
+            IDBRequestSource::Cursor(cursor) => {
+                IDBObjectStoreOrIDBIndexOrIDBCursor::IDBCursor(cursor.as_rooted())
+            },
+        })
     }
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbrequest-transaction>
