@@ -13,7 +13,9 @@ use style::stylesheets::CssRuleType;
 use style::stylesheets::keyframes_rule::Keyframe;
 
 use super::cssrule::{CSSRule, SpecificCSSRule};
-use super::cssstyledeclaration::{CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner};
+use super::cssstyledeclaration::{
+    CSSModificationAccess, CSSPropertyDeclarationBlock, CSSStyleDeclaration, CSSStyleOwner,
+};
 use super::cssstyleproperties::CSSStyleProperties;
 use super::cssstylesheet::CSSStyleSheet;
 use crate::dom::bindings::codegen::Bindings::CSSKeyframeRuleBinding::CSSKeyframeRuleMethods;
@@ -72,7 +74,11 @@ impl CSSKeyframeRule {
         if let Some(ref style_decl) = self.style_declaration.get() {
             style_decl
                 .upcast::<CSSStyleDeclaration>()
-                .update_property_declaration_block(&keyframerule.read_with(guard).block);
+                .update_property_declaration_block(
+                    CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
+                        keyframerule.read_with(guard).block.clone(),
+                    ),
+                );
         }
         *self.keyframe_rule.borrow_mut() = keyframerule;
     }
@@ -88,7 +94,9 @@ impl CSSKeyframeRuleMethods<crate::DomTypeHolder> for CSSKeyframeRule {
                 self.global().as_window(),
                 CSSStyleOwner::CSSRule(
                     Dom::from_ref(self.upcast()),
-                    RefCell::new(self.keyframe_rule.borrow().read_with(&guard).block.clone()),
+                    RefCell::new(CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
+                        self.keyframe_rule.borrow().read_with(&guard).block.clone(),
+                    )),
                 ),
                 None,
                 CSSModificationAccess::ReadWrite,

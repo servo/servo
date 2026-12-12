@@ -19,7 +19,7 @@ use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::css::csspositiontryrule::CSSPositionTryRule;
 use crate::dom::css::cssstyledeclaration::{
-    CSSModificationAccess, CSSStyleDeclaration, CSSStyleOwner,
+    CSSModificationAccess, CSSPropertyDeclarationBlock, CSSStyleDeclaration, CSSStyleOwner,
 };
 use crate::dom::css::cssstyleproperties::css_properties;
 use crate::dom::window::Window;
@@ -41,7 +41,10 @@ impl CSSPositionTryDescriptors {
             cx,
             Box::new(CSSPositionTryDescriptors {
                 style_declaration: CSSStyleDeclaration::new_inherited(
-                    CSSStyleOwner::CSSRule(Dom::from_ref(rule.upcast()), RefCell::new(block)),
+                    CSSStyleOwner::CSSRule(
+                        Dom::from_ref(rule.upcast()),
+                        RefCell::new(CSSPropertyDeclarationBlock::PropertyDeclarationBlock(block)),
+                    ),
                     None,
                     CSSModificationAccess::ReadWrite,
                 ),

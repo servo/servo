@@ -21,7 +21,7 @@ use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
 use crate::dom::css::csspositiontrydescriptors::CSSPositionTryDescriptors;
-use crate::dom::css::cssstyledeclaration::CSSStyleDeclaration;
+use crate::dom::css::cssstyledeclaration::{CSSPropertyDeclarationBlock, CSSStyleDeclaration};
 use crate::dom::cssgroupingrule::CSSGroupingRule;
 use crate::dom::window::Window;
 
@@ -70,7 +70,11 @@ impl CSSPositionTryRule {
             let guard = self.css_rule.shared_lock().read();
             descriptors
                 .upcast::<CSSStyleDeclaration>()
-                .update_property_declaration_block(&positiontryrule.read_with(&guard).block);
+                .update_property_declaration_block(
+                    CSSPropertyDeclarationBlock::PropertyDeclarationBlock(
+                        positiontryrule.read_with(&guard).block.clone(),
+                    ),
+                );
         }
         *self.position_try_rule.borrow_mut() = positiontryrule;
     }
