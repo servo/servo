@@ -8796,6 +8796,7 @@ dependencies = [
  "strum",
  "stylo",
  "stylo_atoms",
+ "stylo_dom",
  "stylo_traits",
  "taffy",
  "tracing",
