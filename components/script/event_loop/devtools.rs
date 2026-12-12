@@ -376,7 +376,6 @@ pub(crate) fn handle_get_children(
         })
         .collect();
 
-    // Register nodes at the end, since summarize() can GC.
     let mut children = vec![];
     let mut nodes_to_register: Vec<DomRoot<Node>> = vec![];
     if let Some(shadow_root) = parent.downcast::<Element>().and_then(Element::shadow_root) &&
@@ -384,7 +383,7 @@ pub(crate) fn handle_get_children(
             pref!(inspector_show_servo_internal_shadow_roots))
     {
         children.push(shadow_root.upcast::<Node>().summarize(cx));
-        nodes_to_register.push(DomRoot::from_ref(shadow_root.upcast::<Node>()));
+        nodes_to_register.push(DomRoot::upcast(shadow_root));
     }
     let children_iter = parent.children().enumerate().filter_map(|(i, child)| {
         // Filter whitespace only text nodes that are not inline level
@@ -403,11 +402,9 @@ pub(crate) fn handle_get_children(
     });
     children.extend(children_iter);
 
-    {
-        let mut pipeline_state = state.mut_pipeline_state_for(pipeline, cx.no_gc()).unwrap();
-        for node in &nodes_to_register {
-            pipeline_state.register_node(node);
-        }
+    let mut pipeline_state = state.mut_pipeline_state_for(pipeline, cx.no_gc()).unwrap();
+    for node in &nodes_to_register {
+        pipeline_state.register_node(node);
     }
 
     reply.send(Some(children)).unwrap();
