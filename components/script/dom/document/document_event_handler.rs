@@ -83,7 +83,7 @@ use crate::dom::types::{
 use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement, ScrollingBoxAxis};
 use crate::dom::window::windowproxy::WindowOpenType;
 use crate::drag::drag_gesture::DragGesture;
-use crate::navigation::navigate;
+use crate::navigation::{NavigateOptions, navigate};
 use crate::realms::enter_auto_realm;
 
 /// A data structure used for tracking the state of a particular mouse button's clicks.
@@ -3264,7 +3264,14 @@ impl DocumentEventHandler {
         let target = Trusted::new(target_window);
         let load_data = LoadData::new_for_new_unrelated_webview(url);
         let task = task!(open_link_in_new_webview: move |cx| {
-            navigate(cx, &target.root(), NavigationHistoryBehavior::Replace, false, load_data);
+            navigate(
+                cx,
+                &target.root(),
+                NavigationHistoryBehavior::Replace,
+                false,
+                load_data,
+                NavigateOptions::default(),
+            );
         });
         target_document
             .owner_global()

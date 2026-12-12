@@ -88,7 +88,7 @@ use crate::dom::types::{DocumentFragment, HTMLIFrameElement};
 use crate::dom::window::Window;
 use crate::event_loop::script_thread::ScriptThread;
 use crate::fetch::body::Extractable;
-use crate::navigation::navigate;
+use crate::navigation::{NavigateOptions, navigate};
 
 /// <https://html.spec.whatwg.org/multipage/#the-form-element>
 #[dom_struct]
@@ -1190,6 +1190,7 @@ impl HTMLFormElement {
                 history_handling,
                 false,
                 load_data,
+                NavigateOptions::default(),
             )
         });
 
