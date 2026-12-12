@@ -250,13 +250,14 @@ impl FetchGroup {
         deferred_fetch
             .invoke_state
             .set(DeferredFetchRecordInvokeState::Sent);
-        // Step 3. Fetch deferredRecord’s request.
         let fetch_later_listener = FetchLaterListener {
             url: deferred_fetch.request.url(),
         };
         let task_source = global.task_manager().networking_task_source().to_sendable();
+        // Step 3. Fetch deferredRecord’s request.
         self.fetch(
-            request_init_from_request(deferred_fetch.request.clone(), global),
+            request_init_from_request(deferred_fetch.request.clone())
+                .client(global.request_client(None)),
             NetworkListener::new(fetch_later_listener, task_source),
             None, /* state */
         );
@@ -268,7 +269,8 @@ impl FetchGroup {
     }
 }
 
-fn request_init_from_request(request: NetTraitsRequest, global: &GlobalScope) -> RequestBuilder {
+/// <https://fetch.spec.whatwg.org/#concept-request>
+pub(crate) fn request_init_from_request(request: NetTraitsRequest) -> RequestBuilder {
     let mut builder = RequestBuilder::new(
         request.target_webview_id,
         request.url_with_blob_claim(),
@@ -292,7 +294,6 @@ fn request_init_from_request(request: NetTraitsRequest, global: &GlobalScope) ->
     .cryptographic_nonce_metadata(request.cryptographic_nonce_metadata)
     .parser_metadata(request.parser_metadata)
     .initiator(request.initiator)
-    .client(global.request_client(None))
     .response_tainting(request.response_tainting);
     builder.id = request.id;
     builder.reload_navigation = request.reload_navigation;
@@ -386,7 +387,8 @@ pub(crate) fn Fetch(
 
     // Step 5. Let globalObject be request’s client’s global object.
     // NOTE:   We already get the global object as an argument
-    let mut request_builder = request_init_from_request(request, global);
+    let mut request_builder =
+        request_init_from_request(request).client(global.request_client(None));
 
     // Step 6. If globalObject is a ServiceWorkerGlobalScope object, then set request’s
     //         service-workers mode to "none".
