@@ -198,6 +198,7 @@ use crate::dom::types::{FontFace, ImageBitmap, SVGSVGElement, UIEvent};
 use crate::dom::visualviewport::{VisualViewport, VisualViewportChanges};
 #[cfg(feature = "webgpu")]
 use crate::dom::webgpu::identityhub::IdentityHub;
+use crate::dom::window::barprop::BarProp;
 use crate::dom::window::layout_image::fetch_image_for_layout;
 use crate::dom::window::screen::Screen;
 use crate::dom::window::scrolling_box::{ScrollingBox, ScrollingBoxSource};
@@ -527,6 +528,19 @@ pub(crate) struct Window {
 
     /// <https://html.spec.whatwg.org/multipage/#close-watcher-manager>
     close_watcher_manager: CloseWatcherManager,
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-locationbar>
+    location_bar: MutNullableDom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-menubar>
+    menu_bar: MutNullableDom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-personalbar>
+    personal_bar: MutNullableDom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-scrollbars>
+    scrollbars: MutNullableDom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-statusbar>
+    status_bar: MutNullableDom<BarProp>,
+    /// <https://html.spec.whatwg.org/multipage/#dom-window-toolbar>
+    toolbar: MutNullableDom<BarProp>,
 }
 
 impl Window {
@@ -2555,6 +2569,30 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         self.trusted_types
             .or_init(|| TrustedTypePolicyFactory::new(cx, self.as_global_scope()))
     }
+
+    fn Locationbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
+        self.location_bar.or_init(|| BarProp::new(cx, self))
+    }
+
+    fn Menubar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
+        self.location_bar.or_init(|| BarProp::new(cx, self))
+    }
+
+    fn Personalbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
+        self.personal_bar.or_init(|| BarProp::new(cx, self))
+    }
+
+    fn Scrollbars(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
+        self.scrollbars.or_init(|| BarProp::new(cx, self))
+    }
+
+    fn Statusbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
+        self.status_bar.or_init(|| BarProp::new(cx, self))
+    }
+
+    fn Toolbar(&self, cx: &mut JSContext) -> DomRoot<BarProp> {
+        self.toolbar.or_init(|| BarProp::new(cx, self))
+    }
 }
 
 impl Window {
@@ -4387,6 +4425,12 @@ impl Window {
                 UserActivationTimestamp::PositiveInfinity,
             ),
             close_watcher_manager: CloseWatcherManager::new(),
+            location_bar: MutNullableDom::new(None),
+            menu_bar: MutNullableDom::new(None),
+            personal_bar: MutNullableDom::new(None),
+            scrollbars: MutNullableDom::new(None),
+            status_bar: MutNullableDom::new(None),
+            toolbar: MutNullableDom::new(None),
         });
 
         WindowBinding::Wrap::<crate::DomTypeHolder>(cx, &origin, win)

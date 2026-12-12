@@ -147,6 +147,9 @@ pub(crate) struct WindowProxy {
     /// Has the browsing context been disowned?
     disowned: Cell<bool>,
 
+    /// <https://html.spec.whatwg.org/multipage/#is-popup>
+    is_popup: Cell<bool>,
+
     /// <https://html.spec.whatwg.org/multipage/#is-closing>
     is_closing: Cell<bool>,
 
@@ -195,6 +198,7 @@ impl WindowProxy {
             currently_active: Cell::new(currently_active),
             discarded: Cell::new(false),
             disowned: Cell::new(false),
+            is_popup: Cell::new(false),
             is_closing: Cell::new(false),
             frame_element: frame_element.map(Dom::from_ref),
             parent: parent.map(Dom::from_ref),
@@ -458,6 +462,16 @@ impl WindowProxy {
         self.disowned.set(true);
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#is-popup>
+    pub(crate) fn set_is_popup(&self, value: bool) {
+        self.is_popup.set(value)
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#is-popup>
+    pub(crate) fn is_popup(&self) -> bool {
+        self.is_popup.get()
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#dom-window-close>
     /// Step 3.1, set BCs `is_closing` to true.
     pub(crate) fn close(&self) {
@@ -605,7 +619,9 @@ impl WindowProxy {
         ) {
             // Step 15.1. Set targetNavigable's active browsing context's is popup to
             // the result of checking if a popup window is requested, given tokenizedFeatures.
-            // TODO
+            target_window
+                .window_proxy()
+                .set_is_popup(popup_window_is_requested(&tokenized_features));
 
             // TODO Step 15.2, Set up browsing context features for targetNavigable's
             // active browsing context given tokenizedFeatures.
@@ -1282,6 +1298,82 @@ fn tokenize_open_features(features: DOMString) -> IndexMap<String, String> {
     }
     // Step 4. Return tokenizedFeatures.
     tokenized_features
+}
+
+/// <https://html.spec.whatwg.org/multipage/#window-feature-is-set>
+fn window_feature_is_set(
+    tokenized_features: &IndexMap<String, String>,
+    feature_name: &str,
+    default_value: bool,
+) -> bool {
+    if tokenized_features.contains_key(feature_name) {
+        // Step 1. If tokenizedFeatures[featureName] exists, then return the result of
+        // parsing tokenizedFeatures[featureName] as a boolean feature.
+        parse_open_feature_boolean(tokenized_features, feature_name)
+    } else {
+        // Step 2. Return defaultValue.
+        default_value
+    }
+}
+
+/// <https://html.spec.whatwg.org/multipage/#popup-window-is-requested>
+pub(crate) fn popup_window_is_requested(tokenized_features: &IndexMap<String, String>) -> bool {
+    // Step 1. If tokenizedFeatures is empty, then return false.
+    if tokenized_features.is_empty() {
+        return false;
+    }
+
+    // Step 2. If tokenizedFeatures["popup"] exists, then return the result of parsing
+    // tokenizedFeatures["popup"] as a boolean feature.
+    if tokenized_features.contains_key("popup") {
+        return parse_open_feature_boolean(tokenized_features, "popup");
+    }
+
+    // Step 3. Let location be the result of checking if a window feature is set,
+    // given tokenizedFeatures, "location", and false.
+    let location = window_feature_is_set(tokenized_features, "location", false);
+    // Step 4. Let toolbar be the result of checking if a window feature is set,
+    // given tokenizedFeatures, "toolbar", and false.
+    let toolbar = window_feature_is_set(tokenized_features, "toolbar", false);
+    // Step 5. If location and toolbar are both false, then return true.
+    if !(location || toolbar) {
+        return true;
+    }
+
+    // Step 6. Let menubar be the result of checking if a window feature is set,
+    // given tokenizedFeatures, "menubar", and false.
+    let menubar = window_feature_is_set(tokenized_features, "menubar", false);
+    // Step 7. If menubar is false, then return true.
+    if !menubar {
+        return true;
+    }
+
+    // Step 8. Let resizable be the result of checking if a window feature is set,
+    // given tokenizedFeatures, "resizable", and true.
+    let resizable = window_feature_is_set(tokenized_features, "resizable", true);
+    // Step 9. If resizable is false, then return true.
+    if !resizable {
+        return true;
+    }
+
+    // Step 10. Let scrollbars be the result of checking if a window feature is set,
+    // given tokenizedFeatures, "scrollbars", and false.
+    let scrollbars = window_feature_is_set(tokenized_features, "scrollbars", false);
+    // Step 11. If scrollbars is false, then return true.
+    if !scrollbars {
+        return true;
+    }
+
+    // Step 12. Let status be the result of checking if a window feature is set,
+    // given tokenizedFeatures, "status", and false.
+    let status = window_feature_is_set(tokenized_features, "status", false);
+    // Step 13. If status is false, then return true.
+    if !status {
+        return true;
+    }
+
+    // Step 14. Return false.
+    false
 }
 
 /// <https://html.spec.whatwg.org/multipage/#concept-window-open-features-parse-boolean>
