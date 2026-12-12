@@ -25,11 +25,13 @@ use crate::dom::element::{AttributeMutation, CustomElementCreationMode, Element,
 use crate::dom::html::htmlcollection::HTMLCollection;
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::html::htmltablecaptionelement::HTMLTableCaptionElement;
+use crate::dom::html::htmltablecellelement::HTMLTableCellElement;
 use crate::dom::html::htmltablecolelement::HTMLTableColElement;
 use crate::dom::html::htmltablerowelement::HTMLTableRowElement;
 use crate::dom::html::htmltablesectionelement::HTMLTableSectionElement;
+use crate::dom::iterators::ShadowIncluding;
 use crate::dom::node::virtualmethods::VirtualMethods;
-use crate::dom::node::{Node, NodeTraits};
+use crate::dom::node::{Node, NodeDamage, NodeTraits};
 
 #[dom_struct]
 pub(crate) struct HTMLTableElement {
@@ -121,6 +123,20 @@ impl HTMLTableElement {
         }
 
         Ok(())
+    }
+
+    fn dirty_descendant_presentational_hints(&self, cx: &JSContext) {
+        for descendant in self
+            .upcast::<Node>()
+            .traverse_preorder(ShadowIncluding::No)
+            .skip(1)
+            .filter_map(DomRoot::downcast::<HTMLTableCellElement>)
+        {
+            descendant.upcast::<Element>().dirty_presentational_hints();
+            descendant
+                .upcast::<Node>()
+                .dirty(cx.no_gc(), NodeDamage::Style);
+        }
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-table-createthead>
@@ -573,6 +589,7 @@ impl VirtualMethods for HTMLTableElement {
                         .new_value(attr)
                         .and_then(|value| parse_unsigned_integer(value.chars()).ok()),
                 );
+                self.dirty_descendant_presentational_hints(cx);
             },
             local_name!("cellspacing") => {
                 self.cellspacing.set(
@@ -589,6 +606,7 @@ impl VirtualMethods for HTMLTableElement {
         match attr.local_name() {
             &local_name!("bgcolor") |
             &local_name!("border") |
+            &local_name!("cellpadding") |
             &local_name!("cellspacing") |
             &local_name!("height") |
             &local_name!("width") => true,
