@@ -2065,6 +2065,17 @@ impl ScriptThread {
             },
         );
 
+        // From <https://www.w3.org/TR/largest-contentful-paint/#sec-modifications-DOM>
+        // > Right after step 1, we add the following step:
+        // > > If target’s relevant global object is a Window object, event’s
+        // > > type is scroll and its isTrusted is true, set target’s relevant
+        // > > global object’s has dispatched scroll event to true.
+        //
+        // Refer <https://github.com/w3c/largest-contentful-paint/issues/105>
+        // Refer <https://github.com/w3c/largest-contentful-paint/issues/150>
+        // This issue is still open and states that only user scrolls should halt LCP. 
+        window.mark_has_dispatched_scroll_event();
+
         window
             .Document()
             .event_handler()

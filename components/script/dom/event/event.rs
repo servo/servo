@@ -339,17 +339,6 @@ impl Event {
         // Step 1. Set event’s dispatch flag.
         self.set_flags(EventFlags::Dispatch);
 
-        // From <https://www.w3.org/TR/largest-contentful-paint/#sec-modifications-DOM>
-        // > Right after step 1, we add the following step:
-        // > > If target’s relevant global object is a Window object, event’s
-        // > > type is scroll and its isTrusted is true, set target’s relevant
-        // > > global object’s has dispatched scroll event to true.
-        if let Some(window) = target.global().downcast::<Window>() &&
-            self.type_() == *"scroll" &&
-            self.is_trusted.get()
-        {
-            window.mark_has_dispatched_scroll_event();
-        }
 
         // Step 2. Let targetOverride be target, if legacy target override flag is not given,
         // and target’s associated Document otherwise.
