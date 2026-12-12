@@ -727,9 +727,7 @@ impl PipeTo {
         // TODO.
 
         // Otherwise, perform ! ReadableStreamDefaultReaderRelease(reader).
-        self.reader
-            .release(cx)
-            .expect("Releasing the reader should not fail");
+        self.reader.release(cx);
 
         // If signal is not undefined, remove abortAlgorithm from signal.
         // Note: since `self.shutdown` is true at this point,
@@ -1401,7 +1399,7 @@ impl ReadableStream {
                 };
 
                 drop(reader_ref);
-                reader.release(cx).expect("Reader release cannot fail.");
+                reader.release(cx);
             },
             _ => {
                 unreachable!("Native stop reading can only be done with a default reader.")
