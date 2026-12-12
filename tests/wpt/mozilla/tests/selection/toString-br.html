@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Selection.toString() converts rendered &lt;br&gt; elements to newlines</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="basic">One<br>Two</div>
+<div id="multiple"><br>One<br><br>Two<br></div>
+<div id="collapsed">One<br>Two</div>
+<div id="display-none-br">One<br style="display: none">Two</div>
+<div id="display-none-parent">One<span style="display: none"><br></span>Two</div>
+<div id="user-select-br">One<br style="user-select: none">Two</div>
+<div id="user-select-parent" style="user-select: none">One<br>Two</div>
+<div id="slotted"><div id="host"><span slot="two">Two</span><br slot="mid"><span slot="one">One</span></div></div>
+<div id="unslotted"><div id="unslotted-host"><span slot="one">One</span><br><span slot="two">Two</span></div></div>
+<div id="dynamic-insert">OneTwo</div>
+<div id="dynamic-toggle">One<br>Two</div>
+<div id="dynamic-ancestor">One<span><br></span>Two</div>
+<div id="hidden-attr">One<br hidden>Two</div>
+<div id="display-contents">One<br style="display: contents">Two</div>
+<div id="display-contents-parent">One<span style="display: contents"><br></span>Two</div>
+<div id="svg-br">OneTwo</div>
+<div id="inert-parent" inert>One<br>Two</div>
+<div id="backward">One<br>Two</div>
+
+<script>
+function selectElement(element) {
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.selectAllChildren(element);
+    return selection.toString();
+}
+
+test(() => {
+    assert_equals(selectElement(document.getElementById("basic")), "One\nTwo");
+
+    const basic = document.getElementById("basic");
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    const range = document.createRange();
+    range.setStart(basic.firstChild, 1);
+    range.setEnd(basic.lastChild, 2);
+    selection.addRange(range);
+    assert_equals(selection.toString(), "ne\nTw");
+
+    selection.removeAllRanges();
+    range.selectNode(basic.querySelector("br"));
+    selection.addRange(range);
+    assert_equals(selection.toString(), "\n");
+}, "Selection.toString() converts <br> into a newline");
+
+test(() => {
+    assert_equals(selectElement(document.getElementById("multiple")), "\nOne\n\nTwo\n");
+}, "Selection.toString() converts consecutive, leading, and trailing <br> elements");
+
+test(() => {
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    const br = document.querySelector("#collapsed br");
+    const range = document.createRange();
+    range.setStart(br, 0);
+    range.setEnd(br, 0);
+    selection.addRange(range);
+    assert_equals(selection.toString(), "");
+}, "Selection.toString() returns empty string for collapsed selection inside <br>");
+
+test(() => {
+    assert_equals(selectElement(document.getElementById("display-none-br")), "OneTwo");
+    assert_equals(selectElement(document.getElementById("display-none-parent")), "OneTwo");
+    assert_equals(selectElement(document.getElementById("hidden-attr")), "OneTwo");
+    assert_equals(selectElement(document.getElementById("display-contents")), "OneTwo");
+    assert_equals(selectElement(document.getElementById("display-contents-parent")), "One\nTwo");
+}, "Selection.toString() respects rendering state of <br>");
+
+test(() => {
+    assert_equals(selectElement(document.getElementById("user-select-br")), "OneTwo");
+    assert_equals(selectElement(document.getElementById("user-select-parent")), "");
+    assert_equals(selectElement(document.getElementById("inert-parent")), "");
+}, "Selection.toString() ignores <br> when user-select is none or ancestor is inert");
+
+test(() => {
+    const host = document.getElementById("host");
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = '<slot name="one"></slot><slot name="mid"></slot><slot name="two"></slot>';
+    assert_equals(selectElement(document.getElementById("slotted")), "One\nTwo");
+
+    const unslottedHost = document.getElementById("unslotted-host");
+    const unslottedRoot = unslottedHost.attachShadow({ mode: "open" });
+    unslottedRoot.innerHTML = '<slot name="one"></slot><slot name="two"></slot>';
+    assert_equals(selectElement(document.getElementById("unslotted")), "OneTwo");
+}, "Selection.toString() respects slotted and unslotted <br> in flat tree");
+
+test(() => {
+    const container = document.getElementById("dynamic-insert");
+    assert_equals(selectElement(container), "OneTwo");
+    const second = container.firstChild.splitText(3);
+    container.insertBefore(document.createElement("br"), second);
+    assert_equals(selectElement(container), "One\nTwo");
+}, "Selection.toString() reflects dynamically inserted <br> elements");
+
+test(() => {
+    const container = document.getElementById("dynamic-toggle");
+    const br = container.querySelector("br");
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.selectAllChildren(container);
+    assert_equals(selection.toString(), "One\nTwo");
+    br.style.display = "none";
+    assert_equals(selection.toString(), "OneTwo");
+    br.style.display = "";
+    assert_equals(selection.toString(), "One\nTwo");
+
+    const ancestorContainer = document.getElementById("dynamic-ancestor");
+    const span = ancestorContainer.querySelector("span");
+    selection.removeAllRanges();
+    selection.selectAllChildren(ancestorContainer);
+    assert_equals(selection.toString(), "One\nTwo");
+    span.style.display = "none";
+    assert_equals(selection.toString(), "OneTwo");
+    span.style.display = "";
+    assert_equals(selection.toString(), "One\nTwo");
+}, "Selection.toString() reflects dynamic display changes on an active selection");
+
+test(() => {
+    const container = document.getElementById("svg-br");
+    const second = container.firstChild.splitText(3);
+    container.insertBefore(document.createElementNS("http://www.w3.org/2000/svg", "br"), second);
+    assert_equals(selectElement(container), "OneTwo");
+}, "Selection.toString() ignores non-HTML <br> elements");
+
+test(() => {
+    const container = document.getElementById("backward");
+    const selection = document.getSelection();
+    selection.collapse(container.lastChild, 2);
+    selection.extend(container.firstChild, 1);
+    assert_equals(selection.toString(), "ne\nTw");
+}, "Selection.toString() converts <br> for backward selections");
+</script>
