@@ -35,4 +35,20 @@ test(() => {
     assert_throws_dom("SyntaxError", () => document.querySelector("!"), "querySelector()");
   }
 }, "Invalid selectors keep throwing when they are used again");
+
+// Servo looks the selectors of JavaScript strings up by their Latin-1 bytes when they are ASCII.
+test(() => {
+  const div = document.createElement("div");
+  div.innerHTML = '<p class="é"></p><p class="Ã©"></p><p class="日本"></p>';
+  const [latin1, latin1LikeUtf8, twoByte] = div.children;
+  for (let i = 0; i < 2; i++) {
+    assert_equals(div.querySelector(".é"), latin1, "Latin-1 selector");
+    // The Latin-1 bytes of ".Ã©" are the UTF-8 bytes of ".é".
+    assert_equals(div.querySelector(".Ã©"), latin1LikeUtf8,
+                  "Latin-1 selector whose bytes are valid UTF-8");
+    assert_true(latin1LikeUtf8.matches(".Ã©"), "matches() with the right selector");
+    assert_false(latin1LikeUtf8.matches(".é"), "matches() with the other selector");
+    assert_equals(div.querySelector(".日本"), twoByte, "Two-byte selector");
+  }
+}, "Non-ASCII selectors are reused by their text");
 </script>

@@ -124,7 +124,7 @@ use crate::dom::bindings::inheritance::{
 use crate::dom::bindings::num::Finite;
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom, ToLayout};
-use crate::dom::bindings::str::DOMString;
+use crate::dom::bindings::str::{BorrowedDOMString, DOMString};
 use crate::dom::bindings::weakref::WeakRef;
 use crate::dom::csp::{CspReporting, InlineCheckType, SourcePosition};
 use crate::dom::customelementregistry::{
@@ -4290,7 +4290,7 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
     fn QuerySelector(
         &self,
         cx: &mut JSContext,
-        selectors: DOMString,
+        selectors: BorrowedDOMString<'_>,
     ) -> Fallible<Option<DomRoot<Element>>> {
         let root = self.upcast::<Node>();
         root.query_selector(cx.no_gc(), selectors)
@@ -4300,7 +4300,7 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
     fn QuerySelectorAll(
         &self,
         cx: &mut JSContext,
-        selectors: DOMString,
+        selectors: BorrowedDOMString<'_>,
     ) -> Fallible<DomRoot<NodeList>> {
         let root = self.upcast::<Node>();
         root.query_selector_all(cx, selectors)
@@ -4328,10 +4328,11 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
 
     /// <https://dom.spec.whatwg.org/#dom-element-matches>
     #[cfg_attr(crown, allow(crown::unrooted_must_root))]
-    fn Matches(&self, selectors: DOMString) -> Fallible<bool> {
+    fn Matches(&self, cx: &mut JSContext, selectors: BorrowedDOMString<'_>) -> Fallible<bool> {
         let document = self.owner_document();
         let url = document.url();
-        let Some(selectors) = parse_a_selector(&selectors.str(), &UrlExtraData(url.get_arc()))
+        let Some(selectors) =
+            parse_a_selector(selectors.as_str(cx.no_gc()), &UrlExtraData(url.get_arc()))
         else {
             return Err(Error::Syntax(
                 format!("'{selectors}' is not a valid selector").into(),
@@ -4353,16 +4354,25 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
     }
 
     /// <https://dom.spec.whatwg.org/#dom-element-webkitmatchesselector>
-    fn WebkitMatchesSelector(&self, selectors: DOMString) -> Fallible<bool> {
-        self.Matches(selectors)
+    fn WebkitMatchesSelector(
+        &self,
+        cx: &mut JSContext,
+        selectors: BorrowedDOMString<'_>,
+    ) -> Fallible<bool> {
+        self.Matches(cx, selectors)
     }
 
     /// <https://dom.spec.whatwg.org/#dom-element-closest>
     #[cfg_attr(crown, allow(crown::unrooted_must_root))]
-    fn Closest(&self, selectors: DOMString) -> Fallible<Option<DomRoot<Element>>> {
+    fn Closest(
+        &self,
+        cx: &mut JSContext,
+        selectors: BorrowedDOMString<'_>,
+    ) -> Fallible<Option<DomRoot<Element>>> {
         let document = self.owner_document();
         let url = document.url();
-        let Some(selectors) = parse_a_selector(&selectors.str(), &UrlExtraData(url.get_arc()))
+        let Some(selectors) =
+            parse_a_selector(selectors.as_str(cx.no_gc()), &UrlExtraData(url.get_arc()))
         else {
             return Err(Error::Syntax(Some("Invalid selector".into())));
         };
