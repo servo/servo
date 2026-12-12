@@ -1182,6 +1182,10 @@ impl<'dom> LayoutDom<'dom, HTMLInputElement> {
             .cloned()
             .unwrap_or(LengthOrPercentageOrAuto::Auto)
     }
+
+    pub(crate) fn is_textual_or_password(self) -> bool {
+        self.unsafe_get().is_textual_or_password()
+    }
 }
 
 impl TextControlElement for HTMLInputElement {
