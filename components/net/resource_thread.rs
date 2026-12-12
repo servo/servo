@@ -412,6 +412,7 @@ impl ResourceChannelManager {
     }
 
     /// Returns false if the thread should exit.
+    /// <https://fetch.spec.whatwg.org/#concept-fetch>
     fn process_msg(
         &mut self,
         msg: CoreResourceMsg,
@@ -429,11 +430,13 @@ impl ResourceChannelManager {
                             self.create_backpressure_channel(request_builder.id, initial_bytes),
                         ),
                     };
-                    let target = ChannelFetchTaskTarget {
+                    let target = ChannelFetchTaskTarget::new(
                         sender,
-                        expect_backpressure: backpressure_listener.is_some(),
-                    };
+                        backpressure_listener.is_some(),
+                        request_builder.retain_response_for_cache,
+                    );
 
+                    // Step 17: Run main fetch given fetchParams.
                     self.resource_manager.fetch(
                         request_builder,
                         None,
@@ -520,10 +523,11 @@ impl ResourceChannelManager {
                         Some(self.create_backpressure_channel(request_builder.id, initial_bytes))
                     },
                 };
-                let target = ChannelFetchTaskTarget {
+                let target = ChannelFetchTaskTarget::new(
                     sender,
-                    expect_backpressure: backpressure_listener.is_some(),
-                };
+                    backpressure_listener.is_some(),
+                    request_builder.retain_response_for_cache,
+                );
 
                 self.resource_manager.fetch(
                     request_builder,

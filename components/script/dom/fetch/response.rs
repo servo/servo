@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::Cell;
+use std::rc::Rc;
 use std::str::FromStr;
 
 use bytes::Bytes;
@@ -11,6 +12,8 @@ use http::header::HeaderMap as HyperHeaders;
 use hyper_serde::Serde;
 use js::rust::{HandleObject, HandleValue};
 use net_traits::http_status::HttpStatus;
+use net_traits::response::{OpaqueResponseBody, Response as NetworkResponse, ResponseType};
+use net_traits::{Metadata, NetworkError, ResourceFetchTiming, ResourceTimingType};
 use script_bindings::cell::DomRefCell;
 use script_bindings::cformat;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
@@ -52,6 +55,10 @@ pub(crate) struct Response {
     url: DomRefCell<Option<ServoUrl>>,
     #[no_trace]
     url_list: DomRefCell<Vec<ServoUrl>>,
+    /// <https://fetch.spec.whatwg.org/#concept-internal-response>
+    #[no_trace]
+    #[conditional_malloc_size_of]
+    network_metadata: DomRefCell<Option<Rc<Metadata>>>,
     /// The stream of <https://fetch.spec.whatwg.org/#body>.
     body_stream: MutNullableDom<ReadableStream>,
     /// The stream that receives network delivered bytes for Fetch responses.
@@ -62,7 +69,9 @@ pub(crate) struct Response {
 }
 
 impl Response {
+    /// <https://fetch.spec.whatwg.org/#dom-response>
     pub(crate) fn new_inherited(body_stream: Option<&ReadableStream>) -> Response {
+        // Step 1: Set this’s response to a new response.
         Response {
             reflector_: Reflector::new(),
             headers_reflector: Default::default(),
@@ -70,6 +79,7 @@ impl Response {
             response_type: DomRefCell::new(DOMResponseType::Default),
             url: DomRefCell::new(None),
             url_list: DomRefCell::new(vec![]),
+            network_metadata: Default::default(),
             body_stream: MutNullableDom::new(body_stream),
             fetch_body_stream: MutNullableDom::new(body_stream),
             redirected: Cell::new(false),
@@ -130,6 +140,69 @@ impl Response {
         body_stream
             .as_ref()
             .is_some_and(|stream| stream.is_locked())
+    }
+
+    /// <https://fetch.spec.whatwg.org/#concept-internal-response>
+    pub(crate) fn set_network_metadata(&self, metadata: Metadata) {
+        *self.network_metadata.borrow_mut() = Some(Rc::new(metadata));
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-put>
+    pub(crate) fn for_cache(
+        &self,
+        cx: &mut js::context::JSContext,
+    ) -> Fallible<(
+        NetworkResponse,
+        Option<DomRoot<ReadableStream>>,
+        Option<OpaqueResponseBody>,
+    )> {
+        // Step 9: Let clonedResponse be a clone of innerResponse.
+        // <https://fetch.spec.whatwg.org/#concept-response-clone>
+        // Step 2: Let newResponse be a copy of response, except for its body.
+        let response = match self.network_metadata.borrow().as_deref() {
+            Some(metadata) => NetworkResponse::from_metadata(metadata),
+            None => {
+                let mut response = NetworkResponse::new_with_url(
+                    self.url.borrow().clone(),
+                    ResourceFetchTiming::new(ResourceTimingType::None),
+                );
+                response.status.clone_from(&self.status.borrow());
+                response.headers = self.Headers(cx).get_headers_list();
+                response.url_list.clone_from(&self.url_list.borrow());
+                response
+            },
+        };
+        // <https://fetch.spec.whatwg.org/#concept-response-clone>
+        // Step 1: If response is a filtered response, then return a new identical
+        // filtered response whose internal response is a clone of response’s internal response.
+        let response = match *self.response_type.borrow() {
+            DOMResponseType::Default => response,
+            DOMResponseType::Error => NetworkResponse::network_error(
+                NetworkError::ResourceLoadError("Response.error()".to_owned()),
+            ),
+            DOMResponseType::Basic => response.to_filtered(ResponseType::Basic),
+            DOMResponseType::Cors => response.to_filtered(ResponseType::Cors),
+            DOMResponseType::Opaque => response.to_filtered(ResponseType::Opaque),
+            DOMResponseType::Opaqueredirect => response.to_filtered(ResponseType::OpaqueRedirect),
+        };
+        let opaque_body = self
+            .network_metadata
+            .borrow()
+            .as_ref()
+            .and_then(|metadata| metadata.cache_response.as_ref())
+            .and_then(|cached| cached.opaque_body.clone());
+        let body = if let Some(stream) = self.body_stream.get() {
+            // <https://fetch.spec.whatwg.org/#concept-body-clone>
+            // Step 1: Let « out1, out2 » be the result of teeing body’s stream.
+            let branches = stream.tee(cx, true)?;
+            // Step 2: Set body’s stream to out1.
+            self.body_stream.set(Some(&branches[0]));
+            // Step 3: Return a body whose stream is out2 and other members are copied from body.
+            Some(branches[1].clone())
+        } else {
+            None
+        };
+        Ok((response, body, opaque_body))
     }
 }
 
@@ -344,6 +417,8 @@ impl ResponseMethods<crate::DomTypeHolder> for Response {
             .Headers(cx)
             .set_guard(self.Headers(cx).get_guard());
 
+        // <https://fetch.spec.whatwg.org/#concept-response-clone>
+        // Step 2: Let newResponse be a copy of response, except for its body.
         *new_response.response_type.borrow_mut() = *self.response_type.borrow();
         new_response
             .status
@@ -351,16 +426,25 @@ impl ResponseMethods<crate::DomTypeHolder> for Response {
             .clone_from(&self.status.borrow());
         new_response.url.borrow_mut().clone_from(&self.url.borrow());
         new_response
+            .network_metadata
+            .borrow_mut()
+            .clone_from(&self.network_metadata.borrow());
+        new_response.redirected.set(self.redirected.get());
+        new_response
             .url_list
             .borrow_mut()
             .clone_from(&self.url_list.borrow());
 
-        // Step 3. Return the result of creating a Response object,
-        // given clonedResponse, this’s headers’s guard, and this’s relevant realm.
+        // <https://fetch.spec.whatwg.org/#concept-response-clone>
+        // Step 3: If response’s body is non-null, then set newResponse’s body
+        // to the result of cloning response’s body.
         clone_body_stream_for_dom_body(cx, &self.body_stream, &new_response.body_stream)?;
         // The cloned response must not receive network chunks directly; it is fed via the tee branch.
         new_response.fetch_body_stream.set(None);
 
+        // <https://fetch.spec.whatwg.org/#dom-response-clone>
+        // Step 3. Return the result of creating a Response object,
+        // given clonedResponse, this’s headers’s guard, and this’s relevant realm.
         Ok(new_response)
     }
 
