@@ -802,7 +802,7 @@ impl WebViewDelegate for RunningAppState {
             .set_cursor(cursor);
     }
 
-    fn notify_custom_cursor_removed(&self, webview: WebView, cursors: Vec<CursorId>) {
+    fn notify_custom_cursors_removed(&self, webview: WebView, cursors: &[CursorId]) {
         self.platform_window_for_webview(&webview)
             .clear_custom_cursors(cursors);
     }

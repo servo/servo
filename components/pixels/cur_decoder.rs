@@ -103,7 +103,7 @@ impl image::ImageDecoder for RustIcoDecoder {
     }
 }
 
-// TODO: Animated cursors are part of the spec, and a few wpt cursor tests use animated cursors
+// TODO: Animated cursors are part of the spec, and a few wpt cursor tests use animated cursors.
 impl<'a> AnimationDecoder<'a> for RustIcoDecoder {
     fn into_frames(self) -> image::Frames<'a> {
         unreachable!("Should never decode these images with animated decoder");

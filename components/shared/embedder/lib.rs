@@ -193,15 +193,14 @@ pub enum ShutdownState {
 
 /// Metadata for custom cursor images
 /// <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/cursor>
-#[derive(Clone, Debug, Deserialize, Hash, Eq, PartialEq, MallocSizeOf, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, MallocSizeOf, Serialize)]
 pub struct CursorMetadata {
     /// URL used to retrieve the image.
     pub url: Url,
-    /// Optional x- and y-coordinates indicating the cursor hotspot;
-    /// the precise position within the cursor that is being pointed to.
-    /// The numbers are in units of image pixels.
-    /// They are relative to the top left corner of the image, which corresponds to (0,0)
-    pub hotspot: Option<(Au, Au)>,
+    /// x and y coordinates indicating the cursor hotspot; the precise position within the cursor
+    /// that is being pointed to. The numbers are in units of image pixels. They are relative to the
+    /// top left corner of the image, which corresponds to (0, 0).
+    pub hotspot: (u32, u32),
 }
 
 #[repr(u8)]
@@ -245,7 +244,6 @@ pub enum NamedCursor {
     ZoomOut,
 }
 
-#[repr(u8)]
 #[derive(Clone, Copy, Debug, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize)]
 pub enum Cursor {
     Named(NamedCursor),
@@ -414,7 +412,7 @@ pub enum PixelFormat {
 }
 
 /// A raster image buffer.
-#[derive(Clone, Deserialize, PartialEq, Serialize, MallocSizeOf)]
+#[derive(Clone, Deserialize, Serialize, MallocSizeOf)]
 pub struct Image {
     pub width: u32,
     pub height: u32,
