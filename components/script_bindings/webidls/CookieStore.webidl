@@ -5,8 +5,7 @@
 // https://cookiestore.spec.whatwg.org/#cookiestore
 
 [Exposed=(ServiceWorker,Window),
- SecureContext,
- Pref="dom_cookiestore_enabled"]
+ SecureContext]
 interface CookieStore : EventTarget {
   Promise<CookieListItem?> get(USVString name);
   Promise<CookieListItem?> get(optional CookieStoreGetOptions options = {});
@@ -64,13 +63,13 @@ typedef sequence<CookieListItem> CookieList;
 
 [SecureContext]
 partial interface Window {
-  [SameObject, Pref="dom_cookiestore_enabled"] readonly attribute CookieStore cookieStore;
+  [SameObject] readonly attribute CookieStore cookieStore;
 };
 
 // https://cookiestore.spec.whatwg.org/#ServiceWorkerGlobalScope
 
 partial interface ServiceWorkerGlobalScope {
-  [SameObject, Pref="dom_cookiestore_enabled"] readonly attribute CookieStore cookieStore;
+  [SameObject] readonly attribute CookieStore cookieStore;
 
-  [Pref="dom_cookiestore_enabled"] attribute EventHandler oncookiechange;
+  attribute EventHandler oncookiechange;
 };

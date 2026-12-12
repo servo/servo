@@ -5,8 +5,7 @@
 // https://cookiestore.spec.whatwg.org/#cookiechangeevent
 
 [Exposed=Window,
- SecureContext,
- Pref="dom_cookiestore_enabled"]
+ SecureContext]
 interface CookieChangeEvent : Event {
   constructor(DOMString type, optional CookieChangeEventInit eventInitDict = {});
   /* [SameObject] */ readonly attribute /* FrozenArray<CookieListItem> */ any changed;

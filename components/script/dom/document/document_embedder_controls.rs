@@ -31,9 +31,9 @@ use style_traits::CSSPixel;
 
 use crate::dom::activation::Activatable;
 use crate::dom::bindings::trace::NoTrace;
+use crate::dom::html::links::htmlhyperlinkelementutils::HyperlinkElement;
 use crate::dom::inputevent::HitTestResult;
 use crate::dom::iterators::ShadowIncluding;
-use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElementTraits;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::types::{
     Element, HTMLAnchorElement, HTMLElement, HTMLImageElement, HTMLInputElement, HTMLSelectElement,

@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::StreamId;
-use crate::actor::{Actor, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{Actor, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::inspector::accessible_walker::AccessibleWalkerActor;
 use crate::actors::inspector::simulator::SimulatorActor;
 use crate::protocol::ClientRequest;
@@ -60,11 +60,20 @@ struct GetWalkerReply {
 #[derive(MallocSizeOf)]
 pub(crate) struct AccessibilityActor {
     name: String,
+    scope: ActorScope,
 }
 
 impl Actor for AccessibilityActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Inspector
     }
 
     /// The accesibility actor can handle the following messages:
@@ -94,7 +103,7 @@ impl Actor for AccessibilityActor {
                 request.reply_final(&msg)?
             },
             "getSimulator" => {
-                let simulator_actor = SimulatorActor::register(registry);
+                let simulator_actor = SimulatorActor::register(registry, self.scope);
                 let msg = GetSimulatorReply {
                     from: self.name().into(),
                     simulator: ActorMsg {
@@ -113,7 +122,7 @@ impl Actor for AccessibilityActor {
                 request.reply_final(&msg)?
             },
             "getWalker" => {
-                let accessible_walker_actor = AccessibleWalkerActor::register(registry);
+                let accessible_walker_actor = AccessibleWalkerActor::register(registry, self.scope);
                 let msg = GetWalkerReply {
                     from: self.name().into(),
                     walker: ActorMsg {
@@ -129,9 +138,9 @@ impl Actor for AccessibilityActor {
 }
 
 impl AccessibilityActor {
-    pub fn register(registry: &ActorRegistry) -> Arc<Self> {
+    pub fn register(registry: &ActorRegistry, scope: ActorScope) -> Arc<Self> {
         let name = new_actor_name::<Self>();
-        let actor = Self { name };
+        let actor = Self { name, scope };
         registry.register::<Self>(actor)
     }
 }

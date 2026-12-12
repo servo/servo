@@ -32,6 +32,7 @@ use crate::url::ensure_blob_referenced_by_url_is_kept_alive;
 pub(crate) trait HyperlinkElement {
     fn get_url(&self) -> &DomRefCell<Option<UrlWithBlobClaim>>;
     fn relations(&self) -> LinkRelations;
+    fn full_href_url_for_user_interface(&self) -> Option<ServoUrl>;
 }
 
 /// <https://html.spec.whatwg.org/multipage/#htmlhyperlinkelementutils>
@@ -65,7 +66,6 @@ pub(crate) trait HyperlinkElementTraits {
         attr: AttrRef<'_>,
         mutation: AttributeMutation,
     );
-    fn full_href_url_for_user_interface(&self) -> Option<ServoUrl>;
 }
 
 impl<T: HyperlinkElement + DerivedFrom<Element> + Castable + NodeTraits> HyperlinkElementTraits
@@ -554,18 +554,6 @@ impl<T: HyperlinkElement + DerivedFrom<Element> + Castable + NodeTraits> Hyperli
         // Step 4. If localName is href, referrerpolicy, or rel,
         // then consider speculative loads given element's node document.
         // TODO
-    }
-
-    /// Get the full URL of the `href` attribute of this hyperlink element, returning
-    /// `None` if the URL could not be parsed against the `Document`'s base URL.
-    fn full_href_url_for_user_interface(&self) -> Option<ServoUrl> {
-        let href = self
-            .upcast::<Element>()
-            .get_attribute_string_ref(&local_name!("href"))?;
-        self.owner_document()
-            .base_url()
-            .join(href.value().as_ref())
-            .ok()
     }
 }
 

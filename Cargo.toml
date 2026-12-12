@@ -117,7 +117,6 @@ gstreamer-sys = "0.25"
 gstreamer-video = "0.25"
 gstreamer-webrtc = { version = "0.25", features = ["v1_18"] }
 half = "2"
-harfbuzz-sys = { version = "0.8", default-features = false }
 hashlink = "0.11"
 harfrust = "0.15"
 headers = "0.4"
@@ -224,14 +223,14 @@ rustls-pki-types = "1.14"
 rustls-platform-verifier = "0.7.0"
 sea-query = { version = "1.0.1", default-features = false, features = ["backend-sqlite", "derive"] }
 sea-query-rusqlite = "0.8.0"
-selectors = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
+selectors = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
 serde = "1.0.228"
 serde_bytes = "0.11"
 serde_core = "1.0.226"
 serde_json = "1.0"
 serde_test = "1.0"
 serde_with = "3.13"
-servo_arc = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
+servo_arc = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
 sha1 = "0.11"
 sha2 = "0.11"
 sha3 = "0.12"
@@ -242,12 +241,12 @@ speexdsp-resampler = "0.1.0"
 sponge-cursor = "0.1"
 string_cache = "0.11"
 strum = { version = "0.28", features = ["derive"] }
-stylo = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
-stylo_atoms = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
-stylo_dom = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
-stylo_malloc_size_of = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
-stylo_static_prefs = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
-stylo_traits = { git = "https://github.com/servo/stylo", rev = "9d273373e5a969e460e99d91fb7bcc65db5641ee" }
+stylo = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
+stylo_atoms = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
+stylo_dom = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
+stylo_malloc_size_of = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
+stylo_static_prefs = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
+stylo_traits = { git = "https://github.com/servo/stylo", rev = "4d5d8e959f9822941617c0f17cd59ac69f722eac" }
 surfman = "0.14.0"
 svgtypes = "0.16"
 swapper = "0.1"

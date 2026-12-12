@@ -10,7 +10,9 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::property_iterator::{PropertyIteratorActor, PropertyIteratorEntry};
 use crate::actors::symbol_iterator::SymbolIteratorActor;
 use crate::protocol::ClientRequest;
@@ -113,10 +115,11 @@ pub(crate) struct ObjectPropertyDescriptor {
 impl ObjectPropertyDescriptor {
     pub(crate) fn from_property_descriptor(
         registry: &ActorRegistry,
+        scope: ActorScope,
         prop: &PropertyDescriptor,
     ) -> Self {
         Self {
-            value: debugger_value_to_json(registry, prop.value.clone()),
+            value: debugger_value_to_json(registry, scope, prop.value.clone()),
             configurable: Some(prop.configurable),
             enumerable: prop.enumerable,
             writable: Some(prop.writable),
@@ -136,12 +139,21 @@ struct ObjectActorData {
 #[derive(MallocSizeOf)]
 pub(crate) struct ObjectActor {
     name: String,
+    scope: ActorScope,
     data: AtomicRefCell<ObjectActorData>,
 }
 
 impl Actor for ObjectActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Objects
     }
 
     // https://searchfox.org/firefox-main/source/devtools/shared/specs/object.js
@@ -216,7 +228,7 @@ impl Actor for ObjectActor {
             },
 
             "enumSymbols" => {
-                let symbol_iterator_actor = SymbolIteratorActor::register(registry);
+                let symbol_iterator_actor = SymbolIteratorActor::register(registry, self.scope);
                 let msg = EnumReply {
                     from: self.name().into(),
                     iterator: EnumIterator {
@@ -237,7 +249,7 @@ impl Actor for ObjectActor {
                     .unwrap_or(DebuggerValue::NullValue(false));
                 let msg = PrototypeReply {
                     from: self.name().into(),
-                    prototype: debugger_value_to_json(registry, prototype),
+                    prototype: debugger_value_to_json(registry, self.scope, prototype),
                 };
                 request.reply_final(&msg)?
             },
@@ -255,7 +267,8 @@ impl ObjectActor {
         registry: &ActorRegistry,
         entries: Vec<PropertyIteratorEntry>,
     ) -> Result<(), ActorError> {
-        let property_iterator_actor = PropertyIteratorActor::register(registry, entries);
+        let property_iterator_actor =
+            PropertyIteratorActor::register(registry, self.scope, entries);
         let msg = EnumReply {
             from: self.name().into(),
             iterator: EnumIterator {
@@ -269,6 +282,7 @@ impl ObjectActor {
 
     pub fn register(
         registry: &ActorRegistry,
+        scope: ActorScope,
         actor_name: Option<String>,
         class: String,
         own_property_length: Option<u32>,
@@ -295,6 +309,7 @@ impl ObjectActor {
         let name = new_actor_name::<Self>();
         let actor = ObjectActor {
             name: name.clone(),
+            scope,
             data: AtomicRefCell::new(ObjectActorData {
                 class,
                 own_property_length,
@@ -348,8 +363,8 @@ impl ActorEncode<ObjectActorMsg> for ObjectActor {
                     .iter()
                     .map(|(key, value)| {
                         (
-                            debugger_value_to_json(registry, key.clone()),
-                            debugger_value_to_json(registry, value.clone()),
+                            debugger_value_to_json(registry, self.scope, key.clone()),
+                            debugger_value_to_json(registry, self.scope, value.clone()),
                         )
                     })
                     .collect()
@@ -360,7 +375,9 @@ impl ActorEncode<ObjectActorMsg> for ObjectActor {
                     .map(|prop| {
                         (
                             prop.name.clone(),
-                            ObjectPropertyDescriptor::from_property_descriptor(registry, prop),
+                            ObjectPropertyDescriptor::from_property_descriptor(
+                                registry, self.scope, prop,
+                            ),
                         )
                     })
                     .collect()
@@ -371,7 +388,7 @@ impl ActorEncode<ObjectActorMsg> for ObjectActor {
             items: preview.items.map(|items| {
                 items
                     .iter()
-                    .map(|item| debugger_value_to_json(registry, item.clone()))
+                    .map(|item| debugger_value_to_json(registry, self.scope, item.clone()))
                     .collect()
             }),
         };

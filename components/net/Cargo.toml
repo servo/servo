@@ -109,7 +109,7 @@ hyper-util = { workspace = true, features = ["server-graceful"] }
 net = { package = "servo-net", path = ".", features = ["devtools", "test-util", "aws-lc-rs"] }
 rustls = { workspace = true, features = ["aws-lc-rs"] }
 servo-default-resources = { workspace = true }
-fonts = { workspace = true, features = ["harfrust"] }
+fonts = { workspace = true }
 
 [lints]
 workspace = true

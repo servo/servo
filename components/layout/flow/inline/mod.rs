@@ -2795,7 +2795,15 @@ impl InlineContainerState {
             AlignmentBaseline::TextTop => {
                 child_block_size.size_for_baseline_positioning.ascent - self.font_metrics.ascent
             },
-            AlignmentBaseline::Middle => child_baselines.x_middle - self.font_baselines.x_middle,
+            AlignmentBaseline::Middle => {
+                // <https://drafts.csswg.org/css2/#valdef-vertical-align-middle>
+                // "Align the vertical midpoint of the box with the baseline of the parent
+                // box plus half the x-height of the parent."
+                (child_block_size.size_for_baseline_positioning.ascent -
+                    child_block_size.size_for_baseline_positioning.descent -
+                    self.font_metrics.x_height) /
+                    2
+            },
             AlignmentBaseline::TextBottom => {
                 self.font_metrics.descent - child_block_size.size_for_baseline_positioning.descent
             },

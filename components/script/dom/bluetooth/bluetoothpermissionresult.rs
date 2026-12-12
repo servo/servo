@@ -26,7 +26,7 @@ use crate::dom::globalscope::GlobalScope;
 use crate::dom::permissionstatus::PermissionStatus;
 use crate::dom::promise::RootedPromise;
 
-// https://webbluetoothcg.github.io/web-bluetooth/#bluetoothpermissionresult
+/// <https://webbluetoothcg.github.io/web-bluetooth/#bluetoothpermissionresult>
 #[dom_struct]
 pub(crate) struct BluetoothPermissionResult {
     status: PermissionStatus,

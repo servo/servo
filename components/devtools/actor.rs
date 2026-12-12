@@ -11,13 +11,14 @@ use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use devtools_traits::WorkerId;
 use log::{debug, warn};
-use malloc_size_of::MallocSizeOf;
+use malloc_size_of::{MallocShallowSizeOf, MallocSizeOf, MallocSizeOfOps};
 use malloc_size_of_derive::MallocSizeOf;
 use parking_lot::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use servo_base::id::PipelineId;
+use servo_base::id::{BrowsingContextId, PipelineId};
 
 use crate::StreamId;
 use crate::protocol::{ClientRequest, DevtoolsConnection, JsonPacketStream};
@@ -71,6 +72,44 @@ pub(crate) fn new_actor_name<T: ?Sized>() -> String {
     }
 }
 
+/// Logical ownership scope of a DevTools actor for `about:memory` attribution.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, MallocSizeOf, PartialEq)]
+pub(crate) enum ActorScope {
+    #[default]
+    Server,
+    BrowsingContext(BrowsingContextId),
+    Pipeline(PipelineId),
+    Worker(WorkerId),
+}
+
+/// Subsystem category of a DevTools actor for `about:memory` reporting.
+#[derive(Clone, Copy, Debug, Eq, Hash, MallocSizeOf, PartialEq)]
+pub(crate) enum MemoryCategory {
+    Console,
+    Debugger,
+    Inspector,
+    Network,
+    Objects,
+    Server,
+    Sources,
+    Target,
+}
+
+impl MemoryCategory {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Console => "console",
+            Self::Debugger => "debugger",
+            Self::Inspector => "inspector",
+            Self::Network => "network",
+            Self::Objects => "objects",
+            Self::Server => "server",
+            Self::Sources => "sources",
+            Self::Target => "target",
+        }
+    }
+}
+
 /// A common trait for all devtools actors that encompasses an immutable name
 /// and the ability to process messages that are directed to particular actors.
 pub(crate) trait Actor: Any + ActorAsAny + Send + Sync + MallocSizeOf {
@@ -86,7 +125,15 @@ pub(crate) trait Actor: Any + ActorAsAny + Send + Sync + MallocSizeOf {
         Err(ActorError::UnrecognizedPacketType)
     }
     fn name(&self) -> &str;
+    fn scope(&self) -> ActorScope;
     fn cleanup(&self, _id: StreamId) {}
+    fn memory_category(&self) -> MemoryCategory;
+    fn collect_extra_memory_reports(
+        &self,
+        _ops: &mut MallocSizeOfOps,
+        _add: &mut dyn FnMut(ActorScope, MemoryCategory, usize),
+    ) {
+    }
 }
 
 pub(crate) trait ActorAsAny {
@@ -365,5 +412,48 @@ impl ActorRegistry {
         for actor in actors {
             actor.0.cleanup(stream_id);
         }
+    }
+
+    /// Measure all actors and inline source contents by [`ActorScope`] and [`MemoryCategory`],
+    /// returning the heap bytes used by [`ActorRegistry`] bookkeeping tables themselves.
+    pub(crate) fn collect_memory_reports(
+        &self,
+        ops: &mut MallocSizeOfOps,
+        add: &mut dyn FnMut(ActorScope, MemoryCategory, usize),
+    ) -> usize {
+        let (registry_bytes, inline_sources, actors) = {
+            let lock = self.read();
+            let registry_bytes = lock.actors.shallow_size_of(ops) +
+                lock.script_to_actor.size_of(ops) +
+                lock.actor_to_script.size_of(ops) +
+                lock.source_actor_names.size_of(ops) +
+                lock.inline_source_content.shallow_size_of(ops);
+            let inline_sources: Vec<(PipelineId, usize)> = lock
+                .inline_source_content
+                .iter()
+                .map(|(&pipeline_id, content)| (pipeline_id, content.size_of(ops)))
+                .collect();
+            let actors: Vec<Arc<dyn Actor>> = lock
+                .actors
+                .iter()
+                .map(|registered| registered.0.clone())
+                .collect();
+            (registry_bytes, inline_sources, actors)
+        };
+
+        for (pipeline_id, size) in inline_sources {
+            add(
+                ActorScope::Pipeline(pipeline_id),
+                MemoryCategory::Sources,
+                size,
+            );
+        }
+
+        for actor in actors {
+            add(actor.scope(), actor.memory_category(), actor.size_of(ops));
+            actor.collect_extra_memory_reports(ops, add);
+        }
+
+        registry_bytes
     }
 }

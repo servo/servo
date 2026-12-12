@@ -563,6 +563,7 @@ impl WebGLTexture {
     }
 
     fn update_size(&self) {
+        // This will not overflow as the size is restricted by the viewport.
         let size = self
             .image_info_array
             .borrow()

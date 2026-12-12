@@ -22,4 +22,4 @@ servo-url = { workspace = true }
 tempfile = { workspace = true }
 
 [dev-dependencies]
-fonts = { workspace = true, features = ["harfrust"] }
+fonts = { workspace = true }

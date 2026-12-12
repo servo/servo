@@ -71,4 +71,4 @@ webxr-api = { workspace = true }
 gaol = { workspace = true }
 
 [dev-dependencies]
-fonts = { workspace = true, features = ["harfrust"] }
+fonts = { workspace = true }

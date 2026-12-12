@@ -140,11 +140,18 @@ pub enum ScriptToDevtoolsControlMsg {
     CreateFrameActor(GenericSender<String>, PipelineId, FrameInfo),
 
     /// Get object information from script
-    CreateObjectActor(GenericSender<String>, DebuggerValue),
+    CreateObjectActor(
+        GenericSender<String>,
+        PipelineId,
+        Option<WorkerId>,
+        DebuggerValue,
+    ),
 
     /// Get environment information from script
     CreateEnvironmentActor(
         GenericSender<String>,
+        PipelineId,
+        Option<WorkerId>,
         EnvironmentInfo,
         Option<String>,
         Option<String>,

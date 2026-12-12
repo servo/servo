@@ -7,7 +7,11 @@
 [Global=DebuggerGlobalScope, Exposed=DebuggerGlobalScope]
 interface DebuggerGlobalScope: GlobalScope {
     undefined notifyNewSource(NotifyNewSource args);
-    DOMString? registerObjectActor(DOMString serializedValue);
+    DOMString? registerObjectActor(
+        PipelineIdInit pipelineId,
+        DOMString? workerId,
+        DOMString serializedValue
+    );
     undefined setGetFunctionParameterNamesCallback(GetFunctionParameterNames callback);
 };
 

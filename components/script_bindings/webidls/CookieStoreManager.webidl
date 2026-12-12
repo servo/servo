@@ -4,8 +4,7 @@
 
 // https://cookiestore.spec.whatwg.org/#cookie-store-manager-interface
 [Exposed=(ServiceWorker,Window),
- SecureContext,
- Pref="dom_cookiestore_enabled"]
+ SecureContext]
 interface CookieStoreManager {
   Promise<undefined> subscribe(sequence<CookieStoreGetOptions> subscriptions);
   Promise<sequence<CookieStoreGetOptions>> getSubscriptions();

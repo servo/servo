@@ -8,7 +8,9 @@ use devtools_traits::{BlackboxCoverage, DevtoolScriptControlMsg};
 use malloc_size_of_derive::MallocSizeOf;
 use serde::Deserialize;
 
-use crate::actor::{Actor, ActorEncode, ActorError, ActorRegistry, new_actor_name};
+use crate::actor::{
+    Actor, ActorEncode, ActorError, ActorRegistry, ActorScope, MemoryCategory, new_actor_name,
+};
 use crate::actors::browsing_context::BrowsingContextActor;
 use crate::actors::thread::ThreadActor;
 use crate::{ActorMsg, EmptyReplyMsg};
@@ -35,12 +37,21 @@ struct BlackboxSourceLocation {
 #[derive(MallocSizeOf)]
 pub(crate) struct BlackboxingActor {
     name: String,
+    scope: ActorScope,
     browsing_context_name: String,
 }
 
 impl Actor for BlackboxingActor {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn scope(&self) -> ActorScope {
+        self.scope
+    }
+
+    fn memory_category(&self) -> MemoryCategory {
+        MemoryCategory::Debugger
     }
 
     fn handle_message(
@@ -99,10 +110,15 @@ impl Actor for BlackboxingActor {
 }
 
 impl BlackboxingActor {
-    pub fn register(registry: &ActorRegistry, browsing_context_name: String) -> Arc<Self> {
+    pub fn register(
+        registry: &ActorRegistry,
+        scope: ActorScope,
+        browsing_context_name: String,
+    ) -> Arc<Self> {
         let name = new_actor_name::<Self>();
         let actor = Self {
             name,
+            scope,
             browsing_context_name,
         };
         registry.register::<Self>(actor)

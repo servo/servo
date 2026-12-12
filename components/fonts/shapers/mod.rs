@@ -16,72 +16,8 @@ use style::values::computed::{FontVariantEastAsian, FontVariantLigatures, FontVa
 
 use crate::{GlyphId, ShapingFlags, ShapingOptions};
 
-#[cfg(all(not(feature = "harfbuzz"), not(feature = "harfrust")))]
-compile_error!(
-    "No shaping backend enabled. At least one of the 'harfrust' or 'harfbuzz' features must be enabled on the servo-fonts crate"
-);
-
-#[cfg(feature = "harfbuzz")]
-mod harfbuzz;
-#[cfg(feature = "harfbuzz")]
-pub(crate) use harfbuzz::Shaper as HarfBuzzShaper;
-
-#[cfg(feature = "harfrust")]
 mod harfrust;
-#[cfg(feature = "harfrust")]
-pub(crate) use harfrust::Shaper as HarfRustShaper;
-
-#[cfg(all(feature = "harfbuzz", feature = "harfrust"))]
-mod compare;
-// Configure default shaper (actually used)
-#[cfg(all(feature = "harfbuzz", not(feature = "harfrust")))]
-pub(crate) use HarfBuzzShaper as Shaper;
-#[cfg(all(not(feature = "harfbuzz"), feature = "harfrust"))]
-pub(crate) use HarfRustShaper as Shaper;
-#[cfg(all(feature = "harfbuzz", feature = "harfrust"))]
-pub(crate) use compare::Shaper as CompareShaper;
-#[cfg(all(feature = "harfbuzz", feature = "harfrust"))]
-pub(crate) use dynamic::DynShaper as Shaper;
-
-#[cfg(all(feature = "harfbuzz", feature = "harfrust"))]
-mod dynamic {
-    use super::Tag;
-    use crate::{Font, ShapedText, ShapingOptions};
-
-    pub(crate) enum DynShaper {
-        HarfRust(super::HarfRustShaper),
-        HarfBuzz(super::HarfBuzzShaper),
-        Compare(super::CompareShaper),
-    }
-
-    impl DynShaper {
-        pub(crate) fn new(font: &Font) -> Self {
-            match servo_config::pref!(fonts_shaping_backend).as_ref() {
-                "" | "harfrust" => Self::HarfRust(super::HarfRustShaper::new(font)),
-                "harfbuzz" => Self::HarfBuzz(super::HarfBuzzShaper::new(font)),
-                "compare" => Self::Compare(super::CompareShaper::new(font)),
-
-                pref => {
-                    panic!("Invalid shaper {pref}. Must be 'harfrust', 'harfbuzz', or 'compare'.")
-                },
-            }
-        }
-
-        pub fn shape_text(
-            &self,
-            font: &Font,
-            text: &str,
-            options: &ShapingOptions,
-            font_features: &[(Tag, u32)],
-        ) -> ShapedText {
-            match self {
-                Self::HarfRust(shaper) => shaper.shape_text(font, text, options, font_features),
-                Self::HarfBuzz(shaper) => shaper.shape_text(font, text, options, font_features),
-                Self::Compare(shaper) => shaper.shape_text(font, text, options, font_features),
-            }
-        }
-    }
-}
+pub(crate) use harfrust::Shaper;
 
 /// The highest acceptable value for `styleset` values in `font-variant-alternates`.
 ///

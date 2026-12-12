@@ -69,15 +69,15 @@ use crate::dom::gamepad::gamepadevent::GamepadEventType;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::htmldialogelement::HTMLDialogElement;
 use crate::dom::html::htmlelement::HTMLElement;
+use crate::dom::html::links::htmlhyperlinkelementutils::HyperlinkElement;
 use crate::dom::inputevent::HitTestResult;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
-use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElementTraits;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{self, Node, NodeTraits};
 use crate::dom::pointerevent::{PointerEvent, PointerId};
 use crate::dom::types::{
-    Element, Event, EventTarget, GlobalScope, HTMLAnchorElement, HTMLAreaElement, HTMLImageElement,
+    Element, Event, EventTarget, GlobalScope, HTMLAnchorElement, HTMLImageElement,
     HTMLLabelElement, MouseEvent, Touch, TouchEvent, TouchList, WheelEvent, Window,
 };
 use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement, ScrollingBoxAxis};
@@ -756,7 +756,7 @@ impl DocumentEventHandler {
             if let Some(old_target) = self.current_hover_target.get() {
                 let old_target_is_ancestor_of_new_target = old_target
                     .upcast::<Node>()
-                    .is_ancestor_of(new_target.upcast::<Node>());
+                    .is_ancestor_of(cx.no_gc(), new_target.upcast::<Node>());
 
                 // If the old target is an ancestor of the new target, this can be skipped
                 // completely, since the node's hover state will be reset below.
@@ -3229,13 +3229,9 @@ impl DocumentEventHandler {
         let Some(url) = node
             .inclusive_ancestors_unrooted(no_gc, ShadowIncluding::Yes)
             .find_map(|node| {
-                if let Some(anchor) = node.downcast::<HTMLAnchorElement>() {
-                    return anchor.full_href_url_for_user_interface();
-                }
-                if let Some(area) = node.downcast::<HTMLAreaElement>() {
-                    return area.full_href_url_for_user_interface();
-                }
-                None
+                node.downcast::<Element>()
+                    .and_then(|element| element.as_maybe_hyperlink())
+                    .and_then(|hyperlink| hyperlink.full_href_url_for_user_interface())
             })
         else {
             return;

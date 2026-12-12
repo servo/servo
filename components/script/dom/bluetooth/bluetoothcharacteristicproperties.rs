@@ -10,7 +10,7 @@ use crate::dom::bindings::codegen::Bindings::BluetoothCharacteristicPropertiesBi
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::globalscope::GlobalScope;
 
-// https://webbluetoothcg.github.io/web-bluetooth/#characteristicproperties
+/// <https://webbluetoothcg.github.io/web-bluetooth/#characteristicproperties>
 #[dom_struct]
 pub(crate) struct BluetoothCharacteristicProperties {
     reflector_: Reflector,

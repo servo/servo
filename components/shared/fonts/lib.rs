@@ -35,7 +35,6 @@ pub struct SkrifaFont {
     font: skrifa::Font,
     /// A cache of [`harfrust::ShapePlan`]s to avoid having to continually rebuild them.
     #[ignore_malloc_size_of = "Conditional compilation makes this a bit annoying."]
-    #[cfg(feature = "harfrust")]
     shape_plans: parking_lot::RwLock<Vec<Arc<harfrust::ShapePlan>>>,
 }
 
@@ -44,7 +43,6 @@ impl SkrifaFont {
         Some(
             Self {
                 font: skrifa::Font::new(source, index)?,
-                #[cfg(feature = "harfrust")]
                 shape_plans: Default::default(),
             }
             .into(),
@@ -53,7 +51,6 @@ impl SkrifaFont {
 
     /// Return a cached `ShapePlan` for the given `ShapePlanKey` or create the `ShapePlan`
     /// and add it to the cache, returning it.
-    #[cfg(feature = "harfrust")]
     pub fn shape_plan(
         &self,
         key: harfrust::ShapePlanKey,
@@ -82,7 +79,6 @@ impl From<skrifa::Font> for SkrifaFont {
     fn from(font: skrifa::Font) -> Self {
         Self {
             font,
-            #[cfg(feature = "harfrust")]
             shape_plans: Default::default(),
         }
     }

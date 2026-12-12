@@ -21,7 +21,7 @@ use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::RootedPromise;
 
-// https://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattservice
+/// <https://webbluetoothcg.github.io/web-bluetooth/#bluetoothremotegattservice>
 #[dom_struct]
 pub(crate) struct BluetoothRemoteGATTService {
     eventtarget: EventTarget,
