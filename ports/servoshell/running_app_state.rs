@@ -29,12 +29,12 @@ use log::{error, info, warn};
 use servo::GamepadIndex;
 use servo::{
     AllowOrDenyRequest, AuthenticationRequest, BluetoothDeviceSelectionRequest, CSSPixel,
-    ConsoleLogLevel, CreateNewWebViewRequest, DeviceIntPoint, DeviceIntSize, EmbedderControl,
-    EmbedderControlId, EventLoopWaker, GenericSender, InputEvent, InputEventId, InputEventResult,
-    JSValue, LoadStatus, PermissionRequest, PrefValue, Preferences, ScreenshotCaptureError, Servo,
-    ServoDelegate, ServoError, UserContentManager, WebDriverCommandMsg, WebDriverJSResult,
-    WebDriverLoadStatus, WebDriverLoadStatusMessage, WebDriverScriptCommand, WebDriverSenders,
-    WebView, WebViewDelegate, WebViewId,
+    ConsoleLogLevel, CreateNewWebViewRequest, Cursor, CursorId, DeviceIntPoint, DeviceIntSize,
+    EmbedderControl, EmbedderControlId, EventLoopWaker, GenericSender, InputEvent, InputEventId,
+    InputEventResult, JSValue, LoadStatus, PermissionRequest, PrefValue, Preferences,
+    ScreenshotCaptureError, Servo, ServoDelegate, ServoError, UserContentManager,
+    WebDriverCommandMsg, WebDriverJSResult, WebDriverLoadStatus, WebDriverLoadStatusMessage,
+    WebDriverScriptCommand, WebDriverSenders, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -797,9 +797,14 @@ impl WebViewDelegate for RunningAppState {
         self.pending_webdriver_events.borrow_mut().remove(&id);
     }
 
-    fn notify_cursor_changed(&self, webview: WebView, cursor: servo::Cursor) {
+    fn notify_cursor_changed(&self, webview: WebView, cursor: Cursor) {
         self.platform_window_for_webview(&webview)
             .set_cursor(cursor);
+    }
+
+    fn notify_custom_cursors_removed(&self, webview: WebView, cursors: &[CursorId]) {
+        self.platform_window_for_webview(&webview)
+            .clear_custom_cursors(cursors);
     }
 
     fn notify_load_status_changed(&self, webview: WebView, status: LoadStatus) {

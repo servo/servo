@@ -3,6 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::cell::{Cell, Ref, RefCell, RefMut};
+use std::collections::HashMap;
+use std::fmt::{Debug, Formatter, Result as FmtResult};
 use std::hash::Hash;
 use std::rc::{Rc, Weak};
 
@@ -12,19 +14,20 @@ use accesskit::{
 };
 use dpi::PhysicalSize;
 use embedder_traits::{
-    ContextMenuAction, ContextMenuItem, Cursor, EmbedderControlId, EmbedderControlRequest, Image,
-    InputEvent, InputEventAndId, InputEventId, JSValue, JavaScriptEvaluationError, LoadStatus,
-    MediaSessionActionType, NewWebViewDetails, ScreenGeometry, ScreenshotCaptureError, Scroll,
-    Theme, TraversalId, UrlRequest, ViewportDetails, WebViewPoint, WebViewRect,
+    ContextMenuAction, ContextMenuItem, Cursor as CursorInternal, CursorMetadata,
+    EmbedderControlId, EmbedderControlRequest, Image, InputEvent, InputEventAndId, InputEventId,
+    JSValue, JavaScriptEvaluationError, LoadStatus, MediaSessionActionType, NamedCursor,
+    NewWebViewDetails, ScreenGeometry, ScreenshotCaptureError, Scroll, Theme, TraversalId,
+    UrlRequest, ViewportDetails, WebViewPoint, WebViewRect,
 };
 use euclid::{Scale, Size2D};
 use image::RgbaImage;
-use log::debug;
+use log::{debug, warn};
 use paint_api::WebViewTrait;
 use paint_api::rendering_context::RenderingContext;
 use servo_base::Epoch;
 use servo_base::generic_channel::GenericSender;
-use servo_base::id::WebViewId;
+use servo_base::id::{CursorId, WebViewId};
 use servo_config::pref;
 use servo_constellation_traits::{
     EmbedderToConstellationMessage, HistoryTraversalSource, SessionHistoryTraversalRequest,
@@ -126,7 +129,6 @@ pub(crate) struct WebViewInner {
     /// which could cause re-entrant `RefCell` borrows. See
     /// [`WebView::note_accessibility_viewport_changed()`].
     accessibility_viewport_changed: Cell<bool>,
-
     rendering_context: Rc<dyn RenderingContext>,
     user_content_manager: Option<Rc<UserContentManager>>,
     hidpi_scale_factor: Scale<f32, DeviceIndependentPixel, DevicePixel>,
@@ -137,13 +139,13 @@ pub(crate) struct WebViewInner {
     focused: bool,
     animating: bool,
     cursor: Cursor,
-
+    /// Registry of custom cursors mapped via their [`CursorId`]. Image data is stored in a `Rc` and
+    /// can then be shared with all custom cursors that use the same image.
+    cursor_registry: HashMap<CursorId, Cursor>,
     /// The back / forward list of this WebView.
     back_forward_list: Vec<Url>,
-
     /// The current index in the back / forward list.
     back_forward_list_index: usize,
-
     /// The current opened context menu.
     open_context_menu: Cell<Option<EmbedderControlId>>,
 }
@@ -191,7 +193,8 @@ impl WebView {
             favicon: None,
             focused: true,
             animating: false,
-            cursor: Cursor::Pointer,
+            cursor: Cursor::Named(NamedCursor::Pointer),
+            cursor_registry: Default::default(),
             back_forward_list: Default::default(),
             back_forward_list_index: 0,
             user_content_manager: builder.user_content_manager.clone(),
@@ -418,15 +421,57 @@ impl WebView {
     /// can use [`WebViewDelegate::notify_cursor_changed`] to subscribe to changes in
     /// the  [`WebView`]'s cursor.
     pub fn cursor(&self) -> Cursor {
-        self.inner().cursor
+        self.inner().cursor.clone()
     }
 
-    pub(crate) fn set_cursor(self, new_value: Cursor) {
-        if self.inner().cursor == new_value {
-            return;
+    /// Registers a new custom cursor in the cursor registry.
+    pub(crate) fn register_cursor(
+        self,
+        cursor_id: CursorId,
+        image: Image,
+        metadata: CursorMetadata,
+    ) {
+        // Store and create the reference to the image.
+        self.inner_mut().cursor_registry.insert(
+            cursor_id,
+            Cursor::Image(CustomCursorImage::new(cursor_id, Rc::new(image), metadata)),
+        );
+    }
+
+    pub(crate) fn set_cursor(self, internal_cursor: CursorInternal) {
+        let cursor = match internal_cursor {
+            CursorInternal::Named(cursor) => Cursor::Named(cursor),
+            CursorInternal::Image(cursor_id) => {
+                let Some(cursor) = self.inner().cursor_registry.get(&cursor_id).cloned() else {
+                    warn!("No cursor image registered for cursor id {:?}", cursor_id);
+                    return;
+                };
+                cursor
+            },
+        };
+        if self.inner().cursor != cursor {
+            self.inner_mut().cursor = cursor.clone();
+            self.delegate().notify_cursor_changed(self, cursor);
         }
-        self.inner_mut().cursor = new_value;
-        self.delegate().notify_cursor_changed(self, new_value);
+    }
+
+    pub(crate) fn clear_cursors(self, cursor_ids: Vec<CursorId>) {
+        let current_cursor_id = match &self.inner().cursor {
+            Cursor::Named(..) => None,
+            Cursor::Image(cursor_image) => Some(cursor_image.cursor_id),
+        };
+
+        for id in &cursor_ids {
+            if current_cursor_id == Some(*id) {
+                self.inner_mut().cursor = Cursor::default();
+                self.delegate()
+                    .notify_cursor_changed(self.clone(), Cursor::default());
+            }
+            self.inner_mut().cursor_registry.remove(id);
+        }
+
+        self.delegate()
+            .notify_custom_cursors_removed(self, &cursor_ids);
     }
 
     /// Notify Servo that this [`WebView`] has gained or lost system focus.
@@ -1232,5 +1277,70 @@ impl WebViewBuilder {
     /// Create the [`WebView`] using the configuration specified in this [`WebViewBuilder`].
     pub fn build(self) -> WebView {
         WebView::new(self)
+    }
+}
+
+/// A cursor image fetched from a URL.
+#[derive(Clone)]
+pub struct CustomCursorImage {
+    cursor_id: CursorId,
+    image: Rc<Image>,
+    metadata: CursorMetadata,
+}
+
+impl CustomCursorImage {
+    pub fn new(
+        cursor_id: CursorId,
+        image: Rc<Image>,
+        metadata: CursorMetadata,
+    ) -> CustomCursorImage {
+        CustomCursorImage {
+            cursor_id,
+            image,
+            metadata,
+        }
+    }
+
+    pub fn image(&self) -> &Image {
+        &self.image
+    }
+
+    pub fn id(&self) -> CursorId {
+        self.cursor_id
+    }
+
+    pub fn metadata(&self) -> &CursorMetadata {
+        &self.metadata
+    }
+}
+
+impl Debug for CustomCursorImage {
+    fn fmt(&self, f: &mut Formatter<'_>) -> FmtResult {
+        f.debug_struct("CustomCursorImage")
+            .field("width", &self.image.width)
+            .field("height", &self.image.height)
+            .field("format", &self.image.format)
+            .field("metadata", &self.metadata)
+            .finish()
+    }
+}
+
+impl PartialEq for CustomCursorImage {
+    fn eq(&self, other: &Self) -> bool {
+        self.cursor_id == other.cursor_id && self.metadata == other.metadata
+    }
+}
+
+/// A cursor for the window. This is different from a CSS cursor (see
+/// `CursorKind`) in that it has no `Auto` value.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cursor {
+    Named(NamedCursor),
+    Image(CustomCursorImage),
+}
+
+impl Default for Cursor {
+    fn default() -> Self {
+        Cursor::Named(NamedCursor::default())
     }
 }

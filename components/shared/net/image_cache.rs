@@ -43,12 +43,14 @@ pub trait FontResolver: Sync + Send + MallocSizeOf {
 
 pub type VectorImageId = PendingImageId;
 
-// Represents either a raster image for which the pixel data is available
-// or a vector image for which only the natural dimensions are available
-// and thus requires a further rasterization step to render.
+/// Represents either a raster image for which the pixel data is available or a vector image for
+/// which only the natural dimensions are available and thus requires a further rasterization step
+/// to render.
 #[derive(Clone, Debug, MallocSizeOf)]
 pub enum Image {
+    /// A rasterized image. Pixel data is stored with premultiplied alpha.
     Raster(#[conditional_malloc_size_of] Arc<RasterImage>),
+    /// A vector image that must be rasterized before it can be displayed.
     Vector(VectorImage),
 }
 

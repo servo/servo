@@ -9,11 +9,11 @@ use std::mem;
 use std::time::{Duration, Instant};
 
 use embedder_traits::{
-    Cursor, EditingAction, EmbedderMsg, ImeEvent, InputEvent, InputEventId, InputEventOutcome,
-    InputEventResult, KeyboardEvent as EmbedderKeyboardEvent, MouseButton, MouseButtonAction,
-    MouseButtonEvent, MouseLeftViewportEvent, MouseMoveEvent, TouchEvent as EmbedderTouchEvent,
-    TouchEventType, TouchId, TouchPointerType, UntrustedNodeAddress,
-    WheelEvent as EmbedderWheelEvent,
+    Cursor, CursorMetadata, EditingAction, EmbedderMsg, ImeEvent, InputEvent, InputEventId,
+    InputEventOutcome, InputEventResult, KeyboardEvent as EmbedderKeyboardEvent, MouseButton,
+    MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent, MouseMoveEvent,
+    TouchEvent as EmbedderTouchEvent, TouchEventType, TouchId, TouchPointerType,
+    UntrustedNodeAddress, WheelEvent as EmbedderWheelEvent,
 };
 #[cfg(feature = "gamepad")]
 use embedder_traits::{
@@ -26,6 +26,12 @@ use keyboard_types::{
     Code, Key, KeyState, KeyboardEvent as KeyboardTypesEvent, Modifiers, NamedKey,
 };
 use layout_api::{HitTestFlags, ScrollContainerQueryFlags, node_id_from_scroll_id};
+use log::warn;
+use net_traits::image_cache::{
+    Image, ImageCacheResult, ImageOrMetadataAvailable, ImageResponse, PendingImageId,
+};
+use net_traits::request::InternalRequest;
+use pixels::PixelFormat;
 use rustc_hash::FxHashMap;
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::DocumentBinding::DocumentMethods;
@@ -42,13 +48,17 @@ use script_bindings::num::Finite;
 use script_bindings::root::{Dom, DomRoot, DomSlice};
 use script_bindings::str::DOMString;
 use script_traits::{ConstellationInputEvent, MouseButtons};
+use servo_base::generic_channel::GenericSharedMemory;
+use servo_base::id::CursorId;
 use servo_config::pref;
 use servo_constellation_traits::{
     KeyboardScroll, LoadData, NavigationHistoryBehavior, ScriptToConstellationMessage,
 };
 use servo_url::ServoUrl;
 use style::Atom;
+use style::values::computed::Image as StyleImage;
 use style_traits::CSSPixel;
+use url::Url;
 use webrender_api::ExternalScrollId;
 
 #[cfg(feature = "gamepad")]
@@ -69,10 +79,11 @@ use crate::dom::gamepad::gamepadevent::GamepadEventType;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::htmldialogelement::HTMLDialogElement;
 use crate::dom::html::htmlelement::HTMLElement;
-use crate::dom::html::links::htmlhyperlinkelementutils::HyperlinkElement;
 use crate::dom::inputevent::HitTestResult;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::keyboardevent::KeyboardEvent;
+use crate::dom::layout_image::fetch_image_for_layout;
+use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElement;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{self, Node, NodeTraits};
 use crate::dom::pointerevent::{PointerEvent, PointerId};
@@ -210,6 +221,19 @@ struct PendingInputEvents {
     coalesced_wheel_event_ids: Vec<InputEventId>,
 }
 
+#[derive(Clone, Debug, Hash, Eq, PartialEq, MallocSizeOf)]
+struct CustomCursorKey {
+    url: Url,
+    hotspot: Option<(u32, u32)>,
+}
+
+#[derive(MallocSizeOf)]
+enum CustomCursorFetchResult {
+    Fail,
+    Pending,
+    Loaded(CursorId),
+}
+
 /// The [`DocumentEventHandler`] is a structure responsible for handling input events for
 /// the [`crate::Document`] and storing data related to event handling. It exists to
 /// decrease the size of the [`crate::Document`] structure.
@@ -242,6 +266,11 @@ pub(crate) struct DocumentEventHandler {
     /// by the cursor.
     #[no_trace]
     current_cursor: Cell<Option<Cursor>>,
+    /// Registry of decoded cursor images. This is populated on demand when the user hovers over an
+    /// item that uses a custom cursor image. The cursor image data is sent to the embedder for
+    /// storage.
+    #[no_trace]
+    custom_cursor_registry: DomRefCell<FxHashMap<CustomCursorKey, CustomCursorFetchResult>>,
     /// <http://w3c.github.io/touch-events/#dfn-active-touch-point>
     active_touch_points: DomRefCell<Vec<Dom<Touch>>>,
     /// Whether the current touch sequence may still generate compatibility mouse events.
@@ -281,6 +310,7 @@ impl DocumentEventHandler {
             most_recently_clicked_element: Default::default(),
             most_recent_mousemove_point: Default::default(),
             current_cursor: Default::default(),
+            custom_cursor_registry: Default::default(),
             active_touch_points: Default::default(),
             touch_sequence_click_allowed: Cell::new(true),
             active_keyboard_modifiers: Default::default(),
@@ -346,6 +376,16 @@ impl DocumentEventHandler {
             .borrow()
             .pending_input_events
             .is_empty()
+    }
+
+    fn insert_custom_cursor(
+        &self,
+        key: &CustomCursorKey,
+        cursor_fetch_result: CustomCursorFetchResult,
+    ) -> Option<CustomCursorFetchResult> {
+        self.custom_cursor_registry
+            .borrow_mut()
+            .insert(key.clone(), cursor_fetch_result)
     }
 
     pub(crate) fn alternate_action_keyboard_modifier_active(&self) -> bool {
@@ -541,6 +581,208 @@ impl DocumentEventHandler {
         ));
     }
 
+    /// Clear any loaded cursors from the cursor registry and instructs the embedder to
+    /// clear any references to those cursors.
+    pub(crate) fn clear_custom_cursors(&self) {
+        let cursors = self
+            .custom_cursor_registry
+            .borrow_mut()
+            .drain()
+            .filter_map(|(_, cursor_fetch_status)| {
+                if let CustomCursorFetchResult::Loaded(cursor_id) = cursor_fetch_status {
+                    Some(cursor_id)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+
+        if cursors.is_empty() {
+            return;
+        }
+
+        self.window
+            .send_to_embedder(EmbedderMsg::ClearCursors(self.window.webview_id(), cursors));
+    }
+
+    fn process_hit_test_cursor(&self, hit_test_result: &HitTestResult) -> Cursor {
+        // Process cursor images, looking for the first one that is in the registry, fallback to
+        // querying from the image cache
+        hit_test_result
+            .custom_cursors
+            .iter()
+            .find_map(|cursor_image| {
+                let StyleImage::Url(url) = &cursor_image.image else {
+                    return None;
+                };
+                let url = url.url()?;
+
+                let hotspot = if cursor_image.has_hotspot {
+                    Some((cursor_image.hotspot_x as u32, cursor_image.hotspot_y as u32))
+                } else {
+                    None
+                };
+
+                let key = CustomCursorKey {
+                    url: (**url).clone(),
+                    hotspot,
+                };
+
+                if let Some(cursor_fetch_result) =
+                    self.custom_cursor_registry.borrow_mut().get(&key)
+                {
+                    match cursor_fetch_result {
+                        CustomCursorFetchResult::Fail | CustomCursorFetchResult::Pending => None,
+                        CustomCursorFetchResult::Loaded(cursor_id) => {
+                            Some(Cursor::Image(*cursor_id))
+                        },
+                    }
+                } else {
+                    self.handle_cursor_url(&hit_test_result.node, key)
+                }
+            })
+            .unwrap_or(Cursor::Named(hit_test_result.named_cursor))
+    }
+
+    fn handle_cursor_url(&self, node: &Node, key: CustomCursorKey) -> Option<Cursor> {
+        let cache_result = self.window.image_cache().get_cached_image_status(
+            ServoUrl::from_url(key.url.clone()),
+            self.window.origin().immutable(),
+            None,
+        );
+        match cache_result {
+            ImageCacheResult::Available(ImageOrMetadataAvailable::ImageAvailable {
+                image, ..
+            }) => self.process_cursor_image_response(image, key),
+            ImageCacheResult::Available(ImageOrMetadataAvailable::MetadataAvailable(_, id)) |
+            ImageCacheResult::Pending(id) => {
+                // If there are no cursor image callbacks associated with this pending image id,
+                // register a callback and add a listener for the image load response.
+                self.register_cursor_image_cache_callback(id, key);
+                None
+            },
+            ImageCacheResult::ReadyForRequest(id) => {
+                // If the result is ReadyForRequest, then there are no pending loads for this image
+                // id. Register a callback and add a listener, then trigger the fetch job.
+                let url = key.url.clone().into();
+                self.register_cursor_image_cache_callback(id, key);
+                fetch_image_for_layout(
+                    url,
+                    node,
+                    id,
+                    InternalRequest::No,
+                    self.window.image_cache().clone(),
+                );
+                None
+            },
+            ImageCacheResult::FailedToLoadOrDecode => {
+                self.insert_custom_cursor(&key, CustomCursorFetchResult::Fail);
+                None
+            },
+        }
+    }
+
+    fn register_cursor_image_cache_callback(&self, id: PendingImageId, key: CustomCursorKey) {
+        self.insert_custom_cursor(&key, CustomCursorFetchResult::Pending);
+
+        let document = self.window.Document();
+        self.window
+            .register_image_cache_listener(id, move |response, cx| {
+                // If the Document is no longer tracking the load of this cursor then exit early.
+                let event_handler = document.event_handler();
+                if !matches!(
+                    event_handler.custom_cursor_registry.borrow().get(&key),
+                    Some(CustomCursorFetchResult::Pending)
+                ) {
+                    return;
+                }
+
+                let image = match response.response {
+                    ImageResponse::Loaded(image, ..) => image,
+                    ImageResponse::MetadataLoaded(..) => {
+                        return;
+                    },
+                    ImageResponse::FailedToLoadOrDecode => {
+                        event_handler.insert_custom_cursor(&key, CustomCursorFetchResult::Fail);
+                        return;
+                    },
+                };
+
+                event_handler.process_cursor_image_response(image, key.clone());
+
+                // Trigger a new hit test to update the cursor, if necessary
+                event_handler.handle_refresh_cursor(cx);
+            })
+    }
+
+    /// Rasterizes a loaded cursor file if necessary and notifies the embedder about it.
+    fn process_cursor_image_response(&self, image: Image, key: CustomCursorKey) -> Option<Cursor> {
+        let send_rasterized_cursor_image_to_embedder =
+            |raster_image: &pixels::RasterImage| -> Cursor {
+                let frame = raster_image.first_frame();
+                let format = match raster_image.format {
+                    PixelFormat::K8 => embedder_traits::PixelFormat::K8,
+                    PixelFormat::KA8 => embedder_traits::PixelFormat::KA8,
+                    PixelFormat::RGB8 => embedder_traits::PixelFormat::RGB8,
+                    PixelFormat::RGBA8 => embedder_traits::PixelFormat::RGBA8,
+                    PixelFormat::BGRA8 => embedder_traits::PixelFormat::BGRA8,
+                };
+
+                let embedder_image = embedder_traits::Image::new(
+                    frame.width,
+                    frame.height,
+                    std::sync::Arc::new(GenericSharedMemory::from_arc_vec(
+                        raster_image.bytes.clone(),
+                    )),
+                    raster_image.frames[0].byte_range.clone(),
+                    format,
+                );
+                let cursor_id = CursorId::new();
+                let _ = self.insert_custom_cursor(&key, CustomCursorFetchResult::Loaded(cursor_id));
+
+                // From <https://drafts.csswg.org/css-ui-3/#cursor>:
+                // > If the values are omitted, then the natural hotspot defined inside the
+                // > image resource itself is used. If it has no natural hotspot, the top left
+                // > corner of the image is used, as if 0 0 were provided.
+                //
+                // > If the X or Y coordinates of the hotspot (whether specified explicitly or taken
+                // > from the image) fall outside of the cursor image, they must be clamped
+                // > (independently) to fit.
+                let hotspot = key
+                    .hotspot
+                    .map(|(x, y)| {
+                        (
+                            x.min(embedder_image.width.saturating_sub(1)),
+                            y.min(embedder_image.height.saturating_sub(1)),
+                        )
+                    })
+                    .unwrap_or_default();
+
+                // Register the cursor in the embedder
+                self.window.send_to_embedder(EmbedderMsg::RegisterCursor(
+                    self.window.webview_id(),
+                    cursor_id,
+                    embedder_image,
+                    CursorMetadata {
+                        url: key.url,
+                        hotspot,
+                    },
+                ));
+                Cursor::Image(cursor_id)
+            };
+
+        match image {
+            Image::Raster(raster_image) => {
+                Some(send_rasterized_cursor_image_to_embedder(&raster_image))
+            },
+            Image::Vector(_) => {
+                // TODO: Handle vector images
+                error!("Custom cursor icons currently do not support vector images!");
+                None
+            },
+        }
+    }
+
     fn handle_mouse_left_viewport_event(
         &self,
         cx: &mut JSContext,
@@ -732,7 +974,7 @@ impl DocumentEventHandler {
         }
 
         // Update the cursor when the mouse moves, if it has changed.
-        self.set_cursor(Some(hit_test_result.cursor));
+        self.set_cursor(Some(self.process_hit_test_cursor(&hit_test_result)));
 
         let Some(new_target) = hit_test_result
             .node
@@ -989,7 +1231,7 @@ impl DocumentEventHandler {
             return;
         };
 
-        self.set_cursor(Some(hit_test_result.cursor));
+        self.set_cursor(Some(self.process_hit_test_cursor(&hit_test_result)));
     }
 
     fn set_active_element(&self, no_gc: &NoGC, original_target: &Element) {
