@@ -620,6 +620,7 @@ impl<'dom> NodeExt<'dom> for ServoLayoutNode<'dom> {
                 load_time: self.load_time(),
                 image: resource,
                 showing_broken_image_icon: self.showing_broken_image_icon(),
+                is_alt_text_icon: false,
                 url: self.image_url(),
             },
             PhysicalSize::new(width, height),
