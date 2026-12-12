@@ -201,8 +201,9 @@ impl From<ServoLayoutNode<'_>> for BaseFragmentInfo {
                     flags.insert(FragmentFlags::IS_TABLE_TH_OR_TD_ELEMENT);
                 },
                 &local_name!("input") => {
-                    flags.insert(FragmentFlags::IS_INPUT_ELEMENT);
-                    if element
+                    if node.is_textual_or_password_input() {
+                        flags.insert(FragmentFlags::IS_TEXTUAL_OR_PASSWORD_INPUT_ELEMENT);
+                    } else if element
                         .attribute(&ns!(), &local_name!("type"))
                         .is_some_and(|attr| {
                             matches!(
@@ -282,8 +283,9 @@ bitflags! {
         /// Whether or not this is a table cell that is part of a collapsed row or column.
         /// In that case it should not be painted.
         const IS_COLLAPSED = 1 << 11;
-        /// Whether or not the node that created this Fragment is a `<input>` element.
-        const IS_INPUT_ELEMENT = 1 << 12;
+        /// Whether or not the node that created this Fragment is a `<input>` element
+        /// with a textual or password type.
+        const IS_TEXTUAL_OR_PASSWORD_INPUT_ELEMENT = 1 << 12;
         /// Whether this is a <button> element, or an <input> that uses button layout.
         const IS_BUTTON = 1 << 13;
         /// Whether or not the element that created this fragment has the `containertiming`

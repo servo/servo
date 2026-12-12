@@ -741,7 +741,8 @@ impl<'a> BoxFragmentWithStyle<'a> {
         // table tracks with `visibility: collapse`) should not contribute to scrollable
         // overflow. This behavior matches Chrome, but not Firefox.
         // See https://github.com/w3c/csswg-drafts/issues/12689
-        if self.base.flags.contains(FragmentFlags::IS_COLLAPSED) {
+        let flags = self.base.flags;
+        if flags.contains(FragmentFlags::IS_COLLAPSED) {
             return Rect::zero();
         }
 
@@ -804,9 +805,8 @@ impl<'a> BoxFragmentWithStyle<'a> {
         //
         // TODO: For input elements, we also disable the padding in the inline direction, as we
         // do not have a way to scroll the textual input element in inline direction yet.
-        let should_include_additional_padding =
-            self.style().establishes_scroll_container(self.base.flags) &&
-                !self.base.flags.intersects(FragmentFlags::IS_INPUT_ELEMENT);
+        let should_include_additional_padding = self.style().establishes_scroll_container(flags) &&
+            !flags.intersects(FragmentFlags::IS_TEXTUAL_OR_PASSWORD_INPUT_ELEMENT);
 
         if should_include_additional_padding {
             scrollable_overflow = self

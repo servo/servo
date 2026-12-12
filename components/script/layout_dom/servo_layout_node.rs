@@ -355,6 +355,12 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
         }
     }
 
+    fn is_textual_or_password_input(&self) -> bool {
+        self.node
+            .downcast::<HTMLInputElement>()
+            .is_some_and(|input| input.is_textual_or_password())
+    }
+
     fn set_uses_content_attribute_with_attr(&self, uses_content_attribute_with_attr: bool) {
         unsafe {
             self.node.set_flag(

@@ -55,21 +55,13 @@ input[type="radio"]:disabled {
   border: none;
 }
 
-/* FIXME(#36982): Use `display: block; align-content: center` instead of flex. */
 input::-servo-text-control-inner-container {
-  display: flex;
-  block-size: stretch;
   pointer-events: none;
   position: relative;
 }
 
 input::-servo-text-control-inner-editor,
 input::placeholder {
-  /* This limits the block size of the inner div to that of the text size so that
-     it can be centered in the container. This is only necessary for <input>. */
-  block-size: fit-content !important;
-  inset-block: 0 !important;
-  margin-block: auto !important;
   white-space: pre;
 }
 
@@ -77,7 +69,6 @@ input::-servo-text-control-inner-editor,
 input::placeholder,
 textarea::-servo-text-control-inner-editor,
 textarea::placeholder {
-  min-inline-size: stretch;
   overflow-wrap: normal;
 }
 

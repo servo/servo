@@ -271,6 +271,9 @@ pub trait LayoutNode<'dom>: Copy + Debug + NodeInfo + Send + Sync {
     /// Otherwise, returns None.
     fn input_size(&self) -> Option<u32>;
 
+    /// Whether this node is an `<input>` element with a textual or password type.
+    fn is_textual_or_password_input(&self) -> bool;
+
     /// Whether this is a container for the text within a single-line text input. This
     /// is used to solve the special case of line height for a text entry widget.
     /// <https://html.spec.whatwg.org/multipage/#the-input-element-as-a-text-entry-widget>
