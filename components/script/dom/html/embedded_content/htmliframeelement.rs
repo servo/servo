@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use content_security_policy::NavigationCheckType;
 use content_security_policy::sandboxing_directive::{
     SandboxingFlagSet, parse_a_sandboxing_directive,
 };
@@ -258,6 +259,7 @@ impl HTMLIFrameElement {
                         &this.owner_global(),
                         &window_proxy.global(),
                         &mut load_data,
+                        NavigationCheckType::Other,
                         Some(this.upcast()),
                         Some(mode == ProcessingMode::FirstTime),
                     ) {

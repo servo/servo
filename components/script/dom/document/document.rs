@@ -19,7 +19,9 @@ use std::time::Duration;
 use atomic_refcell::{AtomicRef, AtomicRefCell};
 use bitflags::bitflags;
 use content_security_policy::sandboxing_directive::SandboxingFlagSet;
-use content_security_policy::{CspList, Policy as CspPolicy, PolicyDisposition};
+use content_security_policy::{
+    CspList, NavigationCheckType, Policy as CspPolicy, PolicyDisposition,
+};
 use cookie::Cookie;
 use data_url::mime::Mime;
 #[cfg(feature = "devtools")]
@@ -351,6 +353,7 @@ impl RefreshRedirectDue {
             NavigationHistoryBehavior::Replace,
             false,
             load_data,
+            NavigationCheckType::Other,
         );
     }
 }
