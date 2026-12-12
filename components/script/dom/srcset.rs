@@ -29,7 +29,9 @@ use crate::dom::{Document, Element, Node};
 
 /// Supported image MIME types as defined by
 /// <https://mimesniff.spec.whatwg.org/#image-mime-type>.
-/// Keep this in sync with 'detect_image_format' from components/pixels/lib.rs
+///
+/// Keep this in sync with 'detect_image_format' from components/pixels/lib.rs.
+/// We are deliberately not including ico or cur support here.
 const SUPPORTED_IMAGE_MIME_TYPES: &[&str] = &[
     "image/bmp",
     "image/gif",

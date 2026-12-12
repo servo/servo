@@ -956,8 +956,9 @@ pub trait WebViewDelegate {
     /// The [`Cursor`] of the currently loaded page in this [`WebView`] has changed. The new
     /// cursor can be accessed via [`WebView::cursor`].
     fn notify_cursor_changed(&self, _webview: WebView, _cursor: Cursor) {}
-    /// The cached custom cursor in this [`WebView`] have been removed from the stored registry.
-    fn notify_custom_cursor_removed(&self, _webview: WebView, _cursors: Vec<CursorId>) {}
+    /// The given cached custom cursors in this [`WebView`] have been removed from the stored registry.
+    /// The client should do any necessary cleanup to remove references to these cursors.
+    fn notify_custom_cursors_removed(&self, _webview: WebView, _cursors: &[CursorId]) {}
     /// The favicon of the currently loaded page in this [`WebView`] has changed. The new
     /// favicon [`Image`](embedder_traits::Image) can accessed via [`WebView::favicon`].
     fn notify_favicon_changed(&self, _webview: WebView) {}

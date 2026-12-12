@@ -3557,7 +3557,7 @@ impl Window {
                 RootedSelectionBoundary::new_with_utf32_offset(from_opaque_node(node), offset)
             }),
             named_cursor: item.named_cursor,
-            cursor_images: item.cursor_images,
+            custom_cursors: item.custom_cursors,
             point_in_node: item.point_in_target,
             point_in_frame,
             point_relative_to_initial_containing_block,

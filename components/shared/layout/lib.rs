@@ -1007,8 +1007,9 @@ pub struct HitTestResultItem {
     pub point_in_target: Point2D<f32, CSSPixel>,
     /// The [`NamedCursor`] defined on the item that is hit by this hit test result.
     pub named_cursor: NamedCursor,
-    /// All cursor image URLs defined on the item that is hit by this hit test result.
-    pub cursor_images: Vec<CursorImage>,
+    /// All custom cursor images defined on the item that is hit by this hit test result. These
+    /// include a hotspot and a URL.
+    pub custom_cursors: Vec<CursorImage>,
 }
 
 #[derive(Debug, Default, MallocSizeOf)]

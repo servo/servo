@@ -124,7 +124,12 @@ impl Drop for TooltipTimer {
         }
     }
 }
-type CustomCursorKey = (CursorId, Option<(u16, u16)>);
+
+struct CachedCustomCursor {
+    id: CursorId,
+
+    cursor: CustomCursor,
+}
 
 pub struct HeadedWindow {
     /// The [`EventLoopProxy`] for this [`HeadedWindow`].
@@ -171,12 +176,12 @@ pub struct HeadedWindow {
     /// The position of the mouse cursor after the most recent `MouseMove` event.
     last_mouse_position: Cell<Option<Point2D<f32, DeviceIndependentPixel>>>,
     tooltip_timer: TooltipTimer,
-    /// Current Cursor Type
+    /// The current cursor used for this window.
     current_cursor: RefCell<Cursor>,
-    /// Boolean to track if cursor has been updated.
+    /// Whether or not the cursor should be updated during the next repaint.
     cursor_updated: Cell<bool>,
-    /// Cached winit CustomCursor
-    current_custom_cursor: RefCell<Option<(CustomCursorKey, CustomCursor)>>,
+    /// A cached custom cursor, to prevent having to send custom cursors to winit constantly.
+    current_custom_cursor: RefCell<Option<CachedCustomCursor>>,
 }
 
 impl HeadedWindow {
@@ -360,36 +365,24 @@ impl HeadedWindow {
                 NamedCursor::AllScroll => self.set_winit_window_cursor(CursorIcon::AllScroll),
                 NamedCursor::ZoomIn => self.set_winit_window_cursor(CursorIcon::ZoomIn),
                 NamedCursor::ZoomOut => self.set_winit_window_cursor(CursorIcon::ZoomOut),
-                NamedCursor::None => {
-                    *self.current_custom_cursor.borrow_mut() = None;
-                    self.winit_window.set_cursor_visible(false);
-                },
+                NamedCursor::None => self.winit_window.set_cursor_visible(false),
             },
             // For the url case, we can only set the winit cursor with the event loop.
             Cursor::Image(custom_cursor) => {
-                let custom_cursor_key = {
-                    (
-                        custom_cursor.id(),
-                        custom_cursor
-                            .metadata()
-                            .hotspot
-                            .map(|(x, y)| (x.to_px() as u16, y.to_px() as u16)),
-                    )
-                };
                 // If the cursor matches the current cached custom cursor, use that.
+                if let Some(cached_custom_cursor) = &*self.current_custom_cursor.borrow() &&
+                    cached_custom_cursor.id == custom_cursor.id()
                 {
-                    let current_custom_cursor = self.current_custom_cursor.borrow();
-                    let cached = current_custom_cursor
-                        .as_ref()
-                        .filter(|(key, _)| *key == custom_cursor_key)
-                        .map(|(_, cursor)| cursor);
-                    if let Some(cursor) = cached {
-                        return self.set_winit_window_cursor(cursor.clone());
-                    }
+                    return self.set_winit_window_cursor(cached_custom_cursor.cursor.clone());
                 }
-                let cursor_image = custom_cursor.image();
-                let hotspot = custom_cursor_key.1.unwrap_or(Default::default());
 
+                let hotspot = custom_cursor.metadata().hotspot;
+                let hotspot = (
+                    hotspot.0.min(u16::MAX as u32) as u16,
+                    hotspot.1.min(u16::MAX as u32) as u16,
+                );
+
+                let cursor_image = custom_cursor.image();
                 match CustomCursor::from_rgba(
                     cursor_image.unmultiply_data(),
                     cursor_image.width as u16,
@@ -399,8 +392,11 @@ impl HeadedWindow {
                 ) {
                     Ok(source) => {
                         let cursor = event_loop.create_custom_cursor(source);
-                        *self.current_custom_cursor.borrow_mut() =
-                            Some((custom_cursor_key, cursor.clone()));
+                        let cached_custom_cursor = CachedCustomCursor {
+                            id: custom_cursor.id(),
+                            cursor: cursor.clone(),
+                        };
+                        *self.current_custom_cursor.borrow_mut() = Some(cached_custom_cursor);
                         self.set_winit_window_cursor(cursor);
                     },
                     Err(error) => {
@@ -1144,24 +1140,13 @@ impl PlatformWindow for HeadedWindow {
         }
     }
 
-    fn clear_custom_cursors(&self, cursors: Vec<CursorId>) {
-        let custom_cursor_cleared = {
-            let mut custom_cursor = self.current_custom_cursor.borrow_mut();
-            let Some(((cursor_id, _), _)) = *custom_cursor else {
-                return;
-            };
-            let cleared = cursors.contains(&cursor_id);
-            if cleared {
-                *custom_cursor = None;
-            }
-            cleared
-        };
-        if custom_cursor_cleared {
-            // If the current cursor is custom it must be using the cached custom cursor.
-            // If we have cleared the cached cursor then we must reset the cursor.
-            if matches!(*self.current_cursor.borrow(), Cursor::Image(_)) {
-                self.reset_cursor();
-            }
+    fn clear_custom_cursors(&self, cursors: &[CursorId]) {
+        let mut current = self.current_custom_cursor.borrow_mut();
+        if current
+            .as_ref()
+            .is_some_and(|current| cursors.contains(&current.id))
+        {
+            *current = None;
         }
     }
 

@@ -129,7 +129,6 @@ pub(crate) struct WebViewInner {
     /// which could cause re-entrant `RefCell` borrows. See
     /// [`WebView::note_accessibility_viewport_changed()`].
     accessibility_viewport_changed: Cell<bool>,
-
     rendering_context: Rc<dyn RenderingContext>,
     user_content_manager: Option<Rc<UserContentManager>>,
     hidpi_scale_factor: Scale<f32, DeviceIndependentPixel, DevicePixel>,
@@ -140,16 +139,13 @@ pub(crate) struct WebViewInner {
     focused: bool,
     animating: bool,
     cursor: Cursor,
-    /// Registry of custom cursors mapped to its CursorId.
-    /// Image data is stored in a Rc and can then be shared amongst cursors.
-    /// A cursor can be shared via the WebviewDelegate.
+    /// Registry of custom cursors mapped via their [`CursorId`]. Image data is stored in a `Rc` and
+    /// can then be shared with all custom cursors that use the same image.
     cursor_registry: HashMap<CursorId, Cursor>,
     /// The back / forward list of this WebView.
     back_forward_list: Vec<Url>,
-
     /// The current index in the back / forward list.
     back_forward_list_index: usize,
-
     /// The current opened context menu.
     open_context_menu: Cell<Option<EmbedderControlId>>,
 }
@@ -460,21 +456,22 @@ impl WebView {
     }
 
     pub(crate) fn clear_cursors(self, cursor_ids: Vec<CursorId>) {
-        let current_cursor_id = if let Cursor::Image(cursor_image) = &self.inner().cursor {
-            Some(cursor_image.cursor_id)
-        } else {
-            None
+        let current_cursor_id = match &self.inner().cursor {
+            Cursor::Named(..) => None,
+            Cursor::Image(cursor_image) => Some(cursor_image.cursor_id),
         };
+
         for id in &cursor_ids {
-            if let Some(current_id) = current_cursor_id &&
-                current_id == *id
-            {
+            if current_cursor_id == Some(*id) {
                 self.inner_mut().cursor = Cursor::default();
+                self.delegate()
+                    .notify_cursor_changed(self.clone(), Cursor::default());
             }
             self.inner_mut().cursor_registry.remove(id);
         }
+
         self.delegate()
-            .notify_custom_cursor_removed(self, cursor_ids);
+            .notify_custom_cursors_removed(self, &cursor_ids);
     }
 
     /// Notify Servo that this [`WebView`] has gained or lost system focus.
@@ -1288,7 +1285,7 @@ impl WebViewBuilder {
 pub struct CustomCursorImage {
     cursor_id: CursorId,
     image: Rc<Image>,
-    metadata: Rc<RefCell<CursorMetadata>>,
+    metadata: CursorMetadata,
 }
 
 impl CustomCursorImage {
@@ -1300,7 +1297,7 @@ impl CustomCursorImage {
         CustomCursorImage {
             cursor_id,
             image,
-            metadata: Rc::new(RefCell::new(metadata)),
+            metadata,
         }
     }
 
@@ -1312,8 +1309,8 @@ impl CustomCursorImage {
         self.cursor_id
     }
 
-    pub fn metadata(&self) -> Ref<'_, CursorMetadata> {
-        self.metadata.borrow()
+    pub fn metadata(&self) -> &CursorMetadata {
+        &self.metadata
     }
 }
 

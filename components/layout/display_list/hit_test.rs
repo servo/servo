@@ -284,12 +284,12 @@ impl Fragment {
                         fragment_rect.origin.y.to_f32_px(),
                     );
 
-                let (cursor_icon, cursor_images) = cursor(style, auto_cursor);
+                let (named_cursor, custom_cursors) = cursor(style, auto_cursor);
                 hit_test.items.push(HitTestResultItem {
                     node: tag.node,
                     point_in_target,
-                    named_cursor: cursor_icon,
-                    cursor_images,
+                    named_cursor,
+                    custom_cursors,
                 });
 
                 // Selection boundaries cannot intersect generated content, which is what

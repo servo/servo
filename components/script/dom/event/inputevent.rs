@@ -149,7 +149,7 @@ pub(crate) struct HitTestResult {
     pub node: DomRoot<Node>,
     pub dom_position_for_selection: Option<RootedSelectionBoundary>,
     pub named_cursor: NamedCursor,
-    pub cursor_images: Vec<CursorImage>,
+    pub custom_cursors: Vec<CursorImage>,
     pub point_in_node: Point2D<f32, CSSPixel>,
     pub point_in_frame: Point2D<f32, CSSPixel>,
     pub point_relative_to_initial_containing_block: Point2D<f32, CSSPixel>,
