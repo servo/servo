@@ -12,7 +12,9 @@ use malloc_size_of_derive::MallocSizeOf;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use servo_arc::Arc;
+use servo_base::generic_channel::{GenericCallback, GenericSender, GenericSharedMemory, SendError};
 use servo_url::ServoUrl;
+use tokio::sync::watch;
 
 use crate::fetch::headers::extract_mime_type_as_mime;
 use crate::http_status::HttpStatus;
@@ -50,6 +52,39 @@ pub enum ResponseBody {
     Receiving(Vec<u8>),
     #[serde(with = "serde_bytes")]
     Done(Vec<u8>),
+}
+
+/// <https://fetch.spec.whatwg.org/#concept-filtered-response-opaque>
+pub type OpaqueResponseBody =
+    GenericCallback<GenericSender<Result<GenericSharedMemory, NetworkError>>>;
+
+pub(crate) type OpaqueResponseBodySender =
+    watch::Sender<Option<Result<Arc<Mutex<ResponseBody>>, NetworkError>>>;
+
+/// <https://fetch.spec.whatwg.org/#concept-internal-response>
+pub(crate) fn opaque_response_body()
+-> Result<(OpaqueResponseBody, OpaqueResponseBodySender), SendError> {
+    let (sender, receiver) = watch::channel(None::<Result<Arc<Mutex<ResponseBody>>, NetworkError>>);
+    let runtime = tokio::runtime::Handle::current();
+    let handle = OpaqueResponseBody::new(move |reply| {
+        let Ok(reply) = reply else { return };
+        let mut receiver = receiver.clone();
+        runtime.spawn(async move {
+            let result = match receiver.wait_for(Option::is_some).await {
+                Ok(completed) => match completed.as_ref().expect("waited for completion") {
+                    Ok(body) => match &*body.lock() {
+                        ResponseBody::Done(bytes) => Ok(GenericSharedMemory::from_bytes(bytes)),
+                        ResponseBody::Empty => Ok(GenericSharedMemory::from_vec(Vec::new())),
+                        ResponseBody::Receiving(_) => Err(NetworkError::LoadCancelled),
+                    },
+                    Err(error) => Err(error.clone()),
+                },
+                Err(_) => Err(NetworkError::LoadCancelled),
+            };
+            let _ = reply.send(result);
+        });
+    })?;
+    Ok((handle, sender))
 }
 
 impl ResponseBody {
@@ -137,11 +172,17 @@ pub struct Response {
 }
 
 impl Response {
+    /// <https://fetch.spec.whatwg.org/#concept-response-url>
     pub fn new(url: ServoUrl, resource_timing: ResourceFetchTiming) -> Response {
+        Self::new_with_url(Some(url), resource_timing)
+    }
+
+    /// <https://fetch.spec.whatwg.org/#concept-response-url>
+    pub fn new_with_url(url: Option<ServoUrl>, resource_timing: ResourceFetchTiming) -> Response {
         Response {
             response_type: ResponseType::Default,
             termination_reason: None,
-            url: Some(url),
+            url,
             url_list: vec![],
             status: HttpStatus::default(),
             headers: HeaderMap::new(),
@@ -169,6 +210,39 @@ impl Response {
         res.referrer = init.referrer;
         res.status = HttpStatus::new_raw(init.status_code, vec![]);
         res
+    }
+
+    /// <https://fetch.spec.whatwg.org/#concept-response-clone>
+    pub fn from_metadata(metadata: &Metadata) -> Self {
+        // Step 2: Let newResponse be a copy of response, except for its body.
+        let mut response = Self::new(
+            metadata.final_url.clone(),
+            metadata
+                .timing
+                .clone()
+                .unwrap_or_else(|| ResourceFetchTiming::new(ResourceTimingType::None)),
+        );
+        response.status.clone_from(&metadata.status);
+        if let Some(headers) = &metadata.headers {
+            response.headers.clone_from(headers);
+        }
+        response.location_url.clone_from(&metadata.location_url);
+        response.referrer.clone_from(&metadata.referrer);
+        response.referrer_policy = metadata.referrer_policy;
+        response
+            .tls_security_info
+            .clone_from(&metadata.tls_security_info);
+        response.redirect_taint = metadata.redirect_taint;
+        if let Some(cached) = &metadata.cache_response {
+            response.url_list.clone_from(&cached.url_list);
+            response
+                .cors_exposed_header_name_list
+                .clone_from(&cached.cors_exposed_header_name_list);
+            response.range_requested = cached.range_requested;
+            response.request_includes_credentials = cached.request_includes_credentials;
+            response.cache_state = cached.cache_state;
+        }
+        response
     }
 
     pub fn network_error(e: NetworkError) -> Response {
@@ -333,6 +407,7 @@ impl Response {
         response
     }
 
+    /// <https://fetch.spec.whatwg.org/#concept-response-url>
     pub fn metadata(&self) -> Result<FetchMetadata, NetworkError> {
         // TODO: Clean this up by only constructing necessary fields.
         fn init_metadata(response: &Response, url: &ServoUrl) -> Metadata {
@@ -355,8 +430,6 @@ impl Response {
             return Err(error.clone());
         }
 
-        // `url`` is only Some for Basic and Cors, not for Opaque and OpaqueRedirect.
-        // Hence, the later unwrap are fine.
         let metadata = self.url.as_ref().map(|url| init_metadata(self, url));
         if let Some(ref response) = self.internal_response {
             match response.url {
@@ -390,7 +463,11 @@ impl Response {
             }
         } else {
             assert_eq!(self.response_type, ResponseType::Default);
-            Ok(FetchMetadata::Unfiltered(metadata.unwrap()))
+            metadata.map(FetchMetadata::Unfiltered).ok_or_else(|| {
+                NetworkError::ResourceLoadError(
+                    "A response without a URL has no fetch metadata".to_owned(),
+                )
+            })
         }
     }
 }
