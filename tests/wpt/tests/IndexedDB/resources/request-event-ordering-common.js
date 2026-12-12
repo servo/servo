@@ -207,7 +207,7 @@ function checkOperationResult(operation, result, requestId) {
             largeValue(wrapThreshold, i + 1) :
             [`small-${i + 1}`];
         assert_equals(
-            object.value.join(','), object.value.join(','),
+            object.value.join(','), expectedValue.join(','),
             `get result ${i + 1} should match put value (nested value)`);
       }
       break;
@@ -245,7 +245,11 @@ function checkOperationResult(operation, result, requestId) {
   }
 }
 
-function eventsTest(label, operations) {
+// Makes the given operations in one transaction and checks that their result
+// events are fired in request order, and that complete is fired after all of
+// them. mode is the mode of the transaction; operations that write need
+// 'readwrite'.
+function eventsTest(label, operations, mode = 'readwrite') {
   promise_test(testCase => {
     return createDatabase(
                testCase,
@@ -256,21 +260,35 @@ function eventsTest(label, operations) {
                  populateStore(store);
                })
         .then(database => {
-          const transaction = database.transaction(['test-store'], 'readwrite');
+          const transaction = database.transaction(['test-store'], mode);
           const store = transaction.objectStore('test-store');
           const index = store.index('test-index');
-          return new Promise((resolve, reject) => {
-            openCursors(testCase, index, operations, reject, () => {
-              const results = [];
-              const promises = [];
-              for (let i = 0; i < operations.length; ++i) {
-                const promise = doOperation(
-                    testCase, store, index, operations[i], i, results);
-                promises.push(promise);
-              };
-              resolve(Promise.all(promises).then(() => results));
-            });
+          const results = [];
+          // Resolves with the number of result events that had been fired when
+          // complete was fired.
+          const completed = new Promise((resolve, reject) => {
+            transaction.oncomplete = () => resolve(results.length);
+            transaction.onabort = () => reject(transaction.error);
           });
+          return new Promise((resolve, reject) => {
+                   openCursors(testCase, index, operations, reject, () => {
+                     const promises = [];
+                     for (let i = 0; i < operations.length; ++i) {
+                       const promise = doOperation(
+                           testCase, store, index, operations[i], i, results);
+                       promises.push(promise);
+                     };
+                     resolve(Promise.all(promises));
+                   });
+                 })
+              .then(() => completed)
+              .then(resultCountAtComplete => {
+                assert_equals(
+                    resultCountAtComplete, operations.length,
+                    'complete should be fired after the result events of all ' +
+                        'requests');
+                return results;
+              });
         })
         .then(results => {
           assert_equals(
