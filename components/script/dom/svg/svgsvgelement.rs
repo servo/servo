@@ -4,6 +4,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 use atomic_refcell::AtomicRefCell;
 use base64::Engine as _;
@@ -13,13 +14,17 @@ use html5ever::{LocalName, Prefix, local_name, ns};
 use js::context::{JSContext, NoGC};
 use js::rust::HandleObject;
 use layout_api::SVGElementData;
+use servo_arc::Arc as ServoArc;
 use servo_url::ServoUrl;
 use style::attr::{AttrValue, parse_double};
 use style::parser::ParserContext;
+use style::properties::{ComputedValues, LonghandId, PropertyDeclarationId, parse_style_attribute};
 use style::str::char_is_whitespace;
-use style::stylesheets::Origin;
+use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
+use style::values::computed::Color;
+use style::values::generics::svg::SVGPaintKind;
 use style::values::specified::LengthPercentage;
-use style_traits::ParsingMode;
+use style_traits::{ParsingMode, ToCss};
 use uuid::Uuid;
 use xml5ever::serialize::TraversalScope;
 
@@ -83,7 +88,26 @@ impl SVGSVGElement {
         )
     }
 
-    pub(crate) fn serialize_and_cache_subtree(&self, cx: &mut js::context::JSContext) {
+    pub(crate) fn outermost_svg_element(&self) -> DomRoot<SVGSVGElement> {
+        self.upcast::<Node>()
+            .inclusive_ancestors(ShadowIncluding::No)
+            .filter_map(DomRoot::downcast::<SVGSVGElement>)
+            .last()
+            .expect("Should at least find this element")
+    }
+
+    pub(crate) fn serialize_and_cache_subtree(&self, cx: &mut JSContext) {
+        let serialized_data_url = self.serialize_subtree(cx);
+        if self.cached_serialized_data_url.borrow().as_ref() == Some(&serialized_data_url) {
+            return;
+        }
+
+        self.evict_cached_images();
+        *self.cached_serialized_data_url.borrow_mut() = Some(serialized_data_url);
+        self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
+    }
+
+    fn serialize_subtree(&self, cx: &mut JSContext) -> Result<ServoUrl, ()> {
         let document_fragment = self.owner_document().CreateDocumentFragment(cx);
         let cloned_node = Node::clone(
             cx,
@@ -98,24 +122,71 @@ impl SVGSVGElement {
             .is_err()
         {
             error!("Unable to clone SVG tree");
-            *self.cached_serialized_data_url.borrow_mut() = Some(Err(()));
-            return;
+            return Err(());
         }
 
+        self.apply_computed_styles(cx, &cloned_node);
         self.process_use_elements(cx, &cloned_node);
 
-        let Ok(xml_source) = cloned_node.xml_serialize(TraversalScope::IncludeNode) else {
-            *self.cached_serialized_data_url.borrow_mut() = Some(Err(()));
-            return;
-        };
-
-        let xml_source: String = xml_source.into();
+        let xml_source: String = cloned_node
+            .xml_serialize(TraversalScope::IncludeNode)
+            .map_err(|_| ())?
+            .into();
         let base64_encoded_source = base64::engine::general_purpose::STANDARD.encode(xml_source);
         let data_url = format!("data:image/svg+xml;base64,{base64_encoded_source}");
-        match ServoUrl::parse(&data_url) {
-            Ok(url) => *self.cached_serialized_data_url.borrow_mut() = Some(Ok(url)),
-            Err(error) => error!("Unable to parse serialized SVG data url: {error}"),
-        };
+        ServoUrl::parse(&data_url)
+            .map_err(|error| error!("Unable to parse serialized SVG data url: {error}"))
+    }
+
+    fn apply_computed_styles(&self, cx: &mut JSContext, cloned_root: &Node) {
+        let document = self.owner_document();
+        let root = self.upcast::<Node>();
+        for (node, cloned_node) in root
+            .traverse_preorder(ShadowIncluding::No)
+            .zip(cloned_root.traverse_preorder(ShadowIncluding::No))
+        {
+            let (Some(element), Some(cloned_element)) = (
+                node.downcast::<Element>(),
+                cloned_node.downcast::<Element>(),
+            ) else {
+                continue;
+            };
+            let Some(style) = element.style_without_reflow() else {
+                continue;
+            };
+            let parent_style = (&*node != root)
+                .then(|| node.GetParentElement()?.style_without_reflow())
+                .flatten();
+
+            let declarations = presentation_declarations(element, &style, parent_style.as_deref());
+            if declarations.is_empty() {
+                continue;
+            }
+
+            let inline_style = cloned_element.get_string_attribute(&local_name!("style"));
+            let serialization = if inline_style.is_empty() {
+                declarations
+            } else {
+                format!("{inline_style};{declarations}")
+            };
+            let block = parse_style_attribute(
+                &serialization,
+                &UrlExtraData(document.base_url().get_arc()),
+                None,
+                document.quirks_mode(),
+                CssRuleType::Style,
+            );
+            let lock = document.style_shared_author_lock();
+            cloned_element.set_attribute(
+                cx,
+                &local_name!("style"),
+                AttrValue::Declaration {
+                    block: ServoArc::new(lock.wrap(block)),
+                    lock: lock.clone(),
+                    serialization: OnceLock::from(serialization),
+                },
+            );
+        }
     }
 
     fn process_use_elements(&self, cx: &mut JSContext, root_node: &Node) {
@@ -172,7 +243,14 @@ impl SVGSVGElement {
     }
 
     fn invalidate_cached_serialized_subtree_and_rasterization_result(&self, no_gc: &NoGC) {
+        self.evict_cached_images();
+        *self.cached_serialized_data_url.borrow_mut() = None;
+        self.upcast::<Node>().dirty(no_gc, NodeDamage::Other);
+    }
+
+    fn evict_cached_images(&self) {
         let owner_window = self.owner_window();
+        owner_window.forget_pending_images_for_node(self.upcast());
         owner_window
             .image_cache()
             .evict_rasterized_image(&self.uuid);
@@ -184,9 +262,6 @@ impl SVGSVGElement {
                 &None,
             );
         }
-
-        *self.cached_serialized_data_url.borrow_mut() = None;
-        self.upcast::<Node>().dirty(no_gc, NodeDamage::Other);
     }
 
     /// <https://www.w3.org/TR/SVG11/coords.html#ViewBoxAttribute>
@@ -222,6 +297,92 @@ impl SVGSVGElement {
             None
         }
     }
+}
+
+const INHERITED_PRESENTATION_PROPERTIES: [LonghandId; 17] = [
+    LonghandId::Color,
+    LonghandId::Fill,
+    LonghandId::FillOpacity,
+    LonghandId::FillRule,
+    LonghandId::Stroke,
+    LonghandId::StrokeWidth,
+    LonghandId::StrokeLinecap,
+    LonghandId::StrokeLinejoin,
+    LonghandId::StrokeDasharray,
+    LonghandId::StrokeDashoffset,
+    LonghandId::StrokeMiterlimit,
+    LonghandId::StrokeOpacity,
+    LonghandId::Visibility,
+    LonghandId::FontFamily,
+    LonghandId::FontSize,
+    LonghandId::FontStyle,
+    LonghandId::FontWeight,
+];
+
+fn presentation_declarations(
+    element: &Element,
+    style: &ComputedValues,
+    parent_style: Option<&ComputedValues>,
+) -> String {
+    let mut declarations = String::new();
+    for property in INHERITED_PRESENTATION_PROPERTIES {
+        let Some(value) = presentation_value(style, property) else {
+            continue;
+        };
+        let name = property.name();
+        if parent_style.is_none_or(|parent_style| {
+            element.has_attribute(&LocalName::from(name)) ||
+                presentation_value(parent_style, property).as_ref() != Some(&value)
+        }) {
+            declarations.push_str(&format!("{name}:{value};"));
+        }
+    }
+
+    if parent_style.is_some() {
+        if style.get_box().display.is_none() {
+            declarations.push_str("display:none;");
+        } else if element.has_attribute(&local_name!("display")) {
+            declarations.push_str("display:inline;");
+        }
+
+        let opacity = style.get_effects().opacity;
+        if opacity != 1.0 || element.has_attribute(&local_name!("opacity")) {
+            declarations.push_str(&format!("opacity:{opacity};"));
+        }
+    }
+
+    declarations
+}
+
+fn presentation_value(style: &ComputedValues, property: LonghandId) -> Option<String> {
+    let paint = match property {
+        LonghandId::Color => {
+            return Some(
+                style
+                    .get_inherited_text()
+                    .color
+                    .into_srgb_legacy()
+                    .to_css_string(),
+            );
+        },
+        LonghandId::Fill => &style.get_inherited_svg().fill,
+        LonghandId::Stroke => &style.get_inherited_svg().stroke,
+        _ => {
+            return Some(style.computed_value_to_string(PropertyDeclarationId::Longhand(property)));
+        },
+    };
+
+    Some(match &paint.kind {
+        SVGPaintKind::None => "none".into(),
+        SVGPaintKind::Color(Color::CurrentColor) => "currentColor".into(),
+        SVGPaintKind::Color(color) => style
+            .resolve_color(color)
+            .into_srgb_legacy()
+            .to_css_string(),
+        SVGPaintKind::ContextFill => "context-fill".into(),
+        SVGPaintKind::ContextStroke => "context-stroke".into(),
+        SVGPaintKind::PaintServer(_) => return None,
+    })
 }
 
 impl<'dom> LayoutDom<'dom, SVGSVGElement> {

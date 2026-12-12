@@ -844,6 +844,23 @@ impl Window {
         }
     }
 
+    pub(crate) fn forget_pending_images_for_node(&self, node: &Node) {
+        self.pending_layout_images
+            .borrow_mut()
+            .0
+            .retain(|_, nodes| {
+                nodes.retain(|data| &*data.node != node);
+                !nodes.is_empty()
+            });
+        self.pending_images_for_rasterization
+            .borrow_mut()
+            .0
+            .retain(|_, nodes| {
+                nodes.retain(|pending_node| &**pending_node != node);
+                !nodes.is_empty()
+            });
+    }
+
     pub(crate) fn handle_image_rasterization_complete_notification(
         &self,
         no_gc: &NoGC,
@@ -4093,11 +4110,19 @@ impl Window {
             }
         }
 
+        let mut svg_elements: Vec<DomRoot<SVGSVGElement>> = Vec::new();
         for node in pending_svg_element_for_serialization.into_iter() {
             let node = unsafe { from_untrusted_node_address(node) };
-            let svg = node.downcast::<SVGSVGElement>().unwrap();
+            let svg = node
+                .downcast::<SVGSVGElement>()
+                .unwrap()
+                .outermost_svg_element();
+            if !svg_elements.contains(&svg) {
+                svg_elements.push(svg);
+            }
+        }
+        for svg in svg_elements {
             svg.serialize_and_cache_subtree(cx);
-            node.dirty(cx.no_gc(), NodeDamage::Other);
         }
     }
 
