@@ -2108,11 +2108,9 @@ impl Element {
         // https://html.spec.whatwg.org/multipage/#enabling-and-disabling-form-controls:-the-disabled-attribute
         // > If an element is disabled, it is barred from constraint validation.
         if let Some(validatable) = self.as_maybe_validatable() {
-            validatable
-                .validity_state(cx)
-                .perform_validation_and_update(cx, ValidationFlags::all());
+            validatable.perform_validation_and_update(cx, ValidationFlags::all());
         } else if let Some(internals) = self.get_element_internals() {
-            internals.validity_state(cx).update_pseudo_classes(cx);
+            internals.update_pseudo_classes(cx);
         }
 
         // https://html.spec.whatwg.org/multipage/#custom-element-reactions
@@ -5791,9 +5789,7 @@ impl Element {
     pub(crate) fn is_invalid(&self, cx: &mut JSContext, needs_update: bool) -> bool {
         if let Some(validatable) = self.as_maybe_validatable() {
             if needs_update {
-                validatable
-                    .validity_state(cx)
-                    .perform_validation_and_update(cx, ValidationFlags::all());
+                validatable.perform_validation_and_update(cx, ValidationFlags::all());
             }
             return validatable.is_instance_validatable(cx.no_gc()) &&
                 !validatable.satisfies_constraints();

@@ -21,11 +21,11 @@ use crate::dom::element::attributes::storage::AttrRef;
 use crate::dom::element::{AttributeMutation, Element};
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::html::htmlformelement::{FormControl, HTMLFormElement};
+use crate::dom::node::Node;
 use crate::dom::node::virtualmethods::VirtualMethods;
-use crate::dom::node::{Node, NodeTraits};
 use crate::dom::nodelist::NodeList;
 use crate::dom::validation::Validatable;
-use crate::dom::validitystate::ValidityState;
+use crate::dom::validitystate::{ValidityState, ValidityStateData};
 
 #[dom_struct]
 pub(crate) struct HTMLOutputElement {
@@ -33,7 +33,7 @@ pub(crate) struct HTMLOutputElement {
     form_owner: MutNullableDom<HTMLFormElement>,
     labels_node_list: MutNullableDom<NodeList>,
     default_value_override: DomRefCell<Option<TracedDOMString>>,
-    validity_state: MutNullableDom<ValidityState>,
+    validity_state: ValidityStateData,
 }
 
 impl HTMLOutputElement {
@@ -154,7 +154,7 @@ impl HTMLOutputElementMethods<crate::DomTypeHolder> for HTMLOutputElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-cva-setcustomvalidity>
     fn SetCustomValidity(&self, cx: &mut JSContext, error: DOMString) {
-        self.validity_state(cx).set_custom_error_message(cx, error);
+        self.set_custom_error_message(cx, error);
     }
 }
 
@@ -201,16 +201,8 @@ impl Validatable for HTMLOutputElement {
         self.upcast()
     }
 
-    fn validity_state(&self, cx: &mut JSContext) -> DomRoot<ValidityState> {
-        self.validity_state
-            .or_init(|| ValidityState::new(cx, &self.owner_window(), self.upcast()))
-    }
-
-    fn satisfies_constraints(&self) -> bool {
-        let Some(validity_state) = self.validity_state.get() else {
-            return true;
-        };
-        validity_state.invalid_flags().is_empty()
+    fn validity_data(&self) -> &ValidityStateData {
+        &self.validity_state
     }
 
     fn is_instance_validatable(&self, _no_gc: &NoGC) -> bool {

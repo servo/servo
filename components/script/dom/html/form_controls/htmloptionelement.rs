@@ -139,9 +139,7 @@ impl HTMLOptionElement {
 
         // This is not specified, but Servo needs to update the cached validity state and shadow
         // tree of select elements when their descendants change.
-        select
-            .validity_state(cx)
-            .perform_validation_and_update(cx, ValidationFlags::all());
+        select.perform_validation_and_update(cx, ValidationFlags::all());
         select.update_shadow_tree(cx);
     }
 
@@ -170,9 +168,7 @@ impl HTMLOptionElement {
 
     fn update_select_validity(&self, cx: &mut JSContext) {
         if let Some(select) = self.cached_nearest_ancestor_select() {
-            select
-                .validity_state(cx)
-                .perform_validation_and_update(cx, ValidationFlags::all());
+            select.perform_validation_and_update(cx, ValidationFlags::all());
         }
     }
 
@@ -321,9 +317,7 @@ impl HTMLOptionElement {
 
             // This is not specified, but Servo needs to update the cached validity state and shadow
             // tree of select elements when their descendants change.
-            select
-                .validity_state(cx)
-                .perform_validation_and_update(cx, ValidationFlags::all());
+            select.perform_validation_and_update(cx, ValidationFlags::all());
             select.update_shadow_tree(cx);
 
             // Step 6.3. If option's selectedness is true or hasChanged is true, then append select
@@ -352,9 +346,7 @@ impl HTMLOptionElement {
 
         // Note: This is unspecified, but this is where we update the cached validity
         // and shadow tree when things change in this option element.
-        select
-            .validity_state(cx)
-            .perform_validation_and_update(cx, ValidationFlags::all());
+        select.perform_validation_and_update(cx, ValidationFlags::all());
         select.update_shadow_tree(cx);
     }
 

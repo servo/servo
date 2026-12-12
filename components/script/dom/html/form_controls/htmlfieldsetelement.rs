@@ -27,13 +27,13 @@ use crate::dom::iterators::ShadowIncluding;
 use crate::dom::node::virtualmethods::VirtualMethods;
 use crate::dom::node::{ChildrenMutation, Node, NodeTraits};
 use crate::dom::validation::Validatable;
-use crate::dom::validitystate::ValidityState;
+use crate::dom::validitystate::{ValidityState, ValidityStateData};
 
 #[dom_struct]
 pub(crate) struct HTMLFieldSetElement {
     htmlelement: HTMLElement,
     form_owner: MutNullableDom<HTMLFormElement>,
-    validity_state: MutNullableDom<ValidityState>,
+    validity_state: ValidityStateData,
     /// The first [`HTMLLegendElement`] child as of the last children change. Descendants of it
     /// are not disabled by this fieldset, so they must be updated when it changes.
     first_legend: MutNullableDom<HTMLLegendElement>,
@@ -152,7 +152,7 @@ impl HTMLFieldSetElementMethods<crate::DomTypeHolder> for HTMLFieldSetElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-cva-setcustomvalidity>
     fn SetCustomValidity(&self, cx: &mut JSContext, error: DOMString) {
-        self.validity_state(cx).set_custom_error_message(cx, error);
+        self.set_custom_error_message(cx, error);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-fieldset-type>
@@ -253,16 +253,8 @@ impl Validatable for HTMLFieldSetElement {
         self.upcast()
     }
 
-    fn validity_state(&self, cx: &mut JSContext) -> DomRoot<ValidityState> {
-        self.validity_state
-            .or_init(|| ValidityState::new(cx, &self.owner_window(), self.upcast()))
-    }
-
-    fn satisfies_constraints(&self) -> bool {
-        let Some(validity_state) = self.validity_state.get() else {
-            return true;
-        };
-        validity_state.invalid_flags().is_empty()
+    fn validity_data(&self) -> &ValidityStateData {
+        &self.validity_state
     }
 
     fn is_instance_validatable(&self, _no_gc: &NoGC) -> bool {

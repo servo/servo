@@ -32,7 +32,7 @@ use crate::dom::node::{Node, NodeTraits};
 use crate::dom::nodelist::NodeList;
 use crate::dom::shadowroot::shadowroot::ShadowRoot;
 use crate::dom::validation::{Validatable, is_barred_by_datalist_ancestor};
-use crate::dom::validitystate::{ValidationFlags, ValidityState};
+use crate::dom::validitystate::{ValidationFlags, ValidityState, ValidityStateData};
 
 #[derive(JSTraceable, MallocSizeOf)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
@@ -72,7 +72,7 @@ pub(crate) struct ElementInternals {
     /// necessary because it might have a form owner.
     attached: Cell<bool>,
     target_element: Dom<HTMLElement>,
-    validity_state: MutNullableDom<ValidityState>,
+    validity_state: ValidityStateData,
     validation_message: DomRefCell<TracedDOMString>,
     custom_validity_error_message: DomRefCell<TracedDOMString>,
     validation_anchor: MutNullableDom<HTMLElement>,
@@ -289,8 +289,8 @@ impl ElementInternalsMethods<crate::DomTypeHolder> for ElementInternals {
 
         // Step 4: For each entry `flag` → `value` of `flags`, set element's validity flag with the name
         // `flag` to `value`.
-        self.validity_state(cx).update_invalid_flags(bits);
-        self.validity_state(cx).update_pseudo_classes(cx);
+        self.validity_data().update_invalid_flags(bits);
+        self.update_pseudo_classes(cx);
 
         // Step 5: Set element's validation message to the empty string if message is not given
         // or all of element's validity flags are false, or to message otherwise.
@@ -431,22 +431,8 @@ impl Validatable for ElementInternals {
         self.target_element.upcast::<Element>()
     }
 
-    fn validity_state(&self, cx: &mut JSContext) -> DomRoot<ValidityState> {
-        debug_assert!(self.is_target_form_associated());
-        self.validity_state.or_init(|| {
-            ValidityState::new(
-                cx,
-                &self.target_element.owner_window(),
-                self.target_element.upcast(),
-            )
-        })
-    }
-
-    fn satisfies_constraints(&self) -> bool {
-        let Some(validity_state) = self.validity_state.get() else {
-            return true;
-        };
-        validity_state.invalid_flags().is_empty()
+    fn validity_data(&self) -> &ValidityStateData {
+        &self.validity_state
     }
 
     /// <https://html.spec.whatwg.org/multipage#candidate-for-constraint-validation>
