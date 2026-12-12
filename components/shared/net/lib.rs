@@ -50,7 +50,9 @@ use crate::filemanager_thread::FileManagerThreadMsg;
 use crate::http_status::HttpStatus;
 use crate::mime_classifier::{ApacheBugFlag, MimeClassifier};
 use crate::request::{Request, RequestBuilder};
-use crate::response::{Response, ResponseInit};
+use crate::response::{
+    OpaqueResponseBody, OpaqueResponseBodySender, Response, ResponseInit, opaque_response_body,
+};
 
 pub mod blob_url_store;
 pub mod fetch;
@@ -397,6 +399,24 @@ impl FetchMetadata {
 pub struct ChannelFetchTaskTarget {
     pub sender: GenericCallback<FetchResponseMsg>,
     pub expect_backpressure: bool,
+    retain_response_for_cache: bool,
+    opaque_body: Option<OpaqueResponseBodySender>,
+}
+
+impl ChannelFetchTaskTarget {
+    /// <https://fetch.spec.whatwg.org/#concept-fetch>
+    pub fn new(
+        sender: GenericCallback<FetchResponseMsg>,
+        expect_backpressure: bool,
+        retain_response_for_cache: bool,
+    ) -> Self {
+        Self {
+            sender,
+            expect_backpressure,
+            retain_response_for_cache,
+            opaque_body: None,
+        }
+    }
 }
 
 impl FetchTaskTarget for ChannelFetchTaskTarget {
@@ -406,11 +426,42 @@ impl FetchTaskTarget for ChannelFetchTaskTarget {
             .send(FetchResponseMsg::ProcessRequestBody(request.id));
     }
 
+    /// <https://fetch.spec.whatwg.org/#fetch-finale>
     fn process_response(&mut self, request: &Request, response: &Response) {
-        let _ = self.sender.send(FetchResponseMsg::ProcessResponse(
-            request.id,
-            response.metadata(),
-        ));
+        let metadata = response.metadata().and_then(|mut metadata| {
+            if !self.retain_response_for_cache {
+                return Ok(metadata);
+            }
+            // Step 6: Let internalResponse be response, if response is a network error; otherwise
+            // response’s internal response.
+            let internal = response.actual_response();
+            let mut cached = CacheResponseMetadata::from_internal_response(internal, None);
+            let internal_metadata = match &mut metadata {
+                FetchMetadata::Unfiltered(metadata) => metadata,
+                FetchMetadata::Filtered { filtered, unsafe_ } => {
+                    if matches!(
+                        filtered,
+                        FilteredMetadata::Opaque | FilteredMetadata::OpaqueRedirect(_)
+                    ) {
+                        let (body, completion) = opaque_response_body().map_err(|error| {
+                            NetworkError::ResourceLoadError(format!(
+                                "Could not create opaque response body channel: {error:?}"
+                            ))
+                        })?;
+                        cached.opaque_body = Some(body);
+                        self.opaque_body = Some(completion);
+                    }
+                    unsafe_
+                },
+            };
+            internal_metadata.cache_response = Some(Box::new(cached));
+            Ok(metadata)
+        });
+        // Step 5: If fetchParams’s process response is non-null, then queue a fetch task given
+        // fetchParams’s task destination to run fetchParams’s process response given response.
+        let _ = self
+            .sender
+            .send(FetchResponseMsg::ProcessResponse(request.id, metadata));
     }
 
     fn process_response_chunk(&mut self, request: &Request, chunk: bytes::Bytes) {
@@ -419,12 +470,25 @@ impl FetchTaskTarget for ChannelFetchTaskTarget {
             .send(FetchResponseMsg::ProcessResponseChunk(request.id, chunk));
     }
 
+    /// <https://fetch.spec.whatwg.org/#fetch-finale>
     fn process_response_eof(&mut self, request: &Request, response: &Response) {
         let result = response
             .get_network_error()
             .map_or_else(|| Ok(()), |network_error| Err(network_error.clone()));
         let timing = response.get_resource_timing().inner().clone();
 
+        if let Some(completion) = self.opaque_body.take() {
+            let body = if response.aborted.load(std::sync::atomic::Ordering::Acquire) {
+                Err(NetworkError::LoadCancelled)
+            } else {
+                result
+                    .clone()
+                    .map(|()| response.actual_response().body.clone())
+            };
+            let _ = completion.send(Some(body));
+        }
+        // Step 4.3.2: If fetchParams’s process response end-of-body is non-null, then run
+        // fetchParams’s process response end-of-body given response.
         let _ = self.sender.send(FetchResponseMsg::ProcessResponseEOF(
             request.id, result, timing,
         ));
@@ -1166,11 +1230,40 @@ pub struct ResourceCorsData {
     pub origin: ServoUrl,
 }
 
+#[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
+pub struct CacheResponseMetadata {
+    pub url_list: Vec<ServoUrl>,
+    pub cors_exposed_header_name_list: Vec<String>,
+    pub range_requested: bool,
+    pub request_includes_credentials: bool,
+    pub cache_state: response::CacheState,
+    pub opaque_body: Option<OpaqueResponseBody>,
+}
+
+impl CacheResponseMetadata {
+    /// <https://fetch.spec.whatwg.org/#responses>
+    pub fn from_internal_response(
+        internal: &Response,
+        opaque_body: Option<OpaqueResponseBody>,
+    ) -> Self {
+        Self {
+            url_list: internal.url_list.clone(),
+            cors_exposed_header_name_list: internal.cors_exposed_header_name_list.clone(),
+            range_requested: internal.range_requested,
+            request_includes_credentials: internal.request_includes_credentials,
+            // A response has an associated cache state (the empty string, "local", or "validated").
+            cache_state: internal.cache_state,
+            opaque_body,
+        }
+    }
+}
+
 /// Metadata about a loaded resource, such as is obtained from HTTP headers.
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct Metadata {
     /// Final URL after redirects.
     pub final_url: ServoUrl,
+    pub cache_response: Option<Box<CacheResponseMetadata>>,
 
     /// Location URL from the response headers.
     pub location_url: Option<Result<ServoUrl, String>>,
@@ -1203,10 +1296,11 @@ pub struct Metadata {
 }
 
 impl Metadata {
-    /// Metadata with defaults for everything optional.
+    /// <https://fetch.spec.whatwg.org/#concept-response>
     pub fn default(url: ServoUrl) -> Self {
         Metadata {
             final_url: url,
+            cache_response: None,
             location_url: None,
             content_type: None,
             charset: None,

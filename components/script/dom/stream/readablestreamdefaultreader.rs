@@ -237,17 +237,13 @@ impl ReadRequest {
             },
             ReadRequest::ReadLoop {
                 success_steps,
-                reader,
                 bytes,
                 ..
             } => {
+                // <https://streams.spec.whatwg.org/#read-loop>
                 // Step 1. Call successSteps with bytes.
                 let bytes = mem::take(&mut *bytes.borrow_mut());
                 (success_steps)(cx, bytes);
-
-                reader
-                    .release(cx)
-                    .expect("Releasing the read-all-bytes reader should succeed");
             },
         }
     }
@@ -268,17 +264,10 @@ impl ReadRequest {
             } => {
                 byte_tee_read_request.error_steps();
             },
-            ReadRequest::ReadLoop {
-                failure_steps,
-                reader,
-                ..
-            } => {
+            ReadRequest::ReadLoop { failure_steps, .. } => {
+                // <https://streams.spec.whatwg.org/#read-loop>
                 // Step 1. Call failureSteps with e.
                 (failure_steps)(cx, e);
-
-                reader
-                    .release(cx)
-                    .expect("Releasing the read-all-bytes reader should succeed");
             },
         }
     }

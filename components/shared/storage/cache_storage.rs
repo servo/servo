@@ -5,6 +5,8 @@
 use std::ops::{Deref, DerefMut};
 
 use malloc_size_of_derive::MallocSizeOf;
+use net_traits::request::{RequestBuilder, RequestClient};
+use net_traits::response::{OpaqueResponseBody, Response};
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{GenericCallback, GenericSender};
 use servo_url::ImmutableOrigin;
@@ -53,6 +55,65 @@ impl DerefMut for CacheStorageThreadHandle {
     }
 }
 
+/// <https://w3c.github.io/ServiceWorker/#dictdef-cachequeryoptions>
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct CacheQueryOptions {
+    pub ignore_search: bool,
+    pub ignore_method: bool,
+    pub ignore_vary: bool,
+}
+
+/// <https://w3c.github.io/ServiceWorker/#dfn-relevant-request-response-list>
+pub type CacheHandle = GenericCallback<CacheOperation>;
+
+/// <https://w3c.github.io/ServiceWorker/#dfn-request-response-list>
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct CachedResponse {
+    pub response: Box<Response>,
+    pub opaque_body: Option<OpaqueResponseBody>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub enum CacheOperation {
+    /// <https://w3c.github.io/ServiceWorker/#cache-match>
+    Match {
+        request: Option<Box<RequestBuilder>>,
+        options: CacheQueryOptions,
+        origin: ImmutableOrigin,
+        client: Box<RequestClient>,
+        callback: GenericCallback<CacheOperationResponse>,
+    },
+    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
+    Keys {
+        request: Option<Box<RequestBuilder>>,
+        options: CacheQueryOptions,
+        callback: GenericCallback<CacheOperationResponse>,
+    },
+    /// <https://w3c.github.io/ServiceWorker/#cache-put>
+    Put {
+        request: Box<RequestBuilder>,
+        response: Box<Response>,
+        opaque_body: Option<OpaqueResponseBody>,
+        callback: GenericCallback<CacheOperationResponse>,
+    },
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub enum CacheMatchError {
+    CrossOriginResourcePolicy,
+    Storage(String),
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub enum CacheOperationResponse {
+    /// <https://w3c.github.io/ServiceWorker/#cache-match>
+    MatchResult(Result<Vec<CachedResponse>, CacheMatchError>),
+    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
+    KeysResult(Result<Vec<RequestBuilder>, String>),
+    /// <https://w3c.github.io/ServiceWorker/#cache-put>
+    PutResult(Result<(), String>),
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheStorageThreadMessage {
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
@@ -67,12 +128,6 @@ pub enum CacheStorageThreadMessage {
         cache_name: String,
         callback: GenericCallback<CacheStorageThreadResponse>,
         proxy: StorageProxyMap,
-        origin: ImmutableOrigin,
-    },
-    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
-    Keys {
-        cache_name: String,
-        callback: GenericCallback<CacheStorageThreadResponse>,
         origin: ImmutableOrigin,
     },
     DeleteCache {
@@ -92,11 +147,8 @@ pub enum CacheStorageThreadMessage {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheStorageThreadResponse {
     HasCacheResult(Result<bool, String>),
-    OpenCacheResult {
-        result: Result<(), String>,
-        cache_name: String,
-    },
-    KeysResult(Result<Vec<String>, String>),
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
+    OpenCacheResult(Result<CacheHandle, String>),
     DeleteCacheResult(Result<bool, String>),
     CacheNames(Vec<String>),
 }
