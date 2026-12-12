@@ -59,6 +59,7 @@ mod responders;
 mod servo;
 mod servo_delegate;
 mod site_data_manager;
+mod speech_synthesis_delegate;
 mod user_content_manager;
 mod webview;
 mod webview_delegate;
@@ -118,6 +119,7 @@ pub use crate::servo::run_content_process;
 pub use crate::servo::{Servo, ServoBuilder};
 pub use crate::servo_delegate::{ServoDelegate, ServoError};
 pub use crate::site_data_manager::{SiteData, SiteDataManager, StorageType};
+pub use crate::speech_synthesis_delegate::{SpeechSynthesisDelegate, UtteranceRequest};
 pub use crate::user_content_manager::UserContentManager;
 pub use crate::webview::{WebView, WebViewBuilder};
 pub use crate::webview_delegate::{
