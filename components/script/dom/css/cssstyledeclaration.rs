@@ -332,7 +332,9 @@ impl CSSStyleDeclaration {
 
         self.owner.with_block(|pdb| {
             if let CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) = pdb {
-                pdb_inner.property_value_to_css(&id, &mut string).unwrap()
+                pdb_inner
+                    .property_value_to_css(&id, &mut string)
+                    .expect("Must always be able to get property value")
             } else {
                 unreachable!("CSSFontFaceDescriptor cannot be accessed via PropertyId")
             }
@@ -563,10 +565,13 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
 
         self.owner.with_block(|pdb| {
             if let CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) = pdb {
+                // Step 2. If property is a case-sensitive match for a property name
+                // of a CSS declaration in the declarations that has the important flag set,
+                // return the string "important".
                 if pdb_inner.property_priority(&id).important() {
                     DOMString::from_static("important")
                 } else {
-                    // Step 4
+                    // Step 3. Return the empty string.
                     DOMString::new()
                 }
             } else {
@@ -624,8 +629,11 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
         }
     }
 
-    /// <https://dev.w3.org/csswg/cssom/#the-cssstyledeclaration-interface>
+    /// <https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-item>
     fn IndexedGetter(&self, no_gc: &NoGC, index: u32) -> Option<DOMString> {
+        // > The item(index) method must return the property name of
+        // > the CSS declaration at position index. If there is no indexth object
+        // > in the collection, then the method must return the empty string.
         if self.is_empty(no_gc) {
             return None;
         }
@@ -649,10 +657,12 @@ impl CSSStyleDeclarationMethods<crate::DomTypeHolder> for CSSStyleDeclaration {
 
     /// <https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-csstext>
     fn CssText(&self, _: &NoGC) -> DOMString {
+        // Step 1. If the computed flag is set, then return the empty string.
         if self.is_computed_style() {
             // Readonly style declarations are used for getComputedStyle.
             return DOMString::new();
         }
+        // Step 2. Return the result of serializing the declarations.
         self.owner.with_block(|pdb| match pdb {
             CSSPropertyDeclarationBlockRef::PropertyDeclarationBlock(pdb_inner) => {
                 let mut serialization = String::new();
