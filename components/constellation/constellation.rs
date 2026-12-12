@@ -1336,6 +1336,12 @@ where
                 // Continuation of <https://w3c.github.io/ServiceWorker/#update-state-algorithm>
                 // Step 4: For each settingsObject of settingsObjects, queue a task on settingsObject’s responsible event loop
 
+                let pipelines: Vec<_> = self
+                    .pipelines
+                    .values()
+                    .filter(|pipeline| self.pipeline_origin(pipeline.id).as_ref() == Some(&origin))
+                    .collect();
+
                 // Note: we need to track queued tasks per worker because of the "Wait for all the tasks queued"
                 // happening at Step 21 of <https://w3c.github.io/ServiceWorker/#installation-algorithm>.
                 let pending_update = self
@@ -1345,28 +1351,25 @@ where
                         origin: origin.clone(),
                         pipelines: Default::default(),
                     });
-                self.pipelines
-                    .values()
-                    .filter(|pipeline| pipeline.url.origin() == origin)
-                    .for_each(|pipeline| {
-                        if pipeline
-                            .event_loop
-                            .send(ScriptThreadMessage::UpdateServiceWorkerState {
-                                pipeline_id: pipeline.id,
-                                worker_id,
-                                state: state.clone(),
-                            })
-                            .is_err()
-                        {
-                            error!(
-                                "Failed to send UpdateServiceWorkerState to pipeline {}",
-                                pipeline.id
-                            );
-                        } else {
-                            let entry = pending_update.pipelines.entry(pipeline.id).or_insert(0);
-                            *entry = entry.checked_add(1).unwrap_or(*entry);
-                        }
-                    });
+                pipelines.into_iter().for_each(|pipeline| {
+                    if pipeline
+                        .event_loop
+                        .send(ScriptThreadMessage::UpdateServiceWorkerState {
+                            pipeline_id: pipeline.id,
+                            worker_id,
+                            state: state.clone(),
+                        })
+                        .is_err()
+                    {
+                        error!(
+                            "Failed to send UpdateServiceWorkerState to pipeline {}",
+                            pipeline.id
+                        );
+                    } else {
+                        let entry = pending_update.pipelines.entry(pipeline.id).or_insert(0);
+                        *entry = entry.checked_add(1).unwrap_or(*entry);
+                    }
+                });
                 if pending_update.pipelines.is_empty() {
                     if let Some(manager) = self.sw_managers.get(&origin) {
                         if manager
@@ -1748,7 +1751,7 @@ where
                 origin,
             ) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to add broadcast router from an unexpected origin.");
@@ -1762,7 +1765,7 @@ where
                 origin,
             ) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to add channel name from an unexpected origin.");
@@ -1776,7 +1779,7 @@ where
                 origin,
             ) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to remove channel name from an unexpected origin.");
@@ -1786,7 +1789,7 @@ where
             },
             ScriptToConstellationMessage::RemoveBroadcastChannelRouter(router_id, origin) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &origin)
                     .is_err()
                 {
                     return warn!("Attempt to remove broadcast router from an unexpected origin.");
@@ -1796,7 +1799,7 @@ where
             },
             ScriptToConstellationMessage::ScheduleBroadcast(router_id, message) => {
                 if self
-                    .check_origin_against_pipeline(&source_pipeline_id, &message.origin)
+                    .check_broadcast_channel_origin(&source_pipeline_id, &message.origin)
                     .is_err()
                 {
                     return warn!(
@@ -2211,17 +2214,68 @@ where
         pipeline_id: &PipelineId,
         origin: &ImmutableOrigin,
     ) -> Result<(), ()> {
-        let pipeline_origin = match self.pipelines.get(pipeline_id) {
-            Some(pipeline) => pipeline.load_data.url.origin(),
-            None => {
-                warn!("Received message from closed or unknown pipeline.");
-                return Err(());
-            },
-        };
-        if &pipeline_origin == origin {
+        if !self.pipelines.contains_key(pipeline_id) {
+            warn!("Received message from closed or unknown pipeline.");
+            return Err(());
+        }
+        if self.pipeline_origin(*pipeline_id).as_ref() == Some(origin) {
             return Ok(());
         }
         Err(())
+    }
+
+    /// Check the origin of a BroadcastChannel message against that of the pipeline it came from.
+    ///
+    /// Channels are kept per origin, so a global with an opaque origin only reaches the channels
+    /// of that origin. As opaque origins are unique to the documents that have them, and the
+    /// constellation can't tell which opaque origin a document has, there is nothing to check
+    /// for them.
+    fn check_broadcast_channel_origin(
+        &self,
+        pipeline_id: &PipelineId,
+        origin: &ImmutableOrigin,
+    ) -> Result<(), ()> {
+        if !origin.is_tuple() && self.pipelines.contains_key(pipeline_id) {
+            return Ok(());
+        }
+        self.check_origin_against_pipeline(pipeline_id, origin)
+    }
+
+    /// The origin of the document in a pipeline, determined as script does when it creates the
+    /// document, see `determine_the_origin`. `None` if the origin is opaque, or if it is
+    /// inherited from a pipeline that is gone.
+    ///
+    /// Unlike script, this only inherits origins from pipelines the constellation knows: from
+    /// the parent of an `about:srcdoc` document, and from the creator of an `about:blank` or
+    /// `javascript:` URL document. It also doesn't know the sandboxing flags that a document's
+    /// response adds, so it can't tell that the origin of such a document is opaque.
+    fn pipeline_origin(&self, mut pipeline_id: PipelineId) -> Option<ImmutableOrigin> {
+        // Each step moves to the pipeline the origin is inherited from, which is an older one.
+        // The ids come from script though, so don't rely on that to stop.
+        for _ in 0..=self.pipelines.len() {
+            let pipeline = self.pipelines.get(&pipeline_id)?;
+            let load_data = &pipeline.load_data;
+            if load_data
+                .creation_sandboxing_flag_set
+                .contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG)
+            {
+                return None;
+            }
+            let source_pipeline_id = if load_data.url.as_str() == "about:srcdoc" {
+                self.browsing_contexts
+                    .get(&pipeline.browsing_context_id)?
+                    .parent_pipeline_id
+            } else if load_data.url.as_str() == "about:blank" || load_data.js_eval_result.is_some()
+            {
+                load_data.creator_pipeline_id
+            } else {
+                // The URL after redirects.
+                let origin = pipeline.url.origin();
+                return origin.is_tuple().then_some(origin);
+            };
+            pipeline_id = source_pipeline_id?;
+        }
+        None
     }
 
     fn reject_shared_worker_connection(&mut self, request: SharedWorkerConnect) {
@@ -2907,13 +2961,22 @@ where
         old_value: Option<String>,
         new_value: Option<String>,
     ) {
-        let origin = url.origin();
         let Some(source_pipeline) = self.pipelines.get(&pipeline_id) else {
             warn!("Received storage event broadcast request from closed pipeline.");
             return;
         };
 
-        if source_pipeline.url.origin() != origin {
+        // The origin of the source document, rather than of its URL, which differs for example for
+        // srcdoc documents.
+        let Some(origin) = self.pipeline_origin(pipeline_id) else {
+            return warn!(
+                "Attempt to broadcast storage event from a pipeline with an opaque origin."
+            );
+        };
+        // The URL of the source document, which is sent with the event. Documents that inherit
+        // their origin have a URL with an opaque origin.
+        let url_origin = url.origin();
+        if url_origin.is_tuple() && url_origin != origin {
             return warn!(
                 "Attempt to broadcast storage event from an origin not matching the source pipeline origin."
             );
@@ -2930,7 +2993,9 @@ where
         .filter_map(|interested_id| self.pipelines.get(interested_id));
 
         for pipeline in interested {
-            if pipeline.id == pipeline_id || pipeline.url.origin() != origin {
+            if pipeline.id == pipeline_id ||
+                self.pipeline_origin(pipeline.id).as_ref() != Some(&origin)
+            {
                 continue;
             }
 
