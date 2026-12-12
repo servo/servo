@@ -2819,7 +2819,7 @@ impl Node {
                         .any(|c| !excluded(c.upcast()))
                     {
                         return Err(Error::HierarchyRequest(Some(
-                            "Parent has an element child".to_owned(),
+                            "Document may only have one child Element".to_owned(),
                         )));
                     }
                     if let Some(child) = child &&
