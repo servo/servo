@@ -26,7 +26,7 @@ async_test(function(t) {
     // Inserting <script> with an empty source schedules dispatching an 'error' event on
     // the dom manipulation task source.
     let script = document.createElement('script');
-    script.setAttribute('src', '   ');
+    script.setAttribute('src', '');
     script.addEventListener('error', t.step_func(() => {
       events.push(`error${id}`);
 
