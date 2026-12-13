@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Reference for raster image painting at layout sizes</title>
+<link rel="help" href="https://github.com/servo/servo/pull/47990">
+<style>
+  body { margin: 0; }
+  div { position: absolute; background: green; }
+</style>
+<!-- Top row: two sizes of the same image. Bottom row: a CSS background and an object-fit: cover image. -->
+<div style="left: 0; top: 0; width: 100px; height: 50px"></div>
+<div style="left: 220px; top: 0; width: 200px; height: 100px"></div>
+<div style="left: 0; top: 110px; width: 100px; height: 50px"></div>
+<div style="left: 220px; top: 110px; width: 100px; height: 100px"></div>
