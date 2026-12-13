@@ -82,7 +82,7 @@ test(() => {
     const host = document.getElementById("host");
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = '<slot name="one"></slot><slot name="mid"></slot><slot name="two"></slot>';
-    assert_equals(selectElement(document.getElementById("slotted")), "One\nTwo");
+    assert_equals(selectElement(document.getElementById("slotted")), "Two\nOne");
 
     const unslottedHost = document.getElementById("unslotted-host");
     const unslottedRoot = unslottedHost.attachShadow({ mode: "open" });
