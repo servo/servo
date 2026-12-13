@@ -1669,13 +1669,9 @@ impl FrameDelayer {
         self.waiting_pipelines.insert(pipeline_id);
     }
 
-    /// Whether it is safe to ask WebRender to build a frame right now.
-    ///
-    /// Both are required:
-    ///
-    ///  - `pending_frame`: the `ScriptThread` has asked for a frame
-    ///  - `pending_canvas_images.is_empty()`: the canvas contents that frame will
-    ///    use have arrived.
+    /// Whether it is time to request WebRender to build a frame. This is true
+    /// when there is a frame pending to generate and the `Painter` is not waiting on
+    /// any pending canvas results.
     pub(crate) fn ready_to_generate_frame(&self) -> bool {
         self.pending_frame && self.pending_canvas_images.is_empty()
     }
