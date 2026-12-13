@@ -170,6 +170,8 @@ pub struct WebGLCreateContextResult {
     pub api_type: GlType,
     /// The size the context choose.
     pub size: Size2D<u32>,
+    /// The GL version
+    pub gl_version: NativeGLVersion,
 }
 
 /// Defines the WebGL version
@@ -181,6 +183,24 @@ pub enum WebGLVersion {
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/>
     /// Conforms closely to the OpenGL ES 3.0 API
     WebGL2,
+}
+
+impl From<&glow::Version> for NativeGLVersion {
+    fn from(value: &glow::Version) -> Self {
+        NativeGLVersion {
+            major: value.major,
+            minor: value.minor,
+        }
+    }
+}
+
+/// Defines the version of the native GL/GLES context backing a WebGL context.
+#[derive(
+    Clone, Copy, Debug, Deserialize, Eq, MallocSizeOf, Ord, PartialEq, PartialOrd, Serialize,
+)]
+pub struct NativeGLVersion {
+    pub major: u32,
+    pub minor: u32,
 }
 
 /// Defines the GLSL version supported by the WebGL backend contexts.

@@ -381,6 +381,7 @@ impl WebGLThread {
                             glsl_version,
                             api_type,
                             size,
+                            gl_version: data.gl.version().into(),
                         }
                     }))
                     .unwrap();

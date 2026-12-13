@@ -72,7 +72,7 @@ where
     }
 
     fn is_supported(&self, ext: &WebGLExtensions) -> bool {
-        self.is_enabled() || T::is_supported(ext)
+        self.is_enabled() || T::is_supported(ext) || ext.is_core::<T>()
     }
 
     fn is_enabled(&self) -> bool {
