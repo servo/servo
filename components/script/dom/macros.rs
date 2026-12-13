@@ -593,9 +593,9 @@ macro_rules! window_owned_beforeunload_event_handler(
     )
 );
 
-// https://html.spec.whatwg.org/multipage/#globaleventhandlers
-// see webidls/EventHandler.webidl
-// As more methods get added, just update them here.
+/// <https://html.spec.whatwg.org/multipage/#globaleventhandlers>
+/// see webidls/EventHandler.webidl
+/// As more methods get added, just update them here.
 macro_rules! global_event_handlers(
     () => (
         // These are special when on body/frameset elements
@@ -704,9 +704,9 @@ macro_rules! global_event_handlers(
     )
 );
 
-// https://html.spec.whatwg.org/multipage/#windoweventhandlers
-// see webidls/EventHandler.webidl
-// As more methods get added, just update them here.
+/// <https://html.spec.whatwg.org/multipage/#windoweventhandlers>
+/// see webidls/EventHandler.webidl
+/// As more methods get added, just update them here.
 macro_rules! window_event_handlers(
     () => (
         event_handler!(afterprint, GetOnafterprint, SetOnafterprint);

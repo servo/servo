@@ -1877,7 +1877,7 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
         self.popover_state().reflect_attribute()
     }
 
-    // https://html.spec.whatwg.org/multipage/#dom-popover
+    /// <https://html.spec.whatwg.org/multipage/#dom-popover>
     fn SetPopover(&self, cx: &mut JSContext, value: Option<DOMString>) {
         let element = self.upcast::<Element>();
         if let Some(value) = value {
@@ -2034,7 +2034,7 @@ impl HTMLElement {
         }
     }
 
-    // https://html.spec.whatwg.org/multipage/#dom-lfe-labels
+    /// <https://html.spec.whatwg.org/multipage/#dom-lfe-labels>
     // This gets the nth label in tree order.
     pub(crate) fn label_at<'a>(
         &self,
@@ -2066,7 +2066,7 @@ impl HTMLElement {
             .map(UnrootedDom::upcast)
     }
 
-    // https://html.spec.whatwg.org/multipage/#dom-lfe-labels
+    /// <https://html.spec.whatwg.org/multipage/#dom-lfe-labels>
     // This counts the labels of the element, to support NodeList::Length
     pub(crate) fn labels_count(&self, no_gc: &NoGC) -> u32 {
         // see label_at comments about performance
@@ -2083,7 +2083,7 @@ impl HTMLElement {
             .count() as u32
     }
 
-    // https://html.spec.whatwg.org/multipage/#the-directionality.
+    /// <https://html.spec.whatwg.org/multipage/#the-directionality.>
     // returns Some if can infer direction by itself or from child nodes
     // returns None if requires to go up to parent
     pub(crate) fn directionality(&self) -> Option<String> {

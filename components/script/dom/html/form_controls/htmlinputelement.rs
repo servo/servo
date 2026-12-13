@@ -1217,7 +1217,7 @@ impl TextControlElement for HTMLInputElement {
         self.is_textual_or_password() && self.text_input.borrow().has_active_composition()
     }
 
-    // https://html.spec.whatwg.org/multipage/#concept-input-apply
+    /// <https://html.spec.whatwg.org/multipage/#concept-input-apply>
     //
     // Defines input types to which the select() IDL method applies. These are a superset of the
     // types for which selection_api_applies() returns true.
@@ -2891,7 +2891,7 @@ impl VirtualMethods for HTMLInputElement {
     // This represents behavior for which the UIEvents spec and the
     // DOM/HTML specs are out of sync.
     // Compare:
-    // https://w3c.github.io/uievents/#default-action
+    /// <https://w3c.github.io/uievents/#default-action>
     /// <https://dom.spec.whatwg.org/#action-versus-occurance>
     fn handle_event(&self, cx: &mut JSContext, event: &Event) {
         if let Some(event) = event.downcast::<FocusEvent>() {
