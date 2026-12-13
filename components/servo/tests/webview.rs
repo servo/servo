@@ -467,7 +467,7 @@ fn test_cursor_vertical_writing_modes() {
     )));
     let captured_delegate = delegate.clone();
     servo_test.spin(move || !captured_delegate.cursor_changed.get());
-    assert_eq!(webview.cursor(), Cursor::VerticalText);
+    assert_eq!(webview.cursor(), Cursor::Named(NamedCursor::VerticalText));
 }
 
 /// A test that ensure that negative resize requests do not get passed to the embedder.
