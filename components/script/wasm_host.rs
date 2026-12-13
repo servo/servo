@@ -219,11 +219,10 @@ impl HostElement for WasmHostState {
         name: String,
     ) -> Option<String> {
         let id = self_rep.rep() as usize;
-        let cx = unsafe { &mut *self.cx };
         if let Some(Some(node)) = self.elements.get(id) {
             if let Some(element) = node.downcast::<Element>() {
                 element
-                    .GetAttribute(cx, DOMString::from(name))
+                    .GetAttribute(DOMString::from(name))
                     .map(|s| s.to_string())
             } else {
                 None
