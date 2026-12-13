@@ -437,3 +437,36 @@ fn test_open_context_menu_outside_iframe_closes_menu_inside_iframe() {
         .spin(move || captured_delegate.number_of_controls_hidden.get() != 1);
     assert_eq!(test.delegate.number_of_controls_shown.get(), 2);
 }
+
+#[test]
+fn test_about_memory_copy_button() {
+    let servo_test = ServoTest::new();
+    let clipboard_delegate = Rc::new(SimpleClipboardDelegate::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(Rc::new(WebViewDelegateImpl::default()))
+        .url(Url::parse("about:memory").unwrap())
+        .clipboard_delegate(clipboard_delegate.clone())
+        .build();
+    evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('#startButton').click();",
+    )
+    .expect("failed to click Measure");
+    servo_test.spin(|| {
+        evaluate_javascript(
+            &servo_test,
+            webview.clone(),
+            "document.querySelector('#copyButton').disabled",
+        ) != Ok(JSValue::Boolean(false))
+    });
+
+    evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('#copyButton').click();",
+    )
+    .expect("failed to click Copy");
+    servo_test.spin(|| clipboard_delegate.data().is_empty());
+    assert!(clipboard_delegate.data().starts_with('['));
+}
