@@ -82,7 +82,7 @@ impl DroppableEventSource {
     }
 }
 
-// https://html.spec.whatwg.org/multipage/#garbage-collection-2
+/// <https://html.spec.whatwg.org/multipage/#garbage-collection-2>
 impl Drop for DroppableEventSource {
     fn drop(&mut self) {
         // If an EventSource object is garbage collected while its connection is still open,

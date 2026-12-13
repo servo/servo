@@ -1776,7 +1776,7 @@ pub(crate) trait FormControl: DomObject<ReflectorType = ()> + NodeTraits {
         self.to_html_element().is_listed_element()
     }
 
-    // https://html.spec.whatwg.org/multipage/#create-an-element-for-the-token
+    /// <https://html.spec.whatwg.org/multipage/#create-an-element-for-the-token>
     // Part of step 12.
     // '..suppress the running of the reset the form owner algorithm
     // when the parser subsequently attempts to insert the element..'
@@ -2232,7 +2232,7 @@ pub(crate) fn encode_multipart_form_data(
     result
 }
 
-// https://tools.ietf.org/html/rfc7578#section-4.1
+/// <https://tools.ietf.org/html/rfc7578#section-4.1>
 pub(crate) fn generate_boundary() -> String {
     let i1 = random::<u32>();
     let i2 = random::<u32>();

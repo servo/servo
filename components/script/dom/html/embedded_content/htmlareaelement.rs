@@ -60,8 +60,8 @@ pub enum Shape {
     Polygon,
 }
 
-// https://html.spec.whatwg.org/multipage/#rules-for-parsing-a-list-of-floating-point-numbers
-// https://html.spec.whatwg.org/multipage/#image-map-processing-model
+/// <https://html.spec.whatwg.org/multipage/#rules-for-parsing-a-list-of-floating-point-numbers>
+/// <https://html.spec.whatwg.org/multipage/#image-map-processing-model>
 impl Area {
     pub fn parse(coord: &str, target: Shape) -> Option<Area> {
         let points_count = match target {

@@ -80,7 +80,7 @@ impl HTMLOptionsCollection {
 impl HTMLOptionsCollectionMethods<crate::DomTypeHolder> for HTMLOptionsCollection {
     // FIXME: This shouldn't need to be implemented here since HTMLCollection (the parent of
     // HTMLOptionsCollection) implements NamedGetter.
-    // https://github.com/servo/servo/issues/5875
+    /// <https://github.com/servo/servo/issues/5875>
     //
     /// <https://dom.spec.whatwg.org/#dom-htmlcollection-nameditem>
     fn NamedGetter(&self, cx: &JSContext, name: DOMString) -> Option<DomRoot<Element>> {
@@ -94,7 +94,7 @@ impl HTMLOptionsCollectionMethods<crate::DomTypeHolder> for HTMLOptionsCollectio
 
     // FIXME: This shouldn't need to be implemented here since HTMLCollection (the parent of
     // HTMLOptionsCollection) implements IndexedGetter.
-    // https://github.com/servo/servo/issues/5875
+    /// <https://github.com/servo/servo/issues/5875>
     //
     /// <https://dom.spec.whatwg.org/#dom-htmlcollection-item>
     fn IndexedGetter(&self, cx: &JSContext, index: u32) -> Option<DomRoot<Element>> {

@@ -74,7 +74,7 @@ impl Activatable for HTMLLabelElement {
         true
     }
 
-    // https://html.spec.whatwg.org/multipage/#the-label-element:activation_behaviour
+    /// <https://html.spec.whatwg.org/multipage/#the-label-element:activation_behaviour>
     // Basically this is telling us that if activation bubbles up to the label
     // at all, we are free to do an implementation-dependent thing;
     // firing a click event is an example, and the precise details of that

@@ -99,10 +99,10 @@ impl LayoutDom<'_, HTMLTextAreaElement> {
     }
 }
 
-// https://html.spec.whatwg.org/multipage/#attr-textarea-cols-value
+/// <https://html.spec.whatwg.org/multipage/#attr-textarea-cols-value>
 const DEFAULT_COLS: u32 = 20;
 
-// https://html.spec.whatwg.org/multipage/#attr-textarea-rows-value
+/// <https://html.spec.whatwg.org/multipage/#attr-textarea-rows-value>
 const DEFAULT_ROWS: u32 = 2;
 
 const DEFAULT_MAX_LENGTH: i32 = -1;
