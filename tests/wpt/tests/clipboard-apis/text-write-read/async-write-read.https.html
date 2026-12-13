@@ -37,7 +37,8 @@ async function readWriteTest(textInput) {
 }
 
 // Writing a text/plain blob UTF-8 decodes its bytes, so a UTF-8 byte order mark
-// is stripped and a UTF-16 one is decoded as two U+FFFD.
+// is stripped, a UTF-16 one is decoded as two U+FFFD, and any other invalid
+// UTF-8 is replaced with U+FFFD.
 async function readWriteBytesTest(bytes, expectedText, description) {
   promise_test(async t => {
     await tryGrantReadPermission();
@@ -53,7 +54,10 @@ async function readWriteBytesTest(bytes, expectedText, description) {
     assert_equals(clipboardItems.length, 1);
     const blobOutput = await clipboardItems[0].getType('text/plain');
 
-    const textOutput = await (new Response(blobOutput)).text();
+    // Decode strictly and keep any byte order mark, since `Response.text()`
+    // would replace invalid UTF-8 and strip a UTF-8 byte order mark itself.
+    const textOutput = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true})
+                           .decode(await blobOutput.arrayBuffer());
     assert_equals(textOutput, expectedText);
   }, 'Verify write and read clipboard decodes text/plain as UTF-8: ' + description);
 }
@@ -63,4 +67,5 @@ readWriteTest('non-Latin1 text encoding test データ');
 readWriteBytesTest([0xEF, 0xBB, 0xBF, 0x50, 0x41], 'PA', 'a UTF-8 byte order mark is stripped');
 readWriteBytesTest([0xFF, 0xFE, 0x50, 0x41], '\ufffd\ufffdPA', 'a UTF-16LE byte order mark is not used');
 readWriteBytesTest([0xFE, 0xFF, 0x50, 0x41], '\ufffd\ufffdPA', 'a UTF-16BE byte order mark is not used');
+readWriteBytesTest([0x89, 0x50, 0x4E, 0x47], '\ufffdPNG', 'invalid UTF-8 is replaced with U+FFFD');
 </script>

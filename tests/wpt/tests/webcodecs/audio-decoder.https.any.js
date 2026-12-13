@@ -252,3 +252,38 @@ promise_test(t => {
   let decoder = new AudioDecoder(getDefaultCodecInit(t));
   return testUnconfiguredCodec(t, decoder, getFakeChunk());
 }, 'Verify unconfigured AudioDecoder operations');
+
+promise_test(async t => {
+  const badVorbisConfig = {
+    codec: 'vorbis',
+    sampleRate: 48000,
+    numberOfChannels: 2,
+    description: new Uint8Array([1, 2, 3, 4]),
+  };
+  const validConfig = {
+    codec: 'opus',
+    sampleRate: 48000,
+    numberOfChannels: 2,
+  };
+  const vorbisSupport = await AudioDecoder.isConfigSupported(badVorbisConfig);
+  assert_implements_optional(vorbisSupport.supported, 'vorbis unsupported');
+  const opusSupport = await AudioDecoder.isConfigSupported(validConfig);
+  assert_implements_optional(opusSupport.supported, 'opus unsupported');
+
+  const decoder = new AudioDecoder(getDefaultCodecInit(t));
+  t.add_cleanup(() => {
+    if (decoder.state !== 'closed') {
+      decoder.close();
+    }
+  });
+
+  // Passes initial config validation and starts async decoder initialization
+  // that fails on the invalid Vorbis description.
+  decoder.configure(badVorbisConfig);
+  decoder.reset();
+  assert_equals(decoder.state, 'unconfigured');
+
+  decoder.configure(validConfig);
+  await decoder.flush();
+  assert_equals(decoder.state, 'configured');
+}, 'reset() aborts in-flight failing configure() and allows reconfiguration');

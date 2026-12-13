@@ -4,20 +4,22 @@
 <link rel="help" href="https://open-ui.org/components/interest-invokers.explainer">
 <link rel="stylesheet" href="resources/interest-button-styles.css">
 
+<!-- Split the prefix and counter digit into two text nodes so shaping/rounding
+     matches `content: " #" counter(...)` / `"+" counter(...)` in the test. -->
 <div class="container">
-  <button>Button 1</button><span class="fake-interest-button"> #1</span>
-  <button>Button 2</button><span class="fake-interest-button"> #2</span>
-  <button>Button 3</button><span class="fake-interest-button"> #3</span>
+  <button>Button 1</button><span class="fake-interest-button"> #<!-- -->1</span>
+  <button>Button 2</button><span class="fake-interest-button"> #<!-- -->2</span>
+  <button>Button 3</button><span class="fake-interest-button"> #<!-- -->3</span>
 </div>
 
 <div class="container">
-  <a href="#">Link 1</a><span class="fake-interest-button"> #1</span>
-  <a href="#">Link 2</a><span class="fake-interest-button"> #2</span>
+  <a href="#">Link 1</a><span class="fake-interest-button"> #<!-- -->1</span>
+  <a href="#">Link 2</a><span class="fake-interest-button"> #<!-- -->2</span>
 </div>
 
 <div class="container">
-  <button>Button A</button><span class="fake-interest-button">+1</span>
-  <button>Button B</button><span class="fake-interest-button">+2</span>
+  <button>Button A</button><span class="fake-interest-button">+<!-- -->1</span>
+  <button>Button B</button><span class="fake-interest-button">+<!-- -->2</span>
 </div>
 
 <div id="target"></div>

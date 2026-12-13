@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<title>The :muted pseudo-class and the muted content attribute</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#sound-state">
+<link rel="help" href="https://html.spec.whatwg.org/#attr-media-muted">
+<link rel="help" href="https://github.com/whatwg/html/pull/12473">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+  <script>
+    test((t) => {
+      const video = document.createElement("video");
+      video.setAttribute("muted", "");
+      document.body.appendChild(video);
+      t.add_cleanup(() => video.remove());
+
+      assert_true(video.muted);
+      assert_true(video.matches(":muted"));
+    }, "Test :muted matches .muted for content attribute set");
+
+    test((t) => {
+      const video = document.createElement("video");
+      video.setAttribute("muted", "");
+      document.body.appendChild(video);
+      t.add_cleanup(() => video.remove());
+
+      assert_true(video.muted);
+      assert_true(video.matches(":muted"));
+
+      video.muted = false;
+      assert_false(video.muted);
+      assert_false(video.matches(":muted"));
+    }, "Test :muted matches .muted for content attribute set, and overridden");
+  </script>
+</body>

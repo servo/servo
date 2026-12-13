@@ -63,6 +63,40 @@ async def test_subscribe_status(
     remove_listener()
 
 
+async def test_realm_param_case_insensitive(
+    bidi_session, new_tab, wait_for_event, wait_for_future_safe, url, fetch,
+    setup_network_test
+):
+    network_events = await setup_network_test(
+        events=[AUTH_REQUIRED_EVENT], context=new_tab["context"]
+    )
+    events = network_events[AUTH_REQUIRED_EVENT]
+
+    # Auth-param names are case-insensitive (RFC 9110, section 11.2).
+    auth_url = url(
+        "/webdriver/tests/support/http_handlers/authentication.py"
+        "?realm=testrealm&realm_param=REALM"
+    )
+
+    on_auth_required = wait_for_event(AUTH_REQUIRED_EVENT)
+    asyncio.ensure_future(fetch(url=auth_url, context=new_tab))
+    await wait_for_future_safe(on_auth_required)
+
+    assert len(events) == 1
+    assert_response_event(
+        events[0],
+        expected_event={
+            "request": {"method": "GET", "url": auth_url},
+            "response": {
+                "url": auth_url,
+                "authChallenges": [
+                    ({"scheme": "Basic", "realm": "testrealm"}),
+                ],
+            },
+        },
+    )
+
+
 async def test_no_authentication(
     bidi_session, new_tab, subscribe_events, url
 ):

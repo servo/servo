@@ -72,6 +72,60 @@ test(() => {
   ]);
 }, "setPathData() with Infinity truncates at that segment");
 
+for (const [description, value] of [
+  ["a non-numeric string", "a"],
+  ["a value overflowing a float", 1e39]
+]) {
+  test(() => {
+    const path = createPath("M 99 99");
+    assert_equals(path.getAttribute("d"), "M 99 99", "d before setPathData()");
+    assert_path_data_equals(path.getPathData(), [
+      { type: "M", values: [99, 99] }
+    ]);
+    path.setPathData([{ type: "M", values: [value, 0] }]);
+    assert_equals(path.getAttribute("d"), null);
+    assert_path_data_equals(path.getPathData(), []);
+  }, `setPathData() removes d for a leading moveto with ${description}`);
+}
+
+const invalidInputs = [
+  {
+    description: "a segment without values",
+    input: [{ type: "M", values: [0, 0] }, { type: "L" }]
+  },
+  {
+    description: "a segment without a type",
+    input: [{ values: [0, 0] }]
+  },
+  {
+    description: "non-iterable values",
+    input: [{ type: "M", values: 5 }]
+  },
+  {
+    description: "a null argument",
+    input: null
+  },
+  {
+    description: "a non-iterable argument",
+    input: {}
+  },
+  {
+    description: "a Symbol coordinate",
+    input: [{ type: "M", values: [Symbol(), 0] }]
+  }
+];
+
+for (const { description, input } of invalidInputs) {
+  test(() => {
+    const path = createPath("M 99 99");
+    assert_throws_js(TypeError, () => path.setPathData(input));
+    assert_equals(path.getAttribute("d"), "M 99 99", "d is unchanged");
+    assert_path_data_equals(path.getPathData(), [
+      { type: "M", values: [99, 99] }
+    ]);
+  }, `setPathData() with ${description} throws without changing the path`);
+}
+
 test(() => {
   const path = createPath();
   // ClosePath must have an empty values array.

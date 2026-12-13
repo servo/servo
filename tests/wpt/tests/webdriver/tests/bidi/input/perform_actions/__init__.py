@@ -70,11 +70,16 @@ async def assert_pointer_events(
 
 
 async def get_inview_center_bidi(bidi_session, context, element):
-    # The in-view center point is based on the element's first client rect,
-    # which differs from its bounding rect when it has multiple fragments:
+    # The in-view center point is based on the element's first non-empty
+    # client rect (or its first client rect if all are empty), which differs
+    # from its bounding rect when it has multiple fragments:
     # https://w3c.github.io/webdriver/#dfn-center-point
     result = await bidi_session.script.call_function(
-        function_declaration="el => el.getClientRects()[0].toJSON()",
+        function_declaration="""el => {
+            const rects = [...el.getClientRects()];
+            const rect = rects.find(r => r.width != 0 && r.height != 0) ?? rects[0];
+            return rect.toJSON();
+        }""",
         arguments=[element],
         target=ContextTarget(context["context"]),
         await_promise=False,

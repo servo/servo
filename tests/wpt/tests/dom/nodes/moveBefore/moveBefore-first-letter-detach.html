@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  .fl::first-letter {
+    font-size: 32px;
+    color: rgb(255, 0, 0);
+  }
+  .hidden {
+    display: none;
+  }
+</style>
+
+<div id="src"></div>
+<div id="dst"></div>
+<div id="hiddenDst" class="hidden"></div>
+
+<script>
+test(() => {
+  const src = document.getElementById('src');
+  const hiddenDst = document.getElementById('hiddenDst');
+  src.textContent = '';
+  hiddenDst.textContent = '';
+
+  const p = document.createElement('p');
+  p.className = 'fl';
+  p.textContent = 'Hello world';
+  src.appendChild(p);
+  p.getBoundingClientRect();
+
+  // Moving an element with ::first-letter into a display:none container should
+  // not leave stale layout or affect the old parent.
+  hiddenDst.moveBefore(p, null);
+
+  src.style.paddingLeft = '1px';
+  assert_equals(p.getBoundingClientRect().width, 0);
+  src.style.paddingLeft = '';
+}, 'moveBefore() of element with ::first-letter into display:none updates cleanly');
+
+test(() => {
+  const src = document.getElementById('src');
+  const dst = document.getElementById('dst');
+  src.textContent = '';
+  dst.textContent = '';
+
+  const p = document.createElement('p');
+  p.className = 'fl';
+  p.textContent = 'Hello world';
+  src.appendChild(p);
+  const initialHeight = p.getBoundingClientRect().height;
+  assert_greater_than(initialHeight, 0);
+
+  dst.moveBefore(p, null);
+
+  assert_equals(p.parentNode, dst);
+  assert_greater_than(p.getBoundingClientRect().height, 0);
+  assert_equals(getComputedStyle(p, '::first-letter').color, 'rgb(255, 0, 0)');
+}, 'moveBefore() of element with ::first-letter into visible container reattaches cleanly');
+
+test(() => {
+  const src = document.getElementById('src');
+  const dst = document.getElementById('dst');
+  src.textContent = '';
+  dst.textContent = '';
+
+  const p = document.createElement('p');
+  p.className = 'fl';
+  const span1 = document.createElement('span');
+  span1.textContent = 'First ';
+  const span2 = document.createElement('span');
+  span2.textContent = 'Second';
+  p.append(span1, span2);
+  src.appendChild(p);
+  p.getBoundingClientRect();
+
+  // Moving only the child span containing the first-letter text out of a
+  // ::first-letter parent should still update the parent's ::first-letter.
+  dst.moveBefore(span1, null);
+
+  assert_equals(span1.parentNode, dst);
+  assert_greater_than(p.getBoundingClientRect().width, 0);
+  assert_greater_than(span1.getBoundingClientRect().width, 0);
+}, 'moveBefore() of child text span out of ::first-letter container updates ::first-letter');
+</script>

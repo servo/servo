@@ -24,15 +24,15 @@ test(t => {
   const target = document.getElementById('target');
   t.add_cleanup(() => target.removeAttribute('style'));
   target.style.setProperty('--brand', 'red');
-  target.style.setProperty('link-parameters', 'param(--color, var(--brand))');
-  assert_equals(computedLinkParameters(target), 'param(--color, red)');
+  target.style.setProperty('link-parameters', 'param(--color: var(--brand))');
+  assert_equals(computedLinkParameters(target), 'param(--color: red)');
 }, 'var() in a param() value is substituted');
 
 test(t => {
   const target = document.getElementById('target');
   t.add_cleanup(() => target.removeAttribute('style'));
-  target.style.setProperty('link-parameters', 'param(--color, var(--unset, blue))');
-  assert_equals(computedLinkParameters(target), 'param(--color, blue)');
+  target.style.setProperty('link-parameters', 'param(--color: var(--unset, blue))');
+  assert_equals(computedLinkParameters(target), 'param(--color: blue)');
 }, 'var() in a param() value uses its fallback when the referenced property is not set');
 
 test(t => {
@@ -43,14 +43,14 @@ test(t => {
     target.removeAttribute('style');
   });
   container.style.setProperty('--brand', 'green');
-  target.style.setProperty('link-parameters', 'param(--color, var(--brand))');
-  assert_equals(computedLinkParameters(target), 'param(--color, green)');
+  target.style.setProperty('link-parameters', 'param(--color: var(--brand))');
+  assert_equals(computedLinkParameters(target), 'param(--color: green)');
 }, 'var() in a param() value is substituted from an inherited custom property');
 
 test(t => {
   const target = document.getElementById('target');
   t.add_cleanup(() => target.removeAttribute('style'));
-  target.style.setProperty('link-parameters', 'param(--color, var(--unset))');
+  target.style.setProperty('link-parameters', 'param(--color: var(--unset))');
   assert_equals(computedLinkParameters(target), 'none');
 }, 'an unresolvable var() in a param() value makes the declaration invalid at computed-value time');
 
@@ -58,7 +58,7 @@ test(t => {
   const target = document.getElementById('target');
   t.add_cleanup(() => target.removeAttribute('style'));
   target.style.setProperty('--brand', 'red');
-  target.style.setProperty('link-parameters', 'param(--a, var(--brand)), param(--b, blue)');
-  assert_equals(computedLinkParameters(target), 'param(--a, red), param(--b, blue)');
+  target.style.setProperty('link-parameters', 'param(--a: var(--brand)), param(--b: blue)');
+  assert_equals(computedLinkParameters(target), 'param(--a: red), param(--b: blue)');
 }, 'var() is substituted in one of several param() values');
 </script>

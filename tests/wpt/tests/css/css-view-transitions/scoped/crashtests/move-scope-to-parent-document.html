@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<style>body { margin: 0; }</style>
+<iframe id="f" srcdoc="
+  <div id='scope' style='contain: layout; width: 100px; height: 100px;'>
+    <div id='part' style='view-transition-name: part; width: 50px; height: 50px;'></div>
+  </div>
+"></iframe>
+<script>
+onload = async () => {
+  const scope = f.contentDocument.getElementById("scope");
+  const part = f.contentDocument.getElementById("part");
+  const vt = scope.startViewTransition();
+  await vt.ready;
+  document.body.prepend(scope);
+  part.style.width = "80px";
+  await vt.finished;
+  document.documentElement.classList.remove("test-wait");
+};
+</script>
+</html>

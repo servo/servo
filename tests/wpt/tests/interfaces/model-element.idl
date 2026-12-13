@@ -21,6 +21,7 @@ interface HTMLModelElement : HTMLElement {
 
   attribute USVString environmentMap;
   readonly attribute Promise<undefined> environmentMapReady;
+  attribute DOMMatrixReadOnly environmentMapRotation;
 
   [Reflect=stagemode] attribute DOMString stageMode;
 };

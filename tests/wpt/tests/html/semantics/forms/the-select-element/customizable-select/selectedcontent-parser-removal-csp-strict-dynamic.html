@@ -12,11 +12,19 @@
   window.runs = 0;
   window.reconnectedInlineRuns = 0;
   window.reconnectedExternalRuns = 0;
+  window.reconnectedInlineModuleRuns = 0;
+  window.reconnectedExternalModuleRuns = 0;
+  window.reconnectedShadowRuns = 0;
+  window.reconnectedSvgRuns = 0;
   window.reconnectedSelectRuns = 0;
   window.reconnectedNoncedRuns = 0;
   window.dynamicScriptRuns = 0;
   window.templateScriptRuns = 0;
   window.populatedScriptRuns = 0;
+  window.controlRuns = 0;
+</script>
+<script>
+  window.controlRuns++;
 </script>
 <select>
   <button><selectedcontent></selectedcontent></button>
@@ -46,6 +54,40 @@
     </selectedcontent>
   </button>
 </select>
+<select id="reconnected-module">
+  <button>
+    <selectedcontent>
+      <b><option selected><div id="moved-module">
+        <script type="module">window.reconnectedInlineModuleRuns++;</script>
+        <script type="module" src="data:text/javascript,window.reconnectedExternalModuleRuns++"></script>
+      </b></div></option>
+    </selectedcontent>
+  </button>
+</select>
+<select id="reconnected-shadow">
+  <button>
+    <selectedcontent>
+      <b><option selected><div id="moved-shadow">
+        <div id="shadow-host">
+          <template shadowrootmode="open">
+            <script>window.reconnectedShadowRuns++;</script>
+          </template>
+        </div>
+      </b></div></option>
+    </selectedcontent>
+  </button>
+</select>
+<select id="reconnected-svg">
+  <button>
+    <selectedcontent>
+      <b><option selected><div id="moved-svg">
+        <svg>
+          <script href="data:text/javascript,window.reconnectedSvgRuns++"></script>
+        </svg>
+      </b></div></option>
+    </selectedcontent>
+  </button>
+</select>
 <select id="reconnected-nonced">
   <button>
     <selectedcontent>
@@ -66,6 +108,10 @@
       "window.populatedScriptRuns++;";
 
   const loadPromise = new Promise(resolve => window.addEventListener("load", resolve));
+
+  test(() => {
+    assert_equals(controlRuns, 0);
+  }, "An ordinary nonce-less inline script is blocked by the CSP");
 
   promise_test(async () => {
     await loadPromise;
@@ -99,6 +145,28 @@
     assert_equals(dynamicScriptRuns, 1,
                   "Dynamically created script should still run under strict-dynamic");
   }, "Parser-inserted scripts disconnected by selectedcontent and reconnected by the adoption agency algorithm don't bypass 'strict-dynamic'");
+
+  for (const [selectId, movedId, counter, description] of [
+    ["reconnected-module", "moved-module", "reconnectedInlineModuleRuns",
+     "inline module"],
+    ["reconnected-module", "moved-module", "reconnectedExternalModuleRuns",
+     "external module"],
+    ["reconnected-shadow", "moved-shadow", "reconnectedShadowRuns",
+     "declarative shadow DOM"],
+    ["reconnected-svg", "moved-svg", "reconnectedSvgRuns", "SVG external"],
+  ]) {
+    promise_test(async () => {
+      await loadPromise;
+      assert_equals(document.getElementById(movedId).parentNode,
+                    document.querySelector(`#${selectId} selectedcontent`),
+                    "The adoption agency algorithm should have reconnected the script container");
+      if (selectId === "reconnected-shadow") {
+        assert_not_equals(document.getElementById("shadow-host").shadowRoot, null,
+                          "The declarative shadow root should have been attached");
+      }
+      assert_equals(window[counter], 0, "The nonce-less script shouldn't run");
+    }, `A parser-inserted ${description} script reconnected by the adoption agency algorithm doesn't bypass 'strict-dynamic'`);
+  }
 
   test(() => {
     assert_equals(templateScriptRuns, 1);

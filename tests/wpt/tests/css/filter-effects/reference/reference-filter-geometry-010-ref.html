@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    svg {
+        position: absolute;
+        left: 100px;
+        top: 120px;
+    }
+</style>
+</head>
+<body>
+  <!-- The same filter on an SVG element, where user space coordinates are not offset. -->
+  <svg width="400" height="320">
+  <defs>
+    <filter id="test" x="0" y="0" width="400" height="320" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse">
+      <feFlood/>
+      <feDiffuseLighting lighting-color="rgb(0, 255, 0)">
+        <feSpotLight x="60" y="40" z="150" pointsAtX="250" pointsAtY="200" pointsAtZ="0" limitingConeAngle="25"/>
+      </feDiffuseLighting>
+      <feComponentTransfer>
+        <feFuncG type="discrete" tableValues="0 1"/>
+        <feFuncA type="discrete" tableValues="0 1"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>
+    <rect x="0" y="0" width="400" height="320" fill="none" filter="url(#test)"/>
+  </svg>
+</body>
+</html>

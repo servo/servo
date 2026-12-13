@@ -221,6 +221,31 @@
       assert_approx_equals(pixel.data[c], expectedColor[c], 2);
     }
 
+- name: 2d.imageData.createImageBitmap.svg.dataURI
+  desc: Verify SVG from a data URI with a foreign object does not taint
+  test_type: promise
+  canvas_types: ['HtmlCanvas']
+  code: |
+    function loadImage() {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = (err) => reject(err);
+        img.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50">' +
+                  '<foreignObject width="50" height="50" x="0" y="0">' +
+                  '<div xmlns="http://www.w3.org/1999/xhtml" style="width: 50px; height: 50px; background-color: red;">' +
+                  '</div></foreignObject></svg>';
+      });
+    }
+    const img = await loadImage();
+    var bitmap = await createImageBitmap(img);
+    ctx.drawImage(bitmap, 0, 0);
+    var pixel = ctx.getImageData(10, 10, 1, 1);
+    const expectedColor = [ 255, 0, 0, 255 ];
+    for (let c = 0; c < 4; ++c) {
+      assert_approx_equals(pixel.data[c], expectedColor[c], 2);
+    }
+
 - name: 2d.imageData.create.and.resize
   desc: Verify no crash when resizing an image bitmap to zero.
   canvas_types: ['HtmlCanvas']
@@ -722,12 +747,16 @@
     @assert imageData.data === data;
     @assert throws INVALID_STATE_ERR new ImageData(data, 10, 5, {pixelFormat:"rgba-unorm8"});
     @assert throws INVALID_STATE_ERR new ImageData(data, 10, 5);
+    // The pixelFormat check happens before the dimension checks.
+    @assert throws INVALID_STATE_ERR new ImageData(data, 10, 4, {pixelFormat:"rgba-unorm8"});
+    @assert throws INVALID_STATE_ERR new ImageData(data, 3);
 
     data = new Uint8ClampedArray(200);
     imageData = new ImageData(data, 10, 5);
     @assert imageData.pixelFormat === "rgba-unorm8";
     @assert imageData.data === data;
     @assert throws INVALID_STATE_ERR new ImageData(data, 10, 5, {pixelFormat:"rgba-float16"});
+    @assert throws INVALID_STATE_ERR new ImageData(data, 10, 4, {pixelFormat:"rgba-float16"});
 
     @assert throws TypeError new ImageData(data, 10, 5, {pixelFormat:"unorm8"});
     @assert throws TypeError new ImageData(data, 10, 5, {pixelFormat:"float16"});

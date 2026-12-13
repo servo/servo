@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Positioned Layout Test: sticky element inside a replicated fixed-pos ancestor when printing</title>
+<link rel="author" title="Ting-Yu Lin" href="mailto:tlin@mozilla.com">
+<link rel="author" title="Mozilla" href="https://www.mozilla.org/">
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#stickypos-insets">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1437761">
+<link rel="match" href="position-sticky-fixed-ancestor-001-print-ref.html">
+
+<style>
+@page {
+  size: 5in 3in;
+  margin: 0.5in;
+}
+body {
+  margin: 0;
+}
+.spacer {
+  height: 3in;
+}
+.red {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  background: red;
+}
+.fixed {
+  position: fixed;
+  top: -100px;
+  left: 0;
+  width: 200px;
+  height: 300px;
+}
+.sticky {
+  position: sticky;
+  top: 0;
+  width: 100px;
+  height: 100px;
+  background: green;
+}
+</style>
+
+<div class="spacer"></div>
+<div class="red"></div>
+<div class="fixed">
+  <div class="sticky"></div>
+</div>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>HTML parsing of processing instructions</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#processing-instruction-open-state">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments">
+<link rel="author" title="Helmut Januschka" href="mailto:helmut@januschka.com">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+function firstParsed(html) {
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  return div.firstChild;
+}
+
+function describe(node) {
+  if (!node) {
+    return "none";
+  }
+  if (node.nodeType == Node.PROCESSING_INSTRUCTION_NODE) {
+    return `pi:${node.target}:${node.data}`;
+  }
+  if (node.nodeType == Node.COMMENT_NODE) {
+    return `comment:${node.data}`;
+  }
+  return `text:${node.data}`;
+}
+
+test(() => {
+  const cases = [
+    ['<?foo bar?>', 'pi:foo:bar'],
+    ['<?foo  bar ?>', 'pi:foo:bar '],
+    ['<?foo?>', 'pi:foo:'],
+    ['<?foo bar>', 'pi:foo:bar'],
+    ['<?foo>', 'pi:foo:'],
+    ['<?foo??>', 'pi:foo:?'],
+    ['<?foo a??>', 'pi:foo:a?'],
+    ['<?FOO?>', 'pi:FOO:'],
+    ['<?_foo?>', 'pi:_foo:'],
+    ['<?foo-2_x y?>', 'pi:foo-2_x:y'],
+    ['<?foo\nbar?>', 'pi:foo:bar'],
+    ['<?foo bar\nbaz?>', 'pi:foo:bar\nbaz'],
+    ['<?foo a\u0000b?>', 'pi:foo:a\uFFFDb'],
+    ['<?xmlfoo?>', 'pi:xmlfoo:'],
+    // Disallowed targets fall back to the legacy bogus comment.
+    ['<?xml version="1.0"?>', 'comment:?xml version="1.0"?'],
+    ['<?XML?>', 'comment:?XML?'],
+    ['<?xml-stylesheet x?>', 'comment:?xml-stylesheet x?'],
+    ['<?Xml-StyleSheet?>', 'comment:?Xml-StyleSheet?'],
+    // Invalid first character or target character.
+    ['<? foo?>', 'comment:? foo?'],
+    ['<?-foo?>', 'comment:?-foo?'],
+    ['<?f=oo?>', 'comment:?f=oo?'],
+    ['<??>', 'comment:??'],
+  ];
+  for (const [html, expected] of cases) {
+    assert_equals(describe(firstParsed(html)), expected, JSON.stringify(html));
+  }
+
+  assert_equals(firstParsed('<?foo bar?>').nodeType,
+                Node.PROCESSING_INSTRUCTION_NODE,
+                "node type is processing instruction");
+}, "tokenizer states");
+
+test(() => {
+  const round = document.createElement("div");
+  round.innerHTML = '<?foo bar?>';
+  assert_equals(round.innerHTML, '<?foo bar?>', "serialization round trips");
+
+  const bare = document.createElement("div");
+  bare.innerHTML = '<?foo bar>';
+  assert_equals(bare.innerHTML, '<?foo bar?>',
+                "a bare \">\" terminator serializes as \"?>\"");
+}, "serialization");
+
+test(() => {
+  const cases = [
+    ['<?foo\rbar?>', 'pi:foo:bar'],
+    ['<?foo\r\nbar?>', 'pi:foo:bar'],
+    ['<?foo bar\rbaz?>', 'pi:foo:bar\nbaz'],
+    ['<?foo bar\r\nbaz?>', 'pi:foo:bar\nbaz'],
+    ['<?foo ?\rbar?>', 'pi:foo:?\nbar'],
+  ];
+  for (const [html, expected] of cases) {
+    assert_equals(describe(firstParsed(html)), expected, JSON.stringify(html));
+  }
+
+  // A CR ending one chunk and an LF starting the next is a single break.
+  const splits = [
+    [['<?foo\r', '\nbar?>'], 'pi:foo:bar'],
+    [['<?foo bar\r', '\nbaz?>'], 'pi:foo:bar\nbaz'],
+    [['<?foo ?\r', '\nbar?>'], 'pi:foo:?\nbar'],
+  ];
+  for (const [chunks, expected] of splits) {
+    const doc = document.implementation.createHTMLDocument();
+    doc.open();
+    doc.write('<div>');
+    for (const chunk of chunks) {
+      doc.write(chunk);
+    }
+    doc.write('</div>');
+    doc.close();
+    assert_equals(describe(doc.querySelector("div").firstChild), expected,
+                  JSON.stringify(chunks));
+  }
+}, "carriage returns");
+
+test(() => {
+  // A processing instruction truncated by EOF emits nothing.
+  for (const html of ['x<?', 'x<?f', 'x<?foo', 'x<?foo ', 'x<?foo bar',
+                      'x<?foo bar?']) {
+    const div = document.createElement("div");
+    div.innerHTML = html;
+    assert_equals(div.childNodes.length, 1, JSON.stringify(html));
+    assert_equals(describe(div.firstChild), 'text:x', JSON.stringify(html));
+  }
+}, "truncated at EOF");
+
+test(() => {
+  const splits = [
+    ['<?sta', 'rt name="p"?>'],
+    ['<?', 'start name="p"?>'],
+    ['<?start name="p"?', '>'],
+    ['<?start', ' name="p"?>'],
+    ['<?start ', 'name="p"?>'],
+  ];
+  for (const chunks of splits) {
+    const doc = document.implementation.createHTMLDocument();
+    doc.open();
+    doc.write('<div>');
+    for (const chunk of chunks) {
+      doc.write(chunk);
+    }
+    doc.write('</div>');
+    doc.close();
+    const pi = doc.querySelector("div").firstChild;
+    assert_equals(describe(pi), 'pi:start:name="p"', JSON.stringify(chunks));
+  }
+
+  // Before any other content the processing instruction is appended to
+  // the document, like a comment in the same position.
+  const doc = document.implementation.createHTMLDocument();
+  doc.open();
+  doc.write('<?start name="p"?>');
+  doc.close();
+  assert_equals(describe(doc.childNodes[0]), 'pi:start:name="p"',
+                "document-level processing instruction");
+}, "chunked document.write");
+</script>

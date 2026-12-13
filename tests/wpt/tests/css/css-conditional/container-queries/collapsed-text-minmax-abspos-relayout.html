@@ -1,0 +1,109 @@
+<!doctype html>
+<title>CSS Container Queries Test: Collapsed text in min/max sizing does not skip out-of-flow relayout</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#size-container">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/cq-testcommon.js"></script>
+<style>
+  .multicol {
+    position: relative;
+    width: 150px;
+    height: 200px;
+    columns: 1;
+    column-fill: auto;
+    line-height: 20px;
+  }
+  .float {
+    float: left;
+    width: 120px;
+    height: 150px;
+  }
+  .spacer {
+    height: 130px;
+  }
+  .container {
+    container-type: inline-size;
+  }
+  .fit {
+    width: fit-content;
+  }
+  .monolithic {
+    contain: size;
+    width: 100px;
+    height: 80px;
+  }
+  .block {
+    position: relative;
+    overflow: hidden;
+    white-space: pre-line;
+  }
+  .reveal {
+    display: none;
+  }
+  @container (min-width: 200px) {
+    .reveal {
+      display: contents;
+    }
+  }
+  .abspos {
+    position: absolute;
+    width: 60px;
+    white-space: normal;
+  }
+</style>
+
+<div id="m1" class="multicol">
+  <div class="float"></div>
+  <div class="spacer"></div>
+  <div class="container">
+    <div class="fit">
+      <div class="monolithic"></div>
+      <div id="d1" class="block">x
+x
+x<div class="abspos"><div id="v1"></div></div><span class="reveal">yyy</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="m2" class="multicol">
+  <div class="float"></div>
+  <div class="spacer"></div>
+  <div class="container">
+    <div class="fit">
+      <div class="monolithic"></div>
+      <div id="d2" class="block"><div class="abspos"></div>x
+x
+x<div class="abspos"><div id="v2"></div></div><span class="reveal">yyy</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  setup(() => assert_implements_size_container_queries());
+
+  test(() => {
+    document.body.offsetHeight;
+    assert_equals(d1.offsetHeight, 60);
+    assert_equals(v1.offsetWidth, 60);
+
+    v1.style.width = '5px';
+    d1.firstChild.data = ' ';
+    m1.style.width = '250px';
+
+    assert_equals(v1.offsetWidth, 5);
+    assert_equals(d1.offsetHeight, 20);
+  }, 'Leading collapsed text during min/max pass does not skip abspos relayout');
+
+  test(() => {
+    document.body.offsetHeight;
+    assert_equals(d2.offsetHeight, 60);
+    assert_equals(v2.offsetWidth, 60);
+
+    v2.style.width = '5px';
+    d2.firstChild.nextSibling.data = ' ';
+    m2.style.width = '250px';
+
+    assert_equals(v2.offsetWidth, 5);
+    assert_equals(d2.offsetHeight, 20);
+  }, 'Collapsed text after abspos during min/max pass does not skip abspos relayout');
+</script>

@@ -20,12 +20,13 @@ const SUCCESS = true;
 const FAILURE = false;
 
 async function service_worker_reporting_test(t, origin, expectation) {
-  // We need the service worker's scope here to be global, because we want this
-  // document with its own Connection Allowlist to be under worker control. By
-  // default the maximum scope of a service worker is the directory where its
-  // script lives. We override this via the Service-Worker-Allowed header on the
-  // worker script resource.
-  const scope = '/';
+  // We need the service worker's scope here to cover this document so it is
+  // under worker control with its own Connection Allowlist, without claiming
+  // other same-origin windows (such as the test runner). By default the
+  // maximum scope of a service worker is the directory where its script lives;
+  // we override this via the Service-Worker-Allowed header on the worker
+  // script resource.
+  const scope = location.pathname;
   const registration = await service_worker_unregister_and_register(
       t, 'resources/service-worker-fetch-script-allow-all.js', scope);
   t.add_cleanup(async () => {

@@ -159,4 +159,58 @@ promise_test(async () => {
   document.fonts.delete(fNormal);
   document.fonts.delete(fItalic);
 }, "Font matching uses updated style and family name");
+
+promise_test(async () => {
+  // Rename a FontFace into an already-existing family after both families have
+  // been matched and cached.
+  const fA = new FontFace("renameSourceFamily",
+    "url(resources/GenR102.woff2)", { weight: "400" });
+  const fB = new FontFace("renameTargetFamily",
+    "url(resources/GenI102.woff2)", { weight: "700" });
+  const fFallback = new FontFace("renameFallbackFamily",
+    "url(resources/GenI102.woff2)", { weight: "400" });
+  document.fonts.add(fA);
+  document.fonts.add(fB);
+  document.fonts.add(fFallback);
+  await Promise.all([fA.load(), fB.load(), fFallback.load()]);
+
+  const el = document.getElementById('probe');
+  el.style.fontStyle = 'normal';
+  el.style.fontWeight = '400';
+
+  el.style.fontFamily = 'renameSourceFamily, renameFallbackFamily';
+  const widthR = el.offsetWidth;
+
+  el.style.fontFamily = 'renameTargetFamily';
+  const widthI = el.offsetWidth;
+  assert_not_equals(widthR, widthI, 'the two fonts have different widths');
+
+  // Move fA into renameTargetFamily (which already exists in FontFaceCache).
+  fA.family = "renameTargetFamily";
+
+  // renameTargetFamily at weight 400 should now match fA (GenR102).
+  el.style.fontFamily = 'renameTargetFamily';
+  assert_equals(el.offsetWidth, widthR,
+    'target family matches face moved into an already-existing family');
+
+  // renameSourceFamily must no longer match fA (including its cached query at
+  // weight 400), so it falls back to renameFallbackFamily (GenI102).
+  el.style.fontFamily = 'renameSourceFamily, renameFallbackFamily';
+  assert_equals(el.offsetWidth, widthI,
+    'old family cache entry is invalidated after rename into existing family');
+
+  // Moving fA out to a brand-new family must invalidate renameTargetFamily's
+  // cached query entry so it falls back to fB (GenI102).
+  fA.family = "renameNewFamily";
+  el.style.fontFamily = 'renameTargetFamily';
+  assert_equals(el.offsetWidth, widthI,
+    'previous family cache entry is invalidated after rename to new family');
+  el.style.fontFamily = 'renameNewFamily';
+  assert_equals(el.offsetWidth, widthR,
+    'new family matches renamed face');
+
+  document.fonts.delete(fA);
+  document.fonts.delete(fB);
+  document.fonts.delete(fFallback);
+}, "Renaming FontFace.family into an existing family updates cache and invalidates old family");
 </script>

@@ -84,4 +84,33 @@
         assert_equals(range2.endContainer, testNode);
         assert_equals(range2.endOffset, 2);
     }, "Live range updates properly when text nodes merged before and after them")
+
+    test(() => {
+        const div = document.createElement("div");
+        div.append("a", "");
+        const range = document.createRange();
+        range.setStartBefore(div.lastChild);
+        range.setEnd(div.lastChild, 0);
+
+        div.normalize();
+
+        assert_true(range.collapsed);
+        assert_equals(range.startContainer, div);
+        assert_equals(range.startOffset, 1);
+    }, "normalize() collapses a range at a trailing empty text node to a position in the parent");
+
+    test(() => {
+        const div = document.createElement("div");
+        div.append("a", "", "b");
+        const [first, empty] = div.childNodes;
+        const range = document.createRange();
+        range.setStartBefore(empty);
+        range.setEnd(empty, 0);
+
+        div.normalize();
+
+        assert_true(range.collapsed);
+        assert_equals(range.startContainer, first);
+        assert_equals(range.startOffset, 1);
+    }, "normalize() collapses a range at an intervening empty text node to the merge point");
 </script>

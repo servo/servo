@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>Moving the root's clip-path resource in and out of a frameless subtree</title>
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2102502">
+<style>
+*::selection, :root {
+  clip-path: url(#a);
+}
+</style>
+<body>
+<embed src="x">
+A
+<div id="d">unrelated</div>
+<svg>
+<clipPath id="a"></clipPath>
+<polygon id="b"></polygon>
+<g id="c"></g>
+</svg>
+<script>
+function paint() {
+  return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+}
+onload = async () => {
+  window.find("A");
+  await paint();
+  b.prepend(a);
+  await paint();
+  c.appendChild(a);
+  await paint();
+  // A partial paint that reuses the previous paint's mask item while not
+  // touching the root element.
+  d.style.color = "green";
+  await paint();
+  document.documentElement.classList.remove("test-wait");
+};
+</script>

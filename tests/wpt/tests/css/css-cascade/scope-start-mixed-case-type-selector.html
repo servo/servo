@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<title>@scope - Scope start with a type selector of a mixed-case or uppercase name</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scope-atrule">
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#type-selectors">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2102103">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @scope (foreignObject) {
+    .target {
+      z-index: 1;
+    }
+  }
+  @scope (SECTION) {
+    .target {
+      z-index: 2;
+    }
+  }
+</style>
+<svg>
+  <foreignObject>
+    <div id="in_foreign_object" class="target"></div>
+  </foreignObject>
+</svg>
+<section>
+  <div id="in_section" class="target"></div>
+</section>
+<script>
+  test(() => {
+    assert_equals(getComputedStyle(in_foreign_object).zIndex, '1');
+  }, 'Mixed-case type selector as scope start matches an SVG element');
+
+  test(() => {
+    assert_equals(getComputedStyle(in_section).zIndex, '2');
+  }, 'Uppercase type selector as scope start matches an HTML element');
+</script>

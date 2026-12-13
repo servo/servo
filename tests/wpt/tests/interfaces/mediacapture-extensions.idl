@@ -28,6 +28,11 @@ interface MediaStreamTrackAudioStats {
   readonly attribute DOMHighResTimeStamp minimumLatency;
   readonly attribute DOMHighResTimeStamp maximumLatency;
   undefined resetLatency();
+  readonly attribute double? voiceIsolationEffort;
+  readonly attribute double? averageVoiceIsolationEffort;
+  readonly attribute double? minimumVoiceIsolationEffort;
+  readonly attribute double? maximumVoiceIsolationEffort;
+  undefined resetVoiceIsolationEffort();
   [Default] object toJSON();
 };
 

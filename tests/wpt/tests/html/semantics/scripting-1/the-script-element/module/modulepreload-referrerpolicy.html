@@ -20,6 +20,7 @@
 -->
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
 <script>
 // Initialize the window.referrers object that will be used by echo-referrer.py
 window.referrers = {};
@@ -29,7 +30,7 @@ window.referrers = {};
 <script>
 // Helper function to create a unique ID for each test
 function generateUniqueId() {
-  return Date.now() + Math.floor(Math.random() * 1000);
+  return token();
 }
 
 // Helper function to create a modulepreload element with a given referrer policy

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: the baseline of an inline-block multicol with continue: discard whose discarded content ends with a spanner</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#line-clamp-containers">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="match" href="reference/discard-multicol-012-ref.html">
+<meta name="assert" content="The discarded spanner is not taken into account for the baseline, so the multicol's last baseline is the last baseline of its columns.">
+<style>
+body { font: 16px/20px monospace; }
+.multicol {
+  display: inline-block;
+  columns: 3;
+  column-gap: 0;
+  width: 300px;
+  height: 2lh;
+  border: 1px solid;
+}
+.spanner { column-span: all; }
+.test { continue: discard; }
+</style>
+<p>Test passes if the two rows below are identical.
+<div>x<div class="multicol test">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7<div class="spanner">Spanner</div></div>x</div>
+<div>x<div class="multicol" style="column-fill: auto">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div>x</div>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Masking: hit-testing a clipPath with a text child</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://www.w3.org/TR/css-masking-1/#ClipPathElement">
+<meta name="assert" content="Hit-testing a clipped element uses the glyphs of a text child of the clipPath.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body style="margin: 0">
+<svg width="200" height="200">
+  <!-- "XX" covers x 50..150, y 50..100. -->
+  <clipPath id="clip"><text x="50" y="90" font-family="Ahem" font-size="50">XX</text></clipPath>
+  <rect id="target" width="200" height="200" clip-path="url(#clip)"/>
+</svg>
+<script>
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_equals(document.elementFromPoint(60, 75).id, "target", "inside the glyphs");
+  assert_not_equals(document.elementFromPoint(100, 150).id, "target", "outside the glyphs");
+}, "A point is inside the clip only where the text child has glyphs");
+</script>

@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<body>
+<script>
+const BURST_SIZE = 20;
+
+let running = false;
+function scheduleBurst() {
+  if (!running) {
+    return;
+  }
+  for (let i = 0; i < BURST_SIZE; ++i) {
+    requestAnimationFrame(() => {});
+  }
+  requestAnimationFrame(() => {
+    parent.postMessage({type: "burst-frame"}, "*");
+    scheduleBurst();
+  });
+}
+
+addEventListener("message", event => {
+  if (event.data === "start") {
+    running = true;
+    scheduleBurst();
+  } else if (event.data === "stop") {
+    running = false;
+  }
+});
+</script>
+</body>

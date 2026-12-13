@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#grid-item-sizing">
+<link rel="match" href="grid-aspect-ratio-automatic-minimum-in-definite-height-grid-ref.html">
+<meta name="assert" content="A grid item with an aspect ratio and align-self: normal is not stretched, so its automatic minimum height is its min-content height, also when the grid has a definite height.">
+<style>
+.grid {
+    display: grid;
+    grid-template-columns: 200px;
+    height: 250px;
+}
+.item {
+    aspect-ratio: 4 / 1;
+}
+.content {
+    height: 200px;
+    background-color: green;
+}
+.next {
+    height: 50px;
+    background-color: black;
+}
+</style>
+<div class="grid">
+    <div class="item"><div class="content"></div></div>
+    <div class="next"></div>
+</div>

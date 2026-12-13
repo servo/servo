@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: MouseEvent optional toElement and fromElement must not expose ::scroll-button pseudo-elements</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-buttons">
+<link rel="help" href="https://w3c.github.io/uievents/#idl-mouseevent">
+<link rel="help" href="https://crbug.com/592925657">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/dom/events/scrolling/scroll_support.js"></script>
+<style>
+  body { margin: 0; }
+  .scroller { display: block; margin-top: 150px; overflow: auto; width: 100px; height: 100px; }
+  .scroller::scroll-button(block-end) {
+    content: ""; position: fixed; top: 0; left: 0;
+    width: 100px; height: 100px;
+  }
+  .other { position: fixed; top: 0; left: 150px; width: 100px; height: 100px; }
+</style>
+<body>
+<script>
+  async function setupElements(t, { selectScroller = false } = {}) {
+    const container = document.createElement('div');
+    container.innerHTML = '<button class="other"></button>';
+    let scroller;
+    if (selectScroller) {
+      scroller = Object.assign(document.createElement('select'), {
+        className: 'scroller',
+        size: 2,
+        innerHTML: '<option>item</option>'.repeat(20),
+      });
+    } else {
+      scroller = Object.assign(document.createElement('div'), {
+        className: 'scroller',
+        innerHTML: '<div style="height:500px"></div>',
+      });
+    }
+    container.append(scroller);
+    document.body.append(container);
+    const controller = new AbortController();
+    t.add_cleanup(() => { controller.abort(); container.remove(); });
+    await waitForCompositorReady();
+    return { scroller, other: container.querySelector('button'), signal: controller.signal };
+  }
+
+  function dispose(el) {
+    el.style.display = 'none';
+    el.offsetTop;
+  }
+
+  function moveTo(x, y) {
+    return new test_driver.Actions().pointerMove(x, y).send();
+  }
+
+  function clickScrollButton() {
+    return new test_driver.Actions()
+      .pointerMove(50, 50).pointerDown().pointerUp().send();
+  }
+
+  // Use <select size="2"> as the scroller so mousedown on its ::scroll-button
+  // synchronously focuses the <select> during default action handling (click is
+  // a PointerEvent, whose toElement/fromElement are always null).
+  promise_test(async t => {
+    const sample = new MouseEvent('mousedown');
+    assert_implements_optional('toElement' in sample, 'MouseEvent.toElement is not supported');
+    assert_implements_optional('fromElement' in sample, 'MouseEvent.fromElement is not supported');
+    assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+      '::scroll-button is not supported');
+    const { scroller, other, signal } = await setupElements(t, { selectScroller: true });
+    other.focus();
+    assert_equals(document.activeElement, other, 'other should be focused initially');
+    let kept = null;
+    let focusRan = false;
+    let aliveTo = null, aliveFrom = 'unset', disposedTo = 'unset';
+    document.addEventListener('mousedown', e => { kept = e; }, { capture: true, once: true, signal });
+    scroller.addEventListener('focus', () => {
+      focusRan = true;
+      if (!kept) {
+        return;
+      }
+      aliveTo = kept.toElement;
+      aliveFrom = kept.fromElement;
+      dispose(scroller);
+      disposedTo = kept.toElement;
+    }, { once: true, signal });
+    await clickScrollButton();
+    assert_not_equals(kept, null, 'mousedown listener must run');
+    assert_true(focusRan, 'focus listener must run');
+    assert_equals(aliveTo, scroller, 'toElement before disposal');
+    assert_equals(aliveFrom, null, 'fromElement before disposal');
+    assert_in_array(disposedTo, [null, scroller],
+      'toElement after disposal must be originating element or null');
+  }, 'Kept mousedown optional toElement/fromElement read in focus listener do not expose ::scroll-button');
+
+  promise_test(async t => {
+    assert_implements_optional('fromElement' in new MouseEvent('mouseover'),
+      'MouseEvent.fromElement is not supported');
+    assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+      '::scroll-button is not supported');
+    const { scroller, other } = await setupElements(t);
+    await moveTo(25, 325);
+    let enteredTarget = null;
+    scroller.addEventListener('mouseover', e => { enteredTarget = e.target; }, { once: true });
+    await moveTo(50, 50);
+    assert_equals(enteredTarget, scroller, 'pointer must enter ::scroll-button (mouseover)');
+    let keptOut = null, outFromBefore = 'unset', outFromAfter = 'unset';
+    scroller.addEventListener('mouseout', e => {
+      keptOut = e;
+      outFromBefore = e.fromElement;
+      dispose(scroller);
+      outFromAfter = e.fromElement;
+    }, { once: true });
+    let overFrom = 'unset', enterFrom = 'unset';
+    other.addEventListener('mouseover', e => { overFrom = e.fromElement; }, { once: true });
+    other.addEventListener('mouseenter', e => { enterFrom = e.fromElement; }, { once: true });
+    await moveTo(200, 50);
+    assert_equals(outFromBefore, scroller, 'mouseout.fromElement before disposal');
+    assert_equals(outFromAfter, scroller, 'mouseout.fromElement after disposal');
+    assert_equals(keptOut.fromElement, scroller, 'mouseout.fromElement after dispatch');
+    assert_in_array(overFrom, [null, scroller],
+      'mouseover.fromElement after disposal must be originating element or null');
+    assert_in_array(enterFrom, [null, scroller],
+      'mouseenter.fromElement after disposal must be originating element or null');
+  }, 'mouseout, mouseover, and mouseenter optional fromElement do not expose ::scroll-button disposed in mouseout');
+
+  promise_test(async t => {
+    assert_implements_optional('toElement' in new MouseEvent('mouseout'),
+      'MouseEvent.toElement is not supported');
+    assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+      '::scroll-button is not supported');
+    const { scroller, other } = await setupElements(t);
+    await moveTo(25, 325);
+    let entered = false;
+    other.addEventListener('mouseover', () => { entered = true; }, { once: true });
+    await moveTo(200, 50);
+    assert_true(entered, 'pointer must enter other (mouseover)');
+    let outToBefore = 'unset', outToAfter = 'unset';
+    other.addEventListener('mouseout', e => {
+      outToBefore = e.toElement;
+      dispose(scroller);
+      outToAfter = e.toElement;
+    }, { once: true });
+    let leaveTo = 'unset';
+    other.addEventListener('mouseleave', e => { leaveTo = e.toElement; }, { once: true });
+    await moveTo(50, 50);
+    assert_equals(outToBefore, scroller, 'mouseout.toElement before disposal');
+    assert_equals(outToAfter, scroller,
+      'disposing ::scroll-button must not change cached mouseout.toElement');
+    assert_in_array(leaveTo, [null, scroller],
+      'mouseleave.toElement after disposal must be originating element or null');
+  }, 'mouseout and mouseleave optional toElement do not expose ::scroll-button disposed in mouseout');
+</script>

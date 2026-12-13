@@ -2,16 +2,20 @@
 <title>"A WebSocket message has been received", with multiple globals in play</title>
 <link rel="help" href="https://html.spec.whatwg.org/multipage/comms.html#feedback-from-the-protocol">
 <link rel="author" title="Domenic Denicola" href="mailto:d@domenic.me">
+<meta name="variant" content="?default">
+<meta name="variant" content="?wpt_flags=websocket-h3">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 
 <!-- This is the entry global -->
 
-<iframe src="support/incumbent.sub.html"></iframe>
+<iframe></iframe>
 
 <script>
 "use strict";
 setup({ explicit_done: true });
+
+document.querySelector("iframe").src = "support/incumbent.sub.html" + location.search;
 
 window.onload = function() {
     async_test(function(t) {

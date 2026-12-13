@@ -9,6 +9,11 @@ body {
 input, button, select, textarea {
   font: inherit;
 }
+/* A fixed width, so that the ellipsis fits after the textarea whatever the native textarea size is. */
+textarea {
+  width: 150px;
+  box-sizing: border-box;
+}
 .clamp {
   width: 240px;
   background: yellow;

@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates: adoption agency after the patch target moved</title>
+<link rel="help" href="https://github.com/WICG/declarative-partial-updates" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="t"><?marker name="x"></div>
+<template for="x"><b><div id="d"><script>
+  document.body.append(d);
+  d.append(document.getElementById("t"));
+</script></b>after</template>
+<script>
+  // The script moves the patch target #t inside #d while both are open
+  // elements, so the adoption agency run for </b> cannot re-insert #d:
+  // the patch target the insertion resolves to is inside #d. Inserting
+  // anyway would create a cycle; instead #d (and #t within it) is left
+  // detached.
+  test(() => {
+    assert_equals(document.getElementById("d"), null, "#d is not in the document");
+    assert_equals(document.getElementById("t"), null, "#t is not in the document");
+  }, "adoption agency does not re-insert an element into the patch target it contains");
+</script>

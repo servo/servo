@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<link rel="help" href="https://crbug.com/591913138">
+<style>
+  .target::before { content: "x"; }
+  #container { container-type: inline-size; }
+</style>
+<div id="target" class="target"></div>
+<div id="container"></div>
+<script>
+  document.body.offsetTop;
+  container.style.fontSize = '20px';
+  target.className = '';
+  getComputedStyle(target, '::before').color;
+</script>

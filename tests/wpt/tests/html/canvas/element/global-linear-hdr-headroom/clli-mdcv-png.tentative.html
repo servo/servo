@@ -1,0 +1,119 @@
+<!DOCTYPE HTML>
+<title>Canvas 2D globalLinearHDRHeadroom tone mapping for PQ PNG with cLLI/mDCV metadata</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/11597">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+// Render Rec2100 PQ PNG images with various cLLI and mDCV metadata values at
+// different globalLinearHDRHeadroom values. Each test image has four horizontal
+// solid regions encoding 100, 500, 1000, and 5000 nits.
+const tests = [
+  {
+    filename:'pq-clli_none-mdcv_none.png',
+    desc:'No CLLI or MDCV',
+    max_linear_value:1000/203,
+  },
+  {
+    filename:'pq-clli_100-mdcv_p3_5000.png',
+    desc:'CLLI 100, MDCV 5000',
+    max_linear_value:203/203,
+  },
+  {
+    filename:'pq-clli_500-mdcv_none.png',
+    desc:'CLLI 500',
+    max_linear_value:500/203,
+  },
+  {
+    filename:'pq-clli_none-mdcv_rec2020_5000.png',
+    desc:'MDCV 5000',
+    max_linear_value:5000/203,
+  },
+];
+for (const test of tests) {
+  promise_test(async () => {
+    filename = test.filename;
+    const canvas = new OffscreenCanvas(40, 40);
+    const ctx = canvas.getContext('2d', {colorType:'float16'});
+
+    const pixelLinearValues = [
+      100/203,
+      500/203,
+      1000/203,
+      5000/203,
+    ];
+    const globalLinearHDRHeadroomValues = [
+      203/203,
+      500/203,
+      5000/203,
+      Infinity,
+    ];
+
+    // Draw the image at the specified headrooms.
+    const image = new Image;
+    image.src = 'resources/' + filename;
+    await new Promise(resolve => image.onload = resolve);
+    for (let hdrHeadroomIndex = 0; hdrHeadroomIndex < 4; ++hdrHeadroomIndex) {
+      ctx.globalLinearHDRHeadroom =
+          globalLinearHDRHeadroomValues[hdrHeadroomIndex];
+      ctx.drawImage(image, 0, 10*hdrHeadroomIndex);
+    }
+
+    // Read back a pixel in each solid color region.
+    for (let hdrHeadroomIndex = 0; hdrHeadroomIndex < 4; ++hdrHeadroomIndex) {
+      const targetLinearHeadroom =
+          globalLinearHDRHeadroomValues[hdrHeadroomIndex];
+      for (let pixelIndex = 0; pixelIndex < 4; ++pixelIndex) {
+        const name = 'globalLinearHDRHeadroom: ' +
+                     targetLinearHeadroom +
+                     ', hdrHeadroomIndex:' +
+                     hdrHeadroomIndex;
+        const data = ctx.getImageData(
+            5 + 10*pixelIndex, 5 + 10*hdrHeadroomIndex, 1, 1,
+            {colorSpace:'rec2100-linear', pixelFormat:'rgba-float16'});
+        if (test.max_linear_value <= targetLinearHeadroom) {
+          // If the test image's (max nits)/203 is <= globalLinearHDRHeadroom,
+          // then no tone mapping is performed.
+          if (pixelLinearValues[pixelIndex] <= targetLinearHeadroom) {
+            // Values below the target will be unchanged.
+            const kEps = 0.15;
+            assert_approx_equals(
+                data.data[0], pixelLinearValues[pixelIndex], kEps,
+                'No tone mapping');
+          } else {
+            // Values above the target may be clamped.
+            const kEps = 0.05;
+            assert_greater_than(
+                data.data[0], targetLinearHeadroom - kEps,
+                'Tone map to or above target max');
+          }
+        } else {
+          // If the test image doesn't fit in targeted headroom, then tone
+          // mapping will happen.
+          if (pixelLinearValues[pixelIndex] == test.max_linear_value) {
+            // Pixels equal to the content maximum will map to the target
+            // maximum.
+            const kEps = 0.05;
+            assert_approx_equals(
+                data.data[0], targetLinearHeadroom, kEps,
+                'Tone map to target max');
+          } else if (pixelLinearValues[pixelIndex] > test.max_linear_value) {
+            // Pixels greater than content maximum will map to be greater or
+            // equal to the target maximum.
+            const kEps = 0.05;
+            assert_greater_than(
+                data.data[0], targetLinearHeadroom - kEps,
+                'Tone map to or above target max');
+          } else {
+            // Pixels less than the content maximum will map to a value less
+            // than the target maximum.
+            const kEps = 0.05;
+            assert_less_than(
+                data.data[0], targetLinearHeadroom,
+                'Tone map below target max');
+          }
+        }
+      }
+    }
+  }, test.desc);
+}
+</script>

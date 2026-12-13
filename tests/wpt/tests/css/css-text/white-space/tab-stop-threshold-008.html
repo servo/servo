@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Text Test: the minimum tab advance uses the font that ch uses</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#white-space-phase-2">
+<link rel="help" href="https://drafts.csswg.org/css-values-4/#ch">
+<link rel="match" href="reference/tab-stop-threshold-008-ref.html">
+<meta name="assert" content="The 0.5ch threshold for tab stops is measured with the font that has the '0' glyph, even when the space comes from a different font.">
+<style>
+@font-face {
+    font-family: test;
+    src: url(/fonts/Ahem.ttf);
+    unicode-range: U+0020;
+}
+@font-face {
+    font-family: test;
+    src: url(/fonts/Lato-Medium.ttf);
+    unicode-range: U+0030-0039;
+}
+div {
+    white-space: pre;
+    font-family: test;
+    font-size: 100px;
+    tab-size: 40px;
+}
+span {
+    background-color: green;
+}
+</style>
+<p>Test passes if the green bar below is identical to the reference.</p>
+<div><span>&#9;&#9;&#9;</span></div>
+<script>
+Promise.all([
+  document.fonts.load("100px test", " "),
+  document.fonts.load("100px test", "0"),
+]).then(() => document.documentElement.classList.remove("reftest-wait"));
+</script>
+</html>

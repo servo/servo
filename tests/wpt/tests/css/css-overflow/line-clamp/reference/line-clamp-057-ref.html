@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference</title>
+<link rel="author" title="Christian Biesinger" href="mailto:cbiesinger@igalia.com">
+<style>
+.clamp {
+  width: 10ch;
+  font-family: monospace;
+}
+.inline-block {
+  display: inline-block;
+  vertical-align: top;
+  /* Not shrink-to-fit, which doesn't leave room for the block ellipsis (https://github.com/w3c/csswg-drafts/issues/14239). */
+  width: 5ch;
+}
+</style>
+<p>Test passes if the first box below shows "AA", then "BB", "CC" and "DD", then "EE…", and the second one "AA", then "BB" and "CC…", then "EE…".</p>
+<div class="clamp">
+  AA<br>
+  <div class="inline-block">BB<br>CC<br>DD</div><br>
+  EE…
+</div>
+<div class="clamp">
+  AA<br>
+  <div class="inline-block">BB<br>CC…</div><br>
+  EE…
+</div>

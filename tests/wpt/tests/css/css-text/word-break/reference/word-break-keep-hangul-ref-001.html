@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CSS Test reference</title>
+<link rel='author' href='https://florian.rivoal.net/'>
+<style>
+div {
+    border: solid 1px black;
+    margin: 1em;
+    width: 5em;
+    font-family: monospace;
+}
+.ref span {
+    word-break: keep-all;
+}
+</style>
+
+<p>Test passes if the content of the two boxes below are identical, breaking lines at the same points
+
+<div class=ref>
+test test <span>테스트 테스트</span> 字字　字字字字字字
+</div>
+
+<div class=ref>
+test test <span>테스트 테스트</span> 字字　字字字字字字
+</div>

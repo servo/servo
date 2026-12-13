@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="grc">
+<meta charset="utf-8">
+<title>CSS Counter Styles: ready-made counter style greek-lower-ancient</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#ready-made-counter-styles">
+<link rel="help" href="https://w3c.github.io/predefined-counter-styles/#greek-lower-ancient">
+<link rel="match" href="counter-greek-lower-ancient-ref.html">
+<meta name="assert" content="The greek-lower-ancient style from Ready-made Counter Styles is predefined by the UA and renders as defined there.">
+<style>
+  div::after { content: counter(n, greek-lower-ancient); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 2"></div>
+<div style="counter-reset: n 3"></div>
+<div style="counter-reset: n 4"></div>
+<div style="counter-reset: n 5"></div>
+<div style="counter-reset: n 6"></div>
+<div style="counter-reset: n 7"></div>
+<div style="counter-reset: n 8"></div>
+<div style="counter-reset: n 9"></div>
+<div style="counter-reset: n 10"></div>
+<div style="counter-reset: n 11"></div>
+<div style="counter-reset: n 12"></div>
+<div style="counter-reset: n 13"></div>
+<div style="counter-reset: n 14"></div>
+<div style="counter-reset: n 15"></div>
+<div style="counter-reset: n 16"></div>
+<div style="counter-reset: n 17"></div>
+<div style="counter-reset: n 18"></div>
+<div style="counter-reset: n 19"></div>
+<div style="counter-reset: n 20"></div>
+<div style="counter-reset: n 30"></div>
+<div style="counter-reset: n 40"></div>
+<div style="counter-reset: n 50"></div>
+<div style="counter-reset: n 90"></div>
+<div style="counter-reset: n 99"></div>
+<div style="counter-reset: n 100"></div>
+<div style="counter-reset: n 101"></div>
+<div style="counter-reset: n 400"></div>
+<div style="counter-reset: n 500"></div>
+<div style="counter-reset: n 998"></div>
+<div style="counter-reset: n 999"></div>
+<div style="counter-reset: n 1000"></div>
+<ol style="list-style-type: greek-lower-ancient">
+  <li value="1">x</li>
+  <li value="2">x</li>
+  <li value="3">x</li>
+</ol>

@@ -1542,6 +1542,975 @@ const dequantizeLinearTests = [
         }
       }
     }
+  },
+  // Single-element and small constant dequantizeLinear tests, including graphs
+  // with a following add consumer (regression coverage for backends that fold
+  // or special-case constant dequantizeLinear operands).
+  {
+    'name':
+        'dequantizeLinear uint8 0D constant tensor with float16 0D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor': {shape: [], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2, 2, 2, 2],
+          'descriptor': {shape: [4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 1D single-element constant tensor with float16 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2, 2, 2, 2],
+          'descriptor': {shape: [4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 1D single-element constant tensor with float16 1D scale followed by same-shape add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput':
+            {'data': [2], 'descriptor': {shape: [1], dataType: 'float16'}}
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 2D single-element constant tensor with float16 2D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor': {shape: [1, 1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1, 1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1, 1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [1, 4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2, 2, 2, 2],
+          'descriptor': {shape: [1, 4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 5D single-element constant tensor with float16 5D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor':
+              {shape: [1, 1, 1, 1, 1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor':
+              {shape: [1, 1, 1, 1, 1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor':
+              {shape: [1, 1, 1, 1, 1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [1, 1, 1, 1, 4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2, 2, 2, 2],
+          'descriptor': {shape: [1, 1, 1, 1, 4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 1D single-element constant tensor with float16 1D scale',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'dequantizeLinear',
+        'arguments': [
+          {'input': 'dequantizeLinearInput'},
+          {'scale': 'dequantizeLinearScale'},
+          {'zeroPoint': 'dequantizeLinearZeroPoint'}
+        ],
+        'outputs': 'dequantizeLinearOutput'
+      }],
+      'expectedOutputs': {
+        'dequantizeLinearOutput':
+            {'data': [1], 'descriptor': {shape: [1], dataType: 'float16'}}
+      }
+    }
+  },
+  {
+    'name': 'dequantizeLinear uint8 0D constant tensor with float16 0D scale',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor': {shape: [], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [], dataType: 'uint8', constant: true},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'dequantizeLinear',
+        'arguments': [
+          {'input': 'dequantizeLinearInput'},
+          {'scale': 'dequantizeLinearScale'},
+          {'zeroPoint': 'dequantizeLinearZeroPoint'}
+        ],
+        'outputs': 'dequantizeLinearOutput'
+      }],
+      'expectedOutputs': {
+        'dequantizeLinearOutput':
+            {'data': [1], 'descriptor': {shape: [], dataType: 'float16'}}
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 1D single-element constant tensor with float32 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float32', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float32'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2, 2, 2, 2],
+          'descriptor': {shape: [4], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear int8 1D single-element constant tensor with float16 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [0],
+          'descriptor': {shape: [1], dataType: 'int8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [2.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [-1],
+          'descriptor': {shape: [1], dataType: 'int8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [0, 0, 0, 0],
+          'descriptor': {shape: [2, 2], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2.5, 2.5, 2.5, 2.5],
+          'descriptor': {shape: [2, 2], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear int8 1D single-element constant tensor with float32 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [0],
+          'descriptor': {shape: [1], dataType: 'int8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [2.5],
+          'descriptor': {shape: [1], dataType: 'float32', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [-1],
+          'descriptor': {shape: [1], dataType: 'int8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [0, 0, 0, 0],
+          'descriptor': {shape: [4], dataType: 'float32'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2.5, 2.5, 2.5, 2.5],
+          'descriptor': {shape: [4], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint4 1D single-element constant tensor with float16 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [5],
+          'descriptor': {shape: [1], dataType: 'uint4', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'uint4', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [3, 3, 3, 3],
+          'descriptor': {shape: [4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint4 1D single-element constant tensor with float32 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [5],
+          'descriptor': {shape: [1], dataType: 'uint4', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float32', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'uint4', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float32'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [3, 3, 3, 3],
+          'descriptor': {shape: [4], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear int4 1D single-element constant tensor with float16 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [-3],
+          'descriptor': {shape: [1], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [3, 3, 3, 3],
+          'descriptor': {shape: [4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear int4 1D single-element negative constant tensor with float16 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [-5],
+          'descriptor': {shape: [1], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [2],
+          'descriptor': {shape: [1], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1],
+          'descriptor': {shape: [2], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [-2.5, -2.5],
+          'descriptor': {shape: [2], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear int4 1D single-element constant tensor with float32 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float32', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [-3],
+          'descriptor': {shape: [1], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float32'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [3, 3, 3, 3],
+          'descriptor': {shape: [4], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear int4 0D constant tensor with float16 0D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [1],
+          'descriptor': {shape: [], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [-3],
+          'descriptor': {shape: [], dataType: 'int4', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1],
+          'descriptor': {shape: [4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [3, 3, 3, 3],
+          'descriptor': {shape: [4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 1D two-element constant tensor with float16 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3, 3],
+          'descriptor': {shape: [2], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5, 0.5],
+          'descriptor': {shape: [2], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1, 1],
+          'descriptor': {shape: [2], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1],
+          'descriptor': {shape: [2], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput':
+            {'data': [2, 2], 'descriptor': {shape: [2], dataType: 'float16'}}
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 1D two-element constant tensor with float16 1D single-element scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3, 3],
+          'descriptor': {shape: [2], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5],
+          'descriptor': {shape: [1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1],
+          'descriptor': {shape: [1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1],
+          'descriptor': {shape: [2], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput':
+            {'data': [2, 2], 'descriptor': {shape: [2], dataType: 'float16'}}
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint8 2D constant tensor with float16 2D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [3, 3],
+          'descriptor': {shape: [2, 1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5, 0.5],
+          'descriptor': {shape: [2, 1], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1, 1],
+          'descriptor': {shape: [2, 1], dataType: 'uint8', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1, 1, 1, 1, 1, 1],
+          'descriptor': {shape: [2, 4], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [2, 2, 2, 2, 2, 2, 2, 2],
+          'descriptor': {shape: [2, 4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'dequantizeLinear uint4 1D three-element constant tensor with float16 1D scale followed by add',
+    'graph': {
+      'inputs': {
+        'dequantizeLinearInput': {
+          'data': [5, 5, 5],
+          'descriptor': {shape: [3], dataType: 'uint4', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearScale': {
+          'data': [0.5, 0.5, 0.5],
+          'descriptor': {shape: [3], dataType: 'float16', constant: true},
+          'constant': true
+        },
+        'dequantizeLinearZeroPoint': {
+          'data': [1, 1, 1],
+          'descriptor': {shape: [3], dataType: 'uint4', constant: true},
+          'constant': true
+        },
+        'addInput': {
+          'data': [1, 1, 1],
+          'descriptor': {shape: [3], dataType: 'float16'},
+          'constant': false
+        }
+      },
+      'operators': [
+        {
+          'name': 'dequantizeLinear',
+          'arguments': [
+            {'input': 'dequantizeLinearInput'},
+            {'scale': 'dequantizeLinearScale'},
+            {'zeroPoint': 'dequantizeLinearZeroPoint'}
+          ],
+          'outputs': 'dequantizeLinearOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'addInput'}, {'b': 'dequantizeLinearOutput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput':
+            {'data': [3, 3, 3], 'descriptor': {shape: [3], dataType: 'float16'}}
+      }
+    }
   }
 ];
 

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSSCounterStyleRule system setter ignores values that would change the algorithm</title>
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#the-csscounterstylerule-interface">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="sheet">
+@counter-style fixed-to-cyclic { system: fixed 3; symbols: A B C; }
+@counter-style fixed-to-numeric { system: fixed 3; symbols: A B C; }
+@counter-style fixed-to-extends { system: fixed 3; symbols: A B C; }
+@counter-style fixed-to-fixed { system: fixed 3; symbols: A B C; }
+@counter-style extends-to-fixed { system: extends lower-roman; }
+@counter-style extends-to-numeric { system: extends lower-roman; }
+@counter-style extends-to-extends { system: extends lower-roman; }
+@counter-style cyclic-to-fixed { system: cyclic; symbols: A B C; }
+@counter-style cyclic-to-numeric { system: cyclic; symbols: A B C; }
+</style>
+<script>
+const rules = [...document.getElementById("sheet").sheet.cssRules];
+
+function testSetter(name, value, expected, description) {
+  test(() => {
+    const rule = rules.find(r => r.name === name);
+    rule.system = value;
+    assert_equals(rule.system, expected, "system");
+    assert_not_equals(rule.cssText.indexOf(`system: ${expected};`), -1, rule.cssText);
+  }, description);
+}
+
+testSetter("fixed-to-cyclic", "cyclic", "fixed 3", "fixed -> cyclic is ignored");
+testSetter("fixed-to-numeric", "numeric", "fixed 3", "fixed -> numeric is ignored");
+testSetter("fixed-to-extends", "extends decimal", "fixed 3", "fixed -> extends is ignored");
+testSetter("fixed-to-fixed", "fixed 7", "fixed 7", "fixed -> fixed with a different first symbol value is applied");
+testSetter("extends-to-fixed", "fixed 5", "extends lower-roman", "extends -> fixed is ignored");
+testSetter("extends-to-numeric", "numeric", "extends lower-roman", "extends -> numeric is ignored");
+testSetter("extends-to-extends", "extends upper-alpha", "extends upper-alpha", "extends -> extends with a different name is applied");
+testSetter("cyclic-to-fixed", "fixed 2", "cyclic", "cyclic -> fixed is ignored");
+testSetter("cyclic-to-numeric", "numeric", "cyclic", "cyclic -> numeric is ignored");
+</script>

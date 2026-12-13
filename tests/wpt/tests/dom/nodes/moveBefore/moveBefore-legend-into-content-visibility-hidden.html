@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591409499">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<fieldset id="fs">
+  <legend id="leg">Legend</legend>
+  <div id="child" style="color: rgb(0, 0, 0);">Content</div>
+</fieldset>
+<div id="locked" style="content-visibility: hidden;"></div>
+
+<script>
+test(() => {
+  const fs = document.getElementById('fs');
+  const leg = document.getElementById('leg');
+  const child = document.getElementById('child');
+  const locked = document.getElementById('locked');
+
+  fs.getBoundingClientRect();
+
+  // Move <legend> into a content-visibility: hidden container. Its layout tree
+  // must detach eagerly during DOM mutation (dirtying the old <fieldset> before
+  // style recalc rather than mid-recalc under the display lock).
+  locked.moveBefore(leg, null);
+  locked.getBoundingClientRect();
+
+  child.style.color = 'rgb(0, 128, 0)';
+  assert_equals(getComputedStyle(child).color, 'rgb(0, 128, 0)');
+}, 'moveBefore() of <legend> into content-visibility: hidden keeps old <fieldset> style updates working');
+</script>

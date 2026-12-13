@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<title>calc-size(auto, ...) min main size on a flex item that is a scroll container</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#calc-size">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox/#min-size-auto">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.flex {
+  display: flex;
+  width: 100px;
+  height: 100px;
+}
+.column {
+  flex-direction: column;
+}
+.item {
+  flex: 0 0 0;
+  overflow: hidden;
+}
+.content {
+  width: 50px;
+  height: 50px;
+}
+</style>
+
+<!-- The automatic minimum size of a scroll container is 0, so calc-size(auto, size + 20px) resolves to 20px. -->
+<div class="flex">
+  <div class="item" id="row" style="min-width: calc-size(auto, size + 20px)"><div class="content"></div></div>
+</div>
+<div class="flex column">
+  <div class="item" id="column" style="min-height: calc-size(auto, size + 20px)"><div class="content"></div></div>
+</div>
+
+<!-- Without the scroll container, the automatic minimum is the 50px content size, so 70px. -->
+<div class="flex">
+  <div class="item" id="row-visible" style="overflow: visible; min-width: calc-size(auto, size + 20px)"><div class="content"></div></div>
+</div>
+<div class="flex column">
+  <div class="item" id="column-visible" style="overflow: visible; min-height: calc-size(auto, size + 20px)"><div class="content"></div></div>
+</div>
+
+<script>
+test(() => {
+  assert_equals(document.getElementById("row").offsetWidth, 20);
+}, "min-width: calc-size(auto, size + 20px) on a scroll container row flex item");
+
+test(() => {
+  assert_equals(document.getElementById("column").offsetHeight, 20);
+}, "min-height: calc-size(auto, size + 20px) on a scroll container column flex item");
+
+test(() => {
+  assert_equals(document.getElementById("row-visible").offsetWidth, 70);
+}, "min-width: calc-size(auto, size + 20px) on a non-scroll-container row flex item");
+
+test(() => {
+  assert_equals(document.getElementById("column-visible").offsetHeight, 70);
+}, "min-height: calc-size(auto, size + 20px) on a non-scroll-container column flex item");
+</script>

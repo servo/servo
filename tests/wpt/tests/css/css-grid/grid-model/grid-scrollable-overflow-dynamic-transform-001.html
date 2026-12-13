@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A scrollable grid container's scrollable overflow includes its grid area after a grid item's transform changes</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#overflow">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2101998">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .scroller {
+    display: grid;
+    grid-template-columns: 300px;
+    grid-template-rows: 400px;
+    width: 100px;
+    height: 100px;
+    padding: 10px;
+  }
+  .scroller > div {
+    width: 10px;
+    height: 10px;
+  }
+</style>
+<div class="scroller" style="overflow: hidden"><div></div></div>
+<div class="scroller" style="overflow: auto"><div></div></div>
+<script>
+for (const scroller of document.querySelectorAll(".scroller")) {
+  test(() => {
+    assert_equals(scroller.scrollWidth, 320, "scrollWidth initially");
+    assert_equals(scroller.scrollHeight, 420, "scrollHeight initially");
+    scroller.firstElementChild.style.transform = "translateX(1px)";
+    assert_equals(scroller.scrollWidth, 320, "scrollWidth after the change");
+    assert_equals(scroller.scrollHeight, 420, "scrollHeight after the change");
+  }, `overflow: ${scroller.style.overflow}`);
+}
+</script>

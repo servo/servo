@@ -1,0 +1,21 @@
+<!-- Adds the module of the script_url parameter to an audio worklet, and posts
+     "SCRIPT_RAN" to the test once addModule() succeeded, as a worklet can't
+     tell the document that its script ran. addModule() only succeeds after the
+     module and the modules it imports ran. frame.js posts a violation to the
+     test. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'
+            src='/content-security-policy/url-hashes/tentative/support/frame.js'></script>
+    <script nonce='forinlinescript'>
+        // If adding the module fails, e.g. because the policy blocks it or a
+        // module it imports, post "LOAD_FAILED". The document may report the
+        // violation after that, see load_frame().
+        new OfflineAudioContext(1, 1, 44100).audioWorklet
+            .addModule(params.get('script_url'))
+            .then(() => top.postMessage('SCRIPT_RAN', '*'),
+                  () => top.postMessage('LOAD_FAILED', '*'));
+    </script>
+</body>
+</html>

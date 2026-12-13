@@ -27,6 +27,15 @@ test(() => {
 
 test(() => {
   const path = createPath();
+  path.setPathData([{ type: "M", values: ["10", "20"] }]);
+  assert_equals(path.getAttribute("d"), "M 10 20");
+  assert_path_data_equals(path.getPathData(), [
+    { type: "M", values: [10, 20] }
+  ]);
+}, "setPathData() converts numeric strings to path coordinates");
+
+test(() => {
+  const path = createPath();
   // Array-like (not a real Array) with iterator should also be accepted
   // because sequence<T> uses the iterable protocol.
   function* gen() {

@@ -35,6 +35,21 @@
     inherits: false;
     initial-value: 0;
   }
+  @property --ns {
+    syntax: "<number> | <string>";
+    inherits: true;
+    initial-value: "initial";
+  }
+  @property --ns-zero {
+    syntax: "<number> | <string>";
+    inherits: true;
+    initial-value: 0;
+  }
+  @property --ns-noninh {
+    syntax: "<number> | <string>";
+    inherits: false;
+    initial-value: "initial";
+  }
 
   #attr {
     --s: attr(href);
@@ -54,7 +69,10 @@
   #attr-neutral-keyframe {
     --n: attr(data-foo type(<number>));
     animation: hold-number 1000s linear paused;
-    background-image: if(style(--n >= 40): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--n >= 40): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes hold-number {
     to {
@@ -65,7 +83,10 @@
   #attr-neutral-end {
     --n: attr(data-foo type(<number>));
     animation: hold-number-end 1000s linear paused;
-    background-image: if(style(--n: 42): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--n: 42): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes hold-number-end {
     from {
@@ -75,7 +96,10 @@
 
   #attr-keyframe-number {
     animation: anim-number 1000s linear paused;
-    background-image: if(style(--n >= 40): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--n >= 40): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes anim-number {
     from {
@@ -90,7 +114,10 @@
     --n: attr(data-foo type(<number>));
     animation: add-number 1000s linear paused;
     animation-composition: add;
-    background-image: if(style(--n >= 40): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--n >= 40): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes add-number {
     from {
@@ -104,7 +131,10 @@
   #attr-length-neutral {
     --p: attr(data-foo type(<length>));
     animation: hold-length 1000s linear paused;
-    background-image: if(style(--p >= 40px): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--p >= 40px): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes hold-length {
     to {
@@ -115,7 +145,10 @@
   #attr-length-percentage-neutral {
     --lp: attr(data-foo type(<length-percentage>));
     animation: hold-length-percentage 1000s linear paused;
-    background-image: if(style(--lp >= 40px): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--lp >= 40px): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes hold-length-percentage {
     to {
@@ -126,7 +159,10 @@
   #attr-transform-neutral {
     --t: attr(data-foo type(<transform-list>));
     animation: hold-transform 1000s linear paused;
-    background-image: if(style(--t: translateX(42px)): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--t: translateX(42px)): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes hold-transform {
     to {
@@ -138,7 +174,10 @@
     --nl: 1;
     animation: add-number-list 1000s linear paused;
     animation-composition: add;
-    background-image: if(style(--nl: 43): url(https://does-not-exist.test/404.png); else: none);
+    background-image: if(
+      style(--nl: 43): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
   @keyframes add-number-list {
     from {
@@ -147,6 +186,162 @@
     to {
       --nl: attr(data-foo type(<number>+));
     }
+  }
+
+  @keyframes stacked-bottom-replace {
+    from {
+      --ns: if(style(--src >= 10): "from-anim"; else: 0);
+    }
+    to {
+      --ns: 0;
+    }
+  }
+  @keyframes stacked-bottom-untainted {
+    from {
+      --ns: "from-anim";
+    }
+    to {
+      --ns: 0;
+    }
+  }
+  @keyframes stacked-top-neutral {
+    to {
+      --ns: 100;
+    }
+  }
+  #attr-stacked-replace-neutral {
+    --src: attr(data-foo type(<number>));
+    animation: stacked-bottom-replace 1000s linear paused,
+               stacked-top-neutral 1000s linear paused;
+  }
+  #attr-stacked-replace-neutral > .check-initial {
+    background-image: if(
+      style(--ns: "initial"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+  #attr-stacked-replace-neutral > .check-animated {
+    background-image: if(
+      style(--ns: "from-anim"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+  #untainted-stacked-replace-neutral {
+    animation: stacked-bottom-untainted 1000s linear paused,
+               stacked-top-neutral 1000s linear paused;
+  }
+  #untainted-stacked-replace-neutral > .check-animated {
+    background-image: if(
+      style(--ns: "from-anim"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+  #untainted-replace-over-tainted-base {
+    --ns: attr(data-foo);
+    animation: stacked-bottom-untainted 1000s linear paused,
+               stacked-top-neutral 1000s linear paused;
+    background-image: if(
+      style(--ns: "from-anim"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+
+  @keyframes stacked-cycle-bottom {
+    from {
+      --ns-zero: if(style(--src >= 10): "from-anim"; else: 0);
+    }
+    to {
+      --ns-zero: 0;
+    }
+  }
+  @keyframes stacked-cycle-top {
+    to {
+      --ns-zero: var(--ns-zero);
+    }
+  }
+  #attr-stacked-cycle {
+    --src: attr(data-foo type(<number>));
+    animation: stacked-cycle-bottom 1000s linear paused,
+               stacked-cycle-top 1000s steps(1, start) paused;
+  }
+  #attr-stacked-cycle > .check-zero {
+    background-image: if(
+      style(--ns-zero: 0): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+
+  @keyframes bottom-noninh {
+    from {
+      --ns-noninh: if(style(--src >= 10): "from-anim"; else: 0);
+    }
+    to {
+      --ns-noninh: 0;
+    }
+  }
+  @keyframes top-noninh-initial {
+    to {
+      --ns-noninh: initial;
+    }
+  }
+  #attr-initial-fallback {
+    --src: attr(data-foo type(<number>));
+    animation: bottom-noninh 1000s linear paused,
+               top-noninh-initial 1000s steps(1, start) paused;
+    background-image: if(
+      style(--ns-noninh: "initial"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+
+  @keyframes flip-to-inherit {
+    from {
+      --ns: attr(data-foo);
+    }
+    to {
+      --ns: inherit;
+    }
+  }
+  #untainted-inherit-parent {
+    --ns: "from-parent";
+  }
+  #attr-flip-to-inherit {
+    animation: flip-to-inherit 1000s steps(1, start) paused;
+    background-image: if(
+      style(--ns: "from-parent"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+
+  @keyframes unregistered-flip {
+    from {
+      --unreg: attr(data-foo);
+    }
+    to {
+      --unreg: "plain";
+    }
+  }
+  @keyframes unregistered-plain {
+    from {
+      --unreg: "start";
+    }
+    to {
+      --unreg: "plain";
+    }
+  }
+  #attr-unregistered-flip {
+    animation: unregistered-flip 1000s steps(1, start) paused;
+    background-image: if(
+      style(--unreg: "plain"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
+  }
+  #untainted-unregistered-flip {
+    animation: unregistered-plain 1000s steps(1, start) paused;
+    background-image: if(
+      style(--unreg: "plain"): url(https://does-not-exist.test/404.png);
+      else: none
+    );
   }
 </style>
 
@@ -161,6 +356,23 @@
     <div id="attr-length-percentage-neutral" data-foo="42px">div</div>
     <div id="attr-transform-neutral" data-foo="translateX(42px)">div</div>
     <div id="attr-number-list-add" data-foo="42">div</div>
+    <div id="attr-stacked-replace-neutral" data-foo="42">
+      <div class="check-initial"></div>
+      <div class="check-animated"></div>
+    </div>
+    <div id="untainted-stacked-replace-neutral">
+      <div class="check-animated"></div>
+    </div>
+    <div id="untainted-replace-over-tainted-base" data-foo="secret"></div>
+    <div id="attr-stacked-cycle" data-foo="42">
+      <div class="check-zero"></div>
+    </div>
+    <div id="attr-initial-fallback" data-foo="42"></div>
+    <div id="untainted-inherit-parent">
+      <div id="attr-flip-to-inherit" data-foo="secret"></div>
+    </div>
+    <div id="attr-unregistered-flip" data-foo="secret"></div>
+    <div id="untainted-unregistered-flip"></div>
   </body>
 </html>
 
@@ -172,6 +384,7 @@
     elem.getAnimations().forEach(anim => {
       anim.currentTime = 600;
     });
+    // Blocked: during animation, --s is attr-tainted so image-set() is invalid.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -180,6 +393,7 @@
     elem.getAnimations().forEach(anim => {
       anim.currentTime = 3000;
     });
+    // Blocked: after animation, base --s is attr-tainted so image-set() fails.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -188,6 +402,7 @@
   test(() => {
     var elem = document.getElementById("attr-neutral-keyframe");
     assert_equals(window.getComputedStyle(elem).getPropertyValue("--n"), '42');
+    // Blocked: --n matches >= 40, but neutral start inherits base attr-taint.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -195,6 +410,7 @@
 
   test(() => {
     var elem = document.getElementById("attr-neutral-end");
+    // Blocked: neutral end keyframe taints --n, preventing url() resolution.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -203,6 +419,7 @@
   test(() => {
     var elem = document.getElementById("attr-keyframe-number");
     assert_equals(window.getComputedStyle(elem).getPropertyValue("--n"), '42');
+    // Blocked: --n matches >= 40, but keyframe attr() taints the result.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -211,6 +428,7 @@
   test(() => {
     var elem = document.getElementById("attr-composition-add");
     assert_equals(window.getComputedStyle(elem).getPropertyValue("--n"), '42');
+    // Blocked: --n matches >= 40, and additive composition keeps base taint.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -221,6 +439,7 @@
     var elem = document.getElementById("attr-length-neutral");
     assert_equals(window.getComputedStyle(elem).getPropertyValue("--p"),
                   '42px');
+    // Blocked: --p matches >= 40px, but neutral start keeps base attr-taint.
     assert_equals(
       window.getComputedStyle(elem).getPropertyValue("background-image"),
       "none");
@@ -230,6 +449,7 @@
     var elem = document.getElementById("attr-length-percentage-neutral");
     assert_equals(window.getComputedStyle(elem).getPropertyValue("--lp"),
                   '42px');
+    // Blocked: --lp matches >= 40px, but neutral start keeps base attr-taint.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -239,6 +459,7 @@
     var elem = document.getElementById("attr-transform-neutral");
     assert_equals(window.getComputedStyle(elem).getPropertyValue("--t"),
                   'translateX(42px)');
+    // Blocked: --t matches, but neutral start preserves base attr-taint.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
@@ -248,9 +469,106 @@
     var elem = document.getElementById("attr-number-list-add");
     assert_equals(window.getComputedStyle(elem).getPropertyValue("--nl"),
                   '43');
+    // Blocked: --nl matches 43, but additive keyframe attr() taints it.
     assert_equals(
         window.getComputedStyle(elem).getPropertyValue("background-image"),
         "none");
   }, "Additive animation composition with attr() keyframe on registered " +
      "<number>+ preserves attr taint");
+
+  test(() => {
+    const elem = document.getElementById("attr-stacked-replace-neutral");
+    assert_equals(window.getComputedStyle(elem).getPropertyValue("--ns"),
+                  '"from-anim"');
+    // Condition is false ("from-anim" != "initial"), taking the else branch.
+    // Also confirms the bottom replace animation was not dropped to initial.
+    assert_equals(
+        window.getComputedStyle(elem.querySelector(".check-initial"))
+            .getPropertyValue("background-image"),
+        "none");
+    // Blocked: condition matches "from-anim", but --ns retains attr-taint
+    // from the bottom replace animation's if(style(--src >= 10)) keyframe.
+    assert_equals(
+        window.getComputedStyle(elem.querySelector(".check-animated"))
+            .getPropertyValue("background-image"),
+        "none");
+
+    const control =
+        document.getElementById("untainted-stacked-replace-neutral");
+    assert_equals(window.getComputedStyle(control).getPropertyValue("--ns"),
+                  '"from-anim"');
+    // Allowed (control): condition matches "from-anim" and neither stacked
+    // animation is attr-tainted, so url() resolves.
+    assert_equals(
+        window.getComputedStyle(control.querySelector(".check-animated"))
+            .getPropertyValue("background-image"),
+        'url("https://does-not-exist.test/404.png")');
+
+    const overTainted =
+        document.getElementById("untainted-replace-over-tainted-base");
+    assert_equals(window.getComputedStyle(overTainted).getPropertyValue("--ns"),
+                  '"from-anim"');
+    // Allowed: the untainted replace animation overrides the tainted base
+    // value, so --ns is untainted and url() resolves.
+    assert_equals(
+        window.getComputedStyle(overTainted)
+            .getPropertyValue("background-image"),
+        'url("https://does-not-exist.test/404.png")');
+  }, "Stacked replace animation beneath neutral keyframe preserves value and " +
+     "attr taint");
+
+  test(() => {
+    const elem = document.getElementById("attr-stacked-cycle");
+    assert_equals(window.getComputedStyle(elem).getPropertyValue("--ns-zero"),
+                  "0");
+    // Blocked: cycle unsets --ns-zero to 0 (matching condition), but it
+    // retains attr-taint from the bottom replace animation.
+    assert_equals(
+        window.getComputedStyle(elem.querySelector(".check-zero"))
+            .getPropertyValue("background-image"),
+        "none");
+  }, "Stacked replace animation beneath cyclic neutral keyframe preserves " +
+     "attr taint");
+
+  test(() => {
+    const elem = document.getElementById("attr-initial-fallback");
+    assert_equals(window.getComputedStyle(elem).getPropertyValue("--ns-noninh"),
+                  '"initial"');
+    // Blocked: initial keyword sets --ns-noninh to "initial" (matching
+    // condition), but retains attr-taint from the bottom replace animation.
+    assert_equals(
+        window.getComputedStyle(elem).getPropertyValue("background-image"),
+        "none");
+  }, "Stacked replace animation beneath initial keyword preserves attr taint");
+
+  test(() => {
+    const elem = document.getElementById("attr-flip-to-inherit");
+    assert_equals(window.getComputedStyle(elem).getPropertyValue("--ns"),
+                  '"from-parent"');
+    // Blocked: flip animation inherits "from-parent" (matching condition),
+    // but retains attr-taint from the attr() start keyframe.
+    assert_equals(
+        window.getComputedStyle(elem).getPropertyValue("background-image"),
+        "none");
+  }, "Flip animation to inherit from untainted parent preserves attr taint");
+
+  test(() => {
+    const elem = document.getElementById("attr-unregistered-flip");
+    assert_equals(window.getComputedStyle(elem).getPropertyValue("--unreg"),
+                  '"plain"');
+    // Blocked: flip animation reaches "plain" (matching condition), but
+    // retains attr-taint from the attr() start keyframe.
+    assert_equals(
+        window.getComputedStyle(elem).getPropertyValue("background-image"),
+        "none");
+
+    const control = document.getElementById("untainted-unregistered-flip");
+    assert_equals(window.getComputedStyle(control).getPropertyValue("--unreg"),
+                  '"plain"');
+    // Allowed (control): flip animation reaches "plain" with no attr-taint,
+    // so url() resolves.
+    assert_equals(
+        window.getComputedStyle(control).getPropertyValue("background-image"),
+        'url("https://does-not-exist.test/404.png")');
+  }, "Unregistered custom property flip animation preserves attr taint");
 </script>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>WebMCP getTools() with inactive documents</title>
+<meta name="timeout" content="long">
+<link rel="author" href="mailto:ckitagawa@chromium.org">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="/html/browsers/browsing-the-web/remote-context-helper/resources/remote-context-helper.js"></script>
+</head>
+<body>
+<script>
+const host_info = get_host_info();
+
+promise_test(async () => {
+  const rcHelper = new RemoteContextHelper();
+  const rc1 = await rcHelper.addWindow(
+      /*extraConfig=*/ null, /*options=*/ {features: 'noopener'});
+
+  await rc1.executeScript(async () => {
+    await document.modelContext.registerTool({
+      name: 'bfcache_tool',
+      description: 'Tool registered before entering BFCache',
+      execute: async () => 'ok',
+    });
+    window.addEventListener('pageshow', e => {
+      window.pageshowEvent = e;
+    });
+    window.addEventListener('pagehide', () => {
+      window.pagehideToolsPromise = document.modelContext.getTools();
+    });
+  });
+
+  // Navigate cross-site so the old document enters BFCache in a different
+  // SiteInstanceGroup from the new active document.
+  const rc2 = await rc1.navigateToNew({origin: 'HTTPS_NOTSAMESITE_ORIGIN'});
+  await rc2.executeScript(() => true);
+
+  await rc2.historyBack();
+
+  const persisted =
+      await rc1.executeScript(() => window.pageshowEvent?.persisted);
+  assert_implements_optional(
+      persisted,
+      'Document must be restored from BFCache to observe pagehide getTools()');
+
+  const pagehideToolNames = await rc1.executeScript(async () => {
+    const tools = await window.pagehideToolsPromise;
+    return tools.map(tool => tool.name);
+  });
+  assert_array_equals(
+      pagehideToolNames, [],
+      'getTools() invoked during pagehide on a BFCached document must return []');
+
+  const activeToolNames = await rc1.executeScript(async () => {
+    const tools = await document.modelContext.getTools();
+    return tools.map(tool => tool.name);
+  });
+  assert_array_equals(
+      activeToolNames, ['bfcache_tool'],
+      'getTools() works normally after restoring from BFCache');
+}, 'getTools() called during pagehide when entering BFCache resolves to []');
+
+promise_test(async () => {
+  const rcHelper = new RemoteContextHelper();
+  const rcParent = await rcHelper.addWindow(
+      {headers: [['Permissions-Policy', 'unload=*']]});
+  const childOrigin = host_info.HTTPS_NOTSAMESITE_ORIGIN;
+  const rcChild = await rcParent.addIframe(
+      {
+        origin: 'HTTPS_NOTSAMESITE_ORIGIN',
+        headers: [['Permissions-Policy', 'unload=*']],
+      },
+      {allow: 'tools *; unload *'});
+
+  const unloadAllowed = await rcChild.executeScript(async parentOrigin => {
+    window.addEventListener('unload', () => {});
+    await document.modelContext.registerTool(
+        {
+          name: 'child_tool',
+          description: 'Tool registered by cross-site child',
+          execute: async () => 'ok',
+        },
+        {exposedTo: [parentOrigin]});
+    return document.permissionsPolicy?.allowsFeature('unload');
+  }, [location.origin]);
+  if (unloadAllowed !== undefined) {
+    assert_true(unloadAllowed, 'unload must be allowed in cross-site child');
+  }
+
+  const beforeTools = await rcParent.executeScript(async origin => {
+    const tools = await document.modelContext.getTools({fromOrigins: [origin]});
+    return tools.map(tool => tool.name);
+  }, [childOrigin]);
+  assert_array_equals(beforeTools, ['child_tool']);
+
+  const afterRemove = await rcParent.executeScript(async origin => {
+    document.querySelector('iframe').remove();
+    const tools = await document.modelContext.getTools({fromOrigins: [origin]});
+    return tools.map(tool => tool.name);
+  }, [childOrigin]);
+  assert_array_equals(
+      afterRemove, [],
+      'getTools() must not return tools from an unloading removed iframe');
+}, 'getTools() skips a removed cross-site iframe while unloading');
+</script>
+</body>
+</html>

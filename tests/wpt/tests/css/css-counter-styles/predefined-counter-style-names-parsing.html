@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: predefined counter style names, legacy aliases and case folding</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#counter-style-name">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#limited-chinese">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#nko-ordinal">
+<link rel="help" href="https://drafts.csswg.org/css-cascade-5/#css-legacy-value-alias">
+<meta name="assert" content="Every predefined counter style name is valid in list-style-type and counter(); legacy aliases of the longhand East Asian styles are converted to their canonical name at parse time; predefined names are ASCII-lowercased on parse while author-defined names keep their case.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<script src="/css/support/computed-testcommon.js"></script>
+<body>
+<div id="target"></div>
+<script>
+const predefined = [
+  // 6.1 Numeric
+  'decimal', 'decimal-leading-zero', 'arabic-indic', 'armenian', 'upper-armenian',
+  'lower-armenian', 'bengali', 'cambodian', 'khmer', 'cjk-decimal', 'devanagari',
+  'georgian', 'gujarati', 'gurmukhi', 'hebrew', 'kannada', 'lao', 'malayalam',
+  'mongolian', 'myanmar', 'oriya', 'persian', 'lower-roman', 'upper-roman', 'tamil',
+  'telugu', 'thai', 'tibetan',
+  // 6.2 Alphabetic
+  'lower-alpha', 'lower-latin', 'upper-alpha', 'upper-latin', 'lower-greek',
+  'hiragana', 'hiragana-iroha', 'katakana', 'katakana-iroha',
+  // 6.3 Symbolic
+  'disc', 'circle', 'square', 'disclosure-open', 'disclosure-closed',
+  // 6.4 Fixed
+  'cjk-earthly-branch', 'cjk-heavenly-stem',
+  // 7.1 Longhand East Asian
+  'japanese', 'japanese-formal', 'korean-hangul', 'korean-hanja',
+  'korean-hanja-formal', 'simp-chinese', 'simp-chinese-formal', 'trad-chinese',
+  'trad-chinese-formal',
+  // 7.2, 7.3
+  'ethiopic-numeric', 'nko-ordinal',
+];
+
+for (const name of predefined) {
+  test_valid_value('list-style-type', name);
+  test_computed_value('list-style-type', name);
+  // counter(a, decimal) serializes as counter(a).
+  if (name === 'decimal')
+    test_valid_value('content', `counter(a, ${name})`, 'counter(a)');
+  else
+    test_valid_value('content', `counter(a, ${name})`);
+}
+
+// Legacy value aliases are replaced by the canonical name at parse time.
+const aliases = {
+  'japanese-informal': 'japanese',
+  'korean-hangul-formal': 'korean-hangul',
+  'korean-hanja-informal': 'korean-hanja',
+  'simp-chinese-informal': 'simp-chinese',
+  'trad-chinese-informal': 'trad-chinese',
+  'cjk-ideographic': 'trad-chinese',
+};
+
+for (const [alias, canonical] of Object.entries(aliases)) {
+  test_valid_value('list-style-type', alias, canonical);
+  test_computed_value('list-style-type', alias, canonical);
+  test_valid_value('list-style', `${alias} inside`, `inside ${canonical}`);
+  test_valid_value('content', `counter(a, ${alias})`, `counter(a, ${canonical})`);
+  test_valid_value('content', `counters(a, ".", ${alias})`, `counters(a, ".", ${canonical})`);
+}
+
+// Names defined by the specification are ASCII lowercased on parse...
+test_valid_value('list-style-type', 'UPPER-ROMAN', 'upper-roman');
+test_valid_value('list-style-type', 'Lower-Greek', 'lower-greek');
+test_valid_value('list-style-type', 'Japanese', 'japanese');
+test_valid_value('list-style-type', 'NKO-ORDINAL', 'nko-ordinal');
+test_valid_value('list-style-type', 'Japanese-Informal', 'japanese');
+test_valid_value('list-style-type', 'CJK-Ideographic', 'trad-chinese');
+test_computed_value('list-style-type', 'UPPER-ROMAN', 'upper-roman');
+test_computed_value('list-style-type', 'Disclosure-Open', 'disclosure-open');
+test_valid_value('content', 'counter(a, UPPER-ROMAN)', 'counter(a, upper-roman)');
+test_valid_value('content', 'counters(a, ".", Hebrew)', 'counters(a, ".", hebrew)');
+
+// ...but other names are case-sensitive and keep their case.
+test_valid_value('list-style-type', 'Foo');
+test_computed_value('list-style-type', 'Foo');
+test_valid_value('content', 'counter(a, Foo)');
+
+// The none keyword is matched ASCII case-insensitively.
+test_valid_value('list-style-type', 'NONE', 'none');
+test_invalid_value('content', 'counter(a, NONE)');
+</script>

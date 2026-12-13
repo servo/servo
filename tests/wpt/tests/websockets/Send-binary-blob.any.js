@@ -2,6 +2,7 @@
 // META: variant=?default
 // META: variant=?wpt_flags=h2
 // META: variant=?wss
+// META: variant=?wpt_flags=websocket-h3
 
 var test = async_test("Send binary data on a WebSocket - Blob - Connection should be closed");
 

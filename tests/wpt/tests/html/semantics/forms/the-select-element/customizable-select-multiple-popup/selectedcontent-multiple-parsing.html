@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>The options of a select with the multiple attribute are cloned once the parser has parsed them</title>
+<link rel=help href="https://html.spec.whatwg.org/#queue-an-update-of-a-select's-descendant-selectedcontent-elements">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id=log></div>
+
+<select multiple id=selectedcontentAfterOption>
+  <option selected>One</option>
+  <button><selectedcontent></selectedcontent></button>
+  <script>
+    const selectedcontentAfterOptionChildren = selectedcontentAfterOption.querySelector("selectedcontent").children.length;
+  </script>
+  <option>Two</option>
+</select>
+
+<select multiple id=optionRemoved>
+  <button><selectedcontent></selectedcontent></button>
+  <option>One</option>
+  <option id=removedOption>Two</option>
+  <script>removedOption.remove();</script>
+  <script>
+    const optionRemovedChildren = optionRemoved.querySelector("selectedcontent").children.length;
+  </script>
+  <option>Three</option>
+</select>
+
+<select id=multipleAdded>
+  <button><selectedcontent></selectedcontent></button>
+  <option>One</option>
+  <script>
+    multipleAdded.multiple = true;
+    const multipleAddedChildren = multipleAdded.querySelector("selectedcontent").children.length;
+  </script>
+  <option>Two</option>
+</select>
+
+<script>
+function clonedTexts(select) {
+  return [...select.querySelector("selectedcontent").children].map(child => `${child.localName} ${child.textContent}`);
+}
+
+test(() => {
+  assert_equals(selectedcontentAfterOptionChildren, 0, "While the select is parsed");
+  assert_array_equals(clonedTexts(selectedcontentAfterOption), ["option One", "option Two"]);
+}, "A selectedcontent parsed after an option");
+
+test(() => {
+  assert_equals(optionRemovedChildren, 0, "While the select is parsed");
+  assert_array_equals(clonedTexts(optionRemoved), ["option One", "option Three"]);
+}, "An option removed while the select is parsed");
+
+test(() => {
+  assert_equals(multipleAddedChildren, 0, "While the select is parsed");
+  assert_array_equals(clonedTexts(multipleAdded), ["option One", "option Two"]);
+}, "The multiple attribute added while the select is parsed");
+</script>

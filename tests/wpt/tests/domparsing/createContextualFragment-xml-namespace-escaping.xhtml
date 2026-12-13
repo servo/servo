@@ -1,0 +1,65 @@
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <title>createContextualFragment() in XML documents with special characters in in-scope namespace URIs</title>
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<div id="log"></div>
+<script><![CDATA[
+const HTML_NS = "http://www.w3.org/1999/xhtml";
+const XMLNS_NS = "http://www.w3.org/2000/xmlns/";
+
+const URIS = [
+  ["double quote", 'urn:a"b'],
+  ["attribute injection", 'urn:a" xmlns:q="urn:evil'],
+  ["ampersand", "urn:a&b"],
+  ["character reference lookalike", "urn:a&amp;b"],
+  ["less-than and greater-than", "urn:a<b>c"],
+  ["apostrophe", "urn:a'b"],
+  ["tab, line feed and carriage return", "urn:a\tb\nc\rd"],
+];
+
+function contextualFragment(context, markup) {
+  const range = document.createRange();
+  range.setStart(context, 0);
+  return range.createContextualFragment(markup);
+}
+
+function assertSingleElement(fragment, localName, namespaceURI) {
+  assert_equals(fragment.childNodes.length, 1);
+  const element = fragment.firstChild;
+  assert_equals(element.localName, localName);
+  assert_equals(element.namespaceURI, namespaceURI);
+  assert_equals(element.attributes.length, 0, "no attributes must be injected");
+}
+
+for (const [description, uri] of URIS) {
+  test(function() {
+    const context = document.createElementNS(HTML_NS, "div");
+    context.setAttributeNS(XMLNS_NS, "xmlns:p", uri);
+    assertSingleElement(contextualFragment(context, "<p:x/>"), "x", uri);
+  }, `Prefixed namespace declaration attribute on the context element (${description})`);
+
+  test(function() {
+    const context = document.createElementNS(null, "y");
+    context.setAttributeNS(XMLNS_NS, "xmlns", uri);
+    assertSingleElement(contextualFragment(context, "<x/>"), "x", uri);
+  }, `Default namespace declaration attribute on the context element (${description})`);
+
+  test(function() {
+    const context = document.createElementNS(uri, "y");
+    assertSingleElement(contextualFragment(context, "<x/>"), "x", uri);
+  }, `Namespace of the context element (${description})`);
+
+  test(function() {
+    const parent = document.createElementNS(uri, "y");
+    const context = document.createElementNS(null, "y");
+    context.setAttributeNS(XMLNS_NS, "xmlns", "");
+    parent.appendChild(context);
+    assertSingleElement(contextualFragment(context, "<x/>"), "x", null);
+  }, `Namespace of an ancestor overridden by the context element (${description})`);
+}
+]]></script>
+</body>
+</html>

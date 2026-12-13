@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: first item selection and synthesis in column fragments</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-baseline-alignment">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-axis-pagination">
+<link rel="match" href="column-fragmented-baselines-003-ref.html">
+<style>
+  .case {
+    display: flex;
+    align-items: first baseline;
+    gap: 10px;
+    width: 500px;
+    margin-bottom: 10px;
+    font: 16px/1 monospace;
+    text-decoration: underline;
+  }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 0;
+    width: 320px;
+    height: 100px;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: 70px 70px;
+    column-gap: 10px;
+  }
+  .col1 { grid-column: 1; background: lightcoral; }
+  .col2 { grid-column: 2; background: lightgreen; }
+  .span2 { grid-column: 1 / span 2; background: lightblue; }
+  .break { break-before: column; }
+  .inset { box-sizing: border-box; padding-top: 20px; }
+  .text-reference { background: yellow; padding: 5px; }
+</style>
+<!-- Interior text must not replace the empty first items. -->
+<div class="case">
+  <div class="text-reference">Ref</div>
+  <div class="multicol">
+    <div class="lanes">
+      <div class="col1" style="height: 40px"></div>
+      <div class="col2" style="height: 60px"></div>
+      <div class="span2" style="height: 20px">Text</div>
+    </div>
+  </div>
+  <div class="text-reference">Ref</div>
+</div>
+<!-- A natural first baseline wins over a higher synthesized baseline. -->
+<div class="case">
+  <div class="text-reference">Ref</div>
+  <div class="multicol">
+    <div class="lanes">
+      <div class="col1" style="height: 10px"></div>
+      <div class="col2 inset" style="height: 40px">Text</div>
+      <div class="col1 break" style="height: 80px"></div>
+    </div>
+  </div>
+  <div class="text-reference">Ref</div>
+</div>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .case {
+    display: flex;
+    align-items: first baseline;
+    gap: 10px;
+    width: 500px;
+    margin-bottom: 10px;
+    font: 16px/1 monospace;
+    text-decoration: underline;
+  }
+  .fragments {
+    display: flex;
+    align-items: flex-start;
+    width: 320px;
+    height: 100px;
+  }
+  .fragment {
+    display: flex;
+    align-items: flex-start;
+    column-gap: 10px;
+    width: 160px;
+  }
+  .track {
+    display: flex;
+    flex-direction: column;
+    width: 70px;
+    flex: none;
+  }
+  .baseline { align-self: first baseline; }
+  .col1 { background: lightcoral; }
+  .col2 { background: lightgreen; }
+  .span2 { width: 150px; background: lightblue; }
+  .inset { box-sizing: border-box; padding-top: 20px; }
+  .text-reference { background: yellow; padding: 5px; }
+</style>
+<div class="case">
+  <div class="text-reference">Ref</div>
+  <div class="fragments">
+    <div class="fragment baseline">
+      <div class="track baseline">
+        <div class="col1" style="height: 40px; margin-bottom: 20px"></div>
+        <div class="span2" style="height: 20px">Text</div>
+      </div>
+      <div class="track">
+        <div class="col2" style="height: 60px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="text-reference">Ref</div>
+</div>
+<div class="case">
+  <div class="text-reference">Ref</div>
+  <div class="fragments">
+    <div class="fragment baseline">
+      <div class="track">
+        <div class="col1" style="height: 10px"></div>
+      </div>
+      <div class="track baseline">
+        <div class="col2 inset" style="height: 40px">Text</div>
+      </div>
+    </div>
+    <div class="fragment">
+      <div class="track">
+        <div class="col1" style="height: 80px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="text-reference">Ref</div>
+</div>

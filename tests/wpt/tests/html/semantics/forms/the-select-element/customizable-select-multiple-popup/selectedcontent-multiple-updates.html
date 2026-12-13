@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>When the options of a select with the multiple attribute are cloned into its selectedcontent elements</title>
+<link rel=help href="https://html.spec.whatwg.org/#clone-a-select's-options-into-its-descendant-selectedcontent-elements">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id=log></div>
+
+<script>
+const markup = "<button><selectedcontent></selectedcontent></button><option selected>One</option><option>Two</option>";
+
+function createSelect(t) {
+  const select = document.createElement("select");
+  select.multiple = true;
+  select.innerHTML = markup;
+  document.body.append(select);
+  t.add_cleanup(() => select.remove());
+  return select;
+}
+
+function clonedTexts(selectedcontent) {
+  return [...selectedcontent.children].map(child => `${child.localName} ${child.textContent}`);
+}
+
+test(t => {
+  const select = createSelect(t);
+  const first = select.querySelector("selectedcontent");
+  assert_array_equals(clonedTexts(first), ["option One", "option Two"]);
+
+  select.options[0].textContent = "Changed";
+  assert_array_equals(clonedTexts(first), ["option One", "option Two"], "Option content changes aren't cloned");
+
+  const second = document.createElement("selectedcontent");
+  select.append(second);
+  assert_array_equals(clonedTexts(first), ["option Changed", "option Two"], "first selectedcontent");
+  assert_array_equals(clonedTexts(second), ["option Changed", "option Two"], "second selectedcontent");
+}, "Inserting a selectedcontent clones the options into every selectedcontent of the select");
+
+promise_test(async t => {
+  const select = document.createElement("select");
+  select.multiple = true;
+  document.body.append(select);
+  t.add_cleanup(() => select.remove());
+
+  const button = document.createElement("button");
+  const selectedcontent = document.createElement("selectedcontent");
+  button.append(selectedcontent);
+  const one = new Option("One", "", true, true);
+  const two = new Option("Two");
+  select.append(button, one, two);
+
+  assert_array_equals(clonedTexts(selectedcontent), ["option One", "option Two"]);
+  const clones = [...selectedcontent.children];
+  await Promise.resolve();
+  assert_array_equals([...selectedcontent.children], clones, "The clones aren't replaced in a microtask");
+}, "Inserting a selectedcontent together with options clones the options once");
+
+promise_test(async t => {
+  const select = createSelect(t);
+  const selectedcontent = select.querySelector("selectedcontent");
+  const clones = [...selectedcontent.children];
+
+  select.append(new Option("Three"));
+  select.append(new Option("Four"));
+  assert_array_equals([...selectedcontent.children], clones, "Nothing is cloned synchronously");
+
+  await Promise.resolve();
+  assert_array_equals(clonedTexts(selectedcontent), ["option One", "option Two", "option Three", "option Four"]);
+}, "Inserting options clones them in a microtask");
+
+test(() => {
+  const template = document.createElement("template");
+  template.innerHTML = `<select multiple>${markup}</select>`;
+  const selectedcontent = template.content.querySelector("selectedcontent");
+  assert_array_equals(clonedTexts(selectedcontent), ["option One", "option Two"]);
+  assert_true(selectedcontent.children[0].selected, "The clone of the selected option is selected");
+  assert_false(selectedcontent.children[1].selected, "The clone of the other option isn't selected");
+}, "Parsing a select into a template clones its options");
+
+test(() => {
+  const div = document.createElement("div");
+  div.innerHTML = `<select multiple>${markup}</select>`;
+  assert_array_equals(clonedTexts(div.querySelector("selectedcontent")), ["option One", "option Two"]);
+}, "Parsing a select into a disconnected element clones its options");
+
+test(t => {
+  const select = document.createElement("select");
+  select.innerHTML = "<button><selectedcontent></selectedcontent></button><option>One</option>";
+  document.body.append(select);
+  t.add_cleanup(() => select.remove());
+
+  const option = document.createElement("option");
+  option.textContent = "Author";
+  select.querySelector("selectedcontent").append(option);
+  assert_equals(getComputedStyle(option).display, "none");
+  option.selected = true;
+  assert_not_equals(getComputedStyle(option).display, "none");
+}, "An unchecked option in the selectedcontent of a select without the multiple attribute isn't rendered");
+</script>

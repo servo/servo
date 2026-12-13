@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Multi-column Layout: the baseline of an inline-block multi-column container whose last line is in its second column</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="match" href="multicol-inline-block-baseline-001-ref.html">
+<meta name="assert" content="The last baseline of a multi-column container is the block-end-most last baseline of its columns, wherever the lines are in its multi-column flow.">
+<style>
+.part {
+  display: inline-block;
+  width: 50px;
+  height: 100px;
+  background: green;
+  color: transparent;
+  font: 16px/20px monospace;
+  vertical-align: baseline;
+}
+.multicol {
+  columns: 2;
+  column-gap: 0;
+  column-fill: auto;
+}
+</style>
+<p>There should be a green square below.</p>
+<div class="part">line1<br>line2</div><div class="part multicol"><div style="height: 100px"></div>line1<br>line2</div>

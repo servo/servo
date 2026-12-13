@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: ethiopic-numeric outside its range</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#ethiopic-numeric">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#counter-style-range">
+<link rel="match" href="counter-ethiopic-numeric-range-ref.html">
+<meta name="assert" content="ethiopic-numeric has a fixed range; values outside it are rendered with the fallback style (decimal).">
+<style>
+  div::after { content: counter(n, ethiopic-numeric); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 100"></div>

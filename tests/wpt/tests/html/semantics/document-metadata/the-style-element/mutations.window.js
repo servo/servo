@@ -30,6 +30,19 @@ test(t => {
 }, "Mutating the style element: using normalize()");
 
 test(t => {
+  const style = document.createElement("style");
+  style.textContent = "div {}";
+  document.head.append(style);
+  t.add_cleanup(() => style.remove());
+  const sheet = style.sheet;
+  assert_not_equals(sheet, null);
+
+  style.normalize();
+
+  assert_equals(style.sheet, sheet);
+}, "Mutating the style element: normalize() preserves the sheet for a single nonempty text node");
+
+test(t => {
   const style = document.body.appendChild(document.createElement("style"));
   t.add_cleanup(() => style.remove());
   const comment = style.appendChild(new Comment());

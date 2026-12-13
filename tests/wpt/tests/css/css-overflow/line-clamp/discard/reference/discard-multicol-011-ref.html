@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: test reference</title>
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em 1em 3em;
+}
+.multicol p { margin: 0; }
+.float { float: left; width: 2ch; background: green; }
+</style>
+<p>Test passes if the two boxes below are identical, and so are the two after them.
+<div class="multicol"><div class="float" style="height: 6lh"></div>Line 1</div>
+<div class="multicol"><div class="float" style="height: 6lh"></div>Line 1</div>
+<div class="multicol"><p>Line 1</p><div class="float" style="height: 5lh"></div></div>
+<div class="multicol"><p>Line 1</p><div class="float" style="height: 5lh"></div></div>

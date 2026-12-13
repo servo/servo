@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#the-empty-pseudo">
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#relational">
+<title>Selector invalidation when mutating children of &lt;input&gt;</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #empty-test { color: rgb(255, 0, 0); }
+  #empty-test:empty { color: rgb(0, 128, 0); }
+
+  #has-test { color: rgb(255, 0, 0); }
+  #has-test:has(> span) { color: rgb(0, 128, 0); }
+
+  #wipe-test { color: rgb(255, 0, 0); }
+  #wipe-test:has(> span) { color: rgb(0, 128, 0); }
+</style>
+<body>
+  <input id="empty-test">
+  <input id="has-test">
+  <input id="wipe-test">
+<script>
+const RED = "rgb(255, 0, 0)";
+const GREEN = "rgb(0, 128, 0)";
+
+test(() => {
+  const input = document.getElementById("empty-test");
+  assert_equals(getComputedStyle(input).color, GREEN, "initially :empty");
+
+  const child = document.createElement("span");
+  input.appendChild(child);
+  assert_equals(getComputedStyle(input).color, RED, "not :empty after appendChild");
+
+  child.remove();
+  assert_equals(getComputedStyle(input).color, GREEN, ":empty again after remove");
+}, ":empty invalidation when mutating children of <input>");
+
+test(() => {
+  const input = document.getElementById("has-test");
+  assert_equals(getComputedStyle(input).color, RED, "initially does not match :has(> span)");
+
+  const child = document.createElement("span");
+  input.appendChild(child);
+  assert_equals(getComputedStyle(input).color, GREEN, "matches :has(> span) after appendChild");
+
+  child.remove();
+  assert_equals(getComputedStyle(input).color, RED, "does not match :has(> span) after remove");
+}, ":has() invalidation when appending and removing a child of <input>");
+
+test(() => {
+  const input = document.getElementById("wipe-test");
+  input.append(document.createElement("span"), document.createElement("div"));
+  assert_equals(getComputedStyle(input).color, GREEN, "matches :has(> span) with children");
+
+  input.textContent = "";
+  assert_equals(getComputedStyle(input).color, RED, "does not match :has(> span) after clearing children");
+}, ":has() invalidation when removing all children of <input>");
+</script>
+</body>

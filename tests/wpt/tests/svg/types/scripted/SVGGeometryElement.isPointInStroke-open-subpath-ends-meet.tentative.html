@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>isPointInStroke on an open subpath whose ends meet: caps, not a join</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/paths.html#TermOpenSubpath">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#LineCaps">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#TermStrokeShape">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <path id="open_butt" d="M 50 50 H 250 V 250 H 50 V 50" fill="none" stroke="black" stroke-width="40"/>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <path id="open_round" d="M 50 50 H 250 V 250 H 50 V 50" fill="none" stroke="black" stroke-width="40" stroke-linecap="round"/>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <path id="open_square" d="M 50 50 H 250 V 250 H 50 V 50" fill="none" stroke="black" stroke-width="40" stroke-linecap="square" stroke-linejoin="bevel"/>
+</svg>
+<script>
+// [path id, x, y, expected, why]
+const cases = [
+  ["open_butt", 60, 40, true, "is on the first segment"],
+  ["open_butt", 85, 85, false, "is inside the ring, off the stroke"],
+  ["open_butt", 40, 40, false, "is in the corner, outside both butt caps"],
+  ["open_butt", 33, 33, false, "is in the corner, outside both butt caps"],
+  ["open_round", 40, 40, true, "is within a round cap"],
+  ["open_round", 33, 33, false, "is in the corner, beyond both round caps"],
+  ["open_square", 40, 40, true, "is within a square cap"],
+  ["open_square", 33, 33, true, "is within a square cap"]
+];
+for (const [id, x, y, expected, why] of cases) {
+  test(() => {
+    const path = document.getElementById(id);
+    const pt = path.ownerSVGElement.createSVGPoint();
+    pt.x = x;
+    pt.y = y;
+    assert_equals(path.isPointInStroke(pt), expected);
+  }, `${id}: (${x},${y}) ${why}`);
+}
+</script>

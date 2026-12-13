@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference</title>
+<style>
+  div::before, div::after { content: "text"; color: green; }
+  .list::before { display: list-item; list-style-position: inside; }
+  .list::before::marker { content: "marker "; color: green; }
+</style>
+<p>Test passes if there is no red.</p>
+<div class="target"></div>
+<div class="list"></div>

@@ -76,6 +76,20 @@ test_serialization(
 	'calc(1px + (0.4 * min(1em, 1px)))',
 	'1.4px');
 
+// Subtracting a min()/max() whose arguments can't be simplified
+test_serialization(
+	'calc(1px - min(0px, 2 * max(1em, 1px)))',
+	'calc(1px - min(0px, 2 * max(1em, 1px)))',
+	'1px');
+test_serialization(
+	'calc(1px - max(0px, (max(1em, 1px) - 1px) / 2))',
+	'calc(1px - max(0px, 0.5 * (-1px + max(1em, 1px))))',
+	'-6.5px');
+test_serialization(
+	'calc(10px - min(1em + 1px))',
+	'calc(-1em + 9px)',
+	'-7px');
+
 // Can't test that min()/max() are preserved in computed values with just lengths;
 // see minmax-length-percentage-serialize for tests of that.
 </script>

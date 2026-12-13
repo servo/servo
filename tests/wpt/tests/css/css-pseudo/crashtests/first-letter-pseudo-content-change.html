@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2098841">
+<style>
+  #d::first-letter {
+    color: green;
+  }
+
+  body.t #c {
+    color: blue;
+  }
+
+  #s::after {
+    content: "abc";
+  }
+
+  body.t #s::after {
+    content: "xyz";
+  }
+</style>
+<p id="pad">pad</p>
+<div id="d"><span id="c" style="display:contents">Hello </span><span id="s"></span></div>
+<script>
+  window.onload = () => {
+    document.body.offsetTop;
+
+    d.style.display = "none";
+    document.body.offsetTop;
+    d.style.display = "";
+    document.body.offsetTop;
+
+    pad.remove();
+    document.body.offsetTop;
+
+    document.body.classList.add("t");
+    document.body.offsetTop;
+  };
+</script>

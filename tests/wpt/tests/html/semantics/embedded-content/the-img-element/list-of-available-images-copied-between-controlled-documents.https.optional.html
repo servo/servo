@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>List of available images: entries copied between documents controlled by the same service worker</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/images.html#list-of-available-images">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<body>
+<script>
+// The service worker has no fetch event handler.
+const SCRIPT = "/service-workers/service-worker/resources/empty-worker.js";
+const SCOPE = "/service-workers/service-worker/resources/blank.html?list-of-available-images";
+
+function imageUrl() {
+  return `/images/green-16x16.png?pipe=header(Cache-Control,max-age=3600)&${token()}`;
+}
+
+async function registerWorker(t) {
+  const registration =
+    await service_worker_unregister_and_register(t, SCRIPT, SCOPE);
+  t.add_cleanup(() => registration.unregister());
+  await wait_for_state(t, registration.installing, "activated");
+}
+
+async function controlledFrame(t) {
+  const frame = await with_iframe(SCOPE);
+  t.add_cleanup(() => frame.remove());
+  assert_not_equals(frame.contentWindow.navigator.serviceWorker.controller,
+                    null, "frame is controlled");
+  return frame;
+}
+
+function loadImage(doc, url) {
+  const img = doc.createElement("img");
+  const loaded = new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error("image failed to load"));
+  });
+  img.src = url;
+  return loaded;
+}
+
+function imageIsAvailable(doc, url) {
+  const img = doc.createElement("img");
+  img.src = url;
+  return img.complete;
+}
+
+promise_test(async t => {
+  await registerWorker(t);
+  const url = imageUrl();
+
+  const first = await controlledFrame(t);
+  await loadImage(first.contentDocument, url);
+
+  const second = await controlledFrame(t);
+  assert_true(imageIsAvailable(second.contentDocument, url),
+              "image is available as soon as src is set");
+}, "An image loaded by a controlled document is available to another " +
+   "document controlled by the same service worker");
+
+promise_test(async t => {
+  await registerWorker(t);
+  const url = imageUrl();
+
+  const first = await controlledFrame(t);
+  await loadImage(first.contentDocument, url);
+  first.remove();
+
+  const second = await controlledFrame(t);
+  assert_true(imageIsAvailable(second.contentDocument, url),
+              "image is available as soon as src is set");
+}, "An image loaded by a controlled document stays available to another " +
+   "document controlled by the same service worker after the first " +
+   "document is removed");
+</script>
+</body>

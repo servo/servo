@@ -1,0 +1,96 @@
+<!DOCTYPE HTML>
+<title>Canvas 2D globalLinearHDRHeadroom drawing state save, restore, and reset</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/11597">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const contexts = [
+  {
+    name: 'CanvasRenderingContext2D',
+    create: () => document.createElement('canvas').getContext('2d'),
+  },
+  {
+    name: 'OffscreenCanvasRenderingContext2D',
+    create: () => new OffscreenCanvas(64, 64).getContext('2d'),
+  },
+];
+
+for (const {name, create} of contexts) {
+  test(function() {
+    const ctx = create();
+    assert_equals(ctx.globalLinearHDRHeadroom, 1);
+
+    ctx.globalLinearHDRHeadroom = 2;
+    ctx.save();
+    ctx.globalLinearHDRHeadroom = 4;
+    assert_equals(ctx.globalLinearHDRHeadroom, 4);
+
+    ctx.save();
+    ctx.globalLinearHDRHeadroom = Infinity;
+    assert_equals(ctx.globalLinearHDRHeadroom, Infinity);
+
+    ctx.restore();
+    assert_equals(ctx.globalLinearHDRHeadroom, 4);
+
+    ctx.restore();
+    assert_equals(ctx.globalLinearHDRHeadroom, 2);
+
+    // Extra restore() does not modify the value.
+    ctx.restore();
+    assert_equals(ctx.globalLinearHDRHeadroom, 2);
+  }, `${name}: globalLinearHDRHeadroom is saved and restored`);
+
+  test(function() {
+    const ctx = create();
+    ctx.globalLinearHDRHeadroom = 2;
+    ctx.save();
+    ctx.globalLinearHDRHeadroom = 8;
+
+    ctx.reset();
+    assert_equals(ctx.globalLinearHDRHeadroom, 1);
+
+    // reset() also clears the drawing state stack.
+    ctx.restore();
+    assert_equals(ctx.globalLinearHDRHeadroom, 1);
+  }, `${name}: globalLinearHDRHeadroom is reset by reset()`);
+}
+
+promise_test(async () => {
+  const image = new Image();
+  image.src = 'resources/iso21496-1-base_srgb-altr_none-use_base.jpg';
+  await new Promise(resolve => image.onload = resolve);
+
+  const canvas = new OffscreenCanvas(64, 64);
+  const ctx = canvas.getContext('2d', {colorType: 'float16'});
+  const epsilon = 0x4 / 255;
+  const sdrTop = [0xC0 / 0xFF, 0x80 / 0xFF, 0x40 / 0xFF];
+  const sdrWhite = [0xFF / 0xFF, 0xFF / 0xFF, 0xFF / 0xFF];
+  const hdrTop = [0x40 / 0xFF, 0xC0 / 0xFF, 0x80 / 0xFF];
+  const hdrWhite = [0x17F / 0xFF, 0x17F / 0xFF, 0x17F / 0xFF];
+
+  const assertPixel = (x, y, expected, label) => {
+    const data = ctx.getImageData(
+        x, y, 1, 1, {colorSpace: 'srgb', pixelFormat: 'rgba-float16'}).data;
+    for (let c = 0; c < 3; ++c) {
+      assert_approx_equals(data[c], expected[c], epsilon, label);
+    }
+  };
+
+  ctx.globalLinearHDRHeadroom = 2;
+  ctx.save();
+  ctx.globalLinearHDRHeadroom = 1;
+  ctx.drawImage(image, 0, 0);
+  ctx.restore();
+  ctx.drawImage(image, 16, 0);
+
+  assertPixel(8, 8, sdrTop, 'inside save() with headroom 1 (top)');
+  assertPixel(8, 56, sdrWhite, 'inside save() with headroom 1 (white)');
+  assertPixel(24, 8, hdrTop, 'after restore() to headroom 2 (top)');
+  assertPixel(24, 56, hdrWhite, 'after restore() to headroom 2 (white)');
+
+  ctx.reset();
+  ctx.drawImage(image, 0, 0);
+  assertPixel(8, 8, sdrTop, 'after reset() to headroom 1 (top)');
+  assertPixel(8, 56, sdrWhite, 'after reset() to headroom 1 (white)');
+}, 'save(), restore(), and reset() apply globalLinearHDRHeadroom when drawing');
+</script>

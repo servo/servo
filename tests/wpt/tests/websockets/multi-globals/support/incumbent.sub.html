@@ -3,13 +3,14 @@
 
 <iframe src="relevant.html" id="r"></iframe>
 
+<script src="../../constants.sub.js"></script>
 <script>
 "use strict";
 
 const relevant = document.querySelector("#r").contentWindow;
 
 window.setupWebSocket = (binaryType, fn) => {
-    const wsocket = new relevant.WebSocket("ws://{{host}}:{{ports[ws][0]}}/echo");
+    const wsocket = new relevant.WebSocket(SCHEME_DOMAIN_PORT + "/echo");
 
     wsocket.addEventListener("open", () => {
         wsocket.binaryType = binaryType;

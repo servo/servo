@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  #scroller {
+    overflow: auto;
+    width: 200px;
+    height: 100px;
+    scroll-marker-group: after;
+  }
+  #scroller::scroll-marker-group {
+    display: flex;
+    height: 20px;
+  }
+  .strict-box {
+    contain: strict;
+    width: 180px;
+    height: 120px;
+  }
+  .item {
+    width: 50px;
+    height: 50px;
+  }
+  .item::scroll-marker {
+    content: "";
+    display: block;
+    width: 10px;
+    height: 10px;
+  }
+</style>
+
+<div id="scroller">
+  <div id="box1" class="strict-box"><div id="item1" class="item">1</div></div>
+  <div id="box2" class="strict-box"><div id="item2" class="item">2</div></div>
+</div>
+
+<script>
+test(() => {
+  const scroller = document.getElementById('scroller');
+  const box1 = document.getElementById('box1');
+  const box2 = document.getElementById('box2');
+  const item1 = document.getElementById('item1');
+  const item2 = document.getElementById('item2');
+
+  // Force initial layout so ::scroll-marker pseudo-elements are populated.
+  scroller.offsetTop;
+
+  // Move an element with ::scroll-marker between contain:strict children of the
+  // scroller and verify layout completes cleanly without stale group pointers.
+  box2.moveBefore(item1, item2);
+  scroller.offsetTop;
+
+  assert_equals(item1.parentNode, box2);
+  assert_equals(item1.getBoundingClientRect().width, 50);
+
+  // Move out of the scroller completely and verify layout stays clean.
+  document.body.moveBefore(item1, null);
+  scroller.offsetTop;
+  assert_equals(item1.parentNode, document.body);
+}, 'moveBefore() on element with ::scroll-marker inside contain:strict updates scroller cleanly');
+</script>

@@ -3,6 +3,7 @@
 // META: global=window,worker
 // META: variant=?default
 // META: variant=?wss
+// META: variant=?wpt_flags=websocket-h3
 
 // Regression test for https://crbug.com/552159676.
 promise_test(async (t) => {

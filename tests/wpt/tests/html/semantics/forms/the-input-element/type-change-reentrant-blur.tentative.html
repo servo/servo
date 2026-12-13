@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/input.html#input-type-change">
+<title>Changing type of focused date &lt;input&gt; does not fire blur</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function createFocusedDateInput(t) {
+  const input = document.createElement("input");
+  input.type = "date";
+  document.body.appendChild(input);
+  t.add_cleanup(() => input.remove());
+  // Ensure layout is up-to-date before focusing so the UA shadow subtree
+  // (e.g. date/time sub-fields) is focusable.
+  input.offsetHeight;
+  input.focus();
+  assert_equals(document.activeElement, input, "date input should be focused");
+  return input;
+}
+
+test((t) => {
+  const input = createFocusedDateInput(t);
+  let blurFired = false;
+  input.addEventListener("blur", () => {
+    blurFired = true;
+    input.type = "date";
+  }, {once: true});
+
+  input.style.display = "none";
+  input.type = "color";
+
+  assert_false(blurFired, "changing type of a focused date input should not fire blur");
+  assert_equals(input.getAttribute("type"), "color", "type attribute should be 'color'");
+  assert_equals(input.type, "color", "input.type should be 'color'");
+}, "Changing type of a focused date input does not fire blur or desync type");
+
+test((t) => {
+  const input = createFocusedDateInput(t);
+  let blurFired = false;
+  input.addEventListener("blur", () => {
+    blurFired = true;
+    input.type = "range";
+  }, {once: true});
+
+  input.style.display = "none";
+  input.type = "color";
+
+  assert_false(blurFired, "changing type of a focused date input should not fire blur");
+  assert_equals(input.getAttribute("type"), "color", "type attribute should be 'color'");
+  assert_equals(input.type, "color", "input.type should be 'color'");
+}, "Changing type of a focused date input with a third-type blur handler does not fire blur");
+</script>
+</body>

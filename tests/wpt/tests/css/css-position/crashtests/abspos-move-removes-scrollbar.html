@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#scrollbar-layout">
+<style>
+#scroller {
+  position: relative;
+  height: 100px;
+  overflow: auto;
+}
+#abspos {
+  position: absolute;
+  top: 200px;
+  width: 10px;
+  height: 10px;
+}
+</style>
+<!-- Moving #abspos removes the scrollbar, so the scroller gets wider and lays
+     out its children again. The first child gets taller, and the second child
+     moves from above to below the block-start edge. -->
+<div style="width: 100px">
+  <div id="scroller">
+    <div style="padding-bottom: 50%"></div>
+    <div style="height: 10px; margin-top: -45px"></div>
+    <div id="abspos"></div>
+  </div>
+</div>
+<script>
+document.body.offsetTop;
+document.getElementById("abspos").style.top = "0";
+document.body.offsetTop;
+</script>

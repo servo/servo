@@ -1,22 +1,30 @@
 .fake-interest-button {
-  display: inline-block;
-  vertical-align: middle;
-  color: inherit;
-  background-color: transparent;
   box-sizing: border-box;
+  border: 1px solid color-mix(currentColor 50%, transparent);
+  border-radius: 4px;
   min-inline-size: 24px;
   min-block-size: max(24px, 1lh);
+  user-select: none;
+
+  text-transform: initial;
+  text-indent: initial;
+  line-height: normal;
+
+  display: inline-block;
+  vertical-align: middle;
+  color: ButtonText;
+  background-color: ButtonFace;
+  padding-inline: 0.25em;
   align-content: center;
   text-align: center;
-  user-select: none;
   cursor: help;
 }
 
-.fake-interest-button:hover {
-  background-color: color-mix(currentColor 10%, transparent);
+.fake-interest-button:is(:hover, :focus) {
+  border-color: color-mix(currentColor 80%, transparent);
 }
 
 .fake-interest-button:active {
-  background-color: color-mix(currentColor 20%, transparent);
+  background-color: color-mix(currentColor 8%, ButtonFace);
 }
 

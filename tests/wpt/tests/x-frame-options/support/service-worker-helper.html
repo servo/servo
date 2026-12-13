@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<body>
+<script>
+"use strict";
+
+const params = new URLSearchParams(location.search);
+const action = params.get("action");
+const id = params.get("id");
+
+async function waitForActivated(registration) {
+  const worker = registration.installing || registration.waiting || registration.active;
+  if (worker.state === "activated")
+    return;
+  await new Promise(resolve => {
+    worker.addEventListener("statechange", function onStateChange() {
+      if (worker.state === "activated") {
+        worker.removeEventListener("statechange", onStateChange);
+        resolve();
+      }
+    });
+  });
+}
+
+async function run() {
+  if (action === "register") {
+    const existing = await navigator.serviceWorker.getRegistration("./sw-scope/");
+    if (existing)
+      await existing.unregister();
+    const registration = await navigator.serviceWorker.register(
+      "./service-worker.js",
+      { scope: "./sw-scope/" }
+    );
+    await waitForActivated(registration);
+    window.top.postMessage({ id, state: "registered" }, "*");
+  } else if (action === "bootstrap") {
+    window.addEventListener("message", event => {
+      if (event.data && event.data.id === id && event.data.navigateTo)
+        location.href = event.data.navigateTo;
+    });
+    window.addEventListener("load", () => {
+      window.top.postMessage({ id, state: "ready" }, "*");
+    }, { once: true });
+  } else if (action === "nest") {
+    const iframe = document.createElement("iframe");
+    iframe.addEventListener("load", () => {
+      window.top.postMessage({ id, state: "child-onload" }, "*");
+    }, { once: true });
+    iframe.src = params.get("src");
+    document.body.appendChild(iframe);
+  }
+}
+
+run();
+</script>
+</body>

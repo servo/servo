@@ -32,6 +32,10 @@ def main(request, response):
     if b"realm" in request.GET:
         realm = request.GET.first(b"realm")
 
+    realm_param = b"realm"
+    if b"realm_param" in request.GET:
+        realm_param = request.GET.first(b"realm_param")
+
     return ((401, b"Unauthorized"),
-            [(b"WWW-Authenticate", b'Basic realm="' + realm + b'"')],
+            [(b"WWW-Authenticate", b"Basic " + realm_param + b'="' + realm + b'"')],
             f"Please login with credentials '{expected_username}' and '{expected_password}'")

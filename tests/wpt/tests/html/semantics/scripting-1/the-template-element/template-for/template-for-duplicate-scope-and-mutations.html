@@ -40,7 +40,10 @@ promise_test(async (t) => {
   assert_equals(first.textContent, "");
 }, "Reordering duplicate markers before <template for> patches the new first marker in tree order");
 
-promise_test(async (t) => {
+// Streams two marker scopes, renames their markers with aRenameA/aRenameB
+// (each gets the <?start?> PI and the new name), then patches against both
+// the old and new names.
+async function testMarkerRename(t, aRenameA, aRenameB) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   t.add_cleanup(() => container.remove());
@@ -59,9 +62,8 @@ promise_test(async (t) => {
   while (walker.nextNode()?.nodeName !== "start") {}
   const startB = walker.currentNode;
 
-  // Mutate one PI via data and another via setAttribute.
-  startA.data = 'name="new-a"';
-  startB.setAttribute("name", "new-b");
+  aRenameA(startA, "new-a");
+  aRenameB(startB, "new-b");
 
   await writer.write(
     `<template for="old-a">wrong-a</template>` +
@@ -72,6 +74,36 @@ promise_test(async (t) => {
 
   assert_equals(container.querySelector("#a").textContent, "updated-a");
   assert_equals(container.querySelector("#b").textContent, "updated-b");
-}, "Mutating marker PI data and attributes updates <template for> target resolution");
+}
+
+const setName = (pi, name) => { pi.data = `name="${name}"`; };
+
+promise_test(async (t) => {
+  await testMarkerRename(t, setName, setName);
+}, "Mutating marker PI data updates <template for> target resolution");
+
+promise_test(async (t) => {
+  await testMarkerRename(
+    t,
+    (pi, name) => { pi.nodeValue = `name="${name}"`; },
+    (pi, name) => { pi.replaceData(0, pi.length, `name="${name}"`); },
+  );
+}, "Mutating marker PI nodeValue and replaceData updates <template for> target resolution");
+
+// 'name="old-x"' -> 'name="<name>"': drop the old value, insert the new.
+const spliceName = (pi, name) => {
+  pi.deleteData(6, pi.length - 7);
+  pi.insertData(6, name);
+};
+
+promise_test(async (t) => {
+  await testMarkerRename(t, spliceName, spliceName);
+}, "Mutating marker PI via insertData/deleteData updates <template for> target resolution");
+
+const setNameAttribute = (pi, name) => { pi.setAttribute("name", name); };
+
+promise_test(async (t) => {
+  await testMarkerRename(t, setNameAttribute, setNameAttribute);
+}, "Mutating marker PI via setAttribute updates <template for> target resolution");
 </script>
 </body>

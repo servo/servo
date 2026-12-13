@@ -57,15 +57,16 @@ test(() => {
    "<style> (via a DocumentFragment) being applied");
 
 // <script> & <link rel=stylesheet> element tests.
-test(() => {
+promise_test(async t => {
   window.happened = [];
   window.link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "data:text/css,";
+  const watcher = new EventWatcher(t, link, ["load", "error"]);
 
   const script = document.createElement("script");
   script.textContent = `
-    happened.push(link.sheet ? "sheet" : null);
+    happened.push(link.isConnected, link.sheet);
   `;
 
   const df = document.createDocumentFragment();
@@ -74,19 +75,22 @@ test(() => {
 
   assert_array_equals(happened, []);
   document.body.appendChild(df);
-  assert_array_equals(happened, ["sheet"]);
-}, "Earlier-inserted <script> (via a DocumentFragment) synchronously " +
-   "observes a later-inserted <link rel=stylesheet>'s CSSStyleSheet creation");
+  assert_array_equals(happened, [true, null]);
+  await watcher.wait_for("load");
+  assert_not_equals(link.sheet, null, "sheet after load");
+}, "Earlier-inserted <script> (via a DocumentFragment) observes a " +
+   "later-inserted <link rel=stylesheet> before its CSSStyleSheet is created");
 
-test(() => {
+promise_test(async t => {
   window.happened = [];
   window.link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "data:text/css,";
+  const watcher = new EventWatcher(t, link, ["load", "error"]);
 
   const script = document.createElement("script");
   script.textContent = `
-    happened.push(link.sheet ? "sheet" : null);
+    happened.push(link.isConnected, link.sheet);
 `;
 
   const div = document.createElement("div");
@@ -95,24 +99,29 @@ test(() => {
 
   assert_array_equals(happened, []);
   document.body.appendChild(div);
-  assert_array_equals(happened, ["sheet"]);
-}, "Earlier-inserted <script> (via a div) synchronously observes a " +
-   "later-inserted <link rel=stylesheet>'s CSSStyleSheet creation");
+  assert_array_equals(happened, [true, null]);
+  await watcher.wait_for("load");
+  assert_not_equals(link.sheet, null, "sheet after load");
+}, "Earlier-inserted <script> (via a div) observes a later-inserted " +
+   "<link rel=stylesheet> before its CSSStyleSheet is created");
 
-test(() => {
+promise_test(async t => {
   window.happened = [];
   window.link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = "data:text/css,";
+  const watcher = new EventWatcher(t, link, ["load", "error"]);
 
   const script = document.createElement("script");
   script.textContent = `
-    happened.push(link.sheet ? "sheet" : null);
+    happened.push(link.isConnected, link.sheet);
 `;
 
   assert_array_equals(happened, []);
   document.body.append(script, link);
-  assert_array_equals(happened, ["sheet"]);
-}, "Earlier-inserted <script> (via a append()) synchronously observes a " +
-   "later-inserted <link rel=stylesheet>'s CSSStyleSheet creation");
+  assert_array_equals(happened, [true, null]);
+  await watcher.wait_for("load");
+  assert_not_equals(link.sheet, null, "sheet after load");
+}, "Earlier-inserted <script> (via a append()) observes a " +
+   "later-inserted <link rel=stylesheet> before its CSSStyleSheet is created");
 </script>

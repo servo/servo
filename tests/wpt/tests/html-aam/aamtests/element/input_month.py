@@ -6,10 +6,19 @@ def test_atspi(atspi, session, inline):
     session.url = inline(TEST_HTML)
 
     # Spec:
+    # If implemented as a textbox:
+    # Role: ATK_ROLE_ENTRY
+    # States: ATK_STATE_SINGLE_LINE
+    # Object attributes: text-input-type:month
+    # If implemented as a date picker:
     # Role: ATK_ROLE_DATE_EDITOR
 
     node = atspi.find_node("target", session.url)
-    assert atspi.Accessible.get_role(node) == atspi.Role.DATE_EDITOR
+    if atspi.Accessible.get_role(node) == atspi.Role.ENTRY:
+        assert "STATE_SINGLE_LINE" in atspi.get_state_list_helper(node)
+        assert "text-input-type:month" in atspi.Accessible.get_attributes_as_array(node)
+    else:
+        assert atspi.Accessible.get_role(node) == atspi.Role.DATE_EDITOR
 
 # def test_axapi(axapi, session, inline):
 #     session.url = inline(TEST_HTML)

@@ -55,6 +55,19 @@ let testFunction =
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2]), gl.STATIC_DRAW);
 
   let xrFramebuffer = webglLayer.framebuffer;
+  let destFramebuffer = null;
+  if (typeof WebGL2RenderingContext !== 'undefined' &&
+      gl instanceof WebGL2RenderingContext) {
+    destFramebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, destFramebuffer);
+    let destTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, destTex);
+    gl.texImage2D(
+        gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.framebufferTexture2D(
+        gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, destTex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
 
   function runDrawTests(expectedError) {
     // Make sure we're starting with a clean error slate.
@@ -74,6 +87,36 @@ let testFunction =
 
     gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_BYTE, 0);
     assert_equals(gl.getError(), gl[expectedError]);
+
+    if (typeof WebGL2RenderingContext !== 'undefined' &&
+        gl instanceof WebGL2RenderingContext) {
+      gl.clearBufferfv(gl.COLOR, 0, [0.0, 1.0, 0.0, 1.0]);
+      assert_equals(gl.getError(), gl[expectedError]);
+
+      gl.clearBufferiv(gl.STENCIL, 0, [0]);
+      assert_equals(gl.getError(), gl[expectedError]);
+
+      gl.clearBufferuiv(gl.COLOR, 1, [0, 0, 0, 0]);
+      assert_equals(gl.getError(), gl[expectedError]);
+
+      gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1.0, 0);
+      assert_equals(gl.getError(), gl[expectedError]);
+
+      gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+      assert_equals(gl.getError(), gl[expectedError]);
+
+      gl.invalidateSubFramebuffer(
+          gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0], 0, 0, 1, 1);
+      assert_equals(gl.getError(), gl[expectedError]);
+
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, xrFramebuffer);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, destFramebuffer);
+      gl.blitFramebuffer(
+          0, 0, 1, 1, 0, 0, 1, 1, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      assert_equals(gl.getError(), gl[expectedError]);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, xrFramebuffer);
+    }
   }
 
   // Drawing operations outside of a XR frame should fail.

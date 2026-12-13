@@ -1,0 +1,63 @@
+<!doctype html>
+<title>An image without src that renders alt text does not transfer its block size to its inline size</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#images-3">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .flex {
+    display: flex;
+    width: 420px;
+  }
+  img {
+    display: block;
+  }
+</style>
+
+<div class="flex"><div><img id="natural" alt="alt text"></div></div>
+<div class="flex"><div><img id="height" alt="alt text" style="height: 200px"></div></div>
+<div class="flex"><div><img id="min-height" alt="alt text" style="min-height: 200px"></div></div>
+<div style="width: 420px"><img id="block" alt="alt text" style="height: 200px"></div>
+<div style="width: 420px"><img id="min-content" alt="alt text" style="width: min-content; height: 200px"></div>
+<div id="percent-width-container" style="display: inline-block"><img alt="alt text" style="width: 50%; max-height: 100px"></div>
+<div id="grid-container" style="display: inline-grid"><img alt="alt text" style="width: 50%; max-height: 100px"></div>
+<span id="longest-word">text</span>
+<div class="flex" style="width: 100px"><img id="flex-max-height" alt="alt text" style="max-height: 100px"><div style="flex: none; width: 1000px"></div></div>
+
+<script>
+setup({ explicit_done: true });
+
+onload = () => {
+  const width = id => document.getElementById(id).getBoundingClientRect().width;
+
+  test(() => {
+    assert_equals(width("height"), width("natural"));
+  }, "An image without src that renders alt text does not transfer its height through an aspect ratio");
+
+  test(() => {
+    assert_equals(width("min-height"), width("natural"));
+  }, "An image without src that renders alt text does not transfer its min-height through an aspect ratio");
+
+  test(() => {
+    assert_less_than_equal(width("block"), 420);
+  }, "An image without src that renders alt text and has a height does not overflow its container");
+
+  test(() => {
+    assert_between_inclusive(width("min-content"), width("longest-word"), width("natural"));
+  }, "An image without src that renders alt text does not shrink its min-content width below its alt text");
+
+  test(() => {
+    assert_equals(width("percent-width-container"), width("natural"));
+  }, "An image without src that renders alt text does not transfer its max-height into its intrinsic width contribution");
+
+  test(() => {
+    assert_between_inclusive(width("flex-max-height"), width("longest-word"), width("natural"));
+  }, "An image without src that renders alt text does not shrink its automatic minimum size in a flex container below its alt text");
+
+  test(() => {
+    assert_between_inclusive(width("grid-container"), width("longest-word"), width("natural"));
+  }, "An image without src that renders alt text does not shrink its grid track below its alt text");
+
+  done();
+};
+</script>

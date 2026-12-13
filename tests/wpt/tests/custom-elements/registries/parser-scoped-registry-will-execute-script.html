@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>
+  Parser creates scoped-registry custom elements with willExecuteScript
+</title>
+<link rel="author" href="mailto:wpt@keithcirkel.co.uk" />
+<link
+  rel="help"
+  href="https://html.spec.whatwg.org/multipage/parsing.html#create-an-element-for-the-token"
+/>
+<link
+  rel="help"
+  href="https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#throw-on-dynamic-markup-insertion-counter"
+/>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+  <script>
+    function loadFrame(
+      t,
+      constructorBody,
+      beforeScript = "",
+      beforeElement = "",
+    ) {
+      return new Promise((resolve, reject) => {
+        const frame = document.createElement("iframe");
+        t.add_cleanup(() => frame.remove());
+        frame.onload = () =>
+          reject(new Error("x-foo constructor did not run during parsing"));
+        window.constructed = resolve;
+        frame.srcdoc = `
+      <div id="host"><template shadowrootmode="open" shadowrootcustomelementregistry>
+        <script>
+          const root = host.shadowRoot;
+          const registry = new CustomElementRegistry();
+          registry.define("x-foo", class extends HTMLElement {
+            constructor() {
+              super();
+              ${constructorBody}
+            }
+          });
+          registry.initialize(root);
+          ${beforeScript}
+        <\/script>
+        ${beforeElement}<x-foo></x-foo>
+      </template></div>`;
+        document.body.appendChild(frame);
+      });
+    }
+
+    for (const method of ["write", "writeln"]) {
+      promise_test(async (t) => {
+        const error = await loadFrame(
+          t,
+          `
+      let error = null;
+      try {
+        document.${method}('');
+      } catch (e) {
+        error = e;
+      }
+      parent.constructed(error);
+    `,
+        );
+        assert_not_equals(error, null, `document.${method} must throw`);
+        assert_equals(error.name, "InvalidStateError");
+      }, `document.${method} throws inside a scoped-registry constructor run by the parser`);
+    }
+
+    promise_test(async (t) => {
+      const addedNodes = await loadFrame(
+        t,
+        `parent.constructed(window.records.flatMap(
+       (r) => [...r.addedNodes].map((n) => n.localName)));`,
+        `window.records = [];
+     new MutationObserver((r) => window.records.push(...r))
+       .observe(root, { childList: true });`,
+        `<b></b>`,
+      );
+      assert_true(
+        addedNodes.includes("b"),
+        "MutationObserver callback for <b> must run before the constructor",
+      );
+    }, "Parser performs a microtask checkpoint before constructing a scoped-registry custom element");
+  </script>
+</body>

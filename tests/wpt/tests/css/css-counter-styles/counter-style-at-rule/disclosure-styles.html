@@ -4,9 +4,9 @@
 <link rel="author" title="Xidorn Quan" href="https://www.upsuper.org/">
 <link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#disclosure-open">
 <link rel="match" href="disclosure-styles-ref.html">
-<link rel="stylesheet" type="text/css" href="/fonts/ahem.css" />
-<meta name="flags" content="ahem image" />
-<style type="text/css">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="flags" content="ahem image">
+<style>
   @counter-style disclosure-closed2 {
     system: extends disclosure-closed;
   }
@@ -22,42 +22,42 @@
   p::before {
     content: counter(a, disclosure-closed) " ";
   }
-  div { font: 20px Ahem; margin: 1em; border: 1px solid gray; }
+  div { font: 20px Ahem; margin: 1em; border: 1px solid gray; display: inline-block; vertical-align: top; }
   ::marker { font-family: system-ui; }
 </style>
-<div style="width: 10em">
+<div style="width: 15em">
 <ul dir="ltr">
-  <li class="closed">CL
-  <li class="open">OL
+  <li class="closed">closed ltr
+  <li class="open">open ltr
 </ul>
 <ul dir="rtl">
-  <li class="closed">CR
-  <li class="open">OR
+  <li class="closed">closed rtl
+  <li class="open">open rtl
 </ul>
-<p dir="ltr">CL
-<p dir="rtl">RL
+<p dir="ltr">closed ltr
+<p dir="rtl">closed rtl
 </div>
-<div style="writing-mode: vertical-lr; height: 10em;">
+<div style="writing-mode: vertical-lr; height: 15em;">
   <ul dir="ltr">
-    <li class="closed">CL
-    <li class="open">OL
+    <li class="closed">closed ltr
+    <li class="open">open ltr
   </ul>
   <ul dir="rtl">
-    <li class="closed">CR
-    <li class="open">OR
+    <li class="closed">closed rtl
+    <li class="open">open rtl
   </ul>
-  <p dir="ltr">CL
-  <p dir="rtl">CR
+  <p dir="ltr">closed ltr
+  <p dir="rtl">closed rtl
 </div>
-<div style="writing-mode: vertical-rl; height: 10em;">
+<div style="writing-mode: vertical-rl; height: 15em;">
   <ul dir="ltr">
-    <li class="closed">CL
-    <li class="open">OL
+    <li class="closed">closed ltr
+    <li class="open">open ltr
   </ul>
   <ul dir="rtl">
-    <li class="closed">CR
-    <li class="open">OR
+    <li class="closed">closed rtl
+    <li class="open">open rtl
   </ul>
-  <p dir="ltr">CL
-  <p dir="rtl">CR
+  <p dir="ltr">closed ltr
+  <p dir="rtl">closed rtl
 </div>

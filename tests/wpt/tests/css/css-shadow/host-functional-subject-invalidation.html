@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test: style updates for :host() arguments in and outside the subject compound</title>
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#host-selector">
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#slotted-pseudo">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/custom-elements.html#custom-state-pseudo-class">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+customElements.define("x-host", class extends HTMLElement {
+  constructor() {
+    super();
+    this.elementInternals = this.attachInternals();
+  }
+});
+
+const green = "rgb(0, 128, 0)";
+const black = "rgb(0, 0, 0)";
+
+function setUp(t, rule) {
+  const host = document.createElement("x-host");
+  const slotted = document.createElement("span");
+  host.append(slotted);
+  host.attachShadow({ mode: "open" }).innerHTML = `<style>:host, div, ::slotted(*) { color: black; } ${rule} { color: green; }</style><div><span></span></div><slot></slot>`;
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  return { host, div: host.shadowRoot.querySelector("div"), slotted };
+}
+
+const changes = {
+  state: [element => element.elementInternals.states.add("x"), element => element.elementInternals.states.delete("x")],
+  class: [element => element.classList.add("x"), element => element.classList.remove("x")],
+  attribute: [element => element.setAttribute("data-x", ""), element => element.removeAttribute("data-x")],
+};
+
+function testCase(rule, changeName, changedElementName, styledElementName) {
+  test(t => {
+    const elements = setUp(t, rule);
+    const [on, off] = changes[changeName];
+    const styled = elements[styledElementName];
+    assert_equals(getComputedStyle(styled).color, black, "before the change");
+    on(elements[changedElementName]);
+    assert_equals(getComputedStyle(styled).color, green, "after the change");
+    off(elements[changedElementName]);
+    assert_equals(getComputedStyle(styled).color, black, "after undoing the change");
+  }, `${rule}: ${changeName} change on the ${changedElementName} restyles the ${styledElementName}`);
+}
+
+testCase(":host(:state(x)) div", "state", "host", "div");
+testCase(":host(.x) div", "class", "host", "div");
+testCase(":host([data-x]) div", "attribute", "host", "div");
+testCase("div:has(:is(:host(:state(x)) span))", "state", "host", "div");
+testCase(":host(:state(x))", "state", "host", "host");
+testCase(":host(.x)", "class", "host", "host");
+testCase(":host([data-x])", "attribute", "host", "host");
+testCase(":host:has(:is(:host(.x) span))", "class", "host", "host");
+testCase("::slotted(.x)", "class", "slotted", "slotted");
+</script>

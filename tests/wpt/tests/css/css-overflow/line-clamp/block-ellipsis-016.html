@@ -4,7 +4,7 @@
 <link rel="author" title="Andreu Botella" href="mailto:abotella@igalia.com">
 <link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
 <link rel="match" href="reference/block-ellipsis-016-ref.html">
-<meta name="assert" content="The block-ellipsis is placed after the last soft wrap opportunity in the line box that fits the ellipsis. `overflow-wrap: anywhere`, however, does not count as creating soft wrap opportunities. Therefore, if a line with the ellipsis has no breakpoints that would prevent it from overflowing, it gets entirely displaced by the ellipsis.">
+<meta name="assert" content="The block-ellipsis is placed after the last soft wrap opportunity in the line box that fits the ellipsis. `overflow-wrap: anywhere`, however, does not count as creating soft wrap opportunities, so the ellipsis goes after the last space that leaves room for it, rather than in the middle of the word after it.">
 <style>
 .clamp {
   line-clamp: 3;
@@ -16,7 +16,7 @@
 </style>
 <div class="clamp">
   This time, Mark
-  walked in
-  uncharacteristically  <!-- the ellipsis would cause this line to overflow -->
+  walked in<br>
+  in uncharacteristics <!-- the ellipsis would cause this line to overflow -->
   quietly.
 </div>

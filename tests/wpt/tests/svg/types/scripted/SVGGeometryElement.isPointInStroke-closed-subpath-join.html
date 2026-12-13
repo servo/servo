@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<title>isPointInStroke on a closed subpath: the first and last segments are joined</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/paths.html#TermClosedSubpath">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#LineJoin">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#TermStrokeShape">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <path id="closed_miter" d="M 50 50 H 250 V 250 H 50 Z" fill="none" stroke="black" stroke-width="40"/>
+</svg>
+<script>
+// [path id, x, y, expected, why]
+const cases = [
+  ["closed_miter", 60, 40, true, "is on the first segment"],
+  ["closed_miter", 85, 85, false, "is inside the ring, off the stroke"],
+  ["closed_miter", 40, 40, true, "is in the mitered corner"],
+  ["closed_miter", 33, 33, true, "is in the mitered corner"]
+];
+for (const [id, x, y, expected, why] of cases) {
+  test(() => {
+    const path = document.getElementById(id);
+    const pt = path.ownerSVGElement.createSVGPoint();
+    pt.x = x;
+    pt.y = y;
+    assert_equals(path.isPointInStroke(pt), expected);
+  }, `${id}: (${x},${y}) ${why}`);
+}
+</script>

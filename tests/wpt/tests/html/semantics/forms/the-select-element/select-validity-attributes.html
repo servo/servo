@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>The validity of a select updates when attributes that affect it change</title>
+<link rel=help href="https://html.spec.whatwg.org/multipage/form-elements.html#placeholder-label-option">
+<link rel=help href="https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-value">
+<link rel=help href="https://html.spec.whatwg.org/multipage/form-elements.html#selectedness-setting-algorithm">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<div id=log></div>
+<script>
+function createSelect(t, ...options) {
+  const select = document.createElement("select");
+  select.required = true;
+  select.append(...options);
+  document.body.append(select);
+  t.add_cleanup(() => select.remove());
+  return select;
+}
+
+function assert_valid(select, expected, description) {
+  assert_equals(select.checkValidity(), expected, description);
+  assert_equals(select.matches(":invalid"), !expected, `${description} (:invalid)`);
+}
+
+test(t => {
+  const option = new Option("a");
+  const select = createSelect(t, option, new Option("b"));
+  assert_valid(select, true, "The first option is selected and its value is not the empty string");
+
+  option.value = "";
+  assert_equals(select.value, "");
+  assert_valid(select, false, "After setting its value attribute to the empty string, it is the placeholder label option");
+
+  option.removeAttribute("value");
+  assert_equals(select.value, "a");
+  assert_valid(select, true, "After removing its value attribute");
+}, "Changing the value attribute of the first option");
+
+test(t => {
+  const option = new Option("a");
+  option.disabled = true;
+  const select = createSelect(t, option);
+  assert_equals(select.selectedIndex, -1);
+  assert_valid(select, false, "No option is selected");
+
+  option.disabled = false;
+  assert_equals(select.selectedIndex, 0);
+  assert_valid(select, true, "After enabling the option, it is selected");
+}, "Enabling an option when no option is selected");
+
+test(t => {
+  const select = createSelect(t, new Option("a"));
+  select.multiple = true;
+  select.selectedIndex = -1;
+  assert_valid(select, false, "No option is selected");
+
+  select.multiple = false;
+  assert_equals(select.selectedIndex, 0);
+  assert_valid(select, true, "After removing the multiple attribute, the first option is selected");
+}, "Removing the multiple attribute when no option is selected");
+</script>

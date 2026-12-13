@@ -34,17 +34,17 @@ promise_test(async () => {
 }, 'register and unregister script tool');
 
 promise_test(async () => {
+  const controller = new AbortController();
   await document.modelContext.registerTool({
-    name: 'empty',
+    name: 'to_json_input',
     description: 'empty',
     inputSchema: {
-      toJSON: () => {
-        return 'undefined';
-      },
+      toJSON: () => ({type: 'object'}),
     },
     execute: () => {},
-  });
-}, "registerTool succeeds when inputSchema.toJSON() returns 'undefined'");
+  }, {signal: controller.signal});
+  controller.abort();
+}, 'registerTool succeeds when inputSchema.toJSON() returns an object');
 
 promise_test(async () => {
   const tool = {
@@ -69,17 +69,17 @@ promise_test(async () => {
 }, 'register and unregister script tool with outputSchema');
 
 promise_test(async () => {
+  const controller = new AbortController();
   await document.modelContext.registerTool({
-    name: 'empty_output_undefined_string',
+    name: 'to_json_output',
     description: 'empty',
     outputSchema: {
-      toJSON: () => {
-        return 'undefined';
-      },
+      toJSON: () => ({type: 'object'}),
     },
     execute: () => {},
-  });
-}, "registerTool succeeds when outputSchema.toJSON() returns 'undefined'");
+  }, {signal: controller.signal});
+  controller.abort();
+}, 'registerTool succeeds when outputSchema.toJSON() returns an object');
 </script>
 </body>
 </html>

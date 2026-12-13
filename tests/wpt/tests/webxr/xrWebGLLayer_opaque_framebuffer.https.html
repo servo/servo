@@ -118,6 +118,42 @@ let testFunction =
       gl.clear(gl.COLOR_BUFFER_BIT);
       assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
 
+      if (typeof WebGL2RenderingContext !== 'undefined' &&
+          gl instanceof WebGL2RenderingContext) {
+        gl.clearBufferfv(gl.COLOR, 0, [0.0, 1.0, 0.0, 1.0]);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+
+        gl.clearBufferiv(gl.COLOR, 0, [0, 1, 0, 1]);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+
+        gl.clearBufferuiv(gl.COLOR, 0, [0, 1, 0, 1]);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+
+        gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1.0, 0);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+
+        gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+
+        gl.invalidateSubFramebuffer(
+            gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0], 0, 0, 1, 1);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, xrFramebuffer);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+        gl.blitFramebuffer(
+            0, 0, width, height, 0, 0, width, height,
+            gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, xrFramebuffer);
+        gl.blitFramebuffer(
+            0, 0, width, height, 0, 0, width, height,
+            gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        assert_equals(gl.getError(), gl.INVALID_FRAMEBUFFER_OPERATION);
+      }
+
       // Finished.
       resolve();
     });

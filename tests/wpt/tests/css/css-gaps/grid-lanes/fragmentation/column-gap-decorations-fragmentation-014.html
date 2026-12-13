@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: column-rule-visibility-items between stops at item end when a track expands across a fragmentainer break in grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#fragmentation">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#visibility">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-014-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 300px;
+    height: 120px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(2, 60px);
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid gold;
+    column-rule-visibility-items: between;
+  }
+  .col1 { grid-column: 1; background: #5b8def; }
+  .col2 { grid-column: 2; background: #1f9d6b; }
+  .unbreakable { break-inside: avoid; }
+  .span { grid-column: 1 / -1; height: 20px; background: rgb(138 109 240 / 50%); }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="col1" style="height: 150px"></div>
+    <div class="col2">
+      <div class="unbreakable" style="height: 70px"></div>
+      <div class="unbreakable" style="height: 80px"></div>
+    </div>
+    <div class="span"></div>
+  </div>
+</div>

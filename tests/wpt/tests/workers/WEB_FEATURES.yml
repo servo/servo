@@ -12,5 +12,6 @@ rules:
 - data-url-shared.html: [shared-workers]
 - SharedWorker-*: [shared-workers]
 - shared-worker-*: [shared-workers]
+- dedicated-worker-in-shared-worker*: [dedicated-workers, shared-workers]
 - "*.any.*": []
 - "*": [dedicated-workers]

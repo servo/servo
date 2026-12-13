@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591253705">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="host"></div>
+<iframe id="frame"></iframe>
+
+<script>
+const GIF_A = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const GIF_B = 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=';
+
+async_test(t => {
+  const host = document.getElementById('host');
+  const shadow = host.attachShadow({mode: 'open'});
+  shadow.innerHTML = '<slot></slot>';
+
+  const frame = document.getElementById('frame');
+  frame.onload = t.step_func_done(() => {
+    const doc = frame.contentDocument;
+    doc.body.innerHTML = `
+      <div id="holder">
+        <source id="src" media="(min-width: 1px)" srcset="${GIF_A}">
+      </div>
+      <picture id="pic">
+        <source id="src2" media="(min-width: 1px)" srcset="${GIF_B}">
+        <img id="img" src="${GIF_B}">
+      </picture>
+    `;
+
+    const src = doc.getElementById('src');
+    const pic = doc.getElementById('pic');
+    const img = doc.getElementById('img');
+
+    const child = doc.createElement('div');
+    child.style.width = '50px';
+    child.style.height = '50px';
+    src.appendChild(child);
+    child.getBoundingClientRect();
+
+    // Dirty the outer document's style and shadow slot assignment and the
+    // child's style right before moving <source> into <picture>. Inside an
+    // iframe, evaluating the <source media> query triggers
+    // owner->GetDocument().UpdateStyleAndLayout(); deferring SourceChanged()
+    // until MovedFrom() keeps that update out of MoveNode().
+    host.appendChild(document.createElement('span'));
+    document.body.style.paddingTop = '1px';
+    child.style.display = 'none';
+
+    pic.moveBefore(src, img);
+
+    assert_equals(src.parentNode, pic);
+    assert_true(child.isConnected);
+    assert_equals(child.getBoundingClientRect().width, 0);
+
+    // Also test moving <img> out of and back into <picture> with a media query
+    // <source>, exercising deferred HTMLImageElement::SelectSourceURL().
+    const holder = doc.getElementById('holder');
+    host.appendChild(document.createElement('span'));
+    document.body.style.paddingTop = '2px';
+    holder.moveBefore(img, null);
+    assert_equals(img.parentNode, holder);
+
+    host.appendChild(document.createElement('span'));
+    document.body.style.paddingTop = '3px';
+    pic.moveBefore(img, null);
+    assert_equals(img.parentNode, pic);
+
+    // Move <source> back out of <picture> (leaving `src2` inside), exercising
+    // the deferred RemovedFrom path and old-<picture> branch in MovedFrom().
+    host.appendChild(document.createElement('span'));
+    document.body.style.paddingTop = '4px';
+    holder.moveBefore(src, null);
+    assert_equals(src.parentNode, holder);
+  });
+  frame.src = '/common/blank.html';
+}, 'moveBefore() of <source> and <img> with <picture> defers source selection until post-move');
+</script>

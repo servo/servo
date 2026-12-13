@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Forced backgrounds update when system text colors are animated</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-color-adjust-1/#forced-colors-properties">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<button id="button" style="color: MarkText; background-color: red"></button>
+<div id="pair-reference" style="forced-color-adjust: none; background-color: Mark"></div>
+<button id="button-reference" style="color: red; background-color: red"></button>
+<div id="variable" style="--fg: MarkText; color: var(--fg); background-color: red"></div>
+<div id="canvas-reference" style="forced-color-adjust: none; background-color: Canvas"></div>
+<script>
+  for (const {id, reference, property, description} of [
+    {
+      id: "button",
+      reference: "button-reference",
+      property: "color",
+      description: "Forced background follows animated text color on a button",
+    },
+    {
+      id: "variable",
+      reference: "canvas-reference",
+      property: "--fg",
+      description: "Forced background follows text color driven by an animated custom property",
+    },
+  ]) {
+    test(t => {
+      const target = document.getElementById(id);
+      const pairedColor = getComputedStyle(
+          document.getElementById("pair-reference")).backgroundColor;
+      const defaultColor = getComputedStyle(
+          document.getElementById(reference)).backgroundColor;
+
+      assert_equals(getComputedStyle(target).backgroundColor, pairedColor,
+                    "Background initially uses the paired color");
+
+      const animation = target.animate({[property]: ["red", "blue"]}, 1000);
+      t.add_cleanup(() => animation.cancel());
+      animation.pause();
+      animation.currentTime = animation.effect.getTiming().duration / 4;
+
+      assert_equals(getComputedStyle(target).backgroundColor, defaultColor,
+                    "Animating foreground color restores the default UA background");
+
+      animation.cancel();
+      assert_equals(getComputedStyle(target).backgroundColor, pairedColor,
+                    "Canceling the animation restores the paired background");
+    }, description);
+  }
+</script>

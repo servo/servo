@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    .container {
+      display: flex;
+      align-items: baseline;
+      gap: 20px;
+      border: 2px solid darkblue;
+      padding: 10px;
+      font: 16px/1 monospace;
+      width: 600px;
+      text-decoration: underline;
+    }
+
+    .tracks {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid red;
+      background: #f0f0f0;
+    }
+
+    .track {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100px;
+    }
+
+    .baseline-track {
+      align-self: baseline;
+    }
+
+    .last-baseline {
+      align-items: last baseline;
+    }
+
+    .empty {
+      display: grid;
+      grid-template-columns: repeat(2, 100px);
+      gap: 10px;
+      width: 210px;
+      height: 80px;
+      padding: 10px;
+      border: 1px solid red;
+      background: #f0f0f0;
+    }
+
+    .tall {
+      height: 80px;
+      background: lightcoral;
+    }
+
+    .spanner {
+      width: 210px;
+      height: 20px;
+      background: lightblue;
+    }
+
+    .short {
+      height: 30px;
+      background: lightgreen;
+    }
+
+    .text-reference {
+      background: yellow;
+      padding: 8px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="text-reference">Reference Text</div>
+  <div class="tracks">
+    <div class="track">
+      <div class="tall"></div>
+      <div class="spanner">Text</div>
+    </div>
+    <div class="track baseline-track">
+      <div class="short"></div>
+    </div>
+  </div>
+  <div class="text-reference">Reference Text</div>
+</div>
+<div class="container">
+  <div class="text-reference">Reference Text</div>
+  <div class="empty"></div>
+  <div class="text-reference">Reference Text</div>
+</div>
+<div class="container last-baseline">
+  <div class="text-reference">Reference Text</div>
+  <div class="empty"></div>
+  <div class="text-reference">Reference Text</div>
+</div>
+</body>
+</html>

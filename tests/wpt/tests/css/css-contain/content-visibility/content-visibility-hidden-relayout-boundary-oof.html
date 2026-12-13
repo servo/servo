@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: OOF mutation inside locked relayout boundary</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #locked {
+    content-visibility: hidden;
+    position: relative;
+    width: 100px;
+    height: 100px;
+  }
+  #oof {
+    position: absolute;
+  }
+</style>
+<div id="locked">
+  text
+  <div id="oof">a</div>
+</div>
+<script>
+test(() => {
+  const locked = document.getElementById('locked');
+  const oof = document.getElementById('oof');
+  const initialWidth = oof.offsetWidth;
+  assert_greater_than(initialWidth, 0);
+
+  oof.firstChild.data = 'aaaaaaaaaa';
+  document.body.offsetTop;
+
+  locked.style.contentVisibility = 'visible';
+  assert_greater_than(oof.offsetWidth, initialWidth);
+}, 'Mutating an OOF child inside a locked relayout boundary updates cleanly on unlock');
+</script>

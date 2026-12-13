@@ -28,6 +28,13 @@ and ensure that they are behaving as expected. For example,
 `conformance_tests/matmul.https.any.js` verifies that multiplying
 N-dimensional matrices actually produces the expected output.
 
+The tests in `conformance_tests/subgraphs` build small graphs of several
+operators, cut from real models, where each operator on its own passes
+its conformance test but an implementation got the combined graph wrong,
+for example after fusing or reordering operations. Each file explains
+which boundary between operators it covers. Prefer a single-operator
+test in `conformance_tests` when one reproduces the problem.
+
 ## Variations
 
 WebNN supports execution on various compute devices, e.g. CPU, GPU and

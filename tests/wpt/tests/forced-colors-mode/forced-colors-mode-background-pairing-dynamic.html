@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Forced background system color pairings update when text colors change</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-color-adjust-1/#forced-colors-properties">
+<link rel="help" href="https://drafts.csswg.org/css-color-4/#system-color-pairings">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<div id="explicit" style="color: MarkText; background-color: red"></div>
+<div id="ancestor" style="color: MarkText">
+  <div id="inherited" style="background-color: red"></div>
+</div>
+<div id="reference" style="forced-color-adjust: none; background-color: Mark"></div>
+<script>
+  test(() => {
+    const explicit = document.getElementById("explicit");
+    const ancestor = document.getElementById("ancestor");
+    const inherited = document.getElementById("inherited");
+    const reference = document.getElementById("reference");
+
+    const initial = getComputedStyle(reference).backgroundColor;
+    assert_equals(getComputedStyle(explicit).backgroundColor, initial,
+                  "Initial explicit background uses the paired color");
+    assert_equals(getComputedStyle(inherited).backgroundColor, initial,
+                  "Initial inherited background uses the paired color");
+
+    explicit.style.color = "red";
+    ancestor.style.color = "red";
+    reference.style.backgroundColor = "Canvas";
+
+    const expected = getComputedStyle(reference).backgroundColor;
+    assert_equals(getComputedStyle(explicit).backgroundColor, expected,
+                  "Explicit color change restores the default background");
+    assert_equals(getComputedStyle(inherited).backgroundColor, expected,
+                  "Inherited color change restores the default background");
+  }, "Forced backgrounds reset when explicit and inherited system colors change");
+</script>

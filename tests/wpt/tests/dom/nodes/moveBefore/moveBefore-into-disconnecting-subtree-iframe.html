@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591923422">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<script>
+async function loadIframe(parent) {
+  const iframe = document.createElement('iframe');
+  iframe.src = '/common/blank.html';
+  const loaded = new Promise(resolve => {
+    iframe.onload = resolve;
+  });
+  parent.appendChild(iframe);
+  await loaded;
+  return iframe;
+}
+
+function startInterceptedNavigation(iframe, onNavigateError) {
+  iframe.contentWindow.navigation.addEventListener('navigate', e => {
+    e.intercept({ handler: () => new Promise(() => {}) });
+  });
+  iframe.contentWindow.navigation.addEventListener('navigateerror',
+                                                   onNavigateError);
+  const nav = iframe.contentWindow.navigation.navigate('#intercepted');
+  nav.finished.catch(() => {});
+}
+
+promise_test(async () => {
+  const outer = document.createElement('div');
+  document.body.appendChild(outer);
+  const iframe1 = await loadIframe(outer);
+  const iframe2 = await loadIframe(document.body);
+
+  assert_not_equals(iframe1.contentWindow, null);
+  assert_not_equals(iframe2.contentWindow, null);
+
+  let navigateErrorFired = false;
+  startInterceptedNavigation(iframe1, () => {
+    navigateErrorFired = true;
+    outer.moveBefore(iframe2, null);
+  });
+
+  outer.remove();
+
+  assert_true(navigateErrorFired, 'navigateerror handler should have fired');
+  assert_false(outer.isConnected, 'outer should be disconnected');
+  assert_equals(iframe2.parentNode, outer, 'iframe2 should have moved into outer');
+  assert_false(iframe2.isConnected, 'iframe2 should be disconnected');
+  assert_equals(iframe2.contentWindow, null,
+      'iframe2 moved into a disconnecting subtree must not retain a live contentWindow');
+}, 'moveBefore() into a disconnecting subtree disconnects moved iframe');
+
+promise_test(async () => {
+  const outer = document.createElement('div');
+  const wrapper = document.createElement('div');
+  document.body.append(outer, wrapper);
+  const iframe1 = await loadIframe(outer);
+  const iframe2 = await loadIframe(wrapper);
+
+  let navigateErrorFired = false;
+  startInterceptedNavigation(iframe1, () => {
+    navigateErrorFired = true;
+    outer.moveBefore(wrapper, null);
+  });
+
+  outer.remove();
+
+  assert_true(navigateErrorFired, 'navigateerror handler should have fired');
+  assert_false(outer.isConnected);
+  assert_equals(wrapper.parentNode, outer);
+  assert_false(iframe2.isConnected);
+  assert_equals(iframe2.contentWindow, null,
+      'iframe inside a wrapper moved into a disconnecting subtree must be disconnected');
+}, 'moveBefore() of wrapper containing iframe into disconnecting subtree disconnects iframe');
+
+promise_test(async () => {
+  const outer = document.createElement('div');
+  document.body.appendChild(outer);
+  const iframe1 = await loadIframe(outer);
+  const iframe2 = await loadIframe(document.body);
+
+  let movedIframeNavigateErrorFired = false;
+  let caughtError = null;
+  startInterceptedNavigation(iframe2, () => {
+    movedIframeNavigateErrorFired = true;
+    // Mutate DOM while moveBefore() is disconnecting iframe2, violating
+    // moveBefore() preconditions on re-check.
+    iframe2.remove();
+  });
+  startInterceptedNavigation(iframe1, () => {
+    try {
+      outer.moveBefore(iframe2, null);
+    } catch (e) {
+      caughtError = e;
+    }
+  });
+
+  outer.remove();
+
+  assert_true(movedIframeNavigateErrorFired,
+      'moved iframe navigateerror should fire during pre-move disconnect');
+  assert_not_equals(caughtError, null,
+      'precondition re-check should throw after navigateerror detaches moved node');
+  assert_equals(caughtError.name, 'HierarchyRequestError');
+  assert_false(iframe2.isConnected);
+  assert_equals(iframe2.contentWindow, null);
+}, 'moveBefore() re-validates preconditions if disconnecting moved iframe mutates DOM');
+
+promise_test(async () => {
+  const outer = document.createElement('div');
+  const shadowHost = document.createElement('div');
+  const shadow = shadowHost.attachShadow({ mode: 'open' });
+  const shadowTarget = document.createElement('div');
+  shadow.appendChild(shadowTarget);
+  outer.appendChild(shadowHost);
+  document.body.appendChild(outer);
+
+  const iframe1 = await loadIframe(outer);
+  const iframe2 = await loadIframe(document.body);
+
+  let navigateErrorFired = false;
+  startInterceptedNavigation(iframe1, () => {
+    navigateErrorFired = true;
+    shadowTarget.moveBefore(iframe2, null);
+  });
+
+  outer.remove();
+
+  assert_true(navigateErrorFired, 'navigateerror handler should have fired');
+  assert_false(outer.isConnected);
+  assert_equals(iframe2.parentNode, shadowTarget);
+  assert_false(iframe2.isConnected);
+  assert_equals(iframe2.contentWindow, null,
+      'iframe moved into a shadow tree inside a disconnecting subtree must be disconnected');
+}, 'moveBefore() into shadow tree inside disconnecting subtree disconnects moved iframe');
+
+promise_test(async () => {
+  const otherFrame = await loadIframe(document.body);
+  const otherDoc = otherFrame.contentDocument;
+
+  const outer = document.createElement('div');
+  const target = document.createElement('div');
+  outer.appendChild(target);
+  document.body.appendChild(outer);
+
+  const iframe1 = await loadIframe(outer);
+  const iframe2 = await loadIframe(document.body);
+
+  let adoptedInHandler = false;
+  startInterceptedNavigation(iframe2, () => {
+    adoptedInHandler = true;
+    // Adopt both target and iframe2 into another document while moveBefore() is
+    // disconnecting iframe2. Preconditions still hold in the new document.
+    otherDoc.body.append(target, iframe2);
+  });
+  startInterceptedNavigation(iframe1, () => {
+    target.moveBefore(iframe2, null);
+  });
+
+  outer.remove();
+
+  assert_true(adoptedInHandler, 'moved iframe navigateerror should have fired');
+  assert_equals(target.ownerDocument, otherDoc);
+  assert_equals(iframe2.ownerDocument, otherDoc);
+  assert_equals(iframe2.parentNode, target);
+  otherFrame.remove();
+}, 'moveBefore() uses updated document if disconnecting moved iframe adopts both nodes');
+</script>
+</body>

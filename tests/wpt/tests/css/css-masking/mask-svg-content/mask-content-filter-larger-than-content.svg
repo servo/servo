@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml">
+  <title>mask content with a filter that paints outside the content</title>
+  <h:link rel="help" href="https://drafts.fxtf.org/css-masking-1/#svg-masks"/>
+  <h:link rel="help" href="https://drafts.fxtf.org/filter-effects-1/#FilterEffectsRegion"/>
+  <h:link rel="match" href="reference/mask-green-square-001-ref.svg"/>
+
+  <filter id="f" x="0" y="0" width="200" height="200" filterUnits="userSpaceOnUse">
+    <feFlood flood-color="#fff"/>
+  </filter>
+  <mask id="m" x="50" y="50" width="100" height="100" maskUnits="userSpaceOnUse">
+    <rect x="95" y="95" width="10" height="10" filter="url(#f)"/>
+  </mask>
+
+  <rect width="200" height="200" fill="green" mask="url(#m)"/>
+</svg>

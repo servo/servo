@@ -3,6 +3,7 @@
 // META: variant=?default
 // META: variant=?wpt_flags=h2
 // META: variant=?wss
+// META: variant=?wpt_flags=websocket-h3
 
 var test = async_test("Create WebSocket - wsocket.extensions should be set to '' after connection is established - Connection should be closed");
 

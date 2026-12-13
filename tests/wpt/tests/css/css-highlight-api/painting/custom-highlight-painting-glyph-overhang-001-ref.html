@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Highlight API Test reference: yellow background behind all text</title>
+<style>
+  body {
+    margin: 0;
+  }
+  #text {
+    font: 100px monospace;
+    letter-spacing: -30px;
+  }
+  /* Paint the "P" after all inline backgrounds so its ink that overflows
+     into the next box stays visible. */
+  .overhang {
+    position: relative;
+  }
+  .highlighted {
+    background-color: yellow;
+  }
+</style>
+<div id="text"><span class="overhang">P</span><span class="highlighted">.</span></div>

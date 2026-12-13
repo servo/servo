@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591887575">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="target" style="width: 100px;"></div>
+<div id="oldParent">
+  <div id="moved">
+    <span id="sib1">a</span>
+    <span id="sib2">b</span>
+    <span id="sib3">c</span>
+  </div>
+</div>
+
+<script>
+test(() => {
+  const target = document.getElementById('target');
+  const oldParent = document.getElementById('oldParent');
+  const moved = document.getElementById('moved');
+  const sib1 = document.getElementById('sib1');
+  const sib2 = document.getElementById('sib2');
+  const sib3 = document.getElementById('sib3');
+
+  target.getBoundingClientRect();
+
+  // Dirty `target`, move `moved` into it, remove `oldParent` before any layout
+  // update, then mutate `target` style. Removing `oldParent` must not destroy
+  // leftover boxes belonging to `moved` or corrupt style dirty bits.
+  target.style.color = 'green';
+  target.moveBefore(moved, null);
+  sib1.remove();
+  sib2.style.color = 'blue';
+  oldParent.remove();
+  sib3.style.color = 'red';
+  target.style.width = '50px';
+
+  assert_equals(getComputedStyle(target).width, '50px');
+  assert_equals(getComputedStyle(sib2).color, 'rgb(0, 0, 255)');
+  assert_equals(getComputedStyle(sib3).color, 'rgb(255, 0, 0)');
+}, 'Removing old parent immediately after moveBefore() preserves style recalc invariants');
+</script>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Static Router: race-network-and-fetch-handler when the fetch handler doesn't respond</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="resources/test-helpers.sub.js"></script>
+<body>
+<script>
+const script = "resources/static-router-race-network-no-response-sw.js";
+const scope = "resources/blank.html";
+const resource = new URL("resources/static-router-race-network-no-response.py", location.href).href;
+
+async function controlledFrame(test)
+{
+  const registration = await service_worker_unregister_and_register(test, script, scope);
+  test.add_cleanup(() => registration.unregister());
+  await wait_for_state(test, registration.installing, "activated");
+  const frame = await with_iframe(scope);
+  test.add_cleanup(() => frame.remove());
+  return frame;
+}
+
+async function networkRequestCount(token)
+{
+  const response = await fetch(`${resource}?token=${token}&count`);
+  return Number(await response.text());
+}
+
+for (const [order, parameter] of [["the fetch handler is done first", "server_slow"], ["the network responds first", "sw_slow"]]) {
+  promise_test(async test => {
+    const frame = await controlledFrame(test);
+    const id = token();
+    const response = await frame.contentWindow.fetch(`${resource}?token=${id}&${parameter}`, { mode: "no-cors" });
+    assert_equals(response.status, 404);
+    assert_equals(await networkRequestCount(id), 1, "network requests");
+  }, `A 404 from the network, when ${order}`);
+
+  promise_test(async test => {
+    const frame = await controlledFrame(test);
+    const id = token();
+    const response = await frame.contentWindow.fetch(`${resource}?token=${id}&redirect&${parameter}`, { mode: "no-cors" });
+    assert_equals(response.status, 200);
+    assert_true(response.redirected);
+    assert_equals(await networkRequestCount(id), 1, "network requests");
+  }, `A redirect from the network, when ${order}`);
+}
+</script>
+</body>

@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<title>An inline outermost svg element establishes a stacking context for its descendants</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/render.html#EstablishingStackingContex">
+<link rel="match" href="inline-svg-contains-descendant-z-index-ref.html">
+<p>Test passes if there is a green square and no red.</p>
+<div style="width: 100px; height: 100px; background: red">
+  <svg width="100" height="100" style="display: block"><rect width="100" height="100" fill="green" style="z-index: -1"/></svg>
+</div>

@@ -1,7 +1,7 @@
 <!doctype html>
 <html>
 <head>
-  <title>aria-actions: all listed direct targets excluded (tentative)</title>
+  <title>aria-actions: name from content with multiple IDREFs (tentative)</title>
   <link rel="help" href="https://github.com/w3c/aria/pull/2208">
   <link rel="help" href="https://github.com/w3c/aria/pull/1805">
   <script src="/resources/testharness.js"></script>
@@ -14,21 +14,60 @@
 <body>
 
 <!--
-  aria-actions takes a token list. Every IDREF that resolves to a
-  direct AX child must be excluded from host name-from-content, not
-  just the first. Targets here carry their own text content so they
-  have valid accnames; coverage for the "target has no name"
-  UA MUST NOT path is a separate test.
+  Exclude rendered child nodes and referenced descendants that match the root
+  node's aria-actions IDREFs. Unresolved IDREFs leave unreferenced content
+  unchanged.
 -->
 
 <button class="ex"
         aria-actions="open-doc close-doc"
-        data-testname="aria-actions: every listed direct target is excluded from host name"
+        data-testname="aria-actions: exclude every rendered child node matching an IDREF"
         data-expectedlabel="File menu">
   File menu
   <span id="open-doc">Open</span>
   <span id="close-doc">Close</span>
 </button>
+
+<div role="menu">
+  <div role="menuitem" tabindex="0" aria-actions="first-edit second-delete"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude referenced child nodes and referenced descendants in one list">
+    Save <button id="first-edit">Edit</button>
+    <span><button id="second-delete">Delete</button> <button>Help</button></span>
+    End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="duplicate-edit missing duplicate-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: duplicate and unresolved IDREFs do not affect unreferenced content">
+    Save <button id="duplicate-edit">Edit</button> <button>Help</button> End
+  </div>
+
+  <!-- Empty and unresolved lists test name computation, not author conformance. -->
+  <div role="menuitem" tabindex="0" class="ex"
+       data-expectedlabel="Save Edit Help End"
+       data-testname="aria-actions: no attribute leaves name from content unchanged">
+    Save <button>Edit</button> <button>Help</button> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="" class="ex"
+       data-expectedlabel="Save Edit Help End"
+       data-testname="aria-actions: an empty list leaves name from content unchanged">
+    Save <button>Edit</button> <button>Help</button> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="missing" class="ex"
+       data-expectedlabel="Save Edit Help End"
+       data-testname="aria-actions: unresolved IDREFs leave name from content unchanged">
+    Save <button>Edit</button> <button>Help</button> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="exact-edit" class="ex"
+       data-expectedlabel="Save Edit Help End"
+       data-testname="aria-actions: IDREF matching uses the complete ID">
+    Save <button id="exact-edit-other">Edit</button> <button>Help</button> End
+  </div>
+</div>
 
 <script>
   AriaUtils.verifyLabelsBySelector(".ex");

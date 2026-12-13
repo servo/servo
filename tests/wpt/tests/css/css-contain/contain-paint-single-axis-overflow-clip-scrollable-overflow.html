@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Containment Test: paint containment clips scrollable overflow in both axes with single-axis overflow: clip</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#paint-containment">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip">
+<meta name="assert" content="With contain: paint, overflowing content does not contribute to the scrollable overflow of the scroll container in either axis, even when overflow: clip is set in only one axis.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.scroller { width: 100px; height: 100px; overflow: auto; }
+.box { width: 50px; height: 50px; contain: paint; }
+.content { width: 500px; height: 500px; }
+</style>
+<div class="scroller" id="clip-x"><div class="box" style="overflow-x: clip;"><div class="content"></div></div></div>
+<div class="scroller" id="clip-y"><div class="box" style="overflow-y: clip;"><div class="content"></div></div></div>
+<div class="scroller" id="clip-x-abspos" style="position: relative;"><div class="box" style="overflow-x: clip; position: relative;"><div class="content" style="position: absolute;"></div></div></div>
+<div class="scroller" id="clip-y-abspos" style="position: relative;"><div class="box" style="overflow-y: clip; position: relative;"><div class="content" style="position: absolute;"></div></div></div>
+<script>
+for (const id of ["clip-x", "clip-y", "clip-x-abspos", "clip-y-abspos"]) {
+    test(() => {
+        const scroller = document.getElementById(id);
+        assert_equals(scroller.scrollWidth, scroller.clientWidth, "scrollWidth");
+        assert_equals(scroller.scrollHeight, scroller.clientHeight, "scrollHeight");
+    }, `contain: paint with ${id.replace("-abspos", "")}${id.endsWith("abspos") ? " and an absolutely positioned child" : ""} does not add scrollable overflow`);
+}
+</script>

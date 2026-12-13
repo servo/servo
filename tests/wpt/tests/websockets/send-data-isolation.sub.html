@@ -2,9 +2,12 @@
 <meta charset="utf-8">
 <title>WebSocket send() data isolation</title>
 <link rel="help" href="https://websockets.spec.whatwg.org/#dom-websocket-send">
+<meta name="variant" content="?default">
+<meta name="variant" content="?wpt_flags=websocket-h3">
 
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="constants.sub.js"></script>
 
 <script>
 "use strict";
@@ -13,7 +16,7 @@
 // so that subsequent modifications to the input do not affect what gets sent.
 
 // We use an echo server that sends back what it receives.
-const echoURL = "ws://{{host}}:{{ports[ws][0]}}/echo";
+const echoURL = SCHEME_DOMAIN_PORT + "/echo";
 
 promise_test(async () => {
   const ws = new WebSocket(echoURL);

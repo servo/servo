@@ -26,8 +26,9 @@ DIR = os.path.dirname(SUPPORT)
 
 # Strings to use in generated files:
 SUP = "/css/filter-effects/support"
-CROSS_SITE = "http://{{hosts[alt][]}}:{{ports[http][0]}}"
-SAME_SITE = "http://{{hosts[][www]}}:{{ports[http][0]}}"
+CROSS_SITE = "//{{hosts[alt][]}}:{{location[port]}}"  # different site from the test, which is trivially cross-origin
+SAME_SITE_BUT_CROSS_ORIGIN = "//{{hosts[][www]}}:{{location[port]}}"  # "www" puts the iframe on the site's www subdomain, which makes it cross-origin
+TOP_ORIGIN = "//{{hosts[][]}}:{{location[port]}}"  # the test's own origin (for testing nested same-origin iframe inside cross-origin iframe)
 SPEC = "https://drafts.csswg.org/filter-effects-1/#clickjacking-attack"
 REF = "/css/reference/ref-filled-green-100px-square.xht"
 INSTRUCTIONS = "<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>"
@@ -46,7 +47,7 @@ SUPPORT_FILES = {
 # Support files that themselves have nested iframes:
 NESTED = {
     "filtered-iframe-nested-maroon.sub.html": ("maroon", CROSS_SITE),
-    "filtered-iframe-nested-green.sub.html": ("green", "http://{{hosts[][]}}:{{ports[http][0]}}"),
+    "filtered-iframe-nested-green.sub.html": ("green", TOP_ORIGIN),
 }
 
 # SVG filter definitions:
@@ -126,6 +127,14 @@ def iframe(src, extra_style="", tag="iframe", attrs=""):
     return f'<iframe src="{src}"{style}{attrs}></iframe>'
 
 
+def cross_site(name):
+    return f"{CROSS_SITE}{SUP}/{name}"
+
+
+def same_site_but_cross_origin(name):
+    return f"{SAME_SITE_BUT_CROSS_ORIGIN}{SUP}/{name}"
+
+
 def ref_page(css, body, instructions=True):
     out = [
         "<!DOCTYPE html>",
@@ -148,7 +157,6 @@ def ref_page(css, body, instructions=True):
     return "\n".join(out) + "\n"
 
 
-GREEN_XS = f"{CROSS_SITE}{SUP}/filtered-iframe-green.html"
 TESTS = {}
 REFS = {}
 
@@ -168,12 +176,12 @@ def test(name, title, assertion, body, css="", ref_body=None, ref_css="",
 test(name="filter-url-cross-origin-iframe-001.tentative.sub.html",
      title="filter: url() on a cross-site iframe",
      assertion="An SVG reference filter on a cross-site iframe is not applied to the iframe's content.",
-     body=f'<div class="square">\n  {iframe(GREEN_XS, "filter: url(#swap-rg)")}\n</div>')
+     body=f'<div class="square">\n  {iframe(cross_site("filtered-iframe-green.html"), "filter: url(#swap-rg)")}\n</div>')
 
 test(name="filter-url-cross-origin-iframe-002.tentative.sub.html",
      title="filter: url() on a same-site cross-origin iframe",
      assertion="An SVG reference filter on a same-site but cross-origin iframe is not applied to the iframe's content.",
-     body=f'<div class="square">\n  {iframe(SAME_SITE + SUP + "/filtered-iframe-green.html", "filter: url(#swap-rg)")}\n</div>')
+     body=f'<div class="square">\n  {iframe(same_site_but_cross_origin("filtered-iframe-green.html"), "filter: url(#swap-rg)")}\n</div>')
 
 test(name="filter-url-cross-origin-iframe-003.tentative.html",
      title="filter: url() on a sandboxed iframe",
@@ -185,14 +193,14 @@ test(name="filter-url-cross-origin-iframe-004.tentative.sub.html",
      assertion="An SVG reference filter on an ancestor of a cross-site iframe still applies to the ancestor's other content, but not to the iframe's content.",
      body='<div class="square" style="filter: url(#swap-rg)">\n'
           '  <div style="width: 50px; background: maroon"></div>\n'
-          f'  {iframe(GREEN_XS, "left: 50px; width: 50px")}\n'
+          f'  {iframe(cross_site("filtered-iframe-green.html"), "left: 50px; width: 50px")}\n'
           "</div>")
 
 test(name="filter-url-cross-origin-iframe-005.tentative.sub.html",
      title="filter: url() paint order around a cross-site iframe",
      assertion="Filtered content that paints after a cross-site iframe within the same SVG reference filter still paints on top of the unfiltered iframe.",
      body='<div class="square" style="filter: url(#swap-rg)">\n'
-          f'  {iframe(CROSS_SITE + SUP + "/filtered-iframe-green-red.html")}\n'
+          f'  {iframe(cross_site("filtered-iframe-green-red.html"))}\n'
           '  <div style="left: 50px; width: 50px; background: maroon"></div>\n'
           "</div>")
 
@@ -201,14 +209,14 @@ test(name="filter-url-cross-origin-iframe-006.tentative.sub.html",
      assertion="An SVG reference filter on the root element still applies to the page's content, but not to a cross-site iframe's content.",
      body='<div class="square">\n'
           '  <div style="width: 50px; background: maroon"></div>\n'
-          f'  {iframe(GREEN_XS, "left: 50px; width: 50px")}\n'
+          f'  {iframe(cross_site("filtered-iframe-green.html"), "left: 50px; width: 50px")}\n'
           "</div>",
      css="  html {\n    filter: url(#swap-rg);\n  }",
      # No text, since a root filter may change how text is antialiased.
      instructions=False,
      ref_body='<div class="square">\n  <div style="background: green"></div>\n</div>')
 
-test(name="filter-url-cross-origin-iframe-007.tentative.sub.html",
+test(name="filter-url-cross-origin-iframe-007.tentative.html",
      title="filter: url() on a same-origin iframe that contains a cross-site iframe",
      assertion="An SVG reference filter on a same-origin iframe applies to that iframe's content, but not to a cross-site iframe nested inside it.",
      body=f'<div class="square">\n  {iframe(SUP + "/filtered-iframe-nested-maroon.sub.html", "filter: url(#swap-rg)")}\n</div>')
@@ -216,20 +224,20 @@ test(name="filter-url-cross-origin-iframe-007.tentative.sub.html",
 test(name="filter-url-cross-origin-iframe-008.tentative.sub.html",
      title="filter: url() on a cross-site iframe that contains a same-origin iframe",
      assertion="An SVG reference filter on a cross-site iframe is not applied to anything inside it, including a nested iframe that is same-origin with the top-level document.",
-     body=f'<div class="square">\n  {iframe(CROSS_SITE + SUP + "/filtered-iframe-nested-green.sub.html", "filter: url(#swap-rg)")}\n</div>')
+     body=f'<div class="square">\n  {iframe(cross_site("filtered-iframe-nested-green.sub.html"), "filter: url(#swap-rg)")}\n</div>')
 
 test(name="filter-url-cross-origin-iframe-009.tentative.sub.html",
      title="filter: url() with overflow clipping around a cross-site iframe",
      assertion="When an SVG reference filter is not applied to a cross-site iframe, the filtered element's overflow clip still clips the iframe.",
      body='<div class="square" style="filter: url(#swap-rg); overflow: hidden">\n'
-          f'  {iframe(CROSS_SITE + SUP + "/filtered-iframe-green-red.html", "width: 200px")}\n'
+          f'  {iframe(cross_site("filtered-iframe-green-red.html"), "width: 200px")}\n'
           "</div>")
 
 test(name="filter-url-cross-origin-iframe-010.tentative.sub.html",
      title="filter: url() with a transformed cross-site iframe",
      assertion="When an SVG reference filter is not applied to a cross-site iframe, transforms between the filtered element and the iframe still apply.",
      body='<div class="square" style="filter: url(#swap-rg)">\n'
-          f'  {iframe(GREEN_XS, "left: -100px; transform: translateX(100px)")}\n'
+          f'  {iframe(cross_site("filtered-iframe-green.html"), "left: -100px; transform: translateX(100px)")}\n'
           "</div>")
 
 test(name="filter-url-cross-origin-iframe-011.tentative.sub.html",
@@ -238,7 +246,7 @@ test(name="filter-url-cross-origin-iframe-011.tentative.sub.html",
      body='<div class="square" style="filter: url(#swap-rg)">\n'
           '  <div id="scroller" style="overflow: hidden">\n'
           '    <div style="height: 100px; background: lime"></div>\n'
-          f'    {iframe(GREEN_XS, "display: block; width: 100px; height: 100px; border: 0")}\n'
+          f'    {iframe(cross_site("filtered-iframe-green.html"), "display: block; width: 100px; height: 100px; border: 0")}\n'
           "  </div>\n"
           "</div>",
      script='document.getElementById("scroller").scrollTop = 100;')
@@ -247,7 +255,7 @@ test(name="filter-url-cross-origin-iframe-012.tentative.sub.html",
      title="backdrop-filter: url() over a cross-site iframe",
      assertion="An SVG reference backdrop-filter is not applied to the pixels of a cross-site iframe behind it.",
      body='<div class="square">\n'
-          f"  {iframe(GREEN_XS)}\n"
+          f'  {iframe(cross_site("filtered-iframe-green.html"))}\n'
           '  <div style="backdrop-filter: url(#swap-rg)"></div>\n'
           "</div>",
      # No text, since a backdrop-filter may change how text elsewhere on the
@@ -260,7 +268,7 @@ test(name="filter-url-cross-origin-iframe-013.tentative.sub.html",
      assertion="An SVG reference filter that is added dynamically to an ancestor of a cross-site iframe applies to the ancestor's other content, but not to the iframe's content.",
      body='<div class="square" id="wrapper">\n'
           '  <div style="width: 50px; background: maroon"></div>\n'
-          f'  {iframe(GREEN_XS, "left: 50px; width: 50px")}\n'
+          f'  {iframe(cross_site("filtered-iframe-green.html"), "left: 50px; width: 50px")}\n'
           "</div>",
      html_class="reftest-wait",
      script="""document.documentElement.addEventListener("TestRendered", () => {
@@ -284,7 +292,7 @@ test(name="filter-url-cross-origin-iframe-014.tentative.sub.html",
       document.documentElement.classList.remove("reftest-wait");
     }});
   }});
-  frame.src = "{GREEN_XS}";
+  frame.src = "{cross_site('filtered-iframe-green.html')}";
 }});""")
 
 test(name="filter-url-cross-origin-iframe-015.tentative.sub.html",
@@ -292,14 +300,14 @@ test(name="filter-url-cross-origin-iframe-015.tentative.sub.html",
      assertion="Neither of two nested SVG reference filters is applied to a cross-site iframe's content.",
      body='<div class="square" style="filter: url(#swap-rg)">\n'
           '  <div style="filter: url(#swap-gb)">\n'
-          f'    {iframe(GREEN_XS, "display: block; width: 100px; height: 100px; border: 0")}\n'
+          f'    {iframe(cross_site("filtered-iframe-green.html"), "display: block; width: 100px; height: 100px; border: 0")}\n'
           "  </div>\n"
           "</div>")
 
 test(name="filter-url-cross-origin-object-001.tentative.sub.html",
      title="filter: url() on a cross-site &lt;object&gt;",
      assertion="An SVG reference filter on an &lt;object&gt; that displays a cross-site document is not applied to the document's content.",
-     body=f'<div class="square">\n  {iframe(GREEN_XS, "filter: url(#swap-rg)", tag="object")}\n</div>')
+     body=f'<div class="square">\n  {iframe(cross_site("filtered-iframe-green.html"), "filter: url(#swap-rg)", tag="object")}\n</div>')
 
 # The filter is expected to apply in the final rendering, turning the
 # iframe's maroon content green.
@@ -316,7 +324,7 @@ test(name="filter-url-same-origin-iframe-002.sub.html",
      body='<div class="square">\n  '
           # The initial cross-site document is pink, which isn't green whether or
           # not it's filtered, so the test fails if the navigation doesn't happen.
-          + iframe(CROSS_SITE + SUP + "/filtered-iframe-pink.html", "filter: url(#swap-rg)", attrs=' id="frame"')
+          + iframe(cross_site("filtered-iframe-pink.html"), "filter: url(#swap-rg)", attrs=' id="frame"')
           + "\n</div>",
      html_class="reftest-wait",
      script="""document.documentElement.addEventListener("TestRendered", () => {
@@ -335,7 +343,7 @@ test(name="filter-url-same-origin-iframe-002.sub.html",
 test(name="filter-function-cross-origin-iframe-001.sub.html",
      title="filter: invert() on a cross-site iframe",
      assertion="A CSS filter function (as opposed to an SVG reference filter) on a cross-site iframe is applied to the iframe's content.",
-     body=f'<div class="square">\n  {iframe(CROSS_SITE + SUP + "/filtered-iframe-pink.html", "filter: invert(1)")}\n</div>')
+     body=f'<div class="square">\n  {iframe(cross_site("filtered-iframe-pink.html"), "filter: invert(1)")}\n</div>')
 
 
 def generate():

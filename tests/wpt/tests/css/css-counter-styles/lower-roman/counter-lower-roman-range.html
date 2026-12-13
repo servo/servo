@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: lower-roman outside its range</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#simple-numeric">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#counter-style-range">
+<link rel="match" href="counter-lower-roman-range-ref.html">
+<meta name="assert" content="lower-roman has a fixed range; values outside it are rendered with the fallback style (decimal).">
+<style>
+  div::after { content: counter(n, lower-roman); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 3999"></div>
+<div style="counter-reset: n 4000"></div>

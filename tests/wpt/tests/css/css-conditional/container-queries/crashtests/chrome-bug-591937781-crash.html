@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>Chrome crash 591937781</title>
+<link rel="help" href="https://crbug.com/591937781">
+<style>
+  html, #r { contain: strict; }
+  body, #g { container-type: inline-size; }
+  #r { display: flex; width: 50px; }
+  #r::before { content: counter(n); }
+  #g { flex: 1; }
+  @container (width: 0px) { div {} }
+</style>
+<div>
+  <div id="r"><div id="g"><div></div></div></div>
+  <div id="j"></div>
+</div>
+<script>
+  document.body.offsetTop;
+  document.body.style.width = '1px';
+  document.body.style.counterReset = 'n 1234567890';
+  j.style.color = 'red';
+  document.body.offsetTop;
+</script>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Click event listener on element referenced by SVG use does not run</title>
+<link rel="author" title="Philip Jägenstedt" href="mailto:foolip@chromium.org">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#UseEventHandling">
+<link rel="help" href="https://github.com/w3c/svgwg/issues/1211">
+<link rel="help" href="https://crbug.com/595258068">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<svg>
+  <defs>
+    <rect id="target" width="100" height="100"/>
+  </defs>
+  <use id="use" href="#target"/>
+</svg>
+
+<script>
+  // This test matches the proposed Gecko model in https://github.com/w3c/svgwg/issues/1211,
+  // where event listeners are not copied to the <use> shadow tree.
+  const target = document.getElementById("target");
+  const use = document.getElementById("use");
+  const events = [];
+
+  promise_test(async t => {
+    target.addEventListener("click", t.unreached_func("click listener on <rect>"));
+    use.addEventListener("click", t.step_func(event => {
+      assert_equals(event.target, use);
+      events.push("click");
+    }));
+
+    await test_driver.click(use);
+    assert_array_equals(events, ["click"]);
+  }, "Click event listener runs only on use element");
+</script>

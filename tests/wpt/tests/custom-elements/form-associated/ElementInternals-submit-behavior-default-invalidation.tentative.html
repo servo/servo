@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>HTMLSubmitButtonBehavior :default pseudo-class invalidation</title>
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/PlatformProvidedBehaviors/explainer.md">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics-other.html#selector-default">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  x-submit-first, x-submit-second, x-late-submit, x-non-form-submit,
+  button, .has-target {
+    color: rgb(0, 0, 0);
+  }
+  :default {
+    color: rgb(0, 128, 0);
+  }
+  #form-upgrade:has(> #second:default) ~ #has-second,
+  #form-connected:has(> #native-connected:default) ~ #has-native-connected,
+  #form-connected:has(> #late-submit:default) ~ #has-late-submit {
+    color: rgb(0, 128, 0);
+  }
+</style>
+
+<form id="form-upgrade">
+  <x-submit-first id="first"></x-submit-first>
+  <x-submit-second id="second"></x-submit-second>
+  <button id="native-upgrade" type="submit">Submit</button>
+</form>
+<div id="has-second" class="has-target"></div>
+
+<form id="form-non-form">
+  <x-non-form-submit id="non-form-submit"></x-non-form-submit>
+  <button id="native-non-form" type="submit">Submit</button>
+</form>
+
+<div id="before-connected"></div>
+<form id="form-connected">
+  <x-late-submit id="late-submit"></x-late-submit>
+  <button id="native-connected" type="submit">Submit 1</button>
+</form>
+<div id="has-native-connected" class="has-target"></div>
+<div id="has-late-submit" class="has-target"></div>
+
+<form id="form-other">
+  <button id="native-other" type="submit">Submit 2</button>
+</form>
+
+<div id="shadow-host"></div>
+
+<script>
+const BLACK = 'rgb(0, 0, 0)';
+const GREEN = 'rgb(0, 128, 0)';
+
+test(() => {
+  const first = document.getElementById('first');
+  const second = document.getElementById('second');
+  const nativeUpgrade = document.getElementById('native-upgrade');
+  const hasSecond = document.getElementById('has-second');
+  const nonFormSubmit = document.getElementById('non-form-submit');
+  const nativeNonForm = document.getElementById('native-non-form');
+
+  assert_equals(getComputedStyle(first).color, BLACK);
+  assert_equals(getComputedStyle(second).color, BLACK);
+  assert_equals(getComputedStyle(nativeUpgrade).color, GREEN);
+  assert_equals(getComputedStyle(hasSecond).color, BLACK);
+  assert_equals(getComputedStyle(nonFormSubmit).color, BLACK);
+  assert_equals(getComputedStyle(nativeNonForm).color, GREEN);
+
+  // Upgrading the second custom submit button displaces the native button.
+  customElements.define('x-submit-second', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      this.internals = this.attachInternals({
+        behaviors: [new HTMLSubmitButtonBehavior()],
+      });
+    }
+  });
+
+  assert_equals(getComputedStyle(first).color, BLACK);
+  assert_equals(getComputedStyle(second).color, GREEN);
+  assert_equals(getComputedStyle(nativeUpgrade).color, BLACK);
+  assert_equals(getComputedStyle(hasSecond).color, GREEN);
+
+  // Upgrading the first custom submit button displaces the second custom
+  // submit button and invalidates :has() dependents observing #second:default.
+  customElements.define('x-submit-first', class extends HTMLElement {
+    static formAssociated = true;
+    constructor() {
+      super();
+      this.internals = this.attachInternals({
+        behaviors: [new HTMLSubmitButtonBehavior()],
+      });
+    }
+  });
+  customElements.define('x-non-form-submit', class extends HTMLElement {
+    constructor() {
+      super();
+      this.internals = this.attachInternals({
+        behaviors: [new HTMLSubmitButtonBehavior()],
+      });
+    }
+  });
+
+  assert_equals(getComputedStyle(first).color, GREEN);
+  assert_equals(getComputedStyle(second).color, BLACK);
+  assert_equals(getComputedStyle(nativeUpgrade).color, BLACK);
+  assert_equals(getComputedStyle(hasSecond).color, BLACK);
+  assert_equals(getComputedStyle(nonFormSubmit).color, BLACK);
+  assert_equals(getComputedStyle(nativeNonForm).color, GREEN);
+}, 'Upgrading form-associated custom elements with HTMLSubmitButtonBehavior invalidates :default');
+
+test(() => {
+  const formConnected = document.getElementById('form-connected');
+  const formOther = document.getElementById('form-other');
+  const beforeConnected = document.getElementById('before-connected');
+  const lateSubmit = document.getElementById('late-submit');
+  const nativeConnected = document.getElementById('native-connected');
+  const nativeOther = document.getElementById('native-other');
+  const hasNativeConnected = document.getElementById('has-native-connected');
+  const hasLateSubmit = document.getElementById('has-late-submit');
+
+  assert_equals(getComputedStyle(nativeConnected).color, GREEN);
+  assert_equals(getComputedStyle(hasNativeConnected).color, GREEN);
+  assert_equals(getComputedStyle(hasLateSubmit).color, BLACK);
+
+  // Attaching HTMLSubmitButtonBehavior in connectedCallback() (after upgrade)
+  // displaces the native submit button.
+  customElements.define('x-late-submit', class extends HTMLElement {
+    static formAssociated = true;
+    connectedCallback() {
+      if (!this.internals) {
+        this.internals = this.attachInternals({
+          behaviors: [new HTMLSubmitButtonBehavior()],
+        });
+      }
+    }
+  });
+
+  assert_equals(getComputedStyle(lateSubmit).color, GREEN);
+  assert_equals(getComputedStyle(nativeConnected).color, BLACK);
+  assert_equals(getComputedStyle(hasNativeConnected).color, BLACK);
+  assert_equals(getComputedStyle(hasLateSubmit).color, GREEN);
+
+  // Removing the custom submit button restores :default on the native button.
+  lateSubmit.remove();
+  assert_equals(getComputedStyle(nativeConnected).color, GREEN);
+  assert_equals(getComputedStyle(hasNativeConnected).color, GREEN);
+  assert_equals(getComputedStyle(hasLateSubmit).color, BLACK);
+
+  // Prepending to another form invalidates :default on both elements.
+  formOther.prepend(lateSubmit);
+  assert_equals(getComputedStyle(lateSubmit).color, GREEN);
+  assert_equals(getComputedStyle(nativeOther).color, BLACK);
+
+  // Reassociating via the form attribute restores #native-other and transfers
+  // :default from #native-connected.
+  beforeConnected.append(lateSubmit);
+  lateSubmit.setAttribute('form', 'form-connected');
+  assert_equals(getComputedStyle(lateSubmit).color, GREEN);
+  assert_equals(getComputedStyle(nativeConnected).color, BLACK);
+  assert_equals(getComputedStyle(nativeOther).color, GREEN);
+
+  // Prepending a native submit button invalidates :default on the custom one.
+  formConnected.prepend(lateSubmit);
+  lateSubmit.removeAttribute('form');
+  const prependedNative = document.createElement('button');
+  prependedNative.type = 'submit';
+  formConnected.prepend(prependedNative);
+  assert_equals(getComputedStyle(prependedNative).color, GREEN);
+  assert_equals(getComputedStyle(lateSubmit).color, BLACK);
+}, 'Attaching, moving, removing, and displacing HTMLSubmitButtonBehavior invalidates :default');
+
+test(() => {
+  const shadow = document.getElementById('shadow-host').attachShadow({mode: 'open'});
+  shadow.innerHTML = `
+    <style>
+      x-late-submit, #shadow-has { color: rgb(0, 0, 0); }
+      :default { color: rgb(0, 128, 0); }
+      #shadow-wrap:has(x-late-submit:default) ~ #shadow-has {
+        color: rgb(0, 128, 0);
+      }
+    </style>
+    <form id="sf"></form>
+    <input form="sf">
+    <div id="shadow-wrap">
+      <x-late-submit id="shadow-submit" form="sf"></x-late-submit>
+    </div>
+    <div id="shadow-has"></div>
+  `;
+
+  const shadowSubmit = shadow.getElementById('shadow-submit');
+  const shadowHas = shadow.getElementById('shadow-has');
+  assert_equals(getComputedStyle(shadowSubmit).color, GREEN);
+  assert_equals(getComputedStyle(shadowHas).color, GREEN);
+
+  // Removing the external form owner while another control dirties its listed
+  // elements must still invalidate :default on the connected custom button.
+  shadow.getElementById('sf').remove();
+  assert_equals(getComputedStyle(shadowSubmit).color, BLACK);
+  assert_equals(getComputedStyle(shadowHas).color, BLACK);
+}, 'Removing an external form owner in a shadow root invalidates :default');
+</script>

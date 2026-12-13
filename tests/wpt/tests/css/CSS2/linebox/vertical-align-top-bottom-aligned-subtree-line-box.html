@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<title>vertical-align: top aligned subtree content sizes the line box only through the aligned subtree</title>
+<link rel="help" href="https://drafts.csswg.org/css2/#propdef-vertical-align">
+<link rel="match" href="vertical-align-top-bottom-aligned-subtree-line-box-ref.html">
+<meta name="assert" content="Content in the aligned subtree of a top aligned box is aligned relative to the line box together with that box. It doesn't stretch the line box as baseline-aligned content and doesn't move the root inline box's baseline.">
+<style>
+.line {
+  font-size: 16px;
+  line-height: 100px;
+  width: 100px;
+  background: gray;
+  margin-bottom: 10px;
+}
+.box {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: green;
+}
+.aligned {
+  font-size: 0;
+  line-height: 0;
+}
+</style>
+<!-- The top-aligned subtree is 60px tall and fits in the line box: the root inline box's baseline stays put. -->
+<div class="line"><span class="box"></span><span class="aligned" style="vertical-align: top"><span class="box" style="vertical-align: 50px"></span></span></div>
+<!-- Same with a top-aligned box that has its own line height: the subtree still fits in the line box. -->
+<div class="line"><span class="box"></span><span style="vertical-align: top; line-height: 20px"><span class="box" style="vertical-align: 50px"></span></span></div>

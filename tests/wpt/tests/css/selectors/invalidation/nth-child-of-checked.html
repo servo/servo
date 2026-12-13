@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Selectors Invalidation: :nth-child() and :nth-last-child() of :checked</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#child-index">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  input { width: 10px; }
+  .nth-child > :nth-child(2 of :checked),
+  .nth-last-child > :nth-last-child(2 of :checked) {
+    width: 20px;
+  }
+</style>
+<body>
+<script>
+function setUp(t, className, checked) {
+  const container = document.createElement("div");
+  container.className = className;
+  for (const isChecked of checked) {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = isChecked;
+    container.append(input);
+  }
+  document.body.append(container);
+  t.add_cleanup(() => container.remove());
+  return [...container.children];
+}
+
+function widths(inputs) {
+  return inputs.map(input => getComputedStyle(input).width);
+}
+
+test(t => {
+  const inputs = setUp(t, "nth-child", [false, true, true]);
+  assert_array_equals(widths(inputs), ["10px", "10px", "20px"]);
+  inputs[0].checked = true;
+  assert_array_equals(widths(inputs), ["10px", "20px", "10px"]);
+}, ":nth-child(2 of :checked) after checking an earlier sibling");
+
+test(t => {
+  const inputs = setUp(t, "nth-child", [true, true, true]);
+  assert_array_equals(widths(inputs), ["10px", "20px", "10px"]);
+  inputs[0].checked = false;
+  assert_array_equals(widths(inputs), ["10px", "10px", "20px"]);
+}, ":nth-child(2 of :checked) after unchecking an earlier sibling");
+
+test(t => {
+  const inputs = setUp(t, "nth-last-child", [true, true, false]);
+  assert_array_equals(widths(inputs), ["20px", "10px", "10px"]);
+  inputs[2].checked = true;
+  assert_array_equals(widths(inputs), ["10px", "20px", "10px"]);
+}, ":nth-last-child(2 of :checked) after checking a later sibling");
+
+test(t => {
+  const inputs = setUp(t, "nth-last-child", [true, true, true]);
+  assert_array_equals(widths(inputs), ["10px", "20px", "10px"]);
+  inputs[2].checked = false;
+  assert_array_equals(widths(inputs), ["20px", "10px", "10px"]);
+}, ":nth-last-child(2 of :checked) after unchecking a later sibling");
+</script>

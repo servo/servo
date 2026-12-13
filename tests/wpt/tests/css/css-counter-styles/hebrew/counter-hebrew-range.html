@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: hebrew outside its range</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#hebrew">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#counter-style-range">
+<link rel="match" href="counter-hebrew-range-ref.html">
+<meta name="assert" content="hebrew has a fixed range; values outside it are rendered with the fallback style (decimal).">
+<style>
+  div::after { content: counter(n, hebrew); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 10999"></div>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<title>Nested bare declarations in @scope invalidation crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scoped-styles">
+<link rel="help" href="https://crbug.com/590504057">
+<style>
+@position-try --narrow { left: 0; }
+body { width: 495px; position: relative; }
+#t { position: absolute; position-try-fallbacks: --narrow; }
+</style>
+<div id="p"><div id="t"></div></div>
+<script>
+const s = document.head.appendChild(document.createElement('style')).sheet;
+document.body.offsetWidth;
+s.insertRule('#p { @scope (& > #t) { display: contents; } }');
+// The computed 'display' should become 'contents' here,
+// but remains 'block' (in Chrome, crbug.com/590504057).
+document.body.offsetWidth;
+
+// Trigger interleaved OOF recalc, picking up the 'display:contents'
+// change at a time when it should not be possible.
+document.body.style.width = '500px';
+document.body.offsetWidth;
+</script>

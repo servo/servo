@@ -6,16 +6,24 @@
 // How tests with variants deliver the policy: "header" or "metatag".
 const test_type = location.search.substring(1);
 
-// Returns the SHA-256 hash of the UTF-8 encoding of |url_string|.
-async function sha256_of(url_string) {
-  const data = new TextEncoder().encode(url_string);
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+// Returns the hash of the UTF-8 encoding of |value|, e.g. a URL string or the
+// content of an inline script, with |algorithm| "sha256", "sha384" or "sha512".
+async function hash_of(value, algorithm = "sha256") {
+  const data = new TextEncoder().encode(value);
+  const name = {sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512"};
+  return new Uint8Array(await crypto.subtle.digest(name[algorithm], data));
 }
 
-// Returns the url hash source which allows |url_string|.
-async function url_hash(url_string) {
-  const hash = await sha256_of(url_string);
-  return `'url-sha256-${hash.toBase64({alphabet: "base64url"})}'`;
+// Returns the url hash source which allows |url_string|. By default, it's
+// 'url-sha256-' followed by the hash in base64url. |algorithm| can be
+// "sha384" or "sha512", |alphabet| "base64", and with |uppercase|, the source
+// is in uppercase except for the hash.
+async function url_hash(url_string, {algorithm = "sha256",
+                                     alphabet = "base64url",
+                                     uppercase = false} = {}) {
+  const hash = (await hash_of(url_string, algorithm)).toBase64({alphabet});
+  const prefix = `url-${algorithm}-`;
+  return `'${uppercase ? prefix.toUpperCase() : prefix}${hash}'`;
 }
 
 // A tag for template literals of policies, which waits for the url hash
@@ -32,7 +40,7 @@ async function policy(strings, ...values) {
 // |url|. The urlHash member is in standard base64 with padding.
 async function assert_url_hash_report(violation, url) {
   assert_equals(violation.urlHash,
-                `url-sha256-${(await sha256_of(url)).toBase64()}`);
+                `url-sha256-${(await hash_of(url)).toBase64()}`);
 }
 
 // Returns the URL of the support document |file|, with |policy| delivered
@@ -116,10 +124,14 @@ function with_nonce(policy, ...sources) {
 // that the imported script doesn't inherit the nonce. By default, the blocked
 // script is then the imported one. An |import_map| is added to the document
 // before the <script> element.
+//
+// If |link_rel| is given, the document is preload.sub.html instead, which
+// preloads |script_url|, or |link_url| if given, with a <link> of that rel
+// before the <script> element requests |script_url|.
 function url_string_test({name, csp, script_url, expected, frame = "iframe",
                           blocked_url, base_url,
                           ignored_violation_directive = "", script_type = "",
-                          imported_with, import_map}) {
+                          imported_with, import_map, link_rel, link_url}) {
   promise_test(async t => {
     let full_policy = with_nonce(await csp);
     let requested_url = script_url;
@@ -140,9 +152,17 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
     if (import_map) {
       params.push(["import_map", JSON.stringify(import_map)]);
     }
+    if (link_rel) {
+      params.push(["link_rel", link_rel]);
+      frame = "preload";
+    }
+    if (link_url) {
+      params.push(["link_url", link_url]);
+    }
 
     const result = await load_frame(t, get_support_url(test_type, frame,
-        full_policy, params));
+        full_policy, params.filter(([, value]) => value !== undefined)),
+        {expected});
     assert_result(result, expected, {blocked_url});
   }, name);
 }

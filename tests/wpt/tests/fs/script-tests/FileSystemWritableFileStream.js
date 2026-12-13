@@ -57,13 +57,15 @@ directory_test(async (t, root) => {
 }, 'createWritable({keepExistingData: false}): atomic writable file stream initialized with empty file');
 
 directory_test(async (t, root) => {
-  const dir = await createDirectory(t, 'parent_dir', root);
+  const dir = await createDirectory('parent_dir', root);
   const file_name = 'create_writable_twice.txt';
-  const handle1 = await createEmptyFile(t, file_name, dir);
+  const handle1 = await createEmptyFile(file_name, dir);
   const handle2 = await dir.getFileHandle(file_name, {create: false});
 
-  const stream1 = await handle1.createWritable();
-  const stream2 = await handle2.createWritable();
+  const stream1 = await cleanup_writable(t, await handle1.createWritable());
+  const stream2 = await cleanup_writable(t, await handle2.createWritable());
+  await stream1.close();
+  await stream2.close();
 }, 'createWritable() can be called on two handles representing the same file');
 
 directory_test(async (t, root) => {

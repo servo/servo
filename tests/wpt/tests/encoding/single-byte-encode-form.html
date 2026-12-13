@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Single-byte encoders in form submission</title>
+<meta name="timeout" content="long">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src=resources/encodings.js></script>
+<script src=resources/single-byte-decoder.js></script>
+<div id=log></div>
+<script>
+// Besides every code point in an encoding's index, these, which are missing from some of the indexes and
+// have look-alikes in others.
+const extraCodePoints = [0xA2, 0xA9, 0xAE, 0xB2, 0x2BB, 0x2CB, 0x300, 0x660, 0xFF01];
+
+function percentEncodeByte(byte) {
+  if (byte == 0x20)
+    return "+";
+  if ((byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A) || [0x2A, 0x2D, 0x2E, 0x5F].includes(byte))
+    return String.fromCharCode(byte);
+  return "%" + byte.toString(16).toUpperCase().padStart(2, "0");
+}
+
+for (const encoding of singleByteEncodings) {
+  promise_test(async t => {
+    const index = singleByteIndexes[encoding.name == "ISO-8859-8-I" ? "ISO-8859-8" : encoding.name];
+    const codePoints = new Set();
+    for (const codePoint of index) {
+      if (codePoint !== null && codePoint >= 0xA0)
+        codePoints.add(codePoint);
+    }
+    for (const codePoint of extraCodePoints)
+      codePoints.add(codePoint);
+
+    let value = "";
+    let expected = "";
+    for (const codePoint of codePoints) {
+      value += String.fromCodePoint(codePoint);
+      const pointer = index.indexOf(codePoint);
+      if (pointer == -1)
+        expected += Array.from(`&#${codePoint};`, character => percentEncodeByte(character.charCodeAt(0))).join("");
+      else
+        expected += percentEncodeByte(pointer + 0x80);
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.name = `frame-${encoding.name}`;
+    document.body.append(iframe);
+    t.add_cleanup(() => iframe.remove());
+    const form = document.createElement("form");
+    form.acceptCharset = encoding.name;
+    form.action = "/common/blank.html";
+    form.target = iframe.name;
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "a";
+    input.value = value;
+    form.append(input);
+    document.body.append(form);
+    t.add_cleanup(() => form.remove());
+
+    const loaded = new Promise(resolve => iframe.onload = resolve);
+    form.submit();
+    await loaded;
+    assert_equals(iframe.contentWindow.location.search, `?a=${expected}`);
+  }, `${encoding.name}: form submission`);
+}
+</script>

@@ -1,0 +1,13 @@
+<!doctype html>
+<script>
+let previous = performance.now();
+const deadline = previous + 50;
+let minimumDifference = Infinity;
+for (let now = previous; now < deadline; now = performance.now()) {
+  if (now !== previous) {
+    minimumDifference = Math.min(minimumDifference, now - previous);
+    previous = now;
+  }
+}
+parent.postMessage({ crossOriginIsolated, minimumDifference }, "*");
+</script>

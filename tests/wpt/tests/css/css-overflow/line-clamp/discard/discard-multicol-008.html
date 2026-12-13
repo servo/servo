@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard on a multicol whose last column is followed by a margin and a spanner</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/#break-margins">
+<link rel="match" href="reference/discard-multicol-008-ref.html">
+<meta name="assert" content="A margin at the end of the last column does not make an overflow column, so the spanner after it is not discarded.">
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em 1em 3em;
+}
+.multicol p { margin: 0 0 1lh; }
+.spanner { column-span: all; }
+.test { continue: discard; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol test"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</p><div class="spanner">Spanner</div></div>
+<div class="multicol"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</p><div class="spanner">Spanner</div></div>

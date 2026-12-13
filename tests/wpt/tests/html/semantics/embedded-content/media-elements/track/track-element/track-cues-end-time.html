@@ -75,13 +75,6 @@ promise_test(async t => {
   });
   video.play();
   await watcher.wait_for('ended');
-  // Workaround for Blink bug https://crbug.com/589237154: "time marches on"
-  // is not run when playback reaches the end of the media resource, so cues
-  // ending at the duration are not updated. Adding and removing a cue runs
-  // "time marches on" at the current playback position.
-  const trigger = new VTTCue(0, 0.1, 'Trigger.');
-  track.addCue(trigger);
-  track.removeCue(trigger);
   await zeroLengthCueExit;
 
   assert_equals(video.currentTime, video.duration);

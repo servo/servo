@@ -5,14 +5,15 @@
 <script src="/resources/testharnessreport.js"></script>
 <script>
   var t = async_test();
-  onpopstate = t.unreached_func('no pop state');
 
   function doNavigation() {
-    history.pushState( {state: "one past"}, 'page 2', '');
+    for (let i = 0; i < 3; i++)
+      history.pushState(i, '');
+
+    // This only reaches state 0 if back() was blocked.
+    onmessage = t.step_func(() => history.go(-2));
+    onpopstate = t.step_func_done((e) => assert_equals(e.state, 0));
     frames[0].postMessage('back', '*');
-    t.step_timeout(() => {
-      t.done();
-    }, 1000);
   }
 </script>
 <iframe id="child_frame" sandbox="allow-scripts" src="support/iframe-tried-to-be-navigated-by-history.html" onload="doNavigation();"></iframe>

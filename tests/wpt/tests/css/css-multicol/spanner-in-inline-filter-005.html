@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Non-atomic inline with filter, and spanner with fixedpos inside, everything inside canvas</title>
+<link rel="author" title="Morten Stenshorne" href="mailto:mstensho@chromium.org">
+<link rel="help" href="https://drafts.csswg.org/css-multicol-2/#column-span">
+<link rel="match" href="spanner-in-inline-filter-001-ref.html">
+<script src="/common/reftest-wait.js"></script>
+<p>There should be a dark gray square below. No red.</p>
+<canvas id="canvas" width="100" height="100" content="drawable" style="background:red;">
+  <div style="columns:2; gap:0; column-fill:auto; width:200px; height:100px; background:red;">
+    <span id="trouble" drawable>
+      <div id="outer" style="column-span:all; height:100px; background:red;">
+        <div style="height:100px; filter:grayscale(100%);">
+          <div style="height:100px; background:red;"></div>
+        </div>
+      </div>
+    </span>
+  </div>
+</canvas>
+<script>
+  requestAnimationFrame(()=> {
+    requestAnimationFrame(()=> {
+      outer.style.columnSpan = 'none';
+      const context = canvas.getContext('2d');
+      context.drawElementImage(trouble, 0, 0);
+      takeScreenshot();
+    });
+  });
+</script>

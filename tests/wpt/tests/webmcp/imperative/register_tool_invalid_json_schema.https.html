@@ -8,6 +8,16 @@
 </head>
 <body>
 <script>
+// `toJSON()` return values that serialize to a JSON value other than an object.
+const kNonObjectToJSONResults = [
+  ['true', true],
+  ['false', false],
+  ['null', null],
+  ['a number', 1],
+  ['a string', 'str'],
+  ["the string 'undefined'", 'undefined'],
+];
+
 function testRegisterToolSchemaError(inputSchema, testName) {
   promise_test((t) => {
     return promise_rejects_js(
@@ -28,6 +38,13 @@ testRegisterToolSchemaError(
   { toJSON: () => undefined },
   'registerTool rejects when inputSchema.toJSON() returns undefined',
 );
+
+for (const [description, result] of kNonObjectToJSONResults) {
+  testRegisterToolSchemaError(
+    { toJSON: () => result },
+    `registerTool rejects when inputSchema.toJSON() returns ${description}`,
+  );
+}
 
 testRegisterToolSchemaError(
   (() => {
@@ -90,6 +107,13 @@ testRegisterToolOutputSchemaError(
   { toJSON: () => undefined },
   'registerTool rejects when outputSchema.toJSON() returns undefined',
 );
+
+for (const [description, result] of kNonObjectToJSONResults) {
+  testRegisterToolOutputSchemaError(
+    { toJSON: () => result },
+    `registerTool rejects when outputSchema.toJSON() returns ${description}`,
+  );
+}
 
 testRegisterToolOutputSchemaError(
   (() => {

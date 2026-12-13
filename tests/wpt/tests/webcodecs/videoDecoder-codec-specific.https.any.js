@@ -113,6 +113,28 @@ promise_test(async t => {
   await checkImplements();
   const callbacks = {};
   const decoder = createVideoDecoder(t, callbacks);
+  const timestamps = [];
+  callbacks.output = frame => {
+    timestamps.push(frame.timestamp);
+    frame.close();
+  };
+
+  decoder.configure(CONFIG);
+  for (const chunk of CHUNKS)
+    decoder.decode(chunk);
+  decoder.configure(CONFIG);
+  await decoder.flush();
+
+  assert_array_equals(
+      timestamps.sort((a, b) => a - b),
+      CHUNKS.map(chunk => chunk.timestamp).sort((a, b) => a - b),
+      'timestamps');
+}, 'Test configure() outputs the frames of the chunks decoded before it');
+
+promise_test(async t => {
+  await checkImplements();
+  const callbacks = {};
+  const decoder = createVideoDecoder(t, callbacks);
   decoder.configure(CONFIG);
 
   // Ensure type value is verified.

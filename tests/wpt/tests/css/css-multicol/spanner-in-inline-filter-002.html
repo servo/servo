@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>Non-atomic inline with spanner inside, dynamically set filter on inline</title>
+<link rel="author" title="Morten Stenshorne" href="mailto:mstensho@chromium.org">
+<link rel="help" href="https://drafts.csswg.org/css-multicol-2/#column-span">
+<link rel="match" href="spanner-in-inline-filter-001-ref.html">
+<p>There should be a dark gray square below. No red.</p>
+<div style="columns:3; column-fill:auto; gap:0; width:300px; height:100px;">
+  <div id="elm" style="display:inline;">
+    <div style="column-span:all; height:100px; background:red;"></div>
+  </div>
+</div>
+<script>
+  document.body.offsetTop;
+  elm.style.filter = "grayscale(100%)";
+</script>

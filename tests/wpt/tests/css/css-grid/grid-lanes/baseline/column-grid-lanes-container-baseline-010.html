@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CSS Grid Lanes: dense packing and empty container baselines</title>
+  <link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+  <link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-baseline-alignment">
+  <link rel="match" href="column-grid-lanes-container-baseline-010-ref.html">
+  <meta name="assert" content="An empty item densely packed before a text-bearing item replaces that item's contribution to the container's first baseline. Empty containers synthesize first and last baselines from their border box.">
+  <style>
+    .container {
+      display: flex;
+      align-items: baseline;
+      gap: 20px;
+      border: 2px solid darkblue;
+      padding: 10px;
+      font: 16px/1 monospace;
+      width: 600px;
+      text-decoration: underline;
+    }
+
+    .grid-lanes {
+      display: grid-lanes;
+      grid-template-columns: repeat(2, 100px);
+      grid-lanes-pack: dense;
+      gap: 10px;
+      border: 1px solid red;
+      background: #f0f0f0;
+    }
+
+    .last-baseline {
+      align-items: last baseline;
+    }
+
+    .empty {
+      width: 210px;
+      height: 80px;
+      padding: 10px;
+    }
+
+    .tall {
+      grid-column: 1;
+      height: 80px;
+      background: lightcoral;
+    }
+
+    .spanner {
+      grid-column: 1 / span 2;
+      height: 20px;
+      background: lightblue;
+    }
+
+    .short {
+      grid-column: 2;
+      height: 30px;
+      background: lightgreen;
+    }
+
+    .text-reference {
+      background: yellow;
+      padding: 8px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="text-reference">Reference Text</div>
+  <div class="grid-lanes">
+    <div class="tall"></div>
+    <div class="spanner">Text</div>
+    <div class="short"></div>
+  </div>
+  <div class="text-reference">Reference Text</div>
+</div>
+<div class="container">
+  <div class="text-reference">Reference Text</div>
+  <div class="grid-lanes empty"></div>
+  <div class="text-reference">Reference Text</div>
+</div>
+<div class="container last-baseline">
+  <div class="text-reference">Reference Text</div>
+  <div class="grid-lanes empty"></div>
+  <div class="text-reference">Reference Text</div>
+</div>
+</body>
+</html>

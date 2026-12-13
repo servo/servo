@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Tool.source is null once the registering document is no longer active</title>
+<meta name="timeout" content="long">
+<link rel="author" href="mailto:dom@chromium.org">
+<link rel="help" href="https://webmachinelearning.github.io/webmcp/#dom-tool-source">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/helpers.js"></script>
+</head>
+<body>
+<script>
+// `Tool.source` returns the WindowProxy of the registering document's browsing
+// context, but only while that document is fully active. Once the registering
+// frame navigates to a new document or is removed, every access returns null,
+// rather than a WindowProxy that now shows a document that never registered the
+// tool (navigation), or a detached one (removal).
+//
+// A WindowProxy that script obtained earlier is unaffected: it keeps following
+// the browsing context, like any other WindowProxy.
+
+const host_info = get_host_info();
+
+function loadIframe(iframe, url) {
+  return new Promise(resolve => {
+    iframe.addEventListener('load', resolve, {once: true});
+    iframe.src = url;
+  });
+}
+
+async function createIframe(t, url) {
+  const iframe = document.createElement('iframe');
+  iframe.allow = 'tools *';
+  document.body.append(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await loadIframe(iframe, url);
+  return iframe;
+}
+
+async function getSameOriginChildTool(t, name) {
+  const iframe = await createIframe(t, '/common/blank.html?registering');
+  await iframe.contentDocument.modelContext.registerTool({
+    name,
+    description: 'Tool registered by a same-origin child',
+    execute: async () => 'unused',
+  });
+  const tools = await document.modelContext.getTools();
+  const tool = tools.find(t => t.name === name);
+  assert_true(!!tool, 'Parent sees the same-origin child\'s tool');
+  assert_equals(tool.source, iframe.contentWindow,
+      'Tool.source is the registering frame\'s WindowProxy while the ' +
+      'registering document is active');
+  return {iframe, tool};
+}
+
+// The registering document is cross-site, so that in implementations with
+// site isolation it lives in a different process from this document.
+const kCrossSiteHelper = host_info.HTTPS_NOTSAMESITE_ORIGIN +
+    '/webmcp/imperative/resources/iframe-register-tool.html';
+
+async function getCrossSiteChildTool(t, name) {
+  const iframe = await createIframe(t, kCrossSiteHelper + '?registering');
+  const toolchange = new Promise(resolve => {
+    document.modelContext.addEventListener('toolchange', resolve, {once: true});
+  });
+  iframe.contentWindow.postMessage({
+    action: 'register',
+    tool: {name, description: 'Tool registered by a cross-site child'},
+    options: {exposedTo: [self.origin]},
+  }, '*');
+  await toolchange;
+
+  const tools = await document.modelContext.getTools(
+      {fromOrigins: [host_info.HTTPS_NOTSAMESITE_ORIGIN]});
+  const tool = tools.find(t => t.name === name);
+  assert_true(!!tool, 'Parent sees the cross-site child\'s tool');
+  assert_equals(tool.source, iframe.contentWindow,
+      'Tool.source is the registering frame\'s WindowProxy while the ' +
+      'registering document is active');
+  return {iframe, tool};
+}
+
+promise_test(async t => {
+  const {iframe, tool} = await getSameOriginChildTool(t, 'same_origin_nav');
+  const cached_source = tool.source;
+
+  await loadIframe(iframe, '/common/blank.html?new-document');
+  assert_equals(tool.source, null,
+      'Tool.source is null after the registering frame navigates');
+  assert_equals(cached_source, iframe.contentWindow,
+      'A previously-obtained WindowProxy follows the navigation');
+}, 'Same-origin registering frame navigates');
+
+promise_test(async t => {
+  const {iframe, tool} = await getSameOriginChildTool(t, 'same_origin_remove');
+
+  iframe.remove();
+  assert_equals(tool.source, null,
+      'Tool.source is null right after the registering frame is removed');
+}, 'Same-origin registering frame is removed');
+
+promise_test(async t => {
+  const {iframe, tool} = await getCrossSiteChildTool(t, 'cross_site_nav');
+  const cached_source = tool.source;
+
+  // Navigate to a new document of the same cross-site origin, so the frame
+  // stays cross-site (and, with site isolation, in the other process).
+  await loadIframe(iframe, kCrossSiteHelper + '?new-document');
+  // Compare with `===` instead of `assert_equals()`, which would try to
+  // stringify a (cross-origin) WindowProxy in the failure message.
+  assert_true(tool.source === null,
+      'Tool.source is null after the registering frame navigates');
+  assert_equals(cached_source, iframe.contentWindow,
+      'A previously-obtained WindowProxy follows the navigation');
+}, 'Cross-site registering frame navigates within its own site');
+
+promise_test(async t => {
+  const {iframe, tool} = await getCrossSiteChildTool(t, 'cross_site_remove');
+
+  iframe.remove();
+  assert_true(tool.source === null,
+      'Tool.source is null right after the registering frame is removed');
+}, 'Cross-site registering frame is removed');
+</script>
+</body>
+</html>

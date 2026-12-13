@@ -5,14 +5,21 @@
 // the script_url parameter, and the urlHash, for tests of violation reports.
 // Scripts which run post "SCRIPT_RAN" themselves.
 
-// Returns the URL the <script> element |script| requests, without its
-// fragment, like the blocked URL of a violation. An SVG <script> requests its
-// href attribute, or its xlink:href attribute without one.
+// Returns the URL the <script> element |script| requests like the blocked URL
+// of a violation: without its fragment, only the scheme if it isn't an HTTP(S)
+// URL, and "inline" for an inline script. An SVG <script> requests its href
+// attribute, or its xlink:href attribute without one.
 function test_script_url(script) {
+  if (script instanceof HTMLScriptElement && !script.hasAttribute('src')) {
+    return 'inline';
+  }
   const url = script instanceof HTMLScriptElement ? new URL(script.src) :
       new URL(script.getAttribute('href') ??
                   script.getAttributeNS('http://www.w3.org/1999/xlink', 'href'),
               document.baseURI);
+  if (url.protocol != 'http:' && url.protocol != 'https:') {
+    return url.protocol.slice(0, -1);
+  }
   url.hash = '';
   return url.href;
 }
@@ -38,6 +45,13 @@ window.addEventListener('securitypolicyviolation', e => {
     return;
   }
   const script = document.getElementById('test-script');
+  // In preload.sub.html, the <script> element is only created once the
+  // preload is done, so a violation before is of the preload. It would look
+  // like one of the <script>, so it isn't posted, and preload.sub.html posts
+  // "PRELOAD_FAILED" instead.
+  if (!script && params.has('link_rel')) {
+    return;
+  }
   top.postMessage({
     directive: e.effectiveDirective,
     blockedURI: e.blockedURI,

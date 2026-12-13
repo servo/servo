@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <linearGradient id="blue"><stop stop-color="blue"/></linearGradient>
+  <rect x="10" y="10" width="500" height="100" stroke="red"/>
+  <path d="M 30,220 l 100,0 l 0,100 z" transform="translate(0,0)"
+        fill="url(#blue)" shape-rendering="crispEdges"/>
+</svg>

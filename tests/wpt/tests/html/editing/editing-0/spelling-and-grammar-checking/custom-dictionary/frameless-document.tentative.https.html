@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SpellCheckCustomDictionary: every Document has its own dictionary</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/12590">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/common.js"></script>
+<body>
+<script>
+'use strict';
+
+const kDocuments = [
+  ['createHTMLDocument()',
+   () => document.implementation.createHTMLDocument()],
+  ['createDocument()',
+   () => document.implementation.createDocument(null, 'root')],
+  ['new Document()', () => new Document()],
+  ['DOMParser', () => new DOMParser().parseFromString('<p>', 'text/html')],
+  ['a template\'s content document',
+   () => document.createElement('template').content.ownerDocument],
+];
+
+for (const [label, create] of kDocuments) {
+  test(() => {
+    assert_dictionary_implemented();
+    const doc = create();
+    const dictionary = doc.spellCheckCustomDictionary;
+    assert_true(dictionary instanceof SpellCheckCustomDictionary);
+    assert_not_equals(dictionary, document.spellCheckCustomDictionary);
+    assert_equals(doc.spellCheckCustomDictionary, dictionary, 'SameObject');
+    assert_equals(dictionary.addWords(['spellinnnnnggg']), undefined);
+    assert_equals(dictionary.removeWords(['spellinnnnnggg']), undefined);
+  }, `A document from ${label} has its own dictionary`);
+}
+
+test(() => {
+  assert_dictionary_implemented();
+  const a = document.implementation.createHTMLDocument();
+  const b = document.implementation.createHTMLDocument();
+  assert_not_equals(a.spellCheckCustomDictionary, b.spellCheckCustomDictionary);
+}, 'Two created documents have different dictionaries');
+
+test(() => {
+  assert_dictionary_implemented();
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  const win = iframe.contentWindow;
+  const dictionary = iframe.contentDocument.spellCheckCustomDictionary;
+  assert_not_equals(dictionary, document.spellCheckCustomDictionary);
+  assert_true(dictionary instanceof win.SpellCheckCustomDictionary,
+              'created in the iframe\'s realm');
+  assert_false(dictionary instanceof SpellCheckCustomDictionary,
+               'not created in the parent\'s realm');
+  iframe.remove();
+}, 'An iframe\'s document has its own dictionary from its own realm');
+</script>

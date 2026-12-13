@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>BiDi caret and selection invariants around inline contenteditable="false"</title>
+<link rel="help" href="https://github.com/w3c/editing/issues/553">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="bidi-caret-invariants.js"></script>
+<style>
+  #host {
+    width: 460px;
+    font: 16px/1.4 monospace;
+  }
+  #host > p {
+    margin: 0;
+  }
+  .inline-chip {
+    display: inline;
+    unicode-bidi: isolate;
+    padding: 0 4px;
+  }
+</style>
+
+<div id="host" contenteditable="true"></div>
+
+<script>
+"use strict";
+
+const host = document.getElementById("host");
+const adapter = createEditableAdapter(host);
+
+function setupParagraph(dir, html) {
+  host.dir = dir;
+  host.innerHTML = `<p>${html}</p>`;
+  host.focus();
+  const p = host.firstElementChild;
+  const startText = p.firstChild;
+  const endText = p.lastChild;
+  return {
+    p,
+    startText,
+    endText,
+    startKey: pointKey(host, startText, 0),
+    endKey: pointKey(host, endText, endText.data.length),
+    mustVisitRuns(firstLabel, secondLabel) {
+      return [
+        {
+          label: firstLabel,
+          match: s => s.focusNode === startText &&
+            s.focusOffset > 0 && s.focusOffset < startText.data.length,
+        },
+        {
+          label: secondLabel,
+          match: s => s.focusNode === endText &&
+            s.focusOffset > 0 && s.focusOffset < endText.data.length,
+        },
+      ];
+    },
+  };
+}
+
+function collapseTo(node, offset) {
+  host.focus();
+  getSelection().collapse(node, offset);
+}
+
+promise_test(async () => {
+  await new Promise(resolve => {
+    if (document.readyState === "complete") {
+      resolve();
+    } else {
+      addEventListener("load", resolve, {once: true});
+    }
+  });
+}, "Wait for document load");
+
+const RTL_CHIP_HTML =
+  '\u05D0\u05D1\u05D2 <span contenteditable="false" class="inline-chip">Doc</span> \u05D3\u05D4\u05D5';
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", RTL_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.startText, 0),
+    isAtTarget: s => s.focusKey === f.endKey,
+    dir: "left",
+    maxSteps: 16,
+    mustVisit: f.mustVisitRuns("leading Hebrew run", "trailing Hebrew run"),
+    label: "RTL inline chip ArrowLeft sweep",
+  });
+}, "RTL paragraph with inline contenteditable=false: ArrowLeft sweep");
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", RTL_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.endText, f.endText.data.length),
+    isAtTarget: s => s.focusKey === f.startKey,
+    dir: "right",
+    maxSteps: 16,
+    mustVisit: f.mustVisitRuns("leading Hebrew run", "trailing Hebrew run"),
+    label: "RTL inline chip ArrowRight sweep",
+  });
+}, "RTL paragraph with inline contenteditable=false: ArrowRight sweep");
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", RTL_CHIP_HTML);
+  await assertShiftRoundTrip(adapter, {
+    reset: () => collapseTo(f.startText, 0),
+    isAtTarget: s => s.focusKey === f.endKey,
+    growDir: "auto",
+    maxGrowSteps: 16,
+    mustVisit: f.mustVisitRuns("leading Hebrew run", "trailing Hebrew run"),
+    label: "RTL inline chip forward Shift+Arrow round-trip",
+  });
+}, "RTL paragraph with inline contenteditable=false: forward Shift+Arrow round-trip");
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", RTL_CHIP_HTML);
+  await assertShiftRoundTrip(adapter, {
+    reset: () => collapseTo(f.endText, f.endText.data.length),
+    isAtTarget: s => s.focusKey === f.startKey,
+    growDir: "auto",
+    maxGrowSteps: 16,
+    mustVisit: f.mustVisitRuns("leading Hebrew run", "trailing Hebrew run"),
+    label: "RTL inline chip backward Shift+Arrow round-trip",
+  });
+}, "RTL paragraph with inline contenteditable=false: backward Shift+Arrow round-trip");
+
+const LTR_CHIP_HTML =
+  'abc <span contenteditable="false" class="inline-chip">Doc</span> def';
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", LTR_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.startText, 0),
+    isAtTarget: s => s.focusKey === f.endKey,
+    dir: "right",
+    maxSteps: 16,
+    mustVisit: f.mustVisitRuns("leading LTR run", "trailing LTR run"),
+    label: "LTR inline chip ArrowRight sweep",
+  });
+}, "LTR paragraph with inline contenteditable=false: ArrowRight sweep");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", LTR_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.endText, f.endText.data.length),
+    isAtTarget: s => s.focusKey === f.startKey,
+    dir: "left",
+    maxSteps: 16,
+    mustVisit: f.mustVisitRuns("leading LTR run", "trailing LTR run"),
+    label: "LTR inline chip ArrowLeft sweep",
+  });
+}, "LTR paragraph with inline contenteditable=false: ArrowLeft sweep");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", LTR_CHIP_HTML);
+  await assertShiftRoundTrip(adapter, {
+    reset: () => collapseTo(f.startText, 0),
+    isAtTarget: s => s.focusKey === f.endKey,
+    growDir: "right",
+    maxGrowSteps: 16,
+    mustVisit: f.mustVisitRuns("leading LTR run", "trailing LTR run"),
+    label: "LTR inline chip Shift+ArrowRight round-trip",
+  });
+}, "LTR paragraph with inline contenteditable=false: Shift+ArrowRight round-trip");
+
+const EMBED_LTR_IN_RTL_HTML =
+  '\u05E9\u05DC\u05D5\u05DD hello <span contenteditable="false" class="inline-chip">Doc</span> world';
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", EMBED_LTR_IN_RTL_HTML);
+  await assertOppositeArrowsDistinct(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    label: "Embedded LTR in RTL before inline chip (plain)",
+  });
+}, "Embedded LTR in RTL before inline contenteditable=false: Left and Right distinct");
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", EMBED_LTR_IN_RTL_HTML);
+  await assertPairReversible(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    firstDir: "right",
+    label: "Embedded LTR in RTL before inline chip (Right+Left)",
+  });
+}, "Embedded LTR in RTL before inline contenteditable=false: Right+Left reversible");
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", EMBED_LTR_IN_RTL_HTML);
+  await assertPairReversible(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    firstDir: "left",
+    label: "Embedded LTR in RTL before inline chip (Left+Right)",
+  });
+}, "Embedded LTR in RTL before inline contenteditable=false: Left+Right reversible");
+
+promise_test(async () => {
+  const f = setupParagraph("rtl", EMBED_LTR_IN_RTL_HTML);
+  await assertOppositeArrowsDistinct(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    shift: true,
+    label: "Embedded LTR in RTL before inline chip (Shift)",
+  });
+}, "Embedded LTR in RTL before inline contenteditable=false: Shift+Left and Shift+Right distinct");
+
+const EMBED_RTL_IN_LTR_HTML =
+  'Hello \u05E9\u05DC\u05D5\u05DD <span contenteditable="false" class="inline-chip">Doc</span> \u05E2\u05D5\u05DC\u05DD';
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", EMBED_RTL_IN_LTR_HTML);
+  await assertOppositeArrowsDistinct(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    label: "Embedded RTL in LTR before inline chip (plain)",
+  });
+}, "Embedded RTL in LTR before inline contenteditable=false: Left and Right distinct");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", EMBED_RTL_IN_LTR_HTML);
+  await assertPairReversible(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    firstDir: "left",
+    label: "Embedded RTL in LTR before inline chip (Left+Right)",
+  });
+}, "Embedded RTL in LTR before inline contenteditable=false: Left+Right reversible");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", EMBED_RTL_IN_LTR_HTML);
+  await assertPairReversible(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    firstDir: "right",
+    label: "Embedded RTL in LTR before inline chip (Right+Left)",
+  });
+}, "Embedded RTL in LTR before inline contenteditable=false: Right+Left reversible");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", EMBED_RTL_IN_LTR_HTML);
+  await assertOppositeArrowsDistinct(adapter, {
+    reset: () => collapseTo(f.startText, f.startText.data.length),
+    shift: true,
+    label: "Embedded RTL in LTR before inline chip (Shift)",
+  });
+}, "Embedded RTL in LTR before inline contenteditable=false: Shift+Left and Shift+Right distinct");
+
+const TOUCHING_CHIP_HTML =
+  'abc<span contenteditable="false" class="inline-chip">\u05D0\u05D1\u05D2</span>def';
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", TOUCHING_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.startText, 0),
+    isAtTarget: s => s.focusKey === f.endKey,
+    dir: "right",
+    maxSteps: 16,
+    mustVisit: f.mustVisitRuns("leading abc run", "trailing def run"),
+    label: "Touching RTL chip in LTR ArrowRight sweep",
+  });
+}, "Adjacent non-editable RTL inline span without spaces: ArrowRight sweep");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", TOUCHING_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.endText, f.endText.data.length),
+    isAtTarget: s => s.focusKey === f.startKey,
+    dir: "left",
+    maxSteps: 16,
+    mustVisit: f.mustVisitRuns("leading abc run", "trailing def run"),
+    label: "Touching RTL chip in LTR ArrowLeft sweep",
+  });
+}, "Adjacent non-editable RTL inline span without spaces: ArrowLeft sweep");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", TOUCHING_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.startText, 0),
+    isAtTarget: s => s.focusKey === f.endKey,
+    dir: "right",
+    word: true,
+    maxSteps: 10,
+    label: "Touching RTL chip in LTR word-right sweep",
+  });
+}, "Adjacent non-editable RTL inline span without spaces: word ArrowRight sweep");
+</script>

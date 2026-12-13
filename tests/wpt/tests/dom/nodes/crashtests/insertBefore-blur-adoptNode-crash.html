@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<link rel="help" href="https://crbug.com/589412833">
+
+<fieldset id="fs" style="display: contents"><legend><input id="input"></legend></fieldset>
+<div style="content-visibility: hidden"></div>
+
+<script>
+const fs = document.getElementById('fs');
+const input = document.getElementById('input');
+const node = fs.appendChild(new Comment());
+const embeds = [];
+for (let k = 0; k < 16; k++) {
+  const embed = (k < 6 ? fs : document.body).appendChild(document.createElement('embed'));
+  embed.type = 'application/x-none';
+  embeds.push(embed);
+}
+
+window.onload = () => {
+  const otherParent = document.implementation.createHTMLDocument('').createElement('p');
+  input.focus();
+  input.disabled = true;
+  input.addEventListener('blur', () => {
+    otherParent.appendChild(node);
+    document.adoptNode(otherParent);
+  });
+  fs.insertBefore(node, embeds[0]);
+  otherParent.append('');
+  fs.remove();
+  for (const group of [embeds.slice(0, 3), embeds.slice(3, 6)]) {
+    const host = document.createElement('div');
+    host.attachShadow({mode: 'open'}).append(document.createElement('slot'));
+    host.append(...group);
+  }
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('test-wait');
+    });
+  });
+};
+</script>

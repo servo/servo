@@ -4,11 +4,8 @@
 
 import pytest
 
-from tests.classic.perform_actions.support.mouse import (
-    get_inview_center,
-    get_viewport_rect,
-)
 from tests.classic.perform_actions.support.refine import get_events
+from tests.support.classic.helpers import get_inview_center
 from tests.support.sync import Poll
 
 
@@ -24,8 +21,7 @@ def test_drag_and_drop(session,
                        drag_duration):
     drag_target = session.find.css("#dragTarget", all=False)
     initial_rect = drag_target.rect
-    initial_center = get_inview_center(
-        initial_rect, get_viewport_rect(session))
+    initial_center = get_inview_center(drag_target)
 
     # Conclude chain with extra move to allow time for last queued
     # coordinate-update of drag_target and to test that drag_target is "dropped".

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The placeholder label option is the first option, whatever list items come before it</title>
+<link rel="help" href="https://html.spec.whatwg.org/#placeholder-label-option">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<select id="hr" required>
+  <hr>
+  <option value="">placeholder</option>
+  <option value="a">a</option>
+</select>
+
+<select id="emptyOptgroup" required>
+  <optgroup label="empty"></optgroup>
+  <option value="">placeholder</option>
+  <option value="a">a</option>
+</select>
+
+<select id="optgroup" required>
+  <optgroup label="group">
+    <option value="">grouped</option>
+  </optgroup>
+  <option value="">not a placeholder</option>
+</select>
+
+<select id="dynamic" required>
+  <option value="">placeholder</option>
+  <option value="a">a</option>
+</select>
+
+<script>
+test(() => {
+  const select = document.getElementById("hr");
+  assert_equals(select.value, "", "the placeholder is selected");
+  assert_false(select.checkValidity(), "a selected placeholder label option makes the select invalid");
+  assert_true(select.matches(":invalid"), ":invalid matches");
+  select.value = "a";
+  assert_true(select.checkValidity(), "selecting another option makes the select valid");
+}, "An option after an hr can be the placeholder label option.");
+
+test(() => {
+  const select = document.getElementById("emptyOptgroup");
+  assert_equals(select.value, "", "the placeholder is selected");
+  assert_false(select.checkValidity(), "a selected placeholder label option makes the select invalid");
+  assert_true(select.matches(":invalid"), ":invalid matches");
+}, "An option after an empty optgroup can be the placeholder label option.");
+
+test(() => {
+  const select = document.getElementById("optgroup");
+  assert_equals(select.selectedIndex, 0, "the grouped option is selected");
+  assert_true(select.checkValidity(), "the first option is in an optgroup, so there is no placeholder label option");
+}, "A select whose first option is in an optgroup has no placeholder label option.");
+
+test(() => {
+  const select = document.getElementById("dynamic");
+  assert_false(select.checkValidity(), "the select starts out invalid");
+  select.prepend(document.createElement("hr"));
+  assert_false(select.checkValidity(), "inserting an hr before the placeholder label option keeps the select invalid");
+}, "Inserting an hr before the placeholder label option keeps it the placeholder label option.");
+</script>

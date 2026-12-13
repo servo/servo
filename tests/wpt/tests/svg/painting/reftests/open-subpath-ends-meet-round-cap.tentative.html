@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>An open subpath whose ends meet: round caps, not a join</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/paths.html#TermOpenSubpath">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#LineCaps">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#TermStrokeShape">
+<link rel="match" href="open-subpath-ends-meet-round-cap-ref.html">
+<meta name="fuzzy" content="maxDifference=0-160;totalPixels=0-600">
+<meta name="assert" content="The path has no closepath, so its two ends get round caps even though they meet. The two semicircles make a round corner where the miter join would make a square one.">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <path d="M 50 50 H 250 V 250 H 50 V 50" fill="none" stroke="black" stroke-width="40" stroke-linecap="round"/>
+</svg>

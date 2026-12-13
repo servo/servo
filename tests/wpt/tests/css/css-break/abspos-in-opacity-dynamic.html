@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Dynamic opacity update in multicol with absolutely positioned descendant</title>
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="help" href="https://drafts.csswg.org/css-color-4/#transparency">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<script src="/common/rendering-utils.js"></script>
+<script src="/common/reftest-wait.js"></script>
+<p>Test passes if there is a filled green square.</p>
+<div style="columns: 2; column-gap: 0; column-fill: auto; width: 100px; height: 100px;">
+  <div style="position: relative; height: 200px;">
+    <div style="height: 100px; background: green;"></div>
+    <div id="target" style="height: 100px; will-change: opacity; opacity: 0.1; background: green;">
+      <div id="abspos" style="position: absolute; top: 0; width: 10px; height: 10px;"></div>
+    </div>
+  </div>
+</div>
+<script>
+waitForAtLeastOneFrame().then(() => {
+  target.style.opacity = "1";
+  abspos.style.transform = "translateX(10px)";
+  takeScreenshot();
+});
+</script>
+</html>

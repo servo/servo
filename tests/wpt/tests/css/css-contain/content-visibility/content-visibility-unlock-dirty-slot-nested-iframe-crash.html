@@ -1,0 +1,32 @@
+<!doctype html>
+<html class="test-wait">
+<title>Unlocking content-visibility ancestor with dirty slot in child iframe does not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<div id="lock"><iframe id="parentFrame"></iframe></div>
+<script>
+const P = parentFrame.contentDocument;
+P.body.setHTMLUnsafe(`
+  <div style="content-visibility: hidden"></div>
+  <div id="host">
+    <template shadowrootmode="open"><slot></slot></template>
+    <iframe id="childFrame"></iframe>
+  </div>
+`);
+const child = P.getElementById('childFrame');
+requestAnimationFrame(() => {
+  lock.style.contentVisibility = 'hidden';
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      lock.style.contentVisibility = '';
+      lock.offsetTop;
+      child.slot = 'absent';
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.documentElement.classList.remove('test-wait');
+        });
+      });
+    });
+  });
+});
+</script>
+</html>

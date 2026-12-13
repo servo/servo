@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>CSS Positioned Layout Test: sticky element inside a fixed-pos ancestor whose inset changes</title>
+<link rel="author" title="Ting-Yu Lin" href="mailto:tlin@mozilla.com">
+<link rel="author" title="Mozilla" href="https://www.mozilla.org/">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1437761">
+<link rel="match" href="reference/position-sticky-fixed-ancestor-002-ref.html">
+
+<style>
+html, body, div {
+  height: 100%;
+  margin: 0;
+  width: 100%;
+}
+
+div#fixed-container {
+  background-color: red;
+  color: yellow;
+  font-size: 40vh;
+  position: fixed;
+  top: -200px;
+}
+
+div#sticky {
+  background-color: green;
+  bottom: 0;
+  color: white;
+  position: sticky;
+}
+</style>
+
+<div id="fixed-container">
+  <div id="vertical-spacer">FAIL</div>
+  <div id="sticky">PASS</div>
+</div>
+
+<script>
+document.documentElement.offsetHeight;
+document.getElementById("fixed-container").style.top = "0";
+</script>

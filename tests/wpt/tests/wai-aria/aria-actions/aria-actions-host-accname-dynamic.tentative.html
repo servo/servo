@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>aria-actions: name from content after DOM mutations</title>
+<link rel="help" href="https://github.com/w3c/aria/pull/2208">
+<link rel="help" href="https://github.com/w3c/aria/pull/1805">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+
+<body>
+<script>
+promise_test(async t => {
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = `
+    <div role="menuitem" tabindex="0">
+      Save <button id="attribute-edit">Edit</button> <button>Help</button> End
+    </div>`;
+  document.body.append(menu);
+  t.add_cleanup(() => menu.remove());
+  const host = menu.firstElementChild;
+
+  assert_equals(await test_driver.get_computed_label(host), "Save Edit Help End", "no attribute");
+  host.setAttribute("aria-actions", "attribute-edit");
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "attribute added");
+  host.removeAttribute("aria-actions");
+  assert_equals(await test_driver.get_computed_label(host), "Save Edit Help End", "attribute removed");
+}, "aria-actions: adding and removing the attribute updates the root node's name from content");
+
+promise_test(async t => {
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = `
+    <div role="menuitem" tabindex="0" aria-actions="retarget-edit">
+      Save <button id="retarget-edit">Edit</button> <button id="retarget-help">Help</button> End
+    </div>`;
+  document.body.append(menu);
+  t.add_cleanup(() => menu.remove());
+  const host = menu.firstElementChild;
+
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "initial target");
+  host.setAttribute("aria-actions", "retarget-help");
+  assert_equals(await test_driver.get_computed_label(host), "Save Edit End", "new target");
+}, "aria-actions: replacing the IDREF list changes which referenced node is excluded");
+
+promise_test(async t => {
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = `
+    <div role="menuitem" tabindex="0" aria-actions="renamed-edit">
+      Save <button id="renamed-edit">Edit</button> <button>Help</button> End
+    </div>`;
+  document.body.append(menu);
+  t.add_cleanup(() => menu.remove());
+  const host = menu.firstElementChild;
+  const action = host.querySelector("button");
+
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "matching ID");
+  action.id = "nonmatching-edit";
+  assert_equals(await test_driver.get_computed_label(host), "Save Edit Help End", "nonmatching ID");
+  action.id = "renamed-edit";
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "restored ID");
+}, "aria-actions: changing a referenced node's ID updates the root node's name from content");
+
+promise_test(async t => {
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = `
+    <div role="menuitem" tabindex="0" aria-actions="inserted-edit">
+      Save <span><button>Help</button></span> End
+    </div>`;
+  document.body.append(menu);
+  t.add_cleanup(() => menu.remove());
+  const host = menu.firstElementChild;
+  const wrapper = host.querySelector("span");
+
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "unresolved target");
+  const action = document.createElement("button");
+  action.id = "inserted-edit";
+  action.textContent = "Edit";
+  wrapper.prepend(action, " ");
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "inserted nested target");
+  action.remove();
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "removed target");
+}, "aria-actions: inserting a referenced descendant leaves the root node's name from content unchanged");
+
+promise_test(async t => {
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.innerHTML = `
+    <div role="menuitem" tabindex="0" aria-actions="text-edit">
+      Save <button id="text-edit">Edit</button> <button>Help</button> End
+    </div>`;
+  document.body.append(menu);
+  t.add_cleanup(() => menu.remove());
+  const host = menu.firstElementChild;
+  const [action, other] = host.querySelectorAll("button");
+
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End", "initial name");
+  other.textContent = "More help";
+  // Check settled naming rather than synchronous accessibility-tree updates.
+  await t.step_wait(async () =>
+    await test_driver.get_computed_label(host) === "Save More help End",
+    "The unreferenced replacement text reaches the root node's name");
+  assert_equals(await test_driver.get_computed_label(host), "Save More help End", "unlisted text changed");
+  action.textContent = "Edit document";
+  await t.step_wait(async () =>
+    await test_driver.get_computed_label(action) === "Edit document",
+    "The referenced replacement text reaches the action's own name");
+  assert_equals(await test_driver.get_computed_label(host), "Save More help End", "excluded text changed");
+  assert_equals(await test_driver.get_computed_label(action), "Edit document", "action name updated");
+}, "aria-actions: unreferenced text updates the root node's name while excluded text updates only the referenced node's name");
+</script>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: test reference</title>
+<style>
+div {
+    columns: 3;
+    border: solid 1px;
+    margin: 1em;
+    width: 47ch;
+    font-family: monospace;
+    gap: 1ch;
+}
+div p {
+    margin: 0;
+    break-after: column;
+}
+.spanner {
+    column-span: all;
+    text-align: center;
+}
+</style>
+<p>Test passes if the two boxes below are identical.
+<div>
+    <p>Column 1</p>
+    <p>Column 2</p>
+    <p>Column 3…</p>
+</div>
+<div>
+    <p>Column 1</p>
+    <p>Column 2</p>
+    <p>Column 3…</p>
+</div>

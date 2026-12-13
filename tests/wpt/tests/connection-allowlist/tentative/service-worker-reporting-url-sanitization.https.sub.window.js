@@ -7,7 +7,7 @@ const reportID = 'a1b2c3d4-5678-90ef-1234-567890abcdef';
 const endpoint = '/reporting/resources/report.py';
 
 promise_test(async t => {
-  const scope = '/';
+  const scope = location.pathname;
   const script = 'resources/service-worker-fetch-script-allow-all.js';
 
   const registration = await service_worker_unregister_and_register(t, script, scope);

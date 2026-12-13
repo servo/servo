@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: line-clamp skips over the lines inside an inline-block</title>
+<link rel="author" title="Christian Biesinger" href="mailto:cbiesinger@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#max-lines">
+<link rel="help" href="https://drafts.csswg.org/css-display-3/#independent-formatting-context">
+<link rel="match" href="reference/line-clamp-057-ref.html">
+<meta name="assert" content="An inline-block establishes an independent formatting context, so the lines inside it are skipped over while counting line boxes: only the line box it is on counts, and its own lines are not clamped by its container. An inline-block with its own line-clamp clamps its lines, which still don't count for its container.">
+<style>
+.clamp {
+  line-clamp: 3;
+  width: 10ch;
+  font-family: monospace;
+}
+.inline-block {
+  display: inline-block;
+  vertical-align: top;
+  /* Not shrink-to-fit, which doesn't leave room for the block ellipsis (https://github.com/w3c/csswg-drafts/issues/14239). */
+  width: 5ch;
+}
+.inner-clamp {
+  line-clamp: 2;
+}
+</style>
+<p>Test passes if the first box below shows "AA", then "BB", "CC" and "DD", then "EE…", and the second one "AA", then "BB" and "CC…", then "EE…".</p>
+<div class="clamp">
+  AA<br>
+  <div class="inline-block">BB<br>CC<br>DD</div><br>
+  EE<br>
+  FF
+</div>
+<div class="clamp">
+  AA<br>
+  <div class="inline-block inner-clamp">BB<br>CC<br>DD</div><br>
+  EE<br>
+  FF
+</div>

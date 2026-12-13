@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/13982">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<style>
+  #ref-default {
+    forced-color-adjust: none;
+    color: ButtonText;
+    background-color: ButtonFace;
+    border: 1px solid ButtonBorder;
+  }
+
+  #ref-hover {
+    forced-color-adjust: none;
+    border: 1px solid Highlight;
+  }
+
+  [interestfor]::interest-button {
+    content: "i";
+  }
+
+  #styled::interest-button {
+    color: rgb(255, 0, 0);
+    background-color: rgb(255, 255, 0);
+    border-color: rgb(0, 128, 0);
+  }
+</style>
+
+<span id=ref-default>i</span>
+<span id=ref-hover>i</span>
+<button id=default-btn interestfor=target>Default</button>
+<button id=styled interestfor=target>Styled</button>
+<div id=target popover>Target</div>
+<button id=unrelated>Unrelated</button>
+
+<script>
+const refDefault = getComputedStyle(document.getElementById('ref-default'));
+const refHover = getComputedStyle(document.getElementById('ref-hover'));
+
+for (const id of ['default-btn', 'styled']) {
+  test(() => {
+    const el = document.getElementById(id);
+    const style = getComputedStyle(el, '::interest-button');
+    assert_equals(style.color, refDefault.color, 'color should be ButtonText');
+    assert_equals(style.backgroundColor, refDefault.backgroundColor, 'background-color should be ButtonFace');
+    assert_equals(style.borderTopColor, refDefault.borderTopColor, 'border-color should be ButtonBorder');
+  }, `Forced colors mode applies button system colors to ::interest-button on #${id}`);
+}
+
+promise_test(async (t) => {
+  const btn = document.getElementById('default-btn');
+  const unrelated = document.getElementById('unrelated');
+  t.add_cleanup(async () => {
+    await new test_driver.Actions()
+      .pointerMove(0, 0, {origin: unrelated})
+      .send();
+  });
+
+  const rect = btn.getBoundingClientRect();
+  const x = Math.round(rect.right + 12);
+  const y = Math.round(rect.top + rect.height / 2);
+
+  await new test_driver.Actions()
+    .pointerMove(x, y, {})
+    .send();
+
+  assert_equals(
+    getComputedStyle(btn, '::interest-button').borderTopColor,
+    refHover.borderTopColor,
+    ':hover border-color should be Highlight in forced colors mode'
+  );
+}, 'Forced colors mode applies Highlight border-color to ::interest-button:hover');
+</script>

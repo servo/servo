@@ -33,6 +33,29 @@ async def test_realm(bidi_session, top_context, call_function):
         await call_function("arg => arg.a", [remote_value["result"]])
 
 
+async def test_sandbox_target_preserves_main_world_handle(
+    bidi_session, top_context, call_function
+):
+    context = top_context["context"]
+    remote_value = await bidi_session.script.evaluate(
+        expression="({a:1})",
+        await_promise=False,
+        result_ownership="root",
+        target=ContextTarget(context),
+    )
+
+    assert_handle(remote_value, True)
+    await bidi_session.script.disown(
+        handles=[remote_value["handle"]],
+        target=ContextTarget(context, "basic_sandbox"),
+    )
+
+    assert await call_function("arg => arg.a", [remote_value]) == {
+        "type": "number",
+        "value": 1,
+    }
+
+
 async def test_sandbox(bidi_session, top_context, call_function):
     # Create a remote value outside of any sandbox
     remote_value = await bidi_session.script.evaluate(

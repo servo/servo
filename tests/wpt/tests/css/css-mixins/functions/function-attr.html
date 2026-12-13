@@ -232,6 +232,57 @@
   </style>
 </template>
 
+<template data-name="Argument rejected by parameter type without default, attr-tainted">
+  <style>
+    @function --f(--a <number>) {
+      result: var(--a, url(img.png));
+    }
+    #actual { list-style-image: --f(attr(data-42 type(*))); }
+    #expected { list-style-image: url(parent); }
+  </style>
+</template>
+
+<template data-name="Argument rejected by parameter type without default, untainted">
+  <style>
+    @function --f(--a <number>) {
+      result: var(--a, url(img.png));
+    }
+    #actual { list-style-image: --f(42px); }
+    #expected { list-style-image: url(img.png); }
+  </style>
+</template>
+
+<template data-name="Argument rejected by parameter type with default, attr-tainted">
+  <style>
+    @function --f(--a <url>: url(img.png)) {
+      result: var(--a);
+    }
+    #actual { list-style-image: --f(attr(data-42 type(*))); }
+    #expected { list-style-image: url(parent); }
+  </style>
+</template>
+
+<template data-name="Default rejected by parameter type, attr-tainted">
+  <style>
+    @function --f(--a <number>: attr(data-42 type(*))) {
+      result: var(--a, url(img.png));
+    }
+    #actual { list-style-image: --f(); }
+    #expected { list-style-image: url(parent); }
+  </style>
+</template>
+
+<template data-name="Local overriding typed parameter rejected by type, attr-tainted">
+  <style>
+    @function --f(--a <number>) {
+      --a: attr(data-42 type(*));
+      result: var(--a, url(img.png));
+    }
+    #actual { list-style-image: --f(1); }
+    #expected { list-style-image: url(parent); }
+  </style>
+</template>
+
 <script>
   let templates = document.querySelectorAll('template');
   for (let template of templates) {

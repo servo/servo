@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<title>HTMLCanvasElement.content reflects the content attribute</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<div id=log></div>
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/dom/original-harness.js"></script>
+<script src="/html/dom/new-harness.js"></script>
+<script>
+  mergeElements({
+    canvas: {
+      content: {type: "enum", keywords: ["fallback", "drawable"], defaultVal: "fallback"},
+    }
+  });
+</script>
+<script src="/html/dom/reflection.js"></script>

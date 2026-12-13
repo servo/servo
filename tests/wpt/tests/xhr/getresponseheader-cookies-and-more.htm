@@ -9,28 +9,49 @@
   <body>
     <div id="log"></div>
     <script>
-      var test = async_test()
-      test.step(function() {
-        var client = new XMLHttpRequest()
-        client.onreadystatechange = function() {
-          test.step(function() {
-            if(client.readyState == 1) {
-              assert_equals(client.getResponseHeader("x-custom-header"), null)
-            }
-            if(client.readyState > 1) {
-              assert_equals(client.getResponseHeader("x-custom-header"), "test")
-              assert_equals(client.getResponseHeader("x-custom-header-empty"), "")
-              assert_equals(client.getResponseHeader("set-cookie"), null)
-              assert_equals(client.getResponseHeader("set-cookie2"), null)
-              assert_equals(client.getResponseHeader("x-non-existent-header"), null)
-            }
-            if(client.readyState == 4)
-              test.done()
-          })
+      const forbiddenCookieHeaders = [
+        "set-cookie",
+        "Set-Cookie",
+        "SET-COOKIE",
+        "sEt-CoOkIe",
+        "set-cookie2",
+        "Set-Cookie2",
+        "SET-COOKIE2",
+        "sEt-CoOkIe2",
+      ];
+
+      function assertCookieHeadersExcluded(client) {
+        for (const header of forbiddenCookieHeaders) {
+          assert_equals(client.getResponseHeader(header), null, header);
         }
+      }
+
+      async_test(function(t) {
+        var client = new XMLHttpRequest()
+        client.onreadystatechange = t.step_func(function() {
+          if(client.readyState == 1) {
+            assert_equals(client.getResponseHeader("x-custom-header"), null)
+          }
+          if(client.readyState > 1) {
+            assert_equals(client.getResponseHeader("x-custom-header"), "test")
+            assert_equals(client.getResponseHeader("x-custom-header-empty"), "")
+            assertCookieHeadersExcluded(client)
+            assert_equals(client.getResponseHeader("x-non-existent-header"), null)
+          }
+          if(client.readyState == 4)
+            t.done()
+        })
         client.open("GET", "resources/headers.py")
         client.send(null)
       })
-  </script>
- </body>
+
+      test(function() {
+        const client = new XMLHttpRequest();
+        client.open("POST", "resources/headers.py", false);
+        client.send("");
+        assert_equals(client.getResponseHeader("x-custom-header"), "test");
+        assertCookieHeadersExcluded(client);
+      }, "getResponseHeader() excludes cookies on sync POST");
+    </script>
+  </body>
 </html>

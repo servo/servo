@@ -27,6 +27,21 @@
   <map id=map1><area href=/ shape=default></map>
 </div>
 
+<div class=example>
+  <button class="invoker adversarial">
+    <span class=before>::before</span>
+    <span class=content>Button</span>
+    <span class=after>::after</span>
+  </button><span class=fake-interest-button>::interest-button</span>
+</div>
+<div class=example>
+  <a href=# class="invoker adversarial">
+    <span class=before>::before</span>
+    <span class=content>Link</span>
+    <span class=after>::after</span>
+  </a><span class=fake-interest-button>::interest-button</span>
+</div>
+
 <div class="example defaultcontent">
   <button class=invoker>
     <span>Button</span>
@@ -58,6 +73,14 @@
   button, a {
     font: inherit;
     color: inherit;
+  }
+  .adversarial {
+    color: white;
+    background: black;
+    line-height: 3;
+    text-indent: 30px;
+    text-transform: uppercase;
+    text-align: right;
   }
 </style>
 

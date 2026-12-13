@@ -17,6 +17,7 @@ def assert_browsing_context(
     context,
     children=None,
     client_window=None,
+    has_planned_navigation=None,
     original_opener=None,
     parent_expected=True,
     parent=None,
@@ -58,6 +59,9 @@ def assert_browsing_context(
         # non root browsing context entries do not contain a parent
         assert "parent" not in info
         assert parent is None
+
+    if has_planned_navigation is not None:
+        assert info["hasPlannedNavigation"] == has_planned_navigation
 
     assert "url" in info
     assert isinstance(info["url"], str)

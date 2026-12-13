@@ -1,3 +1,6 @@
+// META: variant=?default
+// META: variant=?wpt_flags=websocket-h3
+
 importScripts("/resources/testharness.js");
 importScripts('../constants.sub.js');
 

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset="utf-8" />
+<title>HTML partial updates - adopting a subtree with patch markers</title>
+<link rel="author" title="Helmut Januschka" href="mailto:helmut@januschka.com" />
+<link rel="help" href="https://github.com/WICG/declarative-partial-updates" />
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2053472" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+  promise_test(async () => {
+    const otherDoc = document.implementation.createHTMLDocument("other");
+    const container = otherDoc.createElement("div");
+    container.setHTMLUnsafe('<p><?start name="p">Old<?end></p>');
+
+    document.adoptNode(container);
+    const writer = container.streamAppendHTMLUnsafe().getWriter();
+    await writer.write('<template for="p">New</template>');
+    await writer.close();
+
+    assert_equals(container.querySelector("p").textContent, "New");
+    assert_equals(container.querySelector("template"), null);
+  }, "Adopting a detached container from createHTMLDocument preserves its patch markers");
+
+  promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    t.add_cleanup(() => iframe.remove());
+
+    const container = iframe.contentDocument.createElement("div");
+    container.setHTMLUnsafe('<p><?start name="p">Old<?end></p>');
+
+    document.adoptNode(container);
+    const writer = container.streamAppendHTMLUnsafe().getWriter();
+    await writer.write('<template for="p">New</template>');
+    await writer.close();
+
+    assert_equals(container.querySelector("p").textContent, "New");
+    assert_equals(container.querySelector("template"), null);
+  }, "Adopting a detached container from an iframe preserves its patch markers");
+
+  promise_test(async (t) => {
+    const otherDoc = document.implementation.createHTMLDocument("other");
+    const container = otherDoc.createElement("div");
+    container.setHTMLUnsafe('<p><?start name="p">Old<?end></p>');
+
+    document.body.appendChild(container);
+    t.add_cleanup(() => container.remove());
+
+    const writer = document.body.streamAppendHTMLUnsafe().getWriter();
+    await writer.write('<template for="p">New</template>');
+    await writer.close();
+
+    assert_equals(container.querySelector("p").textContent, "New");
+    assert_equals(document.querySelector("template"), null);
+  }, "Moving a container from createHTMLDocument into the document preserves its patch markers");
+</script>
+</body>

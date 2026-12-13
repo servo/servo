@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: upper-alpha</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#upper-alpha">
+<link rel="match" href="counter-upper-alpha-ref.html">
+<meta name="assert" content="The predefined upper-alpha counter style renders values as defined by its normative @counter-style rule, falling back to decimal outside its range.">
+<style>
+  div::after { content: counter(n, upper-alpha); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 2"></div>
+<div style="counter-reset: n 3"></div>
+<div style="counter-reset: n 4"></div>
+<div style="counter-reset: n 5"></div>
+<div style="counter-reset: n 6"></div>
+<div style="counter-reset: n 7"></div>
+<div style="counter-reset: n 8"></div>
+<div style="counter-reset: n 9"></div>
+<div style="counter-reset: n 10"></div>
+<div style="counter-reset: n 11"></div>
+<div style="counter-reset: n 12"></div>
+<div style="counter-reset: n 13"></div>
+<div style="counter-reset: n 14"></div>
+<div style="counter-reset: n 15"></div>
+<div style="counter-reset: n 16"></div>
+<div style="counter-reset: n 17"></div>
+<div style="counter-reset: n 18"></div>
+<div style="counter-reset: n 19"></div>
+<div style="counter-reset: n 20"></div>
+<div style="counter-reset: n 21"></div>
+<div style="counter-reset: n 22"></div>
+<div style="counter-reset: n 23"></div>
+<div style="counter-reset: n 24"></div>
+<div style="counter-reset: n 25"></div>
+<div style="counter-reset: n 26"></div>
+<div style="counter-reset: n 27"></div>
+<div style="counter-reset: n 28"></div>
+<div style="counter-reset: n 52"></div>
+<div style="counter-reset: n 702"></div>
+<div style="counter-reset: n 703"></div>
+<ol style="list-style-type: upper-alpha">
+  <li value="1">x</li>
+  <li value="2">x</li>
+  <li value="27">x</li>
+</ol>

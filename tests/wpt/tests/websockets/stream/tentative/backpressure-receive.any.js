@@ -4,6 +4,7 @@
 // META: timeout=long
 // META: variant=?wss
 // META: variant=?wpt_flags=h2
+// META: variant=?wpt_flags=websocket-h3
 
 // Allow for this much timer jitter.
 const JITTER_ALLOWANCE_MS = 200;

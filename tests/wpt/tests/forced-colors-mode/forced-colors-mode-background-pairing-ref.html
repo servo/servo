@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Forced backgrounds pair with system text colors reference</title>
+<style>
+  .sample {
+    display: inline-block;
+    width: 100px;
+    height: 20px;
+    forced-color-adjust: none;
+  }
+</style>
+<body>
+<script>
+  const pairs = [
+    ["AccentColor", "AccentColorText"],
+    ["AccentColorText", "AccentColor"],
+    ["ActiveText", "Canvas"],
+    ["ButtonFace", "ButtonText"],
+    ["ButtonText", "ButtonFace"],
+    ["Canvas", "CanvasText"],
+    ["CanvasText", "Canvas"],
+    ["Field", "FieldText"],
+    ["FieldText", "Field"],
+    ["Highlight", "HighlightText"],
+    ["HighlightText", "Highlight"],
+    ["LinkText", "Canvas"],
+    ["Mark", "MarkText"],
+    ["MarkText", "Mark"],
+    ["SelectedItem", "SelectedItemText"],
+    ["SelectedItemText", "SelectedItem"],
+    ["VisitedText", "Canvas"],
+  ];
+  for (const [foreground, background] of pairs) {
+    const row = document.createElement("div");
+    row.textContent =
+      `${foreground} foreground expecting ${background} background: `;
+    for (const translucent of [false, true]) {
+      const sample = document.createElement("div");
+      sample.className = "sample";
+      sample.style.color = foreground;
+      sample.style.backgroundColor =
+        `rgb(from ${background} r g b / ${translucent ? 0.5 : 1})`;
+      row.append(sample);
+    }
+    document.body.append(row);
+  }
+</script>

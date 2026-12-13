@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+<title>SVG reference filter is stripped from cross-origin iframes after multicol spanner de-spans (reference)</title>
+<style type="text/css">
+    body {
+        margin: 0;
+    }
+    iframe {
+        border: none;
+        display: block;
+    }
+    #multicol {
+        columns: auto;
+        width: 440px;
+    }
+    #filter_inline {
+        position: relative;
+        color: transparent;
+    }
+    #spanner {
+        column-span: all;
+        contain: layout paint;
+        width: 220px;
+        height: 220px;
+    }
+    #stacked {
+        position: relative;
+        z-index: 0;
+    }
+</style>
+<script src="/common/reftest-wait.js"></script>
+<script src="/svg/styling/support/svg-filter-render-util.js"></script>
+<script>
+    onload = async () => {
+        await waitForRender(takeScreenshot);
+    };
+</script>
+</head>
+<body>
+    <div id="multicol">
+        <span id="filter_inline">x
+            <div id="spanner">
+                <div id="stacked">
+                    <div style="position: relative"></div>
+                    <iframe width="100" height="50" src="/svg/styling/support/svg-filter-render-iframe.html"></iframe>
+                    <iframe width="100" height="50" src="/svg/styling/support/svg-filter-render-iframe.html"></iframe>
+                </div>
+            </div>
+        </span>
+    </div>
+</body>
+</html>

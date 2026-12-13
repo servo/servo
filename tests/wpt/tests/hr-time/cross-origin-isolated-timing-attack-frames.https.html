@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>The resolution of performance.now() follows the cross-origin isolated capability of each frame</title>
+<link rel=help href="https://w3c.github.io/hr-time/#dfn-coarsen-time">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src=/common/get-host-info.sub.js></script>
+<body>
+<script>
+const path = "/hr-time/resources/report-time-resolution.html";
+
+// The smallest difference between two values of performance.now(), in microseconds, rounded to
+// ignore floating-point error.
+function resolution(result) {
+  return Math.round(result.minimumDifference * 1e6) / 1e3;
+}
+
+function measure(src, allow) {
+  return new Promise(resolve => {
+    const iframe = document.createElement("iframe");
+    if (allow)
+      iframe.allow = allow;
+    iframe.src = src;
+    window.addEventListener("message", function listener(event) {
+      if (event.source !== iframe.contentWindow)
+        return;
+      window.removeEventListener("message", listener);
+      resolve(event.data);
+    });
+    document.body.append(iframe);
+  });
+}
+
+promise_test(async () => {
+  assert_true(crossOriginIsolated);
+  const result = await measure(path);
+  assert_true(result.crossOriginIsolated);
+  assert_greater_than_equal(resolution(result), 5);
+}, "A same-origin frame is cross-origin isolated and its resolution is at least 5 microseconds");
+
+promise_test(async () => {
+  const result = await measure(path, "cross-origin-isolated 'none'");
+  assert_false(result.crossOriginIsolated);
+  assert_greater_than_equal(resolution(result), 100);
+}, "A same-origin frame without the cross-origin-isolated feature has a resolution of at least 100 microseconds");
+
+promise_test(async () => {
+  const result = await measure(get_host_info().HTTPS_REMOTE_ORIGIN + path);
+  assert_false(result.crossOriginIsolated);
+  assert_greater_than_equal(resolution(result), 100);
+}, "A cross-origin frame without the cross-origin-isolated feature has a resolution of at least 100 microseconds");
+</script>

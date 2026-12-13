@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>CSS Overflow Test: Setting content-visibility: hidden on root when body has scroll-marker-group does not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-marker-group-property">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#overflow-propagation">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<style>
+  body {
+    scroll-marker-group: after;
+    overflow: auto;
+  }
+
+  #item::scroll-marker {
+    content: "";
+  }
+</style>
+<div id="item"></div>
+<script>
+  const html = document.documentElement;
+  html.offsetTop;
+  html.style.contentVisibility = "hidden";
+  html.offsetTop;
+  html.style.display = "flex";
+  html.offsetTop;
+  html.style.contentVisibility = "visible";
+  html.offsetTop;
+</script>

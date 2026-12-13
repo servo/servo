@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>CSS Positioned Layout Test: nested sticky elements inside a fixed-pos ancestor, where the inset of the outer one changes</title>
+<link rel="author" title="Ting-Yu Lin" href="mailto:tlin@mozilla.com">
+<link rel="author" title="Mozilla" href="https://www.mozilla.org/">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1437761">
+<link rel="match" href="reference/position-sticky-fixed-ancestor-002-ref.html">
+
+<style>
+html, body, div {
+  height: 100%;
+  margin: 0;
+  width: 100%;
+}
+
+#fixed-container {
+  background-color: red;
+  color: yellow;
+  font-size: 40vh;
+  height: 1000vh;
+  position: fixed;
+  top: -100vh;
+}
+
+.vertical-spacer {
+  height: 200vh;
+}
+
+#outer-sticky {
+  bottom: -1000vh;
+  height: 300vh;
+  position: sticky;
+}
+
+#inner-sticky {
+  background-color: green;
+  bottom: 0;
+  color: white;
+  height: 100vh;
+  position: sticky;
+}
+</style>
+
+<div id="fixed-container">
+  <div class="vertical-spacer">FAIL</div>
+  <div id="outer-sticky">
+    <div class="vertical-spacer">FAIL</div>
+    <div id="inner-sticky">PASS</div>
+  </div>
+</div>
+
+<script>
+document.documentElement.offsetHeight;
+document.getElementById("outer-sticky").style.bottom = "0";
+</script>

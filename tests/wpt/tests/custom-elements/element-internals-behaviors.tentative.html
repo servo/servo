@@ -114,4 +114,127 @@ test(() => {
 
   element.remove();
 }, 'Behavior state is preserved across disconnect and reconnect');
+
+test(() => {
+  const ei1 = document.createElement('test-element').attachInternals();
+  const ei2 = document.createElement('test-element').attachInternals();
+  const ei3 = document.createElement('test-element').attachInternals({
+    behaviors: [],
+  });
+  const b1 = ei1.behaviors;
+  const b2 = ei2.behaviors;
+  const b3 = ei3.behaviors;
+
+  assert_equals(ei1.behaviors, b1,
+    'repeated reads return the same FrozenArray instance');
+  assert_not_equals(b1, b2,
+    'distinct elements do not share an empty behaviors array');
+  assert_not_equals(b1, b3,
+    'omitted and explicit empty behaviors arrays are distinct');
+  assert_true(Object.isFrozen(b1));
+  assert_true(b1 instanceof Array);
+  assert_equals(Object.getPrototypeOf(b1), Array.prototype);
+  assert_equals(b1.length, 0);
+}, 'behaviors returns a distinct frozen array per element with stable identity');
+
+test((t) => {
+  const iframe1 = document.createElement('iframe');
+  const iframe2 = document.createElement('iframe');
+  t.add_cleanup(() => {
+    iframe1.remove();
+    iframe2.remove();
+  });
+  container.appendChild(iframe1);
+  container.appendChild(iframe2);
+
+  const w1 = iframe1.contentWindow;
+  const w2 = iframe2.contentWindow;
+  w1.customElements.define('frame-one-el', class extends w1.HTMLElement {});
+  w2.customElements.define('frame-two-el', class extends w2.HTMLElement {});
+
+  const parentBehaviors =
+    document.createElement('test-element').attachInternals().behaviors;
+  const frame1Ei = w1.document.createElement('frame-one-el').attachInternals();
+  const frame2Ei = w2.document.createElement('frame-two-el').attachInternals();
+  const frame1Behaviors = frame1Ei.behaviors;
+  const frame2Behaviors = frame2Ei.behaviors;
+
+  assert_true(parentBehaviors instanceof window.Array);
+  assert_true(frame1Behaviors instanceof w1.Array,
+    'iframe1 behaviors array belongs to iframe1 realm');
+  assert_false(frame1Behaviors instanceof window.Array,
+    'iframe1 behaviors array does not inherit from parent realm Array');
+  assert_equals(Object.getPrototypeOf(frame1Behaviors), w1.Array.prototype);
+  assert_equals(frame1Behaviors.constructor, w1.Array);
+  assert_true(Object.isFrozen(frame1Behaviors));
+  assert_equals(frame1Behaviors.length, 0);
+  assert_equals(frame1Ei.behaviors, frame1Behaviors);
+
+  assert_true(frame2Behaviors instanceof w2.Array,
+    'iframe2 behaviors array belongs to iframe2 realm');
+  assert_false(frame2Behaviors instanceof w1.Array);
+  assert_false(frame2Behaviors instanceof window.Array);
+  assert_equals(Object.getPrototypeOf(frame2Behaviors), w2.Array.prototype);
+  assert_equals(frame2Behaviors.constructor, w2.Array);
+  assert_true(Object.isFrozen(frame2Behaviors));
+  assert_equals(frame2Behaviors.length, 0);
+  assert_equals(frame2Ei.behaviors, frame2Behaviors);
+
+  assert_not_equals(frame1Behaviors, parentBehaviors);
+  assert_not_equals(frame2Behaviors, parentBehaviors);
+  assert_not_equals(frame1Behaviors, frame2Behaviors);
+}, 'behaviors empty array belongs to its own realm across iframes');
+
+promise_test(async (t) => {
+  // Ensure parent realm has accessed an empty behaviors array first.
+  const parentBehaviors =
+    document.createElement('test-element').attachInternals().behaviors;
+  assert_true(parentBehaviors instanceof Array);
+
+  const iframe = document.createElement('iframe');
+  iframe.sandbox = 'allow-scripts';
+  iframe.srcdoc = `<!DOCTYPE html><script>
+    customElements.define('sandbox-el', class extends HTMLElement {});
+    const ei1 = document.createElement('sandbox-el').attachInternals();
+    const ei2 = document.createElement('sandbox-el').attachInternals();
+    const b1 = ei1.behaviors;
+    const b2 = ei2.behaviors;
+    parent.postMessage({
+      sameInstance: b1 === ei1.behaviors,
+      distinctInstances: b1 !== b2,
+      isOwnArray: b1 instanceof Array,
+      protoMatchesOwn: Object.getPrototypeOf(b1) === Array.prototype,
+      constructorMatchesOwn: b1.constructor === Array,
+      isFrozen: Object.isFrozen(b1),
+      length: b1.length,
+    }, '*');
+  <\/script>`;
+
+  const result = await new Promise((resolve) => {
+    const onMessage = (e) => {
+      if (e.source === iframe.contentWindow) {
+        window.removeEventListener('message', onMessage);
+        resolve(e.data);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    t.add_cleanup(() => {
+      window.removeEventListener('message', onMessage);
+      iframe.remove();
+    });
+    container.appendChild(iframe);
+  });
+
+  assert_true(result.sameInstance, 'sandboxed iframe preserves identity');
+  assert_true(result.distinctInstances,
+    'sandboxed iframe returns distinct arrays per element');
+  assert_true(result.isOwnArray,
+    'sandboxed iframe behaviors array belongs to its own realm');
+  assert_true(result.protoMatchesOwn,
+    'sandboxed iframe behaviors prototype matches its own Array.prototype');
+  assert_true(result.constructorMatchesOwn,
+    'sandboxed iframe behaviors constructor matches its own Array');
+  assert_true(result.isFrozen, 'sandboxed iframe behaviors array is frozen');
+  assert_equals(result.length, 0, 'sandboxed iframe behaviors array is empty');
+}, 'behaviors empty array belongs to its own realm in a sandboxed iframe');
 </script>

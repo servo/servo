@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard on a multicol whose paragraph sets block-ellipsis</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
+<link rel="match" href="reference/discard-multicol-014-ref.html">
+<meta name="assert" content="The block ellipsis of the line before the overflow columns comes from its block container, not from the multicol container.">
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em;
+}
+.multicol p { margin: 0; }
+.test { continue: discard; }
+.test p { block-ellipsis: ellipsis; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol test"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7</p></div>
+<div class="multicol"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6…</p></div>

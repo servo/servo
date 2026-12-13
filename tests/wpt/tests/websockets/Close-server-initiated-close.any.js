@@ -2,6 +2,7 @@
 // META: variant=?default
 // META: variant=?wpt_flags=h2
 // META: variant=?wss
+// META: variant=?wpt_flags=websocket-h3
 
 var test = async_test("Create WebSocket - Server initiated Close - Client sends back a CLOSE - readyState should be in CLOSED state and wasClean is TRUE - Connection should be closed");
 

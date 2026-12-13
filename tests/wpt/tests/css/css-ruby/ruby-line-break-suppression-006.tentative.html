@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>Line-break-suppressed br and wbr elements between ruby boxes are treated like white space</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org">
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/#box-fixup">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2092006">
+<link rel="match" href="ruby-line-break-suppression-006-ref.html">
+<style>
+  rbc { display: ruby-base-container; }
+  rtc { display: ruby-text-container; }
+</style>
+<div><ruby><br><rb>出羽守</rb><br><rp>(</rp><br><rt>でわのかみ</rt><br><rp>)</rp><br></ruby></div>
+<div><ruby><rb>出</rb><rt>で</rt><br><rb>羽</rb><rt>わ</rt></ruby></div>
+<div><ruby><rb>出</rb><br><rb>羽</rb><rt>で</rt><rt>わ</rt></ruby></div>
+<div><ruby> <br> <br> <rb>排泄</rb> <br> <rt>はいせつ</rt> <br> </ruby></div>
+<div><ruby><rbc><br><rb>出</rb><br><rb>羽</rb><br></rbc><rtc><br><rt>で</rt><br><rt>わ</rt><br></rtc></ruby></div>
+<div><ruby><wbr><rb>出羽守</rb><wbr><rp>(</rp><wbr><rt>でわのかみ</rt><wbr><rp>)</rp><wbr></ruby></div>
+<div><ruby><rb>出</rb><rt>で</rt><wbr><rb>羽</rb><rt>わ</rt></ruby></div>
+<div><ruby><rb>出</rb><wbr><rb>羽</rb><rt>で</rt><rt>わ</rt></ruby></div>
+<div><ruby> <wbr> <wbr> <rb>排泄</rb> <wbr> <rt>はいせつ</rt> <wbr> </ruby></div>
+<div><ruby><rbc><wbr><rb>出</rb><wbr><rb>羽</rb><wbr></rbc><rtc><wbr><rt>で</rt><wbr><rt>わ</rt><wbr></rtc></ruby></div>
+<div><ruby><rb>出<br style="display: ruby-base-container">羽</rb><rt>で<br style="display: ruby-text-container">わ</rt></ruby></div>
+<div><ruby><rb>出<wbr style="display: ruby-base-container">羽</rb><rt>で<wbr style="display: ruby-text-container">わ</rt></ruby></div>

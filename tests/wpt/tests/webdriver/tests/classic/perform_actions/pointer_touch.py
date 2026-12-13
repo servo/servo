@@ -9,11 +9,8 @@ from webdriver.error import (
     NoSuchWindowException,
     StaleElementReferenceException
 )
-from tests.classic.perform_actions.support.mouse import (
-    get_inview_center,
-    get_viewport_rect,
-)
 from tests.classic.perform_actions.support.refine import get_events
+from tests.support.classic.helpers import get_inview_center
 
 from . import assert_pointer_events, record_pointer_events
 import time
@@ -170,7 +167,7 @@ def test_touch_pointer_in_shadow_tree(session, new_tab_classic, get_test_page, t
 
 def test_touch_pointer_properties(session, new_tab_classic, test_actions_pointer_page, touch_chain):
     pointerArea = session.find.css("#pointerArea", all=False)
-    center = get_inview_center(pointerArea.rect, get_viewport_rect(session))
+    center = get_inview_center(pointerArea)
 
     touch_chain.pointer_move(0, 0, origin=pointerArea) \
         .pointer_down(width=23, height=31, pressure=0.78, twist=355) \

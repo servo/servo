@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>An attribute's realm is fixed at creation and preserved across adoption</title>
+<link rel=help href="https://dom.spec.whatwg.org/#create-an-attribute">
+<link rel=help href="https://dom.spec.whatwg.org/#concept-node-adopt">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<body>
+<iframe></iframe>
+<script>
+const inner = document.querySelector("iframe").contentWindow;
+
+test(() => {
+  const element = inner.document.createElement("div");
+  element.setAttribute("before", "");
+  document.body.appendChild(element);
+  element.setAttribute("after", "");
+  assert_true(element.getAttributeNode("before") instanceof inner.Attr, "added before adoption");
+  assert_true(element.getAttributeNode("after") instanceof Attr, "added after adoption");
+}, "Attribute takes the realm of the element's node document when it is added");
+</script>

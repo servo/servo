@@ -91,3 +91,551 @@
     assert_approx_equals(readback.data[0], 5, kEpsilon);
     assert_approx_equals(readback.data[1], 250, kEpsilon);
     assert_approx_equals(readback.data[2], 128, kEpsilon);
+
+# The 2d.color.type.float16.* tests check that each part of the 2D canvas API
+# works on a canvas whose colorType is "float16", in each predefined color
+# space.
+#
+# Most of them draw with color components of 0.1, 0.3, 0.5, 0.7 or 0.9. These
+# values sit exactly halfway between two 8-bit steps (for instance 0.3 * 255 =
+# 76.5), so storing them with 8 bits of precision is off by 0.5 / 255. The
+# tolerance used when reading back float16 data is below that error, so the
+# tests fail if any step of the drawing loses the float16 precision.
+#
+# Colors are given in the color space of the canvas, and read back in that same
+# color space, so no color space conversion is involved.
+
+- name: 2d.color.type.float16.fillRect
+  desc: fillRect() keeps float16 precision in a {{ cs }} canvas
+  attributes: &float16-attributes >-
+    {colorSpace: "{{ cs }}", colorType: "float16"{{ extra_attributes }}}
+  helpers: &float16-helpers |-
+    const colorSpace = '{{ cs }}';
+    // A CSS color in the color space of the canvas.
+    function color(r, g, b, a = 1) {
+      return `color(${colorSpace} ${r} ${g} ${b} / ${a})`;
+    }
+    // Below the 0.5 / 255 error of 8-bit storage, for values up to 1.
+    function tolerance(value) {
+      return Math.max(1, Math.abs(value)) / 640;
+    }
+    function assertPixel(context, x, y, expected, label) {
+      const data = context.getImageData(x, y, 1, 1, {pixelFormat: 'rgba-float16'}).data;
+      for (let c = 0; c < 4; ++c) {
+        assert_approx_equals(data[c], expected[c], tolerance(expected[c]),
+                             `${label}: pixel (${x}, ${y}) channel ${c}`);
+      }
+    }
+    // A float16 canvas in the same color space, usable in windows and workers.
+    function newFloat16Context(width, height) {
+      return new OffscreenCanvas(width, height).getContext(
+          '2d', {colorSpace, colorType: 'float16'});
+    }
+  code: |
+    {{ helpers }}
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillRect(0, 0, 100, 50);
+    assertPixel(ctx, 50, 25, [0.3, 0.5, 0.7, 1], 'fillRect');
+
+    ctx.fillStyle = color(0.9, 0.1, 0.3, 0.5);
+    ctx.clearRect(0, 0, 100, 50);
+    ctx.fillRect(0, 0, 100, 50);
+    assertPixel(ctx, 50, 25, [0.9, 0.1, 0.3, 0.5], 'fillRect with alpha');
+  variants_layout: [single_file]
+  variants: &float16-color-space-variants
+  - srgb:
+      cs: srgb
+    srgb-linear:
+      cs: srgb-linear
+    display-p3:
+      cs: display-p3
+    display-p3-linear:
+      cs: display-p3-linear
+
+- name: 2d.color.type.float16.strokeRect
+  desc: strokeRect() keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.strokeStyle = color(0.3, 0.5, 0.7);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(20, 5, 60, 40);
+    // The stroke along the left edge covers x in [15, 25], and the area inside
+    // the stroke is x in [25, 75] and y in [10, 40].
+    assertPixel(ctx, 20, 25, [0.3, 0.5, 0.7, 1], 'strokeRect');
+    assertPixel(ctx, 50, 25, [0, 0, 0, 0], 'inside the stroke');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.clearRect
+  desc: clearRect() clears pixels of a {{ cs }} float16 canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillRect(0, 0, 100, 50);
+    ctx.clearRect(50, 0, 50, 50);
+    assertPixel(ctx, 25, 25, [0.3, 0.5, 0.7, 1], 'outside the cleared area');
+    assertPixel(ctx, 75, 25, [0, 0, 0, 0], 'inside the cleared area');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.path.fill
+  desc: fill() of each kind of path segment keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    // Each shape covers the pixel (50, 25).
+    const shapes = {
+      rect: () => ctx.rect(10, 5, 80, 40),
+      lineTo: () => { ctx.moveTo(10, 5); ctx.lineTo(90, 5); ctx.lineTo(50, 45); },
+      arc: () => ctx.arc(50, 25, 20, 0, 2 * Math.PI),
+      ellipse: () => ctx.ellipse(50, 25, 40, 20, 0, 0, 2 * Math.PI),
+      roundRect: () => ctx.roundRect(10, 5, 80, 40, 10),
+      arcTo: () => { ctx.moveTo(10, 5); ctx.arcTo(90, 5, 90, 45, 20); ctx.lineTo(10, 45); },
+      quadraticCurveTo: () => { ctx.moveTo(10, 45); ctx.quadraticCurveTo(50, -15, 90, 45); },
+      bezierCurveTo: () => { ctx.moveTo(10, 45); ctx.bezierCurveTo(10, 0, 90, 0, 90, 45); },
+    };
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    for (const [name, addShape] of Object.entries(shapes)) {
+      ctx.clearRect(0, 0, 100, 50);
+      ctx.beginPath();
+      addShape();
+      ctx.fill();
+      assertPixel(ctx, 50, 25, [0.3, 0.5, 0.7, 1], name);
+    }
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.path.stroke
+  desc: stroke() keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.strokeStyle = color(0.3, 0.5, 0.7);
+    ctx.lineWidth = 20;
+    ctx.beginPath();
+    ctx.moveTo(0, 25);
+    ctx.lineTo(100, 25);
+    ctx.stroke();
+    assertPixel(ctx, 50, 25, [0.3, 0.5, 0.7, 1], 'line');
+
+    ctx.clearRect(0, 0, 100, 50);
+    ctx.beginPath();
+    ctx.arc(50, 25, 15, 0, 2 * Math.PI);
+    ctx.stroke();
+    assertPixel(ctx, 50, 10, [0.3, 0.5, 0.7, 1], 'arc');
+    assertPixel(ctx, 50, 25, [0, 0, 0, 0], 'inside the arc');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.path2d
+  desc: Filling and stroking a Path2D keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fill(new Path2D('M 10 5 h 80 v 40 h -80 Z'));
+    assertPixel(ctx, 50, 25, [0.3, 0.5, 0.7, 1], 'fill');
+
+    ctx.clearRect(0, 0, 100, 50);
+    ctx.strokeStyle = color(0.9, 0.1, 0.5);
+    ctx.lineWidth = 20;
+    ctx.stroke(new Path2D('M 0 25 H 100'));
+    assertPixel(ctx, 50, 25, [0.9, 0.1, 0.5, 1], 'stroke');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.clip
+  desc: Drawing through a clip keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.fillStyle = color(0.9, 0.1, 0.5);
+    ctx.fillRect(0, 0, 100, 50);
+    ctx.beginPath();
+    ctx.rect(0, 0, 50, 50);
+    ctx.clip();
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillRect(0, 0, 100, 50);
+    assertPixel(ctx, 25, 25, [0.3, 0.5, 0.7, 1], 'inside the clip');
+    assertPixel(ctx, 75, 25, [0.9, 0.1, 0.5, 1], 'outside the clip');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.text
+  desc: fillText() and strokeText() keep float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  fonts:
+  - CanvasTest
+  test_type: promise
+  code: |
+    {{ helpers }}
+    {% if canvas_type == 'HtmlCanvas' %}
+    await document.fonts.ready;
+    {% else %}
+    {% set root = 'self' if canvas_type == 'Worker' else 'document' %}
+    const font = new FontFace('CanvasTest', "url('/fonts/CanvasTest.ttf')");
+    font.load();
+    {{ root }}.fonts.add(font);
+    await {{ root }}.fonts.ready;
+    {% endif %}
+    // Each CanvasTest 'A' glyph is a filled square, and at this size two of
+    // them cover the whole canvas.
+    ctx.font = '67px CanvasTest';
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillText('AA', 0, 50);
+    assertPixel(ctx, 25, 25, [0.3, 0.5, 0.7, 1], 'fillText');
+    assertPixel(ctx, 75, 25, [0.3, 0.5, 0.7, 1], 'fillText');
+
+    // A stroke wider than the glyph covers its center.
+    ctx.clearRect(0, 0, 100, 50);
+    ctx.font = '20px CanvasTest';
+    ctx.strokeStyle = color(0.9, 0.1, 0.5);
+    ctx.lineWidth = 40;
+    ctx.strokeText('A', 40, 35);
+    assertPixel(ctx, 48, 28, [0.9, 0.1, 0.5, 1], 'strokeText');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.transform
+  desc: Drawing with a transformation keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.translate(50, 0);
+    ctx.scale(0.5, 1);
+    ctx.fillRect(0, 0, 50, 50);
+    assertPixel(ctx, 40, 25, [0, 0, 0, 0], 'translate and scale');
+    assertPixel(ctx, 60, 25, [0.3, 0.5, 0.7, 1], 'translate and scale');
+    assertPixel(ctx, 90, 25, [0, 0, 0, 0], 'translate and scale');
+
+    ctx.clearRect(-100, -100, 400, 400);
+    // A quarter turn around the origin, then a translation by (100, 0).
+    ctx.setTransform(0, 1, -1, 0, 100, 0);
+    ctx.fillRect(0, 0, 50, 50);
+    ctx.resetTransform();
+    assertPixel(ctx, 25, 25, [0, 0, 0, 0], 'setTransform');
+    assertPixel(ctx, 75, 25, [0.3, 0.5, 0.7, 1], 'setTransform');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.globalAlpha
+  desc: globalAlpha keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(0, 0, 100, 50);
+    assertPixel(ctx, 50, 25, [0.3, 0.5, 0.7, 0.5], 'globalAlpha = 0.5');
+
+    ctx.clearRect(0, 0, 100, 50);
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = color(0.9, 0.1, 0.5, 0.5);
+    ctx.fillRect(0, 0, 100, 50);
+    // The resulting alpha of 0.3 is also halfway between two 8-bit steps.
+    assertPixel(ctx, 50, 25, [0.9, 0.1, 0.5, 0.3], 'globalAlpha = 0.6');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.globalCompositeOperation
+  desc: Compositing and blending keep float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    // Each case draws `source` over an opaque `destination`, and the result
+    // is computed on the color values of the canvas color space.
+    const cases = [
+      {operation: 'source-over', destination: [0.2, 0.4, 0.6], source: [0.4, 0.6, 0.8], alpha: 0.5,
+       expected: [0.3, 0.5, 0.7, 1]},
+      {operation: 'lighter', destination: [0.1, 0.2, 0.3], source: [0.2, 0.3, 0.4], alpha: 1,
+       expected: [0.3, 0.5, 0.7, 1]},
+      {operation: 'multiply', destination: [0.5, 0.625, 0.875], source: [0.6, 0.8, 0.8], alpha: 1,
+       expected: [0.3, 0.5, 0.7, 1]},
+      {operation: 'copy', destination: [0.2, 0.4, 0.6], source: [0.3, 0.5, 0.7], alpha: 0.5,
+       expected: [0.3, 0.5, 0.7, 0.5]},
+    ];
+    for (const {operation, destination, source, alpha, expected} of cases) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, 100, 50);
+      ctx.fillStyle = color(...destination);
+      ctx.fillRect(0, 0, 100, 50);
+      ctx.globalCompositeOperation = operation;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color(...source);
+      ctx.fillRect(0, 0, 100, 50);
+      assertPixel(ctx, 50, 25, expected, operation);
+    }
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.gradient
+  desc: Gradients keep float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    // Across this narrow range, 8-bit storage has at most 6 distinct values,
+    // and float16 has about 40.
+    const start = 0.5;
+    const end = 0.52;
+    function checkRamp(label, values) {
+      for (let i = 1; i < values.length; ++i)
+        assert_greater_than_equal(values[i], values[i - 1], `${label}: value ${i} is not decreasing`);
+      assert_approx_equals(values[0], start, 0.002, `${label}: first value`);
+      assert_approx_equals(values[values.length - 1], end, 0.002, `${label}: last value`);
+      assert_greater_than_equal(new Set(values).size, 20, `${label}: number of distinct values`);
+    }
+    function addStops(gradient) {
+      gradient.addColorStop(0, color(start, start, start));
+      gradient.addColorStop(1, color(end, end, end));
+      return gradient;
+    }
+
+    ctx.fillStyle = addStops(ctx.createLinearGradient(0, 0, 100, 0));
+    ctx.fillRect(0, 0, 100, 50);
+    let data = ctx.getImageData(0, 25, 100, 1, {pixelFormat: 'rgba-float16'}).data;
+    checkRamp('linear gradient', Array.from({length: 100}, (_, x) => data[4 * x]));
+
+    ctx.clearRect(0, 0, 100, 50);
+    ctx.fillStyle = addStops(ctx.createRadialGradient(0, 25, 0, 0, 25, 100));
+    ctx.fillRect(0, 0, 100, 50);
+    data = ctx.getImageData(0, 25, 100, 1, {pixelFormat: 'rgba-float16'}).data;
+    checkRamp('radial gradient', Array.from({length: 100}, (_, x) => data[4 * x]));
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.pattern
+  desc: A pattern from a float16 canvas keeps float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    const source = newFloat16Context(10, 10);
+    source.fillStyle = color(0.3, 0.5, 0.7);
+    source.fillRect(0, 0, 10, 10);
+    ctx.fillStyle = ctx.createPattern(source.canvas, 'repeat');
+    ctx.fillRect(0, 0, 100, 50);
+    assertPixel(ctx, 55, 25, [0.3, 0.5, 0.7, 1], 'pattern');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.shadow
+  desc: Shadows keep float16 precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.shadowColor = color(0.3, 0.5, 0.7);
+    ctx.shadowOffsetX = 50;
+    ctx.fillStyle = color(0.9, 0.1, 0.5);
+    ctx.fillRect(0, 0, 50, 50);
+    assertPixel(ctx, 25, 25, [0.9, 0.1, 0.5, 1], 'shape');
+    assertPixel(ctx, 75, 25, [0.3, 0.5, 0.7, 1], 'shadow');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.drawImage.canvas
+  desc: drawImage() of a float16 canvas keeps its precision and range in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    const source = newFloat16Context(2, 1);
+    source.fillStyle = color(0.3, 0.5, 0.7);
+    source.fillRect(0, 0, 1, 1);
+    const extended = [2, 0.5, -0.5, 1];
+    source.putImageData(new ImageData(new Float16Array(extended), 1, 1,
+                                      {colorSpace, pixelFormat: 'rgba-float16'}), 1, 0);
+    ctx.drawImage(source.canvas, 0, 0);
+    assertPixel(ctx, 0, 0, [0.3, 0.5, 0.7, 1], 'value in [0, 1]');
+    assertPixel(ctx, 1, 0, extended, 'value outside [0, 1]');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.createImageBitmap
+  desc: Drawing an ImageBitmap of float16 data keeps its precision in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  test_type: promise
+  code: |
+    {{ helpers }}
+    const source = newFloat16Context(1, 1);
+    source.fillStyle = color(0.3, 0.5, 0.7);
+    source.fillRect(0, 0, 1, 1);
+    ctx.drawImage(await createImageBitmap(source.canvas), 0, 0);
+    assertPixel(ctx, 0, 0, [0.3, 0.5, 0.7, 1], 'ImageBitmap of a float16 canvas');
+
+    const imageData = new ImageData(new Float16Array([0.9, 0.1, 0.5, 1]), 1, 1,
+                                    {colorSpace, pixelFormat: 'rgba-float16'});
+    ctx.drawImage(await createImageBitmap(imageData), 1, 0);
+    assertPixel(ctx, 1, 0, [0.9, 0.1, 0.5, 1], 'ImageBitmap of float16 ImageData');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.transferToImageBitmap
+  desc: Drawing the ImageBitmap transferred from a float16 OffscreenCanvas keeps its precision in a {{ cs }} canvas
+  canvas_types: ['OffscreenCanvas', 'Worker']
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    const source = newFloat16Context(1, 1);
+    source.fillStyle = color(0.3, 0.5, 0.7);
+    source.fillRect(0, 0, 1, 1);
+    ctx.drawImage(source.canvas.transferToImageBitmap(), 0, 0);
+    assertPixel(ctx, 0, 0, [0.3, 0.5, 0.7, 1], 'transferToImageBitmap');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.imageData.float16
+  desc: putImageData() and getImageData() with rgba-float16 data keep float16 precision and range in a {{ cs }} canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    const pixels = [
+      [0.3, 0.5, 0.7, 1],
+      [2, -0.5, 0.25, 1],
+      [0.9, 0.1, 0.5, 0.5],
+    ];
+    const imageData = new ImageData(new Float16Array(pixels.flat()), pixels.length, 1,
+                                    {colorSpace, pixelFormat: 'rgba-float16'});
+    ctx.putImageData(imageData, 0, 0);
+    pixels.forEach((pixel, x) => assertPixel(ctx, x, 0, pixel, 'putImageData'));
+
+    const readback = ctx.getImageData(0, 0, pixels.length, 1, {pixelFormat: 'rgba-float16'});
+    @assert readback.pixelFormat === 'rgba-float16';
+    @assert readback.colorSpace === colorSpace;
+    @assert readback.data instanceof Float16Array;
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.imageData.unorm8
+  desc: putImageData() and getImageData() with rgba-unorm8 data convert to and from a {{ cs }} float16 canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    // 8-bit values are stored exactly enough to be read back as float16.
+    const bytes = [77, 128, 179, 255];
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(bytes), 1, 1, {colorSpace}), 0, 0);
+    assertPixel(ctx, 0, 0, bytes.map(v => v / 255), 'rgba-unorm8 put');
+
+    // Reading float16 colors as 8-bit values rounds them to an 8-bit step.
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillRect(1, 0, 1, 1);
+    const data = ctx.getImageData(1, 0, 1, 1, {pixelFormat: 'rgba-unorm8'}).data;
+    @assert data instanceof Uint8ClampedArray;
+    [76.5, 127.5, 178.5, 255].forEach((expected, c) => {
+      assert_approx_equals(data[c], expected, 0.5, `rgba-unorm8 get: channel ${c}`);
+    });
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.imageData.defaultPixelFormat
+  desc: createImageData() and getImageData() default to rgba-unorm8 in a {{ cs }} float16 canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    // The pixelFormat of ImageDataSettings defaults to "rgba-unorm8", whatever
+    // the colorType of the canvas.
+    const imageDatas = {
+      'createImageData(sw, sh)': ctx.createImageData(1, 1),
+      'createImageData(sw, sh, {})': ctx.createImageData(1, 1, {}),
+      'getImageData(sx, sy, sw, sh)': ctx.getImageData(0, 0, 1, 1),
+      'getImageData(sx, sy, sw, sh, {})': ctx.getImageData(0, 0, 1, 1, {}),
+    };
+    for (const [label, imageData] of Object.entries(imageDatas)) {
+      assert_equals(imageData.pixelFormat, 'rgba-unorm8', `${label}: pixelFormat`);
+      assert_true(imageData.data instanceof Uint8ClampedArray, `${label}: data is a Uint8ClampedArray`);
+      assert_equals(imageData.colorSpace, colorSpace, `${label}: colorSpace`);
+    }
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.resize
+  desc: Resizing a {{ cs }} float16 canvas keeps its color type
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    canvas.width = 50;
+    canvas.height = 20;
+    @assert ctx.getContextAttributes().colorType === 'float16';
+    @assert ctx.getContextAttributes().colorSpace === colorSpace;
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillRect(0, 0, 50, 20);
+    assertPixel(ctx, 25, 10, [0.3, 0.5, 0.7, 1], 'after resizing');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.reset
+  desc: reset() keeps the color type of a {{ cs }} float16 canvas
+  attributes: *float16-attributes
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    ctx.fillStyle = color(0.9, 0.1, 0.5);
+    ctx.fillRect(0, 0, 100, 50);
+    ctx.reset();
+    @assert ctx.getContextAttributes().colorType === 'float16';
+    @assert ctx.getContextAttributes().colorSpace === colorSpace;
+    assertPixel(ctx, 50, 25, [0, 0, 0, 0], 'after reset()');
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillRect(0, 0, 100, 50);
+    assertPixel(ctx, 50, 25, [0.3, 0.5, 0.7, 1], 'drawing after reset()');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.toneMapping.extended
+  desc: The extended tone mapping mode does not change the color values of a {{ cs }} float16 canvas
+  attributes: *float16-attributes
+  extra_attributes: ', toneMapping: {mode: "extended"}'
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    @assert ctx.getContextAttributes().toneMapping.mode === 'extended';
+    ctx.fillStyle = color(0.3, 0.5, 0.7);
+    ctx.fillRect(0, 0, 1, 1);
+    assertPixel(ctx, 0, 0, [0.3, 0.5, 0.7, 1], 'fillRect');
+    const extended = [2, -0.5, 0.25, 1];
+    ctx.putImageData(new ImageData(new Float16Array(extended), 1, 1,
+                                   {colorSpace, pixelFormat: 'rgba-float16'}), 1, 0);
+    assertPixel(ctx, 1, 0, extended, 'putImageData outside [0, 1]');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants
+
+- name: 2d.color.type.float16.imageData.serialize
+  desc: Structured cloning keeps the pixelFormat and data of {{ cs }} rgba-float16 ImageData
+  helpers: *float16-helpers
+  code: |
+    {{ helpers }}
+    const values = [0.3, 0.5, 0.7, 1, 2, -0.5, 0.25, 0.5];
+    const original = new ImageData(new Float16Array(values), 2, 1,
+                                   {colorSpace, pixelFormat: 'rgba-float16'});
+    const clone = structuredClone(original);
+    @assert clone !== original;
+    @assert clone.pixelFormat === 'rgba-float16';
+    @assert clone.colorSpace === colorSpace;
+    @assert clone.width === 2;
+    @assert clone.height === 1;
+    @assert clone.data instanceof Float16Array;
+    @assert clone.data !== original.data;
+    assert_array_equals(Array.from(clone.data), Array.from(original.data), 'data');
+  variants_layout: [single_file]
+  variants: *float16-color-space-variants

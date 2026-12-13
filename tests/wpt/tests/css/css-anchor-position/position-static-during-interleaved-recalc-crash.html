@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>Crash when anchor-positioned element becomes static via radio</title>
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/">
+<link rel="help" href="https://crbug.com/591923433">
+<style>
+#target {
+  position: absolute;
+  position-anchor: --a;
+}
+#i:indeterminate + #target {
+  position: static;
+}
+</style>
+<input type="radio" name="g" id="o" checked>
+<input type="radio" name="g" id="i">
+<div id="target"><div id="child"></div></div>
+<script>
+document.body.offsetTop;
+
+// crbug.com/591923433: This makes #i indeterminate, but fails
+// to pick up 'position:static'.
+o.name = 'other';
+document.body.offsetTop;
+
+// crbug.com/591923433: We pick it up as a side effect of interleaved
+// OOF recalc.
+child.style.height = '1px';
+document.body.offsetTop;
+</script>

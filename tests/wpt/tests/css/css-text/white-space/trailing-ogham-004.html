@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text level 3 Test: trailing ogham space followed by collapsible spaces</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#white-space-phase-2">
+<link rel="match" href="reference/trailing-ogham-001-ref.html">
+<meta name="assert" content="A trailing ogham space mark is removed together with the collapsible space that follows it at the end of the line, also when the space is outside the inline box of the ogham space mark.">
+<style>
+div {
+    border: solid;
+    width: min-content;
+}
+.space { border-color: blue; }
+.space-outside-inline-box { border-color: orange; }
+</style>
+
+<p>Test passes if the content of the blue and orange boxes is identical to that of the black box.
+
+<div class=space>᚛ᚑᚌᚐᚋ᚜&#x1680; ᚛ᚑᚌᚐᚋ᚜</div>
+<div class=space-outside-inline-box><span>᚛ᚑᚌᚐᚋ᚜&#x1680;</span> ᚛ᚑᚌᚐᚋ᚜</div>
+<div class=ref>᚛ᚑᚌᚐᚋ᚜<br>᚛ᚑᚌᚐᚋ᚜</div>

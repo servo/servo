@@ -243,4 +243,206 @@
         'pseudoTarget should be null after event dispatch.');
     }, `event.pseudoTarget is preserved when clicking host ${pseudoType}::marker pseudo-element`);
   }
+
+  promise_test(async t => {
+    const host = document.createElement('div');
+    host.style.margin = '20px';
+    document.body.appendChild(host);
+    t.add_cleanup(() => host.remove());
+
+    const shadowRoot = host.attachShadow({ mode: 'closed' });
+    shadowRoot.innerHTML = `
+      <style>
+        #detached-inner::before {
+          content: "CLOSED";
+          display: block;
+          width: 100px;
+          height: 100px;
+          background: green;
+        }
+      </style>
+      <div id="detached-inner"></div>
+    `;
+    const inner = shadowRoot.getElementById('detached-inner');
+    const pseudo = inner.pseudo('::before');
+
+    let innerBeforeRemove = undefined;
+    let innerAfterRemove = undefined;
+    let hostPseudoTarget = undefined;
+    let docPseudoTarget = undefined;
+    let windowPseudoTarget = undefined;
+    let savedEvent = undefined;
+    let savedOverEvent = undefined;
+
+    host.addEventListener('pointerover', event => {
+      savedOverEvent = event;
+    }, { once: true });
+    inner.addEventListener('click', event => {
+      innerBeforeRemove = event.pseudoTarget;
+      savedEvent = event;
+      inner.remove();
+      innerAfterRemove = event.pseudoTarget;
+    }, { once: true });
+    host.addEventListener('click', event => {
+      hostPseudoTarget = event.pseudoTarget;
+    });
+    const docListener = event => {
+      if (event === savedEvent) {
+        docPseudoTarget = event.pseudoTarget;
+      }
+    };
+    const windowListener = event => {
+      if (event === savedEvent) {
+        windowPseudoTarget = event.pseudoTarget;
+      }
+    };
+    document.addEventListener('click', docListener);
+    window.addEventListener('click', windowListener);
+    t.add_cleanup(() => {
+      document.removeEventListener('click', docListener);
+      window.removeEventListener('click', windowListener);
+    });
+
+    inner.scrollIntoView();
+    const rect = inner.getBoundingClientRect();
+    await new test_driver.Actions()
+      .pointerMove(0, 0)
+      .pointerMove(Math.round(rect.left + 50), Math.round(rect.top + 50))
+      .pointerDown()
+      .pointerUp()
+      .send();
+
+    assert_equals(innerBeforeRemove, pseudo,
+      'Inside closed shadow DOM before removal: pseudoTarget should be the CSSPseudoElement');
+    assert_equals(innerAfterRemove, pseudo,
+      'Inside closed shadow DOM after removal: pseudoTarget should remain the CSSPseudoElement');
+    assert_false(inner.isConnected,
+      'Originating element should be detached during dispatch');
+    assert_equals(hostPseudoTarget, null,
+      'Outside closed shadow DOM on host after detachment: pseudoTarget should be null');
+    assert_equals(docPseudoTarget, null,
+      'Outside closed shadow DOM on document after detachment: pseudoTarget should be null');
+    assert_equals(windowPseudoTarget, null,
+      'Outside closed shadow DOM on window after detachment: pseudoTarget should be null');
+    assert_equals(savedEvent.pseudoTarget, null,
+      'After dispatch: pseudoTarget should be null');
+
+    let redispatchDirect = undefined;
+    inner.addEventListener('click', event => {
+      redispatchDirect = event.pseudoTarget;
+    });
+    inner.dispatchEvent(savedEvent);
+    assert_equals(redispatchDirect, null,
+      'Direct redispatch of saved event should have null pseudoTarget');
+
+    let redispatchHost = undefined;
+    host.addEventListener('again', event => {
+      redispatchHost = event.pseudoTarget;
+    });
+    savedEvent.initEvent('again', true, false);
+    host.dispatchEvent(savedEvent);
+    assert_equals(redispatchHost, null,
+      'Redispatching click event after initEvent on host should have null pseudoTarget');
+
+    assert_not_equals(savedOverEvent, undefined,
+      'pointerover listener on host should have fired');
+    let redispatchOverHost = undefined;
+    host.addEventListener('again-over', event => {
+      redispatchOverHost = event.pseudoTarget;
+    });
+    savedOverEvent.initEvent('again-over', true, false);
+    host.dispatchEvent(savedOverEvent);
+    assert_equals(redispatchOverHost, null,
+      'Redispatching pointerover event after initEvent on host should have null pseudoTarget');
+  }, 'event.pseudoTarget stays null outside closed shadow DOM when originating element is detached or event is redispatched');
+
+  promise_test(async t => {
+    const style = document.createElement('style');
+    style.textContent = `
+      #slotted-child::before {
+        content: "SLOTTED";
+        display: block;
+        width: 100px;
+        height: 100px;
+        background: purple;
+      }
+    `;
+    document.head.appendChild(style);
+    t.add_cleanup(() => style.remove());
+
+    const host = document.createElement('div');
+    host.style.margin = '20px';
+    const slotted = document.createElement('div');
+    slotted.id = 'slotted-child';
+    host.appendChild(slotted);
+    document.body.appendChild(host);
+    t.add_cleanup(() => host.remove());
+
+    const shadowRoot = host.attachShadow({ mode: 'open' });
+    shadowRoot.innerHTML = '<div id="wrapper"><slot></slot></div>';
+    const wrapper = shadowRoot.getElementById('wrapper');
+    const slot = shadowRoot.querySelector('slot');
+    const pseudo = slotted.pseudo('::before');
+
+    let slottedPseudoTarget = undefined;
+    let slotPseudoTarget = undefined;
+    let wrapperPseudoTarget = undefined;
+    let hostPseudoTarget = undefined;
+    let savedEvent = undefined;
+    let savedOverEvent = undefined;
+
+    slotted.addEventListener('pointerover', event => {
+      savedOverEvent = event;
+    }, { once: true });
+    slotted.addEventListener('click', event => {
+      slottedPseudoTarget = event.pseudoTarget;
+      savedEvent = event;
+    }, { once: true });
+    slot.addEventListener('click', event => {
+      slotPseudoTarget = event.pseudoTarget;
+    });
+    wrapper.addEventListener('click', event => {
+      wrapperPseudoTarget = event.pseudoTarget;
+    });
+    host.addEventListener('click', event => {
+      hostPseudoTarget = event.pseudoTarget;
+    });
+
+    slotted.scrollIntoView();
+    const rect = slotted.getBoundingClientRect();
+    await new test_driver.Actions()
+      .pointerMove(0, 0)
+      .pointerMove(Math.round(rect.left + 50), Math.round(rect.top + 50))
+      .pointerDown()
+      .pointerUp()
+      .send();
+
+    assert_equals(slottedPseudoTarget, pseudo,
+      'On slotted light-DOM element: pseudoTarget should be preserved');
+    assert_equals(slotPseudoTarget, pseudo,
+      'On shadow slot: pseudoTarget should be preserved');
+    assert_equals(wrapperPseudoTarget, pseudo,
+      'On shadow wrapper: pseudoTarget should be preserved');
+    assert_equals(hostPseudoTarget, pseudo,
+      'On shadow host: pseudoTarget should be preserved');
+
+    let redispatchOnElement = undefined;
+    slotted.addEventListener('click', event => {
+      redispatchOnElement = event.pseudoTarget;
+    });
+    slotted.dispatchEvent(savedEvent);
+    assert_equals(redispatchOnElement, null,
+      'Redispatching saved click event directly on originating element should have null pseudoTarget');
+
+    assert_not_equals(savedOverEvent, undefined,
+      'pointerover listener on slotted element should have fired');
+    let redispatchOverOnElement = undefined;
+    slotted.addEventListener('again-over', event => {
+      redispatchOverOnElement = event.pseudoTarget;
+    });
+    savedOverEvent.initEvent('again-over', true, false);
+    slotted.dispatchEvent(savedOverEvent);
+    assert_equals(redispatchOverOnElement, null,
+      'Redispatching saved pointerover event after initEvent on originating element should have null pseudoTarget');
+  }, 'event.pseudoTarget is preserved for slotted light-DOM element and cleared on redispatch');
 </script>

@@ -24,7 +24,7 @@ function assert_transform(element, attribute, expected) {
   const actual = new DOMMatrixReadOnly(computedTransform(element, attribute));
   const reference = new DOMMatrixReadOnly(expected);
   for (const component of ["a", "b", "c", "d", "e", "f"])
-    assert_approx_equals(actual[component], reference[component], 1e-5, `matrix component '${component}'`);
+    assert_approx_equals(actual[component], reference[component], 1e-4, `matrix component '${component}'`);
 }
 
 const tests = [

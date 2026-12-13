@@ -1,0 +1,63 @@
+.test-case {
+  min-height: 260px;
+}
+.lanes {
+  position: relative;
+}
+.lanes.rows {
+  inline-size: 180px;
+}
+.lanes > div {
+  outline: 1px solid #666;
+  background: #eee;
+}
+.lanes > .oof,
+.lanes > .absolute,
+.lanes > .fixed,
+.all-oof > div,
+.absolute,
+.fixed {
+  box-sizing: border-box;
+  width: 80px;
+  height: 28px;
+  padding: 2px;
+  border: 2px solid #06c;
+  outline: none;
+  background: #e8f4ff;
+  color: #000;
+  font: 14px/20px monospace;
+  writing-mode: horizontal-tb;
+  direction: ltr;
+  white-space: nowrap;
+}
+.lanes > .oof {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.absolute {
+  position: absolute;
+  inset: 0 auto auto 220px;
+}
+.lanes > .fixed,
+.fixed {
+  position: fixed;
+  inset: 0 auto auto 320px;
+  border-color: #609;
+  background: #f4e8ff;
+}
+#abs2,
+#fix2 {
+  top: 40px;
+}
+#abs2,
+#fix2,
+#o2 {
+  border-style: dashed;
+}
+#sa,
+#sf {
+  top: 80px;
+}
+.oof-fragmentainers {
+  width: 560px;
+}

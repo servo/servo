@@ -1725,15 +1725,42 @@ const testExportToGPU = (testName, dataType, powerPreference) => {
       return;
     }
 
+    const mlTensorInput = await mlContext.createExportableTensor(
+        {dataType, shape, writable: true}, gpuDevice);
+    const mlTensorOutput = await mlContext.createExportableTensor(
+        {dataType, shape, readable: true}, gpuDevice);
+
+    for (const value of [1.0, 2.0, 3.0]) {
+      const inputData = new typedArray(sizeOfShape(shape)).fill(value);
+      mlContext.writeTensor(mlTensorInput, inputData);
+
+      const gpuTensorBufferInput = mlContext.exportToGPU(mlTensorInput);
+      const gpuTensorBufferOutput = mlContext.exportToGPU(mlTensorOutput);
+      dispatchGPU(gpuDevice, gpuComputePipeline, gpuTensorBufferInput,
+                  gpuTensorBufferOutput, inputData);
+
+      gpuTensorBufferInput.destroy();
+      gpuTensorBufferOutput.destroy();
+
+      await assert_tensor_data_equals(mlContext, mlTensorOutput,
+                                      inputData.map(x => x + 1));
+    }
+  }, `${testName} / dispatch gpu then read tensor repeatedly`);
+
+  promise_test(async () => {
+    if (!isExportToGPUSupported) {
+      return;
+    }
+
     // Initialize the tensor buffers from WebNN.
     let mlTensorInput = await mlContext.createExportableTensor(
         {dataType, shape, writable: true}, gpuDevice);
 
-    const inputData = new typedArray(sizeOfShape(shape)).fill(1.0);
-    mlContext.writeTensor(mlTensorInput, inputData);
-
     let mlTensorOutput = await mlContext.createExportableTensor(
         {dataType, shape, readable: true}, gpuDevice);
+
+    const initialInputData = new typedArray(sizeOfShape(shape)).fill(1.0);
+    mlContext.writeTensor(mlTensorInput, initialInputData);
 
     let gpuTensorBufferInput = mlContext.exportToGPU(mlTensorInput);
     let gpuTensorBufferOutput = mlContext.exportToGPU(mlTensorOutput);
@@ -1749,9 +1776,24 @@ const testExportToGPU = (testName, dataType, powerPreference) => {
         {
           'output': mlTensorOutput,
         });
+    await assert_tensor_data_equals(mlContext, mlTensorOutput,
+                                    initialInputData.map(x => x + x));
 
-    await assert_tensor_data_equals(
-        mlContext, mlTensorOutput, inputData.map(x => x + 1));
+    for (const value of [2.0, 3.0]) {
+      const inputData = new typedArray(sizeOfShape(shape)).fill(value);
+      mlContext.writeTensor(mlTensorInput, inputData);
+
+      mlContext.dispatch(mlGraph, {
+        'lhs': mlTensorInput,
+        'rhs': mlTensorInput,
+      },
+                         {
+                           'output': mlTensorOutput,
+                         });
+
+      await assert_tensor_data_equals(mlContext, mlTensorOutput,
+                                      inputData.map(x => x + x));
+    }
   }, `${testName} / webnn dispatch only`);
 
   promise_test(async () => {

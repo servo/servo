@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="timeout" content="long">
+  <title>CSP frame-ancestors enforcement for cross-site and nested service worker responses</title>
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+"use strict";
+
+const EMBEDDER_ORIGIN = "https://{{host}}:{{ports[https][0]}}";
+const CROSS_SITE_ORIGIN = "https://{{hosts[alt][]}}:{{ports[https][0]}}";
+const SUPPORT_PATH = "/content-security-policy/frame-ancestors/support";
+
+let nextId = 0;
+function uniqueId(prefix) {
+  return `${prefix}-${++nextId}`;
+}
+
+function waitForMessage(id, expectedState) {
+  return new Promise(resolve => {
+    window.addEventListener("message", function onMessage(event) {
+      if (event.data && event.data.id === id && event.data.state === expectedState) {
+        window.removeEventListener("message", onMessage);
+        resolve(event.data);
+      }
+    });
+  });
+}
+
+async function registerServiceWorkerOnOrigin(origin) {
+  const id = uniqueId("register");
+  const iframe = document.createElement("iframe");
+  const registered = waitForMessage(id, "registered");
+  const params = new URLSearchParams({ action: "register", id });
+  iframe.src = `${origin}${SUPPORT_PATH}/service-worker-frame-helper.html?${params}`;
+  document.body.appendChild(iframe);
+  await registered;
+  iframe.remove();
+}
+
+function swFrameURL(origin, id, policy) {
+  const params = new URLSearchParams({ id, policy });
+  return `${origin}${SUPPORT_PATH}/sw-scope/frame.html?${params}`;
+}
+
+async function expectFrameBlocked(t, iframe, id, startNavigation) {
+  let didLoadDocument = false;
+  function onMessage(event) {
+    if (event.data && event.data.id === id && event.data.state === "loaded")
+      didLoadDocument = true;
+  }
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  const loadSettled = new Promise(resolve => {
+    iframe.addEventListener("load", () => t.step_timeout(resolve, 0), { once: true });
+  });
+  startNavigation();
+  await loadSettled;
+  assert_false(didLoadDocument, "Service worker response disallowed by frame-ancestors should be blocked.");
+}
+
+async function expectFrameAllowed(iframe, id, startNavigation) {
+  const loaded = waitForMessage(id, "loaded");
+  const loadEvent = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  startNavigation();
+  await Promise.all([loaded, loadEvent]);
+}
+
+async function createCommittedCrossSiteFrame(t) {
+  const bootstrapId = uniqueId("committed-bootstrap");
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+
+  const bootstrapDone = Promise.all([
+    waitForMessage(bootstrapId, "ready"),
+    new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }))
+  ]);
+  iframe.src = `${CROSS_SITE_ORIGIN}${SUPPORT_PATH}/service-worker-frame-helper.html?action=bootstrap&id=${bootstrapId}`;
+  document.body.appendChild(iframe);
+  await bootstrapDone;
+  return { iframe, bootstrapId };
+}
+
+async function runNestedFrameTest(t, policy, { expectAllowed }) {
+  const innerId = uniqueId("aba-inner");
+  const outerId = uniqueId("aba-outer");
+
+  const outer = document.createElement("iframe");
+  t.add_cleanup(() => outer.remove());
+
+  const innerSrc = swFrameURL(EMBEDDER_ORIGIN, innerId, policy);
+  const outerParams = new URLSearchParams({ action: "nest", id: outerId, src: innerSrc });
+
+  if (expectAllowed) {
+    const loaded = waitForMessage(innerId, "loaded");
+    const childOnload = waitForMessage(outerId, "child-onload");
+    outer.src = `${CROSS_SITE_ORIGIN}${SUPPORT_PATH}/service-worker-frame-helper.html?${outerParams}`;
+    document.body.appendChild(outer);
+    await Promise.all([loaded, childOnload]);
+    return;
+  }
+
+  let innerLoaded = false;
+  function onMessage(event) {
+    if (event.data && event.data.id === innerId && event.data.state === "loaded")
+      innerLoaded = true;
+  }
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  const childOnload = waitForMessage(outerId, "child-onload");
+  outer.src = `${CROSS_SITE_ORIGIN}${SUPPORT_PATH}/service-worker-frame-helper.html?${outerParams}`;
+  document.body.appendChild(outer);
+  await childOnload;
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_false(innerLoaded, "Nested iframe disallowed by frame-ancestors should be blocked.");
+}
+
+promise_setup(async () => {
+  await registerServiceWorkerOnOrigin(CROSS_SITE_ORIGIN);
+  await registerServiceWorkerOnOrigin(EMBEDDER_ORIGIN);
+});
+
+// Provisional cross-site subframe path (frame is not in the frame tree yet).
+promise_test(async t => {
+  const id = uniqueId("cross-site-block");
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+
+  await expectFrameBlocked(t, iframe, id, () => {
+    iframe.src = swFrameURL(CROSS_SITE_ORIGIN, id, "'none'");
+    document.body.appendChild(iframe);
+  });
+}, "A 'frame-ancestors' CSP directive of 'none' on a cross-site service worker response blocks a new iframe.");
+
+promise_test(async t => {
+  const id = uniqueId("cross-site-allow");
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+
+  await expectFrameAllowed(iframe, id, () => {
+    iframe.src = swFrameURL(CROSS_SITE_ORIGIN, id, EMBEDDER_ORIGIN);
+    document.body.appendChild(iframe);
+  });
+}, "A 'frame-ancestors' CSP directive matching the embedder on a cross-site service worker response allows a new iframe.");
+
+// Committed cross-site subframe path (frame is in the frame tree with a remote parent).
+promise_test(async t => {
+  const { iframe, bootstrapId } = await createCommittedCrossSiteFrame(t);
+  const navId = uniqueId("committed-block");
+
+  await expectFrameBlocked(t, iframe, navId, () => {
+    iframe.contentWindow.postMessage({
+      id: bootstrapId,
+      navigateTo: swFrameURL(CROSS_SITE_ORIGIN, navId, "'none'")
+    }, "*");
+  });
+}, "A 'frame-ancestors' CSP directive of 'none' on a service worker response blocks same-site navigation in an already-committed cross-site iframe.");
+
+promise_test(async t => {
+  const { iframe, bootstrapId } = await createCommittedCrossSiteFrame(t);
+  const navId = uniqueId("committed-allow");
+
+  await expectFrameAllowed(iframe, navId, () => {
+    iframe.contentWindow.postMessage({
+      id: bootstrapId,
+      navigateTo: swFrameURL(CROSS_SITE_ORIGIN, navId, EMBEDDER_ORIGIN)
+    }, "*");
+  });
+}, "A 'frame-ancestors' CSP directive matching the embedder on a service worker response allows same-site navigation in an already-committed cross-site iframe.");
+
+// Nested A -> B -> A path (provisional inner frame walking remote parent B then local top-level A).
+promise_test(async t => {
+  await runNestedFrameTest(t, "'self'", { expectAllowed: false });
+}, "A 'frame-ancestors' CSP directive of 'self' on a service worker response blocks nested A -> B -> A framing across sites.");
+
+promise_test(async t => {
+  await runNestedFrameTest(t, CROSS_SITE_ORIGIN, { expectAllowed: false });
+}, "A 'frame-ancestors' CSP directive allowing only the cross-site parent on a service worker response blocks nested A -> B -> A framing due to the top-level ancestor.");
+
+promise_test(async t => {
+  await runNestedFrameTest(t, `'self' ${CROSS_SITE_ORIGIN}`, { expectAllowed: true });
+}, "A 'frame-ancestors' CSP directive allowing both 'self' and the cross-site parent on a service worker response allows nested A -> B -> A framing.");
+</script>
+</body>
+</html>

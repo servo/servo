@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Cloned box decorations on auto-sized column grid-lanes container</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-axis-pagination">
+<link rel="help" href="https://drafts.csswg.org/css-break/#break-decoration">
+<link rel="match" href="../../../reference/ref-filled-green-100px-square.xht">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="columns:4; column-fill:auto; gap:0; width:100px; height:100px; background:red;">
+  <div style="display:grid-lanes; grid-template-columns:1fr 1fr; border:10px solid green; box-decoration-break:clone; background:red;">
+    <div style="height:160px; background:green;"></div>
+    <div style="height:160px; background:green;"></div>
+    <div style="height:160px; background:green;"></div>
+    <div style="height:160px; background:green;"></div>
+  </div>
+</div>

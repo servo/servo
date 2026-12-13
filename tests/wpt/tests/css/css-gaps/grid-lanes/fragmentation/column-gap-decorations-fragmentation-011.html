@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: dense packing across fragmentainers in column grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#fragmentation">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-dense-packing">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-011-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 3;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 700px;
+    height: 100px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(3, 60px);
+    grid-auto-flow: dense;
+    grid-lanes-pack: dense;
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid gold;
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .third { grid-column: 3; }
+  .lanes > .span { grid-column: 1 / -1; height: 40px; background: rgb(138 109 240 / 50%); }
+  .lanes > .dense-span { grid-column: span 2; height: 60px; background: rgb(31 157 107 / 50%); }
+  .lanes > .packed { background: #1f9d6b; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 40px"></div>
+    <div class="third" style="height: 220px"></div>
+    <div class="span"></div>
+    <div class="dense-span"></div>
+    <div class="packed" style="height: 40px"></div>
+    <div class="packed" style="height: 80px"></div>
+    <div class="packed" style="height: 40px"></div>
+  </div>
+</div>

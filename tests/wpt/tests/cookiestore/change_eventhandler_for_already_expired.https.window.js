@@ -18,7 +18,7 @@ cookie_test(async t => {
   await verifyCookieChangeEvent(
     eventPromise,
     {deleted: [], changed: [{name: 'alt-cookie', value: 'IGNORE'}]},
-    'Deletion not observed after document.cookie sets already-expired cookie');
+    'Deletion not observed after cookieStore.set sets already-expired cookie');
 }, 'CookieStore setting already-expired cookie should not be observed');
 
 cookie_test(async t => {
@@ -37,5 +37,5 @@ cookie_test(async t => {
   await verifyCookieChangeEvent(
     eventPromise,
     {deleted: [], changed: [{name: 'alt-cookie', value: 'IGNORE'}]},
-    'Deletion not observed after document.cookie sets already-expired cookie');
+    'Deletion not observed after cookieStore.set sets already-expired partitioned cookie');
 }, 'CookieStore setting already-expired partitioned cookie should not be observed');

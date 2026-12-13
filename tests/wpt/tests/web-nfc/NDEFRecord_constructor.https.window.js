@@ -102,6 +102,12 @@ test(() => {
 }, 'NDEFRecord constructor with empty record type');
 
 test(() => {
+  const record = new NDEFRecord(createRecord('empty', test_buffer_data));
+  assert_equals(record.recordType, 'empty', 'recordType');
+  assert_equals(record.data, null, 'data');
+}, 'NDEFRecord constructor with empty record type ignores data');
+
+test(() => {
   const record = new NDEFRecord(createTextRecord(test_text_data));
   assert_equals(record.recordType, 'text', 'recordType');
   assert_equals(record.mediaType, null, 'mediaType');

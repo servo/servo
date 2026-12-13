@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: MouseEvent, PointerEvent, and FocusEvent must not expose ::scroll-button pseudo-elements</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-buttons">
+<link rel="help" href="https://dom.spec.whatwg.org/#interface-event">
+<link rel="help" href="https://w3c.github.io/uievents/#idl-mouseevent">
+<link rel="help" href="https://w3c.github.io/uievents/#idl-focusevent">
+<link rel="help" href="https://w3c.github.io/pointerevents/#pointerevent-interface">
+<link rel="help" href="https://crbug.com/592925657">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/dom/events/scrolling/scroll_support.js"></script>
+<style>
+  body { margin: 0; }
+  .scroller { margin-top: 150px; overflow: auto; width: 100px; height: 100px; }
+  .scroller::scroll-button(block-end) {
+    content: ""; position: fixed; top: 0; left: 0;
+    width: 100px; height: 100px;
+  }
+  .other { position: fixed; top: 0; left: 150px; width: 100px; height: 100px; }
+</style>
+<body>
+<script>
+  async function setupElements(t) {
+    const container = document.createElement('div');
+    container.innerHTML = '<button class="other"></button>';
+    const scroller = Object.assign(document.createElement('div'), {
+      className: 'scroller',
+      innerHTML: '<div style="height:500px"></div>',
+    });
+    container.append(scroller);
+    document.body.append(container);
+    t.add_cleanup(() => { container.remove(); });
+    await waitForCompositorReady();
+    return { scroller, other: container.querySelector('button') };
+  }
+
+  function dispose(el) {
+    el.style.display = 'none';
+    el.offsetTop;
+  }
+
+  function moveTo(x, y) {
+    return new test_driver.Actions().pointerMove(x, y).send();
+  }
+
+  function clickScrollButton() {
+    return new test_driver.Actions()
+      .pointerMove(50, 50).pointerDown().pointerUp().send();
+  }
+
+  for (const [outType, overType, enterType, leaveType] of [
+    ['mouseout', 'mouseover', 'mouseenter', 'mouseleave'],
+    ['pointerout', 'pointerover', 'pointerenter', 'pointerleave'],
+  ]) {
+    promise_test(async t => {
+      assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+        '::scroll-button is not supported');
+      const { scroller, other } = await setupElements(t);
+      await moveTo(25, 325);
+      let enteredTarget = null, enteredSrc = null;
+      scroller.addEventListener(overType, e => {
+        enteredTarget = e.target;
+        enteredSrc = e.srcElement;
+      }, { once: true });
+      await moveTo(50, 50);
+      assert_equals(enteredTarget, scroller, `pointer must enter ::scroll-button (${overType})`);
+      assert_equals(enteredSrc, scroller, `${overType}.srcElement`);
+      let outFired = false;
+      scroller.addEventListener(outType, () => { outFired = true; dispose(scroller); }, { once: true });
+      let overRel = 'unset';
+      let enterRel = 'unset';
+      other.addEventListener(overType, e => { overRel = e.relatedTarget; }, { once: true });
+      other.addEventListener(enterType, e => { enterRel = e.relatedTarget; }, { once: true });
+      await moveTo(200, 50);
+      assert_true(outFired, `${outType} listener must run`);
+      assert_in_array(overRel, [null, scroller],
+        `${overType}.relatedTarget after disposal must be originating element or null`);
+      assert_in_array(enterRel, [null, scroller],
+        `${enterType}.relatedTarget after disposal must be originating element or null`);
+    }, `${overType} and ${enterType} do not expose ::scroll-button disposed in ${outType}`);
+
+    promise_test(async t => {
+      assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+        '::scroll-button is not supported');
+      const { scroller, other } = await setupElements(t);
+      await moveTo(25, 325);
+      let entered = false;
+      other.addEventListener(overType, () => { entered = true; }, { once: true });
+      await moveTo(200, 50);
+      assert_true(entered, `pointer must enter other (${overType})`);
+      let outRelBefore = 'unset', outRelAfter = 'unset';
+      other.addEventListener(outType, e => {
+        outRelBefore = e.relatedTarget;
+        dispose(scroller);
+        outRelAfter = e.relatedTarget;
+      }, { once: true });
+      let leaveRel = 'unset';
+      other.addEventListener(leaveType, e => { leaveRel = e.relatedTarget; }, { once: true });
+      await moveTo(50, 50);
+      assert_equals(outRelBefore, scroller, `${outType}.relatedTarget before disposal`);
+      assert_equals(outRelAfter, scroller,
+        `disposing ::scroll-button must not change cached ${outType}.relatedTarget`);
+      assert_in_array(leaveRel, [null, scroller],
+        `${leaveType}.relatedTarget after disposal must be originating element or null`);
+    }, `${outType} and ${leaveType} do not expose ::scroll-button disposed in ${outType}`);
+  }
+
+  promise_test(async t => {
+    assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+      '::scroll-button is not supported');
+    const { scroller, other } = await setupElements(t);
+    await clickScrollButton();
+    assert_equals(document.activeElement, scroller, '::scroll-button should be focused');
+    let blurFired = false, focusRel = 'unset', focusinRel = 'unset';
+    scroller.addEventListener('blur', () => {
+      blurFired = true;
+      dispose(scroller);
+    }, { once: true });
+    other.addEventListener('focus', e => { focusRel = e.relatedTarget; }, { once: true });
+    other.addEventListener('focusin', e => { focusinRel = e.relatedTarget; }, { once: true });
+    other.focus();
+    assert_true(blurFired, 'blur listener must run');
+    assert_in_array(focusRel, [null, scroller],
+      'focus.relatedTarget after disposal must be originating element or null');
+    assert_in_array(focusinRel, [null, scroller],
+      'focusin.relatedTarget after disposal must be originating element or null');
+  }, 'focus and focusin relatedTarget do not expose disposed ::scroll-button');
+
+  promise_test(async t => {
+    assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+      '::scroll-button is not supported');
+    const { scroller, other } = await setupElements(t);
+    other.focus();
+    assert_equals(document.activeElement, other, 'other should be focused initially');
+    let blurPair = null, blurRelAfterDisposal = null;
+    let focusoutTarget = 'unset', focusoutRel = 'unset';
+    other.addEventListener('blur', e => {
+      blurPair = [e.target, e.relatedTarget];
+      dispose(scroller);
+      blurRelAfterDisposal = e.relatedTarget;
+    }, { once: true });
+    other.addEventListener('focusout', e => {
+      focusoutTarget = e.target;
+      focusoutRel = e.relatedTarget;
+    }, { once: true });
+    await clickScrollButton();
+    assert_array_equals(blurPair, [other, scroller], 'blur before disposal');
+    assert_equals(blurRelAfterDisposal, scroller,
+      'disposing ::scroll-button must not change cached blur.relatedTarget');
+    assert_equals(focusoutTarget, other, 'focusout.target after disposal');
+    assert_in_array(focusoutRel, [null, scroller],
+      'focusout.relatedTarget after disposal must be originating element or null');
+  }, 'blur and focusout relatedTarget do not expose ::scroll-button disposed in blur');
+
+  promise_test(async t => {
+    assert_implements(CSS.supports('selector(::scroll-button(block-end))'),
+      '::scroll-button is not supported');
+    const { scroller, other } = await setupElements(t);
+    other.focus();
+    assert_equals(document.activeElement, other, 'other should be focused initially');
+    const results = {};
+    function record(el, type, key) {
+      el.addEventListener(type, e => {
+        results[key] = [e.target, e.srcElement, e.relatedTarget];
+      }, { once: true });
+    }
+    record(other, 'blur', 'toPseudoBlur');
+    record(other, 'focusout', 'toPseudoFocusout');
+    record(scroller, 'focus', 'toPseudoFocus');
+    record(scroller, 'focusin', 'toPseudoFocusin');
+    await clickScrollButton();
+    assert_equals(document.activeElement, scroller, '::scroll-button should be focused');
+    assert_array_equals(results.toPseudoBlur, [other, other, scroller], 'blur moving to ::scroll-button');
+    assert_array_equals(results.toPseudoFocusout, [other, other, scroller], 'focusout moving to ::scroll-button');
+    assert_array_equals(results.toPseudoFocus, [scroller, scroller, other], 'focus moving to ::scroll-button');
+    assert_array_equals(results.toPseudoFocusin, [scroller, scroller, other], 'focusin moving to ::scroll-button');
+
+    record(scroller, 'blur', 'fromPseudoBlur');
+    record(scroller, 'focusout', 'fromPseudoFocusout');
+    record(other, 'focus', 'fromPseudoFocus');
+    record(other, 'focusin', 'fromPseudoFocusin');
+    other.focus();
+    assert_equals(document.activeElement, other, 'other should regain focus');
+    assert_array_equals(results.fromPseudoBlur, [scroller, scroller, other], 'blur moving from ::scroll-button');
+    assert_array_equals(results.fromPseudoFocusout, [scroller, scroller, other], 'focusout moving from ::scroll-button');
+    assert_array_equals(results.fromPseudoFocus, [other, other, scroller], 'focus moving from ::scroll-button');
+    assert_array_equals(results.fromPseudoFocusin, [other, other, scroller], 'focusin moving from ::scroll-button');
+  }, 'FocusEvent targets and relatedTargets resolve live ::scroll-button to originating element');
+</script>

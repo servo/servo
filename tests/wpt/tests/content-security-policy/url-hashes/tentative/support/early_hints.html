@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'>
+        // The final response of early_hints_loader.h2.py. Loads the script of
+        // the script_url parameter, which the Early Hints response preloaded
+        // if its policy allowed it, and tells the opener whether the load used
+        // the preload.
+        const url = new URL(new URLSearchParams(location.search)
+            .get('script_url'), location.href).href;
+        const script = document.createElement('script');
+        script.src = url;
+        script.onload = () => {
+          const entries = performance.getEntriesByName(url);
+          const preloaded = entries.length == 1 &&
+              entries[0].initiatorType == 'early-hints';
+          opener.postMessage(preloaded ? 'PRELOADED' : 'NOT_PRELOADED', '*');
+        };
+        script.onerror = () => opener.postMessage('LOAD_FAILED', '*');
+        document.body.appendChild(script);
+    </script>
+</body>
+</html>

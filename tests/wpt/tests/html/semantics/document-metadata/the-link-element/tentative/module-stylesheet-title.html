@@ -124,9 +124,8 @@ promise_test(async t => {
   assert_not_equals(getComputedStyle(target).color, "rgb(255, 0, 0)",
       "classic link with non-matching title does not apply");
 
-  // Converting the classic link to a module link by removing href and adding
-  // import must apply the module sheet despite the non-matching title.
-  link.removeAttribute("href");
+  // Converting the classic link to a module link by adding import must apply
+  // the module sheet despite the non-matching title.
   const moduleResult = waitForEvent(link);
   link.setAttribute("import", "data:text/css,%23handoff%7Bcolor:rgb(0,128,0)%7D");
   assert_equals(await moduleResult, "load");

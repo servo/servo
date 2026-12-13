@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: column and row rules with reverse fill direction in two grid lanes fragments</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 460px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 220px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .span { left: 0; width: 140px; background: rgb(138 109 240 / 50%); }
+  .column { width: 4px; background: blue; }
+  .row { width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 50px"></div>
+    <div class="item" style="left: 80px; top: 20px; height: 30px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 90px"></div>
+    <div class="row" style="left: 0; top: 58px"></div>
+    <div class="row" style="left: 80px; top: 58px"></div>
+    <div class="column" style="left: 68px; top: 0; height: 50px"></div>
+    <div class="column" style="left: 148px; top: 0; height: 100px"></div>
+    <div class="span" style="top: 70px; height: 30px"></div>
+  </div>
+  <div class="fragment" style="left: 240px; height: 90px">
+    <div class="item" style="left: 0; top: 60px; height: 30px"></div>
+    <div class="item" style="left: 80px; top: 30px; height: 60px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 20px"></div>
+    <div class="item" style="left: 160px; top: 40px; height: 40px"></div>
+    <div class="row" style="left: 0; top: 18px"></div>
+    <div class="row" style="left: 80px; top: 18px"></div>
+    <div class="row" style="left: 160px; top: 28px"></div>
+    <div class="column" style="left: 68px; top: 30px; height: 60px"></div>
+    <div class="column" style="left: 148px; top: 0; height: 90px"></div>
+    <div class="span" style="top: 0; height: 10px"></div>
+  </div>
+</div>

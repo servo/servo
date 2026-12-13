@@ -186,3 +186,137 @@ validConfigs.forEach(entry => {
     }
   }, 'Test that VideoDecoder.isConfigSupported() accepts config:' + entry.comment);
 });
+
+promise_test(async t => {
+  const validConfig = {codec: 'vp8', codedWidth: 64, codedHeight: 64};
+  const {supported} = await VideoDecoder.isConfigSupported(validConfig);
+  assert_implements_optional(supported, 'vp8 unsupported');
+
+  const decoder = new VideoDecoder(getDefaultCodecInit(t));
+  t.add_cleanup(() => {
+    if (decoder.state !== 'closed') {
+      decoder.close();
+    }
+  });
+
+  // Unsupported codec queues an async NotSupportedError; synchronous reset()
+  // must cancel it so the subsequent valid configure() succeeds.
+  decoder.configure({codec: 'bogus'});
+  decoder.reset();
+  assert_equals(decoder.state, 'unconfigured');
+
+  decoder.configure(validConfig);
+  await decoder.flush();
+  assert_equals(decoder.state, 'configured');
+}, 'reset() cancels queued unsupported configure() error and allows reconfiguration');
+
+promise_test(async t => {
+  const validConfig = {
+    codec: 'vp8',
+    codedWidth: 64,
+    codedHeight: 64,
+    hardwareAcceleration: 'prefer-software',
+  };
+  const {supported} = await VideoDecoder.isConfigSupported(validConfig);
+  assert_implements_optional(supported, 'vp8 software decoder unsupported');
+
+  const decoder = new VideoDecoder({
+    output: frame => frame.close(),
+    error: t.unreached_func('unexpected error after reset()'),
+  });
+  t.add_cleanup(() => {
+    if (decoder.state !== 'closed') {
+      decoder.close();
+    }
+  });
+
+  decoder.configure(validConfig);
+  await decoder.flush();
+
+  // Valid 10-byte VP8 keyframe header with truncated payload that fails during
+  // asynchronous decoding.
+  const corruptVp8Keyframe = new EncodedVideoChunk({
+    type: 'key',
+    timestamp: 0,
+    data: new Uint8Array(
+        [0x10, 0x00, 0x00, 0x9d, 0x01, 0x2a, 0x40, 0x00, 0x40, 0x00]),
+  });
+  decoder.decode(corruptVp8Keyframe);
+  const flushPromise = decoder.flush();
+  decoder.reset();
+  assert_equals(decoder.state, 'unconfigured');
+
+  await promise_rejects_dom(t, 'AbortError', flushPromise);
+
+  decoder.configure(validConfig);
+  await decoder.flush();
+  assert_equals(decoder.state, 'configured');
+}, 'reset() suppresses errors from aborted decode() and flush() and allows reconfiguration');
+
+promise_test(async t => {
+  const validConfig = {codec: 'vp8', codedWidth: 64, codedHeight: 64};
+  const {supported} = await VideoDecoder.isConfigSupported(validConfig);
+  assert_implements_optional(supported, 'vp8 unsupported');
+
+  const unconfiguredDecoder = new VideoDecoder(getDefaultCodecInit(t));
+  unconfiguredDecoder.addEventListener(
+      'dequeue', t.unreached_func('unexpected dequeue on close()'));
+  assert_equals(unconfiguredDecoder.decodeQueueSize, 0);
+  unconfiguredDecoder.close();
+
+  const configuredDecoder = new VideoDecoder(getDefaultCodecInit(t));
+  t.add_cleanup(() => {
+    if (configuredDecoder.state !== 'closed') {
+      configuredDecoder.close();
+    }
+  });
+  configuredDecoder.addEventListener(
+      'dequeue', t.unreached_func('unexpected dequeue on reset()'));
+  configuredDecoder.configure(validConfig);
+  assert_equals(configuredDecoder.decodeQueueSize, 0);
+  configuredDecoder.reset();
+
+  await endAfterEventLoopTurn();
+}, 'reset() and close() do not fire dequeue when decodeQueueSize is 0');
+
+promise_test(async t => {
+  const validConfig = {codec: 'vp8', codedWidth: 64, codedHeight: 64};
+  const {supported} = await VideoDecoder.isConfigSupported(validConfig);
+  assert_implements_optional(supported, 'vp8 unsupported');
+
+  const chunk = new EncodedVideoChunk({
+    type: 'key',
+    timestamp: 0,
+    data: new Uint8Array(
+        [0x10, 0x00, 0x00, 0x9d, 0x01, 0x2a, 0x40, 0x00, 0x40, 0x00]),
+  });
+
+  for (const action of ['reset', 'close']) {
+    const decoder = new VideoDecoder(getDefaultCodecInit(t));
+    t.add_cleanup(() => {
+      if (decoder.state !== 'closed') {
+        decoder.close();
+      }
+    });
+
+    let dequeueCount = 0;
+    const dequeuePromise = new Promise(resolve => {
+      decoder.addEventListener('dequeue', t.step_func(() => {
+        dequeueCount++;
+        assert_equals(decoder.decodeQueueSize, 0,
+                      `decodeQueueSize on dequeue after ${action}()`);
+        resolve();
+      }));
+    });
+
+    decoder.configure(validConfig);
+    decoder.decode(chunk);
+    assert_equals(decoder.decodeQueueSize, 1);
+
+    decoder[action]();
+    assert_equals(decoder.decodeQueueSize, 0);
+    await dequeuePromise;
+    await endAfterEventLoopTurn();
+    assert_equals(dequeueCount, 1);
+  }
+}, 'reset() and close() fire dequeue when decodeQueueSize drops to 0');

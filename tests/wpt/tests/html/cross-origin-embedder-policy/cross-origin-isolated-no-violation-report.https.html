@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Reading crossOriginIsolated doesn't report a permissions policy violation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  assert_true(self.crossOriginIsolated, "top-level window must be crossOriginIsolated");
+
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  iframe.allow = "cross-origin-isolated 'none'";
+  iframe.src = "/common/blank.html?pipe=header(Cross-Origin-Embedder-Policy,require-corp)";
+  const loaded = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  document.body.appendChild(iframe);
+  await loaded;
+
+  const win = iframe.contentWindow;
+  assert_implements(win.ReportingObserver, "ReportingObserver");
+  const reports = [];
+  const observer = new win.ReportingObserver(records => reports.push(...records), {
+    types: ["permissions-policy-violation"],
+    buffered: true,
+  });
+  observer.observe();
+
+  win.crossOriginIsolated;
+  win.performance.now();
+  await new Promise(resolve => t.step_timeout(resolve, 200));
+
+  reports.push(...observer.takeRecords());
+  const features = reports.map(report => report.body.featureId);
+  assert_array_equals(features.filter(feature => feature === "cross-origin-isolated"), []);
+}, "Reading crossOriginIsolated in a frame where the feature is disabled doesn't report a violation");
+</script>
+</body>

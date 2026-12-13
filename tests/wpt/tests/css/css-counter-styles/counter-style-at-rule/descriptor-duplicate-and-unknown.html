@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: duplicate and unknown descriptors</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#the-counter-style-rule">
+<link rel="match" href="descriptor-duplicate-and-unknown-ref.html">
+<meta name="assert" content="When a descriptor appears several times, only the last valid value is used; invalid later values and unknown descriptors are ignored without invalidating the rule.">
+<style>
+  @counter-style a {
+    system: cyclic;
+    system: alphabetic;
+    system: bogus;
+    symbols: a b c;
+    symbols: x y;
+    symbols: ;
+    suffix: "1 ";
+    suffix: "2 ";
+    suffix: 3 4;
+    prefix: "(";
+    prefix: bogus bogus;
+    unknown-descriptor: whatever;
+    -vendor-descriptor: 1 2 3;
+    range: 1 3;
+    range: 1 5;
+    range: 5 1;
+    fallback: upper-roman;
+    fallback: lower-roman;
+    fallback: "decimal";
+  }
+</style>
+<ol style="list-style-type: a">
+  <li value="1">one</li>
+  <li value="2">two</li>
+  <li value="3">three</li>
+  <li value="5">five</li>
+  <li value="6">six</li>
+</ol>

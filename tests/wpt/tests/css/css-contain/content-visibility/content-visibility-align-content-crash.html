@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>CSS Containment Test: align-content on a content-visibility root with skipped content</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#align-justify-content">
+<meta name="assert" content="Aligning the content of a block container whose content is skipped doesn't crash.">
+<style>
+.container {
+  height: 50px;
+  align-content: center;
+}
+</style>
+<div class="container" style="content-visibility: hidden">Text</div>
+<div class="container" style="content-visibility: hidden"><div style="position: absolute"></div></div>
+<div class="container" style="content-visibility: hidden"><div style="position: fixed"></div></div>
+<div class="container" style="content-visibility: auto">Text</div>
+<div class="container" style="content-visibility: auto"><div style="position: absolute"></div></div>
+<script>
+document.body.offsetHeight;
+for (const container of document.querySelectorAll(".container"))
+  container.style.width = "100px";
+document.body.offsetHeight;
+document.documentElement.classList.remove("test-wait");
+</script>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Forced backgrounds pair with system text colors</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-color-adjust-1/#forced-colors-properties">
+<link rel="help" href="https://drafts.csswg.org/css-color-4/#system-color-pairings">
+<link rel="match" href="forced-colors-mode-background-pairing-ref.html">
+<meta name="assert" content="Forced backgrounds use the system color paired with the text color, preserving background alpha.">
+<style>
+  .sample {
+    display: inline-block;
+    width: 100px;
+    height: 20px;
+    background-color: red;
+  }
+  .translucent {
+    background-color: rgb(255 0 0 / 0.5);
+  }
+</style>
+<body>
+<script>
+  const pairs = [
+    ["AccentColor", "AccentColorText"],
+    ["AccentColorText", "AccentColor"],
+    ["ActiveText", "Canvas"],
+    ["ButtonFace", "ButtonText"],
+    ["ButtonText", "ButtonFace"],
+    ["Canvas", "CanvasText"],
+    ["CanvasText", "Canvas"],
+    ["Field", "FieldText"],
+    ["FieldText", "Field"],
+    ["Highlight", "HighlightText"],
+    ["HighlightText", "Highlight"],
+    ["LinkText", "Canvas"],
+    ["Mark", "MarkText"],
+    ["MarkText", "Mark"],
+    ["SelectedItem", "SelectedItemText"],
+    ["SelectedItemText", "SelectedItem"],
+    ["VisitedText", "Canvas"],
+  ];
+  for (const [foreground, background] of pairs) {
+    const row = document.createElement("div");
+    row.textContent =
+      `${foreground} foreground expecting ${background} background: `;
+    for (const translucent of [false, true]) {
+      const sample = document.createElement("div");
+      sample.className = translucent ? "sample translucent" : "sample";
+      sample.style.color = foreground;
+      row.append(sample);
+    }
+    document.body.append(row);
+  }
+</script>

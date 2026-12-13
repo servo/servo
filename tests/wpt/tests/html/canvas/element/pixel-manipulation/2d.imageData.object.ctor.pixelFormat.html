@@ -67,12 +67,16 @@ _addTest(function(canvas, ctx) {
   _assertSame(imageData.data, data, "imageData.data", "data");
   assert_throws_dom("INVALID_STATE_ERR", function() { new ImageData(data, 10, 5, {pixelFormat:"rgba-unorm8"}); });
   assert_throws_dom("INVALID_STATE_ERR", function() { new ImageData(data, 10, 5); });
+  // The pixelFormat check happens before the dimension checks.
+  assert_throws_dom("INVALID_STATE_ERR", function() { new ImageData(data, 10, 4, {pixelFormat:"rgba-unorm8"}); });
+  assert_throws_dom("INVALID_STATE_ERR", function() { new ImageData(data, 3); });
 
   data = new Uint8ClampedArray(200);
   imageData = new ImageData(data, 10, 5);
   _assertSame(imageData.pixelFormat, "rgba-unorm8", "imageData.pixelFormat", "\"rgba-unorm8\"");
   _assertSame(imageData.data, data, "imageData.data", "data");
   assert_throws_dom("INVALID_STATE_ERR", function() { new ImageData(data, 10, 5, {pixelFormat:"rgba-float16"}); });
+  assert_throws_dom("INVALID_STATE_ERR", function() { new ImageData(data, 10, 4, {pixelFormat:"rgba-float16"}); });
 
   assert_throws_js(TypeError, function() { new ImageData(data, 10, 5, {pixelFormat:"unorm8"}); });
   assert_throws_js(TypeError, function() { new ImageData(data, 10, 5, {pixelFormat:"float16"}); });

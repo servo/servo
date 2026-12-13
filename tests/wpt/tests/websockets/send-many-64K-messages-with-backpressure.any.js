@@ -4,6 +4,7 @@
 // META: variant=?default
 // META: variant=?wss
 // META: variant=?wpt_flags=h2
+// META: variant=?wpt_flags=websocket-h3
 
 // This is a repro for Chromium bug https://crbug.com/1286909. It will timeout
 // if the bug is present.

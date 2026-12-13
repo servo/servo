@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Module link: state-preserving atomic moves</title>
+<meta name="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com" />
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+
+<body>
+<script type="module">
+import {controlledModule, createDocumentContainer, createLink, createShadowRoot, recordLinkEvents, waitForEvent} from "./module-stylesheet-helpers.js";
+
+for (const scopeName of ["document", "shadowRoot"]) {
+  promise_test(async t => {
+    const parent = scopeName === "document" ?
+        createDocumentContainer(t, "<span>test</span>") :
+        createShadowRoot(t, "<span>test</span>");
+    const scope = scopeName === "document" ? document : parent;
+    const initialSheets = Array.from(scope.styleSheets);
+    const url = `./module-stylesheet-red.css?atomic-reorder-${scopeName}`;
+
+    const inline = document.createElement("style");
+    inline.textContent = "span { color: rgb(128, 0, 128); }";
+    const first = createLink(t, /*import=*/url);
+    const last = createLink(t, /*import=*/url);
+    const results = [first, last].map(waitForEvent);
+    parent.prepend(first, inline, last);
+    assert_array_equals(await Promise.all(results), ["load", "load"]);
+
+    const sheet = first.sheet;
+    const target = parent.querySelector("span");
+    assert_equals(last.sheet, sheet, "Duplicate links share sheet identity.");
+    assert_array_equals(Array.from(scope.styleSheets),
+        [...initialSheets, sheet, inline.sheet, sheet],
+        "styleSheets reflects DOM order, including duplicates.");
+    assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)",
+        "The last sheet in DOM order wins.");
+
+    const events = recordLinkEvents(last);
+    parent.moveBefore(last, inline);
+    assert_equals(last.sheet, sheet, "Sheet identity is preserved.");
+    assert_array_equals(Array.from(scope.styleSheets),
+        [...initialSheets, sheet, sheet, inline.sheet],
+        "styleSheets order updates after moveBefore.");
+    assert_equals(getComputedStyle(target).color, "rgb(128, 0, 128)",
+        "The inline style now comes last and wins.");
+
+    const barrier = createLink(
+        t, /*import=*/`unmapped-atomic-reorder-${scopeName}`);
+    const barrierResult = waitForEvent(barrier);
+    parent.append(barrier);
+    assert_equals(await barrierResult, "error");
+    assert_array_equals(events, [],
+        "A state-preserving move does not fire another lifecycle event.");
+  }, `${scopeName}: moveBefore updates cascade order for duplicate module links without firing load.`);
+}
+
+promise_test(async t => {
+  const resource = controlledModule(t);
+  await resource.release();
+  const oldRoot = createShadowRoot(t, "<span>old</span>");
+  const newRoot = createShadowRoot(t, "<span>new</span>");
+  const link = createLink(t, /*import=*/resource.url);
+  const loaded = waitForEvent(link);
+  oldRoot.prepend(link);
+  assert_equals(await loaded, "load");
+
+  const sheet = link.sheet;
+  const events = recordLinkEvents(link);
+  assert_equals((await resource.status()).count, 1);
+  assert_array_equals(Array.from(oldRoot.styleSheets), [sheet]);
+  assert_equals(getComputedStyle(oldRoot.querySelector("span")).color,
+      "rgb(0, 0, 255)");
+  assert_equals(getComputedStyle(newRoot.querySelector("span")).color,
+      "rgb(0, 0, 0)");
+
+  newRoot.moveBefore(link, newRoot.firstChild);
+  assert_equals(link.sheet, sheet, "Sheet identity is preserved.");
+  assert_equals(oldRoot.styleSheets.length, 0);
+  assert_array_equals(Array.from(newRoot.styleSheets), [sheet]);
+  assert_equals(getComputedStyle(oldRoot.querySelector("span")).color,
+      "rgb(0, 0, 0)");
+  assert_equals(getComputedStyle(newRoot.querySelector("span")).color,
+      "rgb(0, 0, 255)");
+
+  sheet.replaceSync("span { color: rgb(0, 128, 0); }");
+  assert_equals(getComputedStyle(oldRoot.querySelector("span")).color,
+      "rgb(0, 0, 0)", "Mutation does not affect the old scope.");
+  assert_equals(getComputedStyle(newRoot.querySelector("span")).color,
+      "rgb(0, 128, 0)", "Mutation invalidates the new scope.");
+
+  const barrier = createLink(t, /*import=*/"unmapped-atomic-cross-tree");
+  const barrierResult = waitForEvent(barrier);
+  newRoot.append(barrier);
+  assert_equals(await barrierResult, "error");
+  assert_array_equals(events, [],
+      "A cross-tree moveBefore does not fire another lifecycle event.");
+  assert_equals((await resource.status()).count, 1,
+      "A cross-tree moveBefore does not refetch the module.");
+
+  link.remove();
+  assert_equals(link.sheet, null,
+      "Removing the link after moveBefore disconnects its sheet.");
+  assert_equals(newRoot.styleSheets.length, 0);
+  assert_equals(getComputedStyle(newRoot.querySelector("span")).color,
+      "rgb(0, 0, 0)");
+}, "Loaded module link transfers its stylesheet and mutation invalidation across tree scopes on moveBefore.");
+
+promise_test(async t => {
+  const resource = controlledModule(t);
+  const oldRoot = createShadowRoot(t, "<span>old</span>");
+  const newRoot = createShadowRoot(t, "<span>new</span>");
+  const link = createLink(t, /*import=*/resource.url);
+  const events = recordLinkEvents(link);
+  const result = waitForEvent(link);
+
+  oldRoot.prepend(link);
+  await resource.started();
+
+  newRoot.moveBefore(link, newRoot.firstChild);
+  await resource.release();
+
+  assert_equals(await result, "load");
+  assert_array_equals(events, ["load"],
+      "A pending atomic move fires a single load event.");
+  assert_equals(oldRoot.styleSheets.length, 0);
+  assert_array_equals(Array.from(newRoot.styleSheets), [link.sheet]);
+  assert_equals(getComputedStyle(oldRoot.querySelector("span")).color,
+      "rgb(0, 0, 0)");
+  assert_equals(getComputedStyle(newRoot.querySelector("span")).color,
+      "rgb(0, 0, 255)");
+  assert_equals((await resource.status()).count, 1,
+      "A pending atomic move does not restart the module fetch.");
+}, "Pending module link preserves its in-flight fetch across moveBefore.");
+
+promise_test(async t => {
+  const resource = controlledModule(t);
+  const oldRoot = createShadowRoot(t, "<span>old</span>");
+  const newRoot = createShadowRoot(t, "<span>new</span>");
+  const link = createLink(t, /*import=*/resource.url);
+  const events = recordLinkEvents(link);
+
+  oldRoot.prepend(link);
+  await resource.started();
+
+  newRoot.moveBefore(link, newRoot.firstChild);
+  link.remove();
+  await resource.release();
+  await import(resource.url, {with: {type: "css"}});
+
+  const barrier = createLink(t, /*import=*/"unmapped-atomic-pending-remove");
+  const barrierResult = waitForEvent(barrier);
+  newRoot.append(barrier);
+  assert_equals(await barrierResult, "error");
+  assert_array_equals(events, [],
+      "Removing a link after a pending moveBefore cancels its load event.");
+  assert_equals(link.sheet, null);
+  assert_equals(oldRoot.styleSheets.length, 0);
+  assert_equals(newRoot.styleSheets.length, 0);
+}, "Removing a pending module link after moveBefore cancels completion.");
+
+promise_test(async t => {
+  const resource = controlledModule(t);
+  const oldRoot = createShadowRoot(t, "<span>old</span>");
+  const newRoot = createShadowRoot(t, "<span>new</span>");
+  const link = createLink(t, /*import=*/resource.url);
+  link.disabled = true;
+  const events = recordLinkEvents(link);
+
+  oldRoot.prepend(link);
+  newRoot.moveBefore(link, newRoot.firstChild);
+
+  const barrier = createLink(t, /*import=*/"unmapped-atomic-disabled");
+  const barrierResult = waitForEvent(barrier);
+  newRoot.append(barrier);
+  assert_equals(await barrierResult, "error");
+  assert_array_equals(events, []);
+  assert_equals(link.sheet, null);
+  assert_equals((await resource.status()).count, 0,
+      "Moving an initially disabled module link does not start a fetch.");
+}, "Moving a disabled module link with moveBefore keeps it disabled without fetching.");
+</script>

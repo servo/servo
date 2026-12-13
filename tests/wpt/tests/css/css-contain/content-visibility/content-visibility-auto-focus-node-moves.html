@@ -1,0 +1,143 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: off-screen content-visibility:auto tracks focus across node moves</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  .lock {
+    content-visibility: auto;
+    position: fixed;
+    top: 10000px;
+    width: 200px;
+  }
+  .inner {
+    height: 20px;
+    color: rgb(0, 0, 0);
+  }
+</style>
+
+<body>
+<script>
+const waitForFrames = async n => {
+  while (n--) {
+    await new Promise(requestAnimationFrame);
+  }
+};
+
+function isRendered(el) {
+  document.body.offsetHeight;
+  return el.checkVisibility({contentVisibilityAuto: true});
+}
+
+promise_test(async t => {
+  const container = document.createElement("div");
+  container.innerHTML = `
+    <div id="outside"><button id="btn">click</button></div>
+    <div id="lock" class="lock"><div id="inner" class="inner">inner</div></div>
+  `;
+  document.body.appendChild(container);
+  t.add_cleanup(() => container.remove());
+
+  const outside = container.querySelector("#outside");
+  const btn = container.querySelector("#btn");
+  const lock = container.querySelector("#lock");
+  const inner = container.querySelector("#inner");
+
+  await waitForFrames(2);
+  assert_false(isRendered(inner), "initially skipped off-screen");
+
+  btn.focus({preventScroll: true});
+  assert_equals(document.activeElement, btn);
+
+  lock.moveBefore(btn, null);
+  assert_true(isRendered(inner), "unlocked when focused element moves in");
+  assert_equals(document.activeElement, btn);
+
+  // Moving the focused element back out and immediately querying forced
+  // style/layout on a descendant must still update that descendant while
+  // re-locking the off-screen container.
+  outside.moveBefore(btn, null);
+  inner.style.color = "rgb(0, 128, 0)";
+  inner.style.height = "123px";
+  assert_equals(inner.getBoundingClientRect().height, 123,
+                "forced layout updates descendant when lock re-locks");
+  assert_equals(getComputedStyle(inner).color, "rgb(0, 128, 0)",
+                "forced style updates descendant when lock re-locks");
+  assert_false(isRendered(inner), "skipped again after focused element moves out");
+
+  lock.moveBefore(btn, null);
+  assert_true(isRendered(inner), "unlocked again when focused element moves back in");
+
+  outside.moveBefore(btn, null);
+  btn.blur();
+  assert_false(isRendered(inner), "skipped after moving out and blurring");
+}, "moveBefore updates off-screen content-visibility:auto focus lock state");
+
+promise_test(async t => {
+  const host = document.createElement("div");
+  const shadow = host.attachShadow({mode: "open"});
+  shadow.innerHTML = `
+    <style>
+      #lock {
+        content-visibility: auto;
+        position: fixed;
+        top: 10000px;
+        width: 200px;
+      }
+      #inner { height: 20px; }
+    </style>
+    <slot name="open"></slot>
+    <div style="display: none"><slot name="hidden"></slot></div>
+    <div id="lock"><div id="inner">inner</div><slot name="locked"></slot></div>
+  `;
+  const btn = document.createElement("button");
+  btn.textContent = "click";
+  btn.slot = "open";
+  host.appendChild(btn);
+  document.body.appendChild(host);
+  t.add_cleanup(() => host.remove());
+
+  const inner = shadow.querySelector("#inner");
+
+  await waitForFrames(2);
+  assert_false(isRendered(inner), "initially skipped off-screen");
+
+  btn.focus({preventScroll: true});
+  assert_equals(document.activeElement, btn);
+
+  btn.slot = "locked";
+  assert_true(isRendered(inner), "unlocked when focused element is slotted in");
+  assert_equals(document.activeElement, btn);
+
+  btn.slot = "open";
+  assert_false(isRendered(inner), "skipped when focused element is slotted out");
+
+  btn.slot = "locked";
+  assert_true(isRendered(inner), "unlocked when focused element is slotted back in");
+
+  btn.removeAttribute("slot");
+  assert_false(isRendered(inner), "skipped when focused element is unslotted");
+
+  btn.slot = "open";
+  await waitForFrames(1);
+  btn.focus({preventScroll: true});
+  btn.slot = "locked";
+  assert_true(isRendered(inner), "unlocked before unslot + blur");
+
+  btn.removeAttribute("slot");
+  btn.blur();
+  assert_false(isRendered(inner), "skipped after unslotting and blurring");
+
+  btn.slot = "open";
+  await waitForFrames(1);
+  btn.focus({preventScroll: true});
+  btn.slot = "locked";
+  assert_true(isRendered(inner), "unlocked before display:none slot + blur");
+
+  btn.slot = "hidden";
+  btn.blur();
+  assert_false(isRendered(inner), "skipped after moving to display:none slot and blurring");
+}, "Slot reassignment and unslotting update off-screen content-visibility:auto focus lock state");
+</script>

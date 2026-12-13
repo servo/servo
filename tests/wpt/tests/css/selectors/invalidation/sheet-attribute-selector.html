@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Test: Invalidation when a sheet with attribute selectors is added or removed</title>
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#attribute-selectors">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2102101">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="exists" data-exists></div>
+<div id="value" data-value="foo"></div>
+<div id="any-namespace" data-any-namespace></div>
+<svg id="mixed-case" viewBox="0 0 10 10"></svg>
+<div id="removed" data-removed></div>
+<script>
+const GREEN = "rgb(0, 128, 0)";
+const BLACK = "rgb(0, 0, 0)";
+
+function addSheet(t, text) {
+  document.documentElement.offsetTop;
+  const style = document.createElement("style");
+  style.textContent = text;
+  document.head.appendChild(style);
+  t.add_cleanup(() => style.remove());
+  return style;
+}
+
+function color(id) {
+  return getComputedStyle(document.getElementById(id)).color;
+}
+
+test(t => {
+  addSheet(t, "[data-exists] { color: green }");
+  assert_equals(color("exists"), GREEN);
+}, "Adding a sheet restyles elements with the attribute of an [attr] selector");
+
+test(t => {
+  addSheet(t, "[data-value=foo] { color: green }");
+  assert_equals(color("value"), GREEN);
+}, "Adding a sheet restyles elements with the attribute of an [attr=value] selector");
+
+test(t => {
+  addSheet(t, "[*|data-any-namespace] { color: green }");
+  assert_equals(color("any-namespace"), GREEN);
+}, "Adding a sheet restyles elements with the attribute of an [*|attr] selector");
+
+test(t => {
+  addSheet(t, "[viewBox] { color: green }");
+  assert_equals(color("mixed-case"), GREEN);
+}, "Adding a sheet restyles SVG elements with a mixed-case attribute");
+
+test(t => {
+  const style = addSheet(t, "[data-removed] { color: green }");
+  const removed = document.getElementById("removed");
+  assert_equals(color("removed"), GREEN);
+  removed.removeAttribute("data-removed");
+  style.remove();
+  assert_equals(color("removed"), BLACK);
+}, "Removing a sheet restyles elements whose attribute was removed at the same time");
+</script>

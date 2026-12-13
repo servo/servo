@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>content-visibility: auto unlocks when a view-transition element moves inside via moveBefore()</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  * { overflow-anchor: none; }
+  .spacer { height: 5000px; }
+  #lock { content-visibility: auto; }
+  #vt { view-transition-name: vt; width: 10px; height: 10px; }
+  ::view-transition-group(*) { animation-duration: 99s; }
+</style>
+<div id="vt"></div>
+<div id="other"></div>
+<div class="spacer"></div>
+<div id="lock"><div id="target">target</div></div>
+<script>
+function nextFrames(n) {
+  return new Promise(resolve => {
+    function step() {
+      if (--n <= 0)
+        resolve();
+      else
+        requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+promise_test(async t => {
+  const lock = document.getElementById('lock');
+  const target = document.getElementById('target');
+  const vt = document.getElementById('vt');
+  const other = document.getElementById('other');
+
+  await nextFrames(3);
+  target.getBoundingClientRect();
+
+  const transition = document.startViewTransition();
+  t.add_cleanup(() => transition.skipTransition());
+  await transition.ready;
+  await nextFrames(2);
+  assert_false(target.checkVisibility({contentVisibilityAuto: true}));
+
+  target.style.color = 'rgb(255, 0, 0)';
+  lock.moveBefore(vt, null);
+  document.body.offsetHeight;
+
+  other.style.contentVisibility = 'hidden';
+  document.body.offsetHeight;
+
+  assert_true(target.checkVisibility({contentVisibilityAuto: true}));
+  assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)');
+}, 'moveBefore() of an active view-transition element unlocks content-visibility: auto');
+</script>

@@ -1,8 +1,5 @@
-from tests.classic.perform_actions.support.mouse import (
-    get_inview_center,
-    get_viewport_rect,
-)
 from tests.classic.perform_actions.support.refine import get_events
+from tests.support.classic.helpers import get_inview_center
 from tests.support.helpers import filter_dict
 
 _DBLCLICK_INTERVAL = 640
@@ -10,7 +7,7 @@ _DBLCLICK_INTERVAL = 640
 
 def test_dblclick_with_pause_after_second_pointerdown(session, test_actions_page, mouse_chain):
     outer = session.find.css("#outer", all=False)
-    center = get_inview_center(outer.rect, get_viewport_rect(session))
+    center = get_inview_center(outer)
     mouse_chain \
         .pointer_move(int(center["x"]), int(center["y"])) \
         .click() \
@@ -35,7 +32,7 @@ def test_dblclick_with_pause_after_second_pointerdown(session, test_actions_page
 
 def test_no_dblclick(session, test_actions_page, mouse_chain):
     outer = session.find.css("#outer", all=False)
-    center = get_inview_center(outer.rect, get_viewport_rect(session))
+    center = get_inview_center(outer)
     mouse_chain \
         .pointer_move(int(center["x"]), int(center["y"])) \
         .click() \

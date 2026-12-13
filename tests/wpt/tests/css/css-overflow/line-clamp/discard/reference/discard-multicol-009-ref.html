@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: test reference</title>
+<style>
+.flex {
+  display: flex;
+  align-items: last baseline;
+  margin: 1em;
+}
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+}
+</style>
+<p>Test passes if the two rows below are identical.
+<div class="flex">Baseline<div class="multicol">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div></div>
+<div class="flex">Baseline<div class="multicol">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div></div>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<title>Text track cues are updated when playback reaches the end of the media resource</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#time-marches-on">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#reaches-the-end">
+<script src="/common/media.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// When the current playback position reaches the end of the media resource,
+// it changes during normal playback, so "time marches on" runs for the new
+// position. The cue events it queues therefore come before the ended event
+// that the "reaches the end" steps queue.
+promise_test(async t => {
+  const video = document.createElement('video');
+  video.muted = true;
+  document.body.appendChild(video);
+  t.add_cleanup(() => video.remove());
+  const track = video.addTextTrack('subtitles');
+  track.mode = 'hidden';
+
+  const watcher = new EventWatcher(t, video, ['loadedmetadata', 'seeked', 'ended']);
+  video.src = getVideoURI('/media/test');
+  await watcher.wait_for('loadedmetadata');
+
+  const duration = video.duration;
+  const endingCue = new VTTCue(duration - 0.2, duration, 'Ends at the end.');
+  const zeroLengthCue = new VTTCue(duration, duration, 'Zero-length cue at the end.');
+  track.addCue(endingCue);
+  track.addCue(zeroLengthCue);
+
+  video.currentTime = duration - 0.5;
+  await watcher.wait_for('seeked');
+
+  const events = [];
+  endingCue.onenter = () => events.push('endingCue:enter');
+  endingCue.onexit = () => events.push('endingCue:exit');
+  zeroLengthCue.onenter = () => events.push('zeroLengthCue:enter');
+  zeroLengthCue.onexit = () => events.push('zeroLengthCue:exit');
+  track.oncuechange = () => events.push('cuechange');
+  video.play();
+  await watcher.wait_for('ended');
+
+  assert_equals(video.currentTime, duration);
+  assert_equals(track.activeCues.length, 0, 'no active cues at ended');
+  assert_array_equals(events.filter(e => e.startsWith('endingCue')),
+                      ['endingCue:enter', 'endingCue:exit'],
+                      'enter and exit events of the cue ending at the end');
+  assert_array_equals(events.filter(e => e.startsWith('zeroLengthCue')),
+                      ['zeroLengthCue:enter', 'zeroLengthCue:exit'],
+                      'enter and exit events of the zero-length cue at the end');
+  assert_equals(events[events.length - 1], 'cuechange',
+                'the last event before ended is cuechange');
+}, 'Cues ending at the end of the media resource are exited before ended');
+</script>

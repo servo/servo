@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: prefix and suffix come from the specified style when a fallback style renders the value (reference)</title>
+<ol>
+  <li style="list-style-type: '<x> '">one</li>
+  <li style="list-style-type: '<y> '">two</li>
+  <li style="list-style-type: '<3> '">three</li>
+  <li style="list-style-type: '<(1)> '">minus one</li>
+</ol>
+<ol>
+  <li style="list-style-type: '{iii} '">three</li>
+  <li style="list-style-type: '{4} '">four</li>
+  <li style="list-style-type: '{(4)} '">minus four</li>
+</ol>
+<div>3</div>
+<div>(1)</div>

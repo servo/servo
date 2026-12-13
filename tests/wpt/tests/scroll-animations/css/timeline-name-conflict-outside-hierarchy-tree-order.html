@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<title>Timelines with the same name on different elements outside the target's hierarchy resolve to the last in tree order</title>
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#timeline-scoping">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/12581">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @keyframes anim {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .scroller {
+    overflow: scroll;
+    width: 100px;
+    height: 100px;
+  }
+  .content {
+    height: 200px;
+  }
+  #target {
+    animation: anim 1s linear;
+    animation-timeline: --t;
+  }
+</style>
+<div id="earlier" class="scroller"><div class="content"></div></div>
+<div id="later" class="scroller"><div class="content"></div></div>
+<div id="target"></div>
+<script>
+  const timeline = () => target.getAnimations()[0].timeline;
+
+  const resetStyles = () => {
+    earlier.removeAttribute("style");
+    later.removeAttribute("style");
+  };
+
+  test(t => {
+    t.add_cleanup(resetStyles);
+    earlier.style.scrollTimelineName = "--t";
+    later.style.scrollTimelineName = "--t";
+    assert_true(timeline() instanceof ScrollTimeline);
+    assert_equals(timeline().source, later);
+  }, "Scroll timelines with the same name resolve to the last in tree order");
+
+  test(t => {
+    t.add_cleanup(resetStyles);
+    earlier.style.viewTimelineName = "--t";
+    later.style.viewTimelineName = "--t";
+    assert_true(timeline() instanceof ViewTimeline);
+    assert_equals(timeline().subject, later);
+  }, "View timelines with the same name resolve to the last in tree order");
+
+  test(t => {
+    t.add_cleanup(resetStyles);
+    earlier.style.scrollTimelineName = "--t";
+    later.style.viewTimelineName = "--t";
+    assert_true(timeline() instanceof ViewTimeline);
+    assert_equals(timeline().subject, later);
+  }, "A view timeline declared later in tree order wins over a scroll timeline with the same name");
+</script>

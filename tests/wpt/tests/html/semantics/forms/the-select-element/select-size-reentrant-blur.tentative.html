@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element">
+<title>Changing size of &lt;select&gt; does not fire blur or duplicate layout boxes</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  select, select::picker(select) {
+    appearance: base-select;
+  }
+  select::picker(select) {
+    display: block;
+    height: 20px;
+    overflow: scroll;
+  }
+</style>
+<body>
+<dialog id="dialog1">
+  <select disabled style="border: 0; padding: 0">
+    <option style="height: 50px; padding: 0; border: 0">item</option>
+  </select>
+</dialog>
+
+<select id="select2">
+  <option>item</option>
+</select>
+
+<script>
+test((t) => {
+  const dialog = document.getElementById("dialog1");
+  const select = dialog.firstElementChild;
+  const child = select.firstElementChild;
+  t.add_cleanup(() => dialog.close());
+
+  document.body.offsetHeight;
+  dialog.show();
+  document.body.offsetHeight;
+
+  let blurFired = false;
+  const onBlur = () => {
+    blurFired = true;
+    select.size = 4;
+  };
+  select.addEventListener("blur", onBlur, {once: true});
+  document.addEventListener("blur", onBlur, {capture: true, once: true});
+  t.add_cleanup(() => {
+    document.removeEventListener("blur", onBlur, {capture: true});
+  });
+
+  select.size = 3;
+  document.body.offsetHeight;
+
+  assert_false(blurFired, "changing select.size should not fire blur");
+  assert_equals(select.size, 3, "select.size should remain 3");
+  assert_equals(child.getBoundingClientRect().height, 50,
+                "option should not get duplicate layout boxes");
+}, "Changing size of a disabled <select> in an open <dialog> does not fire blur or duplicate layout boxes");
+
+test((t) => {
+  const select = document.getElementById("select2");
+
+  select.offsetHeight;
+  select.focus();
+  assert_equals(document.activeElement, select, "select should be focused");
+
+  let blurFired = false;
+  select.addEventListener("blur", () => {
+    blurFired = true;
+    select.size = 4;
+  }, {once: true});
+
+  select.size = 3;
+  select.offsetHeight;
+
+  assert_false(blurFired, "changing size of a focused select should not fire blur");
+  assert_equals(select.size, 3, "select.size should remain 3");
+}, "Changing size of a focused <select> does not fire blur");
+</script>
+</body>

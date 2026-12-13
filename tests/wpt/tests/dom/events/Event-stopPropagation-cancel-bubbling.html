@@ -1,20 +1,61 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <link rel="author" title="Joey Arhar" href="mailto:jarhar@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-event-listener-invoke">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <body>
 <script>
-test(t => {
-  const element = document.createElement('div');
+const targets = [
+  ["Element", () => document.createElement('div')],
+  ["EventTarget", () => new EventTarget()],
+  ["Window", () => window],
+  ["MessagePort", () => new MessageChannel().port1],
+  ["Document", () => document],
+];
 
-  element.addEventListener('click', () => {
-    event.stopPropagation();
-  }, { capture: true });
+for (const [name, createTarget] of targets) {
+  test(t => {
+    const target = createTarget();
+    let captureEventListenerRan = false;
+    const capturing = t.step_func(e => {
+      captureEventListenerRan = true;
+      e.stopPropagation();
+    });
+    const bubbling = t.unreached_func('stopPropagation in the capture handler should have canceled this bubble handler.');
 
-  element.addEventListener('click',
-    t.unreached_func('stopPropagation in the capture handler should have canceled this bubble handler.'));
+    target.addEventListener('test', capturing, { capture: true });
+    target.addEventListener('test', bubbling);
+    t.add_cleanup(() => {
+      target.removeEventListener('test', capturing, { capture: true });
+      target.removeEventListener('test', bubbling);
+    });
 
-  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-});
+    target.dispatchEvent(new Event('test', { bubbles: true, cancelable: true }));
+    assert_true(captureEventListenerRan, 'The capture handler on the target should have run.');
+  }, `stopPropagation in a capture handler on ${name} cancels bubble handlers on the same target`);
+}
+
+async_test(t => {
+  const data = 'stopPropagation-cancel-bubbling-' + Math.random();
+  const capturing = t.step_func(e => {
+    if (e.data !== data) {
+      return;
+    }
+    e.stopPropagation();
+    t.step_timeout(() => t.done(), 0);
+  });
+  const bubbling = t.step_func(e => {
+    assert_not_equals(e.data, data, 'stopPropagation in the capture handler should have canceled this bubble handler.');
+  });
+
+  window.addEventListener('message', capturing, { capture: true });
+  window.addEventListener('message', bubbling);
+  t.add_cleanup(() => {
+    window.removeEventListener('message', capturing, { capture: true });
+    window.removeEventListener('message', bubbling);
+  });
+
+  window.postMessage(data, '*');
+}, 'stopPropagation in a capture message handler on Window cancels bubble message handlers for postMessage()');
 </script>

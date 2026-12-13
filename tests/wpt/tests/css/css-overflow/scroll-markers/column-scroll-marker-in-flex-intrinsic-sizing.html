@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<title>Flex intrinsic sizing does not create extra ::column::scroll-marker pseudo-elements</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-marker-group-property">
+<link rel="help" href="https://issues.chromium.org/issues/591885428">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht">
+<style>
+  .flex {
+    display: flex;
+    flex-flow: column wrap;
+    width: fit-content;
+    height: 300px;
+  }
+  #carousel {
+    columns: 2;
+    column-fill: auto;
+    gap: 0;
+    height: 40px;
+    overflow: hidden;
+    scroll-marker-group: before;
+  }
+  #carousel::scroll-marker-group {
+    display: block;
+    width: 100px;
+    height: 100px;
+    background: red;
+  }
+  #carousel.reattach::scroll-marker-group {
+    display: flex;
+  }
+  #carousel::column::scroll-marker {
+    flex: none;
+    width: 50px;
+    height: 100px;
+    background: green;
+    content: "";
+  }
+  .item {
+    display: inline-block;
+    width: 40px;
+    height: 20px;
+  }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div class="flex">
+  <div style="width: 600px;"></div>
+  <div>
+    <div style="width: 100px;"></div>
+    <div style="contain: size layout; height: 200px;">
+      <div id="inner" style="width: 1px;"></div>
+      <div id="carousel">
+        <div class="item"></div><div class="item"></div><div class="item"></div><div class="item"></div>
+        <div class="item"></div><div class="item"></div><div class="item"></div><div class="item"></div>
+      </div>
+    </div>
+  </div>
+  <div id="sibling" style="width: 10px;"></div>
+</div>
+<script>
+  document.body.offsetTop;
+  inner.style.width = "2px";
+  document.body.offsetTop;
+  sibling.style.width = "12px";
+  document.body.offsetTop;
+  carousel.className = "reattach";
+</script>

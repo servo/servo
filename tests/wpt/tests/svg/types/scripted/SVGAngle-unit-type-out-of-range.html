@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVGAngle newValueSpecifiedUnits() and convertToSpecifiedUnits() reject unit types outside the table</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGAngle__newValueSpecifiedUnits">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGAngle__convertToSpecifiedUnits">
+<meta name="assert" content="A unit type that does not appear in the angle unit type table throws NotSupportedError and leaves the angle unchanged, including values that equal a valid unit type in their low byte.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg id="svg"></svg>
+<script>
+"use strict";
+
+// 256 + 2 and 256 + 4 equal SVG_ANGLETYPE_DEG and SVG_ANGLETYPE_GRAD in their
+// low byte. 5 is the internal turn unit, which is not in the table.
+const INVALID_UNIT_TYPES = [0, 5, 6, 255, 256, 258, 260, 65535];
+
+function makeAngle() {
+  const angle = document.getElementById("svg").createSVGAngle();
+  angle.newValueSpecifiedUnits(SVGAngle.SVG_ANGLETYPE_DEG, 10);
+  return angle;
+}
+
+function assertUnchanged(angle) {
+  assert_equals(angle.unitType, SVGAngle.SVG_ANGLETYPE_DEG, "unitType");
+  assert_equals(angle.valueInSpecifiedUnits, 10, "valueInSpecifiedUnits");
+}
+
+for (const unitType of INVALID_UNIT_TYPES) {
+  test(() => {
+    const angle = makeAngle();
+    assert_throws_dom("NotSupportedError", () => angle.newValueSpecifiedUnits(unitType, 50));
+    assertUnchanged(angle);
+  }, `newValueSpecifiedUnits(${unitType}, 50) throws and leaves the angle unchanged`);
+
+  test(() => {
+    const angle = makeAngle();
+    assert_throws_dom("NotSupportedError", () => angle.convertToSpecifiedUnits(unitType));
+    assertUnchanged(angle);
+  }, `convertToSpecifiedUnits(${unitType}) throws and leaves the angle unchanged`);
+}
+
+// Control: every unit type in the table is accepted.
+for (const unitType of [SVGAngle.SVG_ANGLETYPE_UNSPECIFIED, SVGAngle.SVG_ANGLETYPE_DEG, SVGAngle.SVG_ANGLETYPE_RAD, SVGAngle.SVG_ANGLETYPE_GRAD]) {
+  test(() => {
+    const angle = makeAngle();
+    angle.newValueSpecifiedUnits(unitType, 50);
+    assert_equals(angle.unitType, unitType, "unitType");
+    assert_equals(angle.valueInSpecifiedUnits, 50, "valueInSpecifiedUnits");
+  }, `newValueSpecifiedUnits(${unitType}, 50) is accepted`);
+}
+</script>

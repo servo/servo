@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>CSS Counter Styles: cjk-ideographic</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#valdef-counter-style-name-cjk-ideographic">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#limited-chinese">
+<link rel="match" href="counter-cjk-ideographic-ref.html">
+<meta name="assert" content="cjk-ideographic is a legacy alias for trad-chinese and renders identically in the required -9999 to 9999 range.">
+<style>
+  div::after { content: counter(n, cjk-ideographic); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 2"></div>
+<div style="counter-reset: n 3"></div>
+<div style="counter-reset: n 9"></div>
+<div style="counter-reset: n 10"></div>
+<div style="counter-reset: n 11"></div>
+<div style="counter-reset: n 19"></div>
+<div style="counter-reset: n 20"></div>
+<div style="counter-reset: n 21"></div>
+<div style="counter-reset: n 99"></div>
+<div style="counter-reset: n 100"></div>
+<div style="counter-reset: n 101"></div>
+<div style="counter-reset: n 110"></div>
+<div style="counter-reset: n 111"></div>
+<div style="counter-reset: n 1000"></div>
+<div style="counter-reset: n 1001"></div>
+<div style="counter-reset: n 1010"></div>
+<div style="counter-reset: n 6001"></div>
+<div style="counter-reset: n 9999"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n -11"></div>
+<div style="counter-reset: n -9999"></div>
+<ol style="list-style-type: cjk-ideographic">
+  <li value="1">x</li>
+  <li value="11">x</li>
+  <li value="-1">x</li>
+</ol>

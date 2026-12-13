@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard on a multicol with a float that goes into an overflow column before a spanner</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="match" href="reference/discard-multicol-011-ref.html">
+<meta name="assert" content="A float that goes into an overflow column makes the column an overflow column, so the part of the float in it and the spanner after it are discarded.">
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em 1em 3em;
+}
+.multicol p { margin: 0; }
+.float { float: left; width: 2ch; height: 8lh; background: green; }
+.spanner { column-span: all; }
+.test { continue: discard; }
+</style>
+<p>Test passes if the two boxes below are identical, and so are the two after them.
+<div class="multicol test"><div class="float"></div>Line 1<div class="spanner">Spanner</div></div>
+<div class="multicol"><div class="float" style="height: 6lh"></div>Line 1</div>
+<div class="multicol test"><p>Line 1</p><div class="float"></div><div class="spanner">Spanner</div></div>
+<div class="multicol"><p>Line 1</p><div class="float" style="height: 5lh"></div></div>

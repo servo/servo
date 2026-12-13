@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<title>calc-size(auto, ...) min-width and min-height on a block</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#calc-size">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#valdef-width-auto">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.container {
+  width: 200px;
+}
+.box {
+  width: 0;
+  height: 0;
+}
+.content {
+  width: 50px;
+  height: 50px;
+}
+.narrow-content {
+  width: 10px;
+  height: 10px;
+}
+</style>
+
+<!-- The automatic minimum size of a block is 0, so calc-size(auto, size + 20px) resolves to 20px. -->
+<div class="container">
+  <div class="box" id="min-width" style="min-width: calc-size(auto, size + 20px)"><div class="content"></div></div>
+  <div class="box" id="min-height" style="min-height: calc-size(auto, size + 20px)"><div class="content"></div></div>
+  <div class="box" id="min-width-scroll" style="overflow: hidden; min-width: calc-size(auto, size + 20px)"><div class="content"></div></div>
+  <div class="box" id="min-width-percentage" style="min-width: calc-size(auto, size + 10%)"><div class="content"></div></div>
+  <div class="box" id="min-width-padding" style="padding: 0 5px; min-width: calc-size(auto, size + 20px)"><div class="content"></div></div>
+</div>
+
+<!-- The min-width also floors the box's min-content and max-content contributions to its parent. -->
+<div class="container">
+  <div id="fit-content-zero-width" style="width: fit-content"><div class="box" style="min-width: calc-size(auto, size + 20px)"><div class="content"></div></div></div>
+  <div id="fit-content" style="width: fit-content"><div style="min-width: calc-size(auto, size + 30px)"><div class="narrow-content"></div></div></div>
+  <div id="min-content" style="width: min-content"><div style="min-width: calc-size(auto, size + 30px)"><div class="narrow-content"></div></div></div>
+  <div id="max-content" style="width: max-content"><div style="min-width: calc-size(auto, size + 30px)"><div class="narrow-content"></div></div></div>
+  <div id="fit-content-padding" style="width: fit-content"><div style="padding: 0 5px; min-width: calc-size(auto, size + 30px)"><div class="narrow-content"></div></div></div>
+</div>
+
+<script>
+test(() => {
+  assert_equals(document.getElementById("min-width").offsetWidth, 20);
+}, "min-width: calc-size(auto, size + 20px) on a block");
+
+test(() => {
+  assert_equals(document.getElementById("min-height").offsetHeight, 20);
+}, "min-height: calc-size(auto, size + 20px) on a block");
+
+test(() => {
+  assert_equals(document.getElementById("min-width-scroll").offsetWidth, 20);
+}, "min-width: calc-size(auto, size + 20px) on a scroll container block");
+
+test(() => {
+  assert_equals(document.getElementById("min-width-percentage").offsetWidth, 20);
+}, "min-width: calc-size(auto, size + 10%) on a block resolves the percentage against the containing block");
+
+test(() => {
+  assert_equals(document.getElementById("min-width-padding").offsetWidth, 30);
+}, "min-width: calc-size(auto, size + 20px) on a block with inline padding");
+
+test(() => {
+  assert_equals(document.getElementById("fit-content-zero-width").offsetWidth, 20);
+}, "min-width: calc-size(auto, size + 20px) on a zero-width block floors its parent's fit-content width");
+
+test(() => {
+  assert_equals(document.getElementById("fit-content").offsetWidth, 30);
+}, "min-width: calc-size(auto, size + 30px) on a block floors its parent's fit-content width");
+
+test(() => {
+  assert_equals(document.getElementById("min-content").offsetWidth, 30);
+}, "min-width: calc-size(auto, size + 30px) on a block floors its parent's min-content width");
+
+test(() => {
+  assert_equals(document.getElementById("max-content").offsetWidth, 30);
+}, "min-width: calc-size(auto, size + 30px) on a block floors its parent's max-content width");
+
+test(() => {
+  assert_equals(document.getElementById("fit-content-padding").offsetWidth, 40);
+}, "min-width: calc-size(auto, size + 30px) on a block with inline padding floors its parent's fit-content width");
+</script>
