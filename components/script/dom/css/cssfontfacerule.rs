@@ -9,13 +9,14 @@ use js::context::JSContext;
 use script_bindings::dom::MutNullableDom;
 use script_bindings::reflector::reflect_dom_object;
 use servo_arc::Arc;
-use style::font_face::DescriptorId;
 use style::shared_lock::{Locked, ToCssWithGuard};
 use style::stylesheets::{CssRuleType, FontFaceRule};
 
 use super::cssrule::{CSSRule, SpecificCSSRule};
+use super::cssstyledeclaration::{CSSPropertyDeclarationBlock, CSSStyleDeclaration};
 use super::cssstylesheet::CSSStyleSheet;
 use crate::dom::bindings::codegen::Bindings::CSSFontFaceRuleBinding::CSSFontFaceRuleMethods;
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
 use crate::dom::bindings::str::DOMString;
@@ -64,43 +65,13 @@ impl CSSFontFaceRule {
     }
 
     pub(crate) fn update_rule(&self, fontfacerule: Arc<Locked<FontFaceRule>>) {
+        if let Some(desc) = self.descriptors.get() {
+            desc.upcast::<CSSStyleDeclaration>()
+                .update_property_declaration_block(CSSPropertyDeclarationBlock::FontFaceRule(
+                    fontfacerule.clone(),
+                ));
+        }
         *self.font_face_rule.borrow_mut() = fontfacerule;
-    }
-
-    /// Retrieve the value of a given descriptor in the `@font-face` rule.
-    pub(crate) fn get_descriptor(&self, descriptor_id: DescriptorId) -> DOMString {
-        let guard = self.css_rule.shared_lock().read();
-        let mut result = String::new();
-        self.font_face_rule
-            .borrow()
-            .read_with(&guard)
-            .descriptors
-            .get(descriptor_id, &mut result)
-            .expect("Writing to a string should never fail");
-
-        result.into()
-    }
-
-    /// Return the value n'th existing descriptor in the `@font-face` rule.
-    pub(crate) fn get_descriptor_by_index(&self, index: u32) -> Option<DOMString> {
-        let guard = self.css_rule.shared_lock().read();
-        let descriptor_id_at_index = self
-            .font_face_rule
-            .borrow()
-            .read_with(&guard)
-            .descriptors
-            .at(index as usize)?;
-        Some(self.get_descriptor(descriptor_id_at_index))
-    }
-
-    /// Return the number of descriptors in this `@font-face` rule.
-    pub(crate) fn descriptor_length(&self) -> usize {
-        let guard = self.css_rule.shared_lock().read();
-        self.font_face_rule
-            .borrow()
-            .read_with(&guard)
-            .descriptors
-            .len()
     }
 }
 
@@ -123,7 +94,7 @@ impl CSSFontFaceRuleMethods<crate::DomTypeHolder> for CSSFontFaceRule {
     fn Style(&self, cx: &mut JSContext) -> DomRoot<CSSFontFaceDescriptors> {
         self.descriptors.or_init(|| {
             let global = self.css_rule.global();
-            CSSFontFaceDescriptors::new(cx, &global, self)
+            CSSFontFaceDescriptors::new(cx, &global, self, self.font_face_rule.borrow().clone())
         })
     }
 }
