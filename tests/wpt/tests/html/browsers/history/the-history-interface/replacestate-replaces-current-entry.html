@@ -1,0 +1,30 @@
+<!DOCTYPE HTML>
+<html>
+  <head>
+    <title>forward after back returns to the entry replaced by replaceState</title>
+    <link rel=help href="https://html.spec.whatwg.org/multipage/#url-and-history-update-steps">
+    <script src="/resources/testharness.js"></script>
+    <script src="/resources/testharnessreport.js"></script>
+  </head>
+  <body>
+    <div id="log"></div>
+    <script>
+    promise_test(async t => {
+      history.pushState({x: 1}, "", "?one");
+      history.pushState({x: 2}, "", "?two");
+      history.replaceState({x: 3}, "", "?replaced");
+
+      await new Promise(resolve => {
+        addEventListener("popstate", resolve, {once: true});
+        history.back();
+      });
+      await new Promise(resolve => {
+        addEventListener("popstate", resolve, {once: true});
+        history.forward();
+      });
+      assert_equals(history.state?.x, 3, "forward reaches the replaced state");
+      assert_equals(location.search, "?replaced", "forward reaches the replaced URL");
+    }, "forward after back returns to the entry replaced by replaceState");
+    </script>
+  </body>
+</html>
