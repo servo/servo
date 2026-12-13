@@ -1719,18 +1719,18 @@ impl<'no_gc> FlatTreeSelection<'no_gc> {
         user_select_cache: &mut FxHashMap<UnrootedDom<'no_gc, Node>, UsedUserSelect>,
         output: &mut DOMString,
     ) {
+        if node.used_user_select(self.no_gc, user_select_cache) == UsedUserSelect::None {
+            return;
+        }
         match node.type_id() {
-            NodeTypeId::CharacterData(_)
-                if node.used_user_select(self.no_gc, user_select_cache) != UsedUserSelect::None =>
-            {
+            NodeTypeId::CharacterData(_) => {
                 let character_data = node
                     .downcast::<CharacterData>()
                     .expect("NodeTypeId::CharacterData should downcast to CharacterData");
                 self.append_character_data_text(character_data, output);
             },
             NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLBRElement))
-                if node.used_user_select(self.no_gc, user_select_cache) != UsedUserSelect::None &&
-                    node.is_being_rendered(None) =>
+                if node.is_being_rendered(None) =>
             {
                 output.push_str("\n")
             },
