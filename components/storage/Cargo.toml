@@ -15,12 +15,14 @@ name = "storage"
 path = "lib.rs"
 
 [dependencies]
+crossbeam-channel = { workspace = true }
 indexmap = { workspace = true }
 libc = { workspace = true }
 log = { workspace = true }
 malloc_size_of = { workspace = true }
 malloc_size_of_derive = { workspace = true }
 net_traits = { workspace = true }
+parking_lot = { workspace = true }
 postcard = { workspace = true }
 profile_traits = { workspace = true }
 rusqlite = { workspace = true }
@@ -33,13 +35,13 @@ servo-config = { workspace = true }
 servo-url = { workspace = true }
 storage_traits = { workspace = true }
 tempfile = { workspace = true }
+url = { workspace = true }
 uuid = { workspace = true }
 vedro = { workspace = true }
 
 [dev-dependencies]
 profile = { workspace = true }
 servo-default-resources = { workspace = true }
-url = { workspace = true }
 
 [lints]
 workspace = true
