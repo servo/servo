@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591887552">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="oldParent">
+  <div id="contentsWrapper" style="display: contents;">
+    <div id="innerBox" style="width: 80px; height: 80px;"></div>
+  </div>
+</div>
+<div id="newParent">
+  <div id="floated" style="float: left; width: 40px; height: 40px;"></div>
+</div>
+
+<script>
+test(() => {
+  const oldParent = document.getElementById('oldParent');
+  const contentsWrapper = document.getElementById('contentsWrapper');
+  const innerBox = document.getElementById('innerBox');
+  const newParent = document.getElementById('newParent');
+  const floated = document.getElementById('floated');
+
+  assert_equals(innerBox.getBoundingClientRect().width, 80);
+  assert_equals(oldParent.getBoundingClientRect().height, 80);
+
+  // Move the display:contents wrapper behind a floated element that stops
+  // floating in the same layout update. Its child box must move cleanly into
+  // newParent without leaving stale layout in oldParent.
+  newParent.moveBefore(contentsWrapper, null);
+  floated.style.float = 'none';
+
+  assert_equals(oldParent.getBoundingClientRect().height, 0);
+  assert_equals(innerBox.getBoundingClientRect().width, 80);
+  assert_equals(newParent.getBoundingClientRect().height, 120);
+}, 'moveBefore() of display:contents element updates layout to match new parent');
+</script>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>ArrowLeft at start of RTL line in LTR plaintext textarea</title>
+<link rel="help" href="https://github.com/w3c/editing/issues/553">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="bidi-caret-invariants.js"></script>
+<style>
+  #ta {
+    width: 460px;
+    height: 120px;
+    font: 16px/1.4 monospace;
+    unicode-bidi: plaintext;
+    text-align: start;
+  }
+</style>
+
+<textarea id="ta" dir="ltr"></textarea>
+
+<script>
+"use strict";
+
+// Kept in its own file because ArrowLeft at the start of an RTL plaintext line
+// inside an LTR textarea hangs safaridriver past timeout on macOS Safari 26.6.2
+// (https://bugs.webkit.org/show_bug.cgi?id=333410); isolating it keeps the
+// remaining textarea tests reporting results there.
+
+const ta = document.getElementById("ta");
+const adapter = createTextareaAdapter(ta);
+
+function resetAtHebrewLineStart() {
+  ta.value = "Hello\n\u05D0\u05D1\u05D2 \u05D3\u05D4\u05D5";
+  ta.focus();
+  ta.setSelectionRange(6, 6);
+}
+
+promise_test(async () => {
+  await new Promise(resolve => {
+    if (document.readyState === "complete") {
+      resolve();
+    } else {
+      addEventListener("load", resolve, {once: true});
+    }
+  });
+}, "Wait for document load");
+
+promise_test(async () => {
+  await assertOppositeArrowsDistinct(adapter, {
+    reset: resetAtHebrewLineStart,
+    label: "textarea Hebrew line in LTR at start of line 2",
+  });
+}, "textarea dir=ltr unicode-bidi:plaintext (Hello / Hebrew): Left and Right distinct at line 2 start");
+
+promise_test(async () => {
+  await assertPairReversible(adapter, {
+    reset: resetAtHebrewLineStart,
+    firstDir: "left",
+    label: "textarea Hebrew line in LTR at start of line 2 (Left+Right)",
+  });
+}, "textarea dir=ltr unicode-bidi:plaintext (Hello / Hebrew): Left+Right reversible at line 2 start");
+</script>

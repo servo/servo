@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#fixed-positioning">
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="position: relative; width: 100px; height: 100px; overflow: auto; background: red;">
+  <div>
+    <div id="target" style="display: none; position: absolute; width: 100px; height: 100px; background: green;"></div>
+  </div>
+</div>
+<script>
+  document.body.offsetTop;
+  target.style.display = 'block';
+  getComputedStyle(target).position;
+  target.style.position = 'fixed';
+</script>

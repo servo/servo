@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Selection.modify() lineboundary uses resolved unicode-bidi: plaintext line direction</title>
+<link rel="help" href="https://w3c.github.io/selection-api/#dom-selection-modify">
+<link rel="help" href="https://github.com/w3c/selection-api/issues/364">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="bidi-caret-invariants.js"></script>
+
+<div id="rtl-host" contenteditable="true" dir="rtl"><p style="unicode-bidi: plaintext">abc def</p></div>
+<div id="ltr-host" contenteditable="true" dir="ltr"><p style="unicode-bidi: plaintext">&#x05D0;&#x05D1;&#x05D2; &#x05D3;&#x05D4;&#x05D5;</p></div>
+
+<script>
+"use strict";
+
+// Matches modify.tentative.html (left/right follow the paragraph's base
+// direction: for LTR, left -> 0 and right -> length; for RTL, left -> length
+// and right -> 0). Under unicode-bidi: plaintext, the line's resolved
+// direction differs from the enclosing element's CSS dir attribute.
+// Covers the same SelectionModifier path as macOS Cmd+Left/Right
+// (crbug.com/590772371).
+
+const sel = getSelection();
+const ltrInRtlText = document.querySelector("#rtl-host > p").firstChild;
+const rtlInLtrText = document.querySelector("#ltr-host > p").firstChild;
+
+const cases = [
+  ["LTR plaintext line inside dir=rtl", ltrInRtlText, "left", 0],
+  ["LTR plaintext line inside dir=rtl", ltrInRtlText, "right", ltrInRtlText.data.length],
+  ["RTL plaintext line inside dir=ltr", rtlInLtrText, "left", rtlInLtrText.data.length],
+  ["RTL plaintext line inside dir=ltr", rtlInLtrText, "right", 0],
+];
+
+for (const alter of ["move", "extend"]) {
+  for (const [desc, text, dir, expected] of cases) {
+    test(() => {
+      const p = text.parentElement;
+      sel.collapse(text, 3);
+      sel.modify(alter, dir, "lineboundary");
+      const actual = normalizePoint(p, sel.focusNode, sel.focusOffset);
+      const want = normalizePoint(p, text, expected);
+      assert_equals(actual.node, want.node, "normalized focusNode");
+      assert_equals(actual.offset, want.offset, "normalized focusOffset");
+    }, `Selection.modify(${alter}, ${dir}, lineboundary) uses resolved direction in ${desc}`);
+  }
+}
+</script>

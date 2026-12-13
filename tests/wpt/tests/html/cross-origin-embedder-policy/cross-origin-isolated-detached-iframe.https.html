@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>crossOriginIsolated on detached iframes</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const COEP_URL = "/common/blank.html?pipe=header(Cross-Origin-Embedder-Policy,require-corp)";
+
+async function addIframe(t, { src, allow } = {}) {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  if (allow) {
+    iframe.allow = allow;
+  }
+  if (!src) {
+    document.body.appendChild(iframe);
+    return iframe;
+  }
+  iframe.src = src;
+  const loaded = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  document.body.appendChild(iframe);
+  await loaded;
+  return iframe;
+}
+
+// Removing an iframe makes its document not fully active right away, but the document's browsing
+// context only becomes null in a task queued later.
+function waitForDestruction(t) {
+  return new Promise(resolve => t.step_timeout(resolve, 100));
+}
+
+// Captures from win's current realm, so later checks still reach the same Window after the
+// browsing context navigates.
+function capture(win) {
+  return {
+    crossOriginIsolated: win.Function("return crossOriginIsolated;"),
+    structuredClone: win.Function("value", "return structuredClone(value);"),
+    DOMException: win.DOMException,
+  };
+}
+
+function assertIsolated(realm, expected, description) {
+  assert_equals(realm.crossOriginIsolated(), expected, `crossOriginIsolated ${description}`);
+  const clone = () => realm.structuredClone(new SharedArrayBuffer(8));
+  if (expected) {
+    clone();
+  } else {
+    assert_throws_dom("DataCloneError", realm.DOMException, clone,
+                      `SharedArrayBuffer serialization ${description}`);
+  }
+}
+
+promise_test(async t => {
+  assert_true(self.crossOriginIsolated, "top-level window must be crossOriginIsolated");
+
+  const iframe = await addIframe(t);
+  const realm = capture(iframe.contentWindow);
+  assertIsolated(realm, true, "while attached");
+
+  iframe.remove();
+  assertIsolated(realm, true, "right after detaching");
+  await waitForDestruction(t);
+  assertIsolated(realm, true, "after the document is destroyed");
+}, "crossOriginIsolated remains true after detaching an initial about:blank iframe");
+
+promise_test(async t => {
+  assert_true(self.crossOriginIsolated, "top-level window must be crossOriginIsolated");
+
+  const iframe = await addIframe(t, { src: COEP_URL });
+  const realm = capture(iframe.contentWindow);
+  assertIsolated(realm, true, "while attached");
+
+  iframe.remove();
+  assertIsolated(realm, true, "right after detaching");
+  await waitForDestruction(t);
+  assertIsolated(realm, true, "after the document is destroyed");
+}, "crossOriginIsolated remains true after detaching a same-origin iframe");
+
+promise_test(async t => {
+  assert_true(self.crossOriginIsolated, "top-level window must be crossOriginIsolated");
+
+  const iframe = await addIframe(t, { src: COEP_URL + "&first" });
+  const realm = capture(iframe.contentWindow);
+  assertIsolated(realm, true, "before navigating away");
+
+  const loaded = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  iframe.src = COEP_URL + "&second";
+  await loaded;
+  assert_not_equals(iframe.contentWindow.DOMException, realm.DOMException,
+                    "navigating away creates a new Window");
+  assertIsolated(realm, true, "after navigating away");
+}, "crossOriginIsolated remains true for a Window whose document was navigated away from");
+
+promise_test(async t => {
+  assert_true(self.crossOriginIsolated, "top-level window must be crossOriginIsolated");
+
+  const iframe = await addIframe(t, { src: COEP_URL, allow: "cross-origin-isolated 'none'" });
+  const realm = capture(iframe.contentWindow);
+  assertIsolated(realm, false, "while attached with cross-origin-isolated 'none'");
+
+  iframe.remove();
+  assertIsolated(realm, false, "right after detaching");
+  await waitForDestruction(t);
+  assertIsolated(realm, false, "after the document is destroyed");
+}, "crossOriginIsolated remains false when disabled by permissions policy, before and after detach");
+</script>
+</body>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>An open subpath whose ends meet: butt caps, not a join</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/paths.html#TermOpenSubpath">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#LineCaps">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#TermStrokeShape">
+<link rel="match" href="open-subpath-ends-meet-butt-cap-ref.html">
+<meta name="fuzzy" content="maxDifference=0-16;totalPixels=0-600">
+<meta name="assert" content="The path has no closepath, so it is an open subpath and its two ends get stroke-linecap caps even though they meet. Butt caps leave a square notch at the corner where a miter join would fill it.">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <path d="M 50 50 H 250 V 250 H 50 V 50" fill="none" stroke="black" stroke-width="40"/>
+</svg>

@@ -150,6 +150,26 @@ const testCases = [
     description: 'a leading surrogate followed by a long chunk in the ' +
         'ISO-8859-1 range should be replaced'
   },
+  {
+    input: ['\uFEFF\u2603'],
+    output: [[0xEF, 0xBB, 0xBF, 0xE2, 0x98, 0x83]],
+    description: 'The BOM should not be removed'
+  },
+  {
+    input: ['\uFFFE\u2603'],
+    output: [[0xEF, 0xBF, 0xBE, 0xE2, 0x98, 0x83]],
+    description: 'The reversed BOM should not reverse byte order'
+  },
+  {
+    input: ['\uEFBB\uBF4E\u4F54'],
+    output: [[0xEE, 0xBE, 0xBB, 0xEB, 0xBD, 0x8E, 0xE4, 0xBD, 0x94]],
+    description: 'UTF-16 bytes resembling the UTF-8 BOM must not be sniffed as UTF-8 BOM'
+  },
+  {
+    input: ['\uBBEF\u4EBF\u544F'],
+    output: [[0xEB, 0xAF, 0xAF, 0xE4, 0xBA, 0xBF, 0xE5, 0x91, 0x8F]],
+    description: 'Reversed UTF-16 bytes resembling the UTF-8 BOM must not be sniffed as UTF-8 BOM'
+  },
 ];
 
 for (const {input, output, description} of testCases) {

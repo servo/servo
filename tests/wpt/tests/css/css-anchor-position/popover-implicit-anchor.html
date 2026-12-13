@@ -31,8 +31,14 @@ body { margin: 0; }
 <script>
 promise_test(async (t) => {
   assert_false(popover.matches(':popover-open'));
+
   await clickOn(button);
+  await waitForRender();
+  await waitForRender();
+  // Force style resolution.
+  document.documentElement.offsetTop;
   assert_true(popover.matches(':popover-open'));
+
   // Popover should be anchored to the button.
   assert_equals(popover.offsetLeft + popover.offsetWidth, button.offsetLeft);
   assert_equals(popover.offsetTop + popover.offsetHeight, button.offsetTop);

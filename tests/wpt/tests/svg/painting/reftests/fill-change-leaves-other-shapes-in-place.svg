@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml" class="reftest-wait">
+  <title>Changing the fill of a transformed path does not move other shapes</title>
+  <h:link rel="help" href="https://svgwg.org/svg2-draft/painting.html#FillProperty"/>
+  <h:link rel="match" href="fill-change-leaves-other-shapes-in-place-ref.svg"/>
+  <linearGradient id="black"><stop stop-color="black"/></linearGradient>
+  <linearGradient id="blue"><stop stop-color="blue"/></linearGradient>
+  <rect x="10" y="10" width="500" height="100" stroke="red"/>
+  <path id="path" d="M 30,220 l 100,0 l 0,100 z" transform="translate(0,0)"
+        fill="url(#black)" shape-rendering="crispEdges"/>
+  <script>
+    document.documentElement.addEventListener("TestRendered", () => {
+      document.getElementById("path").setAttribute("fill", "url(#blue)");
+      document.documentElement.classList.remove("reftest-wait");
+    });
+  </script>
+</svg>

@@ -9,12 +9,13 @@
 
 backgroundFetchTest(async (test, backgroundFetch) => {
   const registrationId = 'matchexistingrequest';
+  const messagePromise = getMessageFromServiceWorker(test);
   const registration =
       await backgroundFetch.fetch(registrationId, 'resources/feature-name.txt');
 
   assert_equals(registration.id, registrationId);
 
-  const {type, eventRegistration, results} = await getMessageFromServiceWorker();
+  const {type, eventRegistration, results} = await messagePromise;
   assert_equals('backgroundfetchsuccess', type);
   assert_equals(results.length, 1);
 
@@ -30,12 +31,13 @@ backgroundFetchTest(async (test, backgroundFetch) => {
 
 backgroundFetchTest(async (test, backgroundFetch) => {
   const registrationId = 'matchmissingrequest';
+  const messagePromise = getMessageFromServiceWorker(test);
   const registration =
       await backgroundFetch.fetch(registrationId, 'resources/feature-name.txt');
 
   assert_equals(registration.id, registrationId);
 
-  const {type, eventRegistration, results} = await getMessageFromServiceWorker();
+  const {type, eventRegistration, results} = await messagePromise;
   assert_equals('backgroundfetchsuccess', type);
   assert_equals(results.length, 0);
 
@@ -47,12 +49,13 @@ backgroundFetchTest(async (test, backgroundFetch) => {
 
 backgroundFetchTest(async (test, backgroundFetch) => {
   const registrationId = 'matchexistingrequesttwice';
+  const messagePromise = getMessageFromServiceWorker(test);
   const registration =
       await backgroundFetch.fetch(registrationId, 'resources/feature-name.txt');
 
   assert_equals(registration.id, registrationId);
 
-  const {type, eventRegistration, results} = await getMessageFromServiceWorker();
+  const {type, eventRegistration, results} = await messagePromise;
   assert_equals('backgroundfetchsuccess', type);
   assert_equals(results.length, 2);
 

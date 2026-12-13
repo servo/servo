@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HTML partial updates - &lt;template for&gt; that is a customized built-in element</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#prepare-content-patching">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const HTML_NS = "http://www.w3.org/1999/xhtml";
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+test(t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  const win = iframe.contentWindow;
+  const doc = iframe.contentDocument;
+  let captured = null;
+  class CapturedTemplate extends win.HTMLTemplateElement {
+    constructor() {
+      super();
+      captured = this;
+    }
+  }
+  win.customElements.define("captured-template", CapturedTemplate, { extends: "template" });
+  doc.open();
+  doc.write("<!doctype html><body><svg id='is-svg'><?marker name='is-slot'></svg>");
+  doc.write("<template id='is-tpl' is='captured-template' for='is-slot'><circle id='is-circle'/></template>");
+  doc.write("<svg id='is-unknown-svg'><?marker name='is-unknown-slot'></svg>");
+  doc.write("<template id='is-unknown-tpl' is='unregistered-template' for='is-unknown-slot'><circle id='is-unknown-circle'/></template>");
+  doc.close();
+
+  assert_not_equals(captured, null);
+  assert_equals(doc.getElementById("is-tpl"), captured,
+    "<template for> whose 'is' names a defined customized built-in must not patch and must remain in the DOM");
+  assert_equals(doc.getElementById("is-circle"), null);
+  assert_equals(captured.content.firstElementChild.namespaceURI, HTML_NS);
+  captured.innerHTML = "<circle/>";
+  assert_equals(captured.content.firstElementChild.namespaceURI, HTML_NS);
+
+  const unknownCircle = doc.getElementById("is-unknown-circle");
+  assert_not_equals(unknownCircle, null,
+    "unregistered 'is' attribute does not apply as a custom element, so patching succeeds");
+  assert_equals(unknownCircle.namespaceURI, SVG_NS);
+}, "Customized built-in <template for> does not patch, but one with an undefined 'is' value does (document parsing)");
+
+test(t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  const win = iframe.contentWindow;
+  const doc = iframe.contentDocument;
+  let captured = null;
+  class FragTemplate extends win.HTMLTemplateElement {
+    constructor() {
+      super();
+      captured = this;
+    }
+  }
+  win.customElements.define("frag-template", FragTemplate, { extends: "template" });
+
+  const host = doc.createElement("div");
+  doc.body.appendChild(host);
+  host.innerHTML =
+    "<svg id='frag-is-svg'><?marker name='frag-is-slot'></svg>" +
+    "<template id='frag-is-tpl' is='frag-template' for='frag-is-slot'><circle id='frag-is-circle'/></template>" +
+    "<svg id='frag-unknown-svg'><?marker name='frag-unknown-slot'></svg>" +
+    "<template id='frag-unknown-tpl' is='unregistered-template' for='frag-unknown-slot'><circle id='frag-unknown-circle'/></template>";
+
+  assert_not_equals(captured, null);
+  assert_equals(host.querySelector("#frag-is-tpl"), captured,
+    "fragment <template for> whose 'is' names a defined customized built-in must not patch and must remain in the DOM");
+  assert_equals(host.querySelector("#frag-is-circle"), null);
+  assert_equals(captured.content.firstElementChild.namespaceURI, HTML_NS);
+  captured.innerHTML = "<circle/>";
+  assert_equals(captured.content.firstElementChild.namespaceURI, HTML_NS);
+
+  const unknownCircle = host.querySelector("#frag-unknown-circle");
+  assert_not_equals(unknownCircle, null,
+    "unregistered 'is' attribute still patches in fragment parsing");
+  assert_equals(unknownCircle.namespaceURI, SVG_NS);
+}, "Customized built-in <template for> does not patch, but one with an undefined 'is' value does (fragment parsing)");
+</script>

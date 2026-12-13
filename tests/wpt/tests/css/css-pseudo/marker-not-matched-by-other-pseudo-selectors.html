@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Pseudo-Elements: ::marker is not matched by rules targeting other pseudo-elements</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#marker-pseudo">
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#pseudo-elements">
+<link rel="help" href="https://drafts.csswg.org/css-nesting-1/#nest-selector">
+<link rel="help" href="https://drafts.csswg.org/css-scoping-1/#slotted-pseudo">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body {
+    color: rgb(0, 128, 0);
+  }
+  li.k::before {
+    content: "x";
+  }
+  ::after, .never {
+    li.not-case:not(&)::before:not(:is()) {
+      color: rgb(255, 0, 0);
+      position: fixed;
+      outline-offset: 10px;
+    }
+    li.nth-case:nth-child(n of &, li)::before:not(:is()) {
+      color: rgb(255, 0, 0);
+      position: fixed;
+      outline-offset: 12px;
+    }
+    li.nth-last-case:nth-last-child(n of &, li)::before:not(:is()) {
+      color: rgb(255, 0, 0);
+      position: fixed;
+      outline-offset: 14px;
+    }
+  }
+  ::after, span {
+    li.has-case:has(> &)::before:not(:is()) {
+      color: rgb(255, 0, 0);
+      position: fixed;
+      outline-offset: 16px;
+    }
+  }
+  li.k:nth-child(n of li)::marker {
+    unicode-bidi: bidi-override;
+  }
+</style>
+
+<ol>
+  <li id="item-not" class="k not-case">item</li>
+  <li id="item-has" class="k has-case"><span>item</span></li>
+  <li id="item-nth" class="k nth-case">item</li>
+  <li id="item-nth-last" class="k nth-last-case">item</li>
+</ol>
+
+<div id="slotted-host">
+  <template shadowrootmode="open">
+    <style>
+      ::after, .never {
+        ::slotted(li.slotted-not:not(&)) {
+          unicode-bidi: plaintext;
+          outline-offset: 7px;
+        }
+      }
+    </style>
+    <ul><slot></slot></ul>
+  </template>
+  <li id="slotted-not" class="slotted-not">slotted-not</li>
+</div>
+
+<script>
+for (const [id, label] of [
+  ["item-not", ":not(&) with pseudo-element in parent rule"],
+  ["item-has", ":has(> &) with pseudo-element in parent rule"],
+  ["item-nth", ":nth-child(n of &, li) with pseudo-element in parent rule"],
+  ["item-nth-last", ":nth-last-child(n of &, li) with pseudo-element in parent rule"],
+]) {
+  test(() => {
+    const item = document.getElementById(id);
+    const markerStyle = getComputedStyle(item, "::marker");
+    assert_equals(markerStyle.color, "rgb(0, 128, 0)");
+    assert_equals(markerStyle.position, "static");
+    assert_equals(markerStyle.outlineOffset, "0px");
+    assert_equals(markerStyle.unicodeBidi, "bidi-override");
+
+    const beforeStyle = getComputedStyle(item, "::before");
+    assert_equals(beforeStyle.color, "rgb(255, 0, 0)");
+    assert_equals(beforeStyle.position, "fixed");
+  }, `Failed sub-match in ${label} does not match ::marker`);
+}
+
+test(() => {
+  const slottedNot = document.getElementById("slotted-not");
+  const markerStyle = getComputedStyle(slottedNot, "::marker");
+  assert_equals(markerStyle.unicodeBidi, "isolate");
+  assert_equals(markerStyle.outlineOffset, "0px");
+  const itemStyle = getComputedStyle(slottedNot);
+  assert_equals(itemStyle.unicodeBidi, "plaintext");
+  assert_equals(itemStyle.outlineOffset, "7px");
+}, "::slotted() with :not(&) containing a pseudo-element does not match ::marker");
+</script>

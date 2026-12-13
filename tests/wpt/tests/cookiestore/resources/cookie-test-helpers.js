@@ -220,12 +220,45 @@ async function cookie_test(func, description) {
     ]));
   }
 
+  // Drain any in-flight 'change' events before the next test starts by
+  // setting and deleting a unique sentinel cookie and awaiting both events.
+  async function flushCookieChangeEvents() {
+    // 'change' events on cookieStore are only dispatched in document (Window)
+    // contexts (workers use ServiceWorkerGlobalScope's 'cookiechange' event
+    // instead).
+    if (!kHasDocument) {
+      return;
+    }
+    const sentinel = `__cookie_test_cleanup_sentinel_${crypto.randomUUID()}__`;
+    const {promise: changed, resolve: onChanged} = Promise.withResolvers();
+    const {promise: deleted, resolve: onDeleted} = Promise.withResolvers();
+    const controller = new AbortController();
+    cookieStore.addEventListener('change', event => {
+      if (event.changed.some(({name}) => name === sentinel)) {
+        onChanged();
+      }
+      if (event.deleted.some(({name}) => name === sentinel)) {
+        onDeleted();
+      }
+    }, {signal: controller.signal});
+    try {
+      await cookieStore.set(sentinel, '1');
+      await changed;
+      await cookieStore.delete(sentinel);
+      await deleted;
+    } finally {
+      controller.abort();
+    }
+  }
+
   return promise_test(async t => {
     await deleteAllCookies();
+    await flushCookieChangeEvents();
     try {
       return await func(t);
     } finally {
       await deleteAllCookies();
+      await flushCookieChangeEvents();
     }
   }, description);
 }

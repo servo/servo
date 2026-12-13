@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="help" href="https://drafts.csswg.org/filter-effects/#FilterEffectsRegion">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/13964">
+<link rel="match" href="reference/reference-filter-geometry-006-ref.html">
+<meta name="assert" content="Tests that the filter region of a reference filter with `filterUnits=userSpaceOnUse` is positioned relative to the border box of a box in a flipped block flow (vertical-rl), not the ink overflow bounds">
+<style>
+    .container {
+        margin: 20px;
+        width: 400px;
+        height: 300px;
+        writing-mode: vertical-rl;
+    }
+
+    .box {
+        width: 100px;
+        height: 200px;
+        background-color: red;
+        filter: url(#test);
+    }
+
+    /* Overflows the block-end side of the box, so the ink overflow bounds differ from the border box. */
+    .overflow {
+        width: 60px;
+        height: 60px;
+        margin-inline-start: 100px;
+        background-color: red;
+    }
+
+    svg {
+        position: absolute;
+    }
+</style>
+</head>
+<body>
+  <svg width="0" height="0">
+    <filter id="test" color-interpolation-filters="sRGB" x="10" y="20" width="60" height="80" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse">
+      <feFlood flood-color="green"/>
+    </filter>
+  </svg>
+  <div class="container">
+    <div class="box"><div class="overflow"></div></div>
+  </div>
+</body>
+</html>

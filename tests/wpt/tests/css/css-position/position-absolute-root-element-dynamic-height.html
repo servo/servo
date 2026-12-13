@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>CSS Position Test: abspos child of a positioned root element after the root element gets shorter</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org/">
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#absolute-cb">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2102334">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<meta name="assert" content="An inset: 0 abspos box whose containing block is the root element is resized when the root element's height shrinks.">
+<style>
+html {
+  position: relative;
+}
+body {
+  margin-bottom: 0;
+}
+#spacer {
+  height: 300px;
+}
+#abs {
+  position: absolute;
+  inset: 0;
+  padding-left: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+#green {
+  width: 100px;
+  height: 100px;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="spacer"></div>
+<div id="abs"><div id="green"></div></div>
+<script>
+document.documentElement.offsetTop;
+document.getElementById("spacer").style.height = "100px";
+</script>

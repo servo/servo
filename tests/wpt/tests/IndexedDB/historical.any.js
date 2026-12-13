@@ -63,6 +63,21 @@ test(function() {
   assert_false('VERSION_CHANGE' in IDBTransaction);
 }, '"VERSION_CHANGE" should not be supported on IDBTransaction.');
 
+// Flags constants from the 2010 drafts, since replaced by the
+// lower/upper/lowerOpen/upperOpen attributes.
+['SINGLE', 'LEFT_OPEN', 'RIGHT_OPEN', 'LEFT_BOUND', 'RIGHT_BOUND'].forEach(
+    function(name) {
+      test(function() {
+        assert_false(name in IDBKeyRange);
+      }, '"' + name + '" should not be supported on IDBKeyRange.');
+    });
+
+test(function() {
+  // Unclear whether this was ever specified, but early Mozilla tests
+  // referenced it.
+  assert_false('LOADING' in IDBTransaction);
+}, '"LOADING" should not be supported on IDBTransaction.');
+
 // Gecko-proprietary interfaces.
 var removedFromWindow = [
   'IDBFileHandle',

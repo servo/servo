@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>::slotted()::details-content::before generates a box before the content</title>
+<link rel="help" href="https://drafts.csswg.org/css-shadow/#slotted-pseudo">
+<link rel="help" href="https://crbug.com/594125106">
+<link rel="match" href="/css/reference/ref-filled-green-100px-square-only.html">
+<style>
+  summary { display: none; }
+  #content { width: 100px; height: 100px; background: red; }
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="host">
+  <template shadowrootmode="open">
+    <style>
+      /* The green box covers the red content only if it is generated
+         immediately before it. */
+      ::slotted(details)::details-content::before {
+        content: "";
+        display: block;
+        position: relative;
+        width: 100px;
+        height: 100px;
+        margin-bottom: -100px;
+        background: green;
+      }
+    </style>
+    <slot></slot>
+  </template>
+  <details open>
+    <summary>Summary</summary>
+    <div id="content"></div>
+  </details>
+</div>

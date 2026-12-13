@@ -1,5 +1,7 @@
 <!doctype html>
 <title>WebSockets: navigating nested browsing context</title>
+<meta name="variant" content="?default">
+<meta name="variant" content="?wpt_flags=websocket-h3">
 <script src=/resources/testharness.js></script>
 <script src=/resources/testharnessreport.js></script>
 <script src=/common/utils.js></script>
@@ -11,4 +13,7 @@ var navigate = t.step_func(function() {
   document.getElementsByTagName("iframe")[0].src = 'data:text/html,<body onload="history.back()">';
 });
 </script>
-<iframe src=001-1.html></iframe>
+<iframe></iframe>
+<script>
+document.querySelector("iframe").src = "001-1.html" + location.search;
+</script>

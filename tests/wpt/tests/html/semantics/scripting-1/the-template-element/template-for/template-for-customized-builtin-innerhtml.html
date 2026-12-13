@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates: innerHTML on a template that is mid-patching</title>
+<link rel="help" href="https://github.com/WICG/declarative-partial-updates" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="t"><?marker name="y"></div>
+<script>
+  class T extends HTMLTemplateElement {
+    constructor() {
+      super();
+      window.tt = this;
+    }
+  }
+  customElements.define("x-t", T, { extends: "template" });
+</script>
+<template is="x-t" for="y"><script>
+  tt.innerHTML = "<table><td>x</table>";
+</script>patched</template>
+<script>
+  test(() => {
+    const t = document.getElementById("t");
+    // The inner innerHTML parse writes into tt.content; only the outer
+    // document parse is patching into #t.
+    assert_equals(t.querySelector("table"), null);
+    assert_equals(tt.content.querySelector("td").textContent, "x");
+    assert_equals(t.lastChild.nodeType, Node.TEXT_NODE);
+    assert_equals(t.lastChild.data, "patched");
+  }, "innerHTML on a mid-patching template parses into its content");
+</script>

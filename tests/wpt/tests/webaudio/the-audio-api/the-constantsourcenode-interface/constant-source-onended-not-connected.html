@@ -15,12 +15,11 @@
       // https://webaudio.github.io/web-audio-api/#dom-audioscheduledsourcenode-onended
 
       const sampleRate = 44100;
-      // Number of frames the source will run; fairly arbitrary.
-      const numberOfFrames = 32;
-      // Number of frames to render; should be larger than numberOfFrames.
-      const renderFrames = 16 * numberOfFrames;
-
       promise_test(async () => {
+        // Number of frames the source will run; fairly arbitrary.
+        const numberOfFrames = 32;
+        // Number of frames to render; should be larger than numberOfFrames.
+        const renderFrames = 16 * numberOfFrames;
         const context = new OfflineAudioContext(1, renderFrames, sampleRate);
         const source = new ConstantSourceNode(context);
         // Intentionally do not connect the source to context.destination.
@@ -32,6 +31,32 @@
 
         await ended;
       }, 'ConstantSourceNode fires onended when not connected to the destination');
+
+      for (const renderQuantumSize of [32, 128, 512]) {
+        promise_test(async () => {
+          // Number of frames the source will run.
+          const numberOfFrames = renderQuantumSize;
+          // Number of frames to render.
+          const renderFrames = 2 * renderQuantumSize;
+          const context = new OfflineAudioContext({
+            numberOfChannels: 1,
+            length: renderFrames,
+            sampleRate,
+            renderSizeHint: renderQuantumSize,
+          });
+          assert_equals(context.renderQuantumSize, renderQuantumSize);
+
+          const source = new ConstantSourceNode(context);
+          // Intentionally do not connect the source to context.destination.
+          const ended = new Promise(resolve => source.onended = resolve);
+          source.start();
+          source.stop(numberOfFrames / context.sampleRate);
+
+          await Promise.all([context.startRendering(), ended]);
+        }, 'ConstantSourceNode fires onended when not connected to the ' +
+            'destination ' +
+            `with renderSizeHint=${renderQuantumSize}`);
+      }
     </script>
   </body>
 </html>

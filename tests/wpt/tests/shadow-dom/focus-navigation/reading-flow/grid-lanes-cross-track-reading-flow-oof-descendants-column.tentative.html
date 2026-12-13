@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes (column): OOF descendants stay with their in-flow reading-flow item.</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#reading-flow">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-layout">
+<link rel="help" href="https://github.com/whatwg/html/issues/10539">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/5675#issuecomment-4848519759">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/shadow-dom.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/focus-utils.js"></script>
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-spanning.css">
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-oof.css">
+
+<body>
+<!--
++-------+---+    +----------+    +----------+
+|   S   | A |    |   Abs1   |    |   Fix1   |
+|       +---+    +----------+    +----------+
+|       | B |
+|       |   |    +----------+    +----------+
+|       |   |    |   Abs2   |    |   Fix2   |
++---+---+   |    +----------+    +----------+
+| C | D |   |
++---+---+   |    +----------+    +----------+
+|       |   |    |    SA    |    |    SF    |
+|       |   |    +----------+    +----------+
+|       |   |
++-------+---+
+-->
+<div class="test-case"
+     data-expect="before,sa,sn,sf,a,c,d,b,abs1,fix1,abs2,fix2,after">
+  <button id="before">Before</button>
+  <div class="lanes columns">
+    <div id="abs1" class="oof absolute" tabindex="0" style="order: 10">Abs1</div>
+    <div id="s" style="grid-column: span 2; block-size: 60px">S
+      <button id="sa" class="absolute">SA</button>
+      <button id="sn">SN</button>
+      <button id="sf" class="fixed">SF</button>
+    </div>
+    <div id="a" tabindex="0">A</div>
+    <div id="fix1" class="oof fixed" tabindex="0" style="order: -10">Fix1</div>
+    <div id="b" tabindex="0" style="block-size: 100px">B</div>
+    <div id="abs2" class="oof absolute" tabindex="0" style="order: -20">Abs2</div>
+    <div id="c" tabindex="0">C</div>
+    <div id="d" tabindex="0">D</div>
+    <div id="fix2" class="oof fixed" tabindex="0" style="order: -30">Fix2</div>
+  </div>
+  <button id="after">After</button>
+</div>
+
+<script>
+runFocusTestCases();
+</script>

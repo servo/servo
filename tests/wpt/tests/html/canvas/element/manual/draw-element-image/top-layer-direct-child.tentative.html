@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<title>HTML-in-Canvas: Top-layer direct children keep out-of-flow positioning</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<link rel="help" href="https://drafts.csswg.org/css-position-4/#top-styling">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  #cq-canvas {
+    position: fixed;
+    container-type: size;
+  }
+  #anchor {
+    anchor-name: --a;
+    width: 100px;
+  }
+  #anchored-wrapper {
+    position: absolute;
+    width: anchor-size(--a width);
+  }
+  .inherit-width {
+    width: inherit;
+  }
+  #static-dialog {
+    position: static;
+  }
+  #always-block-popover {
+    display: block !important;
+    position: fixed;
+  }
+  #contents-popover {
+    display: contents !important;
+  }
+  #contents-popover-child {
+    position: absolute;
+  }
+  #transition-popover {
+    transition: overlay 10s allow-discrete, display 10s allow-discrete;
+  }
+  #transition-block-popover {
+    display: block !important;
+    position: fixed;
+  }
+</style>
+
+<canvas id="cq-canvas" content=drawable>
+  <dialog id="cq-dialog"></dialog>
+  <div id="cq-popover" popover></div>
+</canvas>
+
+<div id="anchor"></div>
+<div id="anchored-wrapper">
+  <canvas class="inherit-width" content=drawable>
+    <div id="anchored-popover" class="inherit-width" popover="manual"></div>
+  </canvas>
+</div>
+
+<canvas content=drawable>
+  <dialog id="static-dialog"></dialog>
+  <div id="always-block-popover" popover="manual"></div>
+  <div id="contents-popover" popover="manual">
+    <span id="contents-popover-child"></span>
+  </div>
+  <div style="display: contents">
+    <dialog id="via-contents-dialog"></dialog>
+  </div>
+  <div id="transition-popover" popover="manual"></div>
+  <div id="transition-block-popover" popover="manual"></div>
+</canvas>
+
+<script>
+test((t) => {
+  const dialog = document.getElementById('cq-dialog');
+  t.add_cleanup(() => dialog.close());
+  dialog.showModal();
+  assert_equals(getComputedStyle(dialog).position, 'fixed');
+}, 'Direct <dialog> child in top layer under fixed size-container canvas keeps fixed position without crashing');
+
+test((t) => {
+  const popover = document.getElementById('cq-popover');
+  t.add_cleanup(() => popover.hidePopover());
+  popover.showPopover();
+  assert_equals(getComputedStyle(popover).position, 'fixed');
+}, 'Direct [popover] child in top layer under fixed size-container canvas keeps fixed position without crashing');
+
+test((t) => {
+  const anchor = document.getElementById('anchor');
+  const popover = document.getElementById('anchored-popover');
+  t.add_cleanup(() => {
+    popover.hidePopover();
+    anchor.style.width = '';
+  });
+  popover.showPopover();
+  document.body.offsetTop;
+  anchor.style.width = '90px';
+  document.body.offsetTop;
+  assert_equals(getComputedStyle(popover).position, 'fixed');
+}, 'Direct [popover] child under anchor-sized canvas keeps fixed position on anchor resize without crashing');
+
+test((t) => {
+  const dialog = document.getElementById('static-dialog');
+  t.add_cleanup(() => dialog.close());
+  dialog.showModal();
+  assert_equals(getComputedStyle(dialog).position, 'absolute');
+}, 'Direct <dialog> child with specified position: static becomes position: absolute in top layer');
+
+test((t) => {
+  const dialog = document.getElementById('via-contents-dialog');
+  t.add_cleanup(() => dialog.close());
+  dialog.showModal();
+  assert_equals(getComputedStyle(dialog).position, 'fixed');
+}, '<dialog> child through display: contents under canvas keeps fixed position in top layer');
+
+test((t) => {
+  const popover = document.getElementById('always-block-popover');
+  t.add_cleanup(() => {
+    if (popover.matches(':popover-open')) popover.hidePopover();
+  });
+  assert_equals(getComputedStyle(popover).position, 'static',
+                'Non-top-layer direct canvas child is forced to static');
+  popover.showPopover();
+  assert_equals(getComputedStyle(popover).position, 'fixed',
+                'Top-layer direct canvas child keeps fixed position');
+  popover.hidePopover();
+  assert_equals(getComputedStyle(popover).position, 'static',
+                'Leaving top layer restores static position for direct canvas child');
+}, 'Toggling top-layer state updates position between static and fixed');
+
+test((t) => {
+  const popover = document.getElementById('contents-popover');
+  const child = document.getElementById('contents-popover-child');
+  t.add_cleanup(() => {
+    if (popover.matches(':popover-open')) popover.hidePopover();
+  });
+  assert_equals(getComputedStyle(popover).display, 'contents');
+  assert_equals(getComputedStyle(child).position, 'static',
+                'Child of display: contents canvas child is treated as direct canvas child');
+  popover.showPopover();
+  assert_equals(getComputedStyle(popover).display, 'block');
+  assert_equals(getComputedStyle(popover).position, 'fixed');
+  assert_equals(getComputedStyle(child).position, 'absolute',
+                'Child of top-layer popover is no longer a direct canvas child');
+  popover.hidePopover();
+  assert_equals(getComputedStyle(popover).display, 'contents');
+  assert_equals(getComputedStyle(child).position, 'static',
+                'Leaving top layer restores static position on child of display: contents');
+}, 'Toggling top-layer state on display: contents canvas child updates descendants');
+
+test((t) => {
+  const popover = document.getElementById('transition-popover');
+  t.add_cleanup(() => {
+    if (popover.matches(':popover-open')) popover.hidePopover();
+  });
+  popover.showPopover();
+  assert_equals(getComputedStyle(popover).position, 'fixed');
+  popover.hidePopover();
+  assert_equals(getComputedStyle(popover).overlay, 'auto');
+  assert_equals(getComputedStyle(popover).position, 'fixed');
+}, 'Popover exit transition keeps fixed position while overlay transitions');
+
+test((t) => {
+  const popover = document.getElementById('transition-block-popover');
+  t.add_cleanup(() => {
+    popover.style.transition = '';
+    if (popover.matches(':popover-open')) popover.hidePopover();
+  });
+  popover.showPopover();
+  assert_equals(getComputedStyle(popover).position, 'fixed');
+  popover.style.transition = 'overlay 10s allow-discrete';
+  popover.hidePopover();
+  assert_equals(getComputedStyle(popover).overlay, 'auto');
+  assert_not_equals(getComputedStyle(popover).position, 'static');
+}, 'Always-block popover exit transition remains out-of-flow while overlay transitions');
+</script>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="src">
+  <div id="scroller" style="width: 100px; height: 100px; overflow: scroll;">
+    <div style="width: 400px; height: 400px;"></div>
+  </div>
+  <div id="wrapper">
+    <div id="nestedScroller" style="width: 100px; height: 100px; overflow: scroll;">
+      <div style="width: 400px; height: 400px;"></div>
+    </div>
+  </div>
+</div>
+<div id="dst"></div>
+
+<script>
+test(() => {
+  const scroller = document.getElementById('scroller');
+  const dst = document.getElementById('dst');
+
+  scroller.scrollTop = 120;
+  scroller.scrollLeft = 80;
+  assert_equals(scroller.scrollTop, 120);
+  assert_equals(scroller.scrollLeft, 80);
+
+  dst.moveBefore(scroller, null);
+
+  assert_equals(scroller.scrollTop, 120);
+  assert_equals(scroller.scrollLeft, 80);
+}, 'moveBefore() preserves scroll offset of moved scroller');
+
+test(() => {
+  const wrapper = document.getElementById('wrapper');
+  const nestedScroller = document.getElementById('nestedScroller');
+  const dst = document.getElementById('dst');
+
+  nestedScroller.scrollTop = 150;
+  nestedScroller.scrollLeft = 90;
+  assert_equals(nestedScroller.scrollTop, 150);
+  assert_equals(nestedScroller.scrollLeft, 90);
+
+  dst.moveBefore(wrapper, null);
+
+  assert_equals(nestedScroller.scrollTop, 150);
+  assert_equals(nestedScroller.scrollLeft, 90);
+}, 'moveBefore() preserves scroll offset of descendant scroller inside moved wrapper');
+</script>

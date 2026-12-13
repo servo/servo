@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: extending a predefined symbolic counter style uses its standard definition</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#extends-system">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#simple-symbolic">
+<link rel="match" href="system-extends-symbolic-glyph-ref.html">
+<meta name="assert" content="A counter style that extends disc, circle or square uses the symbols and suffix of the normative stylesheet (U+2022, U+25E6, U+25AA followed by a space) rather than any UA-specific rendering of the built-in style.">
+<style>
+  @counter-style my-disc { system: extends disc; }
+  @counter-style my-circle { system: extends circle; }
+  @counter-style my-square { system: extends square; }
+  #disc::after { content: counter(n, my-disc); }
+  #circle::after { content: counter(n, my-circle); }
+  #square::after { content: counter(n, my-square); }
+</style>
+<div style="counter-reset: n 1">
+  <div id="disc"></div>
+  <div id="circle"></div>
+  <div id="square"></div>
+</div>
+<ul>
+  <li style="list-style-type: my-disc">disc</li>
+  <li style="list-style-type: my-circle">circle</li>
+  <li style="list-style-type: my-square">square</li>
+</ul>

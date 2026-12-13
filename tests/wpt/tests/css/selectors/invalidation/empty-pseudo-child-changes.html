@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Selectors Invalidation: :empty after a child is inserted or removed</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#the-empty-pseudo">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  div { width: 10px; }
+  .empty:empty + div { width: 20px; }
+  .not-empty:not(:empty) + div { width: 30px; }
+  .nth-child > :nth-child(2 of :empty) { width: 40px; }
+</style>
+<body>
+<script>
+function setUp(t, html) {
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  document.body.append(container);
+  t.add_cleanup(() => container.remove());
+  return container;
+}
+
+function width(element) {
+  return getComputedStyle(element).width;
+}
+
+function widths(elements) {
+  return elements.map(width);
+}
+
+test(t => {
+  const container = setUp(t, `<div class="empty"></div><div></div>`);
+  const [box, next] = container.children;
+  assert_equals(width(next), "20px");
+  box.append(document.createElement("span"));
+  assert_equals(width(next), "10px");
+  box.firstChild.remove();
+  assert_equals(width(next), "20px");
+}, ":empty + div after a child is inserted and removed");
+
+test(t => {
+  const container = setUp(t, `<div class="empty"></div><div></div>`);
+  const [box, next] = container.children;
+  box.append("text");
+  assert_equals(width(next), "10px");
+  box.textContent = "";
+  assert_equals(width(next), "20px");
+}, ":empty + div after text is inserted and removed");
+
+test(t => {
+  const container = setUp(t, `<div class="not-empty"></div><div></div>`);
+  const [box, next] = container.children;
+  assert_equals(width(next), "10px");
+  box.append(document.createElement("span"));
+  assert_equals(width(next), "30px");
+  box.firstChild.remove();
+  assert_equals(width(next), "10px");
+}, ":not(:empty) + div after a child is inserted and removed");
+
+test(t => {
+  const container = setUp(t, `<div class="nth-child"><div></div><div></div><div></div></div>`);
+  const children = [...container.firstChild.children];
+  assert_array_equals(widths(children), ["10px", "40px", "10px"]);
+  children[0].append(document.createElement("span"));
+  assert_array_equals(widths(children), ["10px", "10px", "40px"]);
+  children[0].firstChild.remove();
+  assert_array_equals(widths(children), ["10px", "40px", "10px"]);
+}, ":nth-child(2 of :empty) after a child is inserted into and removed from an earlier sibling");
+</script>

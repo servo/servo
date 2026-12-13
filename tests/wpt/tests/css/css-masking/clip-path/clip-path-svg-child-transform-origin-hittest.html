@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Masking: hit-testing a transformed clipPath child</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://www.w3.org/TR/css-masking-1/#ClipPathElement">
+<link rel="help" href="https://www.w3.org/TR/css-transforms-1/#transform-origin-property">
+<link rel="help" href="https://www.w3.org/TR/css-transforms-1/#transform-box">
+<meta name="assert" content="Hit-testing a clipped element uses the clipPath child rotated in the user space of the clipPath, the same area that is painted, with or without transform-origin and transform-box.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+svg { display: block; }
+#origin { transform: rotate(45deg); transform-origin: 100px 100px; }
+#fillbox { transform: rotate(45deg); transform-box: fill-box; transform-origin: center; }
+#origin-multi { transform: rotate(45deg); transform-origin: 100px 300px; }
+#fillbox-multi { transform: rotate(45deg); transform-box: fill-box; transform-origin: center; }
+</style>
+<svg width="600" height="400">
+  <clipPath id="clip-origin"><rect id="origin" x="50" y="50" width="100" height="100"/></clipPath>
+  <clipPath id="clip-fillbox"><rect id="fillbox" x="250" y="50" width="100" height="100"/></clipPath>
+  <!-- A second child prevents the clipPath from being applied as a single path. -->
+  <clipPath id="clip-origin-multi"><rect id="origin-multi" x="50" y="250" width="100" height="100"/><rect x="0" y="390" width="1" height="1"/></clipPath>
+  <clipPath id="clip-fillbox-multi"><rect id="fillbox-multi" x="250" y="250" width="100" height="100"/><rect x="200" y="390" width="1" height="1"/></clipPath>
+  <!-- SVG transform attribute with the default transform-origin. -->
+  <clipPath id="clip-attribute"><rect x="450" y="50" width="100" height="100" transform="rotate(45 500 100)"/></clipPath>
+  <clipPath id="clip-attribute-multi"><rect x="450" y="250" width="100" height="100" transform="rotate(45 500 300)"/><rect x="400" y="390" width="1" height="1"/></clipPath>
+  <rect id="target-origin" width="200" height="200" fill="green" clip-path="url(#clip-origin)"/>
+  <rect id="target-fillbox" x="200" width="200" height="200" fill="green" clip-path="url(#clip-fillbox)"/>
+  <rect id="target-origin-multi" y="200" width="200" height="200" fill="green" clip-path="url(#clip-origin-multi)"/>
+  <rect id="target-fillbox-multi" x="200" y="200" width="200" height="200" fill="green" clip-path="url(#clip-fillbox-multi)"/>
+  <rect id="target-attribute" x="400" width="200" height="200" fill="green" clip-path="url(#clip-attribute)"/>
+  <rect id="target-attribute-multi" x="400" y="200" width="200" height="200" fill="green" clip-path="url(#clip-attribute-multi)"/>
+</svg>
+<script>
+// Each clip is a 100x100 square rotated by 45deg about its center, i.e. a diamond reaching
+// 70.7 units from the center. (x, y - 65) lies inside the diamond, above the unrotated square;
+// (x - 45, y - 45) lies inside the unrotated square, outside the diamond.
+for (const [name, centerX, centerY] of [["origin", 100, 100], ["fillbox", 300, 100], ["origin-multi", 100, 300], ["fillbox-multi", 300, 300], ["attribute", 500, 100], ["attribute-multi", 500, 300]]) {
+  test(() => {
+    assert_equals(document.elementFromPoint(centerX, centerY - 65).id, `target-${name}`);
+  }, `${name}: point inside the rotated clip hits the clipped element`);
+  test(() => {
+    assert_not_equals(document.elementFromPoint(centerX - 45, centerY - 45).id, `target-${name}`);
+  }, `${name}: point outside the rotated clip does not hit the clipped element`);
+}
+</script>

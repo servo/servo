@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<body>
+<button id="btn">Click</button>
+<script>
+const btn = document.getElementById("btn");
+btn.addEventListener("click", () => {});
+
+let running = false;
+function loop() {
+  if (!running) {
+    return;
+  }
+  btn.click();
+  parent.postMessage({type: "clicked"}, "*");
+  requestAnimationFrame(loop);
+}
+
+addEventListener("message", event => {
+  if (event.data === "start") {
+    running = true;
+    requestAnimationFrame(loop);
+  } else if (event.data === "stop") {
+    running = false;
+  } else if (event.data === "click-once") {
+    btn.click();
+    parent.postMessage({type: "clicked-once"}, "*");
+  }
+});
+</script>
+</body>

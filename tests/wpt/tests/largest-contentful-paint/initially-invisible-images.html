@@ -3,6 +3,7 @@
 <title>Largest Contentful Paint: initially out-of-viewport image gets an LCP entry once they are visible.</title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="resources/largest-contentful-paint-helpers.js"></script>
 <style>
   .flex-container {
      display: flex;
@@ -38,26 +39,13 @@ container.scrollLeft=1000;
 setInterval(transition, 1000);
 
 promise_test(async t => {
-
-  return new Promise(resolve => {
-    assert_implements(window.LargestContentfulPaint,
-                      "LargestContentfulPaint is not implemented");
-    const observer = new PerformanceObserver(t.step_func(entryList => {
-      entryList.getEntries().forEach(entry => {
-        // May receive a text entry. Ignore that entry.
-        if (!entry.url) {
-          return;
-        }
-        assert_true(entry.url.includes("lcp-100x50.png"), "Re-visible image has an entry");
-        resolve();
-      });
-    }));
-    observer.observe({type: 'largest-contentful-paint', buffered: true});
-    t.step_timeout(() => {
-      assert_unreached("The image should have become visible by now, which should have triggered an LCP entry.");
-      t.done();
-    }, 2000);
-  });
+  assert_implements(window.LargestContentfulPaint,
+                    "LargestContentfulPaint is not implemented");
+  const [entry] = await withTimeout(t,
+      observeLCP(entry => entry.url.includes("lcp-100x50.png")),
+      'The image should have become visible by now, which should have triggered an LCP entry.',
+      2000);
+  assert_true(entry.url.includes("lcp-100x50.png"), "Re-visible image has an entry");
 }, 'Image visibility: out-of-viewport images are observable by LargestContentfulPaint once they become visible.');
 </script>
 </body>

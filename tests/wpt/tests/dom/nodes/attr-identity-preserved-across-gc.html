@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>An element's Attr nodes stay the same objects across garbage collection</title>
+<link rel=help href="https://dom.spec.whatwg.org/#dom-element-getattributenode">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src=/common/gc.js></script>
+<body>
+<iframe></iframe>
+<script>
+const inner = document.querySelector("iframe").contentWindow;
+
+promise_test(async () => {
+  const element = document.createElement("div");
+  element.setAttribute("x", "");
+  document.body.append(element);
+  element.getAttributeNode("x").expando = "set";
+  await garbageCollect();
+  assert_equals(element.getAttributeNode("x").expando, "set");
+}, "Attr node of a connected element");
+
+promise_test(async () => {
+  const element = document.createElement("div");
+  element.setAttribute("x", "");
+  element.attributes[0].expando = "set";
+  await garbageCollect();
+  assert_equals(element.attributes[0].expando, "set");
+}, "Attr node of a disconnected element");
+
+promise_test(async () => {
+  const element = inner.document.createElement("div");
+  element.setAttribute("x", "");
+  element.getAttributeNode("x");
+  document.body.append(element);
+  await garbageCollect();
+  assert_true(element.getAttributeNode("x") instanceof inner.Attr);
+}, "Attr node obtained before adoption keeps its realm");
+</script>

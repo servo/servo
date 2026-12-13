@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test: Adding a sheet restyles existing ::before, ::after and ::before::marker pseudo-elements</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#generated-content">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#marker-pseudo">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2102102">
+<link rel="match" href="before-after-marker-sheet-dynamic-ref.html">
+<style>
+  div::before, div::after { content: "text"; color: red; }
+  .list::before { display: list-item; list-style-position: inside; }
+  .list::before::marker { content: "marker "; color: red; }
+</style>
+<p>Test passes if there is no red.</p>
+<div class="target"></div>
+<div class="list"></div>
+<script>
+  document.body.offsetTop;
+  const style = document.createElement("style");
+  style.textContent = `
+    .target::before, .target::after { color: green; }
+    .list::before, .list::after { color: green; }
+    .list::before::marker { color: green; }
+  `;
+  document.head.appendChild(style);
+</script>

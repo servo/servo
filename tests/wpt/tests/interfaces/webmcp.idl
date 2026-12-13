@@ -45,7 +45,7 @@ dictionary ToolExecuteCallbackOptions {
 callback ToolExecuteCallback = Promise<any> (object inputObject, ToolExecuteCallbackOptions options);
 
 dictionary ModelContextRegisterToolOptions {
-  sequence<USVString> exposedTo;
+  sequence<USVString> exposedTo = [];
   AbortSignal signal;
 };
 

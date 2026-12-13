@@ -15,8 +15,9 @@ const kNoCorsResource =
 
 backgroundFetchTest(
     async (test, bgFetch) => {
+      const messagePromise = getMessageFromServiceWorker(test);
       await bgFetch.fetch(uniqueId(), kCorsResource);
-      const event = await getMessageFromServiceWorker();
+      const event = await messagePromise;
 
       assert_equals(event.type, 'backgroundfetchsuccess');
       assert_equals(event.results.length, 1);
@@ -27,8 +28,9 @@ backgroundFetchTest(
     'sw-cors.js');
 
 backgroundFetchTest(async (test, bgFetch) => {
+  const messagePromise = getMessageFromServiceWorker(test);
   await bgFetch.fetch(uniqueId(), kNoCorsResource);
-  const event = await getMessageFromServiceWorker();
+  const event = await messagePromise;
 
   assert_equals(event.type, 'backgroundfetchfail');
 }, 'Cross-origin Background Fetch fails without CORS headers', 'sw-cors.js');
@@ -37,8 +39,9 @@ backgroundFetchTest(
     async (test, bgFetch) => {
       const request = new Request(
           kCorsResource, {headers: {'X-Custom-Header': 'SecretValue'}});
+      const messagePromise = getMessageFromServiceWorker(test);
       await bgFetch.fetch(uniqueId(), request);
-      const event = await getMessageFromServiceWorker();
+      const event = await messagePromise;
 
       assert_equals(event.type, 'backgroundfetchfail');
     },
@@ -48,8 +51,9 @@ backgroundFetchTest(
 backgroundFetchTest(
     async (test, bgFetch) => {
       const request = new Request(kCorsResource, {credentials: 'include'});
+      const messagePromise = getMessageFromServiceWorker(test);
       await bgFetch.fetch(uniqueId(), request);
-      const event = await getMessageFromServiceWorker();
+      const event = await messagePromise;
 
       assert_equals(event.type, 'backgroundfetchfail');
     },
@@ -59,8 +63,9 @@ backgroundFetchTest(
 backgroundFetchTest(
     async (test, bgFetch) => {
       const request = new Request(kCorsResource, {credentials: 'omit'});
+      const messagePromise = getMessageFromServiceWorker(test);
       await bgFetch.fetch(uniqueId(), request);
-      const event = await getMessageFromServiceWorker();
+      const event = await messagePromise;
 
       assert_equals(event.type, 'backgroundfetchsuccess');
     },

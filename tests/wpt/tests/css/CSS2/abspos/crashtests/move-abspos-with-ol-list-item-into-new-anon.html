@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<title>Inserting a DIV replaces an anonymous block with a new one and moves an out-of-flow positioned element with an OL list-item</title>
+<link rel="author" title="Morten Stenshorne" href="mailto:mstensho@chromium.org">
+<link rel="help" href="https://issues.chromium.org/issues/591937779">
+<ol>
+  <div style="display:list-item; float:left;"></div>
+  <div id="surprise" style="display:none;"></div>
+  <span>
+    <div style="position:absolute; width:100%; background:yellow;">
+      <div style="margin-top:1em; display:list-item;"></div>
+    </div>
+  </span>
+  <div style="width:50%; height:100px; background:hotpink;"></div>
+</ol>
+<script>
+  document.body.offsetTop;
+  surprise.style.display = "block";
+</script>

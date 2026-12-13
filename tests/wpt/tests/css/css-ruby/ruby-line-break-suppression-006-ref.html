@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<title>Line-break-suppressed br and wbr elements between ruby boxes are treated like white space (reference)</title>
+<link rel="author" title="Mozilla" href="https://www.mozilla.org">
+<style>
+  rbc { display: ruby-base-container; }
+  rtc { display: ruby-text-container; }
+</style>
+<div><ruby><rb>出羽守</rb><rp>(</rp><rt>でわのかみ</rt><rp>)</rp></ruby></div>
+<div><ruby><rb>出</rb><rt>で</rt><rb>羽</rb><rt>わ</rt></ruby></div>
+<div><ruby><rb>出</rb><rb>羽</rb><rt>で</rt><rt>わ</rt></ruby></div>
+<div><ruby><rb>排泄</rb><rt>はいせつ</rt></ruby></div>
+<div><ruby><rbc><rb>出</rb><rb>羽</rb></rbc><rtc><rt>で</rt><rt>わ</rt></rtc></ruby></div>
+<div><ruby><rb>出羽守</rb><rp>(</rp><rt>でわのかみ</rt><rp>)</rp></ruby></div>
+<div><ruby><rb>出</rb><rt>で</rt><rb>羽</rb><rt>わ</rt></ruby></div>
+<div><ruby><rb>出</rb><rb>羽</rb><rt>で</rt><rt>わ</rt></ruby></div>
+<div><ruby><rb>排泄</rb><rt>はいせつ</rt></ruby></div>
+<div><ruby><rbc><rb>出</rb><rb>羽</rb></rbc><rtc><rt>で</rt><rt>わ</rt></rtc></ruby></div>
+<div><ruby><rb>出羽</rb><rt>でわ</rt></ruby></div>
+<div><ruby><rb>出羽</rb><rt>でわ</rt></ruby></div>

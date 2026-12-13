@@ -8,7 +8,7 @@
 <script src="/common/get-host-info.sub.js"></script>
 <body>
 <script>
-const {REMOTE_ORIGIN} = get_host_info();
+const {REMOTE_ORIGIN, HTTP_NOTSAMESITE_ORIGIN} = get_host_info();
 async function prefetch(link, uid, t) {
     link.rel = "prefetch";
     document.head.appendChild(link);
@@ -67,6 +67,42 @@ promise_test(async t => {
     const event = await prefetch(link, uid, t);
     assert_equals(event, "load");
 }, "Cross-origin prefetch should fire the load event for 500");
+
+promise_test(async t => {
+    const uid = token();
+    const link = document.createElement("link");
+    link.as = "document";
+    link.href = `${HTTP_NOTSAMESITE_ORIGIN}/preload/resources/prefetch-info.py?key=${uid}&status=404`;
+    const event = await prefetch(link, uid, t);
+    assert_equals(event, "load");
+}, "Cross-site document prefetch should fire the load event for 404");
+
+promise_test(async t => {
+    const uid = token();
+    const link = document.createElement("link");
+    link.as = "document";
+    link.href = `${HTTP_NOTSAMESITE_ORIGIN}/preload/resources/prefetch-info.py?key=${uid}&status=500`;
+    const event = await prefetch(link, uid, t);
+    assert_equals(event, "load");
+}, "Cross-site document prefetch should fire the load event for 500");
+
+promise_test(async t => {
+    const uid = token();
+    const link = document.createElement("link");
+    link.crossOrigin = "anonymous";
+    link.href = `${REMOTE_ORIGIN}/preload/resources/prefetch-info.py?key=${uid}&status=404`;
+    const event = await prefetch(link, uid, t);
+    assert_equals(event, "load");
+}, "Cross-origin CORS prefetch should fire the load event for 404");
+
+promise_test(async t => {
+    const uid = token();
+    const link = document.createElement("link");
+    link.crossOrigin = "anonymous";
+    link.href = `${REMOTE_ORIGIN}/preload/resources/prefetch-info.py?key=${uid}&status=500`;
+    const event = await prefetch(link, uid, t);
+    assert_equals(event, "load");
+}, "Cross-origin CORS prefetch should fire the load event for 500");
 
 promise_test(async t => {
     const uid = token();

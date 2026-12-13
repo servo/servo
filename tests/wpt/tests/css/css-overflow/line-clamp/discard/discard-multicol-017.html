@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard on a multicol with absolutely positioned boxes whose static position is in an overflow column</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="match" href="reference/discard-multicol-017-ref.html">
+<meta name="assert" content="Absolutely positioned boxes whose static position is in an overflow column are discarded, wherever their containing block puts them, and the ones whose static position is in a column that is not an overflow column are not.">
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em 1em 3em;
+  position: relative;
+}
+.multicol div { position: relative; }
+.abs { position: absolute; width: 1lh; height: 1lh; background: red; }
+.visible { background: green; }
+.test { continue: discard; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol test">Line 1<span class="abs visible"></span><br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7<span class="abs"></span><span class="abs" style="left: 0; top: 0"></span><div>Line 8<span class="abs" style="left: 0; top: -2lh"></span></div><span class="abs" style="position: fixed; left: 0; top: 0"></span></div>
+<div class="multicol">Line 1<span class="abs visible"></span><br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div>

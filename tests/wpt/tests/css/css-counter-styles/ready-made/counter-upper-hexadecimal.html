@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CSS Counter Styles: ready-made counter style upper-hexadecimal</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#ready-made-counter-styles">
+<link rel="help" href="https://w3c.github.io/predefined-counter-styles/#upper-hexadecimal">
+<link rel="match" href="counter-upper-hexadecimal-ref.html">
+<meta name="assert" content="The upper-hexadecimal style from Ready-made Counter Styles is predefined by the UA and renders as defined there.">
+<style>
+  div::after { content: counter(n, upper-hexadecimal); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n -12"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 2"></div>
+<div style="counter-reset: n 3"></div>
+<div style="counter-reset: n 4"></div>
+<div style="counter-reset: n 5"></div>
+<div style="counter-reset: n 6"></div>
+<div style="counter-reset: n 7"></div>
+<div style="counter-reset: n 8"></div>
+<div style="counter-reset: n 9"></div>
+<div style="counter-reset: n 10"></div>
+<div style="counter-reset: n 11"></div>
+<div style="counter-reset: n 12"></div>
+<div style="counter-reset: n 13"></div>
+<div style="counter-reset: n 14"></div>
+<div style="counter-reset: n 15"></div>
+<div style="counter-reset: n 16"></div>
+<div style="counter-reset: n 17"></div>
+<div style="counter-reset: n 123"></div>
+<div style="counter-reset: n 255"></div>
+<div style="counter-reset: n 256"></div>
+<div style="counter-reset: n 2024"></div>
+<ol style="list-style-type: upper-hexadecimal">
+  <li value="-12">x</li>
+  <li value="-1">x</li>
+  <li value="0">x</li>
+</ol>

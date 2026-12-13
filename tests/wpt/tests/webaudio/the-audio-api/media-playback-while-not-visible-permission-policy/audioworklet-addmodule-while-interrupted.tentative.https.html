@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>
+  AudioWorklet.addModule() succeeds while AudioContext is interrupted
+</title>
+<link rel="help" href="https://webaudio.github.io/web-audio-api/#AudioWorklet">
+<link rel="help" href="https://wicg.github.io/iframe-media-pausing/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const PROCESSOR_NAME = 'test-processor';
+const PROCESSOR_SCRIPT = `
+  class TestProcessor extends AudioWorkletProcessor {
+    process() {
+      this.port.postMessage('rendered');
+      return false;
+    }
+  }
+  registerProcessor('${PROCESSOR_NAME}', TestProcessor);
+`;
+
+function stateChangedTo(ctx, expectedState) {
+  if (ctx.state === expectedState) {
+    return Promise.resolve();
+  }
+  return new Promise(resolve => {
+    ctx.addEventListener('statechange', function onStateChange() {
+      if (ctx.state === expectedState) {
+        ctx.removeEventListener('statechange', onStateChange);
+        resolve();
+      }
+    });
+  });
+}
+
+async function waitForRender(t) {
+  const refCtx = new AudioContext({sampleRate: 48000});
+  t.add_cleanup(() => refCtx.close());
+  const source = new AudioBufferSourceNode(refCtx, {
+    buffer: new AudioBuffer({length: 4096, sampleRate: refCtx.sampleRate}),
+  });
+  source.connect(refCtx.destination);
+  const ended = new Promise(r => {
+    source.onended = r;
+  });
+  source.start();
+  await Promise.all([refCtx.resume(), ended]);
+}
+
+promise_test(async t => {
+  const iframe = document.createElement('iframe');
+  iframe.allow = "media-playback-while-not-visible 'none'; autoplay *";
+  iframe.style.display = 'none';
+  iframe.srcdoc = '<!doctype html>';
+  const loaded = new Promise(
+      r => iframe.addEventListener('load', r, {once: true}));
+  document.body.appendChild(iframe);
+  let win;
+  let ctx;
+  let url;
+  t.add_cleanup(async () => {
+    if (url) {
+      win.URL.revokeObjectURL(url);
+    }
+    if (ctx && ctx.state !== 'closed') {
+      await ctx.close();
+    }
+    iframe.remove();
+  });
+  await loaded;
+  win = iframe.contentWindow;
+  ctx = new win.AudioContext();
+  url = win.URL.createObjectURL(
+      new win.Blob([PROCESSOR_SCRIPT], {type: 'text/javascript'}));
+
+  const interrupted = stateChangedTo(ctx, 'interrupted');
+  await Promise.all([
+    promise_rejects_dom(
+        t, 'InvalidStateError', win.DOMException, ctx.resume()),
+    interrupted,
+  ]);
+  assert_equals(ctx.state, 'interrupted');
+
+  const timeBeforeAddModule = ctx.currentTime;
+  await waitForRender(t);
+  assert_equals(ctx.currentTime, timeBeforeAddModule);
+  assert_equals(ctx.state, 'interrupted');
+
+  let stateChangesDuringAddModule = 0;
+  const onStateChange = () => stateChangesDuringAddModule++;
+  ctx.addEventListener('statechange', onStateChange);
+  const result = await ctx.audioWorklet.addModule(url);
+  ctx.removeEventListener('statechange', onStateChange);
+  assert_equals(result, undefined);
+  assert_equals(stateChangesDuringAddModule, 0);
+  assert_equals(ctx.state, 'interrupted');
+  assert_equals(ctx.currentTime, timeBeforeAddModule);
+
+  const node = new win.AudioWorkletNode(ctx, PROCESSOR_NAME);
+  let renderedWhileInterrupted = false;
+  const rendered = new Promise(r => {
+    node.port.onmessage = e => {
+      if (iframe.style.display === 'none') {
+        renderedWhileInterrupted = true;
+      }
+      r(e.data);
+    };
+  });
+  node.connect(ctx.destination);
+
+  await waitForRender(t);
+  assert_false(renderedWhileInterrupted);
+  assert_equals(ctx.currentTime, timeBeforeAddModule);
+  assert_equals(ctx.state, 'interrupted');
+
+  const resumed = stateChangedTo(ctx, 'running');
+  iframe.style.display = '';
+  const [msg] = await Promise.all([rendered, resumed]);
+  assert_equals(msg, 'rendered');
+  assert_equals(ctx.state, 'running');
+}, 'AudioWorklet.addModule() on hidden-at-creation interrupted AudioContext');
+</script>
+</body>

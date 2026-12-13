@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: decimal</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#decimal">
+<link rel="match" href="counter-decimal-ref.html">
+<meta name="assert" content="The predefined decimal counter style renders values as defined by its normative @counter-style rule, falling back to decimal outside its range.">
+<style>
+  div::after { content: counter(n, decimal); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n -12"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 2"></div>
+<div style="counter-reset: n 3"></div>
+<div style="counter-reset: n 4"></div>
+<div style="counter-reset: n 5"></div>
+<div style="counter-reset: n 6"></div>
+<div style="counter-reset: n 7"></div>
+<div style="counter-reset: n 8"></div>
+<div style="counter-reset: n 9"></div>
+<div style="counter-reset: n 10"></div>
+<div style="counter-reset: n 11"></div>
+<div style="counter-reset: n 99"></div>
+<div style="counter-reset: n 100"></div>
+<div style="counter-reset: n 123"></div>
+<div style="counter-reset: n 2024"></div>
+<ol style="list-style-type: decimal">
+  <li value="1">x</li>
+  <li value="2">x</li>
+  <li value="27">x</li>
+</ol>

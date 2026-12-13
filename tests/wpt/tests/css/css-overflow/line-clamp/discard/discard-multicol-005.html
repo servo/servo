@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard on a multicol whose content fits once its columns are balanced</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="match" href="reference/discard-multicol-005-ref.html">
+<meta name="assert" content="A multicol container with continue: discard whose content fits in its columns once they are balanced has no overflow columns, so none of its content is discarded.">
+<style>
+div.multicol {
+  font-family: monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  border: 1px solid;
+  margin: 1em;
+}
+.test { continue: discard; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol test">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7<br>Line 8<br>Line 9<br>Line 10</div>
+<div class="multicol test" style="height: 10lh">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7</div>

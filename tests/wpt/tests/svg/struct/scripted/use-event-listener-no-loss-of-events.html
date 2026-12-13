@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>No loss of events when use instances copy event listeners</title>
+<link rel="author" title="Philip Jägenstedt" href="mailto:foolip@chromium.org">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#UseEventHandling">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<svg>
+  <defs>
+    <rect id="target" width="100" height="100"/>
+  </defs>
+  <use id="use" href="#target"/>
+</svg>
+
+<script>
+  const target = document.getElementById("target");
+  const use = document.getElementById("use");
+  const events = [];
+
+  target.addEventListener("click", () => {
+    events.push("click");
+    target.setAttribute("fill", "green");
+  });
+
+  target.addEventListener("mouseover", () => {
+    events.push("mouseover");
+    // Mutate the referenced element to ensure subsequent events aren't lost
+    // if the <use> shadow tree is invalidated (crbug.com/416091474).
+    target.setAttribute("fill", "red");
+  });
+
+  promise_test(async () => {
+    await test_driver.click(use);
+    assert_array_equals(events, ["mouseover", "click"]);
+    assert_equals(target.getAttribute("fill"), "green");
+  }, "Both mouseover and click event listeners fire");
+</script>

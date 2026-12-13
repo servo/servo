@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Backgrounds Test: background-size auto 100px with an image that has only a natural aspect ratio and a zero width background positioning area</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-size">
+<link rel="match" href="background-size-046-ref.html">
+<meta name="assert" content="An auto value for one dimension is resolved using the image's natural aspect ratio and the size of the other dimension, even when the background positioning area has zero width.">
+<style>
+div {
+  width: 0;
+  height: 100px;
+  padding-right: 100px;
+  background-color: red;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Crect width='1' height='1' fill='green'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: auto 100px;
+  background-origin: content-box;
+  background-clip: border-box;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div></div>

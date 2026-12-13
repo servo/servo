@@ -1,0 +1,49 @@
+<!DOCTYPE HTML>
+<title>Canvas 2D globalLinearHDRHeadroom attribute</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/11597">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const contexts = [
+  {
+    name: 'CanvasRenderingContext2D',
+    create: () => document.createElement('canvas').getContext('2d'),
+  },
+  {
+    name: 'OffscreenCanvasRenderingContext2D',
+    create: () => new OffscreenCanvas(64, 64).getContext('2d'),
+  },
+];
+
+for (const {name, create} of contexts) {
+  test(function() {
+    const ctx = create();
+
+    // Default value is 1.
+    assert_equals(ctx.globalLinearHDRHeadroom, 1);
+
+    // Values >= 1 are accepted, preserving double precision.
+    ctx.globalLinearHDRHeadroom = 2;
+    assert_equals(ctx.globalLinearHDRHeadroom, 2);
+    ctx.globalLinearHDRHeadroom = 1.2345678901234567;
+    assert_equals(ctx.globalLinearHDRHeadroom, 1.2345678901234567);
+
+    // Values less than 1, NaN, and non-numeric strings are ignored.
+    for (const invalid of [0.99, 0.5, 0, -0, -1.0, -Infinity, NaN, 'constrained']) {
+      ctx.globalLinearHDRHeadroom = invalid;
+      assert_equals(ctx.globalLinearHDRHeadroom, 1.2345678901234567,
+                    `invalid value ${String(invalid)} should be ignored`);
+    }
+
+    // 1 and Infinity are valid values.
+    ctx.globalLinearHDRHeadroom = 1;
+    assert_equals(ctx.globalLinearHDRHeadroom, 1);
+    ctx.globalLinearHDRHeadroom = Infinity;
+    assert_equals(ctx.globalLinearHDRHeadroom, Infinity);
+
+    // Strings from dynamic-range-limit remain ignored when set to Infinity.
+    ctx.globalLinearHDRHeadroom = 'constrained';
+    assert_equals(ctx.globalLinearHDRHeadroom, Infinity);
+  }, `${name}: globalLinearHDRHeadroom default, setter, and getter`);
+}
+</script>

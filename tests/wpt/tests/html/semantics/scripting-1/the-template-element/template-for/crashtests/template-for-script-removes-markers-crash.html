@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<div id="t"><?start name="p"?>Old<?end?></div>
+<template for="p">A<script>
+const w = document.createTreeWalker(document.getElementById("t"),
+                                    NodeFilter.SHOW_PROCESSING_INSTRUCTION);
+const markers = [];
+let n;
+while ((n = w.nextNode())) {
+  markers.push(n);
+}
+for (const m of markers) {
+  m.remove();
+}
+</script><span>B</span></template>

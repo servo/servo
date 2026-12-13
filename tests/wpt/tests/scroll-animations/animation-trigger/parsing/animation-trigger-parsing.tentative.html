@@ -14,6 +14,13 @@ test_valid_value('animation-trigger', 'revert');
 // Valid: Single attachment per animation.
 test_valid_value('animation-trigger', 'none');
 test_valid_value('animation-trigger', '--abc play');
+test_valid_value('animation-trigger', '--abc pause');
+test_valid_value('animation-trigger', '--abc reset');
+test_valid_value('animation-trigger', '--abc play-once');
+test_valid_value('animation-trigger', '--abc play-forwards');
+test_valid_value('animation-trigger', '--abc play-backwards');
+test_valid_value('animation-trigger', '--abc replay');
+test_valid_value('animation-trigger', '--abc none');
 test_valid_value('animation-trigger', '  --abc play', '--abc play');
 test_valid_value('animation-trigger', '--aBc play');
 test_valid_value('animation-trigger', '--aBc play pause');
@@ -28,6 +35,13 @@ test_valid_value('animation-trigger', '---aBc-dEf play');
 // Computed: Single attachment per animation.
 test_computed_value('animation-trigger', 'none');
 test_computed_value('animation-trigger', '--abc play');
+test_computed_value('animation-trigger', '--abc pause');
+test_computed_value('animation-trigger', '--abc reset');
+test_computed_value('animation-trigger', '--abc play-once');
+test_computed_value('animation-trigger', '--abc play-forwards');
+test_computed_value('animation-trigger', '--abc play-backwards');
+test_computed_value('animation-trigger', '--abc replay');
+test_computed_value('animation-trigger', '--abc none');
 test_computed_value('animation-trigger','  --abc play', '--abc play');
 test_computed_value('animation-trigger', '--aBc play');
 test_computed_value('animation-trigger', '--foo play, --bar pause');
@@ -75,6 +89,13 @@ test_invalid_value('animation-trigger', 'trigger');
 test_invalid_value('animation-trigger', 'trigger(--abc');
 test_invalid_value('animation-trigger', 'trigger()');
 test_invalid_value('animation-trigger', 'trigger(--abc play)');
+// Invalid: removed behaviors.
+test_invalid_value('animation-trigger', '--abc play-alternate');
+test_invalid_value('animation-trigger', '--abc play-pause');
+test_invalid_value('animation-trigger', '--abc play play-alternate');
+test_invalid_value('animation-trigger', '--abc play play-pause');
+test_invalid_value('animation-trigger', '--abc play-alternate pause');
+test_invalid_value('animation-trigger', '--abc play-pause pause');
 // Invalid: multiple behaviors.
 test_invalid_value('animation-trigger', '--abc play pause reset');
 test_invalid_value('animation-trigger',

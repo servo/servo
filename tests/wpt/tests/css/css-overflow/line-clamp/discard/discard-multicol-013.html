@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard with block-ellipsis on a multicol with spanners</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
+<link rel="match" href="reference/discard-multicol-013-ref.html">
+<meta name="assert" content="The block ellipsis goes on the last line before the overflow columns of a multicol container with continue: discard, which are discarded along with the content after them.">
+<style>
+div {
+    columns: 3;
+    border: solid 1px;
+    margin: 1em;
+    width: 47ch;
+    font-family: monospace;
+    gap: 1ch;
+}
+div p {
+    margin: 0;
+    break-after: column;
+}
+.spanner {
+    column-span: all;
+    text-align: center;
+}
+.test {
+    continue: discard;
+    block-ellipsis: ellipsis;
+}
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="test">
+    <p>Column 1</p>
+    <p>Column 2</p>
+    <p>Column 3</p>
+    <p>Overflow column
+    <aside class="spanner">Spanner 1</aside>
+    </p>
+    <aside class="spanner">Spanner 2</aside>
+    <p>Following 1</p>
+    <p>Following 2</p>
+    <p>Following 3</p>
+</div>
+<div>
+    <p>Column 1</p>
+    <p>Column 2</p>
+    <p>Column 3…</p>
+</div>

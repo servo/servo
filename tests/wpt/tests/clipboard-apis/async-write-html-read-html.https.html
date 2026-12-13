@@ -72,4 +72,25 @@ promise_test(async t => {
   }
 }, 'Verify read and write of some text/html content');
 
+// Writing a text/html blob UTF-8 decodes its bytes, so invalid UTF-8 is
+// replaced with U+FFFD.
+promise_test(async t => {
+  await tryGrantReadPermission();
+  await tryGrantWritePermission();
+  const blobInput = new Blob(['<p>', new Uint8Array([0x89]), 'PNG</p>'],
+                             {type: 'text/html'});
+  const clipboardItem = new ClipboardItem({'text/html': blobInput});
+  await waitForUserActivation();
+  await navigator.clipboard.write([clipboardItem]);
+  await waitForUserActivation();
+  const clipboardItems = await navigator.clipboard.read();
+
+  const blobOutput = await clipboardItems[0].getType('text/html');
+  // Decode strictly, since `Response.text()` would replace any invalid UTF-8
+  // still in `blobOutput` with U+FFFD itself.
+  const blobText = new TextDecoder('utf-8', {fatal: true})
+                       .decode(await blobOutput.arrayBuffer());
+  assert_equals(reformatHtml(blobText), reformatHtml('<p>\ufffdPNG</p>'));
+}, 'Verify write and read clipboard decodes text/html as UTF-8: invalid UTF-8 is replaced with U+FFFD');
+
 </script>

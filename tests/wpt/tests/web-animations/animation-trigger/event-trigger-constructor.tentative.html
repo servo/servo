@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>EventTrigger constructor requires an event target</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations-2/#the-animationtrigger-interface">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+test(() => {
+  assert_implements(window.EventTrigger, "EventTrigger must be supported");
+  assert_throws_js(TypeError, () => new EventTrigger({eventType: "click"}));
+}, "EventTrigger rejects an omitted eventTarget");
+
+test(() => {
+  assert_implements(window.EventTrigger, "EventTrigger must be supported");
+  assert_throws_js(TypeError, () => new EventTrigger({
+    eventType: "click",
+    eventTarget: undefined
+  }));
+}, "EventTrigger rejects an undefined eventTarget");
+</script>

@@ -6,11 +6,8 @@ from webdriver.error import (
     StaleElementReferenceException,
 )
 
-from tests.classic.perform_actions.support.mouse import (
-    get_inview_center,
-    get_viewport_rect,
-)
 from tests.classic.perform_actions.support.refine import get_events
+from tests.support.classic.helpers import get_inview_center
 
 from . import assert_pointer_events, record_pointer_events
 
@@ -102,7 +99,7 @@ def test_pen_pointer_in_shadow_tree(
 
 def test_pen_pointer_properties(session, test_actions_pointer_page, pen_chain):
     pointerArea = session.find.css("#pointerArea", all=False)
-    center = get_inview_center(pointerArea.rect, get_viewport_rect(session))
+    center = get_inview_center(pointerArea)
     pen_chain.pointer_move(0, 0, origin=pointerArea) \
         .pointer_down(pressure=0.36, altitude_angle=0.3, azimuth_angle=0.2419, twist=86) \
         .pointer_move(10, 10, origin=pointerArea) \

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/form-elements.html#the-select-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+
+<style>
+select, select::picker(select) {
+  appearance: base-select;
+}
+select::picker(select) {
+  -webkit-user-modify: read-write !important;
+  padding: 60px;
+}
+select option {
+  display: none;
+}
+</style>
+
+<select id="target">
+  <option>Option A</option>
+</select>
+
+<script>
+promise_test(async () => {
+  const select = document.getElementById('target');
+  assert_equals(getComputedStyle(select).appearance, 'base-select');
+  if ('webkitUserModify' in getComputedStyle(select)) {
+    assert_equals(getComputedStyle(select, '::picker(select)').webkitUserModify, 'read-only');
+  }
+
+  window.leakedRoot = null;
+  const payload = '<img src="x" onerror="window.leakedRoot = this.getRootNode()">';
+  let inserted = false;
+  const tryInsert = () => { inserted ||= document.execCommand('insertHTML', false, payload); };
+  select.addEventListener('focusin', tryInsert);
+  select.addEventListener('click', tryInsert);
+
+  await test_driver.click(select);
+  assert_true(select.matches(':open'));
+
+  const rect = select.getBoundingClientRect();
+  await new test_driver.Actions()
+      .pointerMove(Math.round(rect.left + 30), Math.round(rect.bottom + 30))
+      .pointerDown()
+      .pointerUp()
+      .send();
+  tryInsert();
+
+  assert_false(inserted, 'execCommand(insertHTML) must not succeed in UA shadow');
+  assert_equals(window.leakedRoot, null, 'UA ShadowRoot must not leak');
+}, 'select::picker(select) cannot be made editable via -webkit-user-modify');
+</script>

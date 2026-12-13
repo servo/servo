@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Borders Reference: border-shape overflow clips a composited descendant</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+}
+.target {
+  width: 100px;
+  height: 100px;
+  border: 10px solid black;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.target > div {
+  width: 200px;
+  height: 200px;
+  margin: -50px;
+  background: green;
+}
+</style>
+<div class="target">
+  <div></div>
+</div>

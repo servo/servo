@@ -329,6 +329,32 @@
     @assert pixel 0,49 ==~ 0,255,0,255;
     @assert pixel 99,49 ==~ 0,255,0,255;
 
+- name: 2d.drawImage.multiple.decoded
+  desc: drawImage draws each of several decoded images
+  size: [200, 200]
+  test_type: promise
+  code: |
+    async function decodedImage(color) {
+      const source = new OffscreenCanvas(512, 512);
+      const sourceCtx = source.getContext('2d');
+      sourceCtx.fillStyle = color;
+      sourceCtx.fillRect(0, 0, 512, 512);
+      return createImageBitmap(await source.convertToBlob());
+    }
+    ctx.fillStyle = '#f00';
+    ctx.fillRect(0, 0, 200, 200);
+    const bitmaps = [];
+    for (let i = 0; i < 4; i++) {
+      bitmaps.push(await decodedImage('#0f0'));
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.drawImage(bitmaps[i], (i % 2) * 100, Math.floor(i / 2) * 100, 100, 100);
+    }
+    @assert pixel 50,50 ==~ 0,255,0,255;
+    @assert pixel 150,50 ==~ 0,255,0,255;
+    @assert pixel 50,150 ==~ 0,255,0,255;
+    @assert pixel 150,150 ==~ 0,255,0,255;
+
 - name: 2d.drawImage.canvas
   canvas_types: ['OffscreenCanvas', 'Worker']
   code: |

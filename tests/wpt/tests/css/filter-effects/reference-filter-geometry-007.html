@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="help" href="https://drafts.csswg.org/filter-effects/#FilterEffectsRegion">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/13964">
+<link rel="match" href="reference/reference-filter-geometry-007-ref.html">
+<meta name="assert" content="Tests that the filter region of a reference filter with `filterUnits=userSpaceOnUse` on an inline in a flipped block flow (vertical-rl) is positioned relative to the inline's border box">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<meta name="fuzzy" content="maxDifference=0-1; totalPixels=0-1042">
+<style>
+    .container {
+        margin: 20px;
+        width: 300px;
+        height: 500px;
+        writing-mode: vertical-rl;
+        font: 50px/100px Ahem;
+        color: transparent;
+    }
+
+    .filtered {
+        color: black;
+        filter: url(#test);
+    }
+
+    svg {
+        position: absolute;
+    }
+</style>
+</head>
+<body>
+  <svg width="0" height="0">
+    <filter id="test" color-interpolation-filters="sRGB" x="5" y="20" width="30" height="80" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse">
+      <feFlood flood-color="green"/>
+    </filter>
+  </svg>
+  <!-- A single line, at the block-start (right) edge of the container. -->
+  <div class="container">XX <span class="filtered">XXX</span> XX</div>
+</body>
+</html>

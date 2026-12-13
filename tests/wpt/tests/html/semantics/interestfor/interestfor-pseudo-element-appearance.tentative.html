@@ -11,7 +11,14 @@
   <a href=# interestfor=target><span>Link</span></a>
 </div>
 <div class=example>
-  <img src="/images/blue.png" usemap="#map1" width=40 height=40><map id="map1"><area href="/" shape="default" interestfor=target></map>
+  <img src="/images/blue.png" usemap="#map1" width=40 height=40><map id="map1"><area style="display: inline" href="/" shape="default" interestfor=target></map>
+</div>
+
+<div class=example>
+  <button class=adversarial interestfor=target><span>Button</span></button>
+</div>
+<div class=example>
+  <a class=adversarial href=# interestfor=target><span>Link</span></a>
 </div>
 
 <div class="example defaultcontent">
@@ -55,6 +62,14 @@
   button, a {
     font: inherit;
     color: inherit;
+  }
+  .adversarial {
+    color: white;
+    background: black;
+    line-height: 3;
+    text-indent: 30px;
+    text-transform: uppercase;
+    text-align: right;
   }
 </style>
 

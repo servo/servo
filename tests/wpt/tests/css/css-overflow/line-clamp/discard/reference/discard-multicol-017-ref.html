@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: test reference</title>
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em 1em 3em;
+  position: relative;
+}
+.abs { position: absolute; width: 1lh; height: 1lh; background: red; }
+.visible { background: green; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol">Line 1<span class="abs visible"></span><br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div>
+<div class="multicol">Line 1<span class="abs visible"></span><br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div>

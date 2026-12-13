@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta name="timeout" content="long">
+<title>link rel=expect: link in a shadow root is not unblocked by a script-inserted target in its shadow root</title>
+<link rel="help" href="https://html.spec.whatwg.org/#process-internal-resource-link">
+<link rel="help" href="https://html.spec.whatwg.org/#select-the-indicated-part">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/utils.js"></script>
+<script src="support/link-rel-expect-shadow-tree.js"></script>
+<script>
+addExpectLink("shadow");
+testTargetDoesNotUnblockRendering("link in a shadow root is not unblocked by a script-inserted target in its shadow root");
+</script>
+<body>
+<script>
+generateParserDelay();
+</script>
+<script>
+insertTarget("shadow", "script");
+</script>
+<script>
+generateParserDelay();
+</script>
+<script>
+expectState.parsingFinished = true;
+</script>

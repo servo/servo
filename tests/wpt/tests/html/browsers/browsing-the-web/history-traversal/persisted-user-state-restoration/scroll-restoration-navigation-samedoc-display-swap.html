@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<title>Same-document history traversal restores the scroll position when popstate swaps display: none subtrees</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsing-the-web.html#restore-persisted-state">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2075547">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body {
+    margin: 0;
+  }
+  .block {
+    height: 100vh;
+  }
+  footer {
+    height: 50vh;
+  }
+</style>
+<main id="first"></main>
+<main id="second" style="display: none"></main>
+<footer></footer>
+<script>
+  const first = document.getElementById("first");
+  const second = document.getElementById("second");
+  first.innerHTML = '<div class="block"></div>'.repeat(12);
+  second.innerHTML = '<div class="block"></div>'.repeat(3);
+
+  const scrollend = () =>
+      new Promise(resolve => addEventListener("scrollend", resolve, {once: true}));
+
+  promise_test(async () => {
+    const savedScrollY = first.children[8].offsetTop;
+    let scrolled = scrollend();
+    scrollTo(0, savedScrollY);
+    await scrolled;
+    assert_equals(scrollY, savedScrollY, "scrolled to the saved position");
+
+    history.pushState(null, "", "?second");
+    first.style.display = "none";
+    second.style.display = "";
+    scrolled = scrollend();
+    scrollTo(0, 0);
+    await scrolled;
+    assert_equals(scrollY, 0, "scrolled to the top of the second view");
+
+    addEventListener("popstate", () => {
+      first.style.display = "";
+      second.style.display = "none";
+    }, {once: true});
+    scrolled = scrollend();
+    history.back();
+    await scrolled;
+    assert_equals(scrollY, savedScrollY, "restored the saved position");
+  }, "Scroll position is restored when popstate synchronously swaps views");
+</script>

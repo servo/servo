@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>A closed subpath joins its first and last segments</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/paths.html#TermClosedSubpath">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#LineJoin">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/painting.html#TermStrokeShape">
+<link rel="match" href="closed-subpath-join-ref.html">
+<meta name="fuzzy" content="maxDifference=0-16;totalPixels=0-600">
+<meta name="assert" content="The closepath joins the first and last path segments, so the corner where the subpath starts gets the miter join and the butt caps play no part.">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <path d="M 50 50 H 250 V 250 H 50 Z" fill="none" stroke="black" stroke-width="40"/>
+</svg>

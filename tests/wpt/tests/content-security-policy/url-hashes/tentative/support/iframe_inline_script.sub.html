@@ -1,0 +1,11 @@
+<!-- Runs an inline script, which posts SCRIPT_RAN if the policy allows it. Its
+     content is INLINE_SCRIPT in source-expressions.https.window.js. frame.js
+     posts a violation to the test. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'
+            src='/content-security-policy/url-hashes/tentative/support/frame.js'></script>
+    <script id='test-script'>top.postMessage('SCRIPT_RAN', '*');</script>
+</body>
+</html>

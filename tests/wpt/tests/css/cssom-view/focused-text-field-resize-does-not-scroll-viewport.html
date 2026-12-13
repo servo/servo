@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<title>Resizing a focused text field does not scroll the viewport to reveal it</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#scrolling">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interaction.html#focusing-steps">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body { margin: 0; }
+#strip { display: flex; width: max-content; }
+.cell { width: 120px; height: 900px; flex: none; }
+#target { margin-top: 400px; }
+</style>
+<div id="strip"></div>
+<input id="target" value="50%">
+<script>
+const target = document.getElementById("target");
+const strip = document.getElementById("strip");
+for (let i = 0; i < 20; ++i) {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    strip.append(cell);
+}
+
+function waitForFrames(count) {
+    return new Promise(resolve => {
+        const step = () => {
+            if (!count--)
+                resolve();
+            else
+                requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    });
+}
+
+async function settle() {
+    await waitForFrames(12);
+    await new Promise(resolve => step_timeout(resolve, 0));
+}
+
+async function focusTarget(t) {
+    t.add_cleanup(() => {
+        target.blur();
+        target.style.width = "";
+        document.documentElement.dir = "ltr";
+        window.scrollTo(0, 0);
+    });
+    target.focus();
+    await waitForFrames(2);
+}
+
+promise_setup(() => new Promise(resolve => window.addEventListener("load", resolve, { once: true })));
+
+promise_test(async t => {
+    await focusTarget(t);
+
+    window.scrollTo(240, 360);
+    assert_equals(window.scrollX, 240, "scrollX before the direction change");
+    assert_equals(window.scrollY, 360, "scrollY before the direction change");
+
+    document.documentElement.dir = "rtl";
+    window.scrollTo(-240, 360);
+    assert_equals(window.scrollX, -240, "scrollX right after scrollTo");
+    assert_equals(window.scrollY, 360, "scrollY right after scrollTo");
+
+    await settle();
+    assert_equals(window.scrollX, -240, "scrollX after rendering updates");
+    assert_equals(window.scrollY, 360, "scrollY after rendering updates");
+}, "Changing the document direction while a text field is focused does not scroll the viewport to reveal it");
+
+promise_test(async t => {
+    await focusTarget(t);
+
+    window.scrollTo(240, 360);
+    target.style.width = "300px";
+    assert_equals(window.scrollX, 240, "scrollX right after the resize");
+    assert_equals(window.scrollY, 360, "scrollY right after the resize");
+
+    await settle();
+    assert_equals(window.scrollX, 240, "scrollX after rendering updates");
+    assert_equals(window.scrollY, 360, "scrollY after rendering updates");
+}, "Resizing a focused text field does not scroll the viewport to reveal it");
+</script>

@@ -73,8 +73,8 @@ function testFourColorsDecodeBuffer(buffer, mimeType, options = {}) {
     let canvas = new OffscreenCanvas(
         result.image.displayWidth, result.image.displayHeight);
     let ctx = canvas.getContext('2d');
-    if (ctx.globalHDRHeadroom !== undefined) {
-      ctx.globalHDRHeadroom = Infinity;
+    if (ctx.globalLinearHDRHeadroom !== undefined) {
+      ctx.globalLinearHDRHeadroom = Infinity;
     }
     ctx.drawImage(result.image, 0, 0);
 

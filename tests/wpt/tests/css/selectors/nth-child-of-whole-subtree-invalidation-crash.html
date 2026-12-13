@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<title>Crash when anchor-positioned element matches :nth-child(of)</title>
+<link rel="help"
+  href="https://drafts.csswg.org/selectors/#the-nth-child-pseudo">
+<link rel="help" href="https://crbug.com/591923433">
+<style>
+#target {
+  position: absolute;
+  position-anchor: --a;
+}
+.x * {
+  color: red;
+}
+#target:nth-child(2 of .y, #target) {
+  position: static;
+}
+</style>
+<div id="sibling"></div>
+<div id="target"><div id="child"></div></div>
+<script>
+document.body.offsetTop;
+
+// crbug.com/591923433: This fails to pick up 'position:static'.
+sibling.className = 'x y';
+document.body.offsetTop;
+
+// crbug.com/591923433: We pick it up as a side effect of interleaved
+// OOF recalc.
+child.style.height = '1px';
+document.body.offsetTop;
+</script>

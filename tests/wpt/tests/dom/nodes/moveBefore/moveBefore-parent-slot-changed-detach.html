@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591887552">
+<link rel="help" href="https://crbug.com/591409499">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="host1"></div>
+<div id="host2"></div>
+<div id="host3"></div>
+
+<script>
+test(() => {
+  const host = document.getElementById('host1');
+  const shadow = host.attachShadow({mode: 'open'});
+  shadow.innerHTML = `
+    <div id="s1Wrap"><slot name="s1"></slot></div>
+    <div id="s2Wrap"><span id="inlineWrap"><span id="fl" style="float: left;">F</span><slot name="s2"></slot></span></div>
+  `;
+
+  const contents = document.createElement('div');
+  contents.slot = 's1';
+  contents.style.display = 'contents';
+  const child = document.createElement('div');
+  child.style.width = '50px';
+  child.style.height = '50px';
+  contents.appendChild(child);
+  host.appendChild(contents);
+  child.getBoundingClientRect();
+
+  // Re-slotting a display:contents element behind a float that stops floating
+  // in the same update must eagerly detach its child's LayoutObject.
+  contents.slot = 's2';
+  shadow.getElementById('fl').style.float = 'none';
+  assert_equals(child.getBoundingClientRect().width, 50);
+}, 'ParentSlotChanged() eagerly detaches display:contents children');
+
+test(() => {
+  const host = document.getElementById('host2');
+  const shadow = host.attachShadow({mode: 'open'});
+  shadow.innerHTML = `
+    <fieldset id="fs">
+      <slot name="s1"></slot>
+      <div id="content">text</div>
+    </fieldset>
+    <div id="lockWrap"><slot name="s2"></slot></div>
+  `;
+
+  const legend = document.createElement('legend');
+  legend.slot = 's1';
+  legend.textContent = 'Title';
+  host.appendChild(legend);
+  legend.getBoundingClientRect();
+
+  // Re-slotting a <legend> out of a <fieldset> into a container that becomes
+  // content-visibility: hidden in the same frame must not leave the old
+  // fieldset style-dirty after recalc.
+  legend.slot = 's2';
+  shadow.getElementById('lockWrap').style.contentVisibility = 'hidden';
+  shadow.getElementById('fs').getBoundingClientRect();
+
+  const content = shadow.getElementById('content');
+  content.style.color = 'rgb(0, 128, 0)';
+  assert_equals(getComputedStyle(content).color, 'rgb(0, 128, 0)');
+}, 'ParentSlotChanged() of <legend> into content-visibility:hidden keeps old fieldset clean');
+
+test(() => {
+  const host = document.getElementById('host3');
+  const shadow = host.attachShadow({mode: 'open'});
+  shadow.innerHTML = `
+    <div id="box1"><slot name="s1"></slot></div>
+    <div id="box2"><slot name="s2"></slot></div>
+  `;
+
+  const scroller = document.createElement('div');
+  scroller.slot = 's1';
+  scroller.style.cssText = 'width: 100px; height: 100px; overflow: scroll;';
+  const tall = document.createElement('div');
+  tall.style.cssText = 'width: 400px; height: 400px;';
+  scroller.appendChild(tall);
+  host.appendChild(scroller);
+
+  scroller.scrollTop = 120;
+  scroller.scrollLeft = 60;
+  assert_equals(scroller.scrollTop, 120);
+  assert_equals(scroller.scrollLeft, 60);
+
+  scroller.slot = 's2';
+  assert_equals(scroller.scrollTop, 120);
+  assert_equals(scroller.scrollLeft, 60);
+}, 'ParentSlotChanged() preserves scroll offset on eager kAtomicMove detach');
+</script>

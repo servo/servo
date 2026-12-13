@@ -19,6 +19,10 @@
     document.createProcessingInstruction("marker", 'name="d"'),
   );
 </script>
+<?marker name="e" 1x="y">
+<?marker name="f" -x="y">
+<template for="e">e</template>
+<template for="f">f</template>
 <template for="a">a</template>
 <template for="b">b</template>
 <template for="c">c</template>
@@ -28,6 +32,10 @@
     const placeholder = document.getElementById("placeholder");
     assert_equals(placeholder.textContent, "d");
     assert_equals(placeholder.childNodes.length, 4);
-    assert_equals(document.querySelectorAll("template[for]").length, 3);
+    assert_equals(document.querySelectorAll("template[for]").length, 5);
   }, "Markers whose data doesn't match the pseudo-attribute grammar have no name");
+  test(() => {
+    assert_equals(document.querySelector('template[for="e"]').content.textContent, "e");
+    assert_equals(document.querySelector('template[for="f"]').content.textContent, "f");
+  }, "A pseudo-attribute whose name is not an XML Name makes the whole data an error");
 </script>

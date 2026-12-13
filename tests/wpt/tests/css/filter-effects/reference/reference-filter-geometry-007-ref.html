@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+    .container {
+        margin: 20px;
+        width: 300px;
+        height: 500px;
+        writing-mode: vertical-rl;
+        font: 50px/100px Ahem;
+        color: transparent;
+    }
+
+    /* Background positioning area is the inline's border box, so this paints the expected filter region. */
+    .filtered {
+        background: linear-gradient(green, green) no-repeat;
+        background-position: 5px 20px;
+        background-size: 30px 80px;
+    }
+</style>
+</head>
+<body>
+  <div class="container">XX <span class="filtered">XXX</span> XX</div>
+</body>
+</html>

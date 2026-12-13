@@ -2,6 +2,7 @@
 // META: variant=?default
 // META: variant=?wss
 // META: variant=?wpt_flags=h2
+// META: variant=?wpt_flags=websocket-h3
 
 var test = async_test("Create WebSocket - Close the Connection - close(2999, reason) - INVALID_ACCESS_ERR is thrown");
 

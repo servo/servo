@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<link rel="help" href="https://issues.chromium.org/issues/589824264">
+<div id="wrap" style="content-visibility:hidden"></div>
+<script>
+  wrap.offsetTop;
+  wrap.innerHTML = '<iframe></iframe>';
+  wrap.style.contentVisibility = 'visible';
+
+  const outer = wrap.firstChild.contentDocument;
+  outer.body.setHTMLUnsafe(
+      '<div id="host"><template shadowrootmode="open"><slot></slot></template><div id="slotted">text</div></div>');
+  const host = outer.getElementById('host');
+  const slotted = outer.getElementById('slotted');
+  outer.body.offsetTop;
+
+  const frame = outer.createElement('iframe');
+  host.append(frame);
+  const inner = frame.contentDocument;
+  inner.body.offsetTop;
+  new frame.contentWindow.IntersectionObserver(() => {}, {root: inner}).observe(inner.body);
+
+  slotted.slot = 'absent';
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('test-wait');
+    });
+  });
+</script>
+</html>

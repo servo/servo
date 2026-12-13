@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<title>Mixed-case attribute invalidation on SVG elements in HTML documents</title>
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#case-sensitive">
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#attribute-selectors">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors">
+<link rel="help" href="https://crbug.com/594839936">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  svg { background-color: rgb(0, 0, 0); }
+  svg[viewBox] { background-color: rgb(0, 128, 0); }
+</style>
+<svg></svg>
+<script>
+  test(() => {
+    const svg = document.querySelector("svg");
+    assert_equals(getComputedStyle(svg).backgroundColor, "rgb(0, 0, 0)");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    assert_equals(getComputedStyle(svg).backgroundColor, "rgb(0, 128, 0)");
+    svg.removeAttribute("viewBox");
+    assert_equals(getComputedStyle(svg).backgroundColor, "rgb(0, 0, 0)");
+  }, "Mixed-case SVG attribute invalidates in HTML documents");
+</script>

@@ -79,3 +79,27 @@ promise_test(async t => {
 
   assert_array_equals(sorted(timestampsAfterReset), timestampsRange(CHUNKS.length, 2 * CHUNKS.length), 'output timestamps after reset()');
 }, 'Test reset() while configure() waits for the previous decoder discards its frames');
+
+promise_test(async t => {
+  await checkImplements();
+  const timestamps = [];
+  let resolveError;
+  const errored = new Promise(resolve => resolveError = resolve);
+  const decoder = createVideoDecoder(t, {
+    output: frame => {
+      timestamps.push(frame.timestamp);
+      frame.close();
+    },
+    error: e => resolveError(e),
+  });
+
+  decoder.configure(CONFIG);
+  for (const chunk of CHUNKS)
+    decoder.decode(chunk);
+  decoder.configure({...CONFIG, codec: 'unsupported'});
+  const error = await errored;
+
+  assert_equals(error.name, 'NotSupportedError', 'error name');
+  assert_equals(decoder.state, 'closed', 'state');
+  assert_array_equals(sorted(timestamps), timestampsRange(0, CHUNKS.length), 'output timestamps');
+}, 'Test configure() with an unsupported codec outputs the frames decoded with the previous configuration');

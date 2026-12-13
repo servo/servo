@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: case folding of predefined names in @counter-style</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#typedef-counter-style-name">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#the-counter-style-rule">
+<meta name="assert" content="none and the non-overridable counter style names are rejected ASCII case-insensitively; other predefined names are ASCII-lowercased on parse in the rule prelude and in the system, fallback descriptors; author names keep their case.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/counter-style-testcommon.js"></script>
+<script>
+// none, the CSS-wide keywords, and the non-overridable names, in any case.
+for (const name of ['NONE', 'None', 'DECIMAL', 'Decimal', 'DISC', 'Circle',
+                    'SQUARE', 'Disclosure-Open', 'DISCLOSURE-CLOSED',
+                    'INITIAL', 'Inherit', 'UNSET', 'default', 'revert',
+                    'revert-layer']) {
+  test_invalid_name(name);
+}
+
+function test_name_serialization(specified, expected) {
+  const style = document.createElement('style');
+  style.textContent = `@counter-style ${specified} { system: symbolic; symbols: 'X'; }`;
+  document.head.appendChild(style);
+  test(() => {
+    const rule = style.sheet.cssRules[0];
+    assert_not_equals(rule, undefined, 'rule should be valid');
+    assert_equals(rule.name, expected);
+    assert_true(rule.cssText.startsWith(`@counter-style ${expected} {`), rule.cssText);
+  }, `@counter-style ${specified} has name ${expected}`);
+  style.remove();
+}
+
+// Predefined (overridable) names are ASCII lowercased.
+test_name_serialization('UPPER-ROMAN', 'upper-roman');
+test_name_serialization('Lower-Alpha', 'lower-alpha');
+test_name_serialization('Hebrew', 'hebrew');
+test_name_serialization('ETHIOPIC-NUMERIC', 'ethiopic-numeric');
+test_name_serialization('NKO-Ordinal', 'nko-ordinal');
+test_name_serialization('Simp-Chinese', 'simp-chinese');
+
+// Author-defined names are case-sensitive.
+test_name_serialization('Foo', 'Foo');
+test_name_serialization('UPPER-ROMANS', 'UPPER-ROMANS');
+
+// Names referencing other counter styles inside descriptors.
+test_valid_counter_style_descriptor('system', 'extends UPPER-ROMAN', 'extends upper-roman');
+test_valid_counter_style_descriptor('system', 'extends Decimal', 'extends decimal');
+test_valid_counter_style_descriptor('system', 'extends Disc', 'extends disc');
+test_valid_counter_style_descriptor('system', 'extends Foo', 'extends Foo');
+test_invalid_counter_style_descriptor('system', 'extends NONE');
+test_valid_counter_style_descriptor('fallback', 'Lower-Roman', 'lower-roman');
+test_valid_counter_style_descriptor('fallback', 'DECIMAL', 'decimal');
+test_valid_counter_style_descriptor('fallback', 'Foo', 'Foo');
+test_invalid_counter_style_descriptor('fallback', 'None');
+</script>

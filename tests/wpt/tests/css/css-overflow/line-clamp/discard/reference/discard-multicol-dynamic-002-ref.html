@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: test reference</title>
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em;
+  position: relative;
+  overflow: clip;
+}
+.abs { position: absolute; left: 0; top: 0; width: 1lh; height: 1lh; background: green; }
+</style>
+<p>Test passes if there is a green square at the top left corner of the box below.
+<div class="multicol">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7<span class="abs"></span></div>

@@ -1,0 +1,44 @@
+<!doctype html>
+<title>AudioContext state right after construction, suspend(), and resume()</title>
+<link rel=help href=https://webaudio.github.io/web-audio-api/#AudioContext-constructors>
+<link rel=help href=https://webaudio.github.io/web-audio-api/#dom-audiocontext-suspend>
+<link rel=help href=https://webaudio.github.io/web-audio-api/#dom-audiocontext-resume>
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src=/resources/testdriver.js></script>
+<script src=/resources/testdriver-vendor.js></script>
+<script>
+promise_test(t => test_driver.bless('audio playback').then(() => {
+  const states = [];
+  const ctx = new AudioContext();
+  states.push(`right after construction: ${ctx.state}`);
+  t.add_cleanup(() => ctx.close());
+
+  const watcher = new EventWatcher(t, ctx, ['statechange']);
+  return watcher.wait_for('statechange').then(() => {
+    states.push(`at statechange: ${ctx.state}`);
+    watcher.stop_watching();
+
+    const suspended = ctx.suspend();
+    states.push(`right after suspend(): ${ctx.state}`);
+    return suspended;
+  }).then(() => {
+    states.push(`when suspend() resolves: ${ctx.state}`);
+
+    const resumed = ctx.resume();
+    states.push(`right after resume(): ${ctx.state}`);
+    return resumed;
+  }).then(() => {
+    states.push(`when resume() resolves: ${ctx.state}`);
+
+    assert_array_equals(states, [
+      'right after construction: suspended',
+      'at statechange: running',
+      'right after suspend(): running',
+      'when suspend() resolves: suspended',
+      'right after resume(): suspended',
+      'when resume() resolves: running',
+    ]);
+  });
+}), 'AudioContext state right after construction, suspend(), and resume()');
+</script>

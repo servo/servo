@@ -1,0 +1,180 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Long Animation Frame Timing: firstUIEventTimestamp is filtered by origin</title>
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/utils.js"></script>
+<style>
+#subframe {
+  border: none;
+  height: 100px;
+  left: 0;
+  position: fixed;
+  top: 0;
+  width: 100px;
+}
+</style>
+<body>
+<div id="log"></div>
+<script>
+const {HTTP_ORIGIN, HTTP_ORIGIN_WITH_DIFFERENT_PORT} = get_host_info();
+
+async function createIframe(t, origin) {
+  const iframe = document.createElement("iframe");
+  iframe.id = "subframe";
+  t.add_cleanup(() => {
+    iframe.contentWindow?.postMessage("stop", "*");
+    iframe.remove();
+  });
+  const loaded = new Promise(resolve => {
+    iframe.onload = resolve;
+  });
+  iframe.src = new URL(
+      "/long-animation-frame/resources/first-ui-event-iframe.html", origin);
+  document.body.appendChild(iframe);
+  await loaded;
+  return iframe;
+}
+
+promise_test(async t => {
+  const iframe = await createIframe(t, HTTP_ORIGIN_WITH_DIFFERENT_PORT);
+
+  let iframeClickedCount = 0;
+  const onMessage = event => {
+    if (event.source === iframe.contentWindow &&
+        event.data?.type === "clicked") {
+      iframeClickedCount++;
+    }
+  };
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  let keepRunning = true;
+  t.add_cleanup(() => { keepRunning = false; });
+
+  const observedEntries = [];
+  const done = new Promise(resolve => {
+    const observer = new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (iframeClickedCount >= 2) {
+          observedEntries.push(entry);
+          if (observedEntries.length >= 2) {
+            resolve();
+          }
+        }
+      }
+    });
+    observer.observe({type: "long-animation-frame"});
+    t.add_cleanup(() => observer.disconnect());
+  });
+
+  function generateLoAF() {
+    busy_wait();
+    if (keepRunning) {
+      requestAnimationFrame(generateLoAF);
+    }
+  }
+  iframe.contentWindow.postMessage("start", "*");
+  requestAnimationFrame(generateLoAF);
+
+  await done;
+  assert_greater_than_equal(observedEntries.length, 2);
+  for (const entry of observedEntries) {
+    assert_equals(entry.firstUIEventTimestamp, 0,
+        "Cross-origin same-site iframe UI event must not leak into parent firstUIEventTimestamp");
+  }
+}, "Cross-origin same-site iframe UI events do not leak firstUIEventTimestamp");
+
+promise_test(async t => {
+  const iframe = await createIframe(t, HTTP_ORIGIN_WITH_DIFFERENT_PORT);
+  const ownBtn = document.createElement("button");
+  ownBtn.innerText = "Own";
+  document.body.appendChild(ownBtn);
+  t.add_cleanup(() => ownBtn.remove());
+
+  let ownTimestamp = 0;
+  ownBtn.addEventListener("click", event => {
+    ownTimestamp = event.timeStamp;
+  });
+
+  // Let any rendering updates from iframe creation settle so both clicks land
+  // in the same animation frame.
+  await new Promise(resolve => requestAnimationFrame(
+      () => requestAnimationFrame(resolve)));
+
+  const entry = await new Promise(resolve => {
+    let triggered = false;
+    const observer = new PerformanceObserver(list => {
+      for (const e of list.getEntries()) {
+        if (triggered && ownTimestamp > 0 &&
+            e.startTime - 1 <= ownTimestamp &&
+            ownTimestamp <= e.startTime + e.duration + 1) {
+          resolve(e);
+        }
+      }
+    });
+    observer.observe({type: "long-animation-frame"});
+    t.add_cleanup(() => observer.disconnect());
+
+    const onMessage = event => {
+      if (event.source === iframe.contentWindow &&
+          event.data?.type === "clicked-once") {
+        triggered = true;
+        ownBtn.click();
+        requestAnimationFrame(() => busy_wait());
+      }
+    };
+    window.addEventListener("message", onMessage);
+    t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+    iframe.contentWindow.postMessage("click-once", "*");
+  });
+
+  assert_greater_than(ownTimestamp, 0);
+  assert_equals(entry.firstUIEventTimestamp, 0,
+      "Parent should observe 0 when a cross-origin iframe handled the frame's first UI event");
+}, "Later parent UI event is not reported after an earlier cross-origin iframe UI event");
+
+promise_test(async t => {
+  const iframe = await createIframe(t, HTTP_ORIGIN);
+
+  let iframeClickedCount = 0;
+  const onMessage = event => {
+    if (event.source === iframe.contentWindow &&
+        event.data?.type === "clicked") {
+      iframeClickedCount++;
+    }
+  };
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  let keepRunning = true;
+  t.add_cleanup(() => { keepRunning = false; });
+
+  const entryPromise = new Promise(resolve => {
+    const observer = new PerformanceObserver(list => {
+      for (const e of list.getEntries()) {
+        if (iframeClickedCount > 0 && e.firstUIEventTimestamp > 0) {
+          resolve(e);
+        }
+      }
+    });
+    observer.observe({type: "long-animation-frame"});
+    t.add_cleanup(() => observer.disconnect());
+  });
+
+  function generateLoAF() {
+    busy_wait();
+    if (keepRunning) {
+      requestAnimationFrame(generateLoAF);
+    }
+  }
+  iframe.contentWindow.postMessage("start", "*");
+  requestAnimationFrame(generateLoAF);
+
+  assert_greater_than((await entryPromise).firstUIEventTimestamp, 0);
+}, "Same-origin iframe UI events continue to populate firstUIEventTimestamp");
+</script>
+</body>

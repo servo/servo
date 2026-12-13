@@ -79,6 +79,8 @@ let kWasmArrayTypeForm = 0x5e;
 let kWasmSubtypeForm = 0x50;
 let kWasmSubtypeFinalForm = 0x4f;
 let kWasmRecursiveTypeGroupForm = 0x4e;
+let kWasmDescriptorTypeForm = 0x4d;
+let kWasmDescribesTypeForm = 0x4c;
 
 let kNoSuperType = 0xFFFFFFFF;
 globalThis.kNoSuperType = kNoSuperType;
@@ -140,11 +142,29 @@ let kNullRefCode = kWasmNullRef & kLeb128Mask;
 
 let kWasmRefNull = 0x63;
 let kWasmRef = 0x64;
+let kWasmExact = 0x62;
+
+// Implementation detail of `wasmRef[Null]Type`, don't use directly.
+class RefTypeBuilder {
+  constructor(opcode, heap_type) {
+    this.opcode = opcode;
+    this.heap_type = heap_type;
+    this.is_exact = false;
+  }
+  nullable() {
+    this.opcode = kWasmRefNull;
+    return this;
+  }
+  exact() {
+    this.is_exact = true;
+    return this;
+  }
+}
 function wasmRefNullType(heap_type) {
-  return {opcode: kWasmRefNull, heap_type: heap_type};
+  return new RefTypeBuilder(kWasmRefNull, heap_type);
 }
 function wasmRefType(heap_type) {
-  return {opcode: kWasmRef, heap_type: heap_type};
+  return new RefTypeBuilder(kWasmRef, heap_type);
 }
 
 Object.assign(globalThis, {
@@ -154,7 +174,7 @@ Object.assign(globalThis, {
   kWasmStructRef, kWasmArrayRef, kFuncRefCode, kAnyFuncCode, kExternRefCode,
   kAnyRefCode, kEqRefCode, kI31RefCode, kNullExternRefCode, kNullFuncRefCode,
   kStructRefCode, kArrayRefCode, kNullRefCode, kWasmRefNull, kWasmRef,
-  wasmRefNullType, wasmRefType
+  kWasmExact, wasmRefNullType, wasmRefType
 });
 
 let kExternalFunction = 0;
@@ -488,8 +508,18 @@ let kExprBrOnCastFail = 0x19;
 let kExprExternInternalize = 0x1a;
 let kExprExternExternalize = 0x1b;
 let kExprI31New = 0x1c;
+let kExprRefI31 = 0x1c;
 let kExprI31GetS = 0x1d;
 let kExprI31GetU = 0x1e;
+
+// Custom Descriptors proposal:
+let kExprStructNewDesc = 0x20;
+let kExprStructNewDefaultDesc = 0x21;
+let kExprRefGetDesc = 0x22;
+let kExprRefCastDescEq = 0x23;
+let kExprRefCastDescEqNull = 0x24;
+let kExprBrOnCastDescEq = 0x25;
+let kExprBrOnCastDescEqFail = 0x26;
 
 // Numeric opcodes.
 let kExprMemoryInit = 0x08;
@@ -631,7 +661,10 @@ Object.assign(globalThis, {
   kExprArrayCopy, kExprArrayInitData, kExprArrayInitElem, kExprRefTest,
   kExprRefTestNull, kExprRefCast, kExprRefCastNull, kExprBrOnCast,
   kExprBrOnCastFail, kExprExternInternalize, kExprExternExternalize,
-  kExprI31New, kExprI31GetS, kExprI31GetU,
+  kExprI31New, kExprRefI31, kExprI31GetS, kExprI31GetU,
+  kExprStructNewDesc, kExprStructNewDefaultDesc, kExprRefGetDesc,
+  kExprRefCastDescEq, kExprRefCastDescEqNull, kExprBrOnCastDescEq,
+  kExprBrOnCastDescEqFail,
   kExprMemoryInit, kExprDataDrop, kExprMemoryCopy, kExprMemoryFill,
   kExprTableInit, kExprElemDrop, kExprTableCopy, kExprTableGrow, kExprTableSize,
   kExprTableFill,
@@ -759,7 +792,7 @@ class Binary {
       this.emit_u8(type >= 0 ? type : type & kLeb128Mask);
     } else {
       this.emit_u8(type.opcode);
-      if ('depth' in type) this.emit_u8(type.depth);
+      if (type.is_exact) this.emit_u8(kWasmExact);
       this.emit_heap_type(type.heap_type);
     }
   }
@@ -907,15 +940,37 @@ function makeField(type, mutability) {
   return {type: type, mutability: mutability};
 }
 
+function MustBeNumber(x, name) {
+  if (typeof x !== 'undefined' && typeof x !== 'number') {
+    throw new Error(`${name} must be a number, was ${x}`);
+  }
+  return x;
+}
+
 class WasmStruct {
   constructor(fields, is_final, supertype_idx) {
-    if (!Array.isArray(fields)) {
+    let descriptor = undefined;
+    let describes = undefined;
+    if (Array.isArray(fields)) {
+      // Fall through.
+    } else if (fields.constructor === Object) {
+      // Options bag.
+      is_final = fields.is_final ?? fields.final ?? false;
+      supertype_idx = MustBeNumber(
+          fields.supertype_idx ?? fields.supertype ?? kNoSuperType,
+          "supertype");
+      descriptor = MustBeNumber(fields.descriptor, "'descriptor'");
+      describes = MustBeNumber(fields.describes, "'describes'");
+      fields = fields.fields ?? [];  // This must happen last.
+    } else {
       throw new Error('struct fields must be an array');
     }
     this.fields = fields;
     this.type_form = kWasmStructTypeForm;
     this.is_final = is_final;
     this.supertype = supertype_idx;
+    this.descriptor = descriptor;
+    this.describes = describes;
   }
 }
 
@@ -1004,6 +1059,8 @@ class WasmModuleBuilder {
     this.types.push(new WasmArray(type, mutability, is_final, supertype_idx));
     return this.types.length - 1;
   }
+
+  nextTypeIndex() { return this.types.length; }
 
   static defaultFor(type) {
     switch (type) {
@@ -1229,6 +1286,14 @@ class WasmModuleBuilder {
           } else if (!type.is_final) {
             section.emit_u8(kWasmSubtypeForm);
             section.emit_u8(0);  // no supertypes
+          }
+          if (type.describes !== undefined) {
+            section.emit_u8(kWasmDescribesTypeForm);
+            section.emit_u32v(type.describes);
+          }
+          if (type.descriptor !== undefined) {
+            section.emit_u8(kWasmDescriptorTypeForm);
+            section.emit_u32v(type.descriptor);
           }
           if (type instanceof WasmStruct) {
             section.emit_u8(kWasmStructTypeForm);
@@ -1586,8 +1651,8 @@ class WasmModuleBuilder {
     return Array.from(this.toBuffer(debug));
   }
 
-  instantiate(ffi) {
-    let module = this.toModule();
+  instantiate(ffi, options) {
+    let module = this.toModule(options);
     let instance = new WebAssembly.Instance(module, ffi);
     return instance;
   }
@@ -1597,8 +1662,8 @@ class WasmModuleBuilder {
         .then(({module, instance}) => instance);
   }
 
-  toModule(debug = false) {
-    return new WebAssembly.Module(this.toBuffer(debug));
+  toModule(options, debug = false) {
+    return new WebAssembly.Module(this.toBuffer(debug), options);
   }
 }
 globalThis.WasmModuleBuilder = WasmModuleBuilder;
@@ -1619,6 +1684,22 @@ function wasmSignedLeb(val, max_len = 5) {
       'Leb value <' + val + '> exceeds maximum length of ' + max_len);
 }
 globalThis.wasmSignedLeb = wasmSignedLeb;
+
+function wasmUnsignedLeb(val, max_len = 5) {
+  let res = [];
+  for (let i = 0; i < max_len; ++i) {
+    let v = val & 0x7f;
+    val = val >>> 7;
+    if (val == 0) {
+      res.push(v);
+      return res;
+    }
+    res.push(v | 0x80);
+  }
+  throw new Error(
+      'Leb value <' + val + '> exceeds maximum length of ' + max_len);
+}
+globalThis.wasmUnsignedLeb = wasmUnsignedLeb;
 
 function wasmI32Const(val) {
   return [kExprI32Const, ...wasmSignedLeb(val, 5)];
@@ -1643,3 +1724,35 @@ function wasmF64Const(f) {
   ];
 }
 globalThis.wasmF64Const = wasmF64Const;
+
+let wasmEncodeHeapType = function(type) {
+  let result = wasmSignedLeb(type.heap_type, kMaxVarInt32Size);
+  if (type.is_exact) {
+    result = [kWasmExact].concat(result);
+  }
+  return result;
+};
+
+let [wasmBrOnCast, wasmBrOnCastFail, wasmBrOnCastDescEq, wasmBrOnCastDescEqFail] =
+(function() {
+  return [
+    (labelIdx, sourceType, targetType) =>
+      wasmBrOnCastImpl(labelIdx, sourceType, targetType, kExprBrOnCast),
+    (labelIdx, sourceType, targetType) =>
+      wasmBrOnCastImpl(labelIdx, sourceType, targetType, kExprBrOnCastFail),
+    (labelIdx, sourceType, targetType) =>
+      wasmBrOnCastImpl(labelIdx, sourceType, targetType, kExprBrOnCastDescEq),
+    (labelIdx, sourceType, targetType) =>
+      wasmBrOnCastImpl(labelIdx, sourceType, targetType, kExprBrOnCastDescEqFail),
+  ];
+  function wasmBrOnCastImpl(labelIdx, sourceType, targetType, opcode) {
+    labelIdx = wasmUnsignedLeb(labelIdx, kMaxVarInt32Size);
+    let srcIsNullable = sourceType.opcode == kWasmRefNull;
+    let tgtIsNullable = targetType.opcode == kWasmRefNull;
+    flags = (tgtIsNullable << 1) + srcIsNullable;
+    return [
+      kGCPrefix, opcode, flags, ...labelIdx, ...wasmEncodeHeapType(sourceType),
+      ...wasmEncodeHeapType(targetType)
+    ];
+  }
+})();

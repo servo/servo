@@ -271,6 +271,145 @@ promise_test(async t => {
 promise_test(async t => {
   await ensureLanguageModel();
 
+  for (const invalidName of [
+    'invalid name',
+    '1startsWithDigit',
+    'bad:colon',
+    'bad<|turn|>token',
+    'a'.repeat(65),
+  ]) {
+    await promise_rejects_js(t, TypeError, createLanguageModel({
+      expectedOutputs: [{ type: 'tool-call' }],
+      tools: [{
+        name: invalidName,
+        description: 'Valid description.',
+        inputSchema: { type: 'object', properties: {} }
+      }]
+    }), `Tool name '${invalidName}' should be rejected`);
+  }
+}, 'createLanguageModel should reject invalid tool names.');
+
+promise_test(async t => {
+  await ensureLanguageModel();
+
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools: [{
+      name: 'longDescTool',
+      description: 'd'.repeat(1025),
+      inputSchema: { type: 'object', properties: {} }
+    }]
+  }));
+}, 'createLanguageModel should reject tool description exceeding max length.');
+
+promise_test(async t => {
+  await ensureLanguageModel();
+
+  const tools = Array.from({ length: 129 }, (_, i) => ({
+    name: `tool_${i}`,
+    description: `Tool ${i}.`,
+    inputSchema: { type: 'object', properties: {} }
+  }));
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools
+  }));
+}, 'createLanguageModel should reject when tool count exceeds maximum.');
+
+promise_test(async t => {
+  await ensureLanguageModel();
+
+  // Invalid property name.
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools: [{
+      name: 'badPropNameTool',
+      description: 'Tool with invalid property name.',
+      inputSchema: {
+        type: 'object',
+        properties: { 'bad prop': { type: 'string' } }
+      }
+    }]
+  }));
+
+  // Too many properties in a single object (> 100).
+  const properties = {};
+  for (let i = 0; i < 101; ++i) {
+    properties[`p_${i}`] = { type: 'string' };
+  }
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools: [{
+      name: 'tooManyPropsTool',
+      description: 'Tool with too many properties.',
+      inputSchema: { type: 'object', properties }
+    }]
+  }));
+
+  // Excessive schema nesting depth (> 10).
+  let deep = 1;
+  for (let i = 0; i < 10; ++i) {
+    deep = [deep];
+  }
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools: [{
+      name: 'deepSchemaTool',
+      description: 'Tool with excessively deep schema.',
+      inputSchema: { type: 'object', examples: deep }
+    }]
+  }));
+
+  // Enum exceeding 1000 values or 256-byte string length.
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools: [{
+      name: 'tooManyEnumsTool',
+      description: 'Tool with too many enum values.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          choice: {
+            type: 'string',
+            enum: Array.from({ length: 1001 }, (_, i) => `v${i}`)
+          }
+        }
+      }
+    }]
+  }));
+
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools: [{
+      name: 'longEnumTool',
+      description: 'Tool with oversized enum string.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          choice: { type: 'string', enum: ['e'.repeat(257)] }
+        }
+      }
+    }]
+  }));
+
+  // Non-string or invalid identifier in `required`.
+  await promise_rejects_js(t, TypeError, createLanguageModel({
+    expectedOutputs: [{ type: 'tool-call' }],
+    tools: [{
+      name: 'badRequiredTool',
+      description: 'Tool with invalid required entry.',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        required: ['bad prop']
+      }
+    }]
+  }));
+}, 'createLanguageModel should reject tool schemas exceeding validation limits.');
+
+promise_test(async t => {
+  await ensureLanguageModel();
+
   // Test with circular reference in inputSchema.
   // JSON.stringify will fail on circular references, and this should now
   // reject with a TypeError exposing the error to JavaScript.

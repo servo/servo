@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: test reference</title>
+<style>
+body { font: 16px/20px monospace; }
+.multicol {
+  display: inline-block;
+  position: relative;
+  width: 300px;
+  height: 2lh;
+  border: 1px solid;
+}
+.column { position: absolute; top: 0; }
+</style>
+<p>Test passes if the two rows below are identical.
+<div>x<div class="multicol">Line 1<br>Line 2<span class="column" style="left: 100px">Line 3<br>Line 4</span><span class="column" style="left: 200px">Line 5<br>Line 6</span></div>x</div>
+<div>x<div class="multicol">Line 1<br>Line 2<span class="column" style="left: 100px">Line 3<br>Line 4</span><span class="column" style="left: 200px">Line 5<br>Line 6</span></div>x</div>

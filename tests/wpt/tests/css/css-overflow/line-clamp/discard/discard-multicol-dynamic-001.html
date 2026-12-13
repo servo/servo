@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Overflow: changing continue on a multicol</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="match" href="reference/discard-multicol-dynamic-001-ref.html">
+<meta name="assert" content="The overflow columns of a multicol container are discarded when its continue property changes to discard, and rendered again when it changes back.">
+<style>
+div.multicol {
+  font-family: monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  border: 1px solid;
+  margin: 1em;
+}
+div.multicol { height: 2lh; }
+.discard { continue: discard; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol" id="toDiscard">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7</div>
+<div class="multicol discard" id="toNormal">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7</div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  document.getElementById("toDiscard").classList.add("discard");
+  document.getElementById("toNormal").classList.remove("discard");
+  document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

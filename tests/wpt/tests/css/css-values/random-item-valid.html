@@ -31,6 +31,13 @@ test_valid_value('font-family', 'random-item(auto, {Times, serif})');
 test_valid_value('font-family', 'random-item(auto, { Times, serif }, { Arial, sans-serif })');
 test_valid_value('font-family', 'random-item(auto, {Times, serif}, { Arial, sans-serif })');
 test_valid_value('font-family', 'random-item(auto, { monospace })');
+// Whitespace is allowed after a brace-wrapped item, both intermediate and final.
+test_valid_value('font-family', 'random-item(auto, {Times, serif} , sans-serif)');
+test_valid_value('font-family', 'random-item(auto, {Times, serif} )');
+// The first argument is a <declaration-value> too, so it may be {}-wrapped.
+test_valid_value('font-family', 'random-item({fixed 0}, serif, sans-serif)');
+test_valid_value('font-family', 'random-item({ fixed 0 }, serif, sans-serif)');
+test_valid_value('font-family', 'random-item({--x}, serif, sans-serif)');
 
 // The first argument is NOT parsed as <random-key> at parse time, so any non-empty
 // <declaration-value> is accepted here. These resolve (or become invalid) at computed-value time.

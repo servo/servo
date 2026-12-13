@@ -1,20 +1,26 @@
 <!DOCTYPE html>
 <link rel=author href="mailto:helmut@januschka.com">
-<link rel=help href="https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element">
+<link rel=help href="https://html.spec.whatwg.org/multipage/interactive-elements.html#close-the-dialog">
+<link rel=help href="https://html.spec.whatwg.org/multipage/webappapis.html#update-the-rendering">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="/common/rendering-utils.js"></script>
 
 <dialog id=dialog>
   <input id=input>
 </dialog>
 
 <script>
-test(() => {
+promise_test(async () => {
   if (document.activeElement && document.activeElement !== document.body)
     document.activeElement.blur();
   dialog.showModal();
   input.focus();
   dialog.close();
+  assert_equals(document.activeElement, input,
+    'Closing the dialog should not synchronously move focus when there is no previously focused element.');
+  // Wait for focus fixup rule in rendering update loop.
+  await waitForAtLeastOneFrame();
   assert_equals(document.activeElement, document.body,
     'Focus should return to the body when there is no previously focused element.');
 }, 'Closing a dialog with no previously focused element should not leave focus inside it.');

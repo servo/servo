@@ -1,0 +1,12 @@
+<!doctype html>
+<title>Visible overflow from a foreignObject outside its viewport</title>
+<link rel="match" href="../struct/reftests/reference/green-100x100.html">
+<link rel="help" href="https://svgwg.org/svg2-draft/embedded.html#ForeignObjectElement">
+<svg width="100" height="100"
+     style="position: absolute; top: -100px; overflow: visible">
+  <foreignObject x="0" y="0" width="1" height="1"
+                 style="overflow: visible">
+    <div style="margin-top: 108px; width: 100px; height: 100px; background: green">
+    </div>
+  </foreignObject>
+</svg>

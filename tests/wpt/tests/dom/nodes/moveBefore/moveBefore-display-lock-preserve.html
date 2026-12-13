@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="src">
+  <div id="locked" style="content-visibility: hidden;">
+    <div id="inner" style="width: 50px; height: 50px;">text</div>
+  </div>
+  <div id="autoLock" style="content-visibility: auto;">
+    <div id="autoInner" style="width: 50px; height: 50px;">auto</div>
+  </div>
+</div>
+<div id="dst"></div>
+
+<script>
+promise_test(async () => {
+  const locked = document.getElementById('locked');
+  const autoLock = document.getElementById('autoLock');
+  const dst = document.getElementById('dst');
+
+  // Wait for content-visibility: auto intersection observation to unlock it.
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  assert_equals(locked.getBoundingClientRect().height, 0,
+      'content-visibility: hidden should be locked before moveBefore');
+  assert_equals(autoLock.getBoundingClientRect().height, 50,
+      'on-screen content-visibility: auto should be unlocked before moveBefore');
+
+  // Moving content-visibility: hidden / auto elements via moveBefore() should
+  // preserve their rendering state until unlocked.
+  dst.moveBefore(locked, null);
+  dst.moveBefore(autoLock, null);
+
+  assert_equals(locked.parentNode, dst);
+  assert_equals(autoLock.parentNode, dst);
+  assert_equals(locked.getBoundingClientRect().height, 0,
+      'content-visibility: hidden should remain locked after moveBefore');
+  assert_equals(autoLock.getBoundingClientRect().height, 50,
+      'on-screen content-visibility: auto should remain unlocked after moveBefore');
+
+  locked.style.contentVisibility = 'visible';
+  assert_equals(locked.getBoundingClientRect().height, 50,
+      'unlocking content-visibility: hidden after moveBefore should lay out children');
+}, 'moveBefore() of content-visibility elements preserves display lock state cleanly');
+</script>

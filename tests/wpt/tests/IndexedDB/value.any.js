@@ -86,3 +86,24 @@ function value(value, _instanceof) {
 
 value(new Date(), Date);
 value(new Array(), Array);
+
+async_test(t => {
+  createdb(t).onupgradeneeded = t.step_func(e => {
+    const db = e.target.result;
+    const store = db.createObjectStore("store");
+    store.add(undefined, Infinity);
+
+    e.target.onsuccess = t.step_func(e => {
+      const transaction = db.transaction("store", "readonly");
+      const objectStore = transaction.objectStore("store");
+      objectStore.openCursor().onsuccess = t.step_func(e => {
+        const cursor = e.target.result;
+        assert_not_equals(cursor, null,
+          "A record should exist for the undefined value.");
+        assert_equals(cursor.key, Infinity, "cursor.key");
+        assert_equals(cursor.value, undefined, "cursor.value");
+        t.done();
+      });
+    });
+  });
+}, "Values - undefined");

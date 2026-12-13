@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>aria-actions: exclude referenced descendants using the root node's IDREFs</title>
+<link rel="help" href="https://github.com/w3c/aria/pull/2208">
+<link rel="help" href="https://github.com/w3c/aria/pull/1805">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/wai-aria/scripts/aria-utils.js"></script>
+
+<div role="menu">
+  <div role="menuitem" tabindex="0" aria-actions="wrapped-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude an action behind one wrapper">
+    Save <span><button id="wrapped-edit">Edit</button> <button>Help</button></span> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="deep-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude an action behind several wrappers">
+    Save <span><span><span><button id="deep-edit">Edit</button>
+    <button>Help</button></span></span></span> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="presentational-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude an action behind a presentational wrapper">
+    Save <span role="none"><button id="presentational-edit">Edit</button>
+    <button>Help</button></span> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="nameable-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude an action behind an independently nameable wrapper">
+    Save
+    <div role="button" tabindex="0">
+      <button id="nameable-edit">Edit</button> <button>Help</button>
+    </div>
+    End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="surrounded-edit"
+       class="ex" data-expectedlabel="Save Before After End"
+       data-testname="aria-actions: preserve wrapper text surrounding an excluded action">
+    Save <span>Before <button id="surrounded-edit">Edit</button> After</span> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="caption-edit"
+       aria-labelledby="caption" class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude an action inside an aria-labelledby target">
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="outer-edit"
+       class="ex" data-expectedlabel="Save Inner Help End"
+       data-testname="aria-actions: the current node's aria-actions do not replace the root node's IDREFs">
+    Save
+    <div role="button" tabindex="0" aria-actions="inner-help"
+         class="ex" data-expectedlabel="Inner Edit"
+         data-testname="aria-actions: a node uses its own aria-actions when it is the root node">
+      Inner <button id="outer-edit">Edit</button> <button id="inner-help">Help</button>
+    </div>
+    End
+  </div>
+
+  <div id="query-host" role="menuitem" tabindex="0" aria-actions="query-edit">
+    Save <span><button id="query-edit">Edit</button></span> End
+  </div>
+</div>
+<span id="caption">
+  Save <span><button id="caption-edit">Edit</button> <button>Help</button></span> End
+</span>
+
+<label for="native-label-control">
+  Save <span><a id="native-label-edit" href="#" class="ex"
+  data-expectedlabel="Edit" data-testname="aria-actions: a native label's action retains its own name">Edit</a> Help</span> End
+</label>
+<input id="native-label-control" aria-actions="native-label-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude an action inside an explicit native label">
+
+<label>
+  Save <input aria-actions="wrapped-label-edit"
+              class="ex" data-expectedlabel="Save Help End"
+              data-testname="aria-actions: exclude an action inside a wrapping native label">
+  <span><a id="wrapped-label-edit" href="#" class="ex"
+  data-expectedlabel="Edit" data-testname="aria-actions: a wrapping label's action retains its own name">Edit</a> Help</span> End
+</label>
+
+<button interestfor="hint" aria-actions="hint-edit"
+        class="ex" data-expectedlabel="Run"
+        data-testname="aria-actions: exclude an action inside an interestfor naming target"></button>
+<input type="image" popovertarget="hint" aria-actions="hint-edit"
+       class="ex" data-expectedlabel="Run"
+       data-testname="aria-actions: exclude an action inside an image input's hint naming target">
+<button aria-label="Open" interestfor="hint" aria-actions="hint-edit"
+        class="ex-props" data-expectedproperties='{"label":"Open","description":"Run Edit"}'
+        data-testname="aria-actions: an interestfor description includes the action"></button>
+<button aria-label="Open" popovertarget="hint" aria-actions="hint-edit"
+        class="ex-props" data-expectedproperties='{"label":"Open","description":"Run Edit"}'
+        data-testname="aria-actions: a hint popover description includes the action"></button>
+<button aria-label="Open" aria-describedby="hint" aria-actions="hint-edit"
+        class="ex-props" data-expectedproperties='{"label":"Open","description":"Run Edit"}'
+        data-testname="aria-actions: an aria-describedby description includes the action"></button>
+<div id="hint" popover="hint">
+  Run <img id="hint-edit" alt="Edit" tabindex="0" onclick="void 0"
+           onkeydown="if (event.key === 'Enter') this.click()"
+           class="ex" data-expectedlabel="Edit"
+           data-testname="aria-actions: an action inside a naming hint retains its own name">
+</div>
+
+<script>
+document.getElementById("hint").showPopover();
+AriaUtils.verifyLabelsBySelector(".ex");
+AriaUtils.verifyPropertiesBySelector(".ex-props");
+
+promise_test(async () => {
+  const host = document.getElementById("query-host");
+  const action = document.getElementById("query-edit");
+  assert_equals(await test_driver.get_computed_label(action), "Edit", "action before host query");
+  assert_equals(await test_driver.get_computed_label(host), "Save End", "host excludes the action");
+  assert_equals(await test_driver.get_computed_label(action), "Edit", "action after host query");
+}, "aria-actions: querying the host does not change the action's own name");
+
+promise_test(async t => {
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  const host = document.createElement("div");
+  host.setAttribute("role", "menuitem");
+  host.tabIndex = 0;
+  host.append("Save ");
+  let wrapper = host;
+  for (let depth = 0; depth < 32; depth++) {
+    const next = document.createElement("span");
+    wrapper.append(next);
+    wrapper = next;
+  }
+  const actions = [];
+  for (let index = 0; index < 256; index++) {
+    const action = document.createElement("button");
+    action.id = `many-actions-${index}`;
+    action.textContent = `Edit ${index}`;
+    (index < 128 ? wrapper : menu).append(action);
+    actions.push(action);
+  }
+  wrapper.append("Help");
+  host.append(" End");
+  host.setAttribute("aria-actions", actions.map(action => action.id).join(" "));
+  menu.append(host);
+  document.body.append(menu);
+  t.add_cleanup(() => menu.remove());
+
+  assert_equals(await test_driver.get_computed_label(host), "Save Help End");
+  assert_equals(await test_driver.get_computed_label(actions[0]), "Edit 0");
+  assert_equals(await test_driver.get_computed_label(actions[255]), "Edit 255");
+}, "aria-actions: exclude many referenced descendants without changing independent target names");
+</script>

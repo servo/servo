@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>HTML partial updates: insertAdjacentHTML and pre-existing markers</title>
+<link rel="help" href="https://github.com/WICG/declarative-partial-updates" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  // insertAdjacentHTML parses into a separate fragment, so a <template for>
+  // must only patch markers inside that fragment, never markers already in
+  // the tree, regardless of how few children the target has.
+  test(() => {
+    const d = document.createElement("div");
+    d.innerHTML = '<?marker name="x">';
+    d.insertAdjacentHTML("beforeend", '<template for="x">new</template>');
+    assert_equals(d.childNodes.length, 2);
+    assert_equals(d.firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+    const template = d.lastChild;
+    assert_equals(template.localName, "template");
+    assert_equals(template.content.textContent, "new");
+  }, "beforeend does not patch a marker already in the target");
+
+  test(() => {
+    const d = document.createElement("div");
+    d.innerHTML = '<span><?marker name="x1"></span><span id="last"></span>';
+    d.querySelector("#last").insertAdjacentHTML(
+      "afterend",
+      '<template for="x1">new</template>',
+    );
+    assert_equals(d.childNodes.length, 3);
+    assert_equals(d.firstChild.firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+    assert_equals(d.lastChild.localName, "template");
+    assert_equals(d.lastChild.content.textContent, "new");
+  }, "afterend does not patch a marker already in the target's parent");
+
+  test(() => {
+    const d = document.createElement("div");
+    d.innerHTML = "<i>keep</i>";
+    d.insertAdjacentHTML(
+      "beforeend",
+      '<div id="ph"><?start name="y">old</div><template for="y">new</template>',
+    );
+    const ph = d.querySelector("#ph");
+    assert_equals(ph.textContent, "new");
+    assert_equals(d.querySelector("template"), null);
+  }, "beforeend patches a marker inside the inserted fragment");
+
+  test(() => {
+    const d = document.createElement("div");
+    d.insertAdjacentHTML(
+      "afterbegin",
+      '<div id="ph"><?start name="z">old</div><template for="z">new</template>',
+    );
+    const ph = d.querySelector("#ph");
+    assert_equals(ph.textContent, "new");
+    assert_equals(d.querySelector("template"), null);
+  }, "afterbegin patches a marker inside the inserted fragment");
+</script>

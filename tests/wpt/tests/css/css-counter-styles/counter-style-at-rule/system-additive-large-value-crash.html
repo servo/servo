@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>CSS Counter Styles: additive system with a very large counter value</title>
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#additive-system">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#stringify">
+<style>
+@counter-style a {
+  system: additive;
+  additive-symbols: 1 "x";
+}
+ol {
+  list-style: a;
+}
+div {
+  counter-reset: c 2147483647;
+}
+div::before {
+  content: counter(c, a);
+}
+</style>
+<ol start="2147483647"><li></li></ol>
+<ol start="-2147483647"><li></li></ol>
+<div></div>

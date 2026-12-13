@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html class=reftest-wait>
+<title>Scrolling a positioned element chained through its ancestor being an anchor</title>
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2002789">
+<link rel="author" href="mailto:dshin@mozilla.com">
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+#scroller {
+  position: relative;
+  height: 100px;
+  width: 100px;
+  overflow: hidden;
+  background: red;
+}
+
+.anchor {
+  width: 50px;
+  height: 100px;
+}
+
+.first.anchor {
+  anchor-name: --first;
+}
+
+.second.anchor {
+  anchor-name: --second;
+}
+
+.positioned {
+  position: fixed;
+  width: 50px;
+  height: 100px;
+  background: green;
+}
+
+.first.positioned {
+  position-anchor: --first;
+  position-area: right;
+}
+
+.second.positioned {
+  position-anchor: --second;
+  position-area: left;
+}
+
+.filler {
+  width: 1px;
+  height: 100px;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div id=scroller>
+  <div class=filler></div>
+  <div class="first anchor"></div>
+  <div class="first positioned">
+    <div class="second anchor"></div>
+    <div class="second positioned"></div>
+  </div>
+</div>
+<script>
+async function run() {
+  scroller.scrollTop = 100;
+  await waitForAtLeastOneFrame();
+  document.documentElement.classList.remove('reftest-wait');
+}
+run();
+</script>
+</html>

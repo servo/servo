@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard on a multicol with a spanner inside an inline box and a column rule</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="match" href="reference/discard-multicol-006-ref.html">
+<meta name="assert" content="A spanner after the overflow columns is discarded even when it is inside an inline box that starts before them, and no column rule is painted after the last column.">
+<style>
+div.multicol {
+  font-family: monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  border: 1px solid;
+  margin: 1em;
+}
+div.multicol {
+  height: 2lh;
+  column-rule: solid;
+}
+.spanner { column-span: all; }
+.test { continue: discard; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol test"><span>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7<div class="spanner">Spanner</div>Line 8</span></div>
+<div class="multicol">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div>

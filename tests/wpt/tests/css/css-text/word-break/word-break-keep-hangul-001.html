@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>word-break: keep-hangul</title>
+<meta name="assert" content="word-break: keep-hangul behaves like normal, except for hangul which is treated as if it had line breaking class AL. Ideographs are not affected and keeps on breaking anywhere, Latin is also not affected, and keeps on breaking at spaces only.">
+<link rel='help' href='https://drafts.csswg.org/css-text-4/#word-break-property'>
+<link rel='match' href='reference/word-break-keep-hangul-ref-001.html'>
+<link rel='author' href='https://florian.rivoal.net/'>
+<style>
+div {
+    border: solid 1px black;
+    margin: 1em;
+    width: 5em;
+    font-family: monospace;
+}
+.test {
+    word-break: keep-hangul;
+}
+.ref span {
+    word-break: keep-all;
+}
+</style>
+
+<p>Test passes if the content of the two boxes below are identical, breaking lines at the same points
+
+<div class=test>
+test test 테스트 테스트 字字　字字字字字字
+</div>
+
+<div class=ref>
+test test <span>테스트 테스트</span> 字字　字字字字字字
+</div>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard on a multicol whose content ends with a margin past its last column</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/#break-margins">
+<link rel="match" href="reference/discard-multicol-010-ref.html">
+<meta name="assert" content="A margin at the end of the content does not make an overflow column, so the content that overflows the last column is not discarded.">
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em 1em 3em;
+}
+.multicol p { margin: 0 0 1lh; }
+.shifted { position: relative; top: 2lh; }
+.test { continue: discard; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol test"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br><span class="shifted">Line 6</span></p></div>
+<div class="multicol"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br><span class="shifted">Line 6</span></p></div>

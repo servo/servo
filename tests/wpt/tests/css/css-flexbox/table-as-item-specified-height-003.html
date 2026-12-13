@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>Table flex item with a fixed height shrinks in a column flex container</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#resolve-flexible-lengths">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#min-size-auto">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#computing-the-table-height">
+<link rel="match" href="table-as-item-specified-height-003-ref.html">
+<meta name="assert" content="A table flex item shrinks below its specified height down to its flexed main size, since its content size suggestion is the height of its rows.">
+
+<p>Test passes if there is a filled green square.</p>
+<div style="display: flex; flex-direction: column; width: 100px; height: 100px;">
+  <div style="display: table; width: 100px; height: 300px; background: green;">
+    <div style="display: table-cell;">
+      <div style="height: 10px;"></div>
+    </div>
+  </div>
+</div>

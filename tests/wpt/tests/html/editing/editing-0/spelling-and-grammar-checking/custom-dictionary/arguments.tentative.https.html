@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SpellCheckCustomDictionary: conversion of the words argument</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/12590">
+<link rel="help" href="https://webidl.spec.whatwg.org/#js-sequence">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/common.js"></script>
+<script>
+'use strict';
+
+for (const method of kMethods) {
+  test(() => {
+    assert_dictionary_implemented();
+    assert_throws_js(TypeError,
+                     () => document.spellCheckCustomDictionary[method]());
+  }, `${method}() requires an argument`);
+
+  for (const [label, value] of [
+           ['undefined', undefined],
+           ['null', null],
+           ['a string', 'spellinnnnnggg'],
+           ['a number', 1],
+           ['a non-iterable object', {}],
+         ]) {
+    test(() => {
+      assert_dictionary_implemented();
+      assert_throws_js(TypeError,
+                       () => document.spellCheckCustomDictionary[method](value));
+    }, `${method}() throws a TypeError for ${label}`);
+  }
+
+  test(() => {
+    assert_dictionary_implemented();
+    assert_equals(document.spellCheckCustomDictionary[method]([]), undefined);
+  }, `${method}() accepts an empty array`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    document.spellCheckCustomDictionary[method](
+        new Set(['spellinnnnnggg', 'mistaaaake']));
+  }, `${method}() accepts a Set`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    const yielded = [];
+    function* words() {
+      for (const word of ['spellinnnnnggg', 'mistaaaake']) {
+        yielded.push(word);
+        yield word;
+      }
+    }
+    document.spellCheckCustomDictionary[method](words());
+    assert_array_equals(yielded, ['spellinnnnnggg', 'mistaaaake']);
+  }, `${method}() consumes an iterable to the end`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    assert_equals(document.spellCheckCustomDictionary[method](
+                      [1, null, undefined, true, {}, ['a', 'b']]),
+                  undefined);
+  }, `${method}() converts non-string elements to strings`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    const log = [];
+    const element = name => ({
+      toString() {
+        log.push(name);
+        return name;
+      },
+    });
+    document.spellCheckCustomDictionary[method](
+        [element('first'), element('second'), element('third')]);
+    assert_array_equals(log, ['first', 'second', 'third']);
+  }, `${method}() converts each element once, in order`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    const error = new Error('toString');
+    const log = [];
+    assert_throws_exactly(error, () => document.spellCheckCustomDictionary[method]([
+      { toString() { log.push('first'); return 'first'; } },
+      { toString() { throw error; } },
+      { toString() { log.push('third'); return 'third'; } },
+    ]));
+    assert_array_equals(log, ['first'], 'conversion stops at the exception');
+  }, `${method}() rethrows an exception from converting an element`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    assert_throws_js(TypeError, () =>
+        document.spellCheckCustomDictionary[method](['a', Symbol('b')]));
+  }, `${method}() throws a TypeError for a Symbol element`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    const error = new Error('next');
+    const iterable = {
+      [Symbol.iterator]() {
+        return { next() { throw error; } };
+      },
+    };
+    assert_throws_exactly(error,
+        () => document.spellCheckCustomDictionary[method](iterable));
+  }, `${method}() rethrows an exception from the iterator`);
+}
+</script>

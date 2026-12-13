@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Clones in the selectedcontent of a select with the multiple attribute keep the null custom element registry of a descendant</title>
+<link rel="help" href="https://html.spec.whatwg.org/#clone-multiple-options-into-a-selectedcontent">
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-node-clone">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div customelementregistry>
+  <span id="uninitialized"><a-b></a-b></span>
+</div>
+<select multiple>
+  <button><selectedcontent></selectedcontent></button>
+  <option>zero</option>
+</select>
+<script>
+const constructed = [];
+customElements.define("a-b", class extends HTMLElement {
+  constructor() {
+    super();
+    constructed.push(this);
+  }
+});
+
+promise_test(async () => {
+  const select = document.querySelector("select");
+  const span = document.getElementById("uninitialized");
+  const div = document.createElement("div");
+  div.append(span);
+  assert_equals(span.customElementRegistry, null, "moving within the document keeps the span's registry null");
+  const option = new Option("one");
+  option.prepend(div);
+  constructed.length = 0;
+  select.append(option);
+  await Promise.resolve();
+  const clone = select.querySelector("selectedcontent span");
+  assert_not_equals(clone, null, "selectedcontent contains a clone of the span");
+  assert_equals(clone.customElementRegistry, null, "the clone of the span");
+  assert_equals(clone.querySelector("a-b").customElementRegistry, null, "the clone of the custom element");
+  assert_array_equals(constructed, [], "the clone of the custom element is not upgraded");
+}, "Cloning options into selectedcontent keeps the null custom element registry of a descendant");
+</script>

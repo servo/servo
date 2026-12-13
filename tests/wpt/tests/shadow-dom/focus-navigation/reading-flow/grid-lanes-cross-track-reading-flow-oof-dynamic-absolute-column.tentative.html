@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>CSS Grid Lanes (column, absolute): A spanner can leave and rejoin reading regions.</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#reading-flow">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-layout">
+<link rel="help" href="https://github.com/whatwg/html/issues/10539">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/5675#issuecomment-4848519759">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/shadow-dom.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/focus-utils.js"></script>
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-spanning.css">
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-oof.css">
+<style>
+.lanes:not(.all-oof) > #s {
+  grid-column: 1 / span 2;
+}
+.lanes:not(.all-oof) > #a {
+  grid-column: 1;
+}
+.lanes:not(.all-oof) > #b {
+  grid-column: 2;
+  block-size: 100px;
+}
+.lanes:not(.all-oof) > #c,
+.lanes:not(.all-oof) > #d {
+  grid-column: 3;
+}
+.all-oof > div {
+  position: absolute;
+  top: 0;
+  left: 220px;
+}
+.all-oof > #a {
+  top: 40px;
+}
+.all-oof > #b {
+  top: 80px;
+}
+.all-oof > #c {
+  top: 120px;
+}
+.all-oof > #d {
+  top: 160px;
+}
+</style>
+
+<body>
+<!--
++-------+---+
+|   S   | C |
++---+---+---+
+| A | B | D |
++---+   +---+
+|   |   |   |
+|   |   |   |
+|   |   |   |
+|   |   |   |
+|   |   |   |
+|   |   |   |
+|   |   |   |
++---+---+---+
+-->
+<div class="test-case">
+  <button id="before">Before</button>
+  <div id="lanes" class="lanes columns">
+    <div id="s" tabindex="0">S</div>
+    <div id="a" tabindex="0">A</div>
+    <div id="b" tabindex="0">B</div>
+    <div id="c" tabindex="0">C</div>
+    <div id="d" tabindex="0">D</div>
+  </div>
+  <button id="after">After</button>
+</div>
+
+<script>
+promise_test(async () => {
+  const s = document.getElementById('s');
+  const lanes = document.getElementById('lanes');
+  await assert_focus_navigation_bidirectional([
+    'before', 's', 'c', 'a', 'b', 'd', 'after',
+  ]);
+
+  s.classList.add('absolute');
+  await assert_focus_navigation_bidirectional([
+    'before', 'a', 'b', 'c', 'd', 's', 'after',
+  ]);
+
+  s.style.top = '40px';
+  s.style.left = '300px';
+  await assert_focus_navigation_bidirectional([
+    'before', 'a', 'b', 'c', 'd', 's', 'after',
+  ]);
+
+  s.classList.remove('absolute');
+  s.style.top = '';
+  s.style.left = '';
+  await assert_focus_navigation_bidirectional([
+    'before', 's', 'c', 'a', 'b', 'd', 'after',
+  ]);
+
+  lanes.classList.add('all-oof');
+  await assert_focus_navigation_bidirectional([
+    'before', 's', 'a', 'b', 'c', 'd', 'after',
+  ]);
+
+  lanes.classList.remove('all-oof');
+  await assert_focus_navigation_bidirectional([
+    'before', 's', 'c', 'a', 'b', 'd', 'after',
+  ]);
+});
+</script>

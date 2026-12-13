@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Containment Test: paint containment clips both axes with single-axis overflow: clip</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#paint-containment">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip">
+<link rel="match" href="contain-paint-single-axis-overflow-clip-ref.html">
+<meta name="assert" content="With contain: paint, content is clipped to the overflow clip edge in both axes, even when overflow: clip is set in only one axis.">
+<style>
+body { margin: 0; }
+.box { position: absolute; top: 50px; width: 100px; height: 100px; background: green; contain: paint; }
+.clip-x { overflow-x: clip; }
+.clip-y { overflow-y: clip; }
+.flow-below { margin-top: 100px; width: 100px; height: 100px; background: red; }
+.flow-right { margin-left: 100px; width: 100px; height: 100px; background: red; }
+.abspos { position: absolute; width: 100px; height: 100px; background: red; }
+.below { top: 100px; left: 0; }
+.right { top: 0; left: 100px; }
+</style>
+<p>Test passes if there are four green squares and no red.</p>
+<div class="box clip-x" style="left: 0;"><div class="flow-below"></div></div>
+<div class="box clip-x" style="left: 150px;"><div class="abspos below"></div></div>
+<div class="box clip-y" style="left: 300px;"><div class="flow-right"></div></div>
+<div class="box clip-y" style="left: 450px;"><div class="abspos right"></div></div>

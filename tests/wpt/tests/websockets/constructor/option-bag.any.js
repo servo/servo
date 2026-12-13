@@ -2,6 +2,7 @@
 // META: script=../constants.sub.js
 // META: variant=?default
 // META: variant=?wss
+// META: variant=?wpt_flags=websocket-h3
 
 async_test(function(t) {
   const ws = new WebSocket(SCHEME_DOMAIN_PORT + '/echo', {});

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="nqo">
+<meta charset="utf-8">
+<title>CSS Counter Styles: nko-ordinal</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#nko-ordinal">
+<link rel="match" href="counter-nko-ordinal-ref.html">
+<meta name="assert" content="nko-ordinal is numeric with N&#x27;Ko digits, followed by U+0307 COMBINING DOT ABOVE when the final digit is 1 and U+0323 COMBINING DOT BELOW otherwise, and a &quot; - &quot; suffix.">
+<style>
+  div::after { content: counter(n, nko-ordinal); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 2"></div>
+<div style="counter-reset: n 3"></div>
+<div style="counter-reset: n 9"></div>
+<div style="counter-reset: n 10"></div>
+<div style="counter-reset: n 11"></div>
+<div style="counter-reset: n 12"></div>
+<div style="counter-reset: n 20"></div>
+<div style="counter-reset: n 21"></div>
+<div style="counter-reset: n 100"></div>
+<div style="counter-reset: n 101"></div>
+<div style="counter-reset: n 110"></div>
+<div style="counter-reset: n 1234"></div>
+<div style="counter-reset: n 4321"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n -2"></div>
+<div style="counter-reset: n -11"></div>
+<ol style="list-style-type: nko-ordinal">
+  <li value="1">x</li>
+  <li value="2">x</li>
+  <li value="10">x</li>
+  <li value="11">x</li>
+  <li value="-1">x</li>
+</ol>

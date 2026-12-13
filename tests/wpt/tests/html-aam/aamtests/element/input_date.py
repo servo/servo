@@ -6,10 +6,10 @@ def test_atspi(atspi, session, inline):
     session.url = inline(TEST_HTML)
 
     # Spec:
-    # Role: ATK_ROLE_CALENDAR
+    # Role: ATK_ROLE_DATE_EDITOR
 
     node = atspi.find_node("target", session.url)
-    assert atspi.Accessible.get_role(node) == atspi.Role.CALENDAR
+    assert atspi.Accessible.get_role(node) == atspi.Role.DATE_EDITOR
 
 # def test_axapi(axapi, session, inline):
 #     session.url = inline(TEST_HTML)

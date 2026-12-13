@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+<filter id="f" x="0" y="0" width="1" height="1">
+  <feImage preserveAspectRatio="none" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22%3E%3Crect width=%22100%22 height=%22100%22 fill=%22green%22/%3E%3C/svg%3E"/>
+</filter>
+</svg>

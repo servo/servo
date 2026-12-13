@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>text-box-trim on input</title>
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#text-box-trim">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-text-line">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+.wrapper {
+  width: 100px;
+  background: red;
+}
+.filler {
+  background: green;
+}
+input {
+  display: block;
+  field-sizing: content;
+  appearance: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  text-box: trim-both cap alphabetic;
+  font: 20px/40px Ahem;
+  color: green;
+}
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div class="wrapper">
+  <div class="filler" style="height: 40px"></div>
+  <input value="xxxxx">
+  <div class="filler" style="height: 44px"></div>
+</div>

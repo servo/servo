@@ -100,8 +100,10 @@ function makeYUV420Frame(format, size, colorAt, colorSpace, alphaAt) {
     const color = colorAt(x, y);
     return rgb2yuv(color.r, color.g, color.b, colorSpace);
   };
-  const chromaWidth = width / 2;
-  const chromaHeight = height / 2;
+  // A chroma sample covers 2x2 luma samples; at an odd edge it covers only the
+  // last column or row.
+  const chromaWidth = Math.ceil(width / 2);
+  const chromaHeight = Math.ceil(height / 2);
   const lumaSize = width * height;
   const chromaSize = chromaWidth * chromaHeight;
   const alphaOffset = lumaSize + chromaSize * 2;
@@ -117,8 +119,8 @@ function makeYUV420Frame(format, size, colorAt, colorSpace, alphaAt) {
     for (let x = 0; x < chromaWidth; x++) {
       const yuv = yuvAt(x * 2, y * 2);
       if (format === 'NV12') {
-        data[lumaSize + y * width + x * 2] = yuv.u;
-        data[lumaSize + y * width + x * 2 + 1] = yuv.v;
+        data[lumaSize + (y * chromaWidth + x) * 2] = yuv.u;
+        data[lumaSize + (y * chromaWidth + x) * 2 + 1] = yuv.v;
       } else {
         data[lumaSize + y * chromaWidth + x] = yuv.u;
         data[lumaSize + chromaSize + y * chromaWidth + x] = yuv.v;
@@ -507,6 +509,16 @@ for (const withAlpha of [false, true]) {
            `to ${format}`);
   }
 }
+
+promise_test(async t => {
+  const frame = makeI420Frame({width: 3, height: 3}, () => kColors.red);
+  t.add_cleanup(() => frame.close());
+  // Red's 8-bit limited-range YUV converts back to RGB with an error of up to
+  // 3.
+  await copyToRGBAndCheck(
+      frame, {format: 'RGBA'}, () => rgbPixelBytes(kColors.red, 'RGBA'),
+      'the default rect', 3);
+}, 'copyTo() of a 3x3 I420 frame, to RGBA');
 
 for (const format of ['RGBA', 'BGRA']) {
   promise_test(async t => {

@@ -8,6 +8,8 @@
 <title>MouseEvent pageX/pageY must not expose cross-origin view scroll offset</title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
 <script src="/common/get-host-info.sub.js"></script>
 <style>
   html, body {
@@ -188,5 +190,30 @@ promise_test(async t => {
   assert_equals(data.selfMouse.pageY, CLIENT_Y + data.scrollY,
                 'Cross-origin child can still use its own window as view (pageY)');
 }, 'Cross-origin child cannot leak parent scroll offset using window.parent as view');
+
+promise_test(async t => {
+  const { iframe, data } = await loadScrolledIframe(
+      t, hostInfo.HTTP_ORIGIN_WITH_DIFFERENT_PORT, 'dblclick-inituievent');
+  assert_greater_than(data.scrollX, 0, 'subframe should be scrolled horizontally');
+  assert_greater_than(data.scrollY, 0, 'subframe should be scrolled vertically');
+
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  document.body.prepend(checkbox);
+  t.add_cleanup(() => checkbox.remove());
+
+  let savedClick = null;
+  let dblclickEvent = null;
+  checkbox.addEventListener('click', e => { savedClick = e; });
+  checkbox.addEventListener('input', () => {
+    savedClick.initUIEvent('click', true, true, iframe.contentWindow, 2);
+  });
+  checkbox.addEventListener('dblclick', e => { dblclickEvent = e; });
+
+  await test_driver.click(checkbox);
+
+  assert_equals(dblclickEvent, null,
+                'dblclick must not fire after mutating click via initUIEvent');
+}, 'Mutating click via initUIEvent during input does not fire dblclick or leak cross-origin scroll offset');
 </script>
 </body>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Gap Decorations: reverse fill direction in fragmented column grid lanes</title>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-gaps-1/#fragmentation">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#pagination">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/">
+<link rel="match" href="column-gap-decorations-fragmentation-012-ref.html">
+<style>
+  body { margin: 0; }
+  .multicol {
+    columns: 2;
+    column-fill: auto;
+    column-gap: 20px;
+    width: 460px;
+    height: 100px;
+    background: #eee;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-columns: repeat(3, 60px);
+    grid-lanes-direction: column fill-reverse;
+    fit-tolerance: 0;
+    gap: 20px;
+    background: #cdd5e0;
+    column-rule: 4px solid blue;
+    row-rule: 4px solid gold;
+  }
+  .lanes > div { background: #5b8def; }
+  .first { grid-column: 1; }
+  .second { grid-column: 2; }
+  .third { grid-column: 3; }
+  .lanes > .span { grid-column: 1 / span 2; height: 40px; background: rgb(138 109 240 / 50%); }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="first" style="height: 30px"></div>
+    <div class="second" style="height: 60px"></div>
+    <div class="third" style="height: 40px"></div>
+    <div class="span"></div>
+    <div class="first" style="height: 50px"></div>
+    <div class="second" style="height: 30px"></div>
+    <div class="third" style="height: 20px"></div>
+    <div class="third" style="height: 90px"></div>
+  </div>
+</div>

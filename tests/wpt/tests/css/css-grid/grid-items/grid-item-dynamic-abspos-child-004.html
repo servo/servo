@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Grid: a stretched grid item clamped by max-height stays sized to its clamped size after an absolutely positioned child is inserted into it</title>
+<link rel="author" title="Sammy Gill" href="mailto:sammy.gill@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#grid-item-sizing">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<meta name="assert" content="Inserting an absolutely positioned child into a relatively positioned stretched grid item whose stretched height is clamped by max-height after layout does not change the grid item's size.">
+<style>
+.grid {
+    display: grid;
+    grid-template-columns: 100px;
+    grid-template-rows: 150px;
+    width: 300px;
+}
+.item {
+    position: relative;
+    max-height: 100px;
+    background: green;
+}
+.abspos {
+    position: absolute;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div class="grid"><div class="item" id="item"></div></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    const abspos = document.createElement("div");
+    abspos.className = "abspos";
+    document.getElementById("item").appendChild(abspos);
+    document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

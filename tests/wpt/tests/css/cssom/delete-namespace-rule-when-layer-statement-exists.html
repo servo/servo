@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>Deleting a @namespace rule when list contains a @layer statement rule should throw InvalidStateError.</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-1/#remove-a-css-rule">
+<link rel="help" href="https://drafts.csswg.org/css-cascade-5/#layer-empty">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="before">
+  @layer a;
+  @namespace b url(c);
+</style>
+<style id="before-import">
+  @layer a;
+  @import url(data:text/css,);
+  @namespace b url(c);
+</style>
+<script>
+  test(function () {
+    const sheet = document.getElementById("before").sheet;
+    assert_equals(sheet.cssRules.length, 2);
+    assert_true(sheet.cssRules[0] instanceof CSSLayerStatementRule);
+    assert_true(sheet.cssRules[1] instanceof CSSNamespaceRule);
+    assert_throws_dom("InvalidStateError", () => sheet.deleteRule(1));
+    assert_equals(sheet.cssRules.length, 2);
+  }, "Deleting a @namespace rule preceded by a @layer statement rule should throw InvalidStateError.");
+
+  test(function () {
+    const sheet = document.getElementById("before-import").sheet;
+    assert_equals(sheet.cssRules.length, 3);
+    assert_true(sheet.cssRules[0] instanceof CSSLayerStatementRule);
+    assert_true(sheet.cssRules[1] instanceof CSSImportRule);
+    assert_true(sheet.cssRules[2] instanceof CSSNamespaceRule);
+    assert_throws_dom("InvalidStateError", () => sheet.deleteRule(2));
+    assert_equals(sheet.cssRules.length, 3);
+  }, "Deleting a @namespace rule when a @layer statement rule precedes @import should throw InvalidStateError.");
+</script>

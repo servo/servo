@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="help" href="https://drafts.csswg.org/filter-effects/#FilterEffectsRegion">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/13964">
+<link rel="match" href="reference/reference-filter-geometry-010-ref.html">
+<meta name="assert" content="Tests that the position and target of an feSpotLight in an feDiffuseLighting, on a CSS box with primitiveUnits=userSpaceOnUse, are positioned relative to the origin of the box's border box">
+<style>
+    .box {
+        position: absolute;
+        left: 100px;
+        top: 120px;
+        width: 400px;
+        height: 320px;
+        filter: url(#test);
+    }
+
+    svg {
+        position: absolute;
+    }
+</style>
+</head>
+<body>
+  <svg width="0" height="0">
+    <filter id="test" x="0" y="0" width="400" height="320" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse">
+      <feFlood/>
+      <feDiffuseLighting lighting-color="rgb(0, 255, 0)">
+        <feSpotLight x="60" y="40" z="150" pointsAtX="250" pointsAtY="200" pointsAtZ="0" limitingConeAngle="25"/>
+      </feDiffuseLighting>
+      <feComponentTransfer>
+        <feFuncG type="discrete" tableValues="0 1"/>
+        <feFuncA type="discrete" tableValues="0 1"/>
+      </feComponentTransfer>
+    </filter>
+  </svg>
+  <div class="box"></div>
+</body>
+</html>

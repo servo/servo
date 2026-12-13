@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Module link: dynamic transitions between module and classic links</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://github.com/MicrosoftEdge/MSEdgeExplainers/blob/main/LinkTagModuleImport/explainer.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+
+<body>
+<script type="module">
+import {
+  controlledModule,
+  createDocumentContainer,
+  createLink,
+  createShadowRoot,
+  loadResult,
+  recordLinkEvents,
+  waitForEvent,
+} from "./module-stylesheet-helpers.js";
+
+for (const scopeName of ["document", "shadowRoot"]) {
+  promise_test(async t => {
+    const parent = scopeName === "document"
+        ? createDocumentContainer(t, "<span>test</span>")
+        : createShadowRoot(t, "<span>test</span>");
+    const scope = scopeName === "document" ? document : parent;
+    const initialSheets = Array.from(scope.styleSheets);
+    const target = parent.querySelector("span");
+
+    const link = createLink(t,
+        /*import=*/`./module-stylesheet-blue.css?transition-m2c-${scopeName}`,
+        /*href=*/`./module-stylesheet-red.css?transition-m2c-${scopeName}`);
+    const moduleLoaded = waitForEvent(link);
+    parent.prepend(link);
+    assert_equals(await moduleLoaded, "load");
+    const moduleSheet = link.sheet;
+    assert_equals(moduleSheet.ownerNode, null);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+    const classicLoaded = waitForEvent(link);
+    link.removeAttribute("import");
+    assert_equals(link.sheet, null,
+        "Removing import immediately disconnects the module sheet.");
+    assert_array_equals(Array.from(scope.styleSheets), initialSheets,
+        "Removing import immediately removes the module sheet from styleSheets.");
+    assert_equals(await classicLoaded, "load");
+    assert_true(link.sheet instanceof CSSStyleSheet);
+    assert_not_equals(link.sheet, moduleSheet);
+    assert_equals(link.sheet.ownerNode, link,
+        "Removing import switches to classic href loading.");
+    assert_array_equals(Array.from(scope.styleSheets),
+        [...initialSheets, link.sheet]);
+    assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+  }, `${scopeName}: removing import from a loaded module link falls back to classic href.`);
+
+  promise_test(async t => {
+    const parent = scopeName === "document"
+        ? createDocumentContainer(t, "<span>test</span>")
+        : createShadowRoot(t, "<span>test</span>");
+    const scope = scopeName === "document" ? document : parent;
+    const initialSheets = Array.from(scope.styleSheets);
+    const target = parent.querySelector("span");
+
+    const link = createLink(t, /*import=*/undefined,
+        /*href=*/`./module-stylesheet-red.css?transition-c2m-${scopeName}`);
+    const classicLoaded = waitForEvent(link);
+    parent.prepend(link);
+    assert_equals(await classicLoaded, "load");
+    const classicSheet = link.sheet;
+    assert_equals(classicSheet.ownerNode, link);
+    assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+
+    const moduleLoaded = waitForEvent(link);
+    link.setAttribute("import",
+        `./module-stylesheet-blue.css?transition-c2m-${scopeName}`);
+    assert_equals(classicSheet.ownerNode, null,
+        "Adding import detaches the previous classic sheet.");
+    assert_equals(link.sheet, null,
+        "Adding import clears link.sheet before the module finishes loading.");
+    assert_array_equals(Array.from(scope.styleSheets), initialSheets,
+        "Adding import immediately removes the classic sheet from styleSheets.");
+    assert_equals(await moduleLoaded, "load");
+    assert_true(link.sheet instanceof CSSStyleSheet);
+    assert_not_equals(link.sheet, classicSheet);
+    assert_equals(link.sheet.ownerNode, null,
+        "Adding import switches to module stylesheet loading.");
+    assert_array_equals(Array.from(scope.styleSheets),
+        [...initialSheets, link.sheet]);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+  }, `${scopeName}: adding import to a loaded classic link switches to module stylesheet.`);
+}
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t,
+      /*import=*/"./module-stylesheet-blue.css?remove-import-then-add-href");
+  const events = recordLinkEvents(link);
+  const moduleLoaded = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await moduleLoaded, "load");
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+  link.removeAttribute("import");
+  assert_equals(link.sheet, null);
+  assert_array_equals(Array.from(root.styleSheets), []);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+
+  const barrier = await loadResult(t, "unmapped-remove-import-no-href-barrier");
+  assert_equals(barrier.event, "error");
+  assert_array_equals(events, ["load"],
+      "Removing import without href does not fire an event.");
+
+  const classicLoaded = waitForEvent(link);
+  link.href = "./module-stylesheet-red.css?remove-import-then-add-href";
+  assert_equals(await classicLoaded, "load");
+  assert_equals(link.sheet.ownerNode, link);
+  assert_array_equals(Array.from(root.styleSheets), [link.sheet]);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Removing import without href clears the module sheet, and later adding href loads classic.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t, /*import=*/undefined,
+      /*href=*/"./module-stylesheet-red.css?remove-href-then-add-import");
+  const classicLoaded = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await classicLoaded, "load");
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+
+  link.removeAttribute("href");
+  assert_equals(link.sheet, null);
+  assert_array_equals(Array.from(root.styleSheets), []);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+
+  const moduleLoaded = waitForEvent(link);
+  link.setAttribute("import",
+      "./module-stylesheet-blue.css?remove-href-then-add-import");
+  assert_equals(await moduleLoaded, "load");
+  assert_equals(link.sheet.ownerNode, null);
+  assert_array_equals(Array.from(root.styleSheets), [link.sheet]);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+}, "Removing href clears a classic sheet, and later adding import loads a module stylesheet.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t, /*import=*/undefined,
+      /*href=*/"./module-stylesheet-red.css?add-import-then-remove-href");
+  const classicLoaded = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await classicLoaded, "load");
+
+  const moduleLoaded = waitForEvent(link);
+  link.setAttribute("import",
+      "./module-stylesheet-blue.css?add-import-then-remove-href");
+  assert_equals(await moduleLoaded, "load");
+  const moduleSheet = link.sheet;
+  assert_equals(moduleSheet.ownerNode, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+  const reprocessed = waitForEvent(link);
+  link.removeAttribute("href");
+  assert_equals(await reprocessed, "load");
+  assert_equals(link.sheet, moduleSheet);
+  assert_array_equals(Array.from(root.styleSheets), [moduleSheet]);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+}, "Removing href after converting a classic link to a module link keeps the module sheet.");
+
+promise_test(async t => {
+  const resource = controlledModule(t);
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t, /*import=*/resource.url,
+      /*href=*/"./module-stylesheet-red.css?pending-m2c");
+  const events = recordLinkEvents(link);
+  root.prepend(link);
+  await resource.started();
+  assert_array_equals(events, []);
+
+  // Keep an independent consumer so we can observe the old fetch finishing.
+  const shared = import(resource.url, {with: {type: "css"}});
+  const classicLoaded = waitForEvent(link);
+  link.removeAttribute("import");
+  assert_equals(await classicLoaded, "load");
+  const classicSheet = link.sheet;
+  assert_equals(classicSheet.ownerNode, link);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+
+  await resource.release();
+  await shared;
+  const barrier = await loadResult(t, "unmapped-pending-m2c-barrier");
+  assert_equals(barrier.event, "error");
+  assert_array_equals(events, ["load"],
+      "The superseded module fetch does not fire a second event.");
+  assert_equals(link.sheet, classicSheet);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Removing import while a module fetch is pending switches to classic href and ignores the old fetch.");
+
+promise_test(async t => {
+  const resource = controlledModule(t);
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t, /*import=*/undefined, /*href=*/resource.url);
+  const events = recordLinkEvents(link);
+  root.prepend(link);
+  await resource.started();
+  assert_array_equals(events, []);
+
+  const moduleLoaded = waitForEvent(link);
+  link.setAttribute("import", "./module-stylesheet-red.css?pending-c2m");
+  assert_equals(await moduleLoaded, "load");
+  const moduleSheet = link.sheet;
+  assert_equals(moduleSheet.ownerNode, null);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+
+  await resource.release();
+  // Give the canceled classic response time to settle if it were still attached.
+  const barrier = await loadResult(t, "unmapped-pending-c2m-barrier");
+  assert_equals(barrier.event, "error");
+  assert_array_equals(events, ["load"],
+      "The superseded classic fetch does not fire an event.");
+  assert_equals(link.sheet, moduleSheet);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Adding import while a classic fetch is pending switches to module and ignores the old fetch.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t, /*import=*/"unmapped-failed-m2c",
+      /*href=*/"./module-stylesheet-red.css?failed-m2c");
+  const failed = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await failed, "error");
+  assert_equals(link.sheet, null);
+
+  const classicLoaded = waitForEvent(link);
+  link.removeAttribute("import");
+  assert_equals(await classicLoaded, "load");
+  assert_equals(link.sheet.ownerNode, link);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Removing import after a failed module load falls back to classic href.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t,
+      /*import=*/"./module-stylesheet-blue.css?roundtrip",
+      /*href=*/"./module-stylesheet-red.css?roundtrip");
+
+  const firstModule = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await firstModule, "load");
+  const moduleSheet = link.sheet;
+  assert_equals(moduleSheet.ownerNode, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+  const firstClassic = waitForEvent(link);
+  link.removeAttribute("import");
+  assert_equals(await firstClassic, "load");
+  assert_equals(link.sheet.ownerNode, link);
+  assert_array_equals(Array.from(root.styleSheets), [link.sheet]);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+
+  const secondModule = waitForEvent(link);
+  link.setAttribute("import", "./module-stylesheet-blue.css?roundtrip");
+  assert_equals(await secondModule, "load");
+  assert_equals(link.sheet, moduleSheet);
+  assert_array_equals(Array.from(root.styleSheets), [moduleSheet]);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+  const secondClassic = waitForEvent(link);
+  link.removeAttribute("import");
+  assert_equals(await secondClassic, "load");
+  assert_equals(link.sheet.ownerNode, link);
+  assert_array_equals(Array.from(root.styleSheets), [link.sheet]);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Repeated module -> classic -> module -> classic transitions keep sheets and styles consistent.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t,
+      /*import=*/"./module-stylesheet-blue.css?rel-preload",
+      /*href=*/"./module-stylesheet-red.css?rel-preload");
+  const moduleLoaded = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await moduleLoaded, "load");
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+  const preloadLoaded = waitForEvent(link);
+  link.as = "style";
+  link.rel = "preload";
+  assert_equals(link.sheet, null);
+  assert_array_equals(Array.from(root.styleSheets), []);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+  assert_equals(await preloadLoaded, "load",
+      "Changing rel from stylesheet to preload switches to LinkStyle preload.");
+
+  const moduleRestored = waitForEvent(link);
+  link.rel = "stylesheet";
+  assert_equals(await moduleRestored, "load");
+  assert_equals(link.sheet.ownerNode, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+}, "Changing rel from stylesheet to preload and back transitions cleanly.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t,
+      /*import=*/"./module-stylesheet-blue.css?disabled-m2c",
+      /*href=*/"./module-stylesheet-red.css?disabled-m2c");
+  link.disabled = true;
+  const events = recordLinkEvents(link);
+  root.prepend(link);
+  link.removeAttribute("import");
+  assert_equals(link.sheet, null);
+
+  const barrier = await loadResult(t, "unmapped-disabled-m2c-barrier");
+  assert_equals(barrier.event, "error");
+  assert_array_equals(events, [],
+      "Removing import while disabled does not fetch classic href.");
+
+  const classicLoaded = waitForEvent(link);
+  link.disabled = false;
+  assert_equals(await classicLoaded, "load");
+  assert_equals(link.sheet.ownerNode, link);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Removing import while disabled defers classic loading until re-enabled.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t, /*import=*/undefined,
+      /*href=*/"./module-stylesheet-red.css?disabled-c2m");
+  link.disabled = true;
+  const events = recordLinkEvents(link);
+  root.prepend(link);
+  link.setAttribute("import", "./module-stylesheet-blue.css?disabled-c2m");
+  assert_equals(link.sheet, null);
+
+  const barrier = await loadResult(t, "unmapped-disabled-c2m-barrier");
+  assert_equals(barrier.event, "error");
+  assert_array_equals(events, [],
+      "Adding import while disabled does not fetch module.");
+
+  const moduleLoaded = waitForEvent(link);
+  link.disabled = false;
+  assert_equals(await moduleLoaded, "load");
+  assert_equals(link.sheet.ownerNode, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+}, "Adding import while disabled defers module loading until re-enabled.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t,
+      /*import=*/"./module-stylesheet-blue.css?disconnected-m2c");
+  const moduleLoaded = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await moduleLoaded, "load");
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+  link.remove();
+  link.removeAttribute("import");
+  link.href = "./module-stylesheet-red.css?disconnected-m2c";
+  assert_equals(link.sheet, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+
+  const classicLoaded = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await classicLoaded, "load");
+  assert_equals(link.sheet.ownerNode, link);
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Removing import while disconnected and reconnecting loads classic href.");
+
+promise_test(async t => {
+  const root = createShadowRoot(t, "<span>test</span>");
+  const target = root.querySelector("span");
+  const link = createLink(t,
+      /*import=*/"./module-stylesheet-blue.css?media-m2c",
+      /*href=*/"./module-stylesheet-red.css?media-m2c");
+  link.media = "print";
+  const moduleLoaded = waitForEvent(link);
+  root.prepend(link);
+  assert_equals(await moduleLoaded, "load");
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+
+  const classicLoaded = waitForEvent(link);
+  link.removeAttribute("import");
+  assert_equals(await classicLoaded, "load");
+  assert_equals(link.sheet.ownerNode, link);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)",
+      "Classic sheet respects existing media=print.");
+
+  link.media = "all";
+  assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)",
+      "Updating media to all applies the classic sheet.");
+}, "Transitioning from module to classic preserves media attribute handling.");
+
+promise_test(async t => {
+  const container = createDocumentContainer(t, "<span>test</span>");
+  const target = container.querySelector("span");
+  const link = document.createElement("link");
+  t.add_cleanup(() => link.remove());
+  link.rel = "manifest";
+  link.href = "manifest.webmanifest";
+  link.setAttribute("import", "./module-stylesheet-blue.css?manifest-to-module");
+  document.head.append(link);
+  assert_equals(link.sheet, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+
+  const moduleLoaded = waitForEvent(link);
+  link.rel = "stylesheet";
+  assert_equals(await moduleLoaded, "load");
+  assert_true(link.sheet instanceof CSSStyleSheet);
+  assert_equals(link.sheet.ownerNode, null);
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)",
+      "Switching rel from manifest to stylesheet loads the module sheet.");
+
+  link.rel = "manifest";
+  assert_equals(link.sheet, null,
+      "Switching rel back to manifest disconnects the module sheet.");
+  assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+}, "Transitioning between rel=manifest and a module stylesheet.");
+</script>

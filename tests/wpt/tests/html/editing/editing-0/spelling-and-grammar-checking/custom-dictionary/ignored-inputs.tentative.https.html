@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SpellCheckCustomDictionary: words that are ignored do not throw</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/12590">
+<meta name="assert" content="addWords() and removeWords() do not throw for words the spec says to ignore: words that contain unpaired surrogates, that are empty or begin or end with whitespace after normalization, or that are already present or absent. Whether such words are ignored cannot be observed from script.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/common.js"></script>
+<body>
+<script>
+'use strict';
+
+const kIgnoredWords = [
+  ['a lone high surrogate', '\uD800'],
+  ['a lone low surrogate inside a word', 'spell\uDC00ing'],
+  ['a reversed surrogate pair', 'a\uDC00\uD800b'],
+  ['the empty string', ''],
+  ['a space', ' '],
+  ['a word with leading whitespace', ' spellinnnnnggg'],
+  ['a word with trailing whitespace', 'spellinnnnnggg\t'],
+  ['a word with a trailing U+3000 IDEOGRAPHIC SPACE', 'spellinnnnnggg\u3000'],
+  ['only U+00AD SOFT HYPHEN, empty after normalization', '\u00AD'],
+  ['only U+200B ZERO WIDTH SPACE, empty after normalization', '\u200B'],
+  ['only U+FE0F VARIATION SELECTOR-16, empty after normalization', '\uFE0F'],
+  ['a word that ends in whitespace once a soft hyphen is removed',
+   'spellinnnnnggg \u00AD'],
+];
+
+for (const method of kMethods) {
+  for (const [label, word] of kIgnoredWords) {
+    test(() => {
+      assert_dictionary_implemented();
+      assert_equals(document.spellCheckCustomDictionary[method]([word]),
+                    undefined);
+    }, `${method}() does not throw for ${label}`);
+  }
+}
+
+test(() => {
+  assert_dictionary_implemented();
+  const dictionary = document.spellCheckCustomDictionary;
+  dictionary.addWords(['duplicaaaate', 'duplicaaaate']);
+  dictionary.addWords(['duplicaaaate']);
+  dictionary.removeWords(['duplicaaaate', 'duplicaaaate']);
+}, 'Adding a word twice and removing it twice does not throw');
+
+test(() => {
+  assert_dictionary_implemented();
+  document.spellCheckCustomDictionary.removeWords(['neverrrr-added']);
+}, 'Removing a word that is not present does not throw');
+
+test(() => {
+  assert_dictionary_implemented();
+  document.spellCheckCustomDictionary.addWords(['New York', 'ice\u00A0cream']);
+  document.spellCheckCustomDictionary.removeWords(['New York', 'ice\u00A0cream']);
+}, 'Words with whitespace inside them do not throw');
+
+test(() => {
+  assert_dictionary_implemented();
+  const words = ['spellinnnnnggg', '\uD800', '', ' padded ', 'mistaaaake'];
+  document.spellCheckCustomDictionary.addWords(words);
+  document.spellCheckCustomDictionary.removeWords(words);
+}, 'Ignored words mixed with valid words do not throw');
+
+test(() => {
+  assert_dictionary_implemented();
+  const long = 'spellinnnnnggg'.repeat(1000);
+  document.spellCheckCustomDictionary.addWords([long]);
+  document.spellCheckCustomDictionary.removeWords([long]);
+}, 'A very long word does not throw');
+
+test(() => {
+  assert_dictionary_implemented();
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  const dictionary = iframe.contentDocument.spellCheckCustomDictionary;
+  iframe.remove();
+  assert_equals(dictionary.addWords(['spellinnnnnggg']), undefined);
+  assert_equals(dictionary.removeWords(['spellinnnnnggg']), undefined);
+}, 'The dictionary of a document whose iframe was removed does not throw');
+</script>

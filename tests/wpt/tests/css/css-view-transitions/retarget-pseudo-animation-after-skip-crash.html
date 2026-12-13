@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>
+  View transitions: retargeting active pseudo-element animation after skip
+</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/">
+<link rel="help" href="https://crbug.com/593717828">
+<style>
+  :root { background: #fff; }
+  :root.dark { background: #123; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+</style>
+<script>
+const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+let keptAnim = null;
+
+function startWipe() {
+  const vt = document.startViewTransition(() => {
+    document.documentElement.classList.toggle('dark');
+  });
+  const animStarted = vt.ready.then(() => {
+    keptAnim = document.documentElement.animate(
+      { clipPath: ['circle(0px at 50px 50px)', 'circle(200px at 50px 50px)'] },
+      {
+        duration: 800,
+        fill: 'forwards',
+        pseudoElement: '::view-transition-new(root)',
+      }
+    );
+  });
+  return { vt, animStarted };
+}
+
+async function runTest() {
+  await nextFrame();
+  const first = startWipe();
+  await first.animStarted;
+  await nextFrame();
+  first.vt.skipTransition();
+  await first.vt.finished.catch(() => {});
+  await nextFrame();
+  const second = startWipe();
+  await second.animStarted;
+  await nextFrame();
+  second.vt.skipTransition();
+  await second.vt.finished.catch(() => {});
+  document.documentElement.classList.remove('test-wait');
+}
+
+onload = () => runTest();
+</script>
+</html>

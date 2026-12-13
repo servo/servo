@@ -1,0 +1,37 @@
+<!-- Preloads a script with a <link>, and only once the preload is done,
+     requests it with a <script>, so that the preload isn't preceded by a
+     speculative request for the <script>. The parameters, which
+     url_string_test() sets:
+     - link_rel: the rel of the <link>, "preload" or "modulepreload". frame.js
+       also recognizes this document by it.
+     - script_url: the src of the <script>, and the href of the <link>.
+     - link_url, if given: the href of the <link> instead, another URL string
+       which resolves to the same URL.
+     - script_type: the type of the <script>.
+     frame.js posts a violation of the <script> to the test, and
+     "PRELOAD_FAILED" is posted if the preload fails, which no test expects. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'
+            src='/content-security-policy/url-hashes/tentative/support/frame.js'></script>
+    <script nonce='forinlinescript'>
+        const link = document.createElement('link');
+        link.rel = params.get('link_rel');
+        link.as = 'script';
+        link.href = params.get('link_url') ?? params.get('script_url');
+        link.onload = () => {
+          const script = document.createElement('script');
+          script.id = 'test-script';
+          script.type = params.get('script_type');
+          script.src = params.get('script_url');
+          document.body.appendChild(script);
+        };
+        // The script exists, so the preload only fails if it's blocked. Not
+        // all browsers report a violation for a blocked preload, and frame.js
+        // doesn't post one, see there.
+        link.onerror = () => top.postMessage('PRELOAD_FAILED', '*');
+        document.head.appendChild(link);
+    </script>
+</body>
+</html>

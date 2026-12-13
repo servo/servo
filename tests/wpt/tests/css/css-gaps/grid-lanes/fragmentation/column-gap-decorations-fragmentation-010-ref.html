@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: row rules adjacent to zero-height items at fragmentainer boundaries</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 300px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 140px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .column { left: 68px; top: 0; width: 4px; height: 100%; background: blue; }
+  .row { width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 80px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 100px"></div>
+    <div class="column"></div>
+    <div class="row" style="left: 0; top: 88px"></div>
+  </div>
+  <div class="fragment" style="left: 160px; height: 80px">
+    <div class="item" style="left: 0; top: 20px; height: 40px"></div>
+    <div class="item" style="left: 80px; top: 0; height: 80px"></div>
+    <div class="column"></div>
+    <div class="row" style="left: 0; top: 8px"></div>
+  </div>
+</div>

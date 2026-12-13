@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591885436">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="src"></div>
+<div id="dst"></div>
+
+<script>
+test(() => {
+  const src = document.getElementById('src');
+  const dst = document.getElementById('dst');
+
+  // Create an <img> with no src and an <svg> light-DOM child (possible via DOM
+  // APIs). Give the child a layout box while the image has no fallback shadow.
+  const img = document.createElement('img');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '80');
+  svg.setAttribute('height', '80');
+  img.appendChild(svg);
+  src.appendChild(img);
+  img.getBoundingClientRect();
+
+  // Setting `alt` and moving the <img> via moveBefore() triggers fallback UA
+  // shadow root creation in HTMLImageElement::InsertedInto(). The light-DOM
+  // <svg> child must be detached from the flat tree rather than keeping a
+  // stale layout box.
+  img.alt = 'fallback';
+  dst.moveBefore(img, null);
+  img.style.display = 'none';
+  dst.getBoundingClientRect();
+
+  assert_equals(svg.getBoundingClientRect().width, 0);
+  img.remove();
+  assert_equals(svg.getBoundingClientRect().width, 0);
+}, 'moveBefore() of <img> triggering fallback shadow root detaches light-DOM children');
+</script>

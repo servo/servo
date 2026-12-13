@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSSCounterStyleRule name setter: case-insensitive rejection and lowercasing of predefined names</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#dom-csscounterstylerule-name">
+<meta name="assert" content="Setting name to an ASCII case-insensitive match for none or a non-overridable counter style does nothing; setting it to a case variant of a predefined counter style lowercases it; other names are kept as given.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+function getRule() {
+  const style = document.createElement('style');
+  style.textContent = '@counter-style foo { system: fixed; symbols: A B C; }';
+  document.head.appendChild(style);
+  return style.sheet.cssRules[0];
+}
+
+for (const value of ['NONE', 'None', 'DECIMAL', 'Decimal', 'DISC', 'Circle',
+                     'SQUARE', 'Disclosure-Open', 'DISCLOSURE-CLOSED']) {
+  test(() => {
+    const rule = getRule();
+    rule.name = value;
+    assert_equals(rule.name, 'foo');
+    assert_true(rule.cssText.startsWith('@counter-style foo {'), rule.cssText);
+  }, `Setting name to '${value}' does nothing`);
+}
+
+for (const [value, expected] of [['UPPER-ROMAN', 'upper-roman'],
+                                 ['Lower-Greek', 'lower-greek'],
+                                 ['Hebrew', 'hebrew'],
+                                 ['JAPANESE-FORMAL', 'japanese-formal'],
+                                 ['Nko-Ordinal', 'nko-ordinal']]) {
+  test(() => {
+    const rule = getRule();
+    rule.name = value;
+    assert_equals(rule.name, expected);
+    assert_true(rule.cssText.startsWith(`@counter-style ${expected} {`), rule.cssText);
+  }, `Setting name to predefined name '${value}' lowercases it`);
+}
+
+for (const value of ['Bar', 'UPPER-ROMANS', 'Disc-Foo']) {
+  test(() => {
+    const rule = getRule();
+    rule.name = value;
+    assert_equals(rule.name, value);
+  }, `Setting name to '${value}' keeps its case`);
+}
+</script>

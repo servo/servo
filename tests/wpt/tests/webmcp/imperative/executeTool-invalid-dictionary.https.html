@@ -73,6 +73,30 @@ promise_test(async t => {
     "executeTool() must reject with TypeError for non-serializable types JSON input"
   );
 }, "executeTool() rejects with TypeError for invalid JSON arguments");
+
+promise_test(async t => {
+  await document.modelContext.registerTool({
+    name: "non-object-json-test-tool",
+    description: "Tool for non-object JSON input tests",
+    execute: async (args) => "success"
+  });
+
+  const tools = await document.modelContext.getTools();
+  const tool = tools.find(t => t.name === "non-object-json-test-tool");
+  assert_true(!!tool, "Legitimate tool must be successfully discovered");
+
+  // The input is an object, but its `toJSON()` makes it serialize to a JSON
+  // value that isn't an object. The tool can't be called with such a value,
+  // so `executeTool()` rejects before invoking it.
+  for (const result of [true, false, null, 1, "str"]) {
+    await promise_rejects_js(
+      t,
+      TypeError,
+      document.modelContext.executeTool(tool, { toJSON: () => result }),
+      `executeTool() must reject with TypeError when toJSON returns ${result}`
+    );
+  }
+}, "executeTool() rejects with TypeError when the input serializes to a non-object JSON value");
 </script>
 </body>
 </html>

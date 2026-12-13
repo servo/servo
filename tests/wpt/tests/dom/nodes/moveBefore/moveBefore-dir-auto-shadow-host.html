@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591883278">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="outer">
+  <div id="host" dir="auto">
+    <div id="child" style="width: 100px; height: 100px;">text</div>
+  </div>
+</div>
+
+<script>
+test(() => {
+  const outer = document.getElementById('outer');
+  const host = document.getElementById('host');
+  const child = document.getElementById('child');
+
+  const outerShadow = outer.attachShadow({mode: 'open'});
+  outerShadow.appendChild(document.createElement('slot'));
+
+  const hostShadow = host.attachShadow({mode: 'open'});
+  const hostSlot = document.createElement('slot');
+  hostShadow.appendChild(hostSlot);
+
+  // Force initial layout so `child` has a layout box.
+  assert_equals(child.getBoundingClientRect().width, 100);
+
+  // Dirty outer shadow root slot assignment, then move `child` within `host`.
+  // `host` has dir=auto, so ChildrenChanged() may trigger slot assignment
+  // recalc; because unlink+relink happens atomically before ChildrenChanged(),
+  // `child` remains assigned and properly detached when `host` is removed.
+  outerShadow.appendChild(document.createElement('slot'));
+  host.moveBefore(child, null);
+
+  assert_equals(child.assignedSlot, hostSlot);
+  assert_equals(child.getBoundingClientRect().width, 100);
+
+  host.remove();
+  assert_equals(child.getBoundingClientRect().width, 0);
+}, 'moveBefore() inside a dir=auto shadow host keeps slot assignment consistent');
+
+test(() => {
+  const dirParent = document.createElement('div');
+  dirParent.setAttribute('dir', 'auto');
+  const movedChild = document.createElement('div');
+  movedChild.style.width = '80px';
+  movedChild.style.height = '80px';
+  movedChild.textContent = 'moved';
+  dirParent.appendChild(movedChild);
+
+  const destHost = document.createElement('div');
+  const destShadow = destHost.attachShadow({mode: 'open'});
+  const destSlot = document.createElement('slot');
+  destShadow.appendChild(destSlot);
+
+  document.body.append(dirParent, destHost);
+  assert_equals(movedChild.getBoundingClientRect().width, 80);
+
+  // Move from a dir=auto parent into a different shadow host; old parent's
+  // ChildrenChanged() may trigger slot assignment recalc, so `destHost`'s
+  // shadow root must already be marked dirty.
+  destHost.moveBefore(movedChild, null);
+
+  assert_equals(movedChild.assignedSlot, destSlot);
+  assert_equals(movedChild.getBoundingClientRect().width, 80);
+
+  destHost.remove();
+  dirParent.remove();
+  assert_equals(movedChild.getBoundingClientRect().width, 0);
+}, 'moveBefore() from a dir=auto parent into a different shadow host updates slot assignment');
+</script>

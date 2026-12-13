@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>XSLT HTML output escapes text under non-raw children of raw-text elements</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#serialising-html-fragments">
+<link rel="help" href="https://issues.chromium.org/issues/578678780">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function runTransform(xmlString, xslString, mode) {
+  assert_true('XSLTProcessor' in window, 'XSLTProcessor must be enabled');
+  const parser = new DOMParser();
+  const xmlDoc = parser.parseFromString(xmlString, 'application/xml');
+  const xslDoc = parser.parseFromString(xslString, 'application/xml');
+  const processor = new XSLTProcessor();
+  processor.importStylesheet(xslDoc);
+  return mode === 'fragment'
+      ? processor.transformToFragment(xmlDoc, document)
+      : processor.transformToDocument(xmlDoc);
+}
+
+test(t => {
+  delete window.xssExecuted;
+  t.add_cleanup(() => {
+    delete window.xssExecuted;
+  });
+
+  const xml = `<root>
+    <description>&lt;/iframe&gt;&lt;script id="injected"&gt;window.xssExecuted = true;&lt;/script&gt;</description>
+  </root>`;
+  const xsl = `<xsl:stylesheet version="1.0"
+      xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="html"/>
+    <xsl:template match="/">
+      <iframe><p><xsl:value-of select="/root/description"/></p></iframe>
+    </xsl:template>
+  </xsl:stylesheet>`;
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  t.add_cleanup(() => container.remove());
+
+  const fragment = runTransform(xml, xsl, 'fragment');
+  assert_not_equals(fragment, null, 'transformToFragment should return a fragment');
+  container.appendChild(fragment);
+
+  assert_equals(window.xssExecuted, undefined,
+      'escaped script text inside <iframe><p> must not execute');
+  assert_equals(container.querySelector('script'), null,
+      'no <script> element should escape <iframe>');
+  assert_equals(container.querySelector('#injected'), null);
+  assert_not_equals(container.querySelector('iframe'), null);
+}, 'transformToFragment escapes text under <p> inside <iframe>');
+
+for (const indent of ['yes', 'no']) {
+  test(() => {
+    const xml = `<root>
+      <description>&lt;/iframe&gt;&lt;script id="injected"&gt;window.xssExecuted = true;&lt;/script&gt;</description>
+    </root>`;
+    const xsl = `<xsl:stylesheet version="1.0"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="html" indent="${indent}"/>
+      <xsl:template match="/">
+        <html><body>
+          <iframe><p><xsl:value-of select="/root/description"/></p></iframe>
+        </body></html>
+      </xsl:template>
+    </xsl:stylesheet>`;
+
+    const outDoc = runTransform(xml, xsl, 'document');
+    assert_not_equals(outDoc, null, 'transformToDocument should return a document');
+    assert_equals(outDoc.querySelector('script'), null,
+        'no <script> element should escape <iframe>');
+    assert_equals(outDoc.getElementById('injected'), null);
+    assert_not_equals(outDoc.querySelector('iframe'), null);
+  }, `transformToDocument (indent=${indent}) escapes text under <p> inside <iframe>`);
+}
+
+for (const tag of ['iframe', 'noframes', 'noembed', 'style', 'xmp']) {
+  test(() => {
+    const xml = `<root>
+      <payload>&lt;/${tag}&gt;&lt;span id="injected"&gt;bad&lt;/span&gt;</payload>
+    </root>`;
+    const xsl = `<xsl:stylesheet version="1.0"
+        xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="html"/>
+      <xsl:template match="/">
+        <html><body>
+          <${tag}><div><p><xsl:value-of select="/root/payload"/></p></div></${tag}>
+        </body></html>
+      </xsl:template>
+    </xsl:stylesheet>`;
+
+    const outDoc = runTransform(xml, xsl, 'document');
+    assert_not_equals(outDoc, null);
+    assert_equals(outDoc.getElementById('injected'), null,
+        `escaped closing tag under <${tag}><div><p> must not break out of <${tag}>`);
+    assert_not_equals(outDoc.querySelector(tag), null);
+  }, `transformToDocument escapes text under nested non-raw descendant of <${tag}>`);
+}
+
+test(() => {
+  const xml = `<root>
+    <after>&lt;raw-after&gt;</after>
+    <css>a &gt; b {}</css>
+  </root>`;
+  const xsl = `<xsl:stylesheet version="1.0"
+      xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+    <xsl:output method="html" indent="no"/>
+    <xsl:template match="/">
+      <html><body>
+        <iframe><p>fallback</p><xsl:value-of select="/root/after"/></iframe>
+        <style><xsl:value-of select="/root/css"/></style>
+      </body></html>
+    </xsl:template>
+  </xsl:stylesheet>`;
+
+  const outDoc = runTransform(xml, xsl, 'document');
+  assert_not_equals(outDoc, null);
+
+  const iframe = outDoc.querySelector('iframe');
+  assert_not_equals(iframe, null);
+  assert_true(iframe.textContent.includes('<raw-after>'),
+      'direct text sibling after non-raw child inside <iframe> stays unescaped');
+
+  const style = outDoc.querySelector('style');
+  assert_not_equals(style, null);
+  assert_equals(style.textContent, 'a > b {}',
+      'direct text child of <style> stays unescaped');
+}, 'direct text children of raw-text elements remain unescaped before and after non-raw children');
+</script>
+</body>

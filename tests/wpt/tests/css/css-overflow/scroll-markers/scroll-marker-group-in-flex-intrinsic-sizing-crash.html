@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>Scroll marker group inside flex intrinsic sizing does not leave dirty layout</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-marker-group-property">
+<link rel="help" href="https://issues.chromium.org/issues/591885428">
+<style>
+  .flex {
+    display: flex;
+    flex-flow: column wrap;
+    width: fit-content;
+    height: 200px;
+  }
+  #scroller {
+    overflow: hidden;
+    scroll-marker-group: after;
+  }
+  #scroller::scroll-marker-group {
+    display: block;
+  }
+</style>
+<div class="flex">
+  <div style="width: 200px;"></div>
+  <div>
+    <div style="width: 100px;"></div>
+    <div style="contain: size layout; height: 100px;">
+      <div id="inner" style="width: 1px; height: 1px;"></div>
+      <div id="scroller"></div>
+    </div>
+  </div>
+  <div id="sibling" style="width: 10px;"></div>
+</div>
+<script>
+  document.body.offsetTop;
+  inner.style.width = "2px";
+  document.body.offsetTop;
+  sibling.style.width = "12px";
+  document.body.offsetTop;
+</script>

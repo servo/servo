@@ -1,0 +1,495 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HTML partial updates - &lt;template for&gt; with SVG and MathML patch targets</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#template-content-namespace">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#resolve-a-parser-context-namespace">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<svg id="svg-host"><?marker name="svg-slot"><text id="svg-direct-cdata-host"><?marker name="svg-cdata-slot"></text><g id="svg-range-host"><?start name="svg-range"><text id="svg-range-old">old</text><?end></g></svg>
+<template for="svg-slot"><circle id="patched-circle" cx="5" cy="5" r="2" /><svg id="patched-svg-attrs" viewbox="0 0 10 10"></svg><a id="patched-xlink" xlink:href="#x"></a><foreignObject id="fo-table-mode"><td>ignored-in-body</td></foreignObject></template>
+<template for="svg-cdata-slot"><![CDATA[<raw>&text</raw>]]></template>
+<template for="svg-range"><rect id="patched-rect" width="5" height="5" /><clippath id="patched-cp" /></template>
+
+<div id="html-cdata-host"><?marker name="html-cdata-slot"></div>
+<template for="html-cdata-slot"><![CDATA[<not-cdata>]]></template>
+
+<math id="math-host"><?marker name="math-slot"></math>
+<template for="math-slot"><msup id="patched-msup"><mi>x</mi><mn>2</mn></msup><csymbol id="patched-csymbol" definitionurl="http://example.com"></csymbol></template>
+<math id="math-direct-cdata-target"><?marker name="math-direct-cdata-slot"></math>
+<template for="math-direct-cdata-slot"><![CDATA[a<b]]></template>
+
+<svg>
+  <foreignObject id="fo-patch-host"><?marker name="fo-slot"></foreignObject>
+  <desc id="desc-patch-host"><?marker name="desc-slot"></desc>
+  <title id="title-patch-host"><?marker name="title-slot"></title>
+</svg>
+<template for="fo-slot"><a id="patched-in-fo" href="#">fo-html</a></template>
+<template for="desc-slot"><a id="patched-in-desc" href="#">desc-html</a></template>
+<template for="title-slot"><a id="patched-in-title" href="#">title-html</a></template>
+
+<math id="math-disallowed-hosts">
+  <mtext id="mtext-host"><?marker name="mtext-slot"></mtext>
+  <mi id="mi-host"><?marker name="mi-slot"></mi>
+  <mi id="mi-mxss-host"><?marker name="mi-mxss-slot"></mi>
+  <annotation-xml id="ax-html-host" encoding="text/html"><?marker name="ax-html-slot"></annotation-xml>
+  <annotation-xml id="ax-xhtml-host" encoding="application/xhtml+xml"><?marker name="ax-xhtml-slot"></annotation-xml>
+  <annotation-xml id="ax-mathml-host" encoding="application/mathml-presentation+xml"><?marker name="ax-mathml-slot"></annotation-xml>
+</math>
+<template id="mtext-tpl" for="mtext-slot"><a id="patched-in-mtext" href="#">mtext-html</a></template>
+<template id="mi-tpl" for="mi-slot"><a id="patched-in-mi" href="#">mi-html</a></template>
+<template id="mi-mxss-tpl" for="mi-mxss-slot"><mglyph><style>p[class="<img id=mxss-top src=x>"] {}</style></mglyph></template>
+<template id="ax-html-tpl" for="ax-html-slot"><a id="patched-in-ax-html" href="#">ax-html</a></template>
+<template id="ax-xhtml-tpl" for="ax-xhtml-slot"><a id="patched-in-ax-xhtml" href="#">ax-xhtml</a></template>
+<template id="ax-mathml-tpl" for="ax-mathml-slot"><mrow id="patched-in-ax-mathml"><mi>z</mi></mrow></template>
+
+<div id="outer-div-for-stray-end-tag"><svg id="stray-svg-host"><?marker name="stray-svg-slot"></svg><template for="stray-svg-slot"></div><g id="stray-g"></div></span><circle id="circle-after-stray-end" /></g></template><span id="sibling-after-stray-end"></span></div>
+
+<svg id="outer-svg-not-popped"><foreignObject id="outer-fo"><svg id="other-svg-host"><?marker name="other-svg-slot"></svg><template for="other-svg-slot"></svg><circle id="circle-after-stray-svg-end" /></template><span id="after-inner-template"></span></foreignObject></svg>
+
+<svg><?marker name="unclosed-svg-slot"></svg><template for="unclosed-svg-slot"><g id="unclosed-g"><circle id="unclosed-circle" r="5"></template><div id="after-unclosed-foreign"></div>
+
+<svg id="breakout-svg-host"><?marker name="breakout-svg-slot"><style><!--</style><img id="breakout-mxss" src=x>--></style></svg>
+<template for="breakout-svg-slot"><circle id="circle-before-breakout" /><div id="breakout-div">hi</div><circle id="circle-after-breakout" /></template>
+
+<svg id="breakout-end-p-host"><?marker name="breakout-end-p-slot"></svg>
+<template for="breakout-end-p-slot"><circle id="circle-before-end-p" /></p><circle id="circle-after-end-p" /></template>
+
+<svg id="breakout-end-br-host"><?marker name="breakout-end-br-slot"></svg>
+<template for="breakout-end-br-slot"><circle id="circle-before-end-br" /></br><circle id="circle-after-end-br" /></template>
+
+<math id="breakout-math-host"><?marker name="breakout-math-slot"><style><!--</style><img id="breakout-math-mxss" src=x>--></style></math>
+<template for="breakout-math-slot"><mrow id="mrow-before-breakout"></mrow><p id="math-breakout-p">hi</p><mrow id="mrow-after-breakout"></mrow></template>
+
+<svg id="font-breakout-svg-host"><?marker name="font-breakout-svg-slot"></svg>
+<template for="font-breakout-svg-slot"><font id="svg-font"></font><font id="html-font-face" face="serif"></font><circle id="circle-after-font-breakout" /></template>
+
+<svg id="font-color-breakout-host"><?marker name="font-color-breakout-slot"></svg>
+<template for="font-color-breakout-slot"><g id="font-breakout-g"><font id="html-font-color" color="red">hi</font><circle id="circle-in-font-g" /></g></template>
+
+<svg id="font-size-breakout-host"><?marker name="font-size-breakout-slot"></svg>
+<template for="font-size-breakout-slot"><font id="html-font-size" size="3"></font></template>
+
+<svg id="breakout-open-svg-host"><?marker name="breakout-open-svg-slot"></svg>
+<template for="breakout-open-svg-slot"><text id="breakout-open-text">a<p id="breakout-in-text-p">b</p>c</text><rect id="breakout-open-rect" /></template>
+
+<div id="html-svg-breakout-host"><?marker name="html-svg-breakout-slot"></div>
+<template for="html-svg-breakout-slot"><svg id="inner-svg-in-html-patch"><p id="breakout-in-html-patch">hi</p></svg></template>
+
+<svg id="breakout-fo-svg-host"><?marker name="breakout-fo-svg-slot"></svg>
+<template for="breakout-fo-svg-slot"><foreignObject id="breakout-fo"><svg id="breakout-fo-inner-svg"><div id="breakout-fo-div">hi</div></svg></foreignObject><circle id="circle-after-fo-breakout" /></template>
+
+<math id="breakout-mi-math-host"><?marker name="breakout-mi-math-slot"></math>
+<template for="breakout-mi-math-slot"><mi id="breakout-mi"><svg id="breakout-mi-inner-svg"><p id="breakout-mi-p">hi</p></svg></mi><mrow id="mrow-after-mi-breakout"></mrow></template>
+
+<svg id="breakout-range-host"><?start name="breakout-range"><circle id="breakout-range-old" /><?end></svg>
+<template for="breakout-range"><circle id="breakout-range-before" /><div id="breakout-range-div">hi</div><circle id="breakout-range-after" /></template>
+
+<table id="table-mode-host"><caption><svg id="table-mode-svg-host"><?marker name="table-mode-svg-slot"></svg></caption><template for="table-mode-svg-slot"></template><tr><td id="table-cell-after-template">ok</td></tr></table>
+
+<table id="table-breakout-host"><caption><svg id="table-breakout-svg-host"><?marker name="table-breakout-svg-slot"></svg></caption><template for="table-breakout-svg-slot"><circle id="table-breakout-circle-before" /><div id="table-breakout-div">hi</div><circle id="table-breakout-circle-after" /></template><tr><td id="table-cell-after-breakout">ok</td></tr></table>
+
+<template id="failed-for-in-body" for="nonexistent-slot"><circle /></template>
+
+<script>
+const HTML_NS = "http://www.w3.org/1999/xhtml";
+const SVG_NS = "http://www.w3.org/2000/svg";
+const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
+const XLINK_NS = "http://www.w3.org/1999/xlink";
+
+test(() => {
+  const circle = document.getElementById("patched-circle");
+  assert_not_equals(circle, null);
+  assert_equals(circle.namespaceURI, SVG_NS);
+
+  const svgAttrs = document.getElementById("patched-svg-attrs");
+  assert_not_equals(svgAttrs, null);
+  assert_equals(svgAttrs.namespaceURI, SVG_NS);
+  assert_equals(svgAttrs.getAttribute("viewBox"), "0 0 10 10");
+
+  const xlink = document.getElementById("patched-xlink");
+  assert_not_equals(xlink, null);
+  assert_equals(xlink.getAttributeNS(XLINK_NS, "href"), "#x");
+
+  const rect = document.getElementById("patched-rect");
+  assert_not_equals(rect, null);
+  assert_equals(rect.namespaceURI, SVG_NS);
+  assert_equals(rect.parentElement, document.getElementById("svg-range-host"));
+  assert_equals(document.getElementById("svg-range-old"), null,
+    "range patching must remove old nodes between <?start> and <?end>");
+
+  const cp = document.getElementById("patched-cp");
+  assert_not_equals(cp, null);
+  assert_equals(cp.namespaceURI, SVG_NS);
+  assert_equals(cp.localName, "clipPath");
+
+  const msup = document.getElementById("patched-msup");
+  assert_not_equals(msup, null);
+  assert_equals(msup.namespaceURI, MATHML_NS);
+
+  const csymbol = document.getElementById("patched-csymbol");
+  assert_not_equals(csymbol, null);
+  assert_equals(csymbol.namespaceURI, MATHML_NS);
+  assert_equals(csymbol.getAttribute("definitionURL"), "http://example.com");
+}, "<template for> content gets the SVG or MathML namespace of its patch target, with foreign tag and attribute adjustments");
+
+test(() => {
+  const svgCdataHost = document.getElementById("svg-direct-cdata-host");
+  assert_equals(svgCdataHost.textContent, "<raw>&text</raw>");
+  assert_equals(svgCdataHost.firstChild.nodeType, Node.TEXT_NODE);
+
+  const mathCdataHost = document.getElementById("math-direct-cdata-target");
+  assert_equals(mathCdataHost.textContent, "a<b");
+  assert_equals(mathCdataHost.firstChild.nodeType, Node.TEXT_NODE);
+
+  const htmlCdataHost = document.getElementById("html-cdata-host");
+  assert_equals(htmlCdataHost.childNodes.length, 1);
+  assert_equals(htmlCdataHost.firstChild.nodeType, Node.COMMENT_NODE);
+}, "Direct-child CDATA sections inside <template for> follow target parser namespace");
+
+test(() => {
+  const fo = document.getElementById("fo-table-mode");
+  assert_not_equals(fo, null);
+  assert_equals(fo.querySelector("td"), null,
+    "SVG <template for> uses 'in body' template insertion mode, ignoring stray <td>");
+  assert_equals(fo.textContent, "ignored-in-body");
+
+  const tableSvgHost = document.getElementById("table-mode-svg-host");
+  assert_equals(tableSvgHost.childNodes.length, 0,
+    "empty </template> inside <table> must patch and remove the marker");
+  const cell = document.getElementById("table-cell-after-template");
+  assert_equals(cell.parentElement.parentElement.parentElement,
+    document.getElementById("table-mode-host"),
+    "empty </template> inside <table> restores table insertion mode");
+}, "SVG <template for> pushes 'in body' template insertion mode and restores outer mode on </template>");
+
+test(() => {
+  assert_equals(document.getElementById("patched-in-fo").namespaceURI, HTML_NS);
+  assert_equals(document.getElementById("patched-in-desc").namespaceURI, HTML_NS);
+  assert_equals(document.getElementById("patched-in-title").namespaceURI, HTML_NS);
+}, "<template for> respects SVG HTML integration points");
+
+test((t) => {
+  for (const [tplId, hostId, childId] of [
+    ["mtext-tpl", "mtext-host", "patched-in-mtext"],
+    ["mi-tpl", "mi-host", "patched-in-mi"],
+    ["ax-html-tpl", "ax-html-host", "patched-in-ax-html"],
+    ["ax-xhtml-tpl", "ax-xhtml-host", "patched-in-ax-xhtml"],
+    ["ax-mathml-tpl", "ax-mathml-host", "patched-in-ax-mathml"],
+  ]) {
+    const tpl = document.getElementById(tplId);
+    assert_not_equals(tpl, null, `${tplId} must remain in the DOM`);
+    assert_equals(document.getElementById(childId), null, `${childId} must not be patched`);
+    assert_equals(document.getElementById(hostId).firstChild.nodeType, Node.PROCESSING_INSTRUCTION_NODE);
+  }
+
+  const miMxssTpl = document.getElementById("mi-mxss-tpl");
+  assert_not_equals(miMxssTpl, null, "mi-mxss-tpl must remain in the DOM");
+  assert_equals(document.getElementById("mi-mxss-host").querySelector("mglyph"), null);
+
+  const reparseTop = document.createElement("div");
+  document.body.appendChild(reparseTop);
+  t.add_cleanup(() => reparseTop.remove());
+  reparseTop.innerHTML = document.getElementById("math-disallowed-hosts").outerHTML;
+  assert_equals(reparseTop.querySelector("#mxss-top"), null);
+
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  t.add_cleanup(() => host.remove());
+  host.innerHTML = `<math id="mi-frag-math"><mi id="mi-frag"></mi></math>`;
+  const math = host.querySelector("#mi-frag-math");
+  const mi = host.querySelector("#mi-frag");
+  mi.innerHTML =
+    `<?marker name="m"?>` +
+    `<template for="m"><mglyph><style>p[class="<img id=mxss-frag src=x>"] {}</style></mglyph></template>`;
+  assert_equals(mi.querySelector("mglyph"), null, "<mglyph> must not be patched into <mi>");
+  assert_not_equals(mi.querySelector('template[for="m"]'), null);
+
+  const reparseFrag = document.createElement("div");
+  document.body.appendChild(reparseFrag);
+  t.add_cleanup(() => reparseFrag.remove());
+  reparseFrag.innerHTML = math.outerHTML;
+  assert_equals(reparseFrag.querySelector("#mxss-frag"), null);
+}, "<template for> does not allow patching into MathML <annotation-xml> or MathML text integration points");
+
+test(() => {
+  const outerDiv = document.getElementById("outer-div-for-stray-end-tag");
+  const sibling = document.getElementById("sibling-after-stray-end");
+  assert_equals(sibling.parentElement, outerDiv);
+
+  const circleAfterStray = document.getElementById("circle-after-stray-end");
+  assert_not_equals(circleAfterStray, null);
+  assert_equals(circleAfterStray.namespaceURI, SVG_NS);
+  assert_equals(circleAfterStray.parentElement, document.getElementById("stray-g"));
+
+  const circleAfterStraySvg = document.getElementById("circle-after-stray-svg-end");
+  assert_not_equals(circleAfterStraySvg, null);
+  assert_equals(circleAfterStraySvg.namespaceURI, SVG_NS);
+  assert_equals(document.getElementById("after-inner-template").parentElement,
+    document.getElementById("outer-fo"),
+    "stray </svg> inside <template for> must not pop outer <svg>");
+
+  const unclosedCircle = document.getElementById("unclosed-circle");
+  assert_not_equals(unclosedCircle, null);
+  assert_equals(unclosedCircle.namespaceURI, SVG_NS);
+  assert_equals(unclosedCircle.parentElement, document.getElementById("unclosed-g"));
+  assert_equals(document.getElementById("after-unclosed-foreign").namespaceURI, HTML_NS);
+}, "Stray end tags and unclosed foreign elements inside <template for> stop at the <template> boundary");
+
+test((t) => {
+  const host = document.getElementById("breakout-svg-host");
+  const circleBefore = document.getElementById("circle-before-breakout");
+  assert_not_equals(circleBefore, null);
+  assert_equals(circleBefore.namespaceURI, SVG_NS);
+  assert_equals(circleBefore.parentElement, host);
+
+  assert_equals(document.getElementById("breakout-div"), null,
+    "HTML breakout tag must be ignored and not inserted into SVG");
+  const circleAfter = document.getElementById("circle-after-breakout");
+  assert_not_equals(circleAfter, null,
+    "foreign elements after ignored breakout tag must still be patched");
+  assert_equals(circleAfter.namespaceURI, SVG_NS);
+  assert_equals(circleAfter.parentElement, host);
+  assert_false(
+    Array.from(host.childNodes).some(n => n.nodeType === Node.PROCESSING_INSTRUCTION_NODE),
+    "marker must be removed when patching finishes");
+
+  const reparse = document.createElement("div");
+  document.body.appendChild(reparse);
+  t.add_cleanup(() => reparse.remove());
+  reparse.innerHTML = host.outerHTML;
+  assert_equals(reparse.querySelector("#breakout-mxss"), null,
+    "serialize-and-reparse must not turn SVG <style> comment into live <img>");
+
+  for (const [hostId, beforeId, afterId, tag] of [
+    ["breakout-end-p-host", "circle-before-end-p", "circle-after-end-p", "p"],
+    ["breakout-end-br-host", "circle-before-end-br", "circle-after-end-br", "br"],
+  ]) {
+    const endHost = document.getElementById(hostId);
+    const before = document.getElementById(beforeId);
+    assert_not_equals(before, null);
+    assert_equals(before.namespaceURI, SVG_NS);
+    assert_equals(before.parentElement, endHost);
+    assert_equals(endHost.querySelector(tag), null,
+      `</${tag}> breakout must not insert HTML <${tag}> into SVG`);
+    const after = document.getElementById(afterId);
+    assert_not_equals(after, null,
+      `foreign elements after ignored </${tag}> breakout must still be patched`);
+    assert_equals(after.namespaceURI, SVG_NS);
+    assert_equals(after.parentElement, endHost);
+    assert_false(
+      Array.from(endHost.childNodes).some(n => n.nodeType === Node.PROCESSING_INSTRUCTION_NODE),
+      `marker must be removed after </${tag}> breakout`);
+  }
+
+  const mathHost = document.getElementById("breakout-math-host");
+  const mrowBefore = document.getElementById("mrow-before-breakout");
+  assert_not_equals(mrowBefore, null);
+  assert_equals(mrowBefore.namespaceURI, MATHML_NS);
+  assert_equals(mrowBefore.parentElement, mathHost);
+  assert_equals(document.getElementById("math-breakout-p"), null,
+    "HTML breakout tag must be ignored and not inserted into MathML");
+  const mrowAfter = document.getElementById("mrow-after-breakout");
+  assert_not_equals(mrowAfter, null,
+    "MathML elements after ignored breakout tag must still be patched");
+  assert_equals(mrowAfter.namespaceURI, MATHML_NS);
+  assert_equals(mrowAfter.parentElement, mathHost);
+  assert_false(
+    Array.from(mathHost.childNodes).some(n => n.nodeType === Node.PROCESSING_INSTRUCTION_NODE),
+    "marker must be removed after MathML breakout");
+
+  const mathReparse = document.createElement("div");
+  document.body.appendChild(mathReparse);
+  t.add_cleanup(() => mathReparse.remove());
+  mathReparse.innerHTML = mathHost.outerHTML;
+  assert_equals(mathReparse.querySelector("#breakout-math-mxss"), null,
+    "serialize-and-reparse must not turn MathML <style> comment into live <img>");
+}, "HTML breakout tags inside SVG and MathML <template for> are ignored without aborting patching");
+
+test(() => {
+  const htmlHost = document.getElementById("html-svg-breakout-host");
+  const breakoutInHtml = document.getElementById("breakout-in-html-patch");
+  assert_not_equals(breakoutInHtml, null,
+    "HTML-namespace <template for> still patches breakout elements from nested <svg>");
+  assert_equals(breakoutInHtml.namespaceURI, HTML_NS);
+  assert_equals(breakoutInHtml.parentElement, htmlHost);
+}, "HTML breakout tags inside nested <svg> in HTML <template for> are patched as HTML");
+
+test(() => {
+  const foHost = document.getElementById("breakout-fo-svg-host");
+  const fo = document.getElementById("breakout-fo");
+  const foDiv = document.getElementById("breakout-fo-div");
+  assert_not_equals(foDiv, null,
+    "breakout inside <foreignObject><svg> must stop at <foreignObject> and insert HTML");
+  assert_equals(foDiv.namespaceURI, HTML_NS);
+  assert_equals(foDiv.parentElement, fo);
+  const circleAfterFo = document.getElementById("circle-after-fo-breakout");
+  assert_not_equals(circleAfterFo, null,
+    "patching must continue after a breakout contained by <foreignObject>");
+  assert_equals(circleAfterFo.namespaceURI, SVG_NS);
+  assert_equals(circleAfterFo.parentElement, foHost);
+
+  const tableHost = document.getElementById("table-breakout-host");
+  const tableSvgHost = document.getElementById("table-breakout-svg-host");
+  const circleBefore = document.getElementById("table-breakout-circle-before");
+  assert_not_equals(circleBefore, null);
+  assert_equals(circleBefore.namespaceURI, SVG_NS);
+  assert_equals(circleBefore.parentElement, tableSvgHost);
+  assert_equals(document.getElementById("table-breakout-div"), null,
+    "breakout tag inside <template for> in <table> must be ignored without foster parenting");
+  const circleAfter = document.getElementById("table-breakout-circle-after");
+  assert_not_equals(circleAfter, null,
+    "foreign elements after ignored breakout tag inside <table> must still be patched");
+  assert_equals(circleAfter.namespaceURI, SVG_NS);
+  assert_equals(circleAfter.parentElement, tableSvgHost);
+  const cellAfter = document.getElementById("table-cell-after-breakout");
+  assert_not_equals(cellAfter, null);
+  assert_equals(cellAfter.closest("table"), tableHost);
+}, "Breakout stops at <foreignObject> and restores table mode when ignored in SVG <template for>");
+
+test(() => {
+  const host = document.getElementById("breakout-mi-math-host");
+  const mi = document.getElementById("breakout-mi");
+  assert_not_equals(mi, null);
+  assert_equals(mi.namespaceURI, MATHML_NS);
+  assert_equals(mi.parentElement, host);
+  const p = document.getElementById("breakout-mi-p");
+  assert_not_equals(p, null,
+    "breakout inside <mi><svg> must stop at <mi> and insert HTML");
+  assert_equals(p.namespaceURI, HTML_NS);
+  assert_equals(p.parentElement, mi);
+  const mrowAfter = document.getElementById("mrow-after-mi-breakout");
+  assert_not_equals(mrowAfter, null,
+    "patching must continue after a breakout contained by a MathML text integration point");
+  assert_equals(mrowAfter.namespaceURI, MATHML_NS);
+  assert_equals(mrowAfter.parentElement, host);
+}, "Breakout inside a MathML text integration point in MathML <template for> stops at that element");
+
+test(() => {
+  const host = document.getElementById("breakout-range-host");
+  assert_equals(document.getElementById("breakout-range-old"), null,
+    "old content between <?start> and <?end> must be removed");
+  const before = document.getElementById("breakout-range-before");
+  assert_not_equals(before, null);
+  assert_equals(before.namespaceURI, SVG_NS);
+  assert_equals(before.parentElement, host);
+  assert_equals(document.getElementById("breakout-range-div"), null);
+  const after = document.getElementById("breakout-range-after");
+  assert_not_equals(after, null,
+    "SVG elements after ignored breakout tag must still be patched");
+  assert_equals(after.namespaceURI, SVG_NS);
+  assert_equals(after.parentElement, host);
+  assert_array_equals(Array.from(host.children), [before, after]);
+  assert_equals(host.textContent, "hi",
+    "text inside an ignored breakout tag stays in the patch target");
+  assert_false(
+    Array.from(host.childNodes).some(n => n.nodeType === Node.PROCESSING_INSTRUCTION_NODE),
+    "both <?start> and <?end> markers must be removed");
+}, "Breakout inside SVG <template for> with a <?start>/<?end> range ignores the breakout tag and removes both markers");
+
+test(() => {
+  const host = document.getElementById("breakout-open-svg-host");
+  const text = document.getElementById("breakout-open-text");
+  const rect = document.getElementById("breakout-open-rect");
+  assert_not_equals(text, null);
+  assert_equals(text.namespaceURI, SVG_NS);
+  assert_equals(text.textContent, "abc",
+    "ignored breakout tags must not close open SVG elements; text stays inside <text>");
+  assert_equals(document.getElementById("breakout-in-text-p"), null);
+  assert_not_equals(rect, null);
+  assert_equals(rect.namespaceURI, SVG_NS);
+  assert_array_equals(Array.from(host.childNodes), [text, rect]);
+}, "Ignored breakout tags inside SVG <template for> do not close open foreign elements");
+
+test(() => {
+  const host = document.getElementById("font-breakout-svg-host");
+
+  const svgFont = document.getElementById("svg-font");
+  assert_not_equals(svgFont, null);
+  assert_equals(svgFont.namespaceURI, SVG_NS);
+  assert_equals(svgFont.parentElement, host);
+
+  assert_equals(document.getElementById("html-font-face"), null,
+    "<font face> must be ignored and not inserted into SVG");
+  const circleAfter = document.getElementById("circle-after-font-breakout");
+  assert_not_equals(circleAfter, null,
+    "SVG elements after ignored <font face> must still be patched");
+  assert_equals(circleAfter.namespaceURI, SVG_NS);
+  assert_equals(circleAfter.parentElement, host);
+
+  const fontG = document.getElementById("font-breakout-g");
+  assert_not_equals(fontG, null);
+  assert_equals(document.getElementById("html-font-color"), null,
+    "<font color> inside <g> must be ignored without closing <g>");
+  const circleInG = document.getElementById("circle-in-font-g");
+  assert_not_equals(circleInG, null);
+  assert_equals(circleInG.namespaceURI, SVG_NS);
+  assert_equals(circleInG.parentElement, fontG,
+    "<circle> after ignored <font color> must remain inside <g>");
+  assert_equals(fontG.textContent, "hi");
+  assert_equals(document.getElementById("html-font-size"), null,
+    "<font size> must be ignored and not inserted into SVG");
+}, "<font> without color, face, or size inside SVG <template for> stays SVG; <font> with them is ignored");
+
+test(() => {
+  const failedTemplate = document.getElementById("failed-for-in-body");
+  assert_not_equals(failedTemplate, null);
+  assert_equals(failedTemplate.content.firstElementChild.namespaceURI, HTML_NS);
+
+  const host = document.createElement("div");
+  host.innerHTML = "<svg><?marker name='frag-svg-slot'></svg><template for='frag-svg-slot'><circle/></template>";
+  assert_equals(host.querySelector("circle").namespaceURI, SVG_NS);
+}, "<template for> with no matching marker keeps HTML content, and fragment <template for> gets the SVG namespace of its patch target");
+
+test(t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  const doc = iframe.contentDocument;
+  doc.open();
+  doc.write("<!doctype html><body><math><annotation-xml id='ax-open' encoding='text/html'><?marker name='open-ax'>");
+  doc.write("<template id='open-ax-tpl' for='open-ax'><a id='open-ax-link' href='#'>html</a></template></annotation-xml></math>");
+  doc.close();
+  assert_not_equals(doc.getElementById("open-ax-tpl"), null);
+  assert_equals(doc.getElementById("open-ax-link"), null);
+
+  const axFrag = document.createElementNS(MATHML_NS, "annotation-xml");
+  axFrag.setAttribute("encoding", "text/html");
+  axFrag.innerHTML = '<?marker name="frag-ax"><template id="frag-ax-tpl" for="frag-ax"><span id="frag-ax-span">x</span></template>';
+  assert_not_equals(axFrag.querySelector("#frag-ax-tpl"), null);
+  assert_equals(axFrag.querySelector("#frag-ax-span"), null);
+}, "<template for> does not allow patching into open or fragment-context MathML <annotation-xml>");
+
+test(t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  const doc = iframe.contentDocument;
+  doc.open();
+  doc.write("<!doctype html><body>");
+  const custom = doc.createElementNS("http://example.com/ns", "custom-host");
+  custom.appendChild(doc.createProcessingInstruction("marker", 'name="custom-ns-slot"'));
+  doc.body.appendChild(custom);
+  doc.write("<template for='custom-ns-slot'><span id='custom-ns-child'>hi</span></template>");
+  doc.close();
+  assert_equals(doc.getElementById("custom-ns-child").namespaceURI, HTML_NS);
+}, "<template for> targeting an element in another namespace parses its content as HTML");
+
+test(t => {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  t.add_cleanup(() => host.remove());
+  host.innerHTML =
+    `<svg id="style-svg"><?marker name="style-m"></svg>` +
+    `<template for="style-m"><style><g id="style-svg-child"></g></style></template>`;
+  const svg = host.querySelector("#style-svg");
+  const style = svg.querySelector("style");
+  assert_not_equals(style, null);
+  assert_equals(style.namespaceURI, SVG_NS);
+  const child = style.querySelector("#style-svg-child");
+  assert_not_equals(child, null,
+    "SVG <style> is not HTML raw text, so <g> parses as an SVG element child");
+  assert_equals(child.namespaceURI, SVG_NS);
+}, "SVG <template for> parses <style> as foreign SVG <style> rather than HTML raw text");
+</script>

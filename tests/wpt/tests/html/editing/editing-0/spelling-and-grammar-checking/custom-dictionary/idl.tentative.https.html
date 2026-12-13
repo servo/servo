@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SpellCheckCustomDictionary: interface and Document attribute</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/12590">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/common.js"></script>
+<script>
+'use strict';
+
+test(() => {
+  assert_dictionary_implemented();
+  const desc = Object.getOwnPropertyDescriptor(Document.prototype,
+                                               'spellCheckCustomDictionary');
+  assert_equals(typeof desc.get, 'function', 'has a getter');
+  assert_equals(desc.set, undefined, 'has no setter');
+  assert_true(desc.enumerable, 'enumerable');
+  assert_true(desc.configurable, 'configurable');
+  assert_false(Object.hasOwn(document, 'spellCheckCustomDictionary'),
+               'not an own property of the instance');
+}, 'spellCheckCustomDictionary is a readonly attribute on Document.prototype');
+
+test(() => {
+  assert_dictionary_implemented();
+  const dictionary = document.spellCheckCustomDictionary;
+  assert_true(dictionary instanceof SpellCheckCustomDictionary);
+  assert_equals(Object.getPrototypeOf(dictionary),
+                SpellCheckCustomDictionary.prototype);
+}, 'spellCheckCustomDictionary returns a SpellCheckCustomDictionary');
+
+test(() => {
+  assert_dictionary_implemented();
+  const first = document.spellCheckCustomDictionary;
+  document.spellCheckCustomDictionary.addWords(['spellinnnnnggg']);
+  assert_equals(document.spellCheckCustomDictionary, first);
+}, 'spellCheckCustomDictionary returns the same object each time');
+
+test(() => {
+  assert_dictionary_implemented();
+  const dictionary = document.spellCheckCustomDictionary;
+  // The whole script is strict, so assigning to a readonly attribute throws.
+  assert_throws_js(TypeError, () => {
+    document.spellCheckCustomDictionary = null;
+  });
+  assert_equals(document.spellCheckCustomDictionary, dictionary);
+}, 'Assigning to spellCheckCustomDictionary throws in strict mode');
+
+test(() => {
+  assert_dictionary_implemented();
+  const getter = Object.getOwnPropertyDescriptor(
+      Document.prototype, 'spellCheckCustomDictionary').get;
+  assert_throws_js(TypeError, () => getter.call({}));
+  assert_throws_js(TypeError, () => getter.call(document.body));
+}, 'The spellCheckCustomDictionary getter requires a Document');
+
+test(() => {
+  assert_dictionary_implemented();
+  assert_equals(typeof SpellCheckCustomDictionary, 'function');
+  assert_throws_js(TypeError, () => new SpellCheckCustomDictionary());
+  assert_throws_js(TypeError, () => SpellCheckCustomDictionary());
+}, 'SpellCheckCustomDictionary has no constructor');
+
+for (const method of kMethods) {
+  test(() => {
+    assert_dictionary_implemented();
+    const desc = Object.getOwnPropertyDescriptor(
+        SpellCheckCustomDictionary.prototype, method);
+    assert_equals(typeof desc.value, 'function');
+    assert_true(desc.writable, 'writable');
+    assert_true(desc.enumerable, 'enumerable');
+    assert_true(desc.configurable, 'configurable');
+    assert_equals(desc.value.length, 1, 'length');
+    assert_equals(desc.value.name, method, 'name');
+  }, `${method}() is an operation on SpellCheckCustomDictionary.prototype`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    assert_equals(document.spellCheckCustomDictionary[method](['spellinnnnnggg']),
+                  undefined);
+  }, `${method}() returns undefined`);
+
+  test(() => {
+    assert_dictionary_implemented();
+    const operation = SpellCheckCustomDictionary.prototype[method];
+    assert_throws_js(TypeError, () => operation.call({}, []));
+    assert_throws_js(TypeError, () => operation.call(document, []));
+  }, `${method}() requires a SpellCheckCustomDictionary`);
+}
+</script>

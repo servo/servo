@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<title>CSS Properties and Values API: @property shorthand syntax</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-properties-values-api-1/#shorthand">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @property --size <length>: 10px;
+  @property --count <integer>;
+  #parent { --size: 20px; }
+  #child {
+    --count: red;
+    color: var(--count, green);
+  }
+</style>
+
+<div id="parent"><div id="child">This text should be green.</div></div>
+
+<script>
+for (const [shorthand, syntax, initialValue] of [
+  ['<length>: 10px', '<length>', '10px'],
+  ['<length> : 10px', '<length>', '10px'],
+  ['type(<length> | auto): auto', '<length> | auto', 'auto'],
+  ['type( <length> | auto ) : auto', '<length> | auto', 'auto'],
+  [': one, two', '*', 'one, two'],
+  ['<number>', '<number>', null],
+  ['', '*', null],
+  [':', '*', ''],
+  ['type(*): {}', '*', '{}'],
+  ['type(*): {one; two}', '*', '{one; two}'],
+]) {
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.insertRule(`@property --p ${shorthand};`);
+    const rule = sheet.cssRules[0];
+    assert_equals(rule.syntax, syntax);
+    assert_true(rule.inherits);
+    assert_equals(rule.initialValue, initialValue);
+  }, `CSSPropertyRule descriptors for @property --p ${shorthand};`);
+}
+
+for (const [statement, expected] of [
+  ['@property --foo <integer>: 0;',
+   '@property --foo { syntax: "<integer>"; inherits: true; initial-value: 0; }'],
+  ['@property --bar type(narrow | normal | wide);',
+   '@property --bar { syntax: "narrow | normal | wide"; inherits: true; }'],
+]) {
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.insertRule(statement);
+    assert_equals(sheet.cssRules[0].cssText, expected);
+  }, `${statement} serializes as an @property block with the default inherits descriptor`);
+}
+
+for (const text of ['@property --p;', '@property --p <number>;']) {
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.insertRule(text);
+    const original = sheet.cssRules[0];
+    sheet.insertRule(original.cssText, 1);
+    const copy = sheet.cssRules[1];
+    assert_equals(copy.syntax, original.syntax);
+    assert_equals(copy.inherits, original.inherits);
+    assert_equals(copy.initialValue, null);
+  }, `The initial-value descriptor remains omitted after serializing and reparsing ${text}`);
+}
+
+test(() => {
+  assert_equals(getComputedStyle(document.documentElement).getPropertyValue('--size'), '10px');
+  assert_equals(getComputedStyle(document.getElementById('child')).getPropertyValue('--size'), '20px');
+}, 'A custom property registered by an @property statement has the specified initial value and inherits by default');
+
+test(() => {
+  assert_equals(getComputedStyle(document.getElementById('child')).color, 'rgb(0, 128, 0)');
+}, 'var() uses its fallback when an <integer> declaration is invalid at computed-value time and the registered property has no initial value');
+
+for (const invalid of [
+  '--bad narrow | normal | wide;',
+  '--bad: red !important;',
+  '--bad <unknown>: 1;',
+  '--bad "<length>": 10px;',
+  '--bad, --other: 1;',
+  '--bad <length> {}',
+  '--bad: {one; two} !important;',
+]) {
+  test(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`@property ${invalid} @property --next <number>: 1;`);
+    assert_equals(sheet.cssRules.length, 1);
+    assert_equals(sheet.cssRules[0].name, '--next');
+  }, `Ignoring an invalid @property rule preserves the following rule: @property ${invalid}`);
+}
+</script>

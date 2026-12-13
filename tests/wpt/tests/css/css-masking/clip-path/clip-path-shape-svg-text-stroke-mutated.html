@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Stroke mutation on SVG text with stroke-box clip-path reference box</title>
+<link rel="help" href="https://drafts.fxtf.org/css-masking-1/#the-clip-path">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<link rel="match" href="reference/green-100x100.html">
+<script src="/common/rendering-utils.js"></script>
+<script src="/common/reftest-wait.js"></script>
+<svg>
+  <text id="text" y="80" font-family="Ahem" font-size="100"
+        fill="green" stroke="red" stroke-width="100"
+        style="clip-path: inset(0 100px 0 0) stroke-box">MM</text>
+</svg>
+<script>
+document.fonts.ready.then(waitForAtLeastOneFrame).then(() => {
+  document.getElementById('text').setAttribute('stroke', 'none');
+  takeScreenshot();
+});
+</script>

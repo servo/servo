@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interactive-elements.html#the-details-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+
+<style>
+#target::details-content {
+  -webkit-user-modify: read-write !important;
+  min-height: 100px;
+  display: block;
+}
+</style>
+
+<details id="target" open><summary>Summary</summary></details>
+
+<div contenteditable="true">
+  <details open><summary>Summary</summary><p id="slotted">hello</p></details>
+</div>
+
+<script>
+promise_test(async () => {
+  const details = document.getElementById('target');
+  if ('webkitUserModify' in getComputedStyle(details)) {
+    assert_equals(getComputedStyle(details, '::details-content').webkitUserModify, 'read-only');
+  }
+
+  window.leakedRoot = null;
+  const payload = '<img src="x" onerror="window.leakedRoot = this.getRootNode()">';
+  let inserted = false;
+  const tryInsert = () => { inserted ||= document.execCommand('insertHTML', false, payload); };
+  details.addEventListener('focusin', tryInsert);
+  details.addEventListener('click', tryInsert);
+
+  const rect = details.getBoundingClientRect();
+  await new test_driver.Actions()
+      .pointerMove(Math.round(rect.left + rect.width / 2), Math.round(rect.bottom - 20))
+      .pointerDown()
+      .pointerUp()
+      .send();
+  tryInsert();
+
+  assert_false(inserted, 'execCommand(insertHTML) must not succeed in UA shadow');
+  assert_equals(window.leakedRoot, null, 'UA ShadowRoot must not leak');
+}, 'details::details-content cannot be made editable via -webkit-user-modify');
+
+promise_test(async () => {
+  const slotted = document.getElementById('slotted');
+  assert_true(slotted.isContentEditable);
+  slotted.focus();
+  getSelection().collapse(slotted.firstChild, slotted.textContent.length);
+  assert_true(document.execCommand('insertText', false, ' world'));
+  assert_equals(slotted.textContent, 'hello world');
+}, 'Light-DOM contenteditable inside <details> remains editable');
+</script>

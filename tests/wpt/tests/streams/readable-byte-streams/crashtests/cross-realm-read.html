@@ -1,0 +1,29 @@
+<!doctype html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>Reading a byte stream whose buffer lives in another realm must not crash</title>
+<!-- Regression test for a Gecko crash (bug 2068433).-->
+<script type="module">
+  const w = window.open();
+  try {
+    // The byte stream, its controller and the enqueued ArrayBuffer all belong
+    // to the opened window's realm.
+    const stream = new w.ReadableStream({
+      type: "bytes",
+      start(c) {
+        const view = new w.Uint8Array(256 * 1024);
+        view.fill(0x41);
+        c.enqueue(view);
+      },
+    });
+
+    // Read it using a reader constructed in this realm, so the resulting view
+    // must be built here while its buffer belongs to the opened window.
+    const reader = new ReadableStreamDefaultReader(stream);
+    await reader.read();
+  } finally {
+    w.close();
+    document.documentElement.classList.remove("test-wait");
+  }
+</script>
+</html>

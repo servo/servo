@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript'>
+        // Served with a Link header which preloads the script_url parameter,
+        // and a policy which may allow the preload by its url hash. Once the
+        // document has loaded, loads the script with a <script> element, which
+        // the policy allows by its nonce, and tells the parent whether the load
+        // used the preload.
+        const url = new URL(new URLSearchParams(location.search)
+            .get('script_url'), location.href).href;
+        window.addEventListener('load', () => {
+          const script = document.createElement('script');
+          script.nonce = 'forinlinescript';
+          script.src = url;
+          script.onload = () => {
+            const entries = performance.getEntriesByName(url);
+            const preloaded = entries.length == 1 &&
+                entries[0].initiatorType != 'script';
+            top.postMessage(preloaded ? 'PRELOADED' : 'NOT_PRELOADED', '*');
+          };
+          script.onerror = () => top.postMessage('LOAD_FAILED', '*');
+          document.body.appendChild(script);
+        });
+    </script>
+</body>
+</html>

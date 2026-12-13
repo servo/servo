@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: continue: discard with block-ellipsis on a multicol whose paragraph has text-box-trim</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#text-box-trim">
+<link rel="match" href="reference/discard-multicol-016-ref.html">
+<meta name="assert" content="The line before the overflow columns is not the last line of its paragraph, so text-box-trim does not trim it, and the next line does not move up into the last column.">
+<style>
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+  margin: 1em;
+}
+.multicol p { margin: 0; }
+div.multicol { line-height: 30px; height: 85px; }
+.test { continue: discard; block-ellipsis: ellipsis; }
+.test p { text-box-trim: trim-end; text-box-edge: cap alphabetic; }
+</style>
+<p>Test passes if the two boxes below are identical.
+<div class="multicol test"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7<br>Line 8</p></div>
+<div class="multicol"><p>Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6…</p></div>

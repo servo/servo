@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Long Animation Frame Timing: scriptCount is filtered by origin</title>
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/utils.js"></script>
+<style>
+#subframe {
+  border: none;
+  height: 100px;
+  left: 0;
+  position: fixed;
+  top: 0;
+  width: 100px;
+}
+</style>
+<body>
+<div id="log"></div>
+<script>
+const {HTTP_ORIGIN, HTTP_ORIGIN_WITH_DIFFERENT_PORT} = get_host_info();
+const IFRAME_BURST_SIZE = 20;
+
+async function collectEntriesWithIframeBurst(t, origin) {
+  assert_implements(
+      "scriptCount" in PerformanceLongAnimationFrameTiming.prototype,
+      "scriptCount is not supported " +
+          "(run with --enable-blink-features=LongAnimationFrameWorker).");
+
+  const iframe = document.createElement("iframe");
+  iframe.id = "subframe";
+  t.add_cleanup(() => {
+    iframe.contentWindow?.postMessage("stop", "*");
+    iframe.remove();
+  });
+  const loaded = new Promise(resolve => { iframe.onload = resolve; });
+  iframe.src = new URL(
+      "/long-animation-frame/resources/script-count-iframe.html", origin);
+  document.body.appendChild(iframe);
+  await loaded;
+
+  let burstFrames = 0;
+  const onMessage = event => {
+    if (event.source === iframe.contentWindow &&
+        event.data?.type === "burst-frame") {
+      burstFrames++;
+    }
+  };
+  window.addEventListener("message", onMessage);
+  t.add_cleanup(() => window.removeEventListener("message", onMessage));
+
+  let keepRunning = true;
+  t.add_cleanup(() => { keepRunning = false; });
+
+  const entries = [];
+  const done = new Promise(resolve => {
+    const observer = new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (burstFrames >= 2) {
+          entries.push(entry);
+          if (entries.length >= 2) {
+            observer.disconnect();
+            resolve();
+          }
+        }
+      }
+    });
+    observer.observe({type: "long-animation-frame"});
+    t.add_cleanup(() => observer.disconnect());
+  });
+
+  function generateLoAF() {
+    busy_wait();
+    if (keepRunning) {
+      requestAnimationFrame(generateLoAF);
+    }
+  }
+  iframe.contentWindow.postMessage("start", "*");
+  requestAnimationFrame(generateLoAF);
+
+  await done;
+  return entries;
+}
+
+promise_test(async t => {
+  const entries =
+      await collectEntriesWithIframeBurst(t, HTTP_ORIGIN_WITH_DIFFERENT_PORT);
+  for (const entry of entries) {
+    assert_greater_than_equal(entry.scriptCount, 1,
+        "Parent's own entry points should still be counted");
+    assert_less_than(entry.scriptCount, IFRAME_BURST_SIZE,
+        "Cross-origin same-site iframe script entry points must not inflate parent scriptCount");
+  }
+}, "Cross-origin same-site iframe scripts are excluded from parent scriptCount");
+
+promise_test(async t => {
+  const entries = await collectEntriesWithIframeBurst(t, HTTP_ORIGIN);
+  assert_true(entries.some(e => e.scriptCount >= IFRAME_BURST_SIZE),
+      "Same-origin iframe script entry points should still be counted in parent scriptCount");
+}, "Same-origin iframe scripts continue to be included in parent scriptCount");
+</script>
+</body>

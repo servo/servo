@@ -7,6 +7,8 @@ from webdriver.bidi.modules.script import (
     SerializationOptions,
 )
 
+from ... import assert_handle
+
 pytestmark = pytest.mark.asyncio
 
 
@@ -399,6 +401,35 @@ async def test_params_arguments_handle_unknown_value(bidi_session, top_context):
             await_promise=False,
             target=ContextTarget(top_context["context"]),
         )
+
+
+async def test_params_arguments_handle_from_previous_document(
+    bidi_session, top_context, inline, call_function
+):
+    context = top_context["context"]
+    await bidi_session.browsing_context.navigate(
+        context=context, url=inline("<p>First document</p>"), wait="complete"
+    )
+
+    remote_value = await bidi_session.script.evaluate(
+        expression="({a:1})",
+        await_promise=False,
+        result_ownership="root",
+        target=ContextTarget(context),
+    )
+
+    assert_handle(remote_value, True)
+    assert await call_function("arg => arg.a", [remote_value]) == {
+        "type": "number",
+        "value": 1,
+    }
+
+    await bidi_session.browsing_context.navigate(
+        context=context, url=inline("<p>New document</p>"), wait="complete"
+    )
+
+    with pytest.raises(error.NoSuchHandleException):
+        await call_function("arg => arg.a", [remote_value])
 
 
 @pytest.mark.parametrize("value", [None, False, 42, {}, []])

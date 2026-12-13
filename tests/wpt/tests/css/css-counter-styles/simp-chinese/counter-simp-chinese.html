@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<title>CSS Counter Styles: simp-chinese</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#simp-chinese">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#limited-range">
+<link rel="match" href="counter-simp-chinese-ref.html">
+<meta name="assert" content="The simp-chinese counter style (the canonical name of its legacy alias) renders values in its -9999 to 9999 range with its own algorithm, negative sign and suffix.">
+<style>
+  div::after { content: counter(n, simp-chinese); }
+  ol { margin: 0; }
+</style>
+<div style="counter-reset: n 0"></div>
+<div style="counter-reset: n 1"></div>
+<div style="counter-reset: n 2"></div>
+<div style="counter-reset: n 3"></div>
+<div style="counter-reset: n 9"></div>
+<div style="counter-reset: n 10"></div>
+<div style="counter-reset: n 11"></div>
+<div style="counter-reset: n 19"></div>
+<div style="counter-reset: n 20"></div>
+<div style="counter-reset: n 21"></div>
+<div style="counter-reset: n 99"></div>
+<div style="counter-reset: n 100"></div>
+<div style="counter-reset: n 101"></div>
+<div style="counter-reset: n 110"></div>
+<div style="counter-reset: n 111"></div>
+<div style="counter-reset: n 1000"></div>
+<div style="counter-reset: n 1001"></div>
+<div style="counter-reset: n 1010"></div>
+<div style="counter-reset: n 6001"></div>
+<div style="counter-reset: n 9999"></div>
+<div style="counter-reset: n -1"></div>
+<div style="counter-reset: n -11"></div>
+<div style="counter-reset: n -9999"></div>
+<ol style="list-style-type: simp-chinese">
+  <li value="1">x</li>
+  <li value="11">x</li>
+  <li value="-1">x</li>
+</ol>

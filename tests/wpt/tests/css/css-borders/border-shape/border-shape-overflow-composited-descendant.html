@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Borders Test: border-shape overflow clips a composited descendant</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="match" href="border-shape-overflow-composited-descendant-ref.html">
+<meta name="assert" content="When border-shape provides a single shape with overflow:hidden, a descendant which gets its own compositing layer should be clipped to the inner edge of the border.">
+<meta name="fuzzy" content="maxDifference=0-130;totalPixels=0-900">
+<style>
+body {
+  margin: 0;
+  padding: 20px;
+}
+.target {
+  width: 100px;
+  height: 100px;
+  border: 10px solid black;
+  border-shape: circle(50%);
+  overflow: hidden;
+}
+.target > div {
+  width: 200px;
+  height: 200px;
+  margin: -50px;
+  background: green;
+  /* Gives the descendant its own compositing layer, while the clipping element is not composited. */
+  will-change: transform;
+}
+</style>
+<div class="target">
+  <div></div>
+</div>

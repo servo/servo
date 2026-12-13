@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Check that sandboxed iframe can not navigate their non-top-level ancestors</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/13150">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  var t = async_test();
+
+  function doNavigation() {
+    var parent_frame = frames[0];
+    for (let i = 0; i < 3; i++)
+      parent_frame.history.pushState(i, '');
+
+    // This only reaches state 0 if back() was blocked.
+    parent_frame.onmessage = t.step_func(() => parent_frame.history.go(-2));
+    parent_frame.onpopstate = t.step_func_done((e) => assert_equals(e.state, 0));
+    parent_frame.frames[0].postMessage('back', '*');
+  }
+</script>
+<iframe id="parent_frame" src="support/iframe-tried-to-be-navigated-by-its-child-via-history.html" onload="doNavigation();"></iframe>

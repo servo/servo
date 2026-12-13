@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Grid: a grid item stays sized to its grid area after an absolutely positioned child is inserted into it</title>
+<link rel="author" title="Sammy Gill" href="mailto:sammy.gill@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#grid-item-sizing">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<meta name="assert" content="Inserting an absolutely positioned child into a relatively positioned grid item after layout does not change the grid item's size.">
+<style>
+.grid {
+    display: grid;
+    grid-template-columns: 100px;
+    grid-template-rows: 100px;
+    width: 300px;
+}
+.item {
+    position: relative;
+    background: green;
+}
+.abspos {
+    position: absolute;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div class="grid"><div class="item" id="item"></div></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    const abspos = document.createElement("div");
+    abspos.className = "abspos";
+    document.getElementById("item").appendChild(abspos);
+    document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

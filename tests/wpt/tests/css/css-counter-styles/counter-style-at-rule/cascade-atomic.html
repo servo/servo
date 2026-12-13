@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Counter Styles: @counter-style rules with the same name cascade atomically</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-counter-styles-3/#the-counter-style-rule">
+<link rel="match" href="cascade-atomic-ref.html">
+<meta name="assert" content="When several @counter-style rules share a name, the last one wins entirely; descriptors from earlier rules with the same name are not merged in.">
+<style>
+  @counter-style a {
+    system: extends decimal;
+    prefix: "P";
+    suffix: "S ";
+    negative: "N";
+  }
+  @counter-style a {
+    system: extends upper-roman;
+  }
+  @counter-style b {
+    system: cyclic;
+    symbols: x;
+    suffix: "! ";
+  }
+</style>
+<style>
+  @counter-style b {
+    system: fixed;
+    symbols: y z;
+  }
+</style>
+<ol style="list-style-type: a">
+  <li value="1">one</li>
+  <li value="4">four</li>
+</ol>
+<ol style="list-style-type: b">
+  <li value="1">one</li>
+  <li value="2">two</li>
+  <li value="3">three</li>
+</ol>

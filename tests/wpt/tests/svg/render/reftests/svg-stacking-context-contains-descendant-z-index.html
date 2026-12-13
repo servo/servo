@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<title>SVG elements that establish a stacking context contain the z-index of their descendants</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/render.html#EstablishingStackingContex">
+<link rel="match" href="svg-stacking-context-contains-descendant-z-index-ref.html">
+<meta name="assert" content="A descendant with a negative z-index paints above content that precedes the element establishing the stacking context.">
+<style>
+svg { display: block; float: left; margin: 5px; }
+</style>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><g style="z-index: 0"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><clipPath id="c1cp1"><rect width="60" height="60"/></clipPath><g clip-path="url(#c1cp1)"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><mask id="c2m" maskUnits="userSpaceOnUse" x="0" y="0" width="60" height="60"><rect width="60" height="60" fill="white"/></mask><g mask="url(#c2m)"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><filter id="c3f"><feOffset/></filter><g filter="url(#c3f)"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><svg width="60" height="60" overflow="hidden"><rect width="60" height="60" fill="green" style="z-index: -1"/></svg></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><defs><g id="c5u"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></defs><use href="#c5u"/></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><defs><symbol id="c6s" width="60" height="60"><rect width="60" height="60" fill="green" style="z-index: -1"/></symbol></defs><use href="#c6s" width="60" height="60"/></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><foreignObject width="60" height="60"><div xmlns="http://www.w3.org/1999/xhtml" style="position: relative; z-index: -1; width: 60px; height: 60px; background: green"></div></foreignObject></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><pattern id="c8p" patternUnits="userSpaceOnUse" width="60" height="60"><rect width="60" height="60" fill="green" style="z-index: -1"/></pattern><rect width="60" height="60" fill="url(#c8p)"/></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><marker id="c9mk" markerUnits="userSpaceOnUse" markerWidth="60" markerHeight="60"><rect width="60" height="60" fill="green" style="z-index: -1"/></marker><path d="M0,0 L1,0" marker-start="url(#c9mk)"/></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><g opacity="0.999"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><g style="isolation: isolate"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="white"/><g style="mix-blend-mode: multiply"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><g style="transform: translateX(0)"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><g transform="translate(1)"><rect x="-1" width="60" height="60" fill="green" style="z-index: -1"/></g></svg>
+<svg width="60" height="60"><rect width="60" height="60" fill="red"/><g style="will-change: opacity"><rect width="60" height="60" fill="green" style="z-index: -1"/></g></svg>

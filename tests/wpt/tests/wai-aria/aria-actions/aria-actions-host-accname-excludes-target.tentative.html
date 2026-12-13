@@ -1,7 +1,7 @@
 <!doctype html>
 <html>
 <head>
-  <title>aria-actions: target excluded from host accname (tentative)</title>
+  <title>aria-actions: exclude referenced child nodes from name from content (tentative)</title>
   <link rel="help" href="https://github.com/w3c/aria/pull/2208">
   <link rel="help" href="https://github.com/w3c/aria/pull/1805">
   <script src="/resources/testharness.js"></script>
@@ -14,17 +14,44 @@
 <body>
 
 <!--
-  When name-from-content fires on a host that uses aria-actions, the
-  referenced target's text must not bleed into the host's accname.
-  Without the exclusion, this button would compute "Save document Edit".
+  When a root node's aria-actions IDREF matches a rendered child node, exclude
+  that child node from name from content.
 -->
 
 <button class="ex" aria-actions="edit-doc"
-        data-testname="aria-actions: target excluded from host accname"
+        data-testname="aria-actions: exclude a rendered child node matching an IDREF"
         data-expectedlabel="Save document">
   Save document
   <span id="edit-doc">Edit</span>
 </button>
+
+<div role="menu">
+  <div role="menuitem" tabindex="0" aria-actions="native-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude a referenced child button but retain an unreferenced child button">
+    Save <button id="native-edit">Edit</button> <button>Help</button> End
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="literal-edit"
+       aria-label="Document" class="ex" data-expectedlabel="Document"
+       data-testname="aria-actions: preserve the root node's literal aria-label">
+    Save <button id="literal-edit">Edit</button>
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="labelled-edit"
+       aria-labelledby="document-label" class="ex" data-expectedlabel="Document"
+       data-testname="aria-actions: preserve an unrelated explicit label">
+    Save <button id="labelled-edit">Edit</button>
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="external-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: an external action does not alter unrelated content">
+    Save <button>Help</button> End
+  </div>
+</div>
+<span id="document-label">Document</span>
+<button id="external-edit">Edit</button>
 
 <script>
   AriaUtils.verifyLabelsBySelector(".ex");

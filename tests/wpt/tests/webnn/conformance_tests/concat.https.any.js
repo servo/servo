@@ -2490,6 +2490,81 @@ const concatTests = [
       }
     }
   },
+  {
+    'name':
+        'concat two float32 4D constant tensors along axis 3 followed by max, min, and add',
+    'graph': {
+      'inputs': {
+        'concatInput1': {
+          'data': [
+            1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12,
+            13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
+          ],
+          'descriptor': {shape: [3, 1, 4, 2], dataType: 'float32'},
+          'constant': true
+        },
+        'concatInput2': {
+          'data': [
+            25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
+            37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48
+          ],
+          'descriptor': {shape: [3, 1, 4, 2], dataType: 'float32'},
+          'constant': true
+        },
+        'minBound': {
+          'data': [-100],
+          'descriptor': {shape: [], dataType: 'float32'},
+          'constant': true
+        },
+        'maxBound': {
+          'data': [100],
+          'descriptor': {shape: [], dataType: 'float32'},
+          'constant': true
+        },
+        'addInput': {
+          'data': [
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+          ],
+          'descriptor': {shape: [3, 1, 4, 4], dataType: 'float32'}
+        }
+      },
+      'operators': [
+        {
+          'name': 'concat',
+          'arguments':
+              [{'inputs': ['concatInput1', 'concatInput2']}, {'axis': 3}],
+          'outputs': 'concatOutput'
+        },
+        {
+          'name': 'max',
+          'arguments': [{'a': 'concatOutput'}, {'b': 'minBound'}],
+          'outputs': 'maxOutput'
+        },
+        {
+          'name': 'min',
+          'arguments': [{'a': 'maxOutput'}, {'b': 'maxBound'}],
+          'outputs': 'minOutput'
+        },
+        {
+          'name': 'add',
+          'arguments': [{'a': 'minOutput'}, {'b': 'addInput'}],
+          'outputs': 'addOutput'
+        }
+      ],
+      'expectedOutputs': {
+        'addOutput': {
+          'data': [
+            2,  3,  26, 27, 4,  5,  28, 29, 6,  7,  30, 31, 8,  9,  32, 33,
+            10, 11, 34, 35, 12, 13, 36, 37, 14, 15, 38, 39, 16, 17, 40, 41,
+            18, 19, 42, 43, 20, 21, 44, 45, 22, 23, 46, 47, 24, 25, 48, 49
+          ],
+          'descriptor': {shape: [3, 1, 4, 4], dataType: 'float32'}
+        }
+      }
+    }
+  },
 ];
 
 webnn_conformance_test(concatTests, buildAndExecuteGraph, getZeroULPTolerance);

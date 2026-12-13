@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>aria-actions: name from content uses rendered child nodes</title>
+<link rel="help" href="https://github.com/w3c/aria/pull/2208">
+<link rel="help" href="https://github.com/w3c/aria/pull/1805">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/wai-aria/scripts/aria-utils.js"></script>
+
+<div role="menu">
+  <div id="slotted-host" role="menuitem" tabindex="0" aria-actions="slotted-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude a referenced node assigned to a slot">
+    <button id="slotted-edit">Edit</button> <button>Help</button>
+  </div>
+
+  <div id="wrapped-slot-host" role="menuitem" tabindex="0" aria-actions="wrapped-slot-edit"
+       class="ex" data-expectedlabel="Save Help End"
+       data-testname="aria-actions: exclude a referenced descendant assigned to a slot behind a shadow wrapper">
+    <button id="wrapped-slot-edit">Edit</button> <button>Help</button>
+  </div>
+
+  <div id="unassigned-host" role="menuitem" tabindex="0" aria-actions="unassigned-edit"
+       class="ex" data-expectedlabel="Save End"
+       data-testname="aria-actions: unassigned light-DOM content does not contribute to the host name">
+    <button id="unassigned-edit">Edit</button>
+  </div>
+
+  <div id="unassigned-control" role="menuitem" tabindex="0"
+       class="ex" data-expectedlabel="Save End"
+       data-testname="aria-actions: unassigned content is absent from the host name without an action list">
+    <button>Edit</button>
+  </div>
+
+  <div id="cross-tree-host" role="menuitem" tabindex="0" aria-actions="shadow-edit"
+       class="ex" data-expectedlabel="Save Edit End"
+       data-testname="aria-actions: an IDREF cannot resolve into the host's shadow tree">
+  </div>
+</div>
+
+<script>
+document.getElementById("slotted-host").attachShadow({mode: "open"}).innerHTML =
+    "Save <slot></slot> End";
+document.getElementById("wrapped-slot-host").attachShadow({mode: "open"}).innerHTML =
+    "Save <div><slot></slot></div> End";
+document.getElementById("unassigned-host").attachShadow({mode: "open"}).innerHTML =
+    "Save End";
+document.getElementById("unassigned-control").attachShadow({mode: "open"}).innerHTML =
+    "Save End";
+document.getElementById("cross-tree-host").attachShadow({mode: "open"}).innerHTML =
+    'Save <button id="shadow-edit">Edit</button> End';
+
+AriaUtils.verifyLabelsBySelector(".ex");
+</script>

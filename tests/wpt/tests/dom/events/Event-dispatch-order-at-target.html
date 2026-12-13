@@ -7,25 +7,42 @@
 <script>
 "use strict";
 
-test(() => {
-    const el = document.createElement("div");
-    const expectedOrder = ["capturing", "bubbling"];
+const targets = [
+    ["Element", () => document.createElement("div")],
+    ["EventTarget", () => new EventTarget()],
+    ["Window", () => window],
+    ["MessagePort", () => new MessageChannel().port1],
+    ["Document", () => document],
+];
 
-    let actualOrder = [];
-    el.addEventListener("click", evt => {
-        assert_equals(evt.eventPhase, Event.AT_TARGET);
-        actualOrder.push("bubbling");
-    }, false);
-    el.addEventListener("click", evt => {
-        assert_equals(evt.eventPhase, Event.AT_TARGET);
-        actualOrder.push("capturing");
-    }, true);
+for (const [name, createTarget] of targets) {
+    test(t => {
+        const target = createTarget();
+        const expectedOrder = ["capturing", "bubbling"];
 
-    el.dispatchEvent(new Event("click", {bubbles: true}));
-    assert_array_equals(actualOrder, expectedOrder, "bubbles: true");
+        let actualOrder = [];
+        const bubbling = t.step_func(evt => {
+            assert_equals(evt.eventPhase, Event.AT_TARGET);
+            actualOrder.push("bubbling");
+        });
+        const capturing = t.step_func(evt => {
+            assert_equals(evt.eventPhase, Event.AT_TARGET);
+            actualOrder.push("capturing");
+        });
 
-    actualOrder = [];
-    el.dispatchEvent(new Event("click", {bubbles: false}));
-    assert_array_equals(actualOrder, expectedOrder, "bubbles: false");
-}, "Listeners are invoked in correct order (AT_TARGET phase)");
+        target.addEventListener("test", bubbling, false);
+        target.addEventListener("test", capturing, true);
+        t.add_cleanup(() => {
+            target.removeEventListener("test", bubbling, false);
+            target.removeEventListener("test", capturing, true);
+        });
+
+        target.dispatchEvent(new Event("test", { bubbles: true }));
+        assert_array_equals(actualOrder, expectedOrder, "bubbles: true");
+
+        actualOrder = [];
+        target.dispatchEvent(new Event("test", { bubbles: false }));
+        assert_array_equals(actualOrder, expectedOrder, "bubbles: false");
+    }, `Listeners are invoked in correct order (AT_TARGET phase) on ${name}`);
+}
 </script>

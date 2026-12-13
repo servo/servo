@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>:state() invalidation of other elements and of :not()</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/custom-elements.html#custom-state-pseudo-class">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  x-state {
+    display: block;
+    width: 10px;
+  }
+  .nth-child > :nth-child(2 of :state(on)),
+  .nth-last-child > :nth-last-child(2 of :state(on)) {
+    width: 20px;
+  }
+  .not > :not(:state(on)) {
+    width: 30px;
+  }
+</style>
+<body>
+<script>
+customElements.define("x-state", class extends HTMLElement {
+  constructor() {
+    super();
+    this.elementInternals = this.attachInternals();
+  }
+});
+
+function setUp(t, className, states) {
+  const container = document.createElement("div");
+  container.className = className;
+  for (const isOn of states) {
+    const element = document.createElement("x-state");
+    if (isOn)
+      element.elementInternals.states.add("on");
+    container.append(element);
+  }
+  document.body.append(container);
+  t.add_cleanup(() => container.remove());
+  return [...container.children];
+}
+
+function widths(elements) {
+  return elements.map(element => getComputedStyle(element).width);
+}
+
+test(t => {
+  const elements = setUp(t, "nth-child", [false, true, true]);
+  assert_array_equals(widths(elements), ["10px", "10px", "20px"]);
+  elements[0].elementInternals.states.add("on");
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+}, ":nth-child(2 of :state(on)) after add() on an earlier sibling");
+
+test(t => {
+  const elements = setUp(t, "nth-child", [true, true, true]);
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+  elements[0].elementInternals.states.delete("on");
+  assert_array_equals(widths(elements), ["10px", "10px", "20px"]);
+}, ":nth-child(2 of :state(on)) after delete() on an earlier sibling");
+
+test(t => {
+  const elements = setUp(t, "nth-child", [true, true, true]);
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+  elements[0].elementInternals.states.clear();
+  assert_array_equals(widths(elements), ["10px", "10px", "20px"]);
+}, ":nth-child(2 of :state(on)) after clear() on an earlier sibling");
+
+test(t => {
+  const elements = setUp(t, "nth-last-child", [true, true, false]);
+  assert_array_equals(widths(elements), ["20px", "10px", "10px"]);
+  elements[2].elementInternals.states.add("on");
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+}, ":nth-last-child(2 of :state(on)) after add() on a later sibling");
+
+test(t => {
+  const elements = setUp(t, "nth-last-child", [true, true, true]);
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+  elements[2].elementInternals.states.delete("on");
+  assert_array_equals(widths(elements), ["20px", "10px", "10px"]);
+}, ":nth-last-child(2 of :state(on)) after delete() on a later sibling");
+
+test(t => {
+  const [element] = setUp(t, "not", [false]);
+  assert_equals(getComputedStyle(element).width, "30px");
+  element.elementInternals.states.add("other");
+  assert_equals(getComputedStyle(element).width, "30px");
+  element.elementInternals.states.add("on");
+  assert_equals(getComputedStyle(element).width, "10px");
+  element.elementInternals.states.delete("on");
+  assert_equals(getComputedStyle(element).width, "30px");
+  element.elementInternals.states.add("on");
+  element.elementInternals.states.clear();
+  assert_equals(getComputedStyle(element).width, "30px");
+}, ":not(:state(on)) after add(), delete(), and clear()");
+</script>

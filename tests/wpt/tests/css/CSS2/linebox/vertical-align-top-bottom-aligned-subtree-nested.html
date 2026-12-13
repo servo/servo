@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<title>vertical-align: top/bottom aligned subtree includes the offsets of nested descendants</title>
+<link rel="help" href="https://drafts.csswg.org/css2/#propdef-vertical-align">
+<meta name="assert" content="The aligned subtree of a top/bottom aligned inline box contains the aligned subtrees of its descendants, so a grandchild's offset accumulates through its intermediate parent.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+.container {
+  font-size: 0;
+  line-height: 0;
+  background: lightgray;
+  margin-bottom: 10px;
+}
+.target {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: blue;
+}
+</style>
+<body>
+<!-- Top-aligned subtree: target is raised 50px above the top-aligned span's baseline, so the subtree is 60px tall. -->
+<div class="container" data-expected-height="60" data-expected-top="0" data-name="top, child">
+  <span style="vertical-align: top"><div class="target" style="vertical-align: 50px"></div></span>
+</div>
+<div class="container" data-expected-height="60" data-expected-top="0" data-name="top, grandchild">
+  <span style="vertical-align: top"><span style="vertical-align: 20px"><div class="target" style="vertical-align: 30px"></div></span></span>
+</div>
+<div class="container" data-expected-height="60" data-expected-top="0" data-name="top, great-grandchild">
+  <span style="vertical-align: top"><span style="vertical-align: 10px"><span style="vertical-align: 10px"><div class="target" style="vertical-align: 30px"></div></span></span></span>
+</div>
+
+<!-- Bottom-aligned subtree: target is lowered 50px below the bottom-aligned span's baseline, so the subtree is 50px tall. -->
+<div class="container" data-expected-height="50" data-expected-top="40" data-name="bottom, child">
+  <span style="vertical-align: bottom"><div class="target" style="vertical-align: -50px"></div></span>
+</div>
+<div class="container" data-expected-height="50" data-expected-top="40" data-name="bottom, grandchild">
+  <span style="vertical-align: bottom"><span style="vertical-align: -20px"><div class="target" style="vertical-align: -30px"></div></span></span>
+</div>
+<div class="container" data-expected-height="50" data-expected-top="40" data-name="bottom, great-grandchild">
+  <span style="vertical-align: bottom"><span style="vertical-align: -10px"><span style="vertical-align: -10px"><div class="target" style="vertical-align: -30px"></div></span></span></span>
+</div>
+
+<!-- A nested top/bottom-aligned box forms its own aligned subtree, so its content does not stretch the outer one. The first target is the one checked. -->
+<div class="container" data-expected-height="60" data-expected-top="0" data-name="top, nested top-aligned subtree is excluded">
+  <span style="vertical-align: top"><div class="target"></div><span style="vertical-align: top"><div class="target" style="vertical-align: 50px"></div></span></span>
+</div>
+<div class="container" data-expected-height="50" data-expected-top="40" data-name="bottom, nested bottom-aligned subtree is excluded">
+  <span style="vertical-align: bottom"><div class="target"></div><span style="vertical-align: bottom"><div class="target" style="vertical-align: -50px"></div></span></span>
+</div>
+
+<!-- text-top aligns with the intermediate parent's font (Ahem ascent is 16px at 20px), not the top-aligned box's: 10px + 16px = 26px. -->
+<div class="container" data-expected-height="26" data-expected-top="0" data-name="top, grandchild text-top uses intermediate parent's font">
+  <span style="vertical-align: top"><span style="font: 20px/0 Ahem; vertical-align: 10px"><div class="target" style="vertical-align: text-top"></div></span></span>
+</div>
+<script>
+setup({ explicit_done: true });
+document.fonts.ready.then(() => {
+  for (const container of document.querySelectorAll(".container")) {
+    const target = container.querySelector(".target");
+    test(() => {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      assert_equals(containerRect.height, Number(container.dataset.expectedHeight), "line box height");
+      assert_equals(targetRect.top - containerRect.top, Number(container.dataset.expectedTop), "target offset from line box top");
+    }, container.dataset.name);
+  }
+  done();
+});
+</script>
+</body>

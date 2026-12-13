@@ -101,3 +101,27 @@ promise_test(async t => {
 
   assert_array_equals(timestampsAfterReset, expected, 'output timestamps after reset()');
 }, 'Test reset() while configure() waits for the previous decoder discards its audio');
+
+promise_test(async t => {
+  const expected = await referenceTimestamps(t, CHUNKS);
+
+  const timestamps = [];
+  let resolveError;
+  const errored = new Promise(resolve => resolveError = resolve);
+  const decoder = createAudioDecoder(t, {
+    output: data => {
+      timestamps.push(data.timestamp);
+      data.close();
+    },
+    error: e => resolveError(e),
+  });
+  decoder.configure(CONFIG);
+  for (const chunk of CHUNKS)
+    decoder.decode(chunk);
+  decoder.configure({...CONFIG, codec: 'unsupported'});
+  const error = await errored;
+
+  assert_equals(error.name, 'NotSupportedError', 'error name');
+  assert_equals(decoder.state, 'closed', 'state');
+  assert_array_equals(timestamps, expected, 'output timestamps');
+}, 'Test configure() with an unsupported codec outputs the audio decoded with the previous configuration');

@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes (column, absolute): Fragmented OOF children are visited once after in-flow items.</title>
+<link rel="author" title="Hoch Hochkeppel" href="mailto:mhochk@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#reading-flow">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#grid-lanes-layout">
+<link rel="help" href="https://github.com/whatwg/html/issues/10539">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/5675#issuecomment-4848519759">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/shadow-dom.js"></script>
+<script src="/shadow-dom/focus-navigation/resources/focus-utils.js"></script>
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-spanning.css">
+<link rel="stylesheet" href="resources/grid-lanes-cross-track-reading-flow-oof.css">
+
+<body>
+<!--
+Fragment 1                         Fragment 2
++-----------+-----+  +--+          +-----------+-----+  +--+
+|     S     |  C  |  |O1|          |     S     |     |  |O1|
+|           |     |  |  |          |           |     |  |  |  +--+
+|           |     |  |  |          |           |     |  |  |  |O2|
+|           +-----+  |  |          +-----+-----+     |  |  |  |  |
+|           |  D  |  |  |          |  A  |  B  |     |  |  |  |  |
+|           |     |  |  |          |     |     |     |  |  |  |  |
+|           |     |  |  |          |     |     |     |  |  |  |  |
++-----------+-----+  +--+          +-----+-----+-----+  +--+  +--+
+
+Fragment 3                         Fragment 4
++-----+-----+-----+  +--+  +--+    +-----+-----+-----+  +--+  +--+
+|     |  B  |     |  |O1|  |O2|    |     |  B  |     |  |O1|  |O2|
+|     |     |     |  |  |  |  |    |     |     |     |  |  |  |  |
+|     |     |     |  |  |  |  |    |     |     |     |  |  |  |  |
+|     |     |     |  |  |  |  |    |     |     |     |  +--+  +--+
+|     |     |     |  |  |  |  |    |     |     |     |
+|     |     |     |  |  |  |  |    |     |     |     |
+|     |     |     |  |  |  |  |    |     |     |     |
++-----+-----+-----+  +--+  +--+    +-----+-----+-----+
+-->
+<div class="test-case fragmented">
+  <button id="before">Before</button>
+  <div class="fragmentainers oof-fragmentainers">
+    <div class="lanes columns">
+      <div id="o1" class="absolute" tabindex="0"
+           style="top: 0; left: 190px;
+                  width: 28px; height: 140px; order: 10">O1</div>
+      <div id="s" tabindex="0"
+           style="grid-column: 1 / span 2; block-size: 60px">S</div>
+      <div id="a" tabindex="0" style="grid-column: 1">A</div>
+      <div id="b" tabindex="0"
+           style="grid-column: 2; block-size: 100px">B</div>
+      <div id="o2" class="absolute" tabindex="0"
+           style="top: 50px; left: 230px;
+                  width: 28px; height: 90px; order: -10">O2</div>
+      <div id="c" tabindex="0" style="grid-column: 3">C</div>
+      <div id="d" tabindex="0" style="grid-column: 3">D</div>
+    </div>
+  </div>
+  <button id="after">After</button>
+</div>
+
+<script>
+promise_test(async () => {
+  assert_greater_than(document.getElementById('s').getClientRects().length,
+      1, 'The spanner must actually fragment');
+  assert_greater_than(document.getElementById('o1').getClientRects().length,
+      1, 'The first OOF must actually fragment');
+  assert_greater_than(document.getElementById('o2').getClientRects().length,
+      1, 'The second OOF must actually fragment');
+  await assert_focus_navigation_bidirectional([
+    'before', 's', 'c', 'd', 'a', 'b', 'o1', 'o2', 'after',
+  ]);
+});
+</script>

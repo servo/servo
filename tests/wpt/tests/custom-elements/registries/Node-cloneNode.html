@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Cloning a node whose descendant has a null custom element registry</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-node-clonenode">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-document-importnode">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div customelementregistry>
+  <span id="for-clone"><a-b></a-b></span>
+  <span id="for-import"><a-b></a-b></span>
+</div>
+<script>
+const constructed = [];
+customElements.define("a-b", class extends HTMLElement {
+  constructor() {
+    super();
+    constructed.push(this);
+  }
+});
+
+function moveIntoContainer(t, id) {
+  const span = document.getElementById(id);
+  const container = document.createElement("div");
+  container.append(span);
+  document.body.append(container);
+  t.add_cleanup(() => container.remove());
+  assert_equals(container.customElementRegistry, customElements, "the container's registry");
+  assert_equals(span.customElementRegistry, null, "moving within the document keeps the span's registry null");
+  return container;
+}
+
+test(t => {
+  const container = moveIntoContainer(t, "for-clone");
+  constructed.length = 0;
+  const clone = container.cloneNode(true);
+  assert_equals(clone.customElementRegistry, customElements, "the clone of the container");
+  assert_equals(clone.firstElementChild.customElementRegistry, null, "the clone of the span");
+  assert_equals(clone.querySelector("a-b").customElementRegistry, null, "the clone of the custom element");
+  assert_array_equals(constructed, [], "the clone of the custom element is not upgraded");
+}, "cloneNode() keeps the null custom element registry of a descendant");
+
+test(t => {
+  const container = moveIntoContainer(t, "for-import");
+  constructed.length = 0;
+  const clone = document.importNode(container, true);
+  assert_equals(clone.firstElementChild.customElementRegistry, customElements, "the clone of the span");
+  assert_equals(clone.querySelector("a-b").customElementRegistry, customElements, "the clone of the custom element");
+  assert_array_equals(constructed, [clone.querySelector("a-b")], "the clone of the custom element is upgraded");
+}, "importNode() gives a descendant with a null custom element registry the document's registry");
+</script>

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>TouchEvent.touches should not leak shadow DOM nodes</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  .box {
+    display: block;
+    width: 120px;
+    height: 60px;
+    margin: 10px;
+    touch-action: none;
+  }
+</style>
+<div id="container"></div>
+<script>
+"use strict";
+
+const container = document.getElementById("container");
+
+function setupContainer(t) {
+  container.replaceChildren();
+  t.add_cleanup(() => container.replaceChildren());
+}
+
+promise_test(async t => {
+  setupContainer(t);
+  const host = document.createElement("div");
+  host.className = "box";
+  container.appendChild(host);
+
+  const shadow = host.attachShadow({ mode: "closed" });
+  const inner = document.createElement("div");
+  inner.id = "stop-prop-shadow-inner";
+  inner.style.cssText = "width: 100%; height: 100%;";
+  shadow.appendChild(inner);
+
+  let savedEvent = null;
+  host.addEventListener("touchstart", e => {
+    savedEvent = e;
+  }, { capture: true });
+  inner.addEventListener("touchstart", e => {
+    e.stopPropagation();
+  });
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .pointerMove(0, 0, { origin: host, sourceName: "f1" })
+    .pointerDown({ sourceName: "f1" })
+    .pointerUp({ sourceName: "f1" })
+    .send();
+
+  assert_not_equals(savedEvent, null, "Capturing listener should have seen touchstart");
+  assert_equals(savedEvent.touches[0].target, host, "savedEvent.touches[0].target should be retargeted to host");
+  assert_equals(savedEvent.targetTouches[0].target, host, "savedEvent.targetTouches[0].target should be retargeted to host");
+  assert_equals(savedEvent.changedTouches[0].target, host, "savedEvent.changedTouches[0].target should be retargeted to host");
+}, "Saved TouchEvent touch lists do not retain shadow DOM node after stopPropagation");
+
+promise_test(async t => {
+  setupContainer(t);
+  const host = document.createElement("div");
+  host.className = "box";
+  const light = document.createElement("div");
+  light.className = "box";
+  container.append(host, light);
+
+  const shadow = host.attachShadow({ mode: "closed" });
+  const inner = document.createElement("div");
+  inner.id = "closed-shadow-inner";
+  inner.style.cssText = "width: 100%; height: 100%;";
+  shadow.appendChild(inner);
+
+  const seenTargets = [];
+  host.addEventListener("touchstart", () => {
+    // Detach the touched node from the closed shadow root while finger 1 is down.
+    inner.remove();
+  });
+  light.addEventListener("touchstart", e => {
+    for (const touch of e.touches) {
+      seenTargets.push(touch.target);
+    }
+  });
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .addPointer("f2", "touch")
+    .pointerMove(0, 0, { origin: host, sourceName: "f1" })
+    .pointerDown({ sourceName: "f1" })
+    .addTick()
+    .pointerMove(0, 0, { origin: light, sourceName: "f2" })
+    .pointerDown({ sourceName: "f2" })
+    .addTick()
+    .pointerUp({ sourceName: "f2" })
+    .pointerUp({ sourceName: "f1" })
+    .send();
+
+  assert_equals(seenTargets.length, 2, "Expected both active touches on light touchstart");
+  assert_in_array(host, seenTargets, "Finger 1 should remain retargeted to host");
+  assert_in_array(light, seenTargets, "Finger 2 should target light");
+  for (const target of seenTargets) {
+    assert_not_equals(target, inner, "Closed shadow DOM node leaked via event.touches");
+  }
+}, "Removing touched node from closed Shadow DOM during multi-touch does not leak it");
+
+promise_test(async t => {
+  setupContainer(t);
+  const inp = document.createElement("input");
+  inp.className = "box";
+  inp.type = "text";
+  inp.value = "hello";
+  const light = document.createElement("div");
+  light.className = "box";
+  container.append(inp, light);
+
+  const seenTargets = [];
+  inp.addEventListener("touchstart", () => {
+    // Rebuilding/destroying the UA shadow subtree detaches the touched UA shadow node.
+    inp.type = "checkbox";
+  });
+  light.addEventListener("touchstart", e => {
+    for (const touch of e.touches) {
+      seenTargets.push(touch.target);
+    }
+  });
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .addPointer("f2", "touch")
+    .pointerMove(0, 0, { origin: inp, sourceName: "f1" })
+    .pointerDown({ sourceName: "f1" })
+    .addTick()
+    .pointerMove(0, 0, { origin: light, sourceName: "f2" })
+    .pointerDown({ sourceName: "f2" })
+    .addTick()
+    .pointerUp({ sourceName: "f2" })
+    .pointerUp({ sourceName: "f1" })
+    .send();
+
+  assert_equals(seenTargets.length, 2, "Expected both active touches on light touchstart");
+  assert_in_array(inp, seenTargets, "Finger 1 should remain retargeted to input");
+  assert_in_array(light, seenTargets, "Finger 2 should target light");
+  for (const target of seenTargets) {
+    assert_true(
+      target === inp || target === light || target === document,
+      `Unexpected target leaked via event.touches: ${target && target.outerHTML}`
+    );
+  }
+}, "Changing <input>.type during multi-touch does not leak UA shadow DOM nodes");
+
+promise_test(async t => {
+  setupContainer(t);
+  const inp = document.createElement("input");
+  inp.className = "box";
+  inp.type = "text";
+  inp.value = "hello";
+  const light = document.createElement("div");
+  light.className = "box";
+  container.append(inp, light);
+
+  const seenTargets = [];
+  inp.addEventListener("touchstart", () => {
+    // Disconnecting the host before rebuilding the UA shadow subtree bypasses
+    // connected-only NodeWillBeRemoved hooks.
+    inp.remove();
+    inp.type = "checkbox";
+  });
+  light.addEventListener("touchstart", e => {
+    for (const touch of e.touches) {
+      seenTargets.push(touch.target);
+    }
+  });
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .addPointer("f2", "touch")
+    .pointerMove(0, 0, { origin: inp, sourceName: "f1" })
+    .pointerDown({ sourceName: "f1" })
+    .addTick()
+    .pointerMove(0, 0, { origin: light, sourceName: "f2" })
+    .pointerDown({ sourceName: "f2" })
+    .addTick()
+    .pointerUp({ sourceName: "f2" })
+    .pointerUp({ sourceName: "f1" })
+    .send();
+
+  assert_equals(seenTargets.length, 2, "Expected both active touches on light touchstart");
+  assert_in_array(inp, seenTargets, "Finger 1 should remain retargeted to disconnected input");
+  assert_in_array(light, seenTargets, "Finger 2 should target light");
+  for (const target of seenTargets) {
+    assert_true(
+      target === inp || target === light || target === document,
+      `Unexpected target leaked via event.touches: ${target && target.outerHTML}`
+    );
+  }
+}, "Disconnecting <input> then changing .type during multi-touch does not leak UA shadow DOM nodes");
+
+promise_test(async t => {
+  setupContainer(t);
+  const outerHost = document.createElement("div");
+  outerHost.className = "box";
+  const light = document.createElement("div");
+  light.className = "box";
+  container.append(outerHost, light);
+
+  const outerShadow = outerHost.attachShadow({ mode: "closed" });
+  const innerHost = document.createElement("div");
+  innerHost.id = "inner-host-in-outer-shadow";
+  innerHost.style.cssText = "width: 100%; height: 100%;";
+  outerShadow.appendChild(innerHost);
+
+  const innerShadow = innerHost.attachShadow({ mode: "closed" });
+  const leaf = document.createElement("div");
+  leaf.id = "nested-shadow-leaf";
+  leaf.style.cssText = "width: 100%; height: 100%;";
+  innerShadow.appendChild(leaf);
+
+  const seenTargets = [];
+  outerHost.addEventListener("touchstart", () => {
+    // Detach innerHost from outerShadow while leaf stays inside innerShadow.
+    innerHost.remove();
+  });
+  light.addEventListener("touchstart", e => {
+    for (const touch of e.touches) {
+      seenTargets.push(touch.target);
+    }
+  });
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .addPointer("f2", "touch")
+    .pointerMove(0, 0, { origin: outerHost, sourceName: "f1" })
+    .pointerDown({ sourceName: "f1" })
+    .addTick()
+    .pointerMove(0, 0, { origin: light, sourceName: "f2" })
+    .pointerDown({ sourceName: "f2" })
+    .addTick()
+    .pointerUp({ sourceName: "f2" })
+    .pointerUp({ sourceName: "f1" })
+    .send();
+
+  assert_equals(seenTargets.length, 2, "Expected both active touches on light touchstart");
+  assert_in_array(outerHost, seenTargets, "Finger 1 should fall back to outerHost");
+  assert_in_array(light, seenTargets, "Finger 2 should target light");
+  for (const target of seenTargets) {
+    assert_not_equals(target, leaf, "Inner shadow leaf leaked via event.touches");
+    assert_not_equals(target, innerHost, "Outer shadow child innerHost leaked via event.touches");
+  }
+}, "Removing inner shadow host from outer closed Shadow DOM does not leak it");
+
+promise_test(async t => {
+  setupContainer(t);
+  const detachedLight = document.createElement("div");
+  detachedLight.className = "box";
+  const light = document.createElement("div");
+  light.className = "box";
+  container.append(detachedLight, light);
+
+  const seenTargets = [];
+  detachedLight.addEventListener("touchstart", () => {
+    detachedLight.remove();
+  });
+  light.addEventListener("touchstart", e => {
+    for (const touch of e.touches) {
+      seenTargets.push(touch.target);
+    }
+  });
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .addPointer("f2", "touch")
+    .pointerMove(0, 0, { origin: detachedLight, sourceName: "f1" })
+    .pointerDown({ sourceName: "f1" })
+    .addTick()
+    .pointerMove(0, 0, { origin: light, sourceName: "f2" })
+    .pointerDown({ sourceName: "f2" })
+    .addTick()
+    .pointerUp({ sourceName: "f2" })
+    .pointerUp({ sourceName: "f1" })
+    .send();
+
+  assert_equals(seenTargets.length, 2, "Expected both active touches on light touchstart");
+  assert_in_array(detachedLight, seenTargets, "Removed light DOM node should remain touch target");
+  assert_in_array(light, seenTargets, "Finger 2 should target light");
+}, "Removing a light DOM touch target preserves it in event.touches");
+
+promise_test(async t => {
+  setupContainer(t);
+  const inp = document.createElement("input");
+  inp.className = "box";
+  inp.type = "text";
+  inp.value = "hello";
+  const light1 = document.createElement("div");
+  light1.className = "box";
+  const light2 = document.createElement("div");
+  light2.className = "box";
+  container.append(inp, light1, light2);
+
+  // Use two light-DOM targets plus <input> so whichever target dispatches first
+  // in the simultaneous touchmove flush mutates inp.type, guaranteeing at least
+  // one subsequent light-DOM dispatch in the same flush.
+  const seenTargets = [];
+  let mutated = false;
+  const onTouchMove = e => {
+    if (!mutated) {
+      mutated = true;
+      inp.type = "checkbox";
+    }
+    for (const touch of e.touches) {
+      seenTargets.push(touch.target);
+    }
+    for (const touch of e.changedTouches) {
+      seenTargets.push(touch.target);
+    }
+  };
+  inp.addEventListener("touchmove", onTouchMove);
+  light1.addEventListener("touchmove", onTouchMove);
+  light2.addEventListener("touchmove", onTouchMove);
+
+  await new test_driver.Actions()
+    .addPointer("f1", "touch")
+    .addPointer("f2", "touch")
+    .addPointer("f3", "touch")
+    .pointerMove(0, 0, { origin: inp, sourceName: "f1" })
+    .pointerMove(0, 0, { origin: light1, sourceName: "f2" })
+    .pointerMove(0, 0, { origin: light2, sourceName: "f3" })
+    .pointerDown({ sourceName: "f1" })
+    .pointerDown({ sourceName: "f2" })
+    .pointerDown({ sourceName: "f3" })
+    .pointerMove(10, 10, { origin: inp, duration: 0, sourceName: "f1" })
+    .pointerMove(10, 10, { origin: light1, duration: 0, sourceName: "f2" })
+    .pointerMove(10, 10, { origin: light2, duration: 0, sourceName: "f3" })
+    .pointerUp({ sourceName: "f1" })
+    .pointerUp({ sourceName: "f2" })
+    .pointerUp({ sourceName: "f3" })
+    .send();
+
+  assert_greater_than(seenTargets.length, 0, "Expected touchmove events to fire");
+  for (const target of seenTargets) {
+    assert_true(
+      target === inp || target === light1 || target === light2 || target === document,
+      `Unexpected target leaked intra-flush: ${target && target.outerHTML}`
+    );
+  }
+}, "Mutating <input>.type during simultaneous multi-touch touchmove flush does not leak UA shadow nodes");
+</script>

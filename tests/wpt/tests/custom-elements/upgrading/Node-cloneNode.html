@@ -216,6 +216,56 @@ test(function () {
     assert_array_equals(calls, [instance]);
 }, 'Inserting an element must not try to upgrade a custom element when it had already failed to upgrade once');
 
+test(function () {
+    var shouldThrow = true;
+    var calls = [];
+    class MyCustomElement extends HTMLElement {
+        constructor() {
+            super();
+            calls.push(this);
+            if (shouldThrow)
+                throw 'bad';
+        }
+    }
+    customElements.define('my-custom-element-failed-creation', MyCustomElement);
+
+    var uncaughtError;
+    window.onerror = function (message, url, lineNumber, columnNumber, error) { uncaughtError = error; return true; }
+    var instance = document.createElement('my-custom-element-failed-creation');
+    assert_equals(uncaughtError, 'bad');
+    assert_true(instance instanceof HTMLUnknownElement);
+    assert_false(instance.matches(':defined'));
+
+    shouldThrow = false;
+    calls = [];
+    var clone = instance.cloneNode(false);
+    assert_array_equals(calls, [clone]);
+    assert_true(clone instanceof MyCustomElement);
+    assert_false(clone instanceof HTMLUnknownElement);
+    assert_true(clone.matches(':defined'));
+}, 'Node.prototype.cloneNode must create an upgradable HTMLElement when cloning an element whose custom element constructor threw');
+
+test(function () {
+    var instance = document.createElement('myunknown', { is: 'my-custom-element-is-unknown' });
+    assert_true(instance instanceof HTMLUnknownElement);
+    var clone = instance.cloneNode(false);
+    assert_true(clone instanceof HTMLUnknownElement);
+}, 'Node.prototype.cloneNode must keep HTMLUnknownElement when cloning an unknown element with an is value');
+
+test(function () {
+    var div = document.createElement('div');
+    div.innerHTML = '<foo is="foo"></foo>';
+    var parsed = div.firstChild;
+    var created = document.createElement('foo', { is: 'foo' });
+    for (var instance of [parsed, created]) {
+        assert_true(instance instanceof HTMLUnknownElement);
+        var clone = instance.cloneNode(false);
+        assert_true(clone instanceof HTMLUnknownElement);
+        assert_equals(clone.localName, 'foo');
+        assert_equals(clone.getAttribute('is'), instance.getAttribute('is'));
+    }
+}, 'Node.prototype.cloneNode must keep HTMLUnknownElement when cloning an unknown element whose is value matches its local name');
+
 </script>
 </body>
 </html>

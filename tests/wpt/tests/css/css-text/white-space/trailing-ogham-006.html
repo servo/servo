@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text level 3 Test: trailing ogham space in right-to-left and bidirectional text</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#white-space-phase-2">
+<link rel="match" href="reference/trailing-ogham-006-ref.html">
+<meta name="assert" content="A trailing ogham space mark is removed at the end of the line in right-to-left text, and in text whose direction differs from the direction of the line.">
+<style>
+div {
+    border: solid;
+    width: min-content;
+    margin: 1em 0;
+}
+</style>
+
+<p>Test passes if the three boxes below look the same as in the reference.
+
+<div dir=rtl>abc&#x1680;def</div>
+<div dir=rtl>&#x05D0;&#x05D1;&#x05D2;&#x1680;&#x05D3;&#x05D4;&#x05D5;</div>
+<div>&#x05D0;&#x05D1;&#x05D2;&#x1680;&#x05D3;&#x05D4;&#x05D5;</div>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SpellCheckCustomDictionary: not exposed outside secure contexts</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/12590">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+'use strict';
+
+setup(() => {
+  assert_false(isSecureContext, 'this test needs an insecure context');
+});
+
+test(() => {
+  assert_false('spellCheckCustomDictionary' in document);
+  assert_false('spellCheckCustomDictionary' in Document.prototype);
+}, 'document.spellCheckCustomDictionary is not exposed');
+
+test(() => {
+  assert_false('SpellCheckCustomDictionary' in self);
+}, 'The SpellCheckCustomDictionary interface is not exposed');
+</script>

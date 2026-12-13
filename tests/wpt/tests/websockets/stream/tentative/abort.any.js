@@ -4,6 +4,7 @@
 // META: global=window,worker
 // META: variant=?wss
 // META: variant=?wpt_flags=h2
+// META: variant=?wpt_flags=websocket-h3
 
 promise_test(async t => {
   const controller = new AbortController();

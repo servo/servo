@@ -758,3 +758,40 @@ promise_test(async t => {
   assert_greater_than(outputs, 0);
   encoder.close();
 }, 'reset() cancels queued configure() error and allows subsequent configuration');
+
+// Outputs already queued before reset() must not be delivered after a
+// configure() made from inside the output callback (w3c/webcodecs#755).
+promise_test(async t => {
+  const CONFIG = {codec: 'opus', sampleRate: 48000, numberOfChannels: 2};
+  let outputs = 0;
+  let flushAfterReset;
+  const encoder = new AudioEncoder({
+    output: () => {
+      if (++outputs == 1) {
+        encoder.reset();
+        encoder.configure(CONFIG);
+        // Resolves after every output queued before reset().
+        flushAfterReset = encoder.flush();
+      }
+    },
+    error: t.unreached_func('error'),
+  });
+  t.add_cleanup(() => {
+    if (encoder.state !== 'closed') {
+      encoder.close();
+    }
+  });
+  encoder.configure(CONFIG);
+
+  // Opus packets are 20 ms by default. Encode several at once, so that more
+  // outputs are pending when the first one resets the encoder.
+  const framesPerPacket = CONFIG.sampleRate * 20 / 1000;
+  const packets = 20;
+  const data = make_audio_data(
+      0, CONFIG.numberOfChannels, CONFIG.sampleRate, framesPerPacket * packets);
+  encoder.encode(data);
+  data.close();
+  await promise_rejects_dom(t, 'AbortError', encoder.flush());
+  await flushAfterReset;
+  assert_equals(outputs, 1, 'outputs, including those queued before reset()');
+}, 'no outputs from before reset() after reconfiguring in the output callback');

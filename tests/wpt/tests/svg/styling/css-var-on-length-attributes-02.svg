@@ -2,7 +2,7 @@
   <title>Usage of css var() on svg width and height attributes (units not specified)</title>
   <html:link rel="author" title="Divyansh Mangal" href="mailto:dmangal@microsoft.com"/>
   <html:link rel="help" href="https://github.com/web-platform-tests/wpt/pull/56390#issuecomment-3669058046"/>
-  <html:link rel="match" href="about:blank"/>
+  <html:link rel="match" href="/common/blank.html"/>
   <style>
     rect {
       --length: 100;

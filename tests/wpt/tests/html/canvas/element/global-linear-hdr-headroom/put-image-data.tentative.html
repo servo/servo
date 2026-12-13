@@ -1,0 +1,50 @@
+<!DOCTYPE HTML>
+<title>Canvas 2D putImageData ignores globalLinearHDRHeadroom</title>
+<link rel="help" href="https://github.com/whatwg/html/pull/11597">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const contexts = [
+  {
+    name: 'CanvasRenderingContext2D',
+    create: () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 4;
+      canvas.height = 4;
+      return canvas.getContext('2d', {
+        colorSpace: 'srgb-linear',
+        colorType: 'float16',
+      });
+    },
+  },
+  {
+    name: 'OffscreenCanvasRenderingContext2D',
+    create: () => new OffscreenCanvas(4, 4).getContext('2d', {
+      colorSpace: 'srgb-linear',
+      colorType: 'float16',
+    }),
+  },
+];
+
+for (const {name, create} of contexts) {
+  test(function() {
+    const ctx = create();
+    const settings = {colorSpace: 'srgb-linear', pixelFormat: 'rgba-float16'};
+    const expected = [2.0, 4.0, 0.5, 1.0];
+    const imageData = ctx.createImageData(1, 1, settings);
+    imageData.data.set(expected);
+
+    for (const headroom of [1, 2, Infinity]) {
+      ctx.fillStyle = 'black';
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.globalLinearHDRHeadroom = headroom;
+      ctx.putImageData(imageData, 0, 0);
+
+      const actual = ctx.getImageData(0, 0, 1, 1, settings);
+      assert_array_equals(
+          Array.from(actual.data), expected,
+          `putImageData ignores globalLinearHDRHeadroom = ${headroom}`);
+    }
+  }, `${name}: putImageData() ignores globalLinearHDRHeadroom`);
+}
+</script>

@@ -257,6 +257,25 @@
     @assert pixel 50,25 == 0,255,0,255;
   expected: green
 
+- name: 2d.fillStyle.parse.current.systemcolor
+  desc: currentColor resolves a system color from the canvas element
+  canvas_types: ['HtmlCanvas']
+  test_type: sync
+  size: [2, 1]
+  code: |
+    canvas.style.accentColor = 'initial';
+    canvas.style.color = 'AccentColor';
+
+    ctx.fillStyle = getComputedStyle(canvas).color;
+    ctx.fillRect(0, 0, 1, 1);
+
+    ctx.fillStyle = 'currentColor';
+    ctx.fillRect(1, 0, 1, 1);
+
+    assert_array_equals(
+        ctx.getImageData(1, 0, 1, 1).data,
+        ctx.getImageData(0, 0, 1, 1).data);
+
 - name: 2d.fillStyle.parse.current.stylesheet
   desc: currentColor should take into account color set by CSS stylesheet
   canvas_types: ['HtmlCanvas']
@@ -2505,6 +2524,87 @@
     @assert pixel 25,25 ==~ 236,116,0,255 +/- 3;
     @assert pixel 50,25 ==~ 208,170,0,255 +/- 3;
     @assert pixel 75,25 ==~ 159,214,0,255 +/- 3;
+
+- name: 2d.fillStyle.lightdark
+  desc: light-dark() works as color input
+  canvas_types: ['HtmlCanvas', 'OffscreenCanvas', 'Worker']
+  code: |
+    ctx.fillStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    @assert ctx.fillStyle === '#ff0000';
+
+- name: 2d.fillStyle.lightdark.colorscheme
+  desc: light-dark() picks the color matching the canvas color-scheme
+  canvas_types: ['HtmlCanvas']
+  code: |
+    canvas.setAttribute('style', 'color-scheme: light');
+    getComputedStyle(canvas).colorScheme;
+    ctx.fillStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    ctx.fillStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    @assert ctx.fillStyle === '#ff0000';
+    ctx.strokeStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    ctx.strokeStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    @assert ctx.strokeStyle === '#ff0000';
+    canvas.setAttribute('style', 'color-scheme: dark');
+    getComputedStyle(canvas).colorScheme;
+    ctx.fillStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    @assert ctx.fillStyle === '#0000ff';
+    ctx.strokeStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    @assert ctx.strokeStyle === '#0000ff';
+
+- name: 2d.strokeStyle.lightdark
+  desc: light-dark() works as color input
+  canvas_types: ['HtmlCanvas', 'OffscreenCanvas', 'Worker']
+  code: |
+    ctx.strokeStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+    @assert ctx.strokeStyle === '#ff0000';
+
+- name: 2d.gradient.lightdark
+  desc: light-dark() works as CanvasGradient color input
+  canvas_types: ['HtmlCanvas', 'OffscreenCanvas', 'Worker']
+  code: |
+    var g = ctx.createLinearGradient(0, 0, 100, 0);
+    g.addColorStop(0, '#f00');
+    g.addColorStop(1, 'light-dark(rgb(0, 255, 0), rgb(0, 0, 255))');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 100, 50);
+    @assert pixel 25,25 ==~ 191,64,0,255 +/- 3;
+    @assert pixel 50,25 ==~ 128,128,0,255 +/- 3;
+    @assert pixel 75,25 ==~ 64,191,0,255 +/- 3;
+
+- name: 2d.fillStyle.lightdark.invalid
+  desc: Malformed and context-dependent light-dark() is ignored by fillStyle/strokeStyle
+  canvas_types: ['HtmlCanvas', 'OffscreenCanvas', 'Worker']
+  code: |
+    ctx.fillStyle = '#00ff00';
+    ctx.fillStyle = 'light-dark(red)';
+    @assert ctx.fillStyle === '#00ff00';
+    ctx.fillStyle = 'light-dark(red, blue, green)';
+    @assert ctx.fillStyle === '#00ff00';
+    ctx.fillStyle = 'light-dark(red, notacolor)';
+    @assert ctx.fillStyle === '#00ff00';
+    ctx.fillStyle = 'light-dark(red, blue) extra';
+    @assert ctx.fillStyle === '#00ff00';
+    ctx.strokeStyle = '#00ff00';
+    ctx.strokeStyle = 'light-dark(red, blue) extra';
+    @assert ctx.strokeStyle === '#00ff00';
+
+- name: 2d.fillStyle.lightdark.dependent
+  desc: Computationally dependent light-dark() is rejected without a style context
+  canvas_types: ['OffscreenCanvas', 'Worker']
+  code: |
+    ctx.fillStyle = '#00ff00';
+    ctx.fillStyle = 'light-dark(rgb(calc(255 * 1em / 1px) 0 0), blue)';
+    @assert ctx.fillStyle === '#00ff00';
+
+- name: 2d.gradient.lightdark.invalid
+  desc: Malformed light-dark() throws SyntaxError in addColorStop()
+  canvas_types: ['HtmlCanvas', 'OffscreenCanvas', 'Worker']
+  code: |
+    var g = ctx.createLinearGradient(0, 0, 100, 0);
+    @assert throws SYNTAX_ERR g.addColorStop(0, 'light-dark(red)');
+    @assert throws SYNTAX_ERR g.addColorStop(0, 'light-dark(red, blue, green)');
+    @assert throws SYNTAX_ERR g.addColorStop(0, 'light-dark(red, notacolor)');
+    @assert throws SYNTAX_ERR g.addColorStop(0, 'light-dark(red, blue) extra');
 
 - name: 2d.gradient.colorInterpolationMethod
   desc: CSS color spaces work as a CanvasGradient color interpolation methods

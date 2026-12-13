@@ -61,4 +61,18 @@ test(() => {
     assert_true(observed.has('two'), 'inner and outer random-item() shared a random base value');
 }, 'auto random-item() nested inside auto random-item() have independent random base values');
 
+// {}-wrapped <random-key>: literal.
+test(() => {
+    target.style.color = 'green';
+    target.style.color = 'random-item({fixed 0}, rgb(1, 2, 3), blue)';
+    assert_equals(getComputedStyle(target).color, 'rgb(1, 2, 3)');
+}, 'random-item() accepts a {}-wrapped <random-key>');
+
+// {}-wrapped <random-key>: resolves after var() substitution.
+test(() => {
+    target.style.cssText =
+        '--key: fixed 0; color: random-item({var(--key)}, rgb(1, 2, 3), blue);';
+    assert_equals(getComputedStyle(target).color, 'rgb(1, 2, 3)');
+}, 'random-item() accepts a {}-wrapped <random-key> built from var()');
+
 </script>

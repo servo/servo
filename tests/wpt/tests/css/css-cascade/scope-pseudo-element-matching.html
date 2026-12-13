@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>@scope pseudo-element matching across nested scope activations</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scoped-styles">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#marker-pseudo">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body {
+    color: rgb(0, 128, 0);
+  }
+  #s {
+    display: inline list-item;
+  }
+  #s::before {
+    content: "x";
+  }
+  @scope (.a) {
+    :not(:scope)::before:not(:is()) {
+      color: rgb(255, 0, 0);
+      display: inline-block;
+      content-visibility: hidden;
+      outline-offset: 10px;
+    }
+    :scope.outer li:not(:scope)::marker {
+      unicode-bidi: bidi-override;
+    }
+    :scope:empty :not(:scope)::before {
+      content: "x";
+    }
+    #s:not(:scope)::marker {
+      unicode-bidi: bidi-override;
+    }
+  }
+  @scope (.s) {
+    li:not(:scope)::before:not(:is()) {
+      color: rgb(255, 0, 0);
+      outline-offset: 7px;
+    }
+  }
+</style>
+
+<div id="outer" class="a outer">
+  <div class="a">
+    <div class="a">
+      <span id="s">text</span>
+      <ol><li id="item">item</li></ol>
+      <div id="regular"></div>
+    </div>
+  </div>
+</div>
+
+<div class="s">
+  <div class="s">
+    <ul><li id="nested-scope-li">nested</li></ul>
+  </div>
+</div>
+<div class="s">
+  <ul><li id="single-scope-li">single</li></ul>
+</div>
+
+<script>
+test(() => {
+  const s = document.getElementById("s");
+  const markerStyle = getComputedStyle(s, "::marker");
+  assert_equals(markerStyle.color, "rgb(0, 128, 0)");
+  assert_equals(markerStyle.contentVisibility, "visible");
+  assert_equals(markerStyle.outlineOffset, "0px");
+  assert_equals(markerStyle.unicodeBidi, "bidi-override");
+
+  const beforeStyle = getComputedStyle(s, "::before");
+  assert_equals(beforeStyle.color, "rgb(255, 0, 0)");
+  assert_equals(beforeStyle.contentVisibility, "hidden");
+  assert_equals(beforeStyle.outlineOffset, "10px");
+}, "Failed ::before match in inner @scope activation does not match ::marker");
+
+test(() => {
+  const nestedLi = document.getElementById("nested-scope-li");
+  const singleLi = document.getElementById("single-scope-li");
+  const nestedMarkerStyle = getComputedStyle(nestedLi, "::marker");
+  const singleMarkerStyle = getComputedStyle(singleLi, "::marker");
+  assert_equals(nestedMarkerStyle.color, "rgb(0, 128, 0)");
+  assert_equals(nestedMarkerStyle.outlineOffset, "0px");
+  assert_equals(singleMarkerStyle.color, "rgb(0, 128, 0)");
+  assert_equals(singleMarkerStyle.outlineOffset, "0px");
+}, "Nested @scope roots do not apply ::before:not(:is()) properties to ::marker");
+
+test(() => {
+  const item = document.getElementById("item");
+  const markerStyle = getComputedStyle(item, "::marker");
+  assert_equals(markerStyle.color, "rgb(0, 128, 0)");
+  assert_equals(markerStyle.contentVisibility, "visible");
+  assert_equals(markerStyle.outlineOffset, "0px");
+  assert_equals(markerStyle.unicodeBidi, "bidi-override");
+}, "Backtracking across nested @scope roots still matches outer ::marker rule");
+
+test(() => {
+  const regular = document.getElementById("regular");
+  assert_equals(getComputedStyle(regular, "::before").content, "none");
+}, "Failed @scope activation does not generate ::before");
+</script>

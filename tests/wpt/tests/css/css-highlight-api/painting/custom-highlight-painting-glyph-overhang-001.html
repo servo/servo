@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Highlight API Test: highlight background must not clip preceding glyph ink</title>
+<link rel="help" href="https://crbug.com/465531995">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#highlight-painting">
+<link rel="match" href="custom-highlight-painting-glyph-overhang-001-ref.html">
+<meta name="assert" content="Highlight backgrounds are painted below all text, so a highlight background must not cover the ink of a preceding glyph that overflows into the highlighted range.">
+<style>
+  body {
+    margin: 0;
+  }
+  #text {
+    font: 100px monospace;
+    /* Pull "." (and its highlight background) into the ink of "P", the
+       same way kerning or a glyph overhang would. */
+    letter-spacing: -30px;
+  }
+  ::highlight(overhang) {
+    background-color: yellow;
+  }
+</style>
+<div id="text">P.</div>
+<script>
+  const text = document.getElementById('text').firstChild;
+  CSS.highlights.set('overhang', new Highlight(new StaticRange({
+    startContainer: text,
+    startOffset: 1,
+    endContainer: text,
+    endOffset: 2,
+  })));
+</script>

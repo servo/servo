@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!--
+  The site of a request is computed from registrable domain and scheme; the
+  port is irrelevant. This page runs on `https://{{host}}:{{ports[https][0]}}`
+  and navigates a window to the same host on `https://{{host}}:{{ports[https][1]}}`,
+  which must therefore be `same-site` (not `same-origin`, not `cross-site`).
+  https://w3c.github.io/webappsec-fetch-metadata/#http-headerdef-sec-fetch-site
+  https://html.spec.whatwg.org/multipage/browsers.html#same-site
+-->
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src=/fetch/metadata/resources/helper.js></script>
+<body>
+<script>
+  async_test(t => {
+    let w = window.open("https://{{host}}:{{ports[https][1]}}/fetch/metadata/resources/post-to-owner.py");
+    t.add_cleanup(_ => w.close());
+    window.addEventListener('message', t.step_func(e => {
+      if (e.source != w)
+        return;
+
+      assert_header_equals(e.data, {
+        "site": "same-site",
+        "user": "",
+        "mode": "navigate",
+        "dest": "document"
+      }, "Same-host different-port window, forced");
+      t.done();
+    }));
+  }, "Same-host different-port window, forced");
+</script>

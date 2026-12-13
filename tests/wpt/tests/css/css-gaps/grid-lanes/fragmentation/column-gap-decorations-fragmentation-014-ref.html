@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: column rule stops at shorter item end after track expansion across a fragmentainer break</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 300px; height: 120px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 140px; height: 120px; background: #cdd5e0; }
+  .col1 { left: 0; top: 0; width: 60px; background: #5b8def; }
+  .col2 { left: 80px; top: 0; width: 60px; background: #1f9d6b; }
+  .span { left: 0; top: 100px; width: 140px; height: 20px; background: rgb(138 109 240 / 50%); }
+  .column { left: 68px; top: 0; width: 4px; background: blue; }
+  .row { top: 88px; width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0">
+    <div class="col1" style="height: 120px"></div>
+    <div class="col2" style="height: 120px"></div>
+    <div class="column" style="height: 120px"></div>
+  </div>
+  <div class="fragment" style="left: 160px">
+    <div class="col1" style="height: 30px"></div>
+    <div class="col2" style="height: 80px"></div>
+    <div class="row" style="left: 0"></div>
+    <div class="row" style="left: 80px"></div>
+    <div class="column" style="height: 30px"></div>
+    <div class="span"></div>
+  </div>
+</div>

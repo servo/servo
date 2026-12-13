@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: last baseline of a multicol with continue: discard</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#discarding-content">
+<link rel="match" href="reference/discard-multicol-009-ref.html">
+<meta name="assert" content="The discarded spanner and content after the overflow columns do not provide the last baseline of the multicol container.">
+<style>
+.flex {
+  display: flex;
+  align-items: last baseline;
+  margin: 1em;
+}
+div.multicol {
+  font: 16px/20px monospace;
+  gap: 1ch;
+  width: 27ch;
+  columns: 3;
+  height: 2lh;
+  border: 1px solid;
+}
+.spanner {
+  column-span: all;
+  font-size: 32px;
+}
+.test { continue: discard; }
+</style>
+<p>Test passes if the two rows below are identical.
+<div class="flex">Baseline<div class="multicol test">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6<br>Line 7<div class="spanner">Spanner</div>Line 8</div></div>
+<div class="flex">Baseline<div class="multicol">Line 1<br>Line 2<br>Line 3<br>Line 4<br>Line 5<br>Line 6</div></div>

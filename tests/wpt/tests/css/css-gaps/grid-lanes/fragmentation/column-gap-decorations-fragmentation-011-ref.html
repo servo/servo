@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference: column and row rules with densely packed items across three grid lanes fragments</title>
+<style>
+  body { margin: 0; }
+  .multicol { position: relative; width: 700px; height: 100px; background: #eee; }
+  .multicol div { position: absolute; }
+  .fragment { top: 0; width: 220px; background: #cdd5e0; }
+  .item { width: 60px; background: #5b8def; }
+  .packed { width: 60px; background: #1f9d6b; }
+  .dense-span { left: 0; width: 140px; background: rgb(31 157 107 / 50%); }
+  .span { left: 0; width: 220px; background: rgb(138 109 240 / 50%); }
+  .column { width: 4px; background: blue; }
+  .row { width: 60px; height: 4px; background: gold; }
+</style>
+<div class="multicol">
+  <div class="fragment" style="left: 0; height: 100px">
+    <div class="item" style="left: 0; top: 0; height: 40px"></div>
+    <div class="packed" style="left: 80px; top: 0; height: 40px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 100px"></div>
+    <div class="row" style="left: 0; top: 48px"></div>
+    <div class="row" style="left: 80px; top: 48px"></div>
+    <div class="column" style="left: 68px; top: 0; height: 40px"></div>
+    <div class="column" style="left: 148px; top: 0; height: 100px"></div>
+    <div class="dense-span" style="top: 60px; height: 40px"></div>
+  </div>
+  <div class="fragment" style="left: 240px; height: 100px">
+    <div class="packed" style="left: 0; top: 40px; height: 60px"></div>
+    <div class="packed" style="left: 80px; top: 40px; height: 40px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 100px"></div>
+    <div class="row" style="left: 0; top: 28px"></div>
+    <div class="row" style="left: 80px; top: 28px"></div>
+    <div class="column" style="left: 68px; top: 40px; height: 60px"></div>
+    <div class="column" style="left: 148px; top: 0; height: 100px"></div>
+    <div class="dense-span" style="top: 0; height: 20px"></div>
+  </div>
+  <div class="fragment" style="left: 480px; height: 80px">
+    <div class="packed" style="left: 0; top: 0; height: 20px"></div>
+    <div class="item" style="left: 160px; top: 0; height: 20px"></div>
+    <div class="row" style="left: 0; top: 28px"></div>
+    <div class="row" style="left: 80px; top: 28px"></div>
+    <div class="row" style="left: 160px; top: 28px"></div>
+    <div class="column" style="left: 68px; top: 0; height: 20px"></div>
+    <div class="column" style="left: 148px; top: 0; height: 20px"></div>
+    <div class="span" style="top: 40px; height: 40px"></div>
+  </div>
+</div>

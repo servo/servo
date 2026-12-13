@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Selectors Invalidation: other elements after an id is added or removed</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#child-index">
+<link rel="help" href="https://drafts.csswg.org/selectors/#relational">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  p { width: 10px; }
+  .nth-child > :nth-child(2 of #x),
+  .nth-last-child > :nth-last-child(2 of #x) {
+    width: 20px;
+  }
+  .has-not { width: 10px; }
+  .has-not:has(> :not(#x)) { width: 30px; }
+  .has { width: 10px; }
+  .has:has(> #x) { width: 40px; }
+</style>
+<body>
+<script>
+function setUp(t, className, ids) {
+  const container = document.createElement("div");
+  container.className = className;
+  for (const id of ids) {
+    const p = document.createElement("p");
+    if (id)
+      p.id = id;
+    container.append(p);
+  }
+  document.body.append(container);
+  t.add_cleanup(() => container.remove());
+  return container;
+}
+
+function widths(elements) {
+  return elements.map(element => getComputedStyle(element).width);
+}
+
+test(t => {
+  const elements = [...setUp(t, "nth-child", ["", "x", "x"]).children];
+  assert_array_equals(widths(elements), ["10px", "10px", "20px"]);
+  elements[0].id = "x";
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+}, ":nth-child(2 of #x) after an earlier sibling gets id x");
+
+test(t => {
+  const elements = [...setUp(t, "nth-child", ["x", "x", "x"]).children];
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+  elements[0].removeAttribute("id");
+  assert_array_equals(widths(elements), ["10px", "10px", "20px"]);
+}, ":nth-child(2 of #x) after an earlier sibling loses id x");
+
+test(t => {
+  const elements = [...setUp(t, "nth-last-child", ["x", "x", ""]).children];
+  assert_array_equals(widths(elements), ["20px", "10px", "10px"]);
+  elements[2].id = "x";
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+}, ":nth-last-child(2 of #x) after a later sibling gets id x");
+
+test(t => {
+  const elements = [...setUp(t, "nth-last-child", ["x", "x", "x"]).children];
+  assert_array_equals(widths(elements), ["10px", "20px", "10px"]);
+  elements[2].removeAttribute("id");
+  assert_array_equals(widths(elements), ["20px", "10px", "10px"]);
+}, ":nth-last-child(2 of #x) after a later sibling loses id x");
+
+test(t => {
+  const container = setUp(t, "has-not", ["y"]);
+  assert_equals(getComputedStyle(container).width, "30px");
+  container.firstElementChild.id = "x";
+  assert_equals(getComputedStyle(container).width, "10px");
+}, ":has(> :not(#x)) after the only child gets id x");
+
+test(t => {
+  const container = setUp(t, "has-not", ["x"]);
+  assert_equals(getComputedStyle(container).width, "10px");
+  container.firstElementChild.removeAttribute("id");
+  assert_equals(getComputedStyle(container).width, "30px");
+}, ":has(> :not(#x)) after the only child loses id x");
+
+test(t => {
+  const container = setUp(t, "has", ["y"]);
+  assert_equals(getComputedStyle(container).width, "10px");
+  container.firstElementChild.id = "x";
+  assert_equals(getComputedStyle(container).width, "40px");
+}, ":has(> #x) after the only child gets id x");
+
+test(t => {
+  const container = setUp(t, "has", ["x"]);
+  assert_equals(getComputedStyle(container).width, "40px");
+  container.firstElementChild.id = "y";
+  assert_equals(getComputedStyle(container).width, "10px");
+}, ":has(> #x) after the only child's id changes from x to y");
+</script>

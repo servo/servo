@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>The validity of a select updates when options inside a wrapper element or an optgroup change</title>
+<link rel=help href="https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list">
+<link rel=help href="https://html.spec.whatwg.org/multipage/form-elements.html#placeholder-label-option">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<div id=log></div>
+<script>
+function createSelect(t, ...nodes) {
+  const select = document.createElement("select");
+  select.required = true;
+  select.append(...nodes);
+  document.body.append(select);
+  t.add_cleanup(() => select.remove());
+  return select;
+}
+
+function assert_valid(select, expected, description) {
+  assert_equals(select.checkValidity(), expected, description);
+  assert_equals(select.matches(":invalid"), !expected, `${description} (:invalid)`);
+}
+
+test(t => {
+  const div = document.createElement("div");
+  const select = createSelect(t, new Option("Placeholder", ""), div);
+  assert_valid(select, false, "The placeholder label option is selected");
+
+  const option = new Option("a", "a", false, true);
+  div.append(option);
+  assert_equals(select.value, "a");
+  assert_valid(select, true, "After inserting a selected option into the wrapper");
+
+  option.remove();
+  assert_equals(select.value, "");
+  assert_valid(select, false, "After removing that option again");
+}, "Inserting and removing a selected option inside a wrapper element");
+
+test(t => {
+  const div = document.createElement("div");
+  const select = createSelect(t, new Option("Placeholder", ""), div);
+  assert_valid(select, false, "The placeholder label option is selected");
+
+  div.innerHTML = "<option selected>a</option>";
+  assert_equals(select.value, "a");
+  assert_valid(select, true, "After replacing the children of the wrapper with a selected option");
+
+  div.textContent = "";
+  assert_equals(select.value, "");
+  assert_valid(select, false, "After removing the children of the wrapper again");
+}, "Replacing the children of a wrapper element");
+
+test(t => {
+  const first = document.createElement("div");
+  const second = document.createElement("div");
+  first.append(new Option("Placeholder", ""));
+  const option = new Option("Empty", "", false, true);
+  second.append(option);
+  const select = createSelect(t, first, second);
+  assert_valid(select, true, "The selected option with an empty value is not the first option");
+
+  first.moveBefore(option, first.firstChild);
+  assert_equals(select.selectedIndex, 0);
+  assert_valid(select, false, "After moving it in front of the first option, it is the placeholder label option");
+
+  second.moveBefore(option, null);
+  assert_equals(select.selectedIndex, 1);
+  assert_valid(select, true, "After moving it back");
+}, "Moving a selected option with an empty value between wrapper elements");
+
+test(t => {
+  const optgroup = document.createElement("optgroup");
+  const select = createSelect(t, new Option("Placeholder", ""), optgroup);
+  assert_valid(select, false, "The placeholder label option is selected");
+
+  const option = new Option("a", "a", false, true);
+  optgroup.append(option);
+  assert_equals(select.value, "a");
+  assert_valid(select, true, "After inserting a selected option into the optgroup");
+
+  option.remove();
+  assert_equals(select.value, "");
+  assert_valid(select, false, "After removing that option again");
+}, "Inserting and removing a selected option inside an optgroup");
+
+test(t => {
+  const div = document.createElement("div");
+  const select = createSelect(t, new Option("Placeholder", ""), div);
+  assert_valid(select, false, "The placeholder label option is selected");
+
+  const optgroup = document.createElement("optgroup");
+  optgroup.append(new Option("a", "a", false, true));
+  div.append(optgroup);
+  assert_equals(select.value, "a");
+  assert_valid(select, true, "After inserting an optgroup containing a selected option into the wrapper");
+
+  optgroup.remove();
+  assert_equals(select.value, "");
+  assert_valid(select, false, "After removing that optgroup again");
+}, "Inserting and removing an optgroup inside a wrapper element");
+
+test(t => {
+  const div = document.createElement("div");
+  const placeholder = new Option("Placeholder", "");
+  const optgroup = document.createElement("optgroup");
+  div.append(placeholder, optgroup);
+  const select = createSelect(t, div);
+  assert_valid(select, false, "The placeholder label option is selected");
+
+  optgroup.moveBefore(placeholder, null);
+  assert_true(placeholder.selected);
+  assert_valid(select, true, "After moving it into the optgroup, it is no longer the placeholder label option");
+
+  div.moveBefore(placeholder, optgroup);
+  assert_true(placeholder.selected);
+  assert_valid(select, false, "After moving it out of the optgroup again");
+}, "Moving the placeholder label option into and out of an optgroup inside a wrapper element");
+</script>

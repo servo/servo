@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  .red .target { color: rgb(255, 0, 0); }
+  .with-before::before { content: "x"; color: rgb(0, 128, 0); }
+  .hidden { display: none; }
+</style>
+
+<div id="oldParent"></div>
+<div id="newParent"></div>
+<div id="hiddenParent" class="hidden"></div>
+
+<script>
+test(() => {
+  const oldParent = document.getElementById('oldParent');
+  const newParent = document.getElementById('newParent');
+  oldParent.textContent = '';
+  newParent.textContent = '';
+
+  const moved = document.createElement('div');
+  const target = document.createElement('span');
+  target.className = 'target';
+  moved.appendChild(target);
+  oldParent.appendChild(moved);
+  getComputedStyle(target).color;
+
+  // Make `moved` the sole StyleInvalidationRoot, then move it before style
+  // invalidation runs. Old parent's ChildNeedsStyleInvalidation bits must be
+  // cleared so subsequent invalidations do not violate root invariants.
+  moved.classList.add('red');
+  newParent.moveBefore(moved, null);
+
+  // Trigger another invalidation on oldParent to exercise AssertRootNodeInvariants.
+  oldParent.classList.add('red');
+  assert_equals(getComputedStyle(target).color, 'rgb(255, 0, 0)');
+  oldParent.classList.remove('red');
+}, 'moveBefore() of StyleInvalidationRoot clears old parent invalidation bits');
+
+test(() => {
+  const oldParent = document.getElementById('oldParent');
+  const newParent = document.getElementById('newParent');
+  oldParent.textContent = '';
+  newParent.textContent = '';
+
+  const moved = document.createElement('div');
+  const inner = document.createElement('span');
+  moved.appendChild(inner);
+  oldParent.appendChild(moved);
+  getComputedStyle(inner).color;
+
+  // Make `inner` the sole StyleRecalcRoot, then move `moved` to a visible
+  // destination before style recalc runs.
+  inner.style.color = 'rgb(0, 0, 255)';
+  newParent.moveBefore(moved, null);
+
+  // Trigger style recalc on oldParent as well to exercise root invariants.
+  oldParent.style.paddingLeft = '1px';
+  assert_equals(getComputedStyle(inner).color, 'rgb(0, 0, 255)');
+  oldParent.style.paddingLeft = '';
+}, 'moveBefore() of StyleRecalcRoot into visible container updates recalc root');
+
+test(() => {
+  const oldParent = document.getElementById('oldParent');
+  const hiddenParent = document.getElementById('hiddenParent');
+  oldParent.textContent = '';
+  hiddenParent.textContent = '';
+
+  const moved = document.createElement('div');
+  const inner = document.createElement('span');
+  moved.appendChild(inner);
+  oldParent.appendChild(moved);
+  getComputedStyle(inner).color;
+
+  // Make `inner` the sole StyleRecalcRoot, then move `moved` into a
+  // display:none container. Must not leave stale child-dirty bits on
+  // oldParent or crash in StyleRecalcRoot::SubtreeModified on hiddenParent.
+  inner.style.color = 'rgb(0, 0, 255)';
+  hiddenParent.moveBefore(moved, null);
+
+  oldParent.style.paddingLeft = '2px';
+  assert_equals(getComputedStyle(hiddenParent).display, 'none');
+  oldParent.style.paddingLeft = '';
+}, 'moveBefore() of StyleRecalcRoot into display:none container clears recalc root');
+
+test(() => {
+  const oldParent = document.getElementById('oldParent');
+  const hiddenParent = document.getElementById('hiddenParent');
+  oldParent.textContent = '';
+  hiddenParent.textContent = '';
+
+  const moved = document.createElement('div');
+  moved.className = 'with-before';
+  oldParent.appendChild(moved);
+  getComputedStyle(moved, '::before').color;
+
+  // Dirty the ::before PseudoElement itself (making the PseudoElement the
+  // StyleRecalcRoot) via a Web Animation, then move `moved` into display:none.
+  const anim = moved.animate(
+      { color: ['rgb(255, 0, 0)', 'rgb(0, 0, 255)'] },
+      { duration: 1000, pseudoElement: '::before' });
+  anim.currentTime = 500;
+  hiddenParent.moveBefore(moved, null);
+
+  oldParent.style.paddingLeft = '3px';
+  assert_equals(getComputedStyle(hiddenParent).display, 'none');
+  oldParent.style.paddingLeft = '';
+  anim.cancel();
+}, 'moveBefore() with dirty pseudo-element into display:none container clears recalc root');
+</script>

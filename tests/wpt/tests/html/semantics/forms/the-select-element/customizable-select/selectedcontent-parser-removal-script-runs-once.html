@@ -8,13 +8,27 @@
 <script src="/resources/testharnessreport.js"></script>
 <script>
   window.runs = 0;
+  window.reconnectedInlineRuns = 0;
+  window.reconnectedExternalRuns = 0;
 </script>
 <select>
   <button><selectedcontent></selectedcontent></button>
   <b><div><option selected>one</option></b></div>
   <option selected><script>runs++</script><span>two</span></option>
 </select>
+<select id="reconnected-scripts">
+  <button>
+    <selectedcontent id="target">
+      <b><option selected><div id="moved">
+        <script>window.reconnectedInlineRuns++;</script>
+        <script src="data:text/javascript,window.reconnectedExternalRuns++"></script>
+      </b></div></option>
+    </selectedcontent>
+  </button>
+</select>
 <script>
+  const loadPromise = new Promise(resolve => window.addEventListener("load", resolve));
+
   test(() => {
     assert_equals(document.querySelector("select div").parentNode,
                   document.querySelector("select"),
@@ -23,4 +37,15 @@
     assert_equals(document.querySelector("selectedcontent span")?.textContent, "two",
                   "selectedcontent should contain the selected option");
   }, "An option removed by the parser doesn't cause a not-yet-run script in a selected option to be cloned");
+
+  promise_test(async () => {
+    await loadPromise;
+    assert_equals(document.getElementById("moved").parentNode,
+                  document.getElementById("target"),
+                  "The adoption agency algorithm should have reconnected the script container");
+    assert_equals(reconnectedInlineRuns, 1,
+                  "The reconnected inline script should run exactly once");
+    assert_equals(reconnectedExternalRuns, 1,
+                  "The reconnected external script should run exactly once");
+  }, "Parser-inserted scripts disconnected by selectedcontent and reconnected by the adoption agency algorithm execute without CSP");
 </script>

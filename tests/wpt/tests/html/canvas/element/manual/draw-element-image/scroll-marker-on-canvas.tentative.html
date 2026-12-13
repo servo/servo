@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<title>HTML-in-Canvas: ::scroll-marker on content=drawable canvas keeps display and position</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-5/#scroll-marker-pseudo">
+<link rel="match" href="/css/reference/ref-filled-green-100px-square.xht">
+<style>
+  #scroller {
+    overflow: hidden;
+    scroll-marker-group: before;
+    width: 0;
+    height: 0;
+  }
+  #scroller::scroll-marker-group {
+    display: block;
+    position: relative;
+    width: 100px;
+    height: 100px;
+    font-size: 0;
+    line-height: 0;
+    background: red;
+  }
+  #c1::scroll-marker,
+  #c2::scroll-marker {
+    content: "";
+    display: inline-block;
+    vertical-align: top;
+    width: 50px;
+    height: 50px;
+    background: green;
+  }
+  #c3::scroll-marker {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50px;
+    width: 50px;
+    height: 50px;
+    background: green;
+  }
+  #c4::scroll-marker {
+    content: "";
+    display: block;
+    position: relative;
+    left: 50px;
+    width: 50px;
+    height: 50px;
+    background: green;
+  }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div id="scroller">
+  <canvas id="c1" content="drawable"></canvas>
+  <canvas id="c2" content="drawable"></canvas>
+  <canvas id="c3" content="drawable"></canvas>
+  <canvas id="c4" content="drawable"></canvas>
+</div>
