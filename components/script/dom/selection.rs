@@ -27,7 +27,7 @@ use crate::dom::bindings::codegen::Bindings::SelectionBinding::{
     GetComposedRangesOptions, SelectionMethods,
 };
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
-use crate::dom::bindings::inheritance::Castable;
+use crate::dom::bindings::inheritance::{Castable, ElementTypeId, HTMLElementTypeId, NodeTypeId};
 use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom};
@@ -1466,23 +1466,14 @@ impl SelectionMethods<crate::DomTypeHolder> for Selection {
         else {
             return DOMString::new();
         };
+        if visible_selection.is_collapsed() {
+            return DOMString::new();
+        }
 
         let mut user_select_cache = Default::default();
         let mut string = DOMString::new();
         for node in visible_selection.traversal() {
-            let Some(character_data) = node.downcast::<CharacterData>() else {
-                continue;
-            };
-
-            if node.used_user_select(cx.no_gc(), &mut user_select_cache) == UsedUserSelect::None {
-                continue;
-            }
-
-            let range = visible_selection.range_for_character_data(character_data);
-            let Some(text) = character_data.rendered_text(range) else {
-                continue;
-            };
-            string.push_str(&text);
+            visible_selection.append_rendered_node_text(&node, &mut user_select_cache, &mut string);
         }
 
         string
@@ -1715,8 +1706,45 @@ impl<'no_gc> FlatTreeSelection<'no_gc> {
         })
     }
 
+    /// Return whether the start and end boundaries in the flat tree are identical.
     fn is_collapsed(&self) -> bool {
         self.start.container == self.end.container && self.start.offset == self.end.offset
+    }
+
+    /// Append the rendered text contributed by `node` within this selection to `output`,
+    /// skipping nodes whose `user-select` resolves to `none`.
+    fn append_rendered_node_text(
+        &self,
+        node: &Node,
+        user_select_cache: &mut FxHashMap<UnrootedDom<'no_gc, Node>, UsedUserSelect>,
+        output: &mut DOMString,
+    ) {
+        if node.used_user_select(self.no_gc, user_select_cache) == UsedUserSelect::None {
+            return;
+        }
+        match node.type_id() {
+            NodeTypeId::CharacterData(_) => {
+                let character_data = node
+                    .downcast::<CharacterData>()
+                    .expect("NodeTypeId::CharacterData should downcast to CharacterData");
+                self.append_character_data_text(character_data, output);
+            },
+            NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLBRElement))
+                if node.is_being_rendered(None) =>
+            {
+                output.push_str("\n")
+            },
+            _ => {},
+        }
+    }
+
+    /// Append the rendered text slice of `character_data` bounded by this selection to `output`.
+    fn append_character_data_text(&self, character_data: &CharacterData, output: &mut DOMString) {
+        let range = self.range_for_character_data(character_data);
+        let Some(text) = character_data.rendered_text(range) else {
+            return;
+        };
+        output.push_str(&text);
     }
 
     fn range_for_character_data(&self, character_data: &CharacterData) -> RangeAny<Utf32CodeUnits> {
