@@ -1521,7 +1521,9 @@ pub fn run_content_process(token: String) {
             FetchThread::exit();
         },
         UnprivilegedContent::ServiceWorker(content) => {
-            content.start::<ServiceWorkerManager>();
+            content.start::<ServiceWorkerManager>(Arc::new(ImageCacheFactoryImpl::new(
+                resources::read_bytes(resources::Resource::BrokenImageIcon),
+            )));
         },
         UnprivilegedContent::SharedWorker(content) => {
             media_platform::init();

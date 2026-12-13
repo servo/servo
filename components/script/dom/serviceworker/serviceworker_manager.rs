@@ -14,7 +14,9 @@ use std::thread::{self, JoinHandle};
 
 use crossbeam_channel::{Sender, select, unbounded};
 use fonts::{FontContext, SystemFontServiceProxy};
+use net_traits::image_cache::{ImageCache, ImageCacheFactory};
 use net_traits::{CoreResourceMsg, CustomResponseMediator};
+use paint_api::CrossProcessPaintApi;
 use servo_base::generic_channel::{self, GenericCallback, GenericSender, RoutedReceiver};
 use servo_base::id::{PipelineNamespace, ServiceWorkerId, ServiceWorkerRegistrationId};
 use servo_config::pref;
@@ -30,6 +32,7 @@ use crate::dom::serviceworkerglobalscope::{
     ServiceWorkerControlMsg, ServiceWorkerGlobalScope, ServiceWorkerScriptMsg,
 };
 use crate::dom::serviceworkerregistration::longest_prefix_match;
+use crate::event_loop::svg_font::SvgFontResolver;
 use crate::runtime::script_runtime::ThreadSafeJSContext;
 
 enum Message {
@@ -315,6 +318,10 @@ pub struct ServiceWorkerManager {
     resource_receiver: RoutedReceiver<CustomResponseMediator>,
     /// A shared [`FontContext`] to use for all service workers spawned by this [`ServiceWorkerManager`].
     font_context: Arc<FontContext>,
+    /// Image factory used to provide each service worker with their own image cache.
+    image_cache_factory: Arc<dyn ImageCacheFactory>,
+    /// A shared [`CrossProcessPaintApi`] to use for all service workers spawned by this [`ServiceWorkerManager`].
+    paint_api: CrossProcessPaintApi,
 }
 
 impl ServiceWorkerManager {
@@ -324,6 +331,8 @@ impl ServiceWorkerManager {
         from_constellation_receiver: RoutedReceiver<ServiceWorkerMsg>,
         resource_port: RoutedReceiver<CustomResponseMediator>,
         font_context: Arc<FontContext>,
+        paint_api: CrossProcessPaintApi,
+        image_cache_factory: Arc<dyn ImageCacheFactory>,
     ) -> ServiceWorkerManager {
         // Install a pipeline-namespace in the current thread.
         PipelineNamespace::auto_install();
@@ -335,6 +344,8 @@ impl ServiceWorkerManager {
             own_port: from_constellation_receiver,
             resource_receiver: resource_port,
             font_context,
+            paint_api,
+            image_cache_factory,
         }
     }
 
@@ -852,6 +863,13 @@ impl ServiceWorkerManager {
                     .clone()
                     .expect("Update job should have scope things.");
 
+                let image_cache = self.image_cache_factory.create(
+                    scope_things.webview_id,
+                    scope_things.init.pipeline_id,
+                    &self.paint_api,
+                    Arc::new(SvgFontResolver::new(self.font_context.clone())),
+                );
+
                 // Very roughly steps 5 to 18.
                 // TODO: implement all steps precisely.
                 let (new_worker, join_handle, control_sender, context, closing) =
@@ -861,6 +879,7 @@ impl ServiceWorkerManager {
                         job.scope_url.clone(),
                         scope_things,
                         self.font_context.clone(),
+                        image_cache,
                     );
 
                 // Since we've just started the worker thread, ensure we can shut it down later.
@@ -916,6 +935,7 @@ fn update_serviceworker(
     scope_url: ServoUrl,
     mut scope_things: ScopeThings,
     font_context: Arc<FontContext>,
+    image_cache: Arc<dyn ImageCache>,
 ) -> (
     ServiceWorker,
     JoinHandle<()>,
@@ -977,6 +997,7 @@ fn update_serviceworker(
         context_sender,
         closing.clone(),
         font_context,
+        image_cache,
         worker_id,
     );
 
@@ -994,7 +1015,11 @@ fn update_serviceworker(
 }
 
 impl ServiceWorkerManagerFactory for ServiceWorkerManager {
-    fn create(sw_senders: SWManagerSenders, origin: ImmutableOrigin) {
+    fn create(
+        sw_senders: SWManagerSenders,
+        origin: ImmutableOrigin,
+        image_cache_factory: Arc<dyn ImageCacheFactory>,
+    ) {
         let (resource_chan, resource_port) = generic_channel::channel().unwrap();
 
         let SWManagerSenders {
@@ -1014,7 +1039,7 @@ impl ServiceWorkerManagerFactory for ServiceWorkerManager {
 
         let font_context = Arc::new(FontContext::new(
             SystemFontServiceProxy::new(&system_font_service_sender),
-            paint_api,
+            paint_api.clone(),
             resource_threads,
         ));
 
@@ -1025,6 +1050,8 @@ impl ServiceWorkerManagerFactory for ServiceWorkerManager {
                 from_constellation,
                 resource_port,
                 font_context,
+                paint_api,
+                image_cache_factory,
             )
             .handle_message()
         };

@@ -20,6 +20,7 @@ use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use net_traits::CustomResponseMediator;
 use net_traits::blob_url_store::UrlWithBlobClaim;
+use net_traits::image_cache::ImageCache;
 use net_traits::request::{
     CredentialsMode, Destination, InsecureRequestsPolicy, ParserMetadata, Referrer, RequestBuilder,
 };
@@ -179,6 +180,10 @@ pub(crate) struct ServiceWorkerGlobalScope {
     #[no_trace]
     scope_url: ServoUrl,
 
+    #[ignore_malloc_size_of = "ImageCache"]
+    #[no_trace]
+    image_cache: Arc<dyn ImageCache>,
+
     /// A receiver of control messages,
     /// currently only used to signal shutdown.
     #[no_trace]
@@ -254,6 +259,7 @@ impl ServiceWorkerGlobalScope {
         control_receiver: Receiver<ServiceWorkerControlMsg>,
         closing: Arc<AtomicBool>,
         font_context: Arc<FontContext>,
+        image_cache: Arc<dyn ImageCache>,
         worker_id: ServiceWorkerId,
     ) -> ServiceWorkerGlobalScope {
         ServiceWorkerGlobalScope {
@@ -280,6 +286,7 @@ impl ServiceWorkerGlobalScope {
             control_receiver,
             worker_id,
             registration_id,
+            image_cache,
             cookie_store: Default::default(),
         }
     }
@@ -299,6 +306,7 @@ impl ServiceWorkerGlobalScope {
         control_receiver: Receiver<ServiceWorkerControlMsg>,
         closing: Arc<AtomicBool>,
         font_context: Arc<FontContext>,
+        image_cache: Arc<dyn ImageCache>,
         debugger_global: Option<&WorkerDebuggerGlobalScope>,
         worker_id: ServiceWorkerId,
         cx: &mut JSContext,
@@ -317,6 +325,7 @@ impl ServiceWorkerGlobalScope {
             control_receiver,
             closing,
             font_context,
+            image_cache,
             worker_id,
         ));
         let scope = ServiceWorkerGlobalScopeBinding::Wrap::<crate::DomTypeHolder>(
@@ -347,6 +356,7 @@ impl ServiceWorkerGlobalScope {
         context_sender: Sender<ThreadSafeJSContext>,
         closing: Arc<AtomicBool>,
         font_context: Arc<FontContext>,
+        image_cache: Arc<dyn ImageCache>,
         worker_id: ServiceWorkerId,
     ) -> JoinHandle<()> {
         let ScopeThings {
@@ -431,6 +441,7 @@ impl ServiceWorkerGlobalScope {
                     control_receiver,
                     closing,
                     font_context,
+                    image_cache,
                     debugger_global_for_scope,
                     worker_id,
                     cx,
@@ -626,6 +637,10 @@ impl ServiceWorkerGlobalScope {
 
     pub(crate) fn scope_url(&self) -> ServoUrl {
         self.scope_url.clone()
+    }
+
+    pub(crate) fn image_cache(&self) -> Arc<dyn ImageCache> {
+        self.image_cache.clone()
     }
 }
 
