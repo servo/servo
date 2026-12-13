@@ -107,7 +107,7 @@ pub extern "C" fn Java_org_servo_servoview_JNIServo_init<'local>(
             // Show JS errors by default.
             "script::dom::bindings::error",
             // Show GL errors by default.
-            "servo_canvas::webgl_thread",
+            "webgl::webgl_thread",
             "paint::paint",
             "servo_constellation::constellation",
         ];
