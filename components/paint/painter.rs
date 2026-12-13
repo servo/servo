@@ -1131,9 +1131,11 @@ impl Painter {
     }
 
     pub(crate) fn generate_frame_for_script(&mut self) {
+        // If canvas images for this rendering update are still in flight,
+        // return and let `update_images` generate the frame.
         self.frame_delayer.set_pending_frame(true);
 
-        if !self.frame_delayer.needs_new_frame() {
+        if !self.frame_delayer.ready_to_generate_frame() {
             return;
         }
 
@@ -1214,7 +1216,7 @@ impl Painter {
             }
         }
 
-        if self.frame_delayer.needs_new_frame() {
+        if self.frame_delayer.ready_to_generate_frame() {
             self.frame_delayer.set_pending_frame(false);
             self.generate_frame(&mut txn, RenderReasons::SCENE);
             let waiting_pipelines = self.frame_delayer.take_waiting_pipelines();
@@ -1667,7 +1669,10 @@ impl FrameDelayer {
         self.waiting_pipelines.insert(pipeline_id);
     }
 
-    pub(crate) fn needs_new_frame(&self) -> bool {
+    /// Whether it is time to request WebRender to build a frame. This is true
+    /// when there is a frame pending to generate and the `Painter` is not waiting on
+    /// any pending canvas results.
+    pub(crate) fn ready_to_generate_frame(&self) -> bool {
         self.pending_frame && self.pending_canvas_images.is_empty()
     }
 
