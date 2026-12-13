@@ -7,7 +7,7 @@ use js::jsval::UndefinedValue;
 use js::rust::HandleValue as SafeHandleValue;
 
 use super::readablestream::ReaderType;
-use crate::dom::bindings::error::{Error, ErrorToJsval, Fallible};
+use crate::dom::bindings::error::{Error, ErrorToJsval};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
 use crate::dom::globalscope::GlobalScope;
@@ -80,7 +80,7 @@ pub(crate) trait ReadableStreamGenericReader {
     }
 
     /// <https://streams.spec.whatwg.org/#readable-stream-reader-generic-release>
-    fn generic_release(&self, cx: &mut JSContext) -> Fallible<()> {
+    fn generic_release(&self, cx: &mut JSContext) {
         // Let stream be reader.[[stream]].
 
         // Assert: stream is not undefined.
@@ -126,7 +126,6 @@ pub(crate) trait ReadableStreamGenericReader {
             // Set reader.[[stream]] to undefined.
             self.set_stream(None);
         }
-        Ok(())
     }
 
     /// <https://streams.spec.whatwg.org/#generic-reader-closed>

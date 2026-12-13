@@ -254,9 +254,9 @@ impl ReadableStreamBYOBReader {
     }
 
     /// <https://streams.spec.whatwg.org/#abstract-opdef-readablestreambyobreaderrelease>
-    pub(crate) fn release(&self, cx: &mut JSContext) -> Fallible<()> {
+    pub(crate) fn release(&self, cx: &mut JSContext) {
         // Perform ! ReadableStreamReaderGenericRelease(reader).
-        self.generic_release(cx).expect("Generic release failed");
+        self.generic_release(cx);
         // Let e be a new TypeError exception.
         rooted!(&in(cx) let mut error = UndefinedValue());
         Error::Type(c"Reader is released".to_owned()).to_jsval(
@@ -267,7 +267,6 @@ impl ReadableStreamBYOBReader {
 
         // Perform ! ReadableStreamBYOBReaderErrorReadIntoRequests(reader, e).
         self.error_read_into_requests(cx, error.handle());
-        Ok(())
     }
 
     /// <https://streams.spec.whatwg.org/#abstract-opdef-readablestreambyobreadererrorreadintorequests>
@@ -513,7 +512,8 @@ impl ReadableStreamBYOBReaderMethods<crate::DomTypeHolder> for ReadableStreamBYO
         }
 
         // Perform !ReadableStreamBYOBReaderRelease(this).
-        self.release(cx)
+        self.release(cx);
+        Ok(())
     }
 
     /// <https://streams.spec.whatwg.org/#generic-reader-closed>

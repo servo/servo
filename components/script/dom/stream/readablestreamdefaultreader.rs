@@ -245,9 +245,7 @@ impl ReadRequest {
                 let bytes = mem::take(&mut *bytes.borrow_mut());
                 (success_steps)(cx, bytes);
 
-                reader
-                    .release(cx)
-                    .expect("Releasing the read-all-bytes reader should succeed");
+                reader.release(cx);
             },
         }
     }
@@ -276,9 +274,7 @@ impl ReadRequest {
                 // Step 1. Call failureSteps with e.
                 (failure_steps)(cx, e);
 
-                reader
-                    .release(cx)
-                    .expect("Releasing the read-all-bytes reader should succeed");
+                reader.release(cx);
             },
         }
     }
@@ -468,9 +464,9 @@ impl ReadableStreamDefaultReader {
     }
 
     /// <https://streams.spec.whatwg.org/#abstract-opdef-readablestreamdefaultreaderrelease>
-    pub(crate) fn release(&self, cx: &mut js::context::JSContext) -> Fallible<()> {
+    pub(crate) fn release(&self, cx: &mut js::context::JSContext) {
         // Perform ! ReadableStreamReaderGenericRelease(reader).
-        self.generic_release(cx).expect("Generic release failed");
+        self.generic_release(cx);
         // Let e be a new TypeError exception.
         rooted!(&in(cx) let mut error = UndefinedValue());
         Error::Type(c"Reader is released".to_owned()).to_jsval(
@@ -481,7 +477,6 @@ impl ReadableStreamDefaultReader {
 
         // Perform ! ReadableStreamDefaultReaderErrorReadRequests(reader, e).
         self.error_read_requests(cx, error.handle());
-        Ok(())
     }
 
     fn take_read_requests(&self) -> VecDeque<ReadRequest> {
@@ -704,7 +699,8 @@ impl ReadableStreamDefaultReaderMethods<crate::DomTypeHolder> for ReadableStream
         }
 
         // Step 2: Perform !ReadableStreamDefaultReaderRelease(this).
-        self.release(cx)
+        self.release(cx);
+        Ok(())
     }
 
     /// <https://streams.spec.whatwg.org/#generic-reader-closed>
