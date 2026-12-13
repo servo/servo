@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<head>
+  <title>A below-viewport iframe stays deferred when loading changes to 'LAZY'</title>
+  <link rel="help" href="https://html.spec.whatwg.org/multipage/urls-and-fetching.html#lazy-loading-attributes">
+  <link rel="help" href="https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#enumerated-attribute">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+</head>
+
+<body>
+  <div style="height:1000vh;"></div>
+  <iframe id="below_viewport" loading="lazy" srcdoc="<body>loaded</body>"></iframe>
+
+<script>
+  const t = async_test("A below-viewport iframe stays deferred when loading changes to 'LAZY'");
+  const iframe = document.querySelector('#below_viewport');
+  iframe.onload = t.unreached_func("The iframe should not load before the window load event");
+
+  window.addEventListener('load', t.step_func(() => {
+    iframe.onload = t.unreached_func("'LAZY' is the Lazy state, so the iframe should stay deferred");
+    iframe.setAttribute('loading', 'LAZY');
+
+    t.step_timeout(() => {
+      iframe.onload = t.step_func_done();
+      iframe.scrollIntoView();
+    }, 1000);
+  }));
+</script>
+</body>

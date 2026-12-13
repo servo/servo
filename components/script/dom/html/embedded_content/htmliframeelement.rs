@@ -1213,7 +1213,7 @@ impl VirtualMethods for HTMLIFrameElement {
             local_name!("loading") => {
                 // https://html.spec.whatwg.org/multipage/#attr-iframe-loading
                 // > When the loading attribute's state is changed to the Eager state, the user agent must run these steps:
-                if !mutation.is_removal() && &**attr.value() == "lazy" {
+                if !mutation.is_removal() && attr.value().eq_ignore_ascii_case("lazy") {
                     return;
                 }
 
