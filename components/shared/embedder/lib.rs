@@ -30,13 +30,13 @@ use http::{HeaderMap, Method, StatusCode};
 use log::warn;
 use malloc_size_of::malloc_size_of_is_0;
 use malloc_size_of_derive::MallocSizeOf;
-use pixels::SharedRasterImage;
+use pixels::{Multiply, SharedRasterImage, transform_inplace};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use servo_base::Epoch;
 use servo_base::generic_channel::{
     GenericCallback, GenericSender, GenericSharedMemory, SendResult,
 };
-use servo_base::id::{PipelineId, WebViewId};
+use servo_base::id::{CursorId, PipelineId, WebViewId};
 use servo_geometry::{DeviceIndependentIntRect, DeviceIndependentIntSize};
 use servo_url::ServoUrl;
 use strum::{EnumMessage, IntoStaticStr};
@@ -191,11 +191,21 @@ pub enum ShutdownState {
     FinishedShuttingDown,
 }
 
-/// A cursor for the window. This is different from a CSS cursor (see
-/// `CursorKind`) in that it has no `Auto` value.
+/// Metadata for custom cursor images
+/// <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/cursor>
+#[derive(Clone, Debug, Deserialize, PartialEq, MallocSizeOf, Serialize)]
+pub struct CursorMetadata {
+    /// URL used to retrieve the image.
+    pub url: Url,
+    /// x and y coordinates indicating the cursor hotspot; the precise position within the cursor
+    /// that is being pointed to. The numbers are in units of image pixels. They are relative to the
+    /// top left corner of the image, which corresponds to (0, 0).
+    pub hotspot: (u32, u32),
+}
+
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize)]
-pub enum Cursor {
+pub enum NamedCursor {
     None,
     #[default]
     Default,
@@ -232,6 +242,18 @@ pub enum Cursor {
     AllScroll,
     ZoomIn,
     ZoomOut,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize)]
+pub enum Cursor {
+    Named(NamedCursor),
+    Image(CursorId),
+}
+
+impl Default for Cursor {
+    fn default() -> Self {
+        Cursor::Named(NamedCursor::default())
+    }
 }
 
 /// A way for Servo to request that the embedder wake up the main event loop.
@@ -428,6 +450,18 @@ impl Image {
     pub fn data(&self) -> &[u8] {
         &self.data[self.range.clone()]
     }
+
+    /// Unmultiply a copy of the bytes belonging to the first image frame.
+    pub fn unmultiply_data(&self) -> Vec<u8> {
+        let mut image_data = self.data().to_vec();
+        transform_inplace(
+            image_data.as_mut_slice(),
+            Multiply::UnMultiply,
+            false,
+            false,
+        );
+        image_data
+    }
 }
 
 /// The severity level of a message logged by page content.
@@ -505,11 +539,15 @@ pub enum EmbedderMsg {
     GetClipboardText(WebViewId, GenericCallback<Result<String, String>>),
     /// Sets system clipboard contents
     SetClipboardText(WebViewId, String),
+    /// Register a new cursor image in the embedder
+    RegisterCursor(WebViewId, CursorId, Image, CursorMetadata),
     /// Changes the cursor.
     SetCursor(WebViewId, Cursor),
     /// Inform the embedder that a new favicon was set for the current top-level frame. In the case
     /// that there is no favicon, `None` is sent.
     SetFavicon(WebViewId, Option<Image>),
+    /// Clears the cursors from the embedder registry
+    ClearCursors(WebViewId, Vec<CursorId>),
     /// Get the device independent window rectangle.
     GetWindowRect(WebViewId, GenericSender<DeviceIndependentIntRect>),
     /// Get the device independent screen size and available size.
