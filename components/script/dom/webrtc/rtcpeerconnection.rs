@@ -173,7 +173,7 @@ impl RTCPeerConnection {
             controller: DomRefCell::new(None),
             configuration: DomRefCell::new(None),
             is_closed: Cell::new(false),
-            last_created_offer: DomRefCell::new(TracedDOMString::from(String::new())),
+            last_created_offer: DomRefCell::new(TracedDOMString::default()),
             signaling_state: Cell::new(RTCSignalingState::Stable),
             ice_connection_state: Cell::new(RTCIceConnectionState::New),
             ice_gathering_state: Cell::new(RTCIceGatheringState::New),
