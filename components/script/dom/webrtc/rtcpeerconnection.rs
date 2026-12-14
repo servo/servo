@@ -617,7 +617,8 @@ impl RTCPeerConnection {
                     };
 
                     // Step 5. Set the [[LastCreatedOffer]] internal slot to sdpString.
-                    *connection.last_created_offer.safe_borrow_mut(cx) = session_description.sdp.into();
+                    *connection.last_created_offer.safe_borrow_mut(cx) =
+                        session_description.sdp.into();
 
                     // Step 6. Resolve p with offer.
                     promise.resolve_native(cx, &offer);
