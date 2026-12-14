@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Only touchmove is withheld within the touch slop</title>
+<link rel="help" href="https://w3c.github.io/touch-events/#event-touchmove">
+<link rel="help" href="https://w3c.github.io/pointerevents/#dfn-pointermove">
+<link rel="author" title="Euclid Ye" href="mailto:yezhizhenjiakang@gmail.com">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script>
+'use strict';
+
+promise_test(async (t) => {
+  const events = [];
+  const record = event => events.push(event.type);
+  const types = ["touchstart", "touchmove", "touchend", "pointermove"];
+  for (const type of types) {
+    document.addEventListener(type, record);
+  }
+  t.add_cleanup(() => {
+    for (const type of types) {
+      document.removeEventListener(type, record);
+    }
+  });
+
+  await new test_driver.Actions()
+      .addPointer("touchPointer1", "touch")
+      .pointerMove(100, 100, { origin: "viewport" })
+      .pointerDown()
+      .pointerMove(101, 100, { origin: "viewport" })
+      .pointerUp()
+      .send();
+
+  assert_in_array("touchstart", events);
+  assert_in_array("touchend", events);
+  assert_false(events.includes("touchmove"),
+               "touchmove is not dispatched within the touch slop");
+  // Pointer Events require a pointermove for every coordinate change, so the
+  // slop cannot withhold it.
+  assert_in_array("pointermove", events,
+                  "pointermove is dispatched within the touch slop");
+}, "only touchmove is withheld within the touch slop");
+</script>
