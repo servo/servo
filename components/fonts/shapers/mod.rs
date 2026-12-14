@@ -4,17 +4,19 @@
 
 use app_units::Au;
 use euclid::default::Point2D;
-use fonts_traits::FontFaceRuleInfo;
 use fonts_traits::tag::{
     AFRC, CALT, CLIG, CWSH, DLIG, FRAC, FWID, HIST, HLIG, JP04, JP78, JP83, JP90, KERN, LIGA, LNUM,
-    NALT, ONUM, ORDN, ORNM, PNUM, PWID, RUBY, SALT, SMPL, SUBS, SUPS, SWSH, TNUM, TRAD, VKRN, ZERO,
+    NALT, ONUM, ORDN, ORNM, PNUM, PWID, RUBY, SALT, SMCP, SMPL, SUBS, SUPS, SWSH, TNUM, TRAD, VKRN,
+    ZERO,
 };
 use read_fonts::types::Tag;
 use smallvec::SmallVec;
 use style::computed_values::font_variant_position::T as FontVariantPosition;
-use style::values::computed::{FontVariantEastAsian, FontVariantLigatures, FontVariantNumeric};
+use style::values::computed::{
+    FontVariantCaps, FontVariantEastAsian, FontVariantLigatures, FontVariantNumeric,
+};
 
-use crate::{GlyphId, ShapingFlags, ShapingOptions};
+use crate::{Font, GlyphId, ShapingFlags, ShapingOptions};
 
 mod harfrust;
 pub(crate) use harfrust::Shaper;
@@ -32,9 +34,9 @@ const HIGHEST_DEFINED_STYLESET_INDEX: u32 = 20;
 /// > OpenType currently defines cv01 through cv99
 const HIGHEST_DEFINED_CHARACTER_VARIANT_INDEX: u32 = 99;
 
-/// Utility function to convert a `unicode_script::Script` enum into the corresponding `c_uint` tag that
-/// harfbuzz uses to represent unicode scipts.
-fn unicode_script_to_iso15924_tag(script: unicode_script::Script) -> u32 {
+/// Utility function to convert a `unicode_script::Script` enum into the corresponding [`Tag`] that
+/// HarfRust uses to represent Unicode scripts.
+pub(crate) fn unicode_script_to_iso15924_tag(script: unicode_script::Script) -> Tag {
     let bytes: [u8; 4] = match script {
         unicode_script::Script::Unknown => *b"Zzzz",
         _ => {
@@ -43,7 +45,7 @@ fn unicode_script_to_iso15924_tag(script: unicode_script::Script) -> u32 {
         },
     };
 
-    u32::from_be_bytes(bytes)
+    Tag::new(&bytes)
 }
 
 #[derive(Debug, PartialEq)]
@@ -76,9 +78,11 @@ pub(crate) trait GlyphShapingResult {
 /// The order of precedence for resolving font-specific font feature properties is specified in
 /// <https://drafts.csswg.org/css-fonts-4/#apply-font-matching-variations>.
 pub(crate) fn compute_used_font_features(
+    font: &Font,
     options: &ShapingOptions,
-    font_face_rule: Option<&FontFaceRuleInfo>,
 ) -> impl Iterator<Item = (Tag, u32)> {
+    let template = font.template.borrow();
+    let font_face_rule = template.font_face_rule.as_deref();
     let mut features: SmallVec<[(Tag, u32); 8]> = SmallVec::new();
 
     let mut add_feature = |tag, value| match features.iter_mut().find(|(set, _)| *set == tag) {
@@ -110,6 +114,10 @@ pub(crate) fn compute_used_font_features(
     // Step 10. Font features implied by the value of the font-variant property,
     // the related font-variant subproperties and any other CSS property that uses
     // OpenType features (e.g. the font-kerning property) are applied.
+    if font.descriptor.variant == FontVariantCaps::SmallCaps {
+        add_feature(SMCP, 1);
+    }
+
     if options.ligatures == FontVariantLigatures::NONE {
         add_feature(LIGA, 0);
         add_feature(CLIG, 0);

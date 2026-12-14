@@ -138,7 +138,7 @@ impl Shaper {
         } else {
             harfrust::Direction::LeftToRight
         };
-        let script_tag = Tag::from_u32(unicode_script_to_iso15924_tag(options.script));
+        let script_tag = unicode_script_to_iso15924_tag(options.script);
         let script = Script::from_iso15924_tag(script_tag);
         let language = match options.language_override {
             Some(language_override) => Language::from_tag(language_override),
@@ -167,7 +167,19 @@ impl Shaper {
         buffer.set_direction(direction);
         buffer.set_script(script);
         buffer.set_language(language);
-        buffer.push_str(text);
+
+        if font.needs_synthetic_small_caps(options.script) {
+            // When using synthetic small caps, we modify the text sent to the HarfRust buffer, but
+            // ensuring that when a character maps to multiple characters, all of the mapped
+            // characters have the same cluster index.
+            for (index, character) in text.char_indices() {
+                for uppercase_character in character.to_uppercase() {
+                    buffer.push(uppercase_character as u32, index as u32);
+                }
+            }
+        } else {
+            buffer.push_str(text);
+        }
 
         let font_funcs = FontFuncs { font };
         let shaper_font = ShaperFont::new(&self.skrifa_font)

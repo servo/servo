@@ -36,6 +36,7 @@ pub struct FontDescriptor {
     pub variation_settings: Vec<FontVariation>,
     pub synthesis_weight: FontSynthesis,
     pub synthesis_style: FontSynthesisStyle,
+    pub synthesis_small_caps: FontSynthesis,
     pub optical_sizing: FontOpticalSizing,
 }
 
@@ -60,6 +61,7 @@ impl<'a> From<&'a FontStyleStruct> for FontDescriptor {
             variation_settings,
             synthesis_weight: style.font_synthesis_weight,
             synthesis_style: style.font_synthesis_style,
+            synthesis_small_caps: style.font_synthesis_small_caps,
             optical_sizing: style.font_optical_sizing,
         }
     }

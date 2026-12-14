@@ -20,10 +20,14 @@ pub use font_template::*;
 use fontsan::TableAction;
 use malloc_size_of_derive::MallocSizeOf;
 pub use memmap2::Mmap;
-use read_fonts::{FontRef, ReadError};
+use parking_lot::RwLock;
+use read_fonts::tables::layout::ScriptTags;
+use read_fonts::{FontRef, ReadError, TableProvider};
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use servo_arc::Arc as ServoArc;
 use servo_base::generic_channel::GenericSharedMemory;
+use skrifa::Tag;
 use skrifa::font::Source;
 use style::font_face::Descriptors;
 use style::stylesheets::LockedFontFaceRule;
@@ -34,8 +38,11 @@ pub use system_font_service_proxy::*;
 pub struct SkrifaFont {
     font: skrifa::Font,
     /// A cache of [`harfrust::ShapePlan`]s to avoid having to continually rebuild them.
-    #[ignore_malloc_size_of = "Conditional compilation makes this a bit annoying."]
-    shape_plans: parking_lot::RwLock<Vec<Arc<harfrust::ShapePlan>>>,
+    #[conditional_malloc_size_of]
+    shape_plans: RwLock<Vec<Arc<harfrust::ShapePlan>>>,
+    /// A cache of supported OpenType features from this font, keyed by the script tag and the
+    /// feature tag.
+    supported_features: RwLock<FxHashMap<(Tag, Tag), bool>>,
 }
 
 impl SkrifaFont {
@@ -44,6 +51,7 @@ impl SkrifaFont {
             Self {
                 font: skrifa::Font::new(source, index)?,
                 shape_plans: Default::default(),
+                supported_features: Default::default(),
             }
             .into(),
         )
@@ -73,6 +81,39 @@ impl SkrifaFont {
         cache.push(plan.clone());
         plan
     }
+
+    /// Returns `None` when table data is missing.
+    fn supports_open_type_feature_inner(&self, script_tag: Tag, feature_tag: Tag) -> Option<bool> {
+        let gsub = self.font.tables().gsub().ok()?;
+        let script_list = gsub.script_list().ok()?;
+        let feature_list = gsub.feature_list().ok()?;
+        let script_tags = ScriptTags::from_unicode(script_tag);
+        let selected_script = script_list.select(&script_tags)?;
+        let script = script_list.get(selected_script.index).ok()?;
+        let lang_sys = script.default_lang_sys()?.ok()?;
+
+        Some(
+            lang_sys
+                .feature_index_for_tag(&feature_list, feature_tag)
+                .is_some(),
+        )
+    }
+
+    /// Whether or not the script represented by the given `script_tag` supports the feature
+    /// represented by the given `feature_tag` in this font. For example, whether or not a given
+    /// script supports the `SMCP` small caps feature.
+    pub fn supports_open_type_feature(&self, script_tag: Tag, feature_tag: Tag) -> bool {
+        let key = (script_tag, feature_tag);
+        if let Some(supported) = self.supported_features.read().get(&key) {
+            return *supported;
+        }
+
+        let supported = self
+            .supports_open_type_feature_inner(script_tag, feature_tag)
+            .unwrap_or(false);
+        self.supported_features.write().insert(key, supported);
+        supported
+    }
 }
 
 impl From<skrifa::Font> for SkrifaFont {
@@ -80,6 +121,7 @@ impl From<skrifa::Font> for SkrifaFont {
         Self {
             font,
             shape_plans: Default::default(),
+            supported_features: Default::default(),
         }
     }
 }
