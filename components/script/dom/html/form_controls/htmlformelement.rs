@@ -1807,7 +1807,7 @@ impl FormSubmitterElement<'_> {
         // > Some form controls also have an optional value. This largely mirrors the value but
         // > doesn't normalize to an empty string.
         match *self {
-            // https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element:concept-fe-optional-value
+            // https://html.spec.whatwg.org/multipage/#the-button-element:concept-fe-optional-value
             FormSubmitterElement::Button(button_el) => button_el
                 .upcast::<Element>()
                 .get_attribute_string_value(&local_name!("value")),
