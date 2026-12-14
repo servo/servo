@@ -150,6 +150,9 @@ pub(crate) struct WindowProxy {
     /// <https://html.spec.whatwg.org/multipage/#is-closing>
     is_closing: Cell<bool>,
 
+    /// <https://html.spec.whatwg.org/multipage/#is-created-by-web-content>
+    is_created_by_web_content: Cell<bool>,
+
     /// If the containing `<iframe>` of this [`WindowProxy`] is from a same-origin page,
     /// this will be the [`Element`] of the `<iframe>` element in the realm of the
     /// parent page. Otherwise, it is `None`.
@@ -196,6 +199,7 @@ impl WindowProxy {
             discarded: Cell::new(false),
             disowned: Cell::new(false),
             is_closing: Cell::new(false),
+            is_created_by_web_content: Cell::new(false),
             frame_element: frame_element.map(Dom::from_ref),
             parent: parent.map(Dom::from_ref),
             delaying_load_events_mode: Cell::new(false),
@@ -467,6 +471,16 @@ impl WindowProxy {
     /// <https://html.spec.whatwg.org/multipage/#is-closing>
     pub(crate) fn is_closing(&self) -> bool {
         self.is_closing.get()
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#is-created-by-web-content>
+    pub(crate) fn set_is_created_by_web_content(&self) {
+        self.is_created_by_web_content.set(true);
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#is-created-by-web-content>
+    pub(crate) fn is_created_by_web_content(&self) -> bool {
+        self.is_created_by_web_content.get()
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-opener>
@@ -828,7 +842,9 @@ impl WindowProxy {
         };
 
         // Substep 10. Set chosen's is created by web content to true.
-        // TODO
+        if let Some(window_proxy) = chosen.as_ref() {
+            window_proxy.set_is_created_by_web_content();
+        }
 
         // Step 9. Return chosen and windowType.
         (chosen, window_type)
