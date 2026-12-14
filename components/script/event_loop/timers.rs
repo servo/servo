@@ -14,10 +14,8 @@ use std::time::{Duration, Instant};
 use deny_public_fields::DenyPublicFields;
 use js::context::JSContext;
 use js::jsapi::Heap;
-use js::jsval::{JSVal, UndefinedValue};
+use js::jsval::JSVal;
 use js::rust::HandleValue;
-use js::rust::wrappers2::JS_GetScriptedCallerPrivate;
-use net_traits::request::ParserMetadata;
 use rustc_hash::FxHashMap;
 use script_bindings::callback::{RootedCallback, TracedCallback};
 use script_bindings::cell::DomRefCell;
@@ -26,7 +24,6 @@ use script_bindings::trace::RootedTraceableBox;
 use serde::{Deserialize, Serialize};
 use servo_base::id::PipelineId;
 use servo_config::pref;
-use servo_url::ServoUrl;
 use timers::{BoxedTimerCallback, TimerEventRequest};
 
 use crate::dom::bindings::callback::ExceptionHandling::Report;
@@ -49,9 +46,10 @@ use crate::dom::types::Window;
 use crate::dom::xmlhttprequest::XHRTimeoutCallback;
 use crate::event_loop::script_thread::ScriptThread;
 use crate::runtime::script_runtime::IntroductionType;
-use crate::scripting::fetching_options::ScriptFetchOptions;
+use crate::scripting::fetching_options::{
+    BaseScript, ScriptFetchOptions, active_script_fetch_info,
+};
 use crate::scripting::script_execution::{RethrowErrors, ScriptOptions};
-use crate::scripting::script_module::module_script_from_reference_private;
 use crate::tasks::task_source::SendableTaskSource;
 
 type TimerKey = i32;
@@ -758,10 +756,10 @@ pub(crate) enum TimerCallback {
     FunctionTimerCallback(RootedCallback<Function>),
 }
 
-#[derive(Clone, JSTraceable, MallocSizeOf)]
+#[derive(JSTraceable, MallocSizeOf)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 enum InternalTimerCallback {
-    StringTimerCallback(TracedDOMString, InitiatingScriptFetchInfo),
+    StringTimerCallback(TracedDOMString, #[no_trace] Option<BaseScript>),
     FunctionTimerCallback(
         TracedCallback<Function>,
         #[ignore_malloc_size_of = "mozjs"] Rc<Box<[Heap<JSVal>]>>,
@@ -769,7 +767,7 @@ enum InternalTimerCallback {
 }
 
 pub(crate) enum RootedInternalTimerCallback {
-    StringTimerCallback(DOMString, InitiatingScriptFetchInfo),
+    StringTimerCallback(DOMString, Option<BaseScript>),
     FunctionTimerCallback(
         RootedCallback<Function>,
         RootedTraceableBox<Rc<Box<[Heap<JSVal>]>>>,
@@ -839,7 +837,7 @@ impl JsTimers {
                     &sink,
                 )?;
 
-                let initiating_script_fetch_info = active_script_fetch_info(cx, global);
+                let initiating_script_fetch_info = active_script_fetch_info(cx);
 
                 // Step 9.6.3. Perform EnsureCSPDoesNotBlockStringCompilation(realm, « », handler, handler, timer, « », handler).
                 // If this throws an exception, catch it, report it for global, and abort these steps.
@@ -987,10 +985,10 @@ fn invoke_js_timer(
 
             // Note: the steps to retrieve *fetch options* and *base URL* are performed in
             // `active_script_fetch_info`.
-            let InitiatingScriptFetchInfo {
-                fetch_options,
-                base_url,
-            } = fetch_info.clone();
+            let (base_url, fetch_options) = fetch_info.as_ref().map_or_else(
+                || (global.api_base_url(), ScriptFetchOptions::default()),
+                |info| (info.base_url.clone(), info.options.clone()),
+            );
 
             // Step 9.6.8. Let script be the result of creating a classic script given handler,
             // settings object, base URL, and fetch options.
@@ -1103,60 +1101,5 @@ impl TimerListener {
     fn into_callback(self) -> BoxedTimerCallback {
         let timer_event = TimerEvent(self.source, self.id);
         Box::new(move || self.handle(timer_event))
-    }
-}
-
-#[derive(Clone, JSTraceable, MallocSizeOf)]
-pub(crate) struct InitiatingScriptFetchInfo {
-    #[no_trace]
-    fetch_options: ScriptFetchOptions,
-    #[no_trace]
-    base_url: ServoUrl,
-}
-
-#[expect(unsafe_code)]
-/// <https://html.spec.whatwg.org/multipage/#timer-initialisation-steps>
-fn active_script_fetch_info(cx: &mut JSContext, global: &GlobalScope) -> InitiatingScriptFetchInfo {
-    rooted!(&in(cx) let mut value = UndefinedValue());
-    unsafe { JS_GetScriptedCallerPrivate(cx, value.handle_mut()) };
-
-    let reference_private = value.handle();
-
-    // Step 7. Let initiating script be the active script.
-    let initiating_script = unsafe { module_script_from_reference_private(reference_private) };
-
-    let (fetch_options, base_url) = match initiating_script {
-        // Step 9.6.7. If initiating script is not null, then:
-        Some(script) => (
-            // Step 9.6.7.1. Set fetch options to a script fetch options whose
-            ScriptFetchOptions {
-                // cryptographic nonce is initiating script's fetch options's cryptographic nonce,
-                cryptographic_nonce: script.options.cryptographic_nonce.clone(),
-                // integrity metadata is the empty string,
-                integrity_metadata: String::new(),
-                // parser metadata is "not-parser-inserted",
-                parser_metadata: ParserMetadata::NotParserInserted,
-                // credentials mode is initiating script's fetch options's credentials mode,
-                credentials_mode: script.options.credentials_mode,
-                // referrer policy is initiating script's fetch options's referrer policy,
-                referrer_policy: script.options.referrer_policy,
-                // and fetch priority is "auto".
-                fetch_priority: Default::default(),
-                render_blocking: false,
-            },
-            // Step 9.6.7.2. Set base URL to initiating script's base URL.
-            script.base_url.clone(),
-        ),
-        None => (
-            // Step 9.6.5. Let fetch options be the default script fetch options.
-            ScriptFetchOptions::default_classic_script(),
-            // Step 9.6.6. Let base URL be settings object's API base URL.
-            global.api_base_url(),
-        ),
-    };
-
-    InitiatingScriptFetchInfo {
-        fetch_options,
-        base_url,
     }
 }

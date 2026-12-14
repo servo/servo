@@ -391,7 +391,7 @@ pub(crate) fn host_load_imported_module(
     rooted!(&in(cx) let mut script_private = UndefinedValue());
 
     // Step 4. Let originalFetchOptions be the default script fetch options.
-    let mut original_fetch_options = ScriptFetchOptions::default_classic_script();
+    let mut original_fetch_options = ScriptFetchOptions::default();
 
     // Step 5. Let fetchReferrer be "client".
     let mut fetch_referrer = global_scope.get_referrer();
