@@ -10,16 +10,17 @@ use std::sync::atomic::AtomicU64;
 
 use accesskit::{ActionRequest, NodeId, Role};
 use layout_api::{
-    AccessibilityActionRequest, AccessibilityDamage, LayoutNode, node_id_from_scroll_id,
+    AccessibilityActionRequest, AccessibilityDamage, DangerousStyleNode, LayoutNode,
+    node_id_from_scroll_id,
 };
 use paint_api::display_list::SpatialTreeNodeInfo;
 use rustc_hash::{FxHashMap, FxHashSet};
-use script::layout_dom::ServoLayoutNode;
+use script::layout_dom::{ServoDangerousStyleDocument, ServoLayoutNode};
 use servo_base::Epoch;
 use servo_base::print_tree::PrintTree;
 use servo_config::opts::{self, DiagnosticsLogging, DiagnosticsLoggingOption};
 use servo_config::pref;
-use style::dom::OpaqueNode;
+use style::dom::{OpaqueNode, TDocument};
 use webrender_api::ExternalScrollId;
 use webrender_api::units::LayoutVector2D;
 
@@ -157,14 +158,14 @@ impl AccessibilityTree {
     /// return an [`accesskit::TreeUpdate`] representing what changed.
     pub(crate) fn update_tree<'update>(
         &mut self,
-        root_dom_node: &ServoLayoutNode<'update>,
+        document: &ServoDangerousStyleDocument<'update>,
         damage_from_dom: AccessibilityDamageMap<'update>,
         action_requests: Vec<ActionRequest>,
         context: AccessibilityContext<'update>,
     ) -> (Option<accesskit::TreeUpdate>, UpdateCounters) {
         let mut update = AccessibilityUpdate::new(damage_from_dom, self);
 
-        self.ensure_root_node(root_dom_node, &context, &mut update);
+        self.ensure_root_node(document, &context, &mut update);
 
         self.apply_changes_from_dom_tree(&context, &mut update);
 
@@ -199,21 +200,23 @@ impl AccessibilityTree {
             .insert(external_scroll_id, offset);
     }
 
-    /// Get the node corresponding to the root DOM node, and set it as this tree's root. If the root
-    /// node is newly created, which probably means this accessibility tree is newly created, append
-    /// an `AccessibilityDamage::Rebuild` value for it to `damage_from_dom`.
+    /// Get the node corresponding to the root DOM node (the `Document` itself) and set it as
+    /// this tree's root. If the root node is newly created, which probably means this
+    /// accessibility tree is newly created, insert an [`AccessibilityDamage::all()`] value
+    /// for it into the given [`AccessibilityUpdate`].
     fn ensure_root_node<'update>(
         &mut self,
-        root_dom_node: &ServoLayoutNode<'update>,
+        document: &ServoDangerousStyleDocument<'update>,
         context: &AccessibilityContext<'update>,
         update: &mut AccessibilityUpdate<'update>,
     ) {
-        let (root_id, root_node) = self.get_or_create_node(root_dom_node, update);
+        let root_dom_node = document.as_node().layout_node();
+        let (root_id, root_node) = self.get_or_create_node(&root_dom_node, update);
         if update.is_new(&root_id) {
             // We're going to rebuild the whole tree, so ignore any incoming damage.
             update.clear_damage();
             update.insert_damage(root_id, AccessibilityDamage::all());
-            update.insert_dom_node(root_id, *root_dom_node);
+            update.insert_dom_node(root_id, root_dom_node);
             self.populate_pending_scroll_updates_from_scroll_tree(context);
         }
 
@@ -252,7 +255,11 @@ impl AccessibilityTree {
     /// This will clear any previous pending scroll updates, as the scroll tree contains all scroll
     /// information.
     fn populate_pending_scroll_updates_from_scroll_tree(&mut self, context: &AccessibilityContext) {
-        let scroll_tree = &context.stacking_context_tree.paint_info.scroll_tree;
+        let Some(stacking_context_tree) = context.stacking_context_tree else {
+            return;
+        };
+
+        let scroll_tree = &stacking_context_tree.paint_info.scroll_tree;
         let scroll_updates = scroll_tree
             .nodes
             .iter()

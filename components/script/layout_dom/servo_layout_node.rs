@@ -27,6 +27,7 @@ use style::selector_parser::PseudoElement;
 
 use super::ServoLayoutElement;
 use crate::dom::bindings::root::LayoutDom;
+use crate::dom::document::Document;
 use crate::dom::element::Element;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::htmltextareaelement::HTMLTextAreaElement;
@@ -175,6 +176,10 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
         } else {
             None
         }
+    }
+
+    fn is_document(&self) -> bool {
+        self.node.is::<Document>()
     }
 
     fn style(&self, context: &SharedStyleContext) -> Arc<ComputedValues> {

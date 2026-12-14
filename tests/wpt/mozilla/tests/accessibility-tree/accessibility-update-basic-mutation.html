@@ -14,11 +14,11 @@
       ServoTestUtils.ensureAccessibilityActive();
       let initial = ServoTestUtils.forceAccessibilityUpdate();
 
-      assert_equals(initial.nodesUpdatedFromDom, 19, "nodesUpdatedFromDom");
-      assert_equals(initial.nodesUpdatedFromTree, 19, "nodesUpdatedFromTree");
+      assert_equals(initial.nodesUpdatedFromDom, 20, "nodesUpdatedFromDom");
+      assert_equals(initial.nodesUpdatedFromTree, 20, "nodesUpdatedFromTree");
       // Bounds are refreshed for every visible element in the tree
-      assert_equals(initial.nodesUpdatedBounds, 5, "nodesUpdatedBounds");
-      assert_equals(initial.nodesInTreeUpdate, 19, "nodesInTreeUpdate");
+      assert_equals(initial.nodesUpdatedBounds, 6, "nodesUpdatedBounds");
+      assert_equals(initial.nodesInTreeUpdate, 20, "nodesInTreeUpdate");
 
       document.getElementById("h2").remove();
       let update = ServoTestUtils.forceAccessibilityUpdate();
@@ -27,15 +27,15 @@
       // But we need to walk all the elements to make sure we can update bounds.
       assert_equals(update.nodesUpdatedFromDom, 8, "nodesUpdatedFromDom");
 
-      // The <section>, its parent <body> and the document are checked for changes as their subtrees
-      // changed
-      assert_equals(update.nodesUpdatedFromTree, 3, "nodesUpdatedFromTree");
+      // The <section>, its parent <body>, <html>, and the document are checked for changes as their
+      // subtrees changed
+      assert_equals(update.nodesUpdatedFromTree, 4, "nodesUpdatedFromTree");
 
       // Bounds are refreshed for every visible node still in the tree (the <h2> is gone)
       assert_equals(update.nodesUpdatedBounds, 4, "nodesUpdatedBounds");
 
-      // The tree update holds the parent <section> of the removed <h2>, plus the <body> and the
-      // document, whose heights shrank when the <h2> was removed
+      // The tree update holds the parent <section> of the removed <h2>, plus <body> and <html>,
+      // whose heights shrank when the <h2> was removed
       assert_equals(update.nodesInTreeUpdate, 3, "nodesInTreeUpdate");
     }, "Remove h2 should update one node");
 
