@@ -6,8 +6,8 @@ use servo_media_streams::registry::MediaStreamId;
 use servo_media_webrtc::datachannel::{DataChannelId, DataChannelInit, DataChannelMessage};
 use servo_media_webrtc::thread::InternalEvent;
 use servo_media_webrtc::{
-    BundlePolicy, IceCandidate, SessionDescription, WebRtcController, WebRtcControllerBackend,
-    WebRtcDataChannelResult, WebRtcError, WebRtcResult, WebRtcSignaller,
+    BundlePolicy, IceCandidate, SdpType, SessionDescription, WebRtcController,
+    WebRtcControllerBackend, WebRtcDataChannelResult, WebRtcError, WebRtcResult, WebRtcSignaller,
 };
 
 pub struct GenericWebRtcController {
@@ -46,8 +46,16 @@ impl WebRtcControllerBackend for GenericWebRtcController {
 
     fn create_offer(
         &mut self,
-        _: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
+        callback: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
     ) -> WebRtcResult {
+        // FIXME: Generate a session description, instead of using a placeholder.
+        let session_description = SessionDescription {
+            type_: SdpType::Offer,
+            sdp: String::new(),
+        };
+
+        callback(session_description);
+
         Ok(())
     }
 
