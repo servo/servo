@@ -2342,6 +2342,9 @@ impl GlobalScope {
         if let Some(worker) = self.downcast::<PaintWorkletGlobalScope>() {
             return worker.image_cache();
         }
+        if let Some(worker) = self.downcast::<ServiceWorkerGlobalScope>() {
+            return worker.image_cache();
+        }
         unreachable!();
     }
 
