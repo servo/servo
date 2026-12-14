@@ -203,6 +203,7 @@ impl MutationObserver {
         }
 
         // Step 4 For each observer → mappedOldValue of interestedObservers:
+        let mutation_observers = ScriptThread::mutation_observers();
         for (observer, mapped_old_value) in interested_observers {
             // Step 4.1 Let record be a new MutationRecord object ...
             let record = match *attr_type {
@@ -234,11 +235,10 @@ impl MutationObserver {
                 .borrow_mut()
                 .push(Dom::from_ref(&*record));
             // Step 4.3 Append observer to the surrounding agent’s pending mutation observers.
-            ScriptThread::mutation_observers().add_mutation_observer(&observer);
+            mutation_observers.add_mutation_observer(&observer);
         }
 
         // Step 5 Queue a mutation observer microtask.
-        let mutation_observers = ScriptThread::mutation_observers();
         mutation_observers.queue_mutation_observer_microtask(cx);
     }
 }
