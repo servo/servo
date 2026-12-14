@@ -500,7 +500,7 @@ impl ServiceWorkerGlobalScope {
                         String::from_utf8_lossy(&source),
                         url,
                         ScriptOptions::External,
-                        ScriptFetchOptions::default_classic_script(),
+                        ScriptFetchOptions::default(),
                         Some(IntroductionType::WORKER),
                         1,
                     );

@@ -62,9 +62,9 @@ pub(crate) struct ScriptFetchOptions {
     pub(crate) fetch_priority: ScriptFetchPriority,
 }
 
-impl ScriptFetchOptions {
+impl Default for ScriptFetchOptions {
     /// <https://html.spec.whatwg.org/multipage/#default-script-fetch-options>
-    pub(crate) fn default_classic_script() -> ScriptFetchOptions {
+    fn default() -> Self {
         // > The default script fetch options are a script fetch options whose
         // > cryptographic nonce is the empty string,
         // > integrity metadata is the empty string,
@@ -82,7 +82,9 @@ impl ScriptFetchOptions {
             fetch_priority: Default::default(),
         }
     }
+}
 
+impl ScriptFetchOptions {
     /// <https://html.spec.whatwg.org/multipage/#get-the-descendant-script-fetch-options>
     pub(crate) fn descendant_fetch_options(
         &self,

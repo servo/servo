@@ -279,7 +279,7 @@ impl FetchResponseListener for ScriptFetchContext {
             source,
             scope.worker_url.borrow().clone(),
             ScriptOptions::External,
-            ScriptFetchOptions::default_classic_script(),
+            ScriptFetchOptions::default(),
             Some(IntroductionType::WORKER),
             1,
         );
@@ -964,7 +964,7 @@ impl WorkerGlobalScopeMethods<crate::DomTypeHolder> for WorkerGlobalScope {
                 source,
                 url,
                 script_options,
-                ScriptFetchOptions::default_classic_script(),
+                ScriptFetchOptions::default(),
                 Some(IntroductionType::WORKER),
                 1,
             );

@@ -986,12 +986,7 @@ fn invoke_js_timer(
             // Note: the steps to retrieve *fetch options* and *base URL* are performed in
             // `active_script_fetch_info`.
             let (base_url, fetch_options) = fetch_info.as_ref().map_or_else(
-                || {
-                    (
-                        global.api_base_url(),
-                        ScriptFetchOptions::default_classic_script(),
-                    )
-                },
+                || (global.api_base_url(), ScriptFetchOptions::default()),
                 |info| (info.base_url.clone(), info.options.clone()),
             );
 
