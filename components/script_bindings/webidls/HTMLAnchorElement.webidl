@@ -15,8 +15,6 @@
 interface HTMLAnchorElement : HTMLElement {
   [HTMLConstructor] constructor();
 
-  [CEReactions]
-  attribute DOMString target;
   // [CEReactions]
   //       attribute DOMString download;
   // [CEReactions]
@@ -24,10 +22,6 @@ interface HTMLAnchorElement : HTMLElement {
   [CEReactions]
            attribute DOMString rel;
   [SameObject, PutForwards=value] readonly attribute DOMTokenList relList;
-  [CEReactions]
-  attribute DOMString hreflang;
-  [CEReactions]
-  attribute DOMString type;
 
   [CEReactions, Pure]
            attribute DOMString text;
@@ -36,6 +30,7 @@ interface HTMLAnchorElement : HTMLElement {
 
   // also has obsolete members
 };
+HTMLAnchorElement includes HyperlinkElementUtils;
 HTMLAnchorElement includes HTMLHyperlinkElementUtils;
 
 // https://html.spec.whatwg.org/multipage/#HTMLAnchorElement-partial

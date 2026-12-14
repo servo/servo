@@ -9,8 +9,9 @@ use style::attr::AttrValue;
 
 use crate::dom::bindings::inheritance::{
     Castable, DocumentFragmentTypeId, ElementTypeId, HTMLElementTypeId, HTMLMediaElementTypeId,
-    NodeTypeId, SVGElementTypeId, SVGGeometryElementTypeId, SVGGradientElementTypeId,
-    SVGGraphicsElementTypeId, SVGTextContentElementTypeId, SVGTextPositioningElementTypeId,
+    MathMLElementTypeId, NodeTypeId, SVGElementTypeId, SVGGeometryElementTypeId,
+    SVGGradientElementTypeId, SVGGraphicsElementTypeId, SVGTextContentElementTypeId,
+    SVGTextPositioningElementTypeId,
 };
 use crate::dom::bindings::str::DOMString;
 use crate::dom::document::Document;
@@ -65,6 +66,7 @@ use crate::dom::html::htmltrackelement::HTMLTrackElement;
 use crate::dom::html::htmlvideoelement::HTMLVideoElement;
 use crate::dom::htmlbuttonelement::CommandState;
 use crate::dom::htmldialogelement::HTMLDialogElement;
+use crate::dom::mathml::mathmlanchorelement::MathMLAnchorElement;
 use crate::dom::mathmlelement::MathMLElement;
 use crate::dom::node::{
     BindContext, ChildrenMutation, CloneChildrenFlag, MoveContext, Node, UnbindContext,
@@ -366,9 +368,12 @@ pub(crate) fn vtable_for(node: &Node) -> &dyn VirtualMethods {
         NodeTypeId::Element(ElementTypeId::HTMLElement(HTMLElementTypeId::HTMLTrackElement)) => {
             node.downcast::<HTMLTrackElement>().unwrap() as &dyn VirtualMethods
         },
-        NodeTypeId::Element(ElementTypeId::MathMLElement) => {
+        NodeTypeId::Element(ElementTypeId::MathMLElement(MathMLElementTypeId::MathMLElement)) => {
             node.downcast::<MathMLElement>().unwrap() as &dyn VirtualMethods
         },
+        NodeTypeId::Element(ElementTypeId::MathMLElement(
+            MathMLElementTypeId::MathMLAnchorElement,
+        )) => node.downcast::<MathMLAnchorElement>().unwrap() as &dyn VirtualMethods,
         NodeTypeId::Element(ElementTypeId::SVGElement(SVGElementTypeId::SVGGraphicsElement(
             SVGGraphicsElementTypeId::SVGGeometryElement(
                 SVGGeometryElementTypeId::SVGCircleElement,
