@@ -315,6 +315,10 @@ impl WebGLExtensions {
         source_internal_format: TexFormat,
         source_data_type: u32,
     ) -> TexFormat {
+        // HALF_FLOAT_OES is valid only with unsized internal formats.
+        if self.effective_type(source_data_type) == OESTextureHalfFloatConstants::HALF_FLOAT_OES {
+            return source_internal_format;
+        }
         let format = TexFormatType(source_internal_format, source_data_type);
         *(self
             .features
