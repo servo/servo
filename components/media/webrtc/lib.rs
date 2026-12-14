@@ -51,7 +51,7 @@ pub trait WebRtcControllerBackend: Send {
     fn add_ice_candidate(&mut self, candidate: IceCandidate) -> WebRtcResult;
     fn create_offer(
         &mut self,
-        cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
+        callback: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
     ) -> WebRtcResult;
     fn create_answer(
         &mut self,
