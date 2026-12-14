@@ -68,7 +68,6 @@ impl WebDriverEmbedderControls {
                 Some(WebDriverUserPrompt::Prompt)
             },
             EmbedderControl::FilePicker { .. } => Some(WebDriverUserPrompt::File),
-            EmbedderControl::SelectElement { .. } => Some(WebDriverUserPrompt::Default),
             _ => None,
         }
     }
