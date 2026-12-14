@@ -8,8 +8,6 @@ use dom_struct::dom_struct;
 use html5ever::{LocalName, Prefix, local_name, ns};
 use js::context::JSContext;
 use js::rust::HandleObject;
-use script_bindings::codegen::GenericBindings::ElementBinding::ScrollLogicalPosition;
-use script_bindings::codegen::GenericBindings::WindowBinding::ScrollBehavior;
 use script_bindings::str::DOMString;
 use style::parser::ParserContext;
 use style::properties::{PropertyDeclaration, longhands};
@@ -23,14 +21,12 @@ use crate::dom::bindings::codegen::Bindings::MathMLElementBinding::MathMLElement
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::{DomRoot, LayoutDom, MutNullableDom};
 use crate::dom::document::Document;
-use crate::dom::document::focus::FocusableArea;
 use crate::dom::domstringmap::DOMStringMap;
 use crate::dom::element::attributes::storage::AttrRef;
 use crate::dom::element::{AttributeMutation, Element};
+use crate::dom::node::Node;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::virtualmethods::VirtualMethods;
-use crate::dom::node::{Node, NodeTraits};
-use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement};
 
 #[dom_struct]
 pub(crate) struct MathMLElement {
@@ -267,39 +263,13 @@ impl MathMLElementMethods<crate::DomTypeHolder> for MathMLElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-focus>
     fn Focus(&self, cx: &mut JSContext, options: &FocusOptions) {
-        if !self
-            .upcast::<Node>()
-            .run_the_focusing_steps(cx, None, FocusTrigger::Script)
-        {
-            return;
-        }
-
-        if !options.preventScroll {
-            let scroll_axis = ScrollAxisState {
-                position: ScrollLogicalPosition::Center,
-                requirement: ScrollRequirement::IfNotVisible,
-            };
-            self.upcast::<Element>().scroll_into_view_with_options(
-                cx,
-                ScrollBehavior::Smooth,
-                scroll_axis,
-                scroll_axis,
-                None,
-                None,
-            );
-        }
+        self.upcast::<Element>()
+            .focus_with_options(cx, options, FocusTrigger::Script);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-blur>
     fn Blur(&self, cx: &mut JSContext) {
-        if !self.as_element().focus_state() {
-            return;
-        }
-        self.owner_document().focus_handler().focus(
-            cx,
-            &FocusableArea::Viewport,
-            FocusTrigger::Script,
-        );
+        self.upcast::<Element>().blur(cx);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-tabindex>

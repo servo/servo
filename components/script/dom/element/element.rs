@@ -97,6 +97,7 @@ use crate::dom::bindings::codegen::Bindings::ElementBinding::{
 };
 use crate::dom::bindings::codegen::Bindings::EventHandlerBinding::EventHandlerNonNull;
 use crate::dom::bindings::codegen::Bindings::FunctionBinding::Function;
+use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
 use crate::dom::bindings::codegen::Bindings::HTMLTemplateElementBinding::HTMLTemplateElementMethods;
 use crate::dom::bindings::codegen::Bindings::NodeBinding::{GetRootNodeOptions, NodeMethods};
 use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
@@ -187,6 +188,7 @@ use crate::dom::links::htmlhyperlinkelementutils::HyperlinkElement;
 use crate::dom::mathmlelement::MathMLElement;
 use crate::dom::mutationobserver::{Mutation, MutationObserver};
 use crate::dom::namednodemap::NamedNodeMap;
+use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::virtualmethods::{VirtualMethods, vtable_for};
 use crate::dom::node::{
     BindContext, ChildrenMutation, CloneChildrenFlag, IsShadowTree, MoveContext, Node, NodeDamage,
@@ -206,7 +208,7 @@ use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory
 use crate::dom::validation::Validatable;
 use crate::dom::validitystate::ValidationFlags;
 use crate::dom::window::Window;
-use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollingBox};
+use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement, ScrollingBox};
 use crate::dom::{Promise, RootedPromise};
 use crate::event_loop::script_thread::ScriptThread;
 use crate::layout_dom::ServoDangerousStyleElement;
@@ -5873,6 +5875,65 @@ impl Element {
         {
             inclusive_ancestor.set_state(no_gc, ElementState::ACTIVE, value);
         }
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-focus>
+    pub(crate) fn focus_with_options(
+        &self,
+        cx: &mut JSContext,
+        options: &FocusOptions,
+        focus_trigger: FocusTrigger,
+    ) {
+        // 1. If the allow focus steps given this's node document return false, then return.
+        // TODO: Implement this.
+
+        // 2. Run the focusing steps for this.
+        if !self
+            .upcast::<Node>()
+            .run_the_focusing_steps(cx, None, focus_trigger)
+        {
+            // The specification seems to imply we should scroll into view even if this element
+            // is not a focusable area. No browser does this, so we return early in that case.
+            // See https://github.com/whatwg/html/issues/12231.
+            return;
+        }
+
+        // > 3. If options["focusVisible"] is true, or does not exist but in an
+        // >    implementation-defined way the user agent determines it would be best to do so,
+        // >    then indicate focus.
+        // TODO: Implement this.
+
+        // > 4. If options["preventScroll"] is false, then scroll a target into view given this,
+        // >    "auto", "center", and "center".
+        if !options.preventScroll {
+            let scroll_axis = ScrollAxisState {
+                position: ScrollLogicalPosition::Center,
+                requirement: ScrollRequirement::IfNotVisible,
+            };
+            self.scroll_into_view_with_options(
+                cx,
+                ScrollBehavior::Auto,
+                scroll_axis,
+                scroll_axis,
+                None,
+                None,
+            );
+        }
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-blur>
+    pub(crate) fn blur(&self, cx: &mut JSContext) {
+        // TODO: Run the unfocusing steps. Focus the top-level document, not
+        //       the current document.
+        if !self.focus_state() {
+            return;
+        }
+        // <https://html.spec.whatwg.org/multipage/#unfocusing-steps>
+        self.owner_document().focus_handler().focus(
+            cx,
+            &FocusableArea::Viewport,
+            FocusTrigger::Script,
+        );
     }
 
     pub(crate) fn focus_state(&self) -> bool {
