@@ -2,12 +2,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use js::context::JSContext;
+use js::jsval::UndefinedValue;
+use js::rust::wrappers2::JS_GetScriptedCallerPrivate;
 use net_traits::ReferrerPolicy;
 use net_traits::request::{CredentialsMode, ParserMetadata};
 use script_bindings::str::DOMString;
 use servo_url::ServoUrl;
 
 use crate::dom::globalscope::GlobalScope;
+use crate::scripting::script_module::module_script_from_reference_private;
 
 #[derive(Clone, Debug, Default, MallocSizeOf)]
 pub(crate) enum ScriptFetchPriority {
@@ -106,6 +110,7 @@ impl ScriptFetchOptions {
 
 // A private value used by classic and javascript module scripts, to fetch dependencies, resolve
 // dynamic imports and module specifiers.
+#[derive(MallocSizeOf)]
 pub(crate) struct BaseScript {
     pub(crate) base_url: ServoUrl,
     pub(crate) options: ScriptFetchOptions,
@@ -115,4 +120,38 @@ impl BaseScript {
     pub(crate) fn new(base_url: ServoUrl, options: ScriptFetchOptions) -> Self {
         BaseScript { base_url, options }
     }
+}
+
+#[expect(unsafe_code)]
+/// <https://html.spec.whatwg.org/multipage/#timer-initialisation-steps>
+pub(crate) fn active_script_fetch_info(cx: &mut JSContext) -> Option<BaseScript> {
+    rooted!(&in(cx) let mut value = UndefinedValue());
+    unsafe { JS_GetScriptedCallerPrivate(cx, value.handle_mut()) };
+
+    // Step 7. Let initiating script be the active script.
+    let initiating_script = unsafe { module_script_from_reference_private(value.handle()) }?;
+
+    // Step 9.8.4. If initiating script is not null, then:
+
+    // Step 9.8.4.1. Set fetch options to a script fetch options whose
+    let fetch_options = ScriptFetchOptions {
+        // cryptographic nonce is initiating script's fetch options's cryptographic nonce,
+        cryptographic_nonce: initiating_script.options.cryptographic_nonce.clone(),
+        // integrity metadata is the empty string,
+        integrity_metadata: String::new(),
+        // parser metadata is "not-parser-inserted",
+        parser_metadata: ParserMetadata::NotParserInserted,
+        // credentials mode is initiating script's fetch options's credentials mode,
+        credentials_mode: initiating_script.options.credentials_mode,
+        // referrer policy is initiating script's fetch options's referrer policy,
+        referrer_policy: initiating_script.options.referrer_policy,
+        // and fetch priority is "auto".
+        fetch_priority: Default::default(),
+        render_blocking: false,
+    };
+
+    // Step 9.8.4.2. Set base URL to initiating script's base URL.
+    let base_url = initiating_script.base_url.clone();
+
+    Some(BaseScript::new(base_url, fetch_options))
 }
