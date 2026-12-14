@@ -32,7 +32,7 @@ pub(crate) unsafe extern "C" fn write_jsprincipal(
     };
     let obj = unsafe { ServoJSPrincipalsRef::from_raw_nonnull(principal) };
     let origin = obj.origin();
-    let Ok(bytes_of_origin) = postcard::to_stdvec(&origin) else {
+    let Ok(bytes_of_origin) = postcard::to_vec(&origin) else {
         return false;
     };
     let Ok(len) = bytes_of_origin.len().try_into() else {

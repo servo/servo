@@ -4650,7 +4650,7 @@ dependencies = [
  "crossbeam-channel",
  "libc",
  "mio",
- "postcard",
+ "postcard 1.2.0",
  "rand 0.10.4",
  "rustc-hash 2.1.4",
  "serde_core",
@@ -6549,7 +6549,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54a351c59c9045dfd196da7bc84279dbe6d891c2fc0bb19b988de169dd60f1c9"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -7009,6 +7009,22 @@ dependencies = [
  "embedded-io 0.6.1",
  "serde",
 ]
+
+[[package]]
+name = "postcard"
+version = "2.0.0-rc.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f9f502923f4af8dedc27a6f4ace11765b933918a82b862935702ee68a98db77e"
+dependencies = [
+ "postcard-core",
+ "serde_core",
+]
+
+[[package]]
+name = "postcard-core"
+version = "1.0.0-rc.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6857ed51e1054ebfa16acbfdd161102cfeffe6512e805f9f7112c54103dbed9d"
 
 [[package]]
 name = "potential_utf"
@@ -8657,7 +8673,7 @@ dependencies = [
  "objc2-core-text",
  "ohos-deviceinfo",
  "parking_lot",
- "postcard",
+ "postcard 2.0.0-rc.5",
  "read-fonts 0.46.0",
  "rustc-hash 2.1.4",
  "serde",
@@ -9192,7 +9208,7 @@ dependencies = [
  "mime_guess",
  "nom 8.0.0",
  "parking_lot",
- "postcard",
+ "postcard 2.0.0-rc.5",
  "quick_cache",
  "rand 0.10.4",
  "regex",
@@ -9457,7 +9473,7 @@ dependencies = [
  "parking_lot",
  "percent-encoding",
  "phf",
- "postcard",
+ "postcard 2.0.0-rc.5",
  "rand 0.10.4",
  "regex",
  "resvg",
@@ -9711,7 +9727,7 @@ dependencies = [
  "libc",
  "log",
  "malloc_size_of_derive",
- "postcard",
+ "postcard 2.0.0-rc.5",
  "rusqlite",
  "rustc-hash 2.1.4",
  "sea-query",

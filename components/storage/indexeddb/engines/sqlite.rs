@@ -331,7 +331,7 @@ impl SqliteEngine {
             "INSERT INTO object_store (name, key_path, auto_increment) VALUES (?, ?, ?)",
             params![
                 store_name.to_string(),
-                key_path.map(|v| postcard::to_stdvec(&v).unwrap()),
+                key_path.map(|v| postcard::to_vec(&v).unwrap()),
                 auto_increment as i32
             ],
         )?;
@@ -417,7 +417,7 @@ impl SqliteEngine {
             params![
                 object_store.id,
                 index_name,
-                postcard::to_stdvec(&key_path).unwrap(),
+                postcard::to_vec(&key_path).unwrap(),
                 unique,
                 multi_entry,
             ],
