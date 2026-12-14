@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
+use std::time::Instant;
 
 use crossbeam_channel::Sender;
 use embedder_traits::{
@@ -39,6 +40,7 @@ use crate::painter::Painter;
 use crate::pinch_zoom::PinchZoom;
 use crate::pipeline_details::PipelineDetails;
 use crate::refresh_driver::BaseRefreshDriver;
+use crate::smooth_scroll::{PROGRAMMATIC_SCROLL_PROFILE, SmoothScrollAnimation, SmoothScrollFrame};
 use crate::touch::{
     MoveDispatch, PanPolicyInput, PendingTouchInputEvent, TouchHandler, TouchIdMoveTracking,
     TouchMoveAllowed, TouchSequenceState,
@@ -194,6 +196,13 @@ impl WebViewRenderer {
         self.animating && !self.hidden()
     }
 
+    /// Whether any pipeline has an active smooth scroll.
+    pub(crate) fn has_smooth_scroll_animations(&self) -> bool {
+        self.pipelines
+            .values()
+            .any(|details| !details.smooth_scroll_animations.is_empty())
+    }
+
     pub(crate) fn hidden(&self) -> bool {
         self.hidden
     }
@@ -249,6 +258,7 @@ impl WebViewRenderer {
         pipeline.get_mut().lcp_candidates.clear();
 
         pipeline.remove_entry();
+        self.update_animation_state();
         true
     }
 
@@ -366,6 +376,158 @@ impl WebViewRenderer {
         // the WebView was animating, but not producing new display lists. In that case,
         // no repaint will happen and thus no repaint will trigger the next animation tick.
         started_animating
+    }
+
+    /// Starts (or replaces) a smooth scroll of `scroll_id` towards
+    /// `target`. Requests to the same destination as a running animation are
+    /// ignored.
+    pub(crate) fn start_smooth_scroll(
+        &mut self,
+        pipeline_id: PipelineId,
+        scroll_id: ExternalScrollId,
+        target: LayoutVector2D,
+    ) {
+        let details = self.ensure_pipeline_details(pipeline_id);
+        if details.has_ongoing_smooth_scroll(scroll_id) {
+            if details
+                .smooth_scroll_animations
+                .get(&scroll_id)
+                .is_some_and(|animation| animation.target == target)
+            {
+                return;
+            }
+        } else if details.scroll_tree.scroll_offset(scroll_id) == Some(target) {
+            // No animation is running and the node is already at the target.
+            return;
+        }
+
+        details.smooth_scroll_animations.insert(
+            scroll_id,
+            SmoothScrollAnimation::new(target, Instant::now(), PROGRAMMATIC_SCROLL_PROFILE),
+        );
+
+        self.update_animation_state();
+    }
+
+    /// Stops the smooth scroll for `scroll_id`, applying `target` if one was running.
+    /// Returns the resulting offset when the target was applied.
+    pub(crate) fn cancel_smooth_scroll(
+        &mut self,
+        pipeline_id: PipelineId,
+        scroll_id: ExternalScrollId,
+        target: Option<LayoutVector2D>,
+    ) -> Option<LayoutVector2D> {
+        let (canceled, offset) = {
+            let details = self.pipelines.get_mut(&pipeline_id)?;
+            let canceled = details
+                .smooth_scroll_animations
+                .remove(&scroll_id)
+                .is_some();
+            let offset = if canceled {
+                target.and_then(|target| {
+                    details
+                        .scroll_tree
+                        .set_scroll_offset_for_node_with_external_scroll_id(
+                            scroll_id,
+                            target,
+                            ScrollType::Script,
+                        )
+                })
+            } else {
+                None
+            };
+            (canceled, offset)
+        };
+
+        if canceled {
+            self.update_animation_state();
+        }
+        offset
+    }
+
+    /// Advances all smooth scrolls by one frame.
+    pub(crate) fn advance_smooth_scroll_animations(&mut self, now: Instant) -> SmoothScrollFrame {
+        let mut frame = SmoothScrollFrame {
+            offsets: Vec::new(),
+            notifications: Vec::new(),
+        };
+        let mut animation_state_changed = false;
+
+        for (pipeline_id, details) in self.pipelines.iter_mut() {
+            if details.smooth_scroll_animations.is_empty() {
+                continue;
+            }
+
+            let animations = std::mem::take(&mut details.smooth_scroll_animations);
+            let mut remaining = FxHashMap::default();
+
+            for (scroll_id, mut animation) in animations {
+                // If the scroll node does not exist yet, keep the animation
+                // pending. It is armed on the first tick where the node exists.
+                let Some(current_offset) = details.scroll_tree.scroll_offset(scroll_id) else {
+                    if animation.is_pending_expired(now) {
+                        warn!(
+                            "Dropping smooth scroll for {scroll_id:?}: scroll node did not appear"
+                        );
+                        animation_state_changed = true;
+                        continue;
+                    }
+                    remaining.insert(scroll_id, animation);
+                    continue;
+                };
+
+                if animation.start_time.is_none() {
+                    animation.start = current_offset;
+                    animation.duration = animation
+                        .profile
+                        .duration_for_delta(animation.target - current_offset);
+                    animation.start_time = Some(now);
+                }
+
+                // `start_time` is set above when it was missing.
+                let start_time = animation.start_time.unwrap_or(now);
+                let elapsed = now.saturating_duration_since(start_time);
+                let progress = if animation.duration.is_zero() {
+                    1.0
+                } else {
+                    (elapsed.as_secs_f64() / animation.duration.as_secs_f64()).min(1.0)
+                };
+
+                let position = if progress >= 1.0 {
+                    animation.target
+                } else {
+                    let eased = animation.profile.ease(progress) as f32;
+                    animation.start.lerp(animation.target, eased)
+                };
+
+                if let Some(offset) = details
+                    .scroll_tree
+                    .set_scroll_offset_for_node_with_external_scroll_id(
+                        scroll_id,
+                        position,
+                        ScrollType::Script,
+                    )
+                {
+                    frame.offsets.push((scroll_id, offset));
+                    frame.notifications.push((*pipeline_id, scroll_id));
+                    animation_state_changed = true;
+                }
+
+                if progress < 1.0 {
+                    remaining.insert(scroll_id, animation);
+                } else {
+                    animation_state_changed = true;
+                }
+            }
+
+            details.smooth_scroll_animations = remaining;
+        }
+
+        if animation_state_changed {
+            self.update_animation_state();
+        }
+
+        frame
     }
 
     fn update_animation_state(&mut self) {
@@ -943,31 +1105,50 @@ impl WebViewRenderer {
         // its ancestor pipelines.
         let mut previous_pipeline_id = None;
         for hit_test_result in hit_test_results {
-            let pipeline_details = self.pipelines.get_mut(&hit_test_result.pipeline_id)?;
-            if previous_pipeline_id.replace(hit_test_result.pipeline_id) !=
-                Some(hit_test_result.pipeline_id)
-            {
-                let scroll_result = pipeline_details.scroll_tree.scroll_node_or_ancestor(
-                    hit_test_result.external_scroll_id,
-                    scroll_location,
-                    scroll_type,
-                );
-                if let Some((external_scroll_id, offset)) = scroll_result {
-                    // We would like to cache the hit test for the node that that actually scrolls
-                    // while panning, which we don't know until right now (as some nodes
-                    // might be at the end of their scroll area). In particular, directionality of
-                    // scroll matters. That's why this is done here and not as soon as the touch
-                    // starts.
-                    self.touch_handler.set_hit_test_result_cache_value(
-                        hit_test_result.clone(),
-                        self.device_pixels_per_page_pixel(),
+            let (scroll_result, canceled_smooth_scroll) = {
+                let pipeline_details = self.pipelines.get_mut(&hit_test_result.pipeline_id)?;
+                if previous_pipeline_id.replace(hit_test_result.pipeline_id) !=
+                    Some(hit_test_result.pipeline_id)
+                {
+                    let scroll_result = pipeline_details.scroll_tree.scroll_node_or_ancestor(
+                        hit_test_result.external_scroll_id,
+                        scroll_location,
+                        scroll_type,
                     );
-                    return Some(ScrollResult {
-                        hit_test_result,
-                        external_scroll_id,
-                        offset,
+                    // A user/input scroll that actually moves a node aborts that
+                    // node's smooth scroll. Do this before returning so
+                    // the next animation tick cannot overwrite the input.
+                    let canceled_smooth_scroll = scroll_result.is_some_and(|(scroll_id, _)| {
+                        pipeline_details
+                            .smooth_scroll_animations
+                            .remove(&scroll_id)
+                            .is_some()
                     });
+                    (scroll_result, canceled_smooth_scroll)
+                } else {
+                    (None, false)
                 }
+            };
+
+            if canceled_smooth_scroll {
+                self.update_animation_state();
+            }
+
+            if let Some((external_scroll_id, offset)) = scroll_result {
+                // We would like to cache the hit test for the node that that actually scrolls
+                // while panning, which we don't know until right now (as some nodes
+                // might be at the end of their scroll area). In particular, directionality of
+                // scroll matters. That's why this is done here and not as soon as the touch
+                // starts.
+                self.touch_handler.set_hit_test_result_cache_value(
+                    hit_test_result.clone(),
+                    self.device_pixels_per_page_pixel(),
+                );
+                return Some(ScrollResult {
+                    hit_test_result,
+                    external_scroll_id,
+                    offset,
+                });
             }
         }
         None
@@ -991,20 +1172,38 @@ impl WebViewRenderer {
             true => PinchZoomResult::DidNotPinchZoom,
             false => PinchZoomResult::DidPinchZoom,
         };
-        if remaining == Vector2D::zero() {
-            return (pinch_zoom_result, vec![]);
-        }
 
         let Some(root_pipeline_id) = self.root_pipeline_id else {
             return (pinch_zoom_result, vec![]);
         };
+        let root_scroll_id = ExternalScrollId(0, root_pipeline_id.into());
+
+        // A keyboard scroll of the viewport aborts any smooth scroll of it, even
+        // when the requested delta is at a scroll limit and moves nothing (or is
+        // entirely consumed by pinch zoom).
+        let canceled_smooth_scroll =
+            self.pipelines
+                .get_mut(&root_pipeline_id)
+                .is_some_and(|root_pipeline| {
+                    root_pipeline
+                        .smooth_scroll_animations
+                        .remove(&root_scroll_id)
+                        .is_some()
+                });
+        if canceled_smooth_scroll {
+            self.update_animation_state();
+        }
+
+        if remaining == Vector2D::zero() {
+            return (pinch_zoom_result, vec![]);
+        }
+
+        let remaining = remaining / device_pixels_per_page_pixel;
         let Some(root_pipeline) = self.pipelines.get_mut(&root_pipeline_id) else {
             return (pinch_zoom_result, vec![]);
         };
-
-        let remaining = remaining / device_pixels_per_page_pixel;
         let Some((external_scroll_id, offset)) = root_pipeline.scroll_tree.scroll_node_or_ancestor(
-            ExternalScrollId(0, root_pipeline_id.into()),
+            root_scroll_id,
             ScrollLocation::Delta(remaining.cast_unit()),
             // These are initiated only by keyboard events currently.
             ScrollType::InputEvents,

@@ -990,9 +990,9 @@ impl Element {
 
             // Step 1.3: If `position` is not the same as `scrolling box`’s current scroll position, or
             // `scrolling box` has an ongoing smooth scroll,
-            //
-            // TODO: Handle smooth scrolling.
-            if position != scrolling_box.scroll_position(cx) {
+            if position != scrolling_box.scroll_position(cx) ||
+                scrolling_box.has_ongoing_smooth_scroll()
+            {
                 //  ↪ If `scrolling box` is associated with an element
                 //    Perform a scroll of the element’s scrolling box to `position`,
                 //    with the `element` as the associated element and `behavior` as the

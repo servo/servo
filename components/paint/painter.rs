@@ -6,6 +6,7 @@ use std::cell::{Cell, LazyCell};
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use crossbeam_channel::Sender;
 use dpi::PhysicalSize;
@@ -63,6 +64,7 @@ use crate::paint::{RepaintReason, WebRenderDebugOption};
 use crate::refresh_driver::{AnimationRefreshDriverObserver, BaseRefreshDriver};
 use crate::render_notifier::RenderNotifier;
 use crate::screenshot::ScreenshotTaker;
+use crate::smooth_scroll::SmoothScrollAnimator;
 use crate::web_content_animation::WebContentAnimator;
 #[cfg(feature = "webgl")]
 use crate::webrender_external_images::WebGLExternalImages;
@@ -133,6 +135,9 @@ pub(crate) struct Painter {
     /// A [`WebContentAnimator`] used to manage web content-derived animations. Currently this only
     /// manages blinking caret animations.
     web_content_animator: WebContentAnimator,
+
+    /// Keeps active smooth scrolls moving until they finish.
+    smooth_scroll_animator: SmoothScrollAnimator,
 
     /// A counter used to generate new property binding keys for [`WebView`]s.
     property_binding_key_counter: Cell<u64>,
@@ -298,6 +303,10 @@ impl Painter {
                 paint.event_loop_waker.clone_box(),
                 (*timer_refresh_driver).clone(),
             ),
+            smooth_scroll_animator: SmoothScrollAnimator::new(
+                paint.event_loop_waker.clone_box(),
+                (*timer_refresh_driver).clone(),
+            ),
             property_binding_key_counter: Default::default(),
         };
         painter.assert_gl_framebuffer_complete();
@@ -313,6 +322,17 @@ impl Painter {
     }
 
     pub(crate) fn perform_updates(&mut self) {
+        // Advance smooth scrolls. A timer wakes the event loop, so
+        // this continues even when no rendering is happening (e.g. headless).
+        if self.smooth_scroll_animator.take_frame_due() {
+            self.advance_smooth_scroll_animations();
+        }
+        self.smooth_scroll_animator.schedule_if_needed(
+            self.webview_renderers
+                .values()
+                .any(WebViewRenderer::has_smooth_scroll_animations),
+        );
+
         let mut need_zoom = false;
         let scroll_offset_updates: Vec<_> = self
             .webview_renderers
@@ -977,6 +997,7 @@ impl Painter {
         };
 
         let pipeline_id = pipeline_id.into();
+        webview_renderer.cancel_smooth_scroll(pipeline_id, external_scroll_id, None);
         let Some(pipeline_details) = webview_renderer.pipelines.get_mut(&pipeline_id) else {
             return;
         };
@@ -1006,6 +1027,111 @@ impl Painter {
 
         self.generate_frame(&mut transaction, RenderReasons::APZ);
         self.send_transaction(transaction);
+    }
+
+    /// Start a smooth scroll of the given node towards `target`.
+    pub(crate) fn start_smooth_scroll(
+        &mut self,
+        webview_id: WebViewId,
+        pipeline_id: WebRenderPipelineId,
+        scroll_id: ExternalScrollId,
+        target: LayoutVector2D,
+    ) {
+        let Some(webview_renderer) = self.webview_renderers.get_mut(&webview_id) else {
+            return;
+        };
+
+        webview_renderer.start_smooth_scroll(pipeline_id.into(), scroll_id, target);
+        let has_animations = webview_renderer.has_smooth_scroll_animations();
+
+        if self
+            .animation_refresh_driver_observer
+            .notify_animation_state_changed(webview_renderer)
+        {
+            self.refresh_driver
+                .add_observer(self.animation_refresh_driver_observer.clone());
+        }
+
+        self.smooth_scroll_animator
+            .schedule_if_needed(has_animations);
+    }
+
+    /// Stop any smooth scroll of the given node. If an animation was
+    /// running, apply `target` immediately and update WebRender and script.
+    pub(crate) fn cancel_smooth_scroll(
+        &mut self,
+        webview_id: WebViewId,
+        pipeline_id: WebRenderPipelineId,
+        scroll_id: ExternalScrollId,
+        target: LayoutVector2D,
+    ) {
+        let pipeline_id = pipeline_id.into();
+        let Some(webview_renderer) = self.webview_renderers.get_mut(&webview_id) else {
+            return;
+        };
+        let Some(offset) =
+            webview_renderer.cancel_smooth_scroll(pipeline_id, scroll_id, Some(target))
+        else {
+            return;
+        };
+
+        let mut transaction = Transaction::new();
+        transaction.set_scroll_offsets(
+            scroll_id,
+            vec![SampledScrollOffset {
+                offset,
+                generation: 0,
+            }],
+        );
+        self.generate_frame(&mut transaction, RenderReasons::APZ);
+        self.send_transaction(transaction);
+
+        if let Some(webview_renderer) = self.webview_renderers.get(&webview_id) {
+            webview_renderer.send_scroll_positions_to_layout_for_pipeline(pipeline_id, scroll_id);
+        }
+    }
+
+    /// Advance all active smooth scrolls by one frame, sending the
+    /// resulting offsets to WebRender and back to layout/script.
+    pub(crate) fn advance_smooth_scroll_animations(&mut self) {
+        let now = Instant::now();
+        let webview_ids: Vec<WebViewId> = self.webview_renderers.keys().copied().collect();
+
+        for webview_id in webview_ids {
+            let frame = {
+                let Some(webview_renderer) = self.webview_renderers.get_mut(&webview_id) else {
+                    continue;
+                };
+                webview_renderer.advance_smooth_scroll_animations(now)
+            };
+
+            if !frame.offsets.is_empty() {
+                let mut transaction = Transaction::new();
+                for (scroll_id, offset) in frame.offsets {
+                    transaction.set_scroll_offsets(
+                        scroll_id,
+                        vec![SampledScrollOffset {
+                            offset,
+                            generation: 0,
+                        }],
+                    );
+                }
+                self.generate_frame(&mut transaction, RenderReasons::APZ);
+                self.send_transaction(transaction);
+            }
+
+            if frame.notifications.is_empty() {
+                continue;
+            }
+
+            let Some(webview_renderer) = self.webview_renderers.get(&webview_id) else {
+                continue;
+            };
+            for (pipeline_id, scroll_id) in frame.notifications {
+                webview_renderer
+                    .send_scroll_positions_to_layout_for_pipeline(pipeline_id, scroll_id);
+            }
+        }
     }
 
     pub(crate) fn scroll_viewport_by_delta(
