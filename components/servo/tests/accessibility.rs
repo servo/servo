@@ -731,7 +731,7 @@ fn test_accessibility_bounds() {
         Rect::new(0.0, 0.0, TEST_VIEWPORT_SIZE, TEST_VIEWPORT_SIZE),
     );
 
-    let body = assert_tree_structure_and_get_body_node(&tree);
+    let body = find_body_node_for_root_web_area(root);
     let div = body
         .children()
         .next()
@@ -1172,7 +1172,7 @@ fn test_accessibility_bounds_changed_by_sibling() {
         Rect::new(0.0, 0.0, TEST_VIEWPORT_SIZE, TEST_VIEWPORT_SIZE),
     );
 
-    let body = assert_tree_structure_and_get_body_node(&tree);
+    let body = find_body_node_for_root_web_area(root);
     assert_rect_eq(
         body.raw_bounds().expect("body should have bounds"),
         Rect::new(0.0, 0.0, TEST_VIEWPORT_SIZE, 200.0),
@@ -2404,8 +2404,14 @@ fn assert_tree_structure_and_get_body_node(
     tree: &accesskit_consumer::Tree,
 ) -> accesskit_consumer::NodeRef<'_> {
     let root_web_area = assert_tree_structure_and_get_root_web_area(tree);
+    find_body_node_for_root_web_area(root_web_area)
+}
+
+fn find_body_node_for_root_web_area(
+    root_web_area: accesskit_consumer::NodeRef
+) -> accesskit_consumer::NodeRef {
     find_first_matching_node(root_web_area, |node| node.data().html_tag() == Some("body"))
-        .expect("Tree should have a node for the <body> element")
+        .expect("RootWebArea should have a node for the <body> element")
 }
 
 fn find_body_node_in_update(update: &TreeUpdate) -> &accesskit::Node {

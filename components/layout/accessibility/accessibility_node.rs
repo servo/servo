@@ -456,92 +456,120 @@ impl AccessibilityNode {
         context: &AccessibilityContext,
         update: &mut AccessibilityUpdate,
     ) -> LocalAccessibilityDamage {
-        let mut local_damage = LocalAccessibilityDamage::empty();
-
         // Don't update bounds on nodes in hidden subtrees.
         if hidden || !layout_damage.intersects(AccessibilityDamage::Layout) {
+            return LocalAccessibilityDamage::empty();
+        }
+
+        if let Some(dom_element) = dom_node.as_element() {
+            self.update_element_from_layout(&dom_element, context, update)
+        } else if dom_node.is_text_node() {
+            self.update_text_from_layout(dom_node)
+        } else if dom_node.is_document() {
+            self.update_document_from_layout(context, update)
+        } else {
+            // No need to update layout bounds for a non-element, non-text, non-document
+            // node (e.g. `DocumentType`, comment).
+            LocalAccessibilityDamage::empty()
+        }
+    }
+
+    fn update_element_from_layout(
+        &mut self,
+        dom_element: &ServoLayoutElement<'_>,
+        context: &AccessibilityContext,
+        update: &mut AccessibilityUpdate,
+    ) -> LocalAccessibilityDamage {
+        let mut local_damage = LocalAccessibilityDamage::empty();
+
+        if dom_element.style_data().is_none() {
             return local_damage;
         }
 
-        let bounds = if let Some(dom_element) = dom_node.as_element() &&
-            dom_element.style_data().is_some()
+        let data = dom_element.element_data();
+        let style = data.styles.primary();
+        if style.get_display().is_none() {
+            self.clear_bounds();
+            local_damage.insert(self.set_hidden());
+            return local_damage;
+        }
+
+        local_damage.insert(self.clear_hidden());
+
+        let stacking_context_tree = context.stacking_context_tree.expect(
+            "Should have a stacking context tree if we have an element with layout damage",
+        );
+
+        // Border box without transforms. Bounds are in CSS pixels, relative to the document origin;
+        // scroll containers set translations on their child nodes, and the embedder's graft node
+        // carries the transform that composes them into AccessKit's coordinate space (see the
+        // "Coordinates" section of
+        // <https://docs.rs/accesskit/latest/accesskit/struct.Node.html>).
+        // TODO(#47166): This doesn't take any CSS transforms into account.
+        //
+        // TODO(#47163): A `display: contents` element has no box of its own, so
+        // `process_box_area_request` returns `None` and its bounds are cleared. Other engines
+        // (Blink, WebKit, Gecko) compute its bounds as the union of the bounding boxes of its
+        // rendered descendants.
+        let bounds = process_box_area_request(
+            context.layout_thread,
+            stacking_context_tree,
+            dom_element.as_node(),
+            BoxAreaType::Border,
+            BoxAreaInclusion::Inlines,
+        )
+        .map(au_rect_to_accesskit_rect);
+
+        self.update_bounds(bounds, update);
+        local_damage
+    }
+
+    fn update_text_from_layout(
+        &mut self,
+        dom_node: &ServoLayoutNode<'_>,
+    ) -> LocalAccessibilityDamage {
+        let mut local_damage = LocalAccessibilityDamage::empty();
+
+        // TODO(#47164): A text node never has bounds of its own: `LayoutBox::Text` has no
+        // `LayoutBoxBase`, and `Fragment::Text` has no box area. Text nodes should get the
+        // union of the rectangles of their own `Fragment::Text` fragments, once
+        // `cumulative_box_area_rect()` can handle those.
+        if let Some(layout_data) = dom_node.layout_data() &&
+            let Some(rendered_text) = layout_data.rendered_text(RangeAny::new(None, None)) &&
+            !rendered_text.is_empty()
         {
-            let data = dom_element.element_data();
-            let style = data.styles.primary();
-            if style.get_display().is_none() {
-                self.clear_bounds();
-                local_damage.insert(self.set_hidden());
-                return local_damage;
-            }
+            trace!("node text content = {rendered_text:?}");
+            // FIXME: this should take into account editing selection units (grapheme clusters?)
+            local_damage.insert(self.set_value(rendered_text.as_str()));
             local_damage.insert(self.clear_hidden());
-
-            let stacking_context_tree = context.stacking_context_tree.expect(
-                "Should have a stacking context tree if we have an element with layout damage",
-            );
-
-            // Border box without transforms. Bounds are in CSS pixels, relative to the document origin;
-            // scroll containers set translations on their child nodes, and the embedder's graft node
-            // carries the transform that composes them into AccessKit's coordinate space (see the
-            // "Coordinates" section of
-            // <https://docs.rs/accesskit/latest/accesskit/struct.Node.html>).
-            // TODO(#47166): This doesn't take any CSS transforms into account.
-            process_box_area_request(
-                context.layout_thread,
-                stacking_context_tree,
-                *dom_node,
-                BoxAreaType::Border,
-                BoxAreaInclusion::Inlines,
-            )
-            .map(au_rect_to_accesskit_rect)
-        } else if dom_node.is_text_node() {
-            if let Some(layout_data) = dom_node.layout_data() &&
-                let Some(rendered_text) = layout_data.rendered_text(RangeAny::new(None, None)) &&
-                !rendered_text.is_empty()
-            {
-                trace!("node text content = {rendered_text:?}");
-                // FIXME: this should take into account editing selection units (grapheme clusters?)
-                local_damage.insert(self.set_value(rendered_text.as_str()));
-                local_damage.insert(self.clear_hidden());
-            } else {
-                local_damage.insert(self.set_hidden());
-            };
-
-            // TODO(#47164): A text node never has bounds of its own: `LayoutBox::Text` has no
-            // `LayoutBoxBase`, and `Fragment::Text` has no box area. Text nodes should get the
-            // union of the rectangles of their own `Fragment::Text` fragments, once
-            // `cumulative_box_area_rect()` can handle those.
-            return local_damage;
-        } else if dom_node.is_document() {
-            Some(accesskit::Rect::new(
-                0.0,
-                0.0,
-                context.viewport_size.width as f64,
-                context.viewport_size.height as f64,
-            ))
         } else {
-            // Either the node is an element without style data or it is neither
-            // an element nor a text node (e.g. `DocumentType`, comment). In both
-            // cases we don't have to update bounds.
-            return local_damage;
-        };
+            local_damage.insert(self.set_hidden());
+        }
 
+        local_damage
+    }
+
+    fn update_document_from_layout(
+        &mut self,
+        context: &AccessibilityContext,
+        update: &mut AccessibilityUpdate,
+    ) -> LocalAccessibilityDamage {
+        let bounds = accesskit::Rect::new(
+            0.0,
+            0.0,
+            context.viewport_size.width as f64,
+            context.viewport_size.height as f64,
+        );
+        self.update_bounds(Some(bounds), update);
+        LocalAccessibilityDamage::empty()
+    }
+
+    fn update_bounds(&mut self, bounds: Option<accesskit::Rect>, update: &mut AccessibilityUpdate) {
         update.counters.nodes_updated_bounds += 1;
-
-        // For now only nodes with a box of their own get bounds and as a special case,the  Document
-        // node gets the bounds of the layout viewport. Anything else gets its bounds cleared.
-        // That leaves two kinds of nodes without geometry which assistive technology would
-        // like to have some:
-        //
-        // - A text node as noted above in the `if dom_node.is_text_node()` branch.
-        //
-        // - TODO(#47163): A `display: contents` element generates no box either. Other
-        // engines (Blink, WebKit, Gecko) compute its bounds as the union of the bounding boxes of
-        // its rendered descendants.
         match bounds {
             Some(bounds) => self.set_bounds(bounds),
             None => self.clear_bounds(),
         }
-        local_damage
     }
 
     /// Update this node's properties based on changes already made to the accessibility tree.

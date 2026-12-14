@@ -165,8 +165,7 @@ impl AccessibilityTree {
     ) -> (Option<accesskit::TreeUpdate>, UpdateCounters) {
         let mut update = AccessibilityUpdate::new(damage_from_dom, self);
 
-        let document_node = document.as_node().layout_node();
-        self.ensure_root_node(&document_node, &context, &mut update);
+        self.ensure_root_node(document, &context, &mut update);
 
         self.apply_changes_from_dom_tree(&context, &mut update);
 
@@ -204,19 +203,20 @@ impl AccessibilityTree {
     /// Get the node corresponding to the root DOM node (the `Document` itself) and set it as
     /// this tree's root. If the root node is newly created, which probably means this
     /// accessibility tree is newly created, insert an [`AccessibilityDamage::all()`] value
-    /// for it into the [`AccessibilityUpdate`].
+    /// for it into the given [`AccessibilityUpdate`].
     fn ensure_root_node<'update>(
         &mut self,
-        root_dom_node: &ServoLayoutNode<'update>,
+        document: &ServoDangerousStyleDocument<'update>,
         context: &AccessibilityContext<'update>,
         update: &mut AccessibilityUpdate<'update>,
     ) {
-        let (root_id, root_node) = self.get_or_create_node(root_dom_node, update);
+        let root_dom_node = document.as_node().layout_node();
+        let (root_id, root_node) = self.get_or_create_node(&root_dom_node, update);
         if update.is_new(&root_id) {
             // We're going to rebuild the whole tree, so ignore any incoming damage.
             update.clear_damage();
             update.insert_damage(root_id, AccessibilityDamage::all());
-            update.insert_dom_node(root_id, *root_dom_node);
+            update.insert_dom_node(root_id, root_dom_node);
             self.populate_pending_scroll_updates_from_scroll_tree(context);
         }
 
