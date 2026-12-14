@@ -1855,6 +1855,48 @@ impl Element {
         self.is_html_element() && self.upcast::<Node>().is_in_html_doc()
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#will-lazy-load-element-steps>
+    pub(crate) fn will_lazy_load_element_steps(&self) -> bool {
+        // Step 1. If scripting is disabled for element, then return false.
+        if !self.owner_document().scripting_enabled() {
+            return false;
+        }
+        // TODO: Remove after intersection observers can see a top-level document in another
+        // script thread; until then a lazy element there would never load.
+        if self.owner_window().top_level_document_if_local().is_none() {
+            return false;
+        }
+        // Step 2. If element's lazy loading attribute is in the Lazy state, then return true.
+        if let Some(loading) = self.get_attribute_string_ref(&local_name!("loading")) &&
+            loading.eq_ignore_ascii_case("lazy")
+        {
+            return true;
+        }
+        // Step 3. Return false.
+        false
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#lazy-load-resumption-steps>
+    pub(crate) fn has_lazy_load_resumption_steps(&self) -> bool {
+        if let Some(iframe) = self.downcast::<HTMLIFrameElement>() {
+            iframe.has_lazy_load_resumption_steps()
+        } else if let Some(image) = self.downcast::<HTMLImageElement>() {
+            image.has_lazy_load_resumption_steps()
+        } else {
+            false
+        }
+    }
+
+    /// Run and clear this element's lazy load resumption steps, if it has any.
+    /// <https://html.spec.whatwg.org/multipage/#lazy-load-resumption-steps>
+    pub(crate) fn resume_lazy_load(&self, cx: &mut JSContext) {
+        if let Some(iframe) = self.downcast::<HTMLIFrameElement>() {
+            iframe.resume_lazy_load(cx);
+        } else if let Some(image) = self.downcast::<HTMLImageElement>() {
+            image.resume_lazy_load(cx);
+        }
+    }
+
     pub(crate) fn local_name(&self) -> &LocalName {
         &self.local_name
     }
