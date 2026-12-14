@@ -16,10 +16,11 @@ embedder_traits = { workspace = true }
 encoding_rs = { workspace = true }
 euclid = { workspace = true }
 keyboard-types = { workspace = true }
-script = { workspace = true }
+script = { workspace = true, features = ["webgl"] }
 servo-base = { workspace = true }
 servo-url = { workspace = true }
 tempfile = { workspace = true }
 
 [dev-dependencies]
 fonts = { workspace = true }
+stylo = { workspace = true }
