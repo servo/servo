@@ -20,6 +20,8 @@ mod textinput;
 mod timeranges;
 #[cfg(test)]
 mod unminify;
+#[cfg(test)]
+mod webgl_extensions;
 
 /**
 ```compile_fail,E0277

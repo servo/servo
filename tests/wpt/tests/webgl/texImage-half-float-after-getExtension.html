@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WebGL 2 half-float textures keep their storage after getExtension</title>
+<link rel="author" title="mxmgorin" href="mailto:code@mxmgorin.dev">
+<link rel="help" href="https://registry.khronos.org/webgl/specs/latest/2.0/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+
+// Half-float 1.0.
+const ONE = 0x3C00;
+const RED = new Uint16Array([ONE, 0, 0, ONE]);
+
+function context() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const gl = canvas.getContext("webgl2");
+    gl.getExtension("EXT_color_buffer_float");
+    return gl;
+}
+
+function sample(gl, sampler, coord) {
+    const vs = `#version 300 es
+        void main() {
+            vec2 p[3] = vec2[3](vec2(-1, -1), vec2(3, -1), vec2(-1, 3));
+            gl_Position = vec4(p[gl_VertexID], 0, 1);
+        }`;
+    const fs = `#version 300 es
+        precision highp float;
+        precision highp sampler3D;
+        uniform ${sampler} t;
+        out vec4 color;
+        void main() { color = texture(t, ${coord}); }`;
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    gl.useProgram(program);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const pixel = new Uint8Array(4);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    return Array.from(pixel);
+}
+
+function nearest(gl, target) {
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+}
+
+test(function() {
+    const gl = context();
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.clearColor(1, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const pixel = new Float32Array(4);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel);
+    assert_array_equals(Array.from(pixel), [1, 0, 0, 1]);
+    assert_equals(gl.getError(), gl.NO_ERROR);
+}, "texImage2D RGBA16F/HALF_FLOAT renders");
+
+test(function() {
+    const gl = context();
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    nearest(gl, gl.TEXTURE_2D);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.HALF_FLOAT, RED);
+    assert_array_equals(sample(gl, "sampler2D", "vec2(0.5)"), [255, 0, 0, 255]);
+    assert_equals(gl.getError(), gl.NO_ERROR);
+}, "texImage2D RGBA16F/HALF_FLOAT samples");
+
+test(function() {
+    const gl = context();
+    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture());
+    nearest(gl, gl.TEXTURE_3D);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, 1, 1, 1, 0, gl.RGBA, gl.HALF_FLOAT, RED);
+    assert_array_equals(sample(gl, "sampler3D", "vec3(0.5)"), [255, 0, 0, 255]);
+    assert_equals(gl.getError(), gl.NO_ERROR);
+}, "texImage3D RGBA16F/HALF_FLOAT samples");
+</script>

@@ -108,3 +108,27 @@ pub mod unminify {
 pub mod console {
     pub use crate::dom::console::{ConsoleTable, TableRow};
 }
+
+#[cfg(feature = "webgl")]
+pub mod webgl {
+    pub use glow::{HALF_FLOAT, HALF_FLOAT_OES};
+    use servo_canvas_traits::webgl::WebGLSLVersion;
+    pub use servo_canvas_traits::webgl::{GlType, WebGLVersion};
+
+    use crate::dom::webgl::extensions::WebGLExtensions;
+
+    /// Returns the data type an upload of `type_` sends to a GL context listing `gl_extensions`.
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
+    pub fn effective_type(
+        webgl_version: WebGLVersion,
+        api_type: GlType,
+        gl_extensions: &str,
+        type_: u32,
+    ) -> u32 {
+        // Upload types do not depend on the GLSL version.
+        let glsl_version = WebGLSLVersion { major: 0, minor: 0 };
+        let extensions = WebGLExtensions::new(webgl_version, api_type, glsl_version);
+        extensions.init_once(|| gl_extensions.to_owned());
+        extensions.effective_type(type_)
+    }
+}
