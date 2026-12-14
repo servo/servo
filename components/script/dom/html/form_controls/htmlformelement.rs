@@ -876,7 +876,10 @@ impl HTMLFormElement {
             let subject = {
                 // Step 11.1. If form does not have an ancestor dialog element, then return.
                 // Step 11.2. Let subject be form's nearest ancestor dialog element.
-                let subject =  self.upcast::<Node>().ancestors_unrooted(cx.no_gc()).find_map(UnrootedDom::downcast::<HTMLDialogElement>);
+                let subject = self
+                    .upcast::<Node>()
+                    .ancestors_unrooted(cx.no_gc())
+                    .find_map(UnrootedDom::downcast::<HTMLDialogElement>);
                 let Some(subject) = subject else {
                     return;
                 };
@@ -887,14 +890,15 @@ impl HTMLFormElement {
             let mut result = None;
 
             // Step 11.4. If submitter is an input element whose type attribute is in the Image Button state:
-            if let FormSubmitterElement::Input(input) = submitter && let InputType::Image(ref image_input_type) = *input.input_type() {
+            if let FormSubmitterElement::Input(input) = submitter &&
+                let InputType::Image(ref image_input_type) = *input.input_type()
+            {
                 // Step 11.4.1. Let (x, y) be the selected coordinate.
                 let coordinate = image_input_type.selected_coordinate();
 
                 // Step 11.4.2. Set result to the concatenation of x, ",", and y.
                 result = Some(format!("{},{}", coordinate.x, coordinate.y));
             }
-
             // Step 11.5. Otherwise, if submitter is a submit button, then set result to submitter's
             // optional value.
             else if submitter.is_submit_button() {
@@ -1804,13 +1808,16 @@ impl FormSubmitterElement<'_> {
         // > doesn't normalize to an empty string.
         match *self {
             // https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element:concept-fe-optional-value
-            FormSubmitterElement::Button(button_el) =>
-            {
-                button_el.upcast::<Element>().get_attribute_string_value(&local_name!("value"))
-            },
+            FormSubmitterElement::Button(button_el) => button_el
+                .upcast::<Element>()
+                .get_attribute_string_value(&local_name!("value")),
             // https://html.spec.whatwg.org/multipage/#submit-button-state-(type=submit):concept-fe-optional-value
-            FormSubmitterElement::Input(input_el) if matches!(*input_el.input_type(), InputType::Submit(_)) => {
-                input_el.upcast::<Element>().get_attribute_string_value(&local_name!("value"))
+            FormSubmitterElement::Input(input_el)
+                if matches!(*input_el.input_type(), InputType::Submit(_)) =>
+            {
+                input_el
+                    .upcast::<Element>()
+                    .get_attribute_string_value(&local_name!("value"))
             },
             _ => unreachable!("The optional value is only accessed on submit buttons."),
         }
