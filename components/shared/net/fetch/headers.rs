@@ -47,7 +47,7 @@ pub fn get_decode_and_split_header_value(value: Vec<u8>) -> Vec<String> {
     }
 
     // Step 1. Let input be the result of isomorphic decoding value.
-    let input = value.into_iter().map(char::from).collect::<String>();
+    let (input, _, _) = encoding_rs::UTF_8.decode(&value);
 
     // Step 2. Let position be a position variable for input,
     // initially pointing at the start of input.
