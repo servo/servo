@@ -2408,7 +2408,7 @@ fn assert_tree_structure_and_get_body_node(
 }
 
 fn find_body_node_for_root_web_area(
-    root_web_area: accesskit_consumer::NodeRef
+    root_web_area: accesskit_consumer::NodeRef,
 ) -> accesskit_consumer::NodeRef {
     find_first_matching_node(root_web_area, |node| node.data().html_tag() == Some("body"))
         .expect("RootWebArea should have a node for the <body> element")

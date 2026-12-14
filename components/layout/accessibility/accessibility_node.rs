@@ -496,9 +496,9 @@ impl AccessibilityNode {
 
         local_damage.insert(self.clear_hidden());
 
-        let stacking_context_tree = context.stacking_context_tree.expect(
-            "Should have a stacking context tree if we have an element with layout damage",
-        );
+        let stacking_context_tree = context
+            .stacking_context_tree
+            .expect("Should have a stacking context tree if we have an element with layout damage");
 
         // Border box without transforms. Bounds are in CSS pixels, relative to the document origin;
         // scroll containers set translations on their child nodes, and the embedder's graft node
