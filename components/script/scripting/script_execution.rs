@@ -33,7 +33,7 @@ use servo_url::ServoUrl;
 
 use crate::DomTypeHolder;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
-use crate::dom::bindings::error::{Error, ErrorInfo, ErrorResult, report_pending_exception};
+use crate::dom::bindings::error::{Error, ErrorResult, report_pending_exception};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::window::Window;
@@ -296,20 +296,8 @@ impl GlobalScope {
                     // Step 8.3. Otherwise, rethrow errors is false. Perform the following steps:
                     // Report an exception given by evaluationStatus.[[Value]] for script's
                     // settings object's global object.
-                    (RethrowErrors::No, false) => {
+                    (RethrowErrors::No, _) => {
                         report_pending_exception(cx);
-                        return Err(Error::JSFailed);
-                    },
-                    (RethrowErrors::No, true) => {
-                        unsafe { JS_ClearPendingException(cx) };
-                        self.report_an_error(
-                            cx,
-                            ErrorInfo {
-                                message: String::from("Script error."),
-                                ..Default::default()
-                            },
-                            HandleValue::null(),
-                        );
                         return Err(Error::JSFailed);
                     },
                 }

@@ -1045,7 +1045,7 @@ impl DedicatedWorkerGlobalScope {
 
             // Step 7.2.3. If notHandled is true, then report exception for workerObject's relevant global object with omitError set to true.
             if event.upcast::<Event>().fire(cx, worker.upcast::<EventTarget>()) {
-                global.report_an_error(cx, error_info, HandleValue::null());
+                global.report_an_error(cx, error_info, false, HandleValue::null());
             }
         }));
         self.parent_event_loop_sender
