@@ -14,7 +14,7 @@ path = "lib.rs"
 
 [dependencies]
 rusqlite = { workspace = true }
-uuid = { version = "1", features = ["v4"] }
+uuid = { workspace = true, features = ["v4"] }
 vedro-types = { workspace = true }
 
 [lints]
