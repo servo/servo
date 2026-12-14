@@ -602,35 +602,6 @@ impl FontContext {
         false
     }
 
-    fn is_local_or_unknown_url_font(
-        &self,
-        family_name: &LowercaseFontFamilyName,
-        source: &Source,
-    ) -> bool {
-        match source {
-            Source::Url(url) => !url
-                .url
-                .url()
-                .cloned()
-                .map(ServoUrl::from)
-                .map(FontIdentifier::Web)
-                .filter(|font_identifier| self.font_data.read().contains_key(font_identifier))
-                .is_some_and(|font_identifier| {
-                    self.web_fonts
-                        .read()
-                        .families
-                        .get(family_name)
-                        .is_some_and(|templates| {
-                            templates
-                                .templates
-                                .iter()
-                                .any(|template| template.borrow().identifier == font_identifier)
-                        })
-                }),
-            Source::Local(_) => true,
-        }
-    }
-
     /// Adds the provided new web font request to the list of pending downloads.
     ///
     /// Returns a boolean indicating whether a new download should be started. If there is
@@ -899,6 +870,10 @@ impl FontContextWebFontMethods for Arc<FontContext> {
             .lock()
             .diff_old_and_new_font_face_rules(stylist, guards);
 
+        // Remove the old rule first, then load the new rule to avoid removing the overriden rule
+        for removed_rule in &difference.removed_font_faces {
+            self.remove_single_font_face_rule(removed_rule, &mut self.web_fonts.write());
+        }
         for added_rule in &difference.added_font_faces {
             self.load_single_font_face_rule(
                 webview_id,
@@ -906,9 +881,6 @@ impl FontContextWebFontMethods for Arc<FontContext> {
                 callback.clone(),
                 document_context,
             );
-        }
-        for removed_rule in &difference.removed_font_faces {
-            self.remove_single_font_face_rule(removed_rule, &mut self.web_fonts.write());
         }
 
         if !difference.removed_font_faces.is_empty() || difference.cascade_index_of_any_rule_changed
@@ -1133,15 +1105,6 @@ impl FontContext {
             .iter()
             .rev()
             .filter(Self::is_supported_web_font_source)
-            // A script `FontFace` must load even if the same URL was already loaded for this
-            // family, otherwise the load would fail with no sources left.
-            .filter(|source| {
-                matches!(completion_handler, WebFontLoadInitiator::Script(_)) ||
-                    self.is_local_or_unknown_url_font(
-                        &css_font_face_descriptors.family_name,
-                        source,
-                    )
-            })
             .cloned()
             .collect();
 
