@@ -1350,6 +1350,7 @@ malloc_size_of_is_0!(content_security_policy::PolicySource);
 malloc_size_of_is_0!(content_security_policy::sandboxing_directive::SandboxingFlagSet);
 malloc_size_of_is_0!(encoding_rs::Decoder);
 malloc_size_of_is_0!(font_types::Tag);
+malloc_size_of_is_0!(harfrust::ShapePlan);
 malloc_size_of_is_0!(http::StatusCode);
 malloc_size_of_is_0!(http::Method);
 malloc_size_of_is_0!(icu_locale_core::subtags::Language);
@@ -1362,7 +1363,7 @@ malloc_size_of_is_0!(resvg::usvg::fontdb::Style);
 malloc_size_of_is_0!(resvg::usvg::fontdb::Weight);
 malloc_size_of_is_0!(resvg::usvg::fontdb::Stretch);
 malloc_size_of_is_0!(resvg::usvg::fontdb::Language);
-// The Skrifa font type isn't zero-sized, but it's opaque to us, so
+// The Skrifa `Font` type isn't zero-sized, but it's opaque to us, so
 // we cannot effectively measure it.
 malloc_size_of_is_0!(skrifa::Font);
 malloc_size_of_is_0!(std::num::NonZeroU16);

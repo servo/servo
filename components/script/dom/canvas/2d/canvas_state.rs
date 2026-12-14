@@ -2710,15 +2710,7 @@ impl UnshapedTextRun<'_> {
     }
 
     fn script_and_font_compatible(&self, script: Script, other_font: &Option<FontRef>) -> bool {
-        if self.script != script {
-            return false;
-        }
-
-        match (&self.font, other_font) {
-            (Some(font_a), Some(font_b)) => *font_a.identifier() == *font_b.identifier(),
-            (None, None) => true,
-            _ => false,
-        }
+        self.script != script && self.font == *other_font
     }
 
     fn into_shaped_text_run(self, previous_advance: f32) -> Option<TextRun> {
