@@ -450,10 +450,13 @@ impl FontFaceSet {
     /// <https://drafts.csswg.org/css-font-loading/#find-the-matching-font-faces>
     fn find_the_matching_font_faces(
         &self,
+        cx: &mut JSContext,
         global: &GlobalScope,
         font: &str,
         sample_text: &str,
     ) -> Result<Vec<DomRoot<FontFace>>, FontQuerySyntaxError> {
+        self.flush_author_font_set(cx);
+
         // Step 1. (Parse "font") and Step 2. (Unpack font shorthand) are implemented
         // in FontQueryParameters::parse.
         let parameters = FontQueryParameters::parse(global, font)?;
@@ -615,7 +618,7 @@ impl FontFaceSetMethods<crate::DomTypeHolder> for FontFaceSet {
                 // arguments passed to the function, and let font face list be the return value (ignoring
                 // the found faces flag). If a syntax error was returned, reject promise with a SyntaxError
                 // exception and terminate these steps.
-                let Ok(font_face_objects) = this.find_the_matching_font_faces(&this.global(), &font, &text) else {
+                let Ok(font_face_objects) = this.find_the_matching_font_faces(cx, &this.global(), &font, &text) else {
                     load_promise.reject_error(cx, Error::Syntax(Some("Failed to parse font query".into())));
                     return;
                 };
@@ -637,7 +640,7 @@ impl FontFaceSetMethods<crate::DomTypeHolder> for FontFaceSet {
     }
 
     /// <https://drafts.csswg.org/css-font-loading/#dom-fontfaceset-check>
-    fn Check(&self, font: DOMString, text: DOMString) -> Fallible<bool> {
+    fn Check(&self, cx: &mut JSContext, font: DOMString, text: DOMString) -> Fallible<bool> {
         // Step 1. Let font face set be the FontFaceSet object this method was called on.
 
         // Step 2. Find the matching font faces from font face set using the font and text
@@ -646,7 +649,8 @@ impl FontFaceSetMethods<crate::DomTypeHolder> for FontFaceSet {
         // If a syntax error was returned, throw a SyntaxError exception and terminate these steps.
         let font = font.to_string();
         let text = text.to_string();
-        let Ok(font_face_list) = self.find_the_matching_font_faces(&self.global(), &font, &text)
+        let Ok(font_face_list) =
+            self.find_the_matching_font_faces(cx, &self.global(), &font, &text)
         else {
             return Err(Error::Syntax(Some("Failed to parse font query".into())));
         };
