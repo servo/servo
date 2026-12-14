@@ -29,6 +29,7 @@ use crate::dom::mutationobserver::RegisteredObserver;
 use crate::dom::nodelist::NodeList;
 use crate::dom::range::Range;
 use crate::dom::shadowroot::shadowroot::ShadowRoot;
+use crate::dom::toggleevent::ToggleTaskTracker;
 use crate::dom::types::Element;
 use crate::dom::window::LayoutValue;
 
@@ -131,6 +132,9 @@ pub(crate) struct ElementRareData {
     /// Only ever [`PopoverState::Auto`] or [`PopoverState::Hint`].
     #[no_trace]
     pub(crate) opened_in_popover_mode: Option<PopoverState>,
+
+    /// <https://html.spec.whatwg.org/multipage/#popover-toggle-task-tracker>
+    pub(crate) popover_toggle_task_tracker: Option<ToggleTaskTracker>,
 
     /// <https://html.spec.whatwg.org/multipage/#explicitly-set-attr-element>
     ///
