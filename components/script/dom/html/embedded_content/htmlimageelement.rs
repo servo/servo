@@ -593,6 +593,23 @@ impl HTMLImageElement {
         };
 
         if matches!(state, State::Broken) {
+            // The request's image was cleared above. Aborting a request as broken is not only
+            // done when fetching/decoding fails, but also when the image has no source or
+            // an invalid one. The broken image icon is drawn before the alt text of such an
+            // image, so load it here. An image without alt text keeps no image data: it
+            // represents nothing and has a natural size of zero.
+            if matches!(request, ImageRequestPhase::Current) &&
+                !self
+                    .upcast::<Element>()
+                    .get_string_attribute(&local_name!("alt"))
+                    .is_empty()
+            {
+                self.load_broken_image_icon(cx.no_gc());
+            }
+
+            // A broken image with alt text is rendered as text instead of as a replaced
+            // element, so its box must be rebuilt when the image becomes broken.
+            self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
             self.reject_image_decode_promises(cx);
         } else if matches!(state, State::CompletelyAvailable) {
             self.resolve_image_decode_promises(cx);
@@ -1262,6 +1279,18 @@ impl HTMLImageElement {
             }));
     }
 
+    /// Whether this image has nothing to load: it has no `src` (or an empty one) and it does not
+    /// use `srcset` or `<picture>`. This is the opposite of the condition of step 5 of
+    /// <https://html.spec.whatwg.org/multipage/#update-the-image-data>.
+    fn has_no_image_source(&self) -> bool {
+        let src_is_empty = self
+            .upcast::<Element>()
+            .get_string_attribute(&local_name!("src"))
+            .is_empty();
+
+        src_is_empty && !self.uses_srcset_or_picture()
+    }
+
     /// <https://html.spec.whatwg.org/multipage/#use-srcset-or-picture>
     fn uses_srcset_or_picture(&self) -> bool {
         let element = self.upcast::<Element>();
@@ -1431,11 +1460,13 @@ impl HTMLImageElement {
         // then return the width and height of element's content box, in CSS pixels. [CSS]
         // Transforms don't change the content box size, only map it to a new coordinate system.
         // <https://drafts.csswg.org/css-transforms-1/#transform-rendering>
-        if let Some(content_box) =
-            element
-                .owner_window()
-                .box_area_query(cx, element.upcast(), BoxAreaType::Content, true)
-        {
+        if let Some(content_box) = element.owner_window().box_area_query(
+            cx,
+            element.upcast(),
+            BoxAreaType::Content,
+            true,
+            false,
+        ) {
             return (
                 content_box.size.width.to_px() as u32,
                 content_box.size.height.to_px() as u32,
@@ -1885,6 +1916,22 @@ impl VirtualMethods for HTMLImageElement {
             //   <https://github.com/whatwg/html/pull/5900>
             &local_name!("src") | &local_name!("srcset") | &local_name!("sizes") => {
                 self.update_the_image_data(cx);
+            },
+            &local_name!("alt") => {
+                // Changing `alt` does not refetch the image. Only a broken image renders its alt
+                // text, so only then does a change of `alt` change the box of the image.
+                if matches!(self.current_request.borrow().state, State::Broken) {
+                    self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
+                } else if matches!(mutation, AttributeMutation::Set(..)) &&
+                    !attr.value().is_empty() &&
+                    matches!(self.current_request.borrow().state, State::Unavailable) &&
+                    self.has_no_image_source()
+                {
+                    // An image without a source that gets alt text represents that text. Nothing
+                    // else updates the state of such an image, so do it now: the update marks the
+                    // image as broken, which makes layout render the alt text.
+                    self.update_the_image_data(cx);
+                }
             },
             &local_name!("crossorigin") => {
                 // <https://html.spec.whatwg.org/multipage/#reacting-to-dom-mutations>
