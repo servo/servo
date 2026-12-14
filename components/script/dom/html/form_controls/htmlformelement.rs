@@ -68,6 +68,7 @@ use crate::dom::html::form_controls::input_type::InputType;
 use crate::dom::html::htmlbuttonelement::HTMLButtonElement;
 use crate::dom::html::htmlcollection::CollectionFilter;
 use crate::dom::html::htmldatalistelement::HTMLDataListElement;
+use crate::dom::html::htmldialogelement::HTMLDialogElement;
 use crate::dom::html::htmlelement::HTMLElement;
 use crate::dom::html::htmlfieldsetelement::HTMLFieldSetElement;
 use crate::dom::html::htmlformcontrolscollection::HTMLFormControlsCollection;
@@ -869,8 +870,43 @@ impl HTMLFormElement {
 
         // Step 10. Let method be the submitter element's method.
         let method = submitter.method();
+
         // Step 11. If method is dialog, then:
-        // TODO
+        if method == FormMethod::Dialog {
+            let subject = {
+                // Step 11.1. If form does not have an ancestor dialog element, then return.
+                // Step 11.2. Let subject be form's nearest ancestor dialog element.
+                let subject =  self.upcast::<Node>().ancestors_unrooted(cx.no_gc()).find_map(UnrootedDom::downcast::<HTMLDialogElement>);
+                let Some(subject) = subject else {
+                    return;
+                };
+                subject.as_rooted()
+            };
+
+            // Step 11.3. Let result be null.
+            let mut result = None;
+
+            // Step 11.4. If submitter is an input element whose type attribute is in the Image Button state:
+            if let FormSubmitterElement::Input(input) = submitter && let InputType::Image(ref image_input_type) = *input.input_type() {
+                // Step 11.4.1. Let (x, y) be the selected coordinate.
+                let coordinate = image_input_type.selected_coordinate();
+
+                // Step 11.4.2. Set result to the concatenation of x, ",", and y.
+                result = Some(format!("{},{}", coordinate.x, coordinate.y));
+            }
+
+            // Step 11.5. Otherwise, if submitter is a submit button, then set result to submitter's
+            // optional value.
+            else if submitter.is_submit_button() {
+                result = submitter.optional_value();
+            }
+
+            // Step 11.6. Close the dialog subject with result and null.
+            subject.close_the_dialog(cx, result.map(DOMString::from), None);
+
+            // Step 11.7. Return.
+            return;
+        }
 
         // Step 12. Let action be the submitter element's action.
         let mut action = submitter.action(cx.no_gc());
@@ -1621,7 +1657,7 @@ pub(crate) enum FormEncType {
     MultipartFormData,
 }
 
-#[derive(Clone, Copy, MallocSizeOf)]
+#[derive(Clone, Copy, MallocSizeOf, PartialEq)]
 pub(crate) enum FormMethod {
     Get,
     Post,
@@ -1759,6 +1795,24 @@ impl FormSubmitterElement<'_> {
             FormSubmitterElement::Button(button_el) => button_el.form_owner(),
             FormSubmitterElement::Input(input_el) => input_el.form_owner(),
             _ => None,
+        }
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#concept-fe-optional-value>
+    pub(crate) fn optional_value(&self) -> Option<String> {
+        // > Some form controls also have an optional value. This largely mirrors the value but
+        // > doesn't normalize to an empty string.
+        match *self {
+            // https://html.spec.whatwg.org/multipage/form-elements.html#the-button-element:concept-fe-optional-value
+            FormSubmitterElement::Button(button_el) =>
+            {
+                button_el.upcast::<Element>().get_attribute_string_value(&local_name!("value"))
+            },
+            // https://html.spec.whatwg.org/multipage/#submit-button-state-(type=submit):concept-fe-optional-value
+            FormSubmitterElement::Input(input_el) if matches!(*input_el.input_type(), InputType::Submit(_)) => {
+                input_el.upcast::<Element>().get_attribute_string_value(&local_name!("value"))
+            },
+            _ => unreachable!("The optional value is only accessed on submit buttons."),
         }
     }
 }
