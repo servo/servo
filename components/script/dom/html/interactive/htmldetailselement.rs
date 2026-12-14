@@ -496,7 +496,10 @@ impl VirtualMethods for HTMLDetailsElement {
 
         // Step 3. If one of oldValue or value is null and the other is not null, then run the
         // following details notification task steps:
-        if matches!(mutation, AttributeMutation::Set(None) | AttributeMutation::Removed) {
+        if matches!(
+            mutation,
+            AttributeMutation::Set(None) | AttributeMutation::Removed
+        ) {
             // Step 3.1. If oldValue is null, then queue a details toggle event task given element,
             // "closed", and "open".
             if matches!(mutation, AttributeMutation::Set(_)) {
