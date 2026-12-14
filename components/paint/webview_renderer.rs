@@ -589,8 +589,6 @@ impl WebViewRenderer {
         // When the event is touchmove, if the script thread is processing the touch
         // move event, we skip sending the event to the script thread.
         // This prevents the script thread from stacking up for a large amount of time.
-        // Moves without a scroll action are additionally withheld below the pan
-        // threshold for a single-finger gesture, similar to Blink/Gecko.
         match self
             .touch_handler
             .move_dispatch(self.touch_handler.current_sequence_id, event.pointer_type)

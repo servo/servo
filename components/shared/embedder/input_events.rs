@@ -357,7 +357,10 @@ pub struct TouchEvent {
     // Whether this `touchend` should generate the compatibility mouse events.
     pub can_synthesize_mouse_events: bool,
     #[doc(hidden)]
-    // Whether the `touchmove` must be withheld while the `pointermove` is still dispatched.
+    // Touch slop mechanism:
+    // Whether the `touchmove` must be withheld while
+    // the `pointermove` is still dispatched, unless touchstart was cancelled,
+    // which is tracked in `DocumentEventHandler.touchstart_canceled`.
     pub suppress_touchmove: bool,
 }
 
