@@ -38,7 +38,7 @@ use url::Url;
 use webrender_api::units::{DeviceIntRect, DeviceIntSize, DevicePoint, DeviceVector2D};
 
 use crate::common::{
-    ServoTest, WebViewDelegateImpl, click_at_point, evaluate_javascript,
+    ServoTest, SimpleClipboardDelegate, WebViewDelegateImpl, click_at_point, evaluate_javascript,
     show_webview_and_wait_for_rendering_to_be_ready, wait_for_webview_scene_to_be_up_to_date,
 };
 
@@ -1261,6 +1261,39 @@ fn test_about_memory_page_loads() {
             value => panic!("unexpected JSValue: {value:?}"),
         }
     });
+}
+
+#[test]
+fn test_about_memory_copy_button() {
+    let servo_test = ServoTest::new();
+    let clipboard_delegate = Rc::new(SimpleClipboardDelegate::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(Rc::new(WebViewDelegateImpl::default()))
+        .url(Url::parse("about:memory").unwrap())
+        .clipboard_delegate(clipboard_delegate.clone())
+        .build();
+    evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('#startButton').click();",
+    )
+    .expect("failed to click Measure");
+    servo_test.spin(|| {
+        evaluate_javascript(
+            &servo_test,
+            webview.clone(),
+            "document.querySelector('#copyButton').disabled",
+        ) != Ok(JSValue::Boolean(false))
+    });
+
+    evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.querySelector('#copyButton').click();",
+    )
+    .expect("failed to click Copy");
+    servo_test.spin(|| clipboard_delegate.data().is_empty());
+    assert!(clipboard_delegate.data().starts_with('['));
 }
 
 #[test]

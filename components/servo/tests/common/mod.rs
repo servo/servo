@@ -12,10 +12,10 @@ use dpi::PhysicalSize;
 use embedder_traits::EventLoopWaker;
 use paint_api::rendering_context::{RenderingContext, SoftwareRenderingContext};
 use servo::{
-    ConsoleLogLevel, DeviceIntRect, EmbedderControl, InputEvent, InputEventId, InputEventResult,
-    JSValue, JavaScriptEvaluationError, LoadStatus, MouseButton, MouseButtonAction,
-    MouseButtonEvent, MouseMoveEvent, Preferences, Servo, ServoBuilder, SimpleDialog, WebView,
-    WebViewDelegate,
+    ClipboardDelegate, ConsoleLogLevel, DeviceIntRect, EmbedderControl, InputEvent, InputEventId,
+    InputEventResult, JSValue, JavaScriptEvaluationError, LoadStatus, MouseButton,
+    MouseButtonAction, MouseButtonEvent, MouseMoveEvent, Preferences, Servo, ServoBuilder,
+    SimpleDialog, StringRequest, WebView, WebViewDelegate,
 };
 use webrender_api::units::DevicePoint;
 
@@ -301,4 +301,30 @@ pub fn wait_for_webview_scene_to_be_up_to_date(servo_test: &ServoTest, webview: 
         callback_waiting.set(false);
     });
     servo_test.spin(move || waiting.get());
+}
+
+#[allow(dead_code)] // Used by some tests and not others
+#[derive(Default)]
+pub(crate) struct SimpleClipboardDelegate {
+    data: RefCell<String>,
+}
+
+impl SimpleClipboardDelegate {
+    pub(crate) fn data(&self) -> String {
+        self.data.borrow().clone()
+    }
+}
+
+impl ClipboardDelegate for SimpleClipboardDelegate {
+    fn clear(&self, _webview: WebView) {
+        *self.data.borrow_mut() = String::new();
+    }
+
+    fn get_text(&self, _webview: WebView, request: StringRequest) {
+        request.success(self.data.borrow_mut().clone());
+    }
+
+    fn set_text(&self, _webview: WebView, new_contents: String) {
+        *self.data.borrow_mut() = new_contents;
+    }
 }

@@ -171,15 +171,15 @@
             console.error(reports.error);
             return;
           }
-          lastReport = content;
-          window.copyButton.disabled = false;
-          window.reports.innerHTML = "";
-          window.reports.classList.remove("hidden");
-
           if (!Array.isArray(reports)) {
             console.error("Unexpected memory report format!");
             return;
           }
+
+          lastReport = content;
+          window.copyButton.disabled = false;
+          window.reports.innerHTML = "";
+          window.reports.classList.remove("hidden");
 
           reports.forEach(reportsForProcess);
         }

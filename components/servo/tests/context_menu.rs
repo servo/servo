@@ -5,46 +5,20 @@
 //! WebView context menu API unit tests.
 mod common;
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use servo::{
-    ClipboardDelegate, ContextMenu, ContextMenuAction, ContextMenuElementInformation,
+    ContextMenu, ContextMenuAction, ContextMenuElementInformation,
     ContextMenuElementInformationFlags, ContextMenuItem, EmbedderControl, JSValue, MouseButton,
-    StringRequest, WebView, WebViewBuilder,
+    WebView, WebViewBuilder,
 };
 use url::Url;
 use webrender_api::units::DevicePoint;
 
 use crate::common::{
-    ServoTest, WebViewDelegateImpl, click_at_point, evaluate_javascript,
+    ServoTest, SimpleClipboardDelegate, WebViewDelegateImpl, click_at_point, evaluate_javascript,
     show_webview_and_wait_for_rendering_to_be_ready,
 };
-
-#[derive(Default)]
-struct SimpleClipboardDelegate {
-    data: RefCell<String>,
-}
-
-impl SimpleClipboardDelegate {
-    fn data(&self) -> String {
-        self.data.borrow().clone()
-    }
-}
-
-impl ClipboardDelegate for SimpleClipboardDelegate {
-    fn clear(&self, _webview: WebView) {
-        *self.data.borrow_mut() = String::new();
-    }
-
-    fn get_text(&self, _webview: WebView, request: StringRequest) {
-        request.success(self.data.borrow_mut().clone());
-    }
-
-    fn set_text(&self, _webview: WebView, new_contents: String) {
-        *self.data.borrow_mut() = new_contents;
-    }
-}
 
 struct ContextMenuTest {
     servo_test: ServoTest,
@@ -291,8 +265,8 @@ fn test_contextual_context_menu_items() {
             (ContextMenuAction::Reload, true),
         ],
         ContextMenuElementInformation {
-            flags: ContextMenuElementInformationFlags::Link |
-                ContextMenuElementInformationFlags::Image,
+            flags: ContextMenuElementInformationFlags::Link
+                | ContextMenuElementInformationFlags::Image,
             link_url: Url::parse("https://nested.org").ok(),
             image_url: Url::parse("https://servo.org/nested.png").ok(),
         },
@@ -436,37 +410,4 @@ fn test_open_context_menu_outside_iframe_closes_menu_inside_iframe() {
     test.servo_test
         .spin(move || captured_delegate.number_of_controls_hidden.get() != 1);
     assert_eq!(test.delegate.number_of_controls_shown.get(), 2);
-}
-
-#[test]
-fn test_about_memory_copy_button() {
-    let servo_test = ServoTest::new();
-    let clipboard_delegate = Rc::new(SimpleClipboardDelegate::default());
-    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
-        .delegate(Rc::new(WebViewDelegateImpl::default()))
-        .url(Url::parse("about:memory").unwrap())
-        .clipboard_delegate(clipboard_delegate.clone())
-        .build();
-    evaluate_javascript(
-        &servo_test,
-        webview.clone(),
-        "document.querySelector('#startButton').click();",
-    )
-    .expect("failed to click Measure");
-    servo_test.spin(|| {
-        evaluate_javascript(
-            &servo_test,
-            webview.clone(),
-            "document.querySelector('#copyButton').disabled",
-        ) != Ok(JSValue::Boolean(false))
-    });
-
-    evaluate_javascript(
-        &servo_test,
-        webview.clone(),
-        "document.querySelector('#copyButton').click();",
-    )
-    .expect("failed to click Copy");
-    servo_test.spin(|| clipboard_delegate.data().is_empty());
-    assert!(clipboard_delegate.data().starts_with('['));
 }
