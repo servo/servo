@@ -71,6 +71,12 @@ impl SVGAElement {
 }
 
 impl SVGAElementMethods<crate::DomTypeHolder> for SVGAElement {
+    // https://html.spec.whatwg.org/multipage/#attr-hyperlink-target
+    make_getter!(Target, "target");
+
+    // https://html.spec.whatwg.org/multipage/#attr-hyperlink-target
+    make_setter!(SetTarget, "target");
+
     // https://svgwg.org/svg2-draft/linking.html#__svg__SVGAElement__rel
     make_getter!(Rel, "rel");
 

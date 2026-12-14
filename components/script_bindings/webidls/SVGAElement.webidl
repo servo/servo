@@ -10,11 +10,10 @@ interface SVGAElement : SVGGraphicsElement {
   //attribute USVString ping;
   attribute DOMString rel;
   [SameObject, PutForwards=value] readonly attribute DOMTokenList relList;
-  attribute DOMString hreflang;
-  attribute DOMString type;
 
   attribute DOMString referrerPolicy;
 };
 
 // SVGAElement includes SVGURIReference;
 SVGAElement includes HTMLHyperlinkElementUtils;
+SVGAElement includes HyperlinkElementUtils;

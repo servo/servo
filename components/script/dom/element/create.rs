@@ -87,7 +87,8 @@ use crate::dom::html::htmlulistelement::HTMLUListElement;
 use crate::dom::html::htmlunknownelement::HTMLUnknownElement;
 use crate::dom::html::htmlvideoelement::HTMLVideoElement;
 use crate::dom::htmlmarqueeelement::HTMLMarqueeElement;
-use crate::dom::mathmlelement::MathMLElement;
+use crate::dom::mathml::mathmlanchorelement::MathMLAnchorElement;
+use crate::dom::mathml::mathmlelement::MathMLElement;
 use crate::dom::svg::svgaelement::SVGAElement;
 use crate::dom::svg::svgcircleelement::SVGCircleElement;
 use crate::dom::svg::svgdefselement::SVGDefsElement;
@@ -162,9 +163,18 @@ fn create_mathml_element(
 ) -> DomRoot<Element> {
     assert_eq!(name.ns, ns!(mathml));
 
+    macro_rules! make(
+        ($ctor:ident) => ({
+            let obj = $ctor::new(cx, name.local, prefix, document, proto);
+            DomRoot::upcast(obj)
+        });
+    );
+
     if pref!(mathml_core_enabled) {
-        let obj = MathMLElement::new(cx, name.local, prefix, document, proto);
-        DomRoot::upcast(obj)
+        match name.local {
+            local_name!("a") => make!(MathMLAnchorElement),
+            _ => make!(MathMLElement),
+        }
     } else {
         Element::new(cx, name.local, name.ns, prefix, document, proto)
     }
