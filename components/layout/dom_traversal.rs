@@ -428,6 +428,9 @@ pub(crate) fn generate_pseudo_element_content(
                                         &quotes.closing,
                                     ))
                                 },
+                                Quotes::MatchParent => {
+                                    todo!("Disabled behind layout.css.quotes.match-parent.enabled")
+                                },
                             };
                             maybe_quote.map(PseudoElementContentItem::Text)
                         },
