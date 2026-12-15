@@ -1808,14 +1808,14 @@ impl FormSubmitterElement<'_> {
         // > doesn't normalize to an empty string.
         match *self {
             // https://html.spec.whatwg.org/multipage/#the-button-element:concept-fe-optional-value
-            FormSubmitterElement::Button(button_el) => button_el
+            FormSubmitterElement::Button(button_element) => button_element
                 .upcast::<Element>()
                 .get_attribute_string_value(&local_name!("value")),
             // https://html.spec.whatwg.org/multipage/#submit-button-state-(type=submit):concept-fe-optional-value
-            FormSubmitterElement::Input(input_el)
-                if matches!(*input_el.input_type(), InputType::Submit(_)) =>
+            FormSubmitterElement::Input(input_element)
+                if matches!(*input_element.input_type(), InputType::Submit(_)) =>
             {
-                input_el
+                input_element
                     .upcast::<Element>()
                     .get_attribute_string_value(&local_name!("value"))
             },
