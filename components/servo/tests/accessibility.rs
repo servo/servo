@@ -2204,6 +2204,86 @@ fn test_aria_label_dynamic() {
     assert_eq!(heading_2.label(), Some("Heading 2".to_owned()));
 }
 
+#[test]
+fn test_selection_from_dom() {
+    let url = "data:text/html,<!DOCTYPE html>\
+               <h1 id=h1>\
+                 When the Times Darken (Bertolt Brecht)\
+               </h1>\
+               <p id=p>\
+                 When the times darken<br>\
+                 will there be singing even then?<br>\
+                 There will be singing even then.<br>\
+                 Of how the times darken.\
+               </p>";
+    let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url);
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().setBaseAndExtent(h1, 0, p, 0);",
+    );
+
+    let update_after_initial_selection = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_initial_selection, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area
+        .text_selection()
+        .expect("Should have a text selection on the document root");
+    assert_eq!(selection.text(), "When the Times Darken (Bertolt Brecht)");
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().setBaseAndExtent(p.childNodes[2], 22, p.childNodes[4], 10);",
+    );
+
+    let update_after_text_selection = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_text_selection, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area
+        .text_selection()
+        .expect("Should have a text selection on the document root");
+    assert_eq!(selection.text(), "even then?\nThere will");
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().empty();",
+    );
+
+    let update_after_empty = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_empty, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area.text_selection();
+    assert!(selection.is_none());
+
+    let _ = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        "document.getSelection().setBaseAndExtent(document, 0, document, document.childNodes.length);",
+    );
+
+    let update_after_document_selection = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_document_selection, &mut NoOpChangeHandler);
+    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
+
+    let selection = root_web_area
+        .text_selection()
+        .expect("Should have a text selection on the document root");
+    assert_eq!(
+        selection.text(),
+        "When the Times Darken (Bertolt Brecht)\
+         When the times darken\n\
+         will there be singing even then?\n\
+         There will be singing even then.\n\
+         Of how the times darken."
+    );
+}
+
 // ************************************************************************************************
 // If you're adding a new test here, consider adding a matching test in
 // tests/wpt/mozilla/tests/accessibility-tree/
