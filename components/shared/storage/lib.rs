@@ -14,6 +14,7 @@ use crate::webstorage_thread::{OriginDescriptor, WebStorageThreadMsg, WebStorage
 
 pub mod cache_storage;
 pub mod client_storage;
+pub mod connection;
 pub mod indexeddb;
 pub mod webstorage_thread;
 

@@ -4,6 +4,7 @@
 
 pub mod cache_storage;
 pub mod client_storage;
+mod connection;
 mod data_directory;
 mod indexeddb;
 pub(crate) mod shared;

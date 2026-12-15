@@ -15,6 +15,7 @@ name = "storage"
 path = "lib.rs"
 
 [dependencies]
+crossbeam-channel = { workspace = true }
 indexmap = { workspace = true }
 libc = { workspace = true }
 log = { workspace = true }

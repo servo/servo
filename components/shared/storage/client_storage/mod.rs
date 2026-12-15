@@ -1,6 +1,29 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+//! Client storage communication with the client storage thread.
+//!
+//! A client (for example a global in script) opens one connection and uses it
+//! for all of its storage requests. The connection is associated with a single
+//! [`StorageKey`], which is approved by an authority such as the constellation
+//! when the connection is established. Individual requests therefore don't
+//! carry an origin.
+//!
+//! Opening a connection works like this:
+//!
+//! 1. The client creates its end with
+//!    [`connection::ClientStorageConnection::new`] and sends the returned
+//!    [`connection::ToClient`] callback, together with its origin, to an
+//!    authority such as the constellation.
+//! 2. The authority checks the origin and forwards the callback and approved
+//!    storage key to the client storage thread.
+//! 3. The client storage thread creates its own end and sends it back with
+//!    [`connection::ToClient::Connected`].
+//!
+//! Once established, requests go directly to the client storage thread.
+//! See [`crate::connection`] for how connections work in general.
+
 use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 
@@ -12,6 +35,10 @@ use servo_base::generic_channel::{
 use servo_base::id::WebViewId;
 use servo_url::ImmutableOrigin;
 pub use vedro_types::{BucketMode, StorageIdentifier, StorageType};
+
+use crate::client_storage::connection::ToClient;
+
+pub mod connection;
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct ClientStorageThreadHandle {
@@ -208,6 +235,13 @@ pub enum ClientStorageThreadMessage {
     Estimate {
         origin: ImmutableOrigin,
         sender: GenericCallback<Result<(u64, u64), String>>,
+    },
+    /// Sent after an authority, such as the constellation, approves
+    /// `storage_key` for a new connection. Tests may send this directly.
+    /// `client` is the client's end of the connection.
+    NewConnection {
+        storage_key: StorageKey,
+        client: GenericCallback<ToClient>,
     },
     Exit(GenericSender<()>),
 }
