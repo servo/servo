@@ -257,7 +257,6 @@ impl Actor for WalkerActor {
                 request.reply_final(&msg)?
             },
             "querySelector" => {
-                let browsing_context_actor = self.browsing_context_actor(registry);
                 let selector = msg
                     .get("selector")
                     .ok_or(ActorError::MissingParameter)?
@@ -287,7 +286,8 @@ impl Actor for WalkerActor {
                     .into_iter()
                     .rev()
                     .map(|info| {
-                        NodeActor::register_or_update(registry, &self.name, info).encode(registry)
+                        NodeActor::register_or_update(registry, pipeline_scope, &self.name, info)
+                            .encode(registry)
                     })
                     .collect();
 

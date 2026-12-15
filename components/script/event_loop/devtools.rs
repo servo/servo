@@ -428,14 +428,15 @@ pub(crate) fn handle_query_selector(
         return;
     };
 
-    let mut pipeline_state = state.mut_pipeline_state_for(pipeline).unwrap();
-
     let nodes = element
         .upcast::<Node>()
         .inclusive_ancestors(ShadowIncluding::Yes)
         .take_while(|ancestor| ancestor != &node)
         .map(|ancestor| {
-            pipeline_state.register_node(&ancestor);
+            state
+                .mut_pipeline_state_for(pipeline, cx.no_gc())
+                .unwrap()
+                .register_node(&ancestor);
             ancestor.summarize(cx)
         })
         .collect::<Vec<_>>();
@@ -824,19 +825,21 @@ pub(crate) fn handle_get_xpath(
 }
 
 pub(crate) fn handle_get_unique_selector(
+    cx: &mut JSContext,
     state: &DevtoolsState,
     pipeline: PipelineId,
     node_id: &str,
     reply: GenericSender<String>,
 ) {
     let Some(node) = state.find_node_by_unique_id(pipeline, node_id) else {
-        let _ = reply.send(Default::default());
         return;
     };
 
     if let Some(element) = node.downcast::<Element>() {
         let id = element.Id();
-        if !id.is_empty() {
+        if !id.is_empty() &&
+            node.owner_doc().GetElementById(cx, id.clone()) == Some(DomRoot::from_ref(element))
+        {
             let mut result = "#".to_owned();
             cssparser::serialize_identifier(&id.str(), &mut result).unwrap();
             let _ = reply.send(result);
