@@ -34,7 +34,7 @@ impl UrlScheme {
             UrlScheme::File => "file",
             UrlScheme::Ws => "ws",
             UrlScheme::Wss => "wss",
-            UrlScheme::Other(s) => s.as_str(),
+            UrlScheme::Other(string) => string.as_str(),
         }
     }
 }
