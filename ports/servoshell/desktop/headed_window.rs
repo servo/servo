@@ -785,7 +785,9 @@ impl HeadedWindow {
                 window.queue_user_interface_command(UserInterfaceCommand::Back);
                 consumed = true;
             },
-            WindowEvent::KeyboardInput { .. } if self.gui.borrow().webview_widget_focused() => {
+            WindowEvent::KeyboardInput { .. } | WindowEvent::Ime(_)
+                if self.gui.borrow().webview_widget_focused() =>
+            {
                 // Keyboard events should go to the WebView unless some other GUI
                 // component has keyboard focus.
                 //
