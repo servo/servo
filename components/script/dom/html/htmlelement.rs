@@ -1485,7 +1485,7 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
     /// <https://html.spec.whatwg.org/multipage/#dom-focus>
     fn Focus(&self, cx: &mut JSContext, options: &FocusOptions) {
         self.upcast::<Element>()
-            .focus_with_options(cx, options, FocusTrigger::Script);
+            .focus(cx, options, FocusTrigger::Script);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-blur>
