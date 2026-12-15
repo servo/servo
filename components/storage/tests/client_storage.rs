@@ -526,3 +526,40 @@ fn test_requests_fail_when_connection_is_refused() {
 fn test_no_storage_key_for_opaque_origins() {
     assert!(StorageKey::new(example_origin("data:text/plain,hello")).is_none());
 }
+
+#[test]
+fn test_closed_connection_still_answers_earlier_requests() {
+    install_test_namespace();
+    let storage_directory = DataDirectory::temporary_with_fallback(None);
+    let handle = start_thread(&storage_directory);
+
+    // Closed before the connection is established.
+    let (connection, client) = ClientStorageConnection::new().unwrap();
+    let before = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    connection.close();
+    let after = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    handle
+        .send(ClientStorageThreadMessage::NewConnection {
+            storage_key: StorageKey::new(example_origin("https://example.com")).unwrap(),
+            client,
+        })
+        .unwrap();
+    assert!(matches!(
+        before.recv().unwrap(),
+        Ok(StorageManagerResponse::Persisted(Ok(false)))
+    ));
+    assert!(after.recv().unwrap().is_err());
+
+    // Closed after the connection is established.
+    let connection = connect(&handle, example_origin("https://example.com"));
+    let first = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+    assert!(first.recv().unwrap().is_ok());
+    let before = storage_manager_request(&connection, StorageManagerRequest::Estimate);
+    connection.close();
+    let after = storage_manager_request(&connection, StorageManagerRequest::Estimate);
+    assert!(matches!(
+        before.recv().unwrap(),
+        Ok(StorageManagerResponse::Estimate(Ok(_)))
+    ));
+    assert!(after.recv().unwrap().is_err());
+}

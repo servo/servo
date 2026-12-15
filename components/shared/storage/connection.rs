@@ -29,6 +29,11 @@
 //!              |  Response(id, response)           |
 //!              |<----------------------------------|
 //!              |                                   |
+//!     Connection::close()                          |
+//!              |                                   |
+//!              |  Close                            |
+//!              |---------------------------------->|
+//!              |                                   |
 //! ```
 //!
 //! This shows only the minimum flow. Higher-level components, such as the
@@ -44,9 +49,14 @@
 //! order once connected. Responses are matched by [`RequestId`], so no
 //! separate channel is needed for each request.
 //!
-//! When either side goes away, the callback it holds for the other side is
-//! dropped. The backend can then release its connection state, while the client
-//! fails the requests still awaiting a response.
+//! A client that is done closes its connection with [`Connection::close`].
+//! Requests sent before the close still get their responses, while new
+//! requests fail right away. The backend releases its connection state when it
+//! gets to the close, without waiting for the client's end to be dropped.
+//!
+//! When either side goes away without closing, the callback it holds for the
+//! other side is dropped. The backend can then release its connection state,
+//! while the client fails the requests still awaiting a response.
 //!
 //! The mechanism is independent of any particular storage API. Client storage
 //! uses it to communicate with the client storage thread, but other APIs, such
@@ -75,7 +85,12 @@ pub struct RequestId(u64);
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(bound = "")]
 pub enum ToBackend<P: Protocol> {
-    Request { id: RequestId, request: P::Request },
+    Request {
+        id: RequestId,
+        request: P::Request,
+    },
+    /// The client is done with the connection, see [`Connection::close`].
+    Close,
 }
 
 /// Messages from the backend to a client.
@@ -96,13 +111,22 @@ type ResponseHandler<P> = Box<dyn FnOnce(Result<<P as Protocol>::Response, Strin
 
 const CLOSED: &str = "Connection closed";
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Status {
+    Open,
+    /// No new requests can be sent, but responses to earlier ones can still
+    /// arrive.
+    Closing,
+    Closed,
+}
+
 struct State<P: Protocol> {
     /// The backend's end, once connected.
     to_backend: Option<GenericCallback<ToBackend<P>>>,
     /// Messages sent before the connection was established, in order.
     queued: Vec<ToBackend<P>>,
     handlers: HashMap<RequestId, ResponseHandler<P>>,
-    closed: bool,
+    status: Status,
 }
 
 impl<P: Protocol> Default for State<P> {
@@ -111,7 +135,7 @@ impl<P: Protocol> Default for State<P> {
             to_backend: None,
             queued: Vec::new(),
             handlers: HashMap::new(),
-            closed: false,
+            status: Status::Open,
         }
     }
 }
@@ -120,7 +144,7 @@ impl<P: Protocol> State<P> {
     /// Marks the connection closed and returns the handlers that are still
     /// waiting.
     fn close(&mut self) -> Vec<ResponseHandler<P>> {
-        self.closed = true;
+        self.status = Status::Closed;
         self.to_backend = None;
         self.queued.clear();
         self.handlers.drain().map(|(_, handler)| handler).collect()
@@ -164,7 +188,7 @@ impl<P: Protocol> Connection<P> {
             match message {
                 Ok(ToClient::Connected { to_backend }) => {
                     let mut state = state.lock().expect("poisoned");
-                    if state.closed {
+                    if state.status == Status::Closed {
                         // Dropping `to_backend` tells the backend.
                         return;
                     }
@@ -180,7 +204,9 @@ impl<P: Protocol> Connection<P> {
                         fail::<P>(handlers);
                         return;
                     }
-                    state.to_backend = Some(to_backend);
+                    if state.status == Status::Open {
+                        state.to_backend = Some(to_backend);
+                    }
                 },
                 Ok(ToClient::Response { id, response }) => {
                     let handler = state.lock().expect("poisoned").handlers.remove(&id);
@@ -216,7 +242,7 @@ impl<P: Protocol> Connection<P> {
         let message = ToBackend::Request { id, request };
 
         let mut state = self.state.lock().expect("poisoned");
-        if state.closed {
+        if state.status != Status::Open {
             drop(state);
             handler(Err(CLOSED.to_owned()));
             return;
@@ -233,6 +259,34 @@ impl<P: Protocol> Connection<P> {
             let handlers = state.close();
             drop(state);
             fail::<P>(handlers);
+        }
+    }
+
+    /// Closes the connection cleanly, for example when the client is torn
+    /// down.
+    ///
+    /// Requests sent before still get their responses. New requests fail right
+    /// away. The backend releases everything it keeps for the connection once
+    /// it gets to the close, without waiting for this object to be dropped.
+    pub fn close(&self) {
+        let mut state = self.state.lock().expect("poisoned");
+        if state.status != Status::Open {
+            return;
+        }
+        state.status = Status::Closing;
+        match state.to_backend.take() {
+            // Dropping `to_backend` afterwards is fine: the close arrives
+            // before the disconnect.
+            Some(to_backend) => {
+                if to_backend.send(ToBackend::Close).is_err() {
+                    let handlers = state.close();
+                    drop(state);
+                    fail::<P>(handlers);
+                }
+            },
+            // Sent when the connection is established, after the queued
+            // requests.
+            None => state.queued.push(ToBackend::Close),
         }
     }
 }

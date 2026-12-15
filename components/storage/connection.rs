@@ -25,9 +25,11 @@
 //! ```
 //!
 //! The backend processes events from all connections through one queue,
-//! preserving message order within each connection. When a client drops its
-//! end, including when its process dies, the callback is dropped and queues a
-//! disconnect after that connection's earlier messages.
+//! preserving message order within each connection. The end of a connection is
+//! queued once, as [`ConnectionEvent::Destroyed`], after that connection's
+//! earlier messages: when the client closes the connection, or when the
+//! client's end is dropped without closing first, including when its process
+//! dies.
 //!
 //! What a backend keeps for a connection, and how it handles the messages, is
 //! up to the backend.
@@ -48,19 +50,43 @@ pub(crate) enum ConnectionEvent<P: Protocol> {
         id: RequestId,
         request: P::Request,
     },
-    /// The client's end was dropped, after the requests that came before.
-    Disconnected(ConnectionId),
+    /// The connection ended, after the requests that came before. Queued once
+    /// per connection.
+    Destroyed(ConnectionId, DestroyReason),
 }
 
-/// Reports a disconnect when the backend's end of a connection is dropped.
-struct DisconnectOnDrop<P: Protocol> {
+/// Why a connection ended.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum DestroyReason {
+    /// The client closed the connection.
+    Closed,
+    /// The client's end was dropped without closing first, for example because
+    /// its process died.
+    ClientGone,
+}
+
+/// Queues the end of a connection, once: when the client closes it, or when the
+/// backend's end is dropped.
+struct DestroyOnDrop<P: Protocol> {
     id: ConnectionId,
     events: Sender<ConnectionEvent<P>>,
+    destroyed: bool,
 }
 
-impl<P: Protocol> Drop for DisconnectOnDrop<P> {
+impl<P: Protocol> DestroyOnDrop<P> {
+    fn destroy(&mut self, reason: DestroyReason) {
+        if !self.destroyed {
+            self.destroyed = true;
+            let _ = self
+                .events
+                .send(ConnectionEvent::Destroyed(self.id, reason));
+        }
+    }
+}
+
+impl<P: Protocol> Drop for DestroyOnDrop<P> {
     fn drop(&mut self) {
-        let _ = self.events.send(ConnectionEvent::Disconnected(self.id));
+        self.destroy(DestroyReason::ClientGone);
     }
 }
 
@@ -89,24 +115,26 @@ impl<P: Protocol> Acceptor<P> {
         // The callback only queues messages for the backend thread. It runs
         // where messages are read: on the IPC router thread in multiprocess
         // mode, or on the client's thread otherwise.
-        let events = self.events.clone();
-        let disconnect_on_drop = DisconnectOnDrop {
+        let mut destroy_on_drop = DestroyOnDrop {
             id,
             events: self.events.clone(),
+            destroyed: false,
         };
         let to_backend = GenericCallback::new(move |message| {
-            let _ = &disconnect_on_drop;
             match message {
+                // Nothing is expected after a close.
+                Ok(_) if destroy_on_drop.destroyed => {},
                 Ok(ToBackend::Request {
                     id: request_id,
                     request,
                 }) => {
-                    let _ = events.send(ConnectionEvent::Request {
+                    let _ = destroy_on_drop.events.send(ConnectionEvent::Request {
                         connection: id,
                         id: request_id,
                         request,
                     });
                 },
+                Ok(ToBackend::Close) => destroy_on_drop.destroy(DestroyReason::Closed),
                 Err(error) => warn!("Invalid message on a connection: {error:?}"),
             }
         });
