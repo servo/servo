@@ -10,7 +10,7 @@ use std::{mem, ptr};
 
 use dom_struct::dom_struct;
 use euclid::{RigidTransform3D, Transform3D, Vector3D};
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use js::jsapi::JSObject;
 use js::realm::CurrentRealm;
 use js::rust::MutableHandleValue;
@@ -197,7 +197,7 @@ impl XRSession {
         false
     }
 
-    fn setup_raf_loop(&self, cx: &mut JSContext) {
+    fn setup_raf_loop(&self, no_gc: &NoGC) {
         let this = Trusted::new(self);
         let global = self.global();
         let task_source = global
@@ -213,16 +213,16 @@ impl XRSession {
             }));
         })
         .expect("Could not create callback");
-        self.session.safe_borrow_mut(cx).set_frame_dest(callback);
+        self.session.safe_borrow_mut(no_gc).set_frame_dest(callback);
 
-        self.session.safe_borrow_mut(cx).start_render_loop();
+        self.session.safe_borrow_mut(no_gc).start_render_loop();
     }
 
     pub(crate) fn is_outside_raf(&self) -> bool {
         self.outside_raf.get()
     }
 
-    fn attach_event_handler(&self, cx: &mut JSContext) {
+    fn attach_event_handler(&self, no_gc: &NoGC) {
         let this = Trusted::new(self);
         let global = self.global();
         let task_source = global
@@ -231,14 +231,14 @@ impl XRSession {
             .to_sendable();
         let callback = ProfileGenericCallback::new(move |message| {
             let this = this.clone();
-            task_source.queue(task!(xr_event_callback: move |cx| {
-                this.root().event_callback(cx, message.unwrap());
+            task_source.queue(task!(xr_event_callback: move |no_gc| {
+                this.root().event_callback(no_gc, message.unwrap());
             }))
         })
         .expect("Could not create callback");
 
         // request animation frame
-        self.session.safe_borrow_mut(cx).set_event_dest(callback);
+        self.session.safe_borrow_mut(no_gc).set_event_dest(callback);
     }
 
     // Must be called after the promise for session creation is resolved
@@ -506,7 +506,7 @@ impl XRSession {
         self.session.safe_borrow_mut(cx).render_animation_frame();
     }
 
-    fn update_inline_projection_matrix(&self, cx: &mut JSContext) {
+    fn update_inline_projection_matrix(&self, no_gc: &NoGC) {
         debug_assert!(!self.is_immersive());
         let render_state = self.active_render_state.get();
         let size = if let Some(base) = render_state.GetBaseLayer() {
@@ -530,7 +530,7 @@ impl XRSession {
         let right = top * aspect;
         let left = -right;
         let matrix = util::frustum_to_projection_matrix(left, right, top, bottom, clip_planes);
-        *self.inline_projection_matrix.safe_borrow_mut(cx) = matrix;
+        *self.inline_projection_matrix.safe_borrow_mut(no_gc) = matrix;
     }
 
     /// Constructs a View suitable for inline sessions using the inlineVerticalFieldOfView and canvas size
@@ -578,9 +578,9 @@ impl XRSession {
     }
 
     /// <https://immersive-web.github.io/webxr/#xrframe-apply-frame-updates>
-    fn apply_frame_updates(&self, cx: &mut JSContext, _frame: &XRFrame) {
+    fn apply_frame_updates(&self, no_gc: &NoGC, _frame: &XRFrame) {
         // <https://www.w3.org/TR/webxr-gamepads-module-1/#xrframe-apply-gamepad-frame-updates>
-        for (id, frame) in self.input_frames.safe_borrow_mut(cx).drain() {
+        for (id, frame) in self.input_frames.safe_borrow_mut(no_gc).drain() {
             let source = self.input_sources.find(id);
             if let Some(source) = source {
                 source.update_gamepad_state(frame);
@@ -798,20 +798,24 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
     }
 
     /// <https://immersive-web.github.io/webxr/#dom-xrsession-requestanimationframe>
-    fn RequestAnimationFrame(&self, callback: RootedCallback<XRFrameRequestCallback>) -> i32 {
+    fn RequestAnimationFrame(
+        &self,
+        cx: &mut JSContext,
+        callback: RootedCallback<XRFrameRequestCallback>,
+    ) -> i32 {
         // queue up RAF callback, obtain ID
         let raf_id = self.next_raf_id.get();
         self.next_raf_id.set(raf_id + 1);
         self.raf_callback_list
-            .borrow_mut()
+            .safe_borrow_mut(cx)
             .push((raf_id, Some(callback.to_traced())));
 
         raf_id
     }
 
     /// <https://immersive-web.github.io/webxr/#dom-xrsession-cancelanimationframe>
-    fn CancelAnimationFrame(&self, frame: i32) {
-        let mut list = self.raf_callback_list.borrow_mut();
+    fn CancelAnimationFrame(&self, cx: &mut JSContext, frame: i32) {
+        let mut list = self.raf_callback_list.safe_borrow_mut(cx);
         if let Some(pair) = list.iter_mut().find(|pair| pair.0 == frame) {
             pair.1 = None;
         }
