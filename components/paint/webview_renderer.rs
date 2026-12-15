@@ -1105,33 +1105,24 @@ impl WebViewRenderer {
         // its ancestor pipelines.
         let mut previous_pipeline_id = None;
         for hit_test_result in hit_test_results {
-            let (scroll_result, canceled_smooth_scroll) = {
-                let pipeline_details = self.pipelines.get_mut(&hit_test_result.pipeline_id)?;
-                if previous_pipeline_id.replace(hit_test_result.pipeline_id) !=
-                    Some(hit_test_result.pipeline_id)
-                {
-                    let scroll_result = pipeline_details.scroll_tree.scroll_node_or_ancestor(
-                        hit_test_result.external_scroll_id,
-                        scroll_location,
-                        scroll_type,
-                    );
-                    // A user/input scroll that actually moves a node aborts that
-                    // node's smooth scroll. Do this before returning so
-                    // the next animation tick cannot overwrite the input.
-                    let canceled_smooth_scroll = scroll_result.is_some_and(|(scroll_id, _)| {
-                        pipeline_details
-                            .smooth_scroll_animations
-                            .remove(&scroll_id)
-                            .is_some()
-                    });
-                    (scroll_result, canceled_smooth_scroll)
-                } else {
-                    (None, false)
-                }
+            let pipeline_id = hit_test_result.pipeline_id;
+            let Some(pipeline_details) = self.pipelines.get_mut(&pipeline_id) else {
+                return None;
             };
+            if previous_pipeline_id.replace(pipeline_id) == Some(pipeline_id) {
+                continue;
+            }
 
-            if canceled_smooth_scroll {
-                self.update_animation_state();
+            let scroll_result = pipeline_details.scroll_tree.scroll_node_or_ancestor(
+                hit_test_result.external_scroll_id,
+                scroll_location,
+                scroll_type,
+            );
+            // A user/input scroll that actually moves a node aborts that
+            // node's smooth scroll. Do this before returning so
+            // the next animation tick cannot overwrite the input.
+            if let Some((scroll_id, _)) = scroll_result {
+                self.cancel_smooth_scroll(pipeline_id, scroll_id, None);
             }
 
             if let Some((external_scroll_id, offset)) = scroll_result {
@@ -1181,18 +1172,7 @@ impl WebViewRenderer {
         // A keyboard scroll of the viewport aborts any smooth scroll of it, even
         // when the requested delta is at a scroll limit and moves nothing (or is
         // entirely consumed by pinch zoom).
-        let canceled_smooth_scroll =
-            self.pipelines
-                .get_mut(&root_pipeline_id)
-                .is_some_and(|root_pipeline| {
-                    root_pipeline
-                        .smooth_scroll_animations
-                        .remove(&root_scroll_id)
-                        .is_some()
-                });
-        if canceled_smooth_scroll {
-            self.update_animation_state();
-        }
+        self.cancel_smooth_scroll(root_pipeline_id, root_scroll_id, None);
 
         if remaining == Vector2D::zero() {
             return (pinch_zoom_result, vec![]);
