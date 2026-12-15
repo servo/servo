@@ -469,11 +469,7 @@ impl AccessibilityTree {
             // selection is on the first text node.
             // TODO: figure out what to do if there are no text nodes inside the selection.
             let range = range.unwrap_or(RangeAny::collapsed_at(0.into()));
-            let character_index = if let Some(start) = range.start() {
-                start.into()
-            } else {
-                0usize
-            };
+            let character_index = range.start().map_or(0usize, Into::into);
             let anchor = TextPosition {
                 node,
                 character_index,
@@ -488,11 +484,7 @@ impl AccessibilityTree {
             return;
         };
 
-        let character_index = if let Some(end) = range.end() {
-            end.into()
-        } else {
-            text_value.len()
-        };
+        let character_index = range.end().map_or(text_value.len(), Into::into);
         text_selection.focus = TextPosition {
             node,
             character_index,

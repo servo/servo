@@ -373,9 +373,6 @@ impl AccessibilityNode {
             },
             local_name!("br") => {
                 local_damage.insert(self.set_properties_from_br_element(element, aria_role));
-                if aria_role.is_none() {
-                    return local_damage;
-                }
             },
             _ => local_damage.insert(self.set_role(
                 aria_role,
