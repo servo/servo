@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use dom_struct::dom_struct;
@@ -39,6 +39,7 @@ use crate::dom::{Promise, RootedPromise, TracedPromise};
 use crate::fetch::body::BodyMixin;
 use crate::realms::enter_auto_realm;
 
+#[derive(MallocSizeOf)]
 struct PendingCachePut {
     handle: CacheHandle,
     request: Box<RequestBuilder>,
@@ -81,8 +82,7 @@ struct CachePutFulfillmentHandler {
     result: TracedPromise,
     cloned_body: Option<Dom<ReadableStream>>,
     #[no_trace]
-    #[ignore_malloc_size_of = "IPC message"]
-    operation: Cell<Option<PendingCachePut>>,
+    operation: RefCell<Option<PendingCachePut>>,
 }
 
 impl Callback for CachePutFulfillmentHandler {
@@ -351,6 +351,8 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
             );
             body_read
         } else {
+            // TODO: Read the internal response body for opaque responses.
+            // <https://github.com/w3c/ServiceWorker/issues/1617>
             // Step 10: Let bodyReadPromise be a promise resolved with undefined.
             Promise::new_resolved(cx, &global, ())
         };
@@ -372,7 +374,7 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
             Some(Box::new(CachePutFulfillmentHandler {
                 // Step 12: Let operations be an empty list.
                 // Step 17: Append operation to operations.
-                operation: Cell::new(Some(operation)),
+                operation: RefCell::new(Some(operation)),
                 cloned_body: cloned_body.as_deref().map(Dom::from_ref),
                 result: promise.to_traced(),
             })),
