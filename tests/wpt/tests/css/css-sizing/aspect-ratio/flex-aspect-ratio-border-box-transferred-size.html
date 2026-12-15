@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS aspect-ratio: border-box transferred size floored at zero</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#valdef-box-sizing-border-box">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#algo-main-item">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<body onload="checkLayout('.test')">
+<div id="log"></div>
+
+<!-- Row: transferred border-box width (40px) < inline border (100px) -->
+<div class="test" style="display: flex; align-items: flex-start; width: 200px;">
+  <div style="box-sizing: border-box; border-left: 50px solid transparent; border-right: 50px solid transparent; height: 40px; aspect-ratio: 1 / 1; flex: 1 0 auto;"
+       data-expected-width="150" data-expected-height="40"></div>
+  <div style="flex: 1 0 0px;" data-expected-width="50"></div>
+</div>
+
+<!-- Column: transferred border-box height (40px) < block border (100px) -->
+<div class="test" style="display: flex; flex-direction: column; align-items: flex-start; width: 100px; height: 200px;">
+  <div style="box-sizing: border-box; border-top: 50px solid transparent; border-bottom: 50px solid transparent; width: 40px; aspect-ratio: 1 / 1; flex: 1 0 auto;"
+       data-expected-width="40" data-expected-height="150"></div>
+  <div style="flex: 1 0 0px;" data-expected-height="50"></div>
+</div>
+</body>
