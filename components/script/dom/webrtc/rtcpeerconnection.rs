@@ -66,6 +66,8 @@ pub(crate) struct RTCPeerConnection {
     is_closed: Cell<bool>,
     /// <https://w3c.github.io/webrtc-pc/#dfn-lastcreatedoffer>
     last_created_offer: DomRefCell<TracedDOMString>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-lastcreatedanswer>
+    last_created_answer: DomRefCell<TracedDOMString>,
     /// <https://w3c.github.io/webrtc-pc/#dfn-signalingstate>
     signaling_state: Cell<RTCSignalingState>,
     /// <https://w3c.github.io/webrtc-pc/#dfn-iceconnectionstate>
@@ -174,6 +176,7 @@ impl RTCPeerConnection {
             configuration: DomRefCell::new(None),
             is_closed: Cell::new(false),
             last_created_offer: DomRefCell::new(TracedDOMString::default()),
+            last_created_answer: DomRefCell::new(TracedDOMString::default()),
             signaling_state: Cell::new(RTCSignalingState::Stable),
             ice_connection_state: Cell::new(RTCIceConnectionState::New),
             ice_gathering_state: Cell::new(RTCIceGatheringState::New),
@@ -626,33 +629,116 @@ impl RTCPeerConnection {
             }));
     }
 
-    fn create_answer(&self) {
-        let generation = self.offer_answer_generation.get();
-        let task_source = self
+    /// <https://w3c.github.io/webrtc-pc/#dfn-creating-an-answer>
+    fn create_answer(&self, cx: &mut CurrentRealm) -> RootedPromise {
+        // Step 1. If connection.[[SignalingState]] is neither "have-remote-offer" nor
+        // "have-local-pranswer", return a promise rejected with a newly created InvalidStateError.
+        if !matches!(
+            self.signaling_state.get(),
+            RTCSignalingState::Have_remote_offer | RTCSignalingState::Have_local_pranswer
+        ) {
+            let promise = Promise::new_in_realm(cx);
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some(
+                    "The connection.[[SignalingState]] is neither \"Have_remote_offer\" nor \
+                    \"have-local-pranswer\""
+                        .into(),
+                )),
+            );
+            return promise;
+        }
+
+        // Step 2. Let p be a new promise.
+        let promise = Promise::new_in_realm(cx);
+
+        // Step 3. In parallel, begin the in-parallel steps to create an answer given connection and
+        // p.
+        let trusted_connection = Trusted::new(self);
+        let trusted_promise = TrustedPromise::new(&promise);
+        self.global().task_manager().networking_task_source().queue(
+            task!(create_answer_in_parallel: move |cx| {
+                let connection = trusted_connection.root();
+                let promise = trusted_promise.root(cx);
+                connection.create_answer_in_parallel(cx, promise);
+            }),
+        );
+
+        // Step 4. Return p.
+        promise
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dfn-in-parallel-steps-to-create-an-answer>
+    fn create_answer_in_parallel(&self, _cx: &mut JSContext, promise: RootedPromise) {
+        // TODO:
+        // Step 1. If connection was not constructed with a set of certificates, and one has not yet
+        // been generated, wait for it to be generated.
+        // Step 2. Inspect the answerer's system state to determine the currently available
+        // resources as necessary for generating the answer, as described in [RFC9429] (section
+        // 4.1.9.).
+        // Step 3. If this inspection failed for any reason, reject p with a newly created
+        // OperationError and abort these steps.
+
+        // Step 4. Queue a task that runs the final steps to create an answer given p.
+        let trusted_connection = Trusted::new(self);
+        let trusted_promise = TrustedPromise::new(&promise);
+        self.global().task_manager().networking_task_source().queue(
+            task!(create_answer_final: move |cx| {
+                let connection = trusted_connection.root();
+                let promise = trusted_promise.root(cx);
+                connection.create_answer_final(cx, promise);
+            }),
+        );
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dfn-final-steps-to-create-an-answer>
+    fn create_answer_final(&self, cx: &mut JSContext, promise: RootedPromise) {
+        // Step 1. If connection.[[IsClosed]] is true, then abort these steps.
+        if self.is_closed.get() {
+            return;
+        }
+
+        // TODO:
+        // Step 2. If connection was modified in such a way that additional inspection of the
+        // answerer's system state is necessary, then in parallel begin the in-parallel steps to
+        // create an answer again given connection and p, and abort these steps.
+
+        // Step 3. Given the information that was obtained from previous inspection and the current
+        // state of connection and its RTCRtpTransceivers, generate an SDP answer, sdpString, as
+        // described in [RFC9429] (section 5.3.).
+        let trusted_connection = Trusted::new(self);
+        let trusted_promise = TrustedPromise::from(&promise);
+        let networking_task_source = self
             .global()
             .task_manager()
             .networking_task_source()
             .to_sendable();
-        let this = Trusted::new(self);
         self.controller
-            .borrow_mut()
+            .safe_borrow_mut(cx)
             .as_ref()
-            .unwrap()
-            .create_answer(Box::new(move |desc: SessionDescription| {
-                task_source.queue(task!(answer_created: move |cx| {
-                    let this = this.root();
-                    if this.offer_answer_generation.get() != generation {
-                        // the state has changed since we last created the offer,
-                        // create a fresh one
-                        this.create_answer();
-                    } else {
-                        let init: RTCSessionDescriptionInit = desc.convert();
-                        for promise in this.answer_promises.borrow().iter() {
-                            promise.resolve_native(cx, &init);
-                        }
-                        this.answer_promises.safe_borrow_mut(cx.no_gc()).clear();
-                    }
-                }));
+            .expect("RTCPeerConnection should have a WebRtcController")
+            .create_answer(Box::new(move |session_description| {
+                networking_task_source.queue(task!(created_answer_at_backend: move |cx| {
+                    let connection = trusted_connection.root();
+                    let promise = trusted_promise.root(cx);
+
+                    // TODO: Sub-steps of Step 3.
+
+                    // Step 4. Let answer be a newly created RTCSessionDescriptionInit dictionary
+                    // with its type member initialized to the string "answer" and its sdp member
+                    // initialized to sdpString.
+                    let answer = RTCSessionDescriptionInit {
+                        type_: RTCSdpType::Answer,
+                        sdp: session_description.sdp.clone().into(),
+                    };
+
+                    // Step 5. Set the [[LastCreatedAnswer]] internal slot to sdpString.
+                    *connection.last_created_answer.safe_borrow_mut(cx) =
+                        session_description.sdp.into();
+
+                    // Step 6. Resolve p with answer.
+                    promise.resolve_native(cx, &answer);
+                }))
             }));
     }
 }
@@ -837,29 +923,24 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         self.create_offer(cx)
     }
 
-    /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-createoffer>
-    fn CreateAnswer(
-        &self,
-        current_realm: &mut CurrentRealm,
-        _options: &RTCAnswerOptions,
-    ) -> RootedPromise {
-        let p = Promise::new_in_realm(current_realm);
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-createanswer>
+    fn CreateAnswer(&self, cx: &mut CurrentRealm, _options: &RTCAnswerOptions) -> RootedPromise {
+        // Step 1. Let connection be the RTCPeerConnection object on which the method was invoked.
+
+        // Step 2. If connection.[[IsClosed]] is true, return a promise rejected with a newly
+        // created InvalidStateError.
         if self.is_closed.get() {
-            p.reject_error(current_realm, Error::InvalidState(None));
-            return p;
+            let promise = Promise::new_in_realm(cx);
+            promise.reject_error(cx, Error::InvalidState(Some("Connection is closed".into())));
+            return promise;
         }
-        self.answer_promises
-            .safe_borrow_mut(current_realm.no_gc())
-            .push(p.to_traced());
-        self.create_answer();
 
-        // FIXME: Remove this promise rejection when implementing the backend part of this method.
-        p.reject_error(
-            current_realm,
-            Error::NotSupported(Some("Not supported this method".into())),
-        );
-
-        p
+        // Step 3. Return the result of chaining the result of creating an answer with connection to
+        // connection's operations chain.
+        //
+        // FIXME: We have not yet implemented the mechanism of chaining operations. For now, we
+        // directly call the "creating an answer" algorithm.
+        self.create_answer(cx)
     }
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-localdescription>

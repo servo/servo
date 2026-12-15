@@ -48,7 +48,7 @@ impl WebRtcControllerBackend for GenericWebRtcController {
         &mut self,
         callback: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
     ) -> WebRtcResult {
-        // FIXME: Generate a session description, instead of using a placeholder.
+        // FIXME: Generate an SDP offer, instead of using a placeholder.
         let session_description = SessionDescription {
             type_: SdpType::Offer,
             sdp: String::new(),
@@ -61,8 +61,16 @@ impl WebRtcControllerBackend for GenericWebRtcController {
 
     fn create_answer(
         &mut self,
-        _: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
+        callback: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
     ) -> WebRtcResult {
+        // FIXME: Generate an SDP answer, instead of using a placeholder.
+        let session_description = SessionDescription {
+            type_: SdpType::Answer,
+            sdp: String::new(),
+        };
+
+        callback(session_description);
+
         Ok(())
     }
 
