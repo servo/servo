@@ -310,6 +310,7 @@ pub(crate) struct SimpleClipboardDelegate {
 }
 
 impl SimpleClipboardDelegate {
+    #[allow(dead_code)] // Used by some tests and not others
     pub(crate) fn data(&self) -> String {
         self.data.borrow().clone()
     }
