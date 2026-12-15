@@ -922,9 +922,12 @@ impl HTMLLinkElement {
     /// <https://html.spec.whatwg.org/multipage/#link-type-modulepreload:fetch-and-process-the-linked-resource-2>
     fn fetch_and_process_modulepreload(&self, cx: &mut JSContext) {
         let el = self.upcast::<Element>();
-        let href_attribute_value = el.get_string_attribute(&local_name!("href"));
+        let href_attribute_value = el
+            .get_attribute_string_ref(&local_name!("href"))
+            .unwrap_or_default();
 
         // Step 1. If el's href attribute's value is the empty string, then return.
+
         if href_attribute_value.is_empty() {
             return;
         }
@@ -968,7 +971,7 @@ impl HTMLLinkElement {
 
         // Step 4. Let url be the result of encoding-parsing a URL given el's href attribute's value, relative to el's node document.
         // Step 5. If url is failure, then return.
-        let Ok(url) = document.encoding_parse_a_url(&href_attribute_value.str()) else {
+        let Ok(url) = document.encoding_parse_a_url(href_attribute_value.value().as_ref()) else {
             return;
         };
         let url = ensure_blob_referenced_by_url_is_kept_alive(&global, url);

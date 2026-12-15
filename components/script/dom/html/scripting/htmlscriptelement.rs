@@ -721,14 +721,18 @@ impl HTMLScriptElement {
 
         // Step 20. If el has an event attribute and a for attribute, and el's type is "classic", then:
         if script_type == ScriptType::Classic {
-            let for_attribute = element.get_attribute_string_value(&local_name!("for"));
-            let event_attribute = element.get_attribute_string_value(&local_name!("event"));
+            let for_attribute = element.get_attribute_string_ref(&local_name!("for"));
+            let event_attribute = element.get_attribute_string_ref(&local_name!("event"));
             if let (Some(for_attribute), Some(event_attribute)) = (for_attribute, event_attribute) {
+                let for_attribute = for_attribute.value();
+                let for_attribute = for_attribute.as_ref();
                 let for_value = for_attribute.trim_matches(HTML_SPACE_CHARACTERS);
                 if !for_value.eq_ignore_ascii_case("window") {
                     return;
                 }
 
+                let event_attribute = event_attribute.value();
+                let event_attribute = event_attribute.as_ref();
                 let event_value = event_attribute.trim_matches(HTML_SPACE_CHARACTERS);
                 if !event_value.eq_ignore_ascii_case("onload") &&
                     !event_value.eq_ignore_ascii_case("onload()")
@@ -743,8 +747,8 @@ impl HTMLScriptElement {
         // If el does not have a charset attribute, or if getting an encoding failed,
         // then let encoding be el's node document's the encoding.
         let encoding = element
-            .get_attribute_string_value(&local_name!("charset"))
-            .and_then(|charset| Encoding::for_label(charset.as_bytes()))
+            .get_attribute_string_ref(&local_name!("charset"))
+            .and_then(|charset| Encoding::for_label(charset.value().as_ref().as_bytes()))
             .unwrap_or_else(|| doc.encoding());
 
         // Step 22. CORS setting.
