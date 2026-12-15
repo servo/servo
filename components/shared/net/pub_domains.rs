@@ -22,6 +22,7 @@ use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 use malloc_size_of_derive::MallocSizeOf;
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
+use servo_url::origin::Scheme;
 use servo_url::{Host, ImmutableOrigin, ServoUrl};
 
 // We can use FxHash here.
@@ -212,7 +213,7 @@ pub fn registered_domain_name(url: &ServoUrl) -> Option<Host> {
 #[derive(Clone, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
 pub enum Site {
     Opaque(ImmutableOrigin),
-    Tuple { scheme: String, host: Host },
+    Tuple { scheme: Scheme, host: Host },
 }
 
 impl Site {
