@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::borrow::Cow;
+
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::jsapi::Heap;
@@ -201,7 +203,7 @@ impl MessageEvent {
         target: &EventTarget,
         scope: &GlobalScope,
         message: HandleValue,
-        origin: Option<&str>,
+        origin: Option<Cow<'_, str>>,
         source: Option<&WindowProxy>,
         ports: Vec<DomRoot<MessagePort>>,
     ) {
@@ -212,7 +214,7 @@ impl MessageEvent {
             false,
             false,
             message,
-            DOMString::from(origin.unwrap_or("")),
+            origin.map(|origin| origin.into()).unwrap_or_default(),
             source
                 .map(|source| {
                     WindowProxyOrMessagePortOrServiceWorker::WindowProxy(DomRoot::from_ref(source))

@@ -221,7 +221,7 @@ impl ServiceWorkerContainer {
                         self.upcast(),
                         &global,
                         message_val.handle(),
-                        Some(origin.ascii_serialization().as_ref()),
+                        Some(origin.ascii_serialization()),
                         None,
                         ports,
                     );

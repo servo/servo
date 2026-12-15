@@ -234,7 +234,7 @@ impl RTCDataChannel {
             self.upcast(),
             &global,
             message.handle(),
-            Some(global.origin().immutable().ascii_serialization().as_ref()),
+            Some(global.origin().immutable().ascii_serialization()),
             None,
             vec![],
         );

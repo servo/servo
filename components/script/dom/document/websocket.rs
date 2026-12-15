@@ -682,7 +682,7 @@ impl TaskOnce for MessageReceivedTask {
             ws.upcast(),
             &global,
             message.handle(),
-            Some(ws.origin().ascii_serialization().as_ref()),
+            Some(ws.origin().ascii_serialization()),
             None,
             vec![],
         );

@@ -4572,7 +4572,7 @@ impl Window {
                     this.upcast(),
                     this.upcast(),
                     message_clone.handle(),
-                    Some(source_origin.ascii_serialization().as_ref()),
+                    Some(source_origin.ascii_serialization()),
                     Some(&*source),
                     ports,
                 );
