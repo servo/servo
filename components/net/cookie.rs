@@ -87,10 +87,10 @@ impl ServoCookie {
 
             // The user agent MUST limit the maximum value of the Max-Age attribute.
             // The limit SHOULD NOT be greater than 400 days (34560000 seconds) in the future.
-            // Whilew the spec allows negative max_ages, we currently do not support these and clamp them to zero.z
+            // While the spec allows negative max_ages, we currently do not support these and clamp them to zero.
             let clamped_max_age = max_age
                 .min(Duration::seconds(34_560_000))
-                .min(Duration::ZERO);
+                .max(Duration::ZERO);
 
             // 2. Set the cookie's expiry-time to attribute-value of the last
             // attribute in the cookie-attribute-list with an attribute-name of "Max-Age".
