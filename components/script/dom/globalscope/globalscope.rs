@@ -3263,7 +3263,7 @@ impl GlobalScope {
     pub(crate) fn add_module_to_resolved_module_set(
         &self,
         base_url: &str,
-        specifier: &str,
+        specifier: Cow<'_, str>,
         specifier_url: Option<ServoUrl>,
     ) {
         // Step 1. Let global be settingsObject's global object.
@@ -3273,7 +3273,7 @@ impl GlobalScope {
             // set to serializedBaseURL, specifier set to normalizedSpecifier, and specifier as
             // a URL set to asURL.
             let record =
-                ResolvedModule::new(base_url.to_owned(), specifier.to_owned(), specifier_url);
+                ResolvedModule::new(base_url.to_owned(), specifier.into_owned(), specifier_url);
             // Step 4. Append record to global's resolved module set.
             self.resolved_module_set.borrow_mut().insert(record);
         }
