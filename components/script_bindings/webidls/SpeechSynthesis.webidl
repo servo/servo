@@ -8,11 +8,11 @@
 
 [Exposed=Window, Pref="dom_speech_synthesis_enabled"]
 interface SpeechSynthesis : EventTarget {
-    // readonly attribute boolean pending;
-    // readonly attribute boolean speaking;
-    // readonly attribute boolean paused;
+    readonly attribute boolean pending;
+    readonly attribute boolean speaking;
+    readonly attribute boolean paused;
 
-    // attribute EventHandler onvoiceschanged;
+    attribute EventHandler onvoiceschanged;
 
     undefined speak(SpeechSynthesisUtterance utterance);
     undefined cancel();

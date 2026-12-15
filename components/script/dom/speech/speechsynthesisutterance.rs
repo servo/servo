@@ -3,17 +3,21 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use dom_struct::dom_struct;
+use embedder_traits::SpeechSynthesisUtteranceData;
 use js::context::JSContext;
 use js::rust::HandleObject;
 use script_bindings::cell::DomRefCell;
 use script_bindings::num::Finite;
 use script_bindings::reflector::reflect_dom_object_with_proto;
 use script_bindings::str::DOMString;
-use speech_traits::synthesis::Utterance;
 
+use crate::dom::bindings::codegen::Bindings::DocumentBinding::DocumentMethods;
 use crate::dom::bindings::codegen::Bindings::SpeechSynthesisUtteranceBinding::SpeechSynthesisUtteranceMethods;
+use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
+use crate::dom::document::Document;
 use crate::dom::eventtarget::EventTarget;
+use crate::dom::node::Node;
 use crate::dom::speech::speechsynthesisvoice::SpeechSynthesisVoice;
 use crate::dom::window::Window;
 
@@ -22,13 +26,13 @@ use crate::dom::window::Window;
 pub(crate) struct SpeechSynthesisUtterance {
     eventtarget: EventTarget,
     #[no_trace]
-    inner: DomRefCell<Utterance>,
+    inner: DomRefCell<SpeechSynthesisUtteranceData>,
     /// <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisutterance-voice>
     voice: MutNullableDom<SpeechSynthesisVoice>,
 }
 
 impl SpeechSynthesisUtterance {
-    fn new_inherited(inner: Utterance) -> Self {
+    fn new_inherited(inner: SpeechSynthesisUtteranceData) -> Self {
         Self {
             eventtarget: EventTarget::new_inherited(),
             inner: DomRefCell::new(inner),
@@ -40,9 +44,26 @@ impl SpeechSynthesisUtterance {
         cx: &mut JSContext,
         window: &Window,
         proto: Option<HandleObject>,
-        inner: Utterance,
+        inner: SpeechSynthesisUtteranceData,
     ) -> DomRoot<Self> {
         reflect_dom_object_with_proto(cx, Box::new(Self::new_inherited(inner)), window, proto)
+    }
+
+    /// The parameters to speak this utterance with, as of the time it reaches the front of the
+    /// queue of `document`'s `SpeechSynthesis`.
+    pub(crate) fn data(&self, document: &Document) -> SpeechSynthesisUtteranceData {
+        let mut data = self.inner.borrow().clone();
+        // <https://webaudio.github.io/web-speech-api/#dom-speechsynthesisutterance-lang>
+        // > If unset it remains unset for getting in script, but will default to use the language
+        // > of the html document root element and associated hierarchy.
+        if data.lang.is_empty() {
+            data.lang = document
+                .GetDocumentElement()
+                .and_then(|element| element.upcast::<Node>().get_lang())
+                .unwrap_or_default();
+        }
+        data.voice_uri = self.voice.get().map(|voice| voice.uri());
+        data
     }
 }
 
@@ -54,7 +75,7 @@ impl SpeechSynthesisUtteranceMethods<crate::DomTypeHolder> for SpeechSynthesisUt
         proto: Option<HandleObject>,
         text: Option<DOMString>,
     ) -> DomRoot<SpeechSynthesisUtterance> {
-        let utterance = Utterance {
+        let utterance = SpeechSynthesisUtteranceData {
             text: text.map(String::from).unwrap_or_default(),
             ..Default::default()
         };
