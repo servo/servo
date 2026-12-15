@@ -322,8 +322,6 @@ impl Painter {
     }
 
     pub(crate) fn perform_updates(&mut self) {
-        // Advance smooth scrolls. A timer wakes the event loop, so
-        // this continues even when no rendering is happening (e.g. headless).
         if self.smooth_scroll_animator.take_need_update() {
             self.advance_smooth_scroll_animations();
         }
