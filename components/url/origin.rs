@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 use url::{Host, Origin, Url};
 use uuid::Uuid;
 
+/// The scheme of a [`ImmutableOrigin`] such as 'http', https', etc.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
-/// The scheme of a [`ImmutableOrigin`]
-pub enum UrlScheme {
+pub enum Scheme {
     Http,
     Https,
     File,
@@ -25,30 +25,30 @@ pub enum UrlScheme {
     Other(String),
 }
 
-impl UrlScheme {
+impl Scheme {
     pub fn as_str(&self) -> &str {
         match self {
-            UrlScheme::Http => "http",
-            UrlScheme::Https => "https",
-            UrlScheme::Ftp => "ftp",
-            UrlScheme::File => "file",
-            UrlScheme::Ws => "ws",
-            UrlScheme::Wss => "wss",
-            UrlScheme::Other(string) => string.as_str(),
+            Scheme::Http => "http",
+            Scheme::Https => "https",
+            Scheme::Ftp => "ftp",
+            Scheme::File => "file",
+            Scheme::Ws => "ws",
+            Scheme::Wss => "wss",
+            Scheme::Other(string) => string.as_str(),
         }
     }
 }
 
-impl From<String> for UrlScheme {
+impl From<String> for Scheme {
     fn from(value: String) -> Self {
         match &*value {
-            "http" => UrlScheme::Http,
-            "https" => UrlScheme::Https,
-            "file" => UrlScheme::File,
-            "ftp" => UrlScheme::Ftp,
-            "ws" => UrlScheme::Ws,
-            "wss" => UrlScheme::Wss,
-            _ => UrlScheme::Other(value),
+            "http" => Scheme::Http,
+            "https" => Scheme::Https,
+            "file" => Scheme::File,
+            "ftp" => Scheme::Ftp,
+            "ws" => Scheme::Ws,
+            "wss" => Scheme::Wss,
+            _ => Scheme::Other(value),
         }
     }
 }
@@ -60,7 +60,7 @@ pub enum ImmutableOrigin {
     Opaque(OpaqueOrigin),
 
     /// Consists of the URL's scheme, host and port
-    Tuple(UrlScheme, Host, u16),
+    Tuple(Scheme, Host, u16),
 }
 
 pub trait DomainComparable {
@@ -141,7 +141,7 @@ impl ImmutableOrigin {
         })
     }
 
-    pub fn scheme(&self) -> Option<&UrlScheme> {
+    pub fn scheme(&self) -> Option<&Scheme> {
         match *self {
             ImmutableOrigin::Opaque(_) => None,
             ImmutableOrigin::Tuple(ref scheme, _, _) => Some(scheme),
@@ -215,17 +215,13 @@ impl ImmutableOrigin {
 
         if let ImmutableOrigin::Tuple(scheme, host, _) = self {
             // 3. If origin’s scheme is either "https" or "wss", return "Potentially Trustworthy"
-            if *scheme == UrlScheme::Http || *scheme == UrlScheme::Wss {
+            if *scheme == Scheme::Http || *scheme == Scheme::Wss {
                 return true;
             }
 
             // 6. If origin’s scheme is "file", return "Potentially Trustworthy".
             // NOTE: The comment at Step 1 explains why this is unreachable here.
-            debug_assert_ne!(
-                scheme,
-                &UrlScheme::File,
-                "File URLs don't have a tuple origin"
-            );
+            debug_assert_ne!(scheme, &Scheme::File, "File URLs don't have a tuple origin");
 
             // 4. If origin’s host matches one of the CIDR notations 127.0.0.0/8 or ::1/128,
             // return "Potentially Trustworthy".
@@ -333,7 +329,7 @@ impl MutableOrigin {
         self.immutable().is_tuple()
     }
 
-    pub fn scheme(&self) -> Option<&UrlScheme> {
+    pub fn scheme(&self) -> Option<&Scheme> {
         self.immutable().scheme()
     }
 
