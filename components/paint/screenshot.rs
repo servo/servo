@@ -14,7 +14,7 @@ use servo_base::Epoch;
 use servo_base::id::{PipelineId, WebViewId};
 use webrender_api::units::{DeviceIntRect, DeviceRect};
 
-use crate::paint::RepaintReason;
+use crate::paint::{PendingCallbacks, RepaintReason};
 use crate::painter::Painter;
 
 pub(crate) struct ScreenshotRequest {
@@ -55,15 +55,39 @@ pub(crate) enum ScreenshotRequestPhase {
     WaitingOnFrame,
 }
 
-#[derive(Default)]
 pub(crate) struct ScreenshotTaker {
     /// A vector of pending screenshots to be taken. These will be resolved once the
     /// pages have finished loading all content and the rendering reflects the finished
     /// state. See [`ScreenshotRequestPhase`] for more information.
     requests: RefCell<Vec<ScreenshotRequest>>,
+    /// Where the callbacks of answered requests wait to be called.
+    pending_callbacks: PendingCallbacks,
 }
 
 impl ScreenshotTaker {
+    pub(crate) fn new(pending_callbacks: PendingCallbacks) -> Self {
+        Self {
+            requests: Default::default(),
+            pending_callbacks,
+        }
+    }
+
+    /// Fails the pending requests for the removed `WebView` with `webview_id`, which would
+    /// otherwise never be answered.
+    pub(crate) fn fail_requests_for_removed_webview(&self, webview_id: WebViewId) {
+        for screenshot_request in self
+            .requests
+            .borrow_mut()
+            .extract_if(.., |screenshot_request| {
+                screenshot_request.webview_id == webview_id
+            })
+        {
+            self.pending_callbacks.borrow_mut().push(Box::new(move || {
+                (screenshot_request.callback)(Err(ScreenshotCaptureError::WebViewDoesNotExist))
+            }));
+        }
+    }
+
     pub(crate) fn request_screenshot(
         &self,
         webview_id: WebViewId,
@@ -177,7 +201,9 @@ impl ScreenshotTaker {
                 let Some(webview_renderer) =
                     renderer.webview_renderer(screenshot_request.webview_id)
                 else {
-                    callback(Err(ScreenshotCaptureError::WebViewDoesNotExist));
+                    self.pending_callbacks.borrow_mut().push(Box::new(move || {
+                        callback(Err(ScreenshotCaptureError::WebViewDoesNotExist))
+                    }));
                     return None;
                 };
 
@@ -204,7 +230,9 @@ impl ScreenshotTaker {
                     .rendering_context
                     .read_to_image(rect)
                     .ok_or(ScreenshotCaptureError::CouldNotReadImage);
-                callback(result);
+                self.pending_callbacks
+                    .borrow_mut()
+                    .push(Box::new(move || callback(result)));
                 None
             })
             .collect();
