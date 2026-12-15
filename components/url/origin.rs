@@ -42,15 +42,14 @@ impl UrlScheme {
 impl From<String> for UrlScheme {
     fn from(value: String) -> Self {
         match &*value {
-            "http" => return UrlScheme::Http,
-            "https" => return UrlScheme::Https,
-            "file" => return UrlScheme::File,
-            "ftp" => return UrlScheme::Ftp,
-            "ws" => return UrlScheme::Ws,
-            "wss" => return UrlScheme::Wss,
-            _ => {},
-        };
-        UrlScheme::Other(value)
+            "http" => UrlScheme::Http,
+            "https" => UrlScheme::Https,
+            "file" => UrlScheme::File,
+            "ftp" => UrlScheme::Ftp,
+            "ws" => UrlScheme::Ws,
+            "wss" => UrlScheme::Wss,
+            _ => UrlScheme::Other(value),
+        }
     }
 }
 
