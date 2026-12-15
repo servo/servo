@@ -166,6 +166,10 @@ impl Actor for BrowsingContextActor {
         MemoryCategory::Target
     }
 
+    fn cleanup_after_last_client_exit(&self) {
+        self.instruct_script_to_send_live_updates(false);
+    }
+
     fn handle_message(
         &self,
         request: ClientRequest,

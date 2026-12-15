@@ -425,7 +425,8 @@ impl DevtoolsInstance {
                 },
                 DevtoolsControlMsg::ClientExited => {
                     if self.connections.lock().unwrap().is_empty() {
-                        self.cleanup_after_last_client_exit();
+                        self.actor_requests.clear();
+                        self.registry.purge_client_session_actors();
                     }
                 },
             }
@@ -437,49 +438,6 @@ impl DevtoolsInstance {
             let _ = connection.shutdown(Shutdown::Both);
         }
         connections.clear();
-    }
-
-    fn cleanup_after_last_client_exit(&mut self) {
-        // Tell every browsing context to stop sending us updates, because we have
-        // nowhere to send them to, and reset client-session state on persistent actors.
-        for browsing_context_name in self.browsing_contexts.values() {
-            let browsing_context_actor = self
-                .registry
-                .find::<BrowsingContextActor>(browsing_context_name);
-            browsing_context_actor.instruct_script_to_send_live_updates(false);
-
-            self.registry
-                .find::<ConsoleActor>(&browsing_context_actor.console_name)
-                .reset_client_state();
-            self.registry
-                .find::<ThreadActor>(&browsing_context_actor.thread_name)
-                .frames
-                .borrow_mut()
-                .clear();
-            let inspector_actor = self
-                .registry
-                .find::<InspectorActor>(&browsing_context_actor.inspector_name);
-            self.registry
-                .find::<WalkerActor>(&inspector_actor.walker_name)
-                .mutations
-                .borrow_mut()
-                .clear();
-        }
-
-        for worker_name in self.actor_workers.values() {
-            let worker_actor = self.registry.find::<WorkerTargetActor>(worker_name);
-            self.registry
-                .find::<ConsoleActor>(&worker_actor.console_name)
-                .reset_client_state();
-            self.registry
-                .find::<ThreadActor>(&worker_actor.thread_name)
-                .frames
-                .borrow_mut()
-                .clear();
-        }
-
-        self.actor_requests.clear();
-        self.registry.purge_client_session_actors();
     }
 
     fn handle_framerate_tick(&self, actor_name: String, tick: f64) {

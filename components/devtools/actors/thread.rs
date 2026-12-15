@@ -151,6 +151,10 @@ impl Actor for ThreadActor {
         MemoryCategory::Debugger
     }
 
+    fn cleanup_after_last_client_exit(&self) {
+        self.frames.borrow_mut().clear();
+    }
+
     fn handle_message(
         &self,
         mut request: ClientRequest,

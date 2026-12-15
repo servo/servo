@@ -127,6 +127,9 @@ pub(crate) trait Actor: Any + ActorAsAny + Send + Sync + MallocSizeOf {
     fn name(&self) -> &str;
     fn scope(&self) -> ActorScope;
     fn cleanup(&self, _id: StreamId) {}
+    /// Clean up client-session state on persistent actors once all devtools clients
+    /// have disconnected.
+    fn cleanup_after_last_client_exit(&self) {}
     /// Whether this actor only exists for an active client session and can be
     /// removed from [`ActorRegistry`] once all clients disconnect.
     fn is_client_session_actor(&self) -> bool {
@@ -414,14 +417,25 @@ impl ActorRegistry {
         self.write().actors.remove(name.as_str());
     }
 
-    /// Remove all client-session actors and clear their auxiliary lookup tables.
+    /// Remove all client-session actors, clear their auxiliary lookup tables, and
+    /// notify surviving actors that the last client has disconnected.
     /// Should only be called when no devtools clients are connected.
     pub(crate) fn purge_client_session_actors(&self) {
-        let mut lock = self.write();
-        lock.actors
-            .retain(|registered| !registered.0.is_client_session_actor());
-        lock.script_to_actor.clear();
-        lock.actor_to_script.clear();
+        let remaining_actors: Vec<Arc<dyn Actor>> = {
+            let mut lock = self.write();
+            lock.actors
+                .retain(|registered| !registered.0.is_client_session_actor());
+            lock.script_to_actor.clear();
+            lock.actor_to_script.clear();
+            lock.actors
+                .iter()
+                .map(|registered| registered.0.clone())
+                .collect()
+        };
+
+        for actor in remaining_actors {
+            actor.cleanup_after_last_client_exit();
+        }
     }
 
     pub(crate) fn cleanup(&self, stream_id: StreamId) {
