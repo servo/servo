@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::borrow::Cow;
+
 use indexmap::IndexMap;
 use js::context::JSContext;
 use script_bindings::error::Fallible;
@@ -86,9 +88,9 @@ impl ImportMap {
         let as_url = resolve_url_like_module_specifier(&specifier, base_url);
         // Step 8. Let normalizedSpecifier be the serialization of asURL, if asURL is non-null;
         // otherwise, specifier.
-        let normalized_specifier = match &as_url {
-            Some(url) => url.as_str(),
-            None => &specifier,
+        let normalized_specifier: Cow<'_, str> = match &as_url {
+            Some(url) => url.as_str().into(),
+            None => specifier.into(),
         };
 
         // Step 9. Let result be a URL-or-null, initially null.
@@ -104,8 +106,11 @@ impl ImportMap {
                 {
                     // Step 10.1.1 Let scopeImportsMatch be the result of resolving an imports match
                     // given normalizedSpecifier, asURL, and scopeImports.
-                    let scope_imports_match =
-                        resolve_imports_match(normalized_specifier, as_url.as_ref(), imports)?;
+                    let scope_imports_match = resolve_imports_match(
+                        normalized_specifier.as_ref(),
+                        as_url.as_ref(),
+                        imports,
+                    )?;
 
                     // Step 10.1.2 If scopeImportsMatch is not null, then set result to scopeImportsMatch, and break.
                     if scope_imports_match.is_some() {
@@ -118,8 +123,11 @@ impl ImportMap {
             // Step 11. If result is null, set result to the result of resolving an imports match given
             // normalizedSpecifier, asURL, and importMap's imports.
             if result.is_none() {
-                result =
-                    resolve_imports_match(normalized_specifier, as_url.as_ref(), &map.imports)?;
+                result = resolve_imports_match(
+                    normalized_specifier.as_ref(),
+                    as_url.as_ref(),
+                    &map.imports,
+                )?;
             }
         }
 
