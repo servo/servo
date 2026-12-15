@@ -2766,8 +2766,6 @@ impl Window {
             return;
         }
 
-        // TODO(mrobinson, #18709): Move the animation into WebRender for full
-        // compositor-side support.
         let (reflow_phases_run, _) = self.reflow(
             cx,
             ReflowGoal::UpdateScrollNode(scroll_id, Vector2D::new(x, y)),
