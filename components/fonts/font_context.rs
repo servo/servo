@@ -1559,7 +1559,8 @@ impl Hash for FontGroupCacheKey {
     where
         H: Hasher,
     {
-        self.style.hash.hash(hasher)
+        self.style.hash.hash(hasher);
+        self.size.hash(hasher);
     }
 }
 
