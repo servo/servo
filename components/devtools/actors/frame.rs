@@ -81,6 +81,10 @@ impl Actor for FrameActor {
         MemoryCategory::Debugger
     }
 
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
+
     // https://searchfox.org/firefox-main/source/devtools/shared/specs/frame.js
     fn handle_message(
         &self,

@@ -46,7 +46,7 @@ use uuid::Uuid;
 
 use crate::actor::{Actor, ActorEncode, ActorRegistry, ActorScope, MemoryCategory, new_actor_name};
 use crate::actors::browsing_context::BrowsingContextActor;
-use crate::actors::console::{ConsoleActor, ConsoleResource, DevtoolsConsoleMessage, Root};
+use crate::actors::console::{CachedConsoleResource, ConsoleActor, Root};
 use crate::actors::environment::EnvironmentActor;
 use crate::actors::frame::FrameActor;
 use crate::actors::framerate::FramerateActor;
@@ -313,14 +313,10 @@ impl DevtoolsInstance {
                     console_message,
                     worker_id,
                 )) => {
-                    let scope =
-                        worker_id.map_or(ActorScope::Pipeline(pipeline_id), ActorScope::Worker);
-                    let console_message =
-                        DevtoolsConsoleMessage::new(console_message, &self.registry, scope);
                     self.handle_console_resource(
                         pipeline_id,
                         worker_id,
-                        ConsoleResource::ConsoleMessage(console_message),
+                        CachedConsoleResource::ConsoleMessage(console_message),
                     );
                 },
                 DevtoolsControlMsg::FromScript(ScriptToDevtoolsControlMsg::ClearConsole(
@@ -341,7 +337,7 @@ impl DevtoolsInstance {
                 )) => self.handle_console_resource(
                     pipeline_id,
                     None,
-                    ConsoleResource::PageError(page_error.into()),
+                    CachedConsoleResource::PageError(page_error.into()),
                 ),
                 DevtoolsControlMsg::FromScript(ScriptToDevtoolsControlMsg::ReportCSSError(
                     pipeline_id,
@@ -358,16 +354,11 @@ impl DevtoolsInstance {
                         arguments: vec![DebuggerValue::StringValue(css_error.msg)],
                         stacktrace: None,
                     };
-                    let console_message = DevtoolsConsoleMessage::new(
-                        console_message,
-                        &self.registry,
-                        ActorScope::Pipeline(pipeline_id),
-                    );
 
                     self.handle_console_resource(
                         pipeline_id,
                         None,
-                        ConsoleResource::ConsoleMessage(console_message),
+                        CachedConsoleResource::ConsoleMessage(console_message),
                     )
                 },
                 DevtoolsControlMsg::FromScript(ScriptToDevtoolsControlMsg::DomMutation(
@@ -417,11 +408,11 @@ impl DevtoolsInstance {
                     // FIXME: Why do we need to do this? Cloning the connections here is
                     // almost certainly wrong and means that they might shut down without
                     // us noticing.
-                    let mut connections = Vec::<DevtoolsConnection>::new();
-                    for connection in self.connections.lock().unwrap().values() {
-                        connections.push(connection.clone());
+                    let connections: Vec<DevtoolsConnection> =
+                        self.connections.lock().unwrap().values().cloned().collect();
+                    if !connections.is_empty() {
+                        self.handle_network_event(connections, request_id, network_event);
                     }
-                    self.handle_network_event(connections, request_id, network_event);
                 },
                 DevtoolsControlMsg::FromChrome(ChromeToDevtoolsControlMsg::ServerExitMsg) => break,
                 DevtoolsControlMsg::FromChrome(
@@ -434,14 +425,7 @@ impl DevtoolsInstance {
                 },
                 DevtoolsControlMsg::ClientExited => {
                     if self.connections.lock().unwrap().is_empty() {
-                        // Tell every browsing context to stop sending us updates, because we have nowhere to
-                        // send them to.
-                        for browsing_context_name in self.browsing_contexts.values() {
-                            let browsing_context_actor = self
-                                .registry
-                                .find::<BrowsingContextActor>(browsing_context_name);
-                            browsing_context_actor.instruct_script_to_send_live_updates(false);
-                        }
+                        self.cleanup_after_last_client_exit();
                     }
                 },
             }
@@ -453,6 +437,49 @@ impl DevtoolsInstance {
             let _ = connection.shutdown(Shutdown::Both);
         }
         connections.clear();
+    }
+
+    fn cleanup_after_last_client_exit(&mut self) {
+        // Tell every browsing context to stop sending us updates, because we have
+        // nowhere to send them to, and reset client-session state on persistent actors.
+        for browsing_context_name in self.browsing_contexts.values() {
+            let browsing_context_actor = self
+                .registry
+                .find::<BrowsingContextActor>(browsing_context_name);
+            browsing_context_actor.instruct_script_to_send_live_updates(false);
+
+            self.registry
+                .find::<ConsoleActor>(&browsing_context_actor.console_name)
+                .reset_client_state();
+            self.registry
+                .find::<ThreadActor>(&browsing_context_actor.thread_name)
+                .frames
+                .borrow_mut()
+                .clear();
+            let inspector_actor = self
+                .registry
+                .find::<InspectorActor>(&browsing_context_actor.inspector_name);
+            self.registry
+                .find::<WalkerActor>(&inspector_actor.walker_name)
+                .mutations
+                .borrow_mut()
+                .clear();
+        }
+
+        for worker_name in self.actor_workers.values() {
+            let worker_actor = self.registry.find::<WorkerTargetActor>(worker_name);
+            self.registry
+                .find::<ConsoleActor>(&worker_actor.console_name)
+                .reset_client_state();
+            self.registry
+                .find::<ThreadActor>(&worker_actor.thread_name)
+                .frames
+                .borrow_mut()
+                .clear();
+        }
+
+        self.actor_requests.clear();
+        self.registry.purge_client_session_actors();
     }
 
     fn handle_framerate_tick(&self, actor_name: String, tick: f64) {
@@ -622,7 +649,7 @@ impl DevtoolsInstance {
         &mut self,
         pipeline_id: PipelineId,
         worker_id: Option<WorkerId>,
-        resource: ConsoleResource,
+        resource: CachedConsoleResource,
     ) {
         let console_actor_name = match self.find_console_actor(pipeline_id, worker_id) {
             Some(name) => name,
@@ -631,14 +658,13 @@ impl DevtoolsInstance {
         let console_actor = self.registry.find::<ConsoleActor>(&console_actor_name);
         let id = worker_id.map_or(UniqueId::Pipeline(pipeline_id), UniqueId::Worker);
 
-        for connection in self.connections.lock().unwrap().values_mut() {
-            console_actor.handle_console_resource(
-                resource.clone(),
-                id.clone(),
-                &self.registry,
-                connection,
-            );
-        }
+        let mut connections = self.connections.lock().unwrap();
+        console_actor.handle_console_resource(
+            resource,
+            id,
+            &self.registry,
+            connections.values_mut(),
+        );
     }
 
     fn handle_dom_mutation(&mut self, pipeline_id: PipelineId, dom_mutation: DomMutation) {
@@ -1141,9 +1167,8 @@ fn handle_client(
     }
 
     connections.lock().unwrap().remove(&stream_id);
-    let _ = sender.send(DevtoolsControlMsg::ClientExited);
-
     registry.cleanup(stream_id);
+    let _ = sender.send(DevtoolsControlMsg::ClientExited);
 }
 
 /// <https://searchfox.org/mozilla-central/source/devtools/server/actors/object/utils.js#148>

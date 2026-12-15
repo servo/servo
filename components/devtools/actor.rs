@@ -127,6 +127,11 @@ pub(crate) trait Actor: Any + ActorAsAny + Send + Sync + MallocSizeOf {
     fn name(&self) -> &str;
     fn scope(&self) -> ActorScope;
     fn cleanup(&self, _id: StreamId) {}
+    /// Whether this actor only exists for an active client session and can be
+    /// removed from [`ActorRegistry`] once all clients disconnect.
+    fn is_client_session_actor(&self) -> bool {
+        false
+    }
     fn memory_category(&self) -> MemoryCategory;
     fn collect_extra_memory_reports(
         &self,
@@ -280,17 +285,17 @@ impl ActorRegistry {
 
     /// Find an actor by registered name
     pub(crate) fn find<T: Actor>(&self, name: &str) -> DowncastableActorArc<T> {
-        let actor = self
-            .read()
-            .actors
-            .get(name)
+        self.try_find(name)
             .expect("Should never look for a nonexistent actor")
-            .0
-            .clone();
-        DowncastableActorArc {
+    }
+
+    /// Find an actor by registered name, returning `None` if it is not registered.
+    pub(crate) fn try_find<T: Actor>(&self, name: &str) -> Option<DowncastableActorArc<T>> {
+        let actor = self.read().actors.get(name)?.0.clone();
+        Some(DowncastableActorArc {
             actor,
             _phantom: PhantomData,
-        }
+        })
     }
 
     /// Find an actor by registered name and return its serialization
@@ -404,8 +409,20 @@ impl ActorRegistry {
         self.read().inline_source_content.get(&pipeline_id).cloned()
     }
 
-    /// This is a no-op, we don't currently handle removals from the actor registry
-    pub(crate) fn remove(&self, _name: String) {}
+    /// Remove an actor from the registry by name.
+    pub(crate) fn remove(&self, name: String) {
+        self.write().actors.remove(name.as_str());
+    }
+
+    /// Remove all client-session actors and clear their auxiliary lookup tables.
+    /// Should only be called when no devtools clients are connected.
+    pub(crate) fn purge_client_session_actors(&self) {
+        let mut lock = self.write();
+        lock.actors
+            .retain(|registered| !registered.0.is_client_session_actor());
+        lock.script_to_actor.clear();
+        lock.actor_to_script.clear();
+    }
 
     pub(crate) fn cleanup(&self, stream_id: StreamId) {
         let actors = self.read().actors.clone();

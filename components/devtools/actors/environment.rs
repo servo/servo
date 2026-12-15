@@ -69,6 +69,10 @@ impl Actor for EnvironmentActor {
     fn memory_category(&self) -> MemoryCategory {
         MemoryCategory::Debugger
     }
+
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
 }
 
 impl EnvironmentActor {
@@ -79,13 +83,14 @@ impl EnvironmentActor {
         parent_name: Option<String>,
         actor_name: Option<String>,
     ) -> String {
-        if let Some(actor_name) = actor_name {
-            let environment_actor = registry.find::<Self>(&actor_name);
+        if let Some(ref actor_name) = actor_name &&
+            let Some(environment_actor) = registry.try_find::<Self>(actor_name)
+        {
             *environment_actor.environment.borrow_mut() = environment;
-            return actor_name;
+            return actor_name.clone();
         }
 
-        let environment_name = new_actor_name::<Self>();
+        let environment_name = actor_name.unwrap_or_else(new_actor_name::<Self>);
         let environment_actor = Self {
             name: environment_name.clone(),
             scope,

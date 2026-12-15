@@ -383,6 +383,10 @@ impl Actor for NetworkEventActor {
         MemoryCategory::Network
     }
 
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
+
     fn handle_message(
         &self,
         client_request: ClientRequest,

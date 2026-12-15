@@ -28,6 +28,10 @@ impl Actor for PauseActor {
     fn memory_category(&self) -> MemoryCategory {
         MemoryCategory::Debugger
     }
+
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
 }
 
 impl PauseActor {

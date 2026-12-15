@@ -104,6 +104,10 @@ impl Actor for StyleRuleActor {
         MemoryCategory::Inspector
     }
 
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
+
     /// The style rule configuration actor can handle the following messages:
     ///
     /// - `setRuleText`: Applies a set of modifications to the css rules that this actor manages.

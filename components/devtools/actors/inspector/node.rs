@@ -158,6 +158,10 @@ impl Actor for NodeActor {
         MemoryCategory::Inspector
     }
 
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
+
     /// The node actor can handle the following messages:
     ///
     /// - `modifyAttributes`: Asks the script to change a value in the attribute of the
