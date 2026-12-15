@@ -2224,8 +2224,8 @@ fn test_selection_from_dom() {
         "document.getSelection().setBaseAndExtent(h1, 0, p, 0);",
     );
 
-    let update = expect_single_update(&servo_test, delegate.clone());
-    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let update_after_initial_selection = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_initial_selection, &mut NoOpChangeHandler);
     let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
 
     let selection = root_web_area
@@ -2236,31 +2236,11 @@ fn test_selection_from_dom() {
     let _ = evaluate_javascript(
         &servo_test,
         webview.clone(),
-        "document.getSelection().collapseToEnd()",
-    );
-
-    let update = expect_single_update(&servo_test, delegate.clone());
-    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
-    let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
-
-    let selection = root_web_area
-        .text_selection()
-        .expect("Should have a text selection on the document root");
-    assert_eq!(selection.text(), "");
-    let p = find_first_matching_node(root_web_area, |node| node.html_id() == Some("p"))
-        .expect("Should be a node with ID p");
-    let p_text = p.deepest_first_child().expect("p has text children");
-    assert_eq!(selection.start().inner_node().id(), p_text.id());
-    assert_eq!(selection.start(), selection.end());
-
-    let _ = evaluate_javascript(
-        &servo_test,
-        webview.clone(),
         "document.getSelection().setBaseAndExtent(p.childNodes[2], 22, p.childNodes[4], 10);",
     );
 
-    let update = expect_single_update(&servo_test, delegate.clone());
-    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let update_after_text_selection = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_text_selection, &mut NoOpChangeHandler);
     let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
 
     let selection = root_web_area
@@ -2274,8 +2254,8 @@ fn test_selection_from_dom() {
         "document.getSelection().empty();",
     );
 
-    let update = expect_single_update(&servo_test, delegate.clone());
-    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let update_after_empty = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_empty, &mut NoOpChangeHandler);
     let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
 
     let selection = root_web_area.text_selection();
@@ -2284,22 +2264,24 @@ fn test_selection_from_dom() {
     let _ = evaluate_javascript(
         &servo_test,
         webview.clone(),
-        "document.getSelection().setBaseAndExtent(document, 0, document, 0);",
+        "document.getSelection().setBaseAndExtent(document, 0, document, document.childNodes.length);",
     );
 
-    let update = expect_single_update(&servo_test, delegate.clone());
-    tree.update_and_process_changes(update, &mut NoOpChangeHandler);
+    let update_after_document_selection = expect_single_update(&servo_test, delegate.clone());
+    tree.update_and_process_changes(update_after_document_selection, &mut NoOpChangeHandler);
     let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
 
     let selection = root_web_area
         .text_selection()
         .expect("Should have a text selection on the document root");
-    assert_eq!(selection.text(), "");
-    let h1 = find_first_matching_node(root_web_area, |node| node.html_id() == Some("h1"))
-        .expect("Should be a node with ID h1");
-    let h1_text = h1.deepest_first_child().expect("h1 has text children");
-    assert_eq!(selection.start().inner_node().id(), h1_text.id());
-    assert_eq!(selection.start(), selection.end());
+    assert_eq!(
+        selection.text(),
+        "When the Times Darken (Bertolt Brecht)\
+         When the times darken\n\
+         will there be singing even then?\n\
+         There will be singing even then.\n\
+         Of how the times darken."
+    );
 }
 
 // ************************************************************************************************

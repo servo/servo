@@ -134,7 +134,7 @@ impl AccessibilityNode {
         }
 
         let damage_for_children =
-            damage & (AccessibilityDamage::Layout | AccessibilityDamage::DocumentSelectionBoundary);
+            damage & (AccessibilityDamage::Layout | AccessibilityDamage::DocumentSelection);
         if self.dirty_state.descendant_has_damage() || !damage_for_children.is_empty() {
             for child_node in self.children() {
                 let child_node_ref = child_node.clone();
@@ -233,11 +233,10 @@ impl AccessibilityNode {
         if dom_damage.intersects(
             AccessibilityDamage::Children |
                 AccessibilityDamage::Layout |
-                AccessibilityDamage::DocumentSelectionBoundary,
+                AccessibilityDamage::DocumentSelection,
         ) {
-            // If this node has damage from layout, or contains the beginning or end of the document
-            // selection, this ensures that all of its children have their corresponding DOM nodes
-            // in `update`.
+            // If the document selection changed, or this node has damage from layout, ensure that
+            // all of this node's children have their corresponding DOM nodes in `update`.
             local_damage
                 .insert(self.update_children_from_dom_node(ref_self, dom_node, tree, update));
         }
@@ -492,9 +491,8 @@ impl AccessibilityNode {
     ) -> LocalAccessibilityDamage {
         // Don't update bounds on nodes in hidden subtrees.
         if hidden ||
-            !layout_damage.intersects(
-                AccessibilityDamage::Layout | AccessibilityDamage::DocumentSelectionBoundary,
-            )
+            !layout_damage
+                .intersects(AccessibilityDamage::Layout | AccessibilityDamage::DocumentSelection)
         {
             return LocalAccessibilityDamage::empty();
         }
@@ -580,13 +578,17 @@ impl AccessibilityNode {
         {
             let text_value = rendered_text.as_str();
             trace!("node text content = {rendered_text:?}");
-            // FIXME: this should take into account editing selection units (grapheme clusters?)
+            // FIXME(#50868): This should take into account selection units.
             local_damage.insert(self.set_value(text_value));
 
             local_damage.insert(self.clear_hidden());
 
-            if layout_damage.contains(AccessibilityDamage::DocumentSelectionBoundary) {
-                let selection = dom_node.text_node_selection();
+            if layout_damage.contains(AccessibilityDamage::DocumentSelection) &&
+                let Some(selection) = dom_node.text_node_selection()
+            {
+                // TODO(#50872): This only accurately represents the document selection when the
+                // selection boundary/boundaries happen to perfectly coincide with text nodes, and
+                // is not collapsed.
                 tree.add_to_document_selection(self.id(), text_value, selection);
             }
         } else {
@@ -872,7 +874,7 @@ impl AccessibilityNode {
         }
         self.accesskit_node.set_value(value);
 
-        // TODO: Do we have a better way of getting the character lengths?
+        // TODO(#50868): Compute correctly (see bug for details).
         self.accesskit_node.set_character_lengths(
             value
                 .chars()

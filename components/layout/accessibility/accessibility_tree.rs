@@ -226,21 +226,10 @@ impl AccessibilityTree {
             self.populate_pending_scroll_updates_from_scroll_tree(context);
         }
 
-        if let Some(document_damage) = update.get_damage_mut(&root_id) {
-            if document_damage.contains(AccessibilityDamage::DocumentSelection) {
-                self.document_text_selection = None;
-
-                *document_damage -= AccessibilityDamage::DocumentSelection;
-            }
-
-            // If the only damage on `document` was the selection changing, we can ignore the
-            // document for the rest of the update.
-            if document_damage.is_empty() {
-                let _ = update.take_damage(&root_id);
-                root_node
-                    .borrow_mut()
-                    .remove_dirty_state(DirtyState::HasDamage);
-            }
+        if let Some(document_damage) = update.get_damage_mut(&root_id) &&
+            document_damage.contains(AccessibilityDamage::DocumentSelection)
+        {
+            self.document_text_selection = None;
         }
 
         update.accesskit_tree = Some(accesskit::TreeInfo::new(root_id));
@@ -457,18 +446,12 @@ impl AccessibilityTree {
         &mut self,
         node: NodeId,
         text_value: &str,
-        range: Option<RangeAny<Utf32CodeUnits>>,
+        range: RangeAny<Utf32CodeUnits>,
     ) {
-        // TODO: handle reverse selections: focus and anchor will be reversed, and we'll need to
-        // begin with the focus node and extend the anchor node.
+        // TODO(#50873): handle reverse selections.
         let text_selection = &mut self.document_text_selection.get_or_insert_with(|| {
-            // If we find the first text node inside the selection start node and it doesn't have a
-            // selection at all, that means the selection is a collapsed selection before the text
-            // node.
-            // Since AccessKit requires selections to be set only on text nodes, we pretend the
-            // selection is on the first text node.
-            // TODO: figure out what to do if there are no text nodes inside the selection.
-            let range = range.unwrap_or(RangeAny::collapsed_at(0.into()));
+            // TODO(#50868): character_index needs to be translated from offset using the same logic
+            // as character_offsets.
             let character_index = range.start().map_or(0usize, Into::into);
             let anchor = TextPosition {
                 node,
@@ -479,10 +462,6 @@ impl AccessibilityTree {
                 focus: anchor,
             }
         });
-
-        let Some(range) = range else {
-            return;
-        };
 
         let character_index = range.end().map_or(text_value.len(), Into::into);
         text_selection.focus = TextPosition {

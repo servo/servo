@@ -249,17 +249,6 @@ impl Selection {
 
             self.document
                 .add_pending_accessibility_damage(no_gc, AccessibilityDamage::DocumentSelection);
-
-            if let Some(range) = self.range.borrow().as_ref() {
-                range.start.container.add_pending_accessibility_damage(
-                    no_gc,
-                    AccessibilityDamage::DocumentSelectionBoundary,
-                );
-                range.end.container.add_pending_accessibility_damage(
-                    no_gc,
-                    AccessibilityDamage::DocumentSelectionBoundary,
-                );
-            }
         }
 
         changed
