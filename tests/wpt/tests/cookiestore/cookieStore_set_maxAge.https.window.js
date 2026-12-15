@@ -27,6 +27,18 @@ cookie_test(async testCase => {
 }, 'cookieStore.set with maxAge set to a negative value');
 
 cookie_test(async testCase => {
+  await cookieStore.set(
+    {
+      name: 'cookie-name',
+      value: 'cookie-value',
+      maxAge: -9223372036854775808
+    });
+
+  const cookie = await cookieStore.get('cookie-name');
+  assert_equals(cookie, null);
+}, 'cookieStore.set with maxAge set to a large negative value');
+
+cookie_test(async testCase => {
   let eventPromise = observeNextCookieChangeEvent();
   await cookieStore.set(
     {
