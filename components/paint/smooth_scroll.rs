@@ -9,6 +9,7 @@
 //! keeps them advancing even when the embedder is not rendering.
 //! Initial support is limited to the root viewport scroll id.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -39,8 +40,8 @@ const PENDING_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) struct SmoothScrollAnimator {
     event_loop_waker: Box<dyn EventLoopWaker>,
     timer_refresh_driver: Rc<TimerRefreshDriver>,
-    frame_due: Arc<AtomicBool>,
-    timer_scheduled: Arc<AtomicBool>,
+    timer_scheduled: Cell<bool>,
+    need_update: Arc<AtomicBool>,
 }
 
 impl SmoothScrollAnimator {
@@ -51,33 +52,36 @@ impl SmoothScrollAnimator {
         Self {
             event_loop_waker,
             timer_refresh_driver,
-            frame_due: Arc::new(AtomicBool::new(false)),
-            timer_scheduled: Arc::new(AtomicBool::new(false)),
+            timer_scheduled: Cell::new(false),
+            need_update: Arc::new(AtomicBool::new(false)),
         }
     }
 
-    /// Schedules the next frame tick if animations exist and no tick is pending.
-    pub(crate) fn schedule_if_needed(&self, has_animations: bool) {
-        if !has_animations || self.timer_scheduled.swap(true, Ordering::Relaxed) {
+    /// Schedules the next smooth-scroll tick if animations exist and none is pending.
+    pub(crate) fn schedule_timer_if_necessary(&self, has_animations: bool) {
+        if !has_animations || self.timer_scheduled.get() {
             return;
         }
 
         let event_loop_waker = self.event_loop_waker.clone_box();
-        let frame_due = self.frame_due.clone();
-        let timer_scheduled = self.timer_scheduled.clone();
+        let need_update = self.need_update.clone();
         self.timer_refresh_driver.queue_timer(
             FRAME_INTERVAL,
             Box::new(move || {
-                timer_scheduled.store(false, Ordering::Relaxed);
-                frame_due.store(true, Ordering::Relaxed);
+                need_update.store(true, Ordering::Relaxed);
                 event_loop_waker.wake();
             }),
         );
+        self.timer_scheduled.set(true);
     }
 
-    /// Returns `true` (once) when a scheduled frame tick is due.
-    pub(crate) fn take_frame_due(&self) -> bool {
-        self.frame_due.swap(false, Ordering::Relaxed)
+    /// Returns `true` once when an update is due, and clears the scheduled state.
+    pub(crate) fn take_need_update(&self) -> bool {
+        if !self.need_update.swap(false, Ordering::Relaxed) {
+            return false;
+        }
+        self.timer_scheduled.set(false);
+        true
     }
 }
 

@@ -324,10 +324,10 @@ impl Painter {
     pub(crate) fn perform_updates(&mut self) {
         // Advance smooth scrolls. A timer wakes the event loop, so
         // this continues even when no rendering is happening (e.g. headless).
-        if self.smooth_scroll_animator.take_frame_due() {
+        if self.smooth_scroll_animator.take_need_update() {
             self.advance_smooth_scroll_animations();
         }
-        self.smooth_scroll_animator.schedule_if_needed(
+        self.smooth_scroll_animator.schedule_timer_if_necessary(
             self.webview_renderers
                 .values()
                 .any(WebViewRenderer::has_smooth_scroll_animations),
@@ -1053,7 +1053,7 @@ impl Painter {
         }
 
         self.smooth_scroll_animator
-            .schedule_if_needed(has_animations);
+            .schedule_timer_if_necessary(has_animations);
     }
 
     /// Stop any smooth scroll of the given node. If an animation was
