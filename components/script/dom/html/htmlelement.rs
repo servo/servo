@@ -12,8 +12,6 @@ use layout_api::{QueryMsg, ScrollContainerQueryFlags, ScrollContainerResponse};
 use rustc_hash::FxHashSet;
 use script_bindings::callback::RootedCallback;
 use script_bindings::codegen::GenericBindings::DocumentBinding::DocumentMethods;
-use script_bindings::codegen::GenericBindings::ElementBinding::ScrollLogicalPosition;
-use script_bindings::codegen::GenericBindings::WindowBinding::ScrollBehavior;
 use script_bindings::dom::UnrootedDom;
 use style::attr::AttrValue;
 use stylo_dom::ElementState;
@@ -46,7 +44,6 @@ use crate::dom::css::cssstyledeclaration::{CSSModificationAccess, CSSStyleOwner}
 use crate::dom::css::cssstyleproperties::CSSStyleProperties;
 use crate::dom::customelementregistry::{CustomElementRegistry, CustomElementState};
 use crate::dom::document::Document;
-use crate::dom::document::focus::FocusableArea;
 use crate::dom::document_event_handler::character_to_code;
 use crate::dom::documentfragment::DocumentFragment;
 use crate::dom::domstringmap::DOMStringMap;
@@ -82,7 +79,6 @@ use crate::dom::node::{
 use crate::dom::shadowroot::shadowroot::ShadowRoot;
 use crate::dom::text::Text;
 use crate::dom::toggleevent::ToggleEvent;
-use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement};
 
 /// <https://html.spec.whatwg.org/multipage/#attr-popover>
 #[derive(Clone, Copy, Debug, Eq, MallocSizeOf, PartialEq)]
@@ -1488,55 +1484,13 @@ impl HTMLElementMethods<crate::DomTypeHolder> for HTMLElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-focus>
     fn Focus(&self, cx: &mut JSContext, options: &FocusOptions) {
-        // 1. If the allow focus steps given this's node document return false, then return.
-        // TODO: Implement this.
-
-        // 2. Run the focusing steps for this.
-        if !self
-            .upcast::<Node>()
-            .run_the_focusing_steps(cx, None, FocusTrigger::Script)
-        {
-            // The specification seems to imply we should scroll into view even if this element
-            // is not a focusable area. No browser does this, so we return early in that case.
-            // See https://github.com/whatwg/html/issues/12231.
-            return;
-        }
-
-        // > 3. If options["focusVisible"] is true, or does not exist but in an
-        // >    implementation-defined  way the user agent determines it would be best to do so,
-        // >    then indicate focus. TODO: Implement this.
-
-        // > 4. If options["preventScroll"] is false, then scroll a target into view given this,
-        // >    "auto", "center", and "center".
-        if !options.preventScroll {
-            let scroll_axis = ScrollAxisState {
-                position: ScrollLogicalPosition::Center,
-                requirement: ScrollRequirement::IfNotVisible,
-            };
-            self.upcast::<Element>().scroll_into_view_with_options(
-                cx,
-                ScrollBehavior::Smooth,
-                scroll_axis,
-                scroll_axis,
-                None,
-                None,
-            );
-        }
+        self.upcast::<Element>()
+            .focus(cx, options, FocusTrigger::Script);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-blur>
     fn Blur(&self, cx: &mut JSContext) {
-        // TODO: Run the unfocusing steps. Focus the top-level document, not
-        //       the current document.
-        if !self.as_element().focus_state() {
-            return;
-        }
-        // <https://html.spec.whatwg.org/multipage/#unfocusing-steps>
-        self.owner_document().focus_handler().focus(
-            cx,
-            &FocusableArea::Viewport,
-            FocusTrigger::Script,
-        );
+        self.upcast::<Element>().blur(cx);
     }
 
     /// <https://drafts.csswg.org/cssom-view/#dom-htmlelement-scrollparent>

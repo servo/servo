@@ -3,8 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use js::context::{JSContext, NoGC};
-use script_bindings::codegen::GenericBindings::ElementBinding::ElementMethods;
+use script_bindings::codegen::GenericBindings::ElementBinding::{
+    ElementMethods, ScrollLogicalPosition,
+};
 use script_bindings::codegen::GenericBindings::ShadowRootBinding::ShadowRootMethods;
+use script_bindings::codegen::GenericBindings::WindowBinding::ScrollBehavior;
 use script_bindings::codegen::InheritTypes::{ElementTypeId, HTMLElementTypeId, NodeTypeId};
 use script_bindings::inheritance::Castable;
 use style::computed_values::visibility::T as Visibility;
@@ -12,9 +15,12 @@ use style::values::computed::Overflow;
 use xml5ever::local_name;
 
 use crate::dom::Node;
+use crate::dom::bindings::codegen::Bindings::HTMLOrSVGOrMathMLElementBinding::FocusOptions;
 use crate::dom::bindings::root::UnrootedDom;
 use crate::dom::document::focus::FocusableAreaKind;
+use crate::dom::node::focus::FocusTrigger;
 use crate::dom::types::{Element, HTMLElement};
+use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement};
 
 impl Element {
     /// <https://html.spec.whatwg.org/multipage/#focusable-area>
@@ -193,5 +199,49 @@ impl Element {
             parent_element.set_focus_within_state_for_inclusive_ancestors(no_gc, None, false);
         }
         self.set_focus_within_state(no_gc, false);
+    }
+
+    /// <https://html.spec.whatwg.org/multipage/#dom-focus>
+    pub(crate) fn focus(
+        &self,
+        cx: &mut JSContext,
+        options: &FocusOptions,
+        focus_trigger: FocusTrigger,
+    ) {
+        // 1. If the allow focus steps given this's node document return false, then return.
+        // TODO: Implement this.
+
+        // 2. Run the focusing steps for this.
+        if !self
+            .upcast::<Node>()
+            .run_the_focusing_steps(cx, None, focus_trigger)
+        {
+            // The specification seems to imply we should scroll into view even if this element
+            // is not a focusable area. No browser does this, so we return early in that case.
+            // See https://github.com/whatwg/html/issues/12231.
+            return;
+        }
+
+        // > 3. If options["focusVisible"] is true, or does not exist but in an
+        // >    implementation-defined way the user agent determines it would be best to do so,
+        // >    then indicate focus.
+        // TODO: Implement this.
+
+        // > 4. If options["preventScroll"] is false, then scroll a target into view given this,
+        // >    "auto", "center", and "center".
+        if !options.preventScroll {
+            let scroll_axis = ScrollAxisState {
+                position: ScrollLogicalPosition::Center,
+                requirement: ScrollRequirement::IfNotVisible,
+            };
+            self.scroll_into_view_with_options(
+                cx,
+                ScrollBehavior::Auto,
+                scroll_axis,
+                scroll_axis,
+                None,
+                None,
+            );
+        }
     }
 }

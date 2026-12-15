@@ -8,8 +8,6 @@ use dom_struct::dom_struct;
 use html5ever::{LocalName, Prefix, local_name, ns};
 use js::context::{JSContext, NoGC};
 use js::rust::HandleObject;
-use script_bindings::codegen::GenericBindings::ElementBinding::ScrollLogicalPosition;
-use script_bindings::codegen::GenericBindings::WindowBinding::ScrollBehavior;
 use script_bindings::str::DOMString;
 use style::attr::AttrValue;
 use style::parser::ParserContext;
@@ -27,7 +25,6 @@ use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom};
 use crate::dom::css::cssstyledeclaration::{CSSModificationAccess, CSSStyleOwner};
 use crate::dom::css::cssstyleproperties::CSSStyleProperties;
 use crate::dom::document::Document;
-use crate::dom::document::focus::FocusableArea;
 use crate::dom::domstringmap::DOMStringMap;
 use crate::dom::element::attributes::storage::AttrRef;
 use crate::dom::element::{AttributeMutation, Element};
@@ -40,7 +37,6 @@ use crate::dom::svg::svgimageelement::SVGImageElement;
 use crate::dom::svg::svgpathelement::SVGPathElement;
 use crate::dom::svg::svgrectelement::SVGRectElement;
 use crate::dom::svg::svgsvgelement::SVGSVGElement;
-use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollRequirement};
 
 #[dom_struct]
 pub(crate) struct SVGElement {
@@ -222,56 +218,13 @@ impl SVGElementMethods<crate::DomTypeHolder> for SVGElement {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-focus>
     fn Focus(&self, cx: &mut js::context::JSContext, options: &FocusOptions) {
-        // 1. If the allow focus steps given this's node document return false, then return.
-        // TODO: Implement this.
-
-        // 2. Run the focusing steps for this.
-        if !self
-            .upcast::<Node>()
-            .run_the_focusing_steps(cx, None, FocusTrigger::Script)
-        {
-            // The specification seems to imply we should scroll into view even if this element
-            // is not a focusable area. No browser does this, so we return early in that case.
-            // See https://github.com/whatwg/html/issues/12231.
-            return;
-        }
-
-        // > 3. If options["focusVisible"] is true, or does not exist but in an
-        // >    implementation-defined  way the user agent determines it would be best to do so,
-        // >    then indicate focus. TODO: Implement this.
-        // TODO: Implement this.
-
-        // > 4. If options["preventScroll"] is false, then scroll a target into view given this,
-        // >    "auto", "center", and "center".
-        if !options.preventScroll {
-            let scroll_axis = ScrollAxisState {
-                position: ScrollLogicalPosition::Center,
-                requirement: ScrollRequirement::IfNotVisible,
-            };
-            self.upcast::<Element>().scroll_into_view_with_options(
-                cx,
-                ScrollBehavior::Smooth,
-                scroll_axis,
-                scroll_axis,
-                None,
-                None,
-            );
-        }
+        self.upcast::<Element>()
+            .focus(cx, options, FocusTrigger::Script);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-blur>
     fn Blur(&self, cx: &mut js::context::JSContext) {
-        // TODO: Run the unfocusing steps. Focus the top-level document, not
-        //       the current document.
-        if !self.as_element().focus_state() {
-            return;
-        }
-        // <https://html.spec.whatwg.org/multipage/#unfocusing-steps>
-        self.owner_document().focus_handler().focus(
-            cx,
-            &FocusableArea::Viewport,
-            FocusTrigger::Script,
-        );
+        self.upcast::<Element>().blur(cx);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-tabindex>
