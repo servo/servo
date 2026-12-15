@@ -240,7 +240,7 @@ pub(crate) struct WebGLRenderingContext {
     stencil_write_mask: Cell<(u32, u32)>,
     stencil_func_ref: Cell<(i32, i32)>,
     stencil_func_mask: Cell<(u32, u32)>,
-    default_framebuffer_stencil_bits: u32,
+    default_framebuffer_has_stencil: bool,
     #[no_trace]
     size: Cell<Size2D<u32>>,
     extension_manager: WebGLExtensions,
@@ -278,7 +278,7 @@ impl WebGLRenderingContext {
         };
 
         let (sender, receiver) = webgl_channel().unwrap();
-        let default_framebuffer_stencil_bits = if attrs.stencil { 8 } else { 0 };
+        let default_framebuffer_has_stencil = attrs.stencil;
         webgl_chan
             .send(WebGLMsg::CreateContext(
                 webview_id.into(),
@@ -317,7 +317,7 @@ impl WebGLRenderingContext {
                 stencil_write_mask: Cell::new((u32::MAX, u32::MAX)),
                 stencil_func_ref: Cell::new((0, 0)),
                 stencil_func_mask: Cell::new((u32::MAX, u32::MAX)),
-                default_framebuffer_stencil_bits,
+                default_framebuffer_has_stencil,
                 extension_manager: WebGLExtensions::new(
                     webgl_version,
                     ctx_data.api_type,
@@ -625,20 +625,21 @@ impl WebGLRenderingContext {
             return Ok(());
         }
 
-        let stencil_bits = self
+        let has_stencil = self
             .bound_draw_framebuffer
             .get()
-            .map_or(self.default_framebuffer_stencil_bits, |framebuffer| {
-                framebuffer.stencil_bits()
+            .map_or(self.default_framebuffer_has_stencil, |framebuffer| {
+                framebuffer.has_stencil_attachment()
             });
+        // > (When no stencil bits are present, these checks always pass.)
+        if !has_stencil {
+            return Ok(());
+        }
 
         // > maxStencilValue is ((1 << s) - 1),
         // > where s is the number of stencil bits in the draw framebuffer.
-        // > (When no stencil bits are present, these checks always pass.)
-        if stencil_bits == 0 {
-            return Ok(());
-        }
-        let max_stencil_value = (1u32 << stencil_bits) - 1;
+        // Every WebGL stencil format has 8 stencil bits.
+        const MAX_STENCIL_VALUE: u32 = u8::MAX as u32;
 
         // > In the WebGL API, if stencil testing is enabled
         // > and the currently bound framebuffer has a stencil buffer,
@@ -649,14 +650,14 @@ impl WebGLRenderingContext {
         // > (as specified by stencilMaskSeparate for the mask parameter associated with
         // > the FRONT and BACK values of face, respectively)
         let (front_write_mask, back_write_mask) = self.stencil_write_mask.get();
-        if (front_write_mask & max_stencil_value) != (back_write_mask & max_stencil_value) {
+        if (front_write_mask & MAX_STENCIL_VALUE) != (back_write_mask & MAX_STENCIL_VALUE) {
             return Err(InvalidOperation);
         }
         // > (STENCIL_VALUE_MASK & maxStencilValue) != (STENCIL_BACK_VALUE_MASK & maxStencilValue)
         // > (as specified by stencilFuncSeparate for the mask parameter associated with
         // > the FRONT and BACK values of face, respectively)
         let (front_value_mask, back_value_mask) = self.stencil_func_mask.get();
-        if (front_value_mask & max_stencil_value) != (back_value_mask & max_stencil_value) {
+        if (front_value_mask & MAX_STENCIL_VALUE) != (back_value_mask & MAX_STENCIL_VALUE) {
             return Err(InvalidOperation);
         }
 
@@ -664,8 +665,8 @@ impl WebGLRenderingContext {
         // > (as specified by stencilFuncSeparate for the ref parameter associated with
         // > the FRONT and BACK values of face, respectively)
         let (front_ref, back_ref) = self.stencil_func_ref.get();
-        if front_ref.clamp(0, max_stencil_value as i32) !=
-            back_ref.clamp(0, max_stencil_value as i32)
+        if front_ref.clamp(0, MAX_STENCIL_VALUE as i32) !=
+            back_ref.clamp(0, MAX_STENCIL_VALUE as i32)
         {
             return Err(InvalidOperation);
         }
