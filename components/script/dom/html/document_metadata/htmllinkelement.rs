@@ -971,7 +971,7 @@ impl HTMLLinkElement {
 
         // Step 4. Let url be the result of encoding-parsing a URL given el's href attribute's value, relative to el's node document.
         // Step 5. If url is failure, then return.
-        let Ok(url) = document.encoding_parse_a_url(&href_attribute_value.value().as_ref()) else {
+        let Ok(url) = document.encoding_parse_a_url(href_attribute_value.value().as_ref()) else {
             return;
         };
         let url = ensure_blob_referenced_by_url_is_kept_alive(&global, url);
