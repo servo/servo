@@ -1721,18 +1721,14 @@ impl XMLHttpRequest {
         // 1. Let label be null.
         // 2. Let responseMIME be the result of get a response MIME type for xhr.
         // 3. If responseMIME’s parameters["charset"] exists, then set label to it.
-        let response_charset = self
-            .response_mime_type()
-            .get_parameter(CHARSET)
-            .map(ToString::to_string);
+        let response_mime_type = self.response_mime_type();
+        let response_charset = response_mime_type.get_parameter(CHARSET);
 
         // 4. If xhr’s override MIME type’s parameters["charset"] exists, then set label to it.
-        let override_charset = self
-            .override_mime_type
-            .borrow()
+        let override_mime_type = self.override_mime_type.borrow();
+        let override_charset = override_mime_type
             .as_ref()
-            .and_then(|mime| mime.get_parameter(CHARSET))
-            .map(ToString::to_string);
+            .and_then(|mime| mime.get_parameter(CHARSET));
 
         // 5. If label is null, then return null.
         // 6. Let encoding be the result of getting an encoding from label.
