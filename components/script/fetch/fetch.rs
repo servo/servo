@@ -271,6 +271,7 @@ impl FetchGroup {
 
 /// <https://fetch.spec.whatwg.org/#concept-request>
 pub(crate) fn request_init_from_request(request: NetTraitsRequest) -> RequestBuilder {
+    // Keep Request::for_cache() in sync with the fields copied here.
     let mut builder = RequestBuilder::new(
         request.target_webview_id,
         request.url_with_blob_claim(),

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::thread;
 
 use crossbeam_channel::{Receiver, Sender, select, unbounded};
+use http::Method;
 use indexmap::IndexMap;
 use log::error;
 use net_traits::fetch::headers::{get_decode_and_split_header_name, get_value_from_header_list};
@@ -67,7 +68,7 @@ fn request_matches_cached_item(
     options: &CacheQueryOptions,
 ) -> bool {
     // Step 1: If options["ignoreMethod"] is false and request’s method is not `GET`, return false.
-    if !options.ignore_method && request.method.as_str() != "GET" {
+    if !options.ignore_method && request.method != Method::GET {
         return false;
     }
 

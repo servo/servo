@@ -38,14 +38,12 @@ pub(crate) struct Cache {
 }
 
 impl Cache {
-    /// <https://webidl.spec.whatwg.org/#new>
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
     pub(crate) fn new(
         cx: &mut JSContext,
         global: &GlobalScope,
         handle: CacheHandle,
     ) -> DomRoot<Cache> {
-        // Step 1: Return the result of internally creating a new object implementing interface,
-        // with realm and undefined.
         reflect_dom_object(
             cx,
             Box::new(Self {
@@ -103,8 +101,6 @@ impl Cache {
                 Self::resolve_keys(cx, promise, requests)
             },
             CacheOperationResponse::KeysResult(Err(error)) => {
-                // <https://webidl.spec.whatwg.org/#reject>
-                // Step 1: Perform ! Call(p.[[Reject]], undefined, « r »).
                 promise.reject_error(cx, Error::Operation(Some(error)));
             },
         }

@@ -9711,6 +9711,7 @@ name = "servo-storage"
 version = "0.9.0"
 dependencies = [
  "crossbeam-channel",
+ "http",
  "indexmap 2.14.2",
  "libc",
  "log",
