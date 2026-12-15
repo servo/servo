@@ -233,18 +233,27 @@ impl LineItemLayout<'_, '_> {
         &self,
         mut line_items: Vec<LineItem>,
     ) -> impl Iterator<Item = LineItem> + use<> {
-        let iterator = |line_items: Vec<LineItem>| {
+        let iterator = |mut line_items: Vec<LineItem>| {
             // `BidiInfo::reorder_visual` will reorder the contents of the line so that they
             // are in the correct order as if one was looking at the line from left-to-right.
             // During this layout we do not lay out from left to right. Instead we lay out
             // from inline-start to inline-end. If the overall line contents have been flipped
             // for BiDi, flip them again so that they are in line start-to-end order rather
             // than left-to-right order.
-            if self.containing_block().style.writing_mode.is_bidi_ltr() {
-                Either::Left(line_items.into_iter())
-            } else {
-                Either::Right(line_items.into_iter().rev())
+            // However, other browsers seem to avoid flipping leading and trailing abspos boxes.
+            // TODO: This logic doesn't make much sense.
+            if !self.containing_block().style.writing_mode.is_bidi_ltr() {
+                let is_not_abspos =
+                    |item: &LineItem| !matches!(item, LineItem::AbsolutelyPositioned(..));
+                if let Some(reverse_start) = line_items.iter().position(is_not_abspos) {
+                    let reverse_end = line_items
+                        .iter()
+                        .rposition(is_not_abspos)
+                        .expect("We already know that there is some non-abspos");
+                    line_items[reverse_start..reverse_end + 1].reverse()
+                }
             }
+            line_items.into_iter()
         };
 
         if !self.layout.ifc.has_right_to_left_content {
