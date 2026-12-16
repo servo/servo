@@ -1999,10 +1999,10 @@ impl GlobalScope {
                     bytes.put(blob_buf.bytes);
                 },
                 Ok(ReadFileProgress::Partial(bytes_in)) => {
-                    bytes.copy_from_slice(&bytes_in);
+                    bytes.extend_from_slice(&bytes_in);
                 },
                 Ok(ReadFileProgress::EOF) => {
-                    return Ok(bytes.freeze().to_vec());
+                    return Ok(bytes.into());
                 },
                 Err(_) => return Err(()),
             }
