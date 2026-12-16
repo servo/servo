@@ -4584,7 +4584,9 @@ class CGPerSignatureCall(CGThing):
         elif isinstance(idlNode, IDLAttribute) and methodType == MethodType.Setter and idlNode.type.isObservableArray():
             cgThings.append(CGObservableArraySetterGenerator(descriptor, idlNode))
         else:
-            hasCEReactions = idlNode.getExtendedAttribute("CEReactions") or False
+            # Per https://html.spec.whatwg.org/multipage/custom-elements.html#cereactions,
+            # [CEReactions] on an attribute applies only to its setter, never its getter.
+            hasCEReactions = methodType != MethodType.Getter and bool(idlNode.getExtendedAttribute("CEReactions"))
             context = self.descriptor.contextForMember(idlNode, nativeMethodName, methodType)
             cgThings.append(
                 CGCallGenerator(
