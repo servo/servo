@@ -140,14 +140,14 @@ fn simple_disk_restore() {
         .expect("Timeout");
 }
 
-fn find_current_serialized_cache_size(sender: Sender<usize>) {
+fn find_current_serialized_cache_size(body_size: usize, sender: Sender<usize>) {
     servo_config::prefs::set(Preferences {
         network_http_cache_size: 1,
         ..Default::default()
     });
 
     let mut fetch_context = new_fetch_context_with_cache(None, None, None, None);
-    let mut bytes = [0u8; 10];
+    let mut bytes = vec![0u8; body_size];
     rand::fill(&mut bytes);
     let handler =
         move |_request: HyperRequest<Incoming>,
@@ -183,14 +183,15 @@ fn find_current_serialized_cache_size(sender: Sender<usize>) {
 }
 
 #[test]
-fn removed_element_is_first_added() {
+fn disk_cache_evict_oldest_entry_first() {
+    const BODY_SIZE: usize = 1000;
     let _runtime = async_runtime::init_async_runtime();
     let disk_cache_folder = tempfile::tempdir().unwrap();
     let disk_cache_path = disk_cache_folder.path().to_owned();
 
     let (sender, receiver) = crossbeam_channel::unbounded();
 
-    find_current_serialized_cache_size(sender);
+    find_current_serialized_cache_size(BODY_SIZE, sender);
 
     let serialized_size = receiver
         .recv_deadline(Instant::now() + Duration::from_secs(2))
@@ -199,7 +200,7 @@ fn removed_element_is_first_added() {
     servo_config::prefs::set(Preferences {
         network_http_cache_size: 1,
         network_http_disk_cache_enabled: true,
-        network_http_disk_cache_size: serialized_size as u64 + 8,
+        network_http_disk_cache_size: ((serialized_size as f64) * 1.5).round() as u64,
         ..Default::default()
     });
 
@@ -217,15 +218,16 @@ fn removed_element_is_first_added() {
 
     // Put 4 elements in the cache. As the memory size is 1, 3 should be evicted.
     for _i in 0..4 {
-        let mut bytes = [0u8; 10];
+        let mut bytes = vec![0u8; BODY_SIZE];
         rand::fill(&mut bytes);
+        let bytes_clone = bytes.clone();
         let handler =
             move |_request: HyperRequest<Incoming>,
                   response: &mut HyperResponse<BoxBody<Bytes, hyper::Error>>| {
                 response
                     .headers_mut()
                     .insert(CACHE_CONTROL, HeaderValue::from_static("max-age=36000"));
-                *response.body_mut() = make_body(bytes.to_vec());
+                *response.body_mut() = make_body(bytes.clone());
                 *response.status_mut() = StatusCode::OK;
             };
         let (server, url) = make_server(handler);
@@ -238,7 +240,7 @@ fn removed_element_is_first_added() {
             .policy_container(Default::default())
             .build();
 
-        key_to_bytes.insert(CacheKey::from_url(url.url()), bytes.to_vec());
+        key_to_bytes.insert(CacheKey::from_url(url.url()), bytes_clone);
         keys_in_order.push(CacheKey::from_url(url.url()));
 
         let _response = fetch_with_context(request, &mut fetch_context);
@@ -253,7 +255,7 @@ fn removed_element_is_first_added() {
     // Preventing race as sending to disk cache is lazy
     let now = Instant::now();
     while Instant::now() < now + Duration::from_secs(3) {
-        if disk_cache_clone.keys_in_database().len() == 3 {
+        if disk_cache_clone.keys_in_database() == vec![keys_in_order.get(3).unwrap().clone()] {
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
