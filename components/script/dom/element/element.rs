@@ -3082,11 +3082,7 @@ impl Element {
     }
 
     pub(crate) fn explicitly_set_tab_index(&self) -> Option<i32> {
-        if self.has_attribute(&local_name!("tabindex")) {
-            Some(self.get_int_attribute(&local_name!("tabindex"), 0))
-        } else {
-            None
-        }
+        self.get_optional_int_attribute(&local_name!("tabindex"))
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-tabindex>

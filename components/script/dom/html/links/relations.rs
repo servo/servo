@@ -360,12 +360,9 @@ pub(crate) fn get_element_target(
                 .owner_document()
                 .target_base_element()
                 .and_then(|base_element| {
-                    let element = base_element.upcast::<Element>();
-                    if element.has_attribute(&local_name!("target")) {
-                        Some(element.get_string_attribute(&local_name!("target")))
-                    } else {
-                        None
-                    }
+                    base_element
+                        .upcast::<Element>()
+                        .get_nullable_string_attribute(&local_name!("target"))
                 })
         }
     });

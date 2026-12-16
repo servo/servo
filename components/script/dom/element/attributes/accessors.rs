@@ -138,6 +138,11 @@ impl Element {
     }
 
     pub(crate) fn get_int_attribute(&self, local_name: &LocalName, default: i32) -> i32 {
+        self.get_optional_int_attribute(local_name)
+            .unwrap_or(default)
+    }
+
+    pub(crate) fn get_optional_int_attribute(&self, local_name: &LocalName) -> Option<i32> {
         self.with_attribute(&ns!(), local_name, |attribute| {
             if let AttrValue::Int(_, value) = *attribute.value() {
                 value
@@ -145,7 +150,6 @@ impl Element {
                 unreachable!("Expected an AttrValue::Int: implement parse_plain_attribute")
             }
         })
-        .unwrap_or(default)
     }
 
     pub(crate) fn set_atomic_attribute(
@@ -233,11 +237,8 @@ impl Element {
         &self,
         local_name: &LocalName,
     ) -> Option<DOMString> {
-        if self.has_attribute(local_name) {
-            Some(self.get_string_attribute(local_name))
-        } else {
-            None
-        }
+        self.get_attribute_string_value(local_name)
+            .map(DOMString::from)
     }
 
     /// Used for string attribute reflections where setting `null`/`undefined` removes the
