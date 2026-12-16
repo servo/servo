@@ -22,12 +22,10 @@ use servo_constellation_traits::{BlobData, BlobImpl};
 use uuid::Uuid;
 
 use crate::dom::RootedPromise;
-use crate::dom::bindings::buffer_source::{create_buffer_source, get_buffer_source_slice};
+use crate::dom::bindings::buffer_source::create_buffer_source;
 use crate::dom::bindings::codegen::Bindings::BlobBinding;
 use crate::dom::bindings::codegen::Bindings::BlobBinding::BlobMethods;
-use crate::dom::bindings::codegen::UnionTypes::{
-    ArrayBufferOrArrayBufferViewOrBlobOrString, ArrayBufferViewOrArrayBuffer,
-};
+use crate::dom::bindings::codegen::UnionTypes::ArrayBufferOrArrayBufferViewOrBlobOrString;
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
@@ -203,13 +201,13 @@ fn convert_line_endings_to_native(s: &[u8]) -> Vec<u8> {
 /// <https://w3c.github.io/FileAPI/#process-blob-parts>
 pub(crate) fn process_blob_parts(
     no_gc: &NoGC,
-    blobparts: Vec<ArrayBufferOrArrayBufferViewOrBlobOrString>,
+    mut blobparts: Vec<ArrayBufferOrArrayBufferViewOrBlobOrString>,
     endings: BlobBinding::EndingType,
 ) -> Result<Vec<u8>, ()> {
     // Step 1. Let bytes be an empty sequence of bytes.
     let mut bytes = vec![];
     // Step 2. For each blobpart in blobparts:
-    for blobpart in blobparts {
+    for blobpart in blobparts.iter() {
         match blobpart {
             // Step 2.1. If blobpart is a USVString, run the following substeps:
             ArrayBufferOrArrayBufferViewOrBlobOrString::String(s) => {
@@ -229,12 +227,10 @@ pub(crate) fn process_blob_parts(
             // get a copy of the bytes held by the buffer source,
             // and append those bytes to bytes.
             ArrayBufferOrArrayBufferViewOrBlobOrString::ArrayBuffer(a) => {
-                let array_buffer = ArrayBufferViewOrArrayBuffer::ArrayBuffer(a);
-                bytes.extend_from_slice(get_buffer_source_slice(&array_buffer, no_gc));
+                bytes.extend_from_slice(a.as_slice_safe(no_gc).unwrap_or(&[]));
             },
             ArrayBufferOrArrayBufferViewOrBlobOrString::ArrayBufferView(a) => {
-                let array_view = ArrayBufferViewOrArrayBuffer::ArrayBufferView(a);
-                bytes.extend_from_slice(get_buffer_source_slice(&array_view, no_gc));
+                bytes.extend_from_slice(a.as_slice_safe(no_gc).unwrap_or(&[]));
             },
             // Step 2.3. If element is a Blob, append the bytes it represents to bytes.
             ArrayBufferOrArrayBufferViewOrBlobOrString::Blob(b) => {
@@ -243,6 +239,12 @@ pub(crate) fn process_blob_parts(
             },
         }
     }
+
+    // Dropping the parts in reverse order: the ones storing a buffer source, JS
+    // string or Blob are rooted, and the root sets search from the end.
+    // Dropping them from the front to the back would make the constructor
+    // quadratic.
+    while blobparts.pop().is_some() {}
 
     // Step 3. Return bytes.
     Ok(bytes)
