@@ -887,7 +887,10 @@ impl HTMLFormElement {
             };
 
             // Step 11.3. Let result be null.
-            let mut result = None;
+            //
+            // Other browsers use the empty string, when the submitter is a form.
+            // See https://github.com/whatwg/html/issues/13462
+            let mut result = Some(String::default());
 
             // Step 11.4. If submitter is an input element whose type attribute is in the Image Button state:
             if let FormSubmitterElement::Input(input) = submitter &&
