@@ -296,9 +296,11 @@ impl ImageResolver {
     }
 
     pub(crate) fn queue_svg_element_for_serialization(&self, element: ServoLayoutNode<'_>) {
-        self.pending_svg_elements_for_serialization
-            .lock()
-            .push(element.opaque().into())
+        let address: UntrustedNodeAddress = element.opaque().into();
+        let mut pending_svg_elements = self.pending_svg_elements_for_serialization.lock();
+        if !pending_svg_elements.contains(&address) {
+            pending_svg_elements.push(address);
+        }
     }
 
     pub(crate) fn resolve_image<'a>(

@@ -27,6 +27,8 @@ use webrender_api::FontVariation;
 /// Used to dynamically query fonts used in SVGs and insert them into the fontDB used when rasterizing.
 #[derive(MallocSizeOf)]
 pub struct SvgFontResolver {
+    #[ignore_malloc_size_of = "Font data is owned by the FontContext"]
+    database: Mutex<Arc<fontdb::Database>>,
     /// Cache for Font to ID
     font_id_cache: Mutex<FxHashMap<Font, fontdb::ID>>,
     fallback_id_cache: Mutex<FxHashMap<char, Vec<fontdb::ID>>>,
@@ -37,6 +39,7 @@ pub struct SvgFontResolver {
 impl SvgFontResolver {
     pub(crate) fn new(context: Arc<FontContext>) -> Self {
         Self {
+            database: Default::default(),
             font_id_cache: Mutex::new(FxHashMap::default()),
             fallback_id_cache: Mutex::new(FxHashMap::default()),
             context,
@@ -161,13 +164,11 @@ fn fontfamily_to_singlefontfamily(family: &FontFamily) -> SingleFontFamily {
 
 impl FontResolver for SvgFontResolver {
     fn resolve(&self, font: &Font, database: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
-        {
-            let id_cache = self.font_id_cache.lock().unwrap();
-            if let Some(font_id) = id_cache.get(font) {
-                return Some(*font_id);
-            }
-        }
-        self.insert_into_database(font, database)
+        let mut shared_database = self.database.lock().unwrap();
+        let cached_id = self.font_id_cache.lock().unwrap().get(font).copied();
+        let font_id = cached_id.or_else(|| self.insert_into_database(font, &mut shared_database));
+        *database = shared_database.clone();
+        font_id
     }
 
     fn resolve_fallback(
@@ -176,12 +177,14 @@ impl FontResolver for SvgFontResolver {
         excluded: &[fontdb::ID],
         database: &mut Arc<fontdb::Database>,
     ) -> Option<fontdb::ID> {
+        let mut shared_database = self.database.lock().unwrap();
         {
             let id_cache = self.fallback_id_cache.lock().unwrap();
             if let Some(font_id) = id_cache
                 .get(&character)
                 .and_then(|font_ids| font_ids.iter().find(|font_id| !excluded.contains(font_id)))
             {
+                *database = shared_database.clone();
                 return Some(*font_id);
             }
         }
@@ -214,9 +217,9 @@ impl FontResolver for SvgFontResolver {
                     continue;
                 };
 
-                let ids = Arc::make_mut(database).load_font_source(fontdb::Source::Binary(
-                    Arc::new(data_and_index.data.clone()),
-                ));
+                let ids = Arc::make_mut(&mut shared_database).load_font_source(
+                    fontdb::Source::Binary(Arc::new(data_and_index.data.clone())),
+                );
 
                 let Some(id) = ids.get(data_and_index.index as usize) else {
                     continue;
@@ -232,6 +235,7 @@ impl FontResolver for SvgFontResolver {
                     .entry(character)
                     .or_default()
                     .push(*id);
+                *database = shared_database.clone();
                 return Some(*id);
             }
         }

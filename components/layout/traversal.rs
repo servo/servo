@@ -5,7 +5,8 @@
 use std::sync::Arc;
 
 use layout_api::{
-    DangerousStyleElement, DangerousStyleNode, LayoutDamage, LayoutElement, LayoutNode,
+    DangerousStyleElement, DangerousStyleNode, LayoutDamage, LayoutElement, LayoutElementType,
+    LayoutNode, LayoutNodeType,
 };
 use script::layout_dom::ServoLayoutNode;
 use style::context::{SharedStyleContext, StyleContext};
@@ -91,6 +92,8 @@ pub(crate) fn compute_damage_and_rebuild_box_tree<'dom>(
     damage_from_environment: LayoutDamage,
     layout_roots: &mut Vec<LayoutRoot<'dom>>,
 ) -> LayoutDamage {
+    queue_svg_ancestor_for_serialization(layout_context, dirty_root);
+
     // First process damage below the dirty root, returning the damage that
     // should be propagated upward into the clean part of the tree.
     let layout_damage = compute_damage_and_rebuild_box_tree_below_dirty_root(
@@ -172,6 +175,45 @@ pub(crate) fn compute_damage_and_rebuild_box_tree_above_dirty_root<'dom>(
     damage_for_parent
 }
 
+fn is_svg_svg_element(node: ServoLayoutNode<'_>) -> bool {
+    node.type_id() == Some(LayoutNodeType::Element(LayoutElementType::SVGSVGElement))
+}
+
+fn has_restyled_descendant(node: ServoLayoutNode<'_>) -> bool {
+    node.flat_tree_children().any(|child| {
+        child.as_element().is_some_and(|element| {
+            child.as_html_element().is_none() &&
+                (element
+                    .style_data()
+                    .is_some_and(|data| !data.element_data.borrow().damage.is_empty()) ||
+                    has_restyled_descendant(child))
+        })
+    })
+}
+
+#[expect(unsafe_code)]
+fn queue_svg_ancestor_for_serialization(
+    layout_context: &LayoutContext,
+    dirty_root: ServoLayoutNode<'_>,
+) {
+    if dirty_root.as_html_element().is_some() {
+        return;
+    }
+    let mut maybe_ancestor = unsafe { dirty_root.dangerous_flat_tree_parent() };
+    while let Some(ancestor) = maybe_ancestor {
+        if ancestor.as_html_element().is_some() {
+            return;
+        }
+        if is_svg_svg_element(ancestor) {
+            layout_context
+                .image_resolver
+                .queue_svg_element_for_serialization(ancestor);
+            return;
+        }
+        maybe_ancestor = unsafe { ancestor.dangerous_flat_tree_parent() };
+    }
+}
+
 pub(crate) fn compute_damage_and_rebuild_box_tree_below_dirty_root<'dom>(
     layout_context: &LayoutContext,
     node: ServoLayoutNode<'dom>,
@@ -203,6 +245,12 @@ pub(crate) fn compute_damage_and_rebuild_box_tree_below_dirty_root<'dom>(
     if is_display_none {
         node.unset_all_boxes();
         return element_damage | damage_from_parent;
+    }
+
+    if has_dirty_descendants && is_svg_svg_element(node) && has_restyled_descendant(node) {
+        layout_context
+            .image_resolver
+            .queue_svg_element_for_serialization(node);
     }
 
     let mut damage_set = ElementDamageSet {

@@ -118,7 +118,8 @@ impl VirtualMethods for SVGElement {
     fn attribute_affects_presentational_hints(&self, attr: AttrRef<'_>) -> bool {
         matches!(
             attr.local_name(),
-            &local_name!("fill") |
+            &local_name!("color") |
+                &local_name!("fill") |
                 &local_name!("fill-opacity") |
                 &local_name!("fill-rule") |
                 &local_name!("stroke") |
@@ -132,6 +133,10 @@ impl VirtualMethods for SVGElement {
                 &local_name!("display") |
                 &local_name!("visibility") |
                 &local_name!("opacity") |
+                &local_name!("font-family") |
+                &local_name!("font-size") |
+                &local_name!("font-style") |
+                &local_name!("font-weight") |
                 &local_name!("cx") |
                 &local_name!("cy") |
                 &local_name!("r") |
@@ -282,6 +287,12 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
 
         self.parse_svg_attribute(
             &parser_context,
+            "color",
+            longhands::color::parse_declared,
+            push,
+        );
+        self.parse_svg_attribute(
+            &parser_context,
             "fill",
             longhands::fill::parse_declared,
             push,
@@ -363,6 +374,30 @@ impl<'dom> LayoutDom<'dom, SVGElement> {
             &parser_context,
             "opacity",
             longhands::opacity::parse_declared,
+            push,
+        );
+        self.parse_svg_attribute(
+            &parser_context,
+            "font-family",
+            longhands::font_family::parse_declared,
+            push,
+        );
+        self.parse_svg_attribute(
+            &parser_context,
+            "font-size",
+            longhands::font_size::parse_declared,
+            push,
+        );
+        self.parse_svg_attribute(
+            &parser_context,
+            "font-style",
+            longhands::font_style::parse_declared,
+            push,
+        );
+        self.parse_svg_attribute(
+            &parser_context,
+            "font-weight",
+            longhands::font_weight::parse_declared,
             push,
         );
 
