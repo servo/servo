@@ -6,6 +6,7 @@ use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::cmp::max;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use accesskit::ActionRequest;
@@ -297,6 +298,9 @@ struct ServoInner {
     /// Geolocation watches that have been handed to a GeolocationDelegate grouped by the pipeline
     /// that asked for them.
     geolocation_watches: RefCell<FxHashMap<PipelineId, Vec<GeolocationWatchId>>>,
+    /// This thread needs to be joined when exiting to prevent us initializing the RNG
+    /// during shutdown, which caused aborts.
+    tls_prewarm_thread: Option<JoinHandle<()>>,
 }
 
 impl ServoInner {
@@ -993,6 +997,9 @@ impl Drop for ServoInner {
         while self.spin_event_loop() {
             std::thread::sleep(Duration::from_micros(500));
         }
+        if let Some(join_handle) = self.tls_prewarm_thread.take() {
+            let _ = join_handle.join();
+        }
     }
 }
 
@@ -1147,7 +1154,7 @@ impl Servo {
             private_storage_threads.clone(),
         );
 
-        net::connector::prewarm_tls();
+        let tls_prewarm_thread = net::connector::prewarm_tls();
 
         #[cfg(feature = "multiprocess")]
         if opts::get().multiprocess {
@@ -1185,6 +1192,7 @@ impl Servo {
             pending_handled_input_events: Default::default(),
             event_loop_waker,
             geolocation_watches: Default::default(),
+            tls_prewarm_thread,
         }))
     }
 
