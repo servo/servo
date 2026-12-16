@@ -66,7 +66,7 @@ pub(crate) fn execute_insert_image_command(
     img.set_attribute(
         cx,
         &html5ever::local_name!("src"),
-        AttrValue::String(value.str().to_owned()),
+        AttrValue::String(String::from(value)),
     );
 
     // Step 8. Run insertNode(img) on range.
