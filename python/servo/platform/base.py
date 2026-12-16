@@ -118,13 +118,15 @@ class Base:
         return True
 
     def _cargo_binstall(
-        self, package: str, yes: bool, version: Optional[str] = None, name: Optional[str] = None
+        self, package: str, force: bool, yes: bool, version: Optional[str] = None, name: Optional[str] = None
     ) -> bool:
         display_name = name or package
         print(f" * Installing {display_name}...")
-        args = ["cargo", "binstall"]
+        args = ["cargo", "binstall", "--locked"]
         if yes:
             args.append("--no-confirm")
+        if force:
+            args.append("--force")
         args.append(f"{package}@{version}" if version else package)
         if subprocess.call(args) != 0:
             raise EnvironmentError(f"Installation of {display_name} failed.")
@@ -133,29 +135,29 @@ class Base:
     def install_taplo(self, force: bool, yes: bool) -> bool:
         if not force and shutil.which("taplo") is not None:
             return False
-        return self._cargo_binstall("taplo-cli", yes, name="taplo")
+        return self._cargo_binstall("taplo-cli", force, yes, name="taplo")
 
     def install_cargo_ohos(self, force: bool, yes: bool) -> bool:
         (is_installed_and_compatible, _reason) = OpenHarmonyTarget.is_cargo_ohos_compatible()
         if is_installed_and_compatible and not force:
             return False
         requested_version = OpenHarmonyTarget.REQUESTED_CARGO_OHOS_VERSION
-        return self._cargo_binstall("cargo-ohos", yes, version=f"^{requested_version}")
+        return self._cargo_binstall("cargo-ohos", force, yes, version=f"^{requested_version}")
 
     def install_ohos_test_runner(self, force: bool, yes: bool) -> bool:
         if not force and clap_tool_already_installed("ohos-test-runner", (0, 1, 6)):
             return False
-        return self._cargo_binstall("cargo-ohos", yes)
+        return self._cargo_binstall("cargo-ohos", force, yes)
 
     def install_cargo_deny(self, force: bool, yes: bool) -> bool:
         if not force and clap_tool_already_installed("cargo-deny", (0, 20, 2)):
             return False
-        return self._cargo_binstall("cargo-deny", yes, version="0.20.2")
+        return self._cargo_binstall("cargo-deny", force, yes, version="0.20.2")
 
     def install_cargo_nextest(self, force: bool, yes: bool) -> bool:
         if not force and shutil.which("cargo-nextest") is not None:
             return False
-        return self._cargo_binstall("cargo-nextest", yes)
+        return self._cargo_binstall("cargo-nextest", force, yes)
 
     def install_crown(self, force: bool) -> bool:
         print(" * Installing crown (the Servo linter)...")
