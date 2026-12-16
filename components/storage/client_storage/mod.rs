@@ -46,7 +46,7 @@ use self::connection::ClientStorageConnection;
 use self::origin::OriginState;
 use self::storage_manager::handle_storage_manager_request;
 use crate::DataDirectory;
-use crate::connection::{Acceptor, ConnectionId};
+use crate::connection::{Acceptor, ConnectionId, DestroyReason};
 
 mod connection;
 mod origin;
@@ -86,7 +86,8 @@ struct ClientStorageThread<E: RegistryEngine> {
     client_storage_connections: HashMap<ConnectionId, ClientStorageConnection>,
     /// The state of each storage key that has at least one connection.
     origins: HashMap<StorageKey, Weak<OriginState>>,
-    /// Requests and disconnects from all connections, queued for this thread.
+    /// Requests from all connections, and the end of each connection, queued
+    /// for this thread.
     events: Receiver<ConnectionEvent>,
 }
 
@@ -186,8 +187,8 @@ where
                     self.handle_request(connection, id, request);
                     continue;
                 },
-                Event::Connection(ConnectionEvent::Disconnected(id)) => {
-                    self.remove_client_storage_connection(id);
+                Event::Connection(ConnectionEvent::Destroyed(id, reason)) => {
+                    self.remove_client_storage_connection(id, reason);
                     continue;
                 },
             };
@@ -296,14 +297,14 @@ where
         origin
     }
 
-    /// The client went away: release everything kept for it, including the
-    /// state of its storage key if it was the last client of it.
-    fn remove_client_storage_connection(&mut self, id: ConnectionId) {
+    /// The client is done or gone, release everything kept for it, including
+    /// the state of its storage key if it was the last client of it.
+    fn remove_client_storage_connection(&mut self, id: ConnectionId, reason: DestroyReason) {
         let Some(connection) = self.client_storage_connections.remove(&id) else {
             return;
         };
         let storage_key = connection.origin.storage_key.clone();
-        drop(connection);
+        connection.destroy(reason);
         if self
             .origins
             .get(&storage_key)
@@ -340,7 +341,7 @@ mod tests {
 
     use super::{
         ClientStorageThread, ClientStorageThreadFactory, ClientStorageThreadHandle,
-        ClientStorageThreadMessage, ConnectionEvent, Event,
+        ClientStorageThreadMessage, ConnectionEvent, DestroyReason, Event,
     };
     use crate::DataDirectory;
 
@@ -376,10 +377,12 @@ mod tests {
         let disconnect = |thread: &mut ClientStorageThread<SqliteEngine>,
                           connection: ClientStorageConnection| {
             drop(connection);
-            let Event::Connection(ConnectionEvent::Disconnected(id)) = thread.next_event() else {
-                panic!("Expected a disconnect");
+            let Event::Connection(ConnectionEvent::Destroyed(id, DestroyReason::ClientGone)) =
+                thread.next_event()
+            else {
+                panic!("Expected the client to be gone");
             };
-            thread.remove_client_storage_connection(id);
+            thread.remove_client_storage_connection(id, DestroyReason::ClientGone);
         };
         disconnect(&mut thread, first);
         assert!(
@@ -396,6 +399,34 @@ mod tests {
         assert_eq!(thread.origins.len(), 1);
         disconnect(&mut thread, other);
         assert!(thread.origins.is_empty());
+    }
+
+    /// A connection that is closed is released right away, while the client
+    /// still holds its end.
+    #[test]
+    fn test_closed_connection_is_released_before_it_is_dropped() {
+        let storage_directory = DataDirectory::temporary_with_fallback(None);
+        let (sender, receiver) = generic_channel::channel().unwrap();
+        let engine = SqliteEngine::memory(storage_directory.path().to_owned()).unwrap();
+        let mut thread = ClientStorageThread::new(sender, receiver, engine);
+
+        let (connection, client) = ClientStorageConnection::new().unwrap();
+        thread.add_client_storage_connection(storage_key("https://example.com"), client);
+        connection.close();
+
+        let Event::Connection(ConnectionEvent::Destroyed(id, DestroyReason::Closed)) =
+            thread.next_event()
+        else {
+            panic!("Expected the close");
+        };
+        thread.remove_client_storage_connection(id, DestroyReason::Closed);
+        assert!(thread.client_storage_connections.is_empty());
+        assert!(thread.origins.is_empty());
+
+        // Dropping the client's end afterwards doesn't end the connection a
+        // second time.
+        drop(connection);
+        assert!(thread.events.try_recv().is_err());
     }
 
     /// <https://github.com/servo/servo/issues/49656>
