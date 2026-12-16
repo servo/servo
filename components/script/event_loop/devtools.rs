@@ -775,11 +775,12 @@ pub(crate) fn handle_get_xpath(
         return reply.send(Default::default()).unwrap();
     };
 
-    let selector = node
+    let mut parts = node
         .inclusive_ancestors(ShadowIncluding::Yes)
-        .filter_map(|ancestor| {
+        .map_while(|ancestor| {
             let Some(element) = ancestor.downcast::<Element>() else {
-                // TODO: figure out how to handle shadow roots here
+                // the walk stops at the document or the containing shadow root as Firefox does
+                // <https://searchfox.org/firefox-main/rev/d5a9ac171453565d163a22c112adadaaf794d8ec/devtools/shared/inspector/css-logic.js#564>
                 return None;
             };
 
@@ -815,11 +816,10 @@ pub(crate) fn handle_get_xpath(
 
             Some(result)
         })
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect::<Vec<_>>()
-        .join("");
+        .collect::<Vec<_>>();
+    parts.reverse();
+
+    let selector = parts.join("");
 
     reply.send(selector).unwrap();
 }
@@ -846,12 +846,12 @@ pub(crate) fn handle_get_unique_selector(
             return;
         }
     }
-    let selector = node
+    let mut parts = node
         .inclusive_ancestors(ShadowIncluding::Yes)
         .map_while(|ancestor| {
             let Some(element) = ancestor.downcast::<Element>() else {
                 // the walk stops at the document or the containing shadow root as Firefox does
-                // <https://searchfox.org/firefox-main/source/devtools/shared/inspector/css-logic.js#564>
+                // <https://searchfox.org/firefox-main/rev/d5a9ac171453565d163a22c112adadaaf794d8ec/devtools/shared/inspector/css-logic.js#564>
                 return None;
             };
 
@@ -880,11 +880,10 @@ pub(crate) fn handle_get_unique_selector(
 
             Some(result)
         })
-        .collect::<Vec<_>>()
-        .into_iter()
-        .rev()
-        .collect::<Vec<_>>()
-        .join(" > ");
+        .collect::<Vec<_>>();
+    parts.reverse();
+
+    let selector = parts.join(" > ");
 
     let _ = reply.send(selector);
 }
