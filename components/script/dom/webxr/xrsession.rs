@@ -8,17 +8,17 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use std::rc::Rc;
 use std::{mem, ptr};
 
-use script_bindings::reflector::reflect_weak_referenceable_dom_object;
 use dom_struct::dom_struct;
-use js::context::JSContext;
-use js::realm::CurrentRealm;
 use euclid::{RigidTransform3D, Transform3D, Vector3D};
+use js::context::{JSContext, NoGC};
 use js::jsapi::JSObject;
+use js::realm::CurrentRealm;
 use js::rust::MutableHandleValue;
 use js::typedarray::HeapFloat32Array;
 use profile_traits::generic_callback::GenericCallback as ProfileGenericCallback;
 use rustc_hash::FxBuildHasher;
 use script_bindings::callback::{RootedCallback, TracedCallback};
+use script_bindings::reflector::reflect_weak_referenceable_dom_object;
 use script_bindings::trace::RootedTraceableBox;
 use servo_base::cross_process_instant::CrossProcessInstant;
 use stylo_atoms::Atom;
@@ -172,8 +172,8 @@ impl XRSession {
             )),
             window,
         );
-        ret.attach_event_handler();
-        ret.setup_raf_loop();
+        ret.attach_event_handler(cx);
+        ret.setup_raf_loop(cx);
         ret
     }
 
@@ -197,7 +197,7 @@ impl XRSession {
         false
     }
 
-    fn setup_raf_loop(&self) {
+    fn setup_raf_loop(&self, no_gc: &NoGC) {
         let this = Trusted::new(self);
         let global = self.global();
         let task_source = global
@@ -213,16 +213,16 @@ impl XRSession {
             }));
         })
         .expect("Could not create callback");
-        self.session.borrow_mut().set_frame_dest(callback);
+        self.session.safe_borrow_mut(no_gc).set_frame_dest(callback);
 
-        self.session.borrow_mut().start_render_loop();
+        self.session.safe_borrow_mut(no_gc).start_render_loop();
     }
 
     pub(crate) fn is_outside_raf(&self) -> bool {
         self.outside_raf.get()
     }
 
-    fn attach_event_handler(&self) {
+    fn attach_event_handler(&self, no_gc: &NoGC) {
         let this = Trusted::new(self);
         let global = self.global();
         let task_source = global
@@ -231,14 +231,14 @@ impl XRSession {
             .to_sendable();
         let callback = ProfileGenericCallback::new(move |message| {
             let this = this.clone();
-            task_source.queue(task!(xr_event_callback: move |cx| {
-                this.root().event_callback(cx, message.unwrap());
+            task_source.queue(task!(xr_event_callback: move |no_gc| {
+                this.root().event_callback(no_gc, message.unwrap());
             }))
         })
         .expect("Could not create callback");
 
         // request animation frame
-        self.session.borrow_mut().set_event_dest(callback);
+        self.session.safe_borrow_mut(no_gc).set_event_dest(callback);
     }
 
     // Must be called after the promise for session creation is resolved
@@ -377,7 +377,7 @@ impl XRSession {
                     .add_remove_input_source(cx, self, id, source);
             },
             XREvent::InputChanged(id, frame) => {
-                self.input_frames.borrow_mut().insert(id, frame);
+                self.input_frames.safe_borrow_mut(cx).insert(id, frame);
             },
             XREvent::ReferenceSpaceChanged(base_space, transform) => {
                 self.reference_spaces
@@ -428,7 +428,7 @@ impl XRSession {
             // Step 6-7: XXXManishearth handle inlineVerticalFieldOfView
 
             if !self.is_immersive() {
-                self.update_inline_projection_matrix()
+                self.update_inline_projection_matrix(cx)
             }
         }
 
@@ -452,7 +452,7 @@ impl XRSession {
             // This can result in flickering when the render state is changed.
             // TODO: it would be better to not render anything until the next frame.
             warn!("Rendering blank XR frame");
-            self.session.borrow_mut().render_animation_frame();
+            self.session.safe_borrow_mut(cx).render_animation_frame();
             return;
         }
 
@@ -460,9 +460,12 @@ impl XRSession {
 
         // Step 6-7
         {
-            let mut current = self.current_raf_callback_list.borrow_mut();
+            let mut current = self.current_raf_callback_list.safe_borrow_mut(cx);
             assert!(current.is_empty());
-            mem::swap(&mut *self.raf_callback_list.borrow_mut(), &mut current);
+            mem::swap(
+                &mut *self.raf_callback_list.safe_borrow_mut(cx),
+                &mut current,
+            );
         }
 
         let time = self
@@ -476,7 +479,7 @@ impl XRSession {
         frame.set_animation_frame(true);
 
         // Step 10
-        self.apply_frame_updates(&frame);
+        self.apply_frame_updates(cx, &frame);
 
         // TODO: how does this fit with the webxr and xr layers specs?
         self.layers_begin_frame(cx, &frame);
@@ -491,7 +494,7 @@ impl XRSession {
             }
         }
         self.outside_raf.set(true);
-        *self.current_raf_callback_list.borrow_mut() = vec![];
+        *self.current_raf_callback_list.safe_borrow_mut(cx) = vec![];
 
         // TODO: how does this fit with the webxr and xr layers specs?
         self.layers_end_frame(&frame);
@@ -500,10 +503,10 @@ impl XRSession {
         frame.set_active(false);
 
         // TODO: how does this fit the webxr spec?
-        self.session.borrow_mut().render_animation_frame();
+        self.session.safe_borrow_mut(cx).render_animation_frame();
     }
 
-    fn update_inline_projection_matrix(&self) {
+    fn update_inline_projection_matrix(&self, no_gc: &NoGC) {
         debug_assert!(!self.is_immersive());
         let render_state = self.active_render_state.get();
         let size = if let Some(base) = render_state.GetBaseLayer() {
@@ -527,7 +530,7 @@ impl XRSession {
         let right = top * aspect;
         let left = -right;
         let matrix = util::frustum_to_projection_matrix(left, right, top, bottom, clip_planes);
-        *self.inline_projection_matrix.borrow_mut() = matrix;
+        *self.inline_projection_matrix.safe_borrow_mut(no_gc) = matrix;
     }
 
     /// Constructs a View suitable for inline sessions using the inlineVerticalFieldOfView and canvas size
@@ -575,9 +578,9 @@ impl XRSession {
     }
 
     /// <https://immersive-web.github.io/webxr/#xrframe-apply-frame-updates>
-    fn apply_frame_updates(&self, _frame: &XRFrame) {
+    fn apply_frame_updates(&self, no_gc: &NoGC, _frame: &XRFrame) {
         // <https://www.w3.org/TR/webxr-gamepads-module-1/#xrframe-apply-gamepad-frame-updates>
-        for (id, frame) in self.input_frames.borrow_mut().drain() {
+        for (id, frame) in self.input_frames.safe_borrow_mut(no_gc).drain() {
             let source = self.input_sources.find(id);
             if let Some(source) = source {
                 source.update_gamepad_state(frame);
@@ -588,7 +591,7 @@ impl XRSession {
     fn handle_frame_event(&self, cx: &mut JSContext, event: FrameUpdateEvent) {
         match event {
             FrameUpdateEvent::HitTestSourceAdded(id) => {
-                rooted!(&in(cx) let promise = self.pending_hit_test_promises.borrow_mut().remove(&id));
+                rooted!(&in(cx) let promise = self.pending_hit_test_promises.safe_borrow_mut(cx).remove(&id));
                 if let Some(ref promise) = *promise {
                     let hit_test_source =
                         XRHitTestSource::new(cx, self.global().as_window(), id, self);
@@ -600,7 +603,7 @@ impl XRSession {
                     )
                 }
             },
-            _ => self.session.borrow_mut().apply_event(event),
+            _ => self.session.safe_borrow_mut(cx).apply_event(event),
         }
     }
 
@@ -732,7 +735,7 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
                     Some((context_id, layer_id))
                 })
                 .collect();
-            self.session.borrow_mut().set_layers(layers);
+            self.session.safe_borrow_mut(cx).set_layers(layers);
         }
 
         // End of https://immersive-web.github.io/layers/#updaterenderstatechanges
@@ -782,12 +785,12 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
                     Some((context_id, layer_id))
                 })
                 .collect();
-            self.session.borrow_mut().set_layers(layers);
+            self.session.safe_borrow_mut(cx).set_layers(layers);
         }
 
         if init.depthFar.is_some() || init.depthNear.is_some() {
             self.session
-                .borrow_mut()
+                .safe_borrow_mut(cx)
                 .update_clip_planes(*pending.DepthNear() as f32, *pending.DepthFar() as f32);
         }
 
@@ -795,20 +798,24 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
     }
 
     /// <https://immersive-web.github.io/webxr/#dom-xrsession-requestanimationframe>
-    fn RequestAnimationFrame(&self, callback: RootedCallback<XRFrameRequestCallback>) -> i32 {
+    fn RequestAnimationFrame(
+        &self,
+        cx: &mut JSContext,
+        callback: RootedCallback<XRFrameRequestCallback>,
+    ) -> i32 {
         // queue up RAF callback, obtain ID
         let raf_id = self.next_raf_id.get();
         self.next_raf_id.set(raf_id + 1);
         self.raf_callback_list
-            .borrow_mut()
+            .safe_borrow_mut(cx)
             .push((raf_id, Some(callback.to_traced())));
 
         raf_id
     }
 
     /// <https://immersive-web.github.io/webxr/#dom-xrsession-cancelanimationframe>
-    fn CancelAnimationFrame(&self, frame: i32) {
-        let mut list = self.raf_callback_list.borrow_mut();
+    fn CancelAnimationFrame(&self, cx: &mut JSContext, frame: i32) {
+        let mut list = self.raf_callback_list.safe_borrow_mut(cx);
         if let Some(pair) = list.iter_mut().find(|pair| pair.0 == frame) {
             pair.1 = None;
         }
@@ -873,13 +880,13 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
                 if ty == XRReferenceSpaceType::Bounded_floor {
                     let space = XRBoundedReferenceSpace::new(cx, self.global().as_window(), self);
                     self.reference_spaces
-                        .borrow_mut()
+                        .safe_borrow_mut(cx)
                         .push(Dom::from_ref(space.reference_space()));
                     p.resolve_native(cx, &space);
                 } else {
                     let space = XRReferenceSpace::new(cx, self.global().as_window(), self, ty);
                     self.reference_spaces
-                        .borrow_mut()
+                        .safe_borrow_mut(cx)
                         .push(Dom::from_ref(&*space));
                     p.resolve_native(cx, &space);
                 }
@@ -909,7 +916,7 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
             p.resolve_native(cx, &());
             return p;
         }
-        self.end_promises.borrow_mut().push(p.to_traced());
+        self.end_promises.safe_borrow_mut(cx).push(p.to_traced());
         // This is duplicated in event_callback since this should
         // happen ASAP for end() but can happen later if the device
         // shuts itself down
@@ -919,7 +926,7 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
             .Navigator(cx)
             .Xr(cx)
             .end_session(self);
-        self.session.borrow_mut().end_session();
+        self.session.safe_borrow_mut(cx).end_session();
         // Disconnect any still-attached XRInputSources
         for source in 0..self.input_sources.Length() {
             self.input_sources
@@ -981,7 +988,7 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
             types,
         };
         self.pending_hit_test_promises
-            .borrow_mut()
+            .safe_borrow_mut(cx)
             .insert(id, p.to_traced());
 
         self.session.borrow().request_hit_test(source);
@@ -1061,7 +1068,7 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
             }
         }
 
-        *self.update_framerate_promise.borrow_mut() = Some(promise.to_traced());
+        *self.update_framerate_promise.safe_borrow_mut(cx) = Some(promise.to_traced());
 
         let this = Trusted::new(self);
         let global = self.global();
@@ -1075,7 +1082,7 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
             task_source.queue(task!(update_session_framerate: move |cx| {
                 let session = this.root();
                 session.apply_nominal_framerate(cx, message.unwrap());
-                rooted!(&in(cx) let promise = session.update_framerate_promise.borrow_mut().take());
+                rooted!(&in(cx) let promise = session.update_framerate_promise.safe_borrow_mut(cx).take());
                 if let Some(ref promise) = *promise {
                     promise.resolve_native(cx, &());
                 };
@@ -1083,7 +1090,9 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
         })
         .expect("Could not create callback");
 
-        self.session.borrow_mut().update_frame_rate(*rate, callback);
+        self.session
+            .safe_borrow_mut(cx)
+            .update_frame_rate(*rate, callback);
 
         promise
     }
