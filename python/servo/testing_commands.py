@@ -223,6 +223,8 @@ class MachCommands(CommandBase):
             "servo-dom-struct",
             "servo-webvtt",
             "servo-webgl",
+            "vedro-sql",
+            "vedro-sqlite",
         ]
         if not packages:
             packages = set(os.listdir(path.join(self.context.topdir, "tests", "unit"))) - set([".DS_Store"])
