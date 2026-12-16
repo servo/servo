@@ -45,7 +45,7 @@ use crate::fetch::body::{
     BodyMixin, BodyType, Extractable, body_text_stream, clone_body_stream_for_dom_body,
     consume_body,
 };
-use crate::fetch::fetch::{FetchCallState, RequestWithGlobalScope};
+use crate::fetch::fetch::{FetchCallState, RequestWithGlobalScope, request_init_from_request};
 use crate::url::ensure_blob_referenced_by_url_is_kept_alive;
 
 #[dom_struct]
@@ -582,6 +582,46 @@ impl Request {
 
     pub(crate) fn request(&self) -> Ref<'_, NetTraitsRequest> {
         self.request.borrow()
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
+    pub(crate) fn for_cache(&self, cx: &mut JSContext) -> RequestBuilder {
+        // Step 2.1.1: Set r to request’s request.
+        let request = self.request();
+        let mut builder = request_init_from_request(request.clone());
+        builder.body = None;
+        builder.headers = self.Headers(cx).get_headers_list();
+        builder.url_list = request.url_list.clone();
+        builder.keep_alive = request.keep_alive;
+        builder.origin = request.origin.clone();
+        builder.client = request.client.clone();
+        builder.policy_container = request.policy_container.clone();
+        builder.service_workers_mode = request.service_workers_mode;
+        builder.user_activation = request.user_activation;
+        builder
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
+    pub(crate) fn from_cache(
+        cx: &mut JSContext,
+        global: &GlobalScope,
+        request: RequestBuilder,
+    ) -> DomRoot<Self> {
+        // <https://fetch.spec.whatwg.org/#request-create>
+        // Step 2: Set requestObject’s request to request.
+        let request = Self::from_net_request(cx, global, None, request.build(), None);
+        // <https://w3c.github.io/ServiceWorker/#cache-keys>
+        // Step 5.4.2.1: Add a new Request object associated with request and a new
+        // associated Headers object whose guard is "immutable" to requestList.
+        let headers = request.Headers(cx);
+        headers.set_headers(request.request().headers.clone());
+        headers.set_guard(Guard::Immutable);
+        // <https://fetch.spec.whatwg.org/#request-create>
+        // Step 4: Set requestObject’s signal to signal.
+        request
+            .signal
+            .set(Some(&AbortSignal::new_with_proto(cx, global, None)));
+        request
     }
 
     /// Step 11 of <https://fetch.spec.whatwg.org/#dom-global-fetch>
