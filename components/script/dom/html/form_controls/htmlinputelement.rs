@@ -835,8 +835,11 @@ impl HTMLInputElement {
     fn suffers_from_pattern_mismatch(&self, cx: &mut JSContext, value: &DOMString) -> bool {
         // https://html.spec.whatwg.org/multipage/#the-pattern-attribute%3Asuffering-from-a-pattern-mismatch
         // https://html.spec.whatwg.org/multipage/#the-pattern-attribute%3Asuffering-from-a-pattern-mismatch-2
+        if value.is_empty() || !self.does_pattern_apply() {
+            return false;
+        }
         let pattern_str = self.Pattern();
-        if value.is_empty() || pattern_str.is_empty() || !self.does_pattern_apply() {
+        if pattern_str.is_empty() {
             return false;
         }
 
