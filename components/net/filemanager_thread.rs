@@ -317,10 +317,10 @@ impl FileManager {
                     content_range,
                 );
 
-                let mut bytes = vec![];
-                bytes.extend_from_slice(buf.bytes.index(range));
-
-                let _ = done_sender.send(Data::Payload(Bytes::copy_from_slice(&bytes), None));
+                let _ = done_sender.send(Data::Payload(
+                    Bytes::copy_from_slice(buf.bytes.index(range)),
+                    None,
+                ));
                 let _ = done_sender.send(Data::Done);
 
                 Ok(())

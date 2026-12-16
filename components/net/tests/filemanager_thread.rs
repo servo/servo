@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::Read;
 use std::path::PathBuf;
 
+use bytes::BytesMut;
 use embedder_traits::{
     EmbedderControlId, EmbedderControlResponse, FilePickerRequest, FilterPattern,
 };
@@ -112,7 +113,9 @@ fn test_filemanager() {
             if let ReadFileProgress::Meta(blob_buf) =
                 msg.expect("File manager reading failure is unexpected")
             {
-                let mut bytes = blob_buf.bytes;
+                let in_bytes = blob_buf.bytes;
+                let mut bytes = BytesMut::new();
+                bytes.extend_from_slice(&in_bytes);
 
                 loop {
                     match rx2
@@ -123,8 +126,8 @@ fn test_filemanager() {
                         ReadFileProgress::Meta(_) => {
                             panic!("Invalid FileManager reply");
                         },
-                        ReadFileProgress::Partial(mut bytes_in) => {
-                            bytes.append(&mut bytes_in);
+                        ReadFileProgress::Partial(bytes_in) => {
+                            bytes.extend_from_slice(&bytes_in);
                         },
                         ReadFileProgress::EOF => {
                             break;

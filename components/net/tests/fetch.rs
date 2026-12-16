@@ -187,7 +187,7 @@ fn test_fetch_blob() {
         filename: Some("test .txt".into()),
         type_string: "text/plain".into(),
         size: bytes.len() as u64,
-        bytes: bytes.to_vec(),
+        bytes: Bytes::from_owner(bytes),
     };
 
     let origin = ServoUrl::parse("http://www.example.org/").unwrap();
