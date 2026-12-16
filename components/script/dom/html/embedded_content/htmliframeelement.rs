@@ -1062,7 +1062,7 @@ impl HTMLIFrameElementMethods<crate::DomTypeHolder> for HTMLIFrameElement {
         element.set_attribute(
             cx,
             &local_name!("srcdoc"),
-            AttrValue::String(value.str().to_owned()),
+            AttrValue::String(String::from(value)),
         );
         Ok(())
     }

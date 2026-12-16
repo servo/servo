@@ -224,7 +224,7 @@ impl Element {
         local_name: &LocalName,
         value: DOMString,
     ) {
-        self.set_attribute(cx, local_name, value.str().to_string().into());
+        self.set_attribute(cx, local_name, String::from(value).into());
     }
 
     /// Used for string attribute reflections where absence of the attribute returns `null`,
