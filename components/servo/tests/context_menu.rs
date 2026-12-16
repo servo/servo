@@ -5,46 +5,20 @@
 //! WebView context menu API unit tests.
 mod common;
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
 use servo::{
     ClipboardDelegate, ContextMenu, ContextMenuAction, ContextMenuElementInformation,
     ContextMenuElementInformationFlags, ContextMenuItem, EmbedderControl, JSValue, MouseButton,
-    StringRequest, WebView, WebViewBuilder,
+    WebView, WebViewBuilder,
 };
 use url::Url;
 use webrender_api::units::DevicePoint;
 
 use crate::common::{
-    ServoTest, WebViewDelegateImpl, click_at_point, evaluate_javascript,
+    ServoTest, SimpleClipboardDelegate, WebViewDelegateImpl, click_at_point, evaluate_javascript,
     show_webview_and_wait_for_rendering_to_be_ready,
 };
-
-#[derive(Default)]
-struct SimpleClipboardDelegate {
-    data: RefCell<String>,
-}
-
-impl SimpleClipboardDelegate {
-    fn data(&self) -> String {
-        self.data.borrow().clone()
-    }
-}
-
-impl ClipboardDelegate for SimpleClipboardDelegate {
-    fn clear(&self, _webview: WebView) {
-        *self.data.borrow_mut() = String::new();
-    }
-
-    fn get_text(&self, _webview: WebView, request: StringRequest) {
-        request.success(self.data.borrow_mut().clone());
-    }
-
-    fn set_text(&self, _webview: WebView, new_contents: String) {
-        *self.data.borrow_mut() = new_contents;
-    }
-}
 
 struct ContextMenuTest {
     servo_test: ServoTest,

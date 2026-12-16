@@ -160,6 +160,10 @@
           window.gcButton.disabled = false;
         };
 
+        let lastReport;
+        window.copyButton.onclick = () =>
+          navigator.servo.copyToClipboard(lastReport);
+
         async function measure() {
           let content = await navigator.servo.reportMemory();
           let reports = JSON.parse(content);
@@ -167,13 +171,15 @@
             console.error(reports.error);
             return;
           }
-          window.reports.innerHTML = "";
-          window.reports.classList.remove("hidden");
-
           if (!Array.isArray(reports)) {
             console.error("Unexpected memory report format!");
             return;
           }
+
+          lastReport = content;
+          window.copyButton.disabled = false;
+          window.reports.innerHTML = "";
+          window.reports.classList.remove("hidden");
 
           reports.forEach(reportsForProcess);
         }
@@ -225,6 +231,7 @@
     <h2>Memory Reports</h2>
     <button id="startButton">Measure</button>
     <button id="gcButton">Force GC</button>
+    <button id="copyButton" disabled>Copy</button>
     <div id="reports" class="hidden"></div>
   </body>
 </html>
