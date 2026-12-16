@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::ptr;
 
+use bytes::Bytes;
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::conversions::ToJSValConvertible;
@@ -208,7 +209,7 @@ impl RTCDataChannel {
                         let blob = Blob::new(
                             cx,
                             &global,
-                            BlobImpl::new_from_bytes(data, String::new()),
+                            BlobImpl::new_from_bytes(Bytes::from_owner(data), String::new()),
                         );
                         blob.to_jsval(cx, message.handle_mut());
                     },
@@ -262,7 +263,7 @@ impl RTCDataChannel {
         let message = match source {
             SendSource::String(string) => DataChannelMessage::Text(string.0.clone()),
             SendSource::Blob(blob) => {
-                DataChannelMessage::Binary(blob.get_bytes().unwrap_or(vec![]))
+                DataChannelMessage::Binary(blob.get_bytes().unwrap_or_default().to_vec())
             },
             SendSource::ArrayBuffer(array) => {
                 DataChannelMessage::Binary(array.to_vec().unwrap_or_default())

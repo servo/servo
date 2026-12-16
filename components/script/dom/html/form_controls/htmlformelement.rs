@@ -6,6 +6,7 @@ use std::borrow::{Cow, ToOwned};
 use std::cell::Cell;
 use std::rc::Rc;
 
+use bytes::BufMut;
 use content_security_policy::sandboxing_directive::SandboxingFlagSet;
 use dom_struct::dom_struct;
 use encoding_rs::{Encoding, UTF_8};
@@ -2217,9 +2218,9 @@ pub(crate) fn encode_multipart_form_data(
                 result.extend(content_type.as_ref().as_bytes());
                 result.extend(b"\r\n\r\n");
 
-                let mut bytes = f.upcast::<Blob>().get_bytes().unwrap_or_default();
+                let bytes = f.upcast::<Blob>().get_bytes().unwrap_or_default();
 
-                result.append(&mut bytes);
+                result.put_slice(&bytes);
                 result.extend(b"\r\n");
             },
         }

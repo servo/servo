@@ -4,6 +4,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use bytes::Bytes;
 use net_traits::filemanager_thread::{FileManagerResult, ReadFileProgress};
 use rustc_hash::{FxBuildHasher, FxHashMap};
 use script_bindings::domstring::TracedDOMString;
@@ -273,16 +274,16 @@ impl FileListener {
 
                         let task = task!(enqueue_stream_chunk: move |cx| {
                             let stream = trusted.root();
-                            stream_handle_incoming(cx, &stream, Ok(blob_buf.bytes));
+                            stream_handle_incoming(cx, &stream, Ok(blob_buf.bytes.to_vec()));
                         });
                         self.task_source.queue(task);
 
-                        Vec::with_capacity(0)
+                        Bytes::new()
                     } else {
                         blob_buf.bytes
                     };
 
-                    self.state = Some(FileListenerState::Receiving(bytes, target));
+                    self.state = Some(FileListenerState::Receiving(bytes.to_vec(), target));
                 },
                 _ => panic!(
                     "Unexpected FileListenerState when receiving ReadFileProgress::Meta msg."

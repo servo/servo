@@ -5,6 +5,7 @@
 use std::rc::Rc;
 use std::time::SystemTime;
 
+use bytes::Bytes;
 use dom_struct::dom_struct;
 use embedder_traits::SelectedFile;
 use js::context::{JSContext, NoGC};
@@ -128,7 +129,7 @@ impl File {
         )
     }
 
-    pub(crate) fn file_bytes(&self) -> Result<Vec<u8>, ()> {
+    pub(crate) fn file_bytes(&self) -> Result<Bytes, ()> {
         self.blob.get_bytes()
     }
 
@@ -220,7 +221,7 @@ impl FileMethods<crate::DomTypeHolder> for File {
             cx,
             global,
             proto,
-            BlobImpl::new_from_bytes(bytes, type_string),
+            BlobImpl::new_from_bytes(Bytes::from_owner(bytes), type_string),
             filename,
             modified,
             USVString::default(),

@@ -5,6 +5,7 @@
 use std::ptr;
 use std::rc::Rc;
 
+use bytes::Bytes;
 use dom_struct::dom_struct;
 use encoding_rs::UTF_8;
 use js::context::{JSContext, NoGC};
@@ -76,7 +77,7 @@ impl Blob {
     }
 
     /// Get a slice to inner data, this might incur synchronous read and caching
-    pub(crate) fn get_bytes(&self) -> Result<Vec<u8>, ()> {
+    pub(crate) fn get_bytes(&self) -> Result<Bytes, ()> {
         self.global().get_blob_bytes(&self.blob_id)
     }
 
@@ -234,7 +235,7 @@ pub(crate) fn process_blob_parts(
             },
             // Step 2.3. If element is a Blob, append the bytes it represents to bytes.
             ArrayBufferOrArrayBufferViewOrBlobOrString::Blob(b) => {
-                let blob_bytes = b.get_bytes().unwrap_or(vec![]);
+                let blob_bytes = b.get_bytes().unwrap_or_default();
                 bytes.extend(blob_bytes);
             },
         }
@@ -271,7 +272,7 @@ impl BlobMethods<crate::DomTypeHolder> for Blob {
         };
 
         let type_string = normalize_type_string(&blobPropertyBag.type_.str());
-        let blob_impl = BlobImpl::new_from_bytes(bytes, type_string);
+        let blob_impl = BlobImpl::new_from_bytes(bytes.into(), type_string);
 
         Ok(Blob::new_with_proto(cx, global, proto, blob_impl))
     }

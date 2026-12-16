@@ -8493,6 +8493,7 @@ version = "0.9.0"
 dependencies = [
  "accesskit",
  "base64 0.23.1",
+ "bytes",
  "content-security-policy",
  "encoding_rs",
  "euclid",

@@ -8,6 +8,7 @@ use std::borrow::ToOwned;
 use std::ptr;
 use std::time::Duration;
 
+use bytes::Bytes;
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::gc::RootedVec;
@@ -185,7 +186,7 @@ impl TestBindingMethods<crate::DomTypeHolder> for TestBinding {
         Blob::new(
             cx,
             &self.global(),
-            BlobImpl::new_from_bytes(vec![], String::new()),
+            BlobImpl::new_from_bytes(Bytes::new(), String::new()),
         )
     }
     fn SetInterfaceAttribute(&self, _: &Blob) {}
@@ -326,7 +327,7 @@ impl TestBindingMethods<crate::DomTypeHolder> for TestBinding {
         Some(Blob::new(
             cx,
             &self.global(),
-            BlobImpl::new_from_bytes(vec![], String::new()),
+            BlobImpl::new_from_bytes(Bytes::new(), String::new()),
         ))
     }
     fn SetInterfaceAttributeNullable(&self, _: Option<&Blob>) {}
@@ -421,7 +422,7 @@ impl TestBindingMethods<crate::DomTypeHolder> for TestBinding {
         Blob::new(
             cx,
             &self.global(),
-            BlobImpl::new_from_bytes(vec![], String::new()),
+            BlobImpl::new_from_bytes(Bytes::new(), String::new()),
         )
     }
     fn ReceiveAny(&self, _: MutableHandleValue) {}
@@ -468,7 +469,7 @@ impl TestBindingMethods<crate::DomTypeHolder> for TestBinding {
         vec![Blob::new(
             cx,
             &self.global(),
-            BlobImpl::new_from_bytes(vec![], String::new()),
+            BlobImpl::new_from_bytes(Bytes::new(), String::new()),
         )]
     }
     fn ReceiveUnionIdentity(&self, arg: UnionTypes::StringOrObject) -> UnionTypes::StringOrObject {
@@ -530,7 +531,7 @@ impl TestBindingMethods<crate::DomTypeHolder> for TestBinding {
         Some(Blob::new(
             cx,
             &self.global(),
-            BlobImpl::new_from_bytes(vec![], String::new()),
+            BlobImpl::new_from_bytes(Bytes::new(), String::new()),
         ))
     }
     fn ReceiveNullableObject(&self, return_value: MutableHandleObject) {

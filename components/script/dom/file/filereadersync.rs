@@ -4,6 +4,7 @@
 
 use std::ptr;
 
+use bytes::Bytes;
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::jsapi::JSObject;
@@ -42,7 +43,7 @@ impl FileReaderSync {
         reflect_dom_object_with_proto(cx, Box::new(FileReaderSync::new_inherited()), global, proto)
     }
 
-    fn get_blob_bytes(blob: &Blob) -> Result<Vec<u8>, Error> {
+    fn get_blob_bytes(blob: &Blob) -> Result<Bytes, Error> {
         blob.get_bytes().map_err(|_| Error::NotReadable(None))
     }
 }

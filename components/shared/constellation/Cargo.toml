@@ -23,6 +23,7 @@ webgl = []
 [dependencies]
 accesskit = { workspace = true }
 base64 = { workspace = true }
+bytes = { workspace = true }
 content-security-policy = { workspace = true }
 devtools_traits = { workspace = true, optional = true }
 embedder_traits = { workspace = true }

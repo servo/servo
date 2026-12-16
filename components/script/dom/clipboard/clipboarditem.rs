@@ -5,6 +5,7 @@
 use std::ops::Deref;
 use std::str::FromStr;
 
+use bytes::Bytes;
 use data_url::mime::Mime;
 use dom_struct::dom_struct;
 use js::context::JSContext;
@@ -58,7 +59,7 @@ impl Callback for RepresentationDataPromiseFulfillmentHandler {
             let blob_data = Blob::new(
                 cx,
                 &self.promise.global(),
-                BlobImpl::new_from_bytes(data_as_bytes, self.type_.clone()),
+                BlobImpl::new_from_bytes(Bytes::from_owner(data_as_bytes), self.type_.clone()),
             );
 
             // 1.3 Resolve p with blobData.

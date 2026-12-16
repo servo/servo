@@ -212,7 +212,11 @@ impl DataTransferItemListMethods<crate::DomTypeHolder> for DataTransferItemList 
             type_.make_ascii_lowercase();
             let bytes = data.file_bytes().unwrap_or_default();
             let name = data.name().clone().root();
-            data_store.add(Kind::File { bytes, name, type_ })
+            data_store.add(Kind::File {
+                bytes: bytes.to_vec(),
+                name,
+                type_,
+            })
         };
         index.map(|id| {
             self.frozen_types.clear();

@@ -6,6 +6,7 @@ use std::io::Cursor;
 use std::rc::Rc;
 use std::{fs, ptr, str};
 
+use bytes::Bytes;
 use encoding_rs::{Encoding, UTF_8};
 use http::HeaderMap;
 use http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
@@ -875,7 +876,10 @@ fn run_blob_data_algorithm(
     let blob = Blob::new(
         cx,
         root,
-        BlobImpl::new_from_bytes(bytes, normalize_type_string(&mime_string)),
+        BlobImpl::new_from_bytes(
+            Bytes::from_owner(bytes),
+            normalize_type_string(&mime_string),
+        ),
     );
     Ok(FetchedData::BlobData(blob))
 }
@@ -949,7 +953,10 @@ fn append_form_data_entry_from_part(
         let file = File::new(
             cx,
             root,
-            BlobImpl::new_from_bytes(body, normalize_type_string(&content_type)),
+            BlobImpl::new_from_bytes(
+                Bytes::from_owner(body),
+                normalize_type_string(&content_type),
+            ),
             DOMString::from(filename),
             None,
         );

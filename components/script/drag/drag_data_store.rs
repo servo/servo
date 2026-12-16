@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use bytes::Bytes;
 use indexmap::IndexMap;
 use js::context::JSContext;
 use pixels::RasterImage;
@@ -56,7 +57,7 @@ impl Kind {
             Kind::File { bytes, name, type_ } => Some(File::new(
                 cx,
                 global,
-                BlobImpl::new_from_bytes(bytes.clone(), type_.clone()),
+                BlobImpl::new_from_bytes(Bytes::copy_from_slice(bytes), type_.clone()),
                 name.clone(),
                 None,
             )),
