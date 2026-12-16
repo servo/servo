@@ -34,4 +34,8 @@ impl Actor for SymbolIteratorActor {
     fn memory_category(&self) -> MemoryCategory {
         MemoryCategory::Objects
     }
+
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
 }

@@ -138,6 +138,10 @@ impl Actor for WalkerActor {
         MemoryCategory::Inspector
     }
 
+    fn cleanup_after_last_client_exit(&self) {
+        self.mutations.borrow_mut().clear();
+    }
+
     /// The walker actor can handle the following messages:
     ///
     /// - `children`: Returns a list of children nodes of the specified node

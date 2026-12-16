@@ -50,6 +50,10 @@ impl Actor for LongStringActor {
         MemoryCategory::Objects
     }
 
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
+
     fn handle_message(
         &self,
         request: ClientRequest,

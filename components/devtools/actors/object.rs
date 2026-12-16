@@ -156,6 +156,10 @@ impl Actor for ObjectActor {
         MemoryCategory::Objects
     }
 
+    fn is_client_session_actor(&self) -> bool {
+        true
+    }
+
     // https://searchfox.org/firefox-main/source/devtools/shared/specs/object.js
     fn handle_message(
         &self,
@@ -289,8 +293,9 @@ impl ObjectActor {
         preview: Option<devtools_traits::ObjectPreview>,
         prototype: Option<DebuggerValue>,
     ) -> String {
-        if let Some(name) = actor_name {
-            let actor = registry.find::<Self>(&name);
+        if let Some(ref name) = actor_name &&
+            let Some(actor) = registry.try_find::<Self>(name)
+        {
             let mut data = actor.data.borrow_mut();
 
             data.class = class;
@@ -303,10 +308,10 @@ impl ObjectActor {
                 data.prototype = prototype;
             }
 
-            return name;
+            return name.clone();
         }
 
-        let name = new_actor_name::<Self>();
+        let name = actor_name.unwrap_or_else(new_actor_name::<Self>);
         let actor = ObjectActor {
             name: name.clone(),
             scope,

@@ -66,26 +66,6 @@ fn console_table_arguments(
     grips
 }
 
-fn size_of_json_value(value: &Value, ops: &mut MallocSizeOfOps) -> usize {
-    match value {
-        Value::Null | Value::Bool(_) | Value::Number(_) => 0,
-        Value::String(s) => s.size_of(ops),
-        Value::Array(items) => {
-            items.shallow_size_of(ops) +
-                items
-                    .iter()
-                    .map(|item| size_of_json_value(item, ops))
-                    .sum::<usize>()
-        },
-        Value::Object(map) => {
-            map.len() * (std::mem::size_of::<String>() + std::mem::size_of::<Value>()) +
-                map.iter()
-                    .map(|(k, v)| k.size_of(ops) + size_of_json_value(v, ops))
-                    .sum::<usize>()
-        },
-    }
-}
-
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DevtoolsConsoleMessage {
@@ -97,18 +77,6 @@ pub(crate) struct DevtoolsConsoleMessage {
     // Not implemented in Servo
     // inner_window_id
     // source_id
-}
-
-impl MallocSizeOf for DevtoolsConsoleMessage {
-    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
-        self.fields.size_of(ops) +
-            self.arguments.shallow_size_of(ops) +
-            self.arguments
-                .iter()
-                .map(|arg| size_of_json_value(arg, ops))
-                .sum::<usize>() +
-            self.stacktrace.size_of(ops)
-    }
 }
 
 impl DevtoolsConsoleMessage {
@@ -183,20 +151,50 @@ impl From<PageError> for PageErrorWrapper {
     }
 }
 
-#[derive(Clone, Serialize, MallocSizeOf)]
+#[derive(Clone)]
+pub(crate) enum CachedConsoleResource {
+    ConsoleMessage(ConsoleMessage),
+    PageError(PageErrorWrapper),
+}
+
+impl MallocSizeOf for CachedConsoleResource {
+    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
+        match self {
+            CachedConsoleResource::ConsoleMessage(message) => {
+                message.fields.size_of(ops) +
+                    message.arguments.size_of(ops) +
+                    message.stacktrace.size_of(ops)
+            },
+            CachedConsoleResource::PageError(page_error) => page_error.size_of(ops),
+        }
+    }
+}
+
+impl CachedConsoleResource {
+    pub fn resource_type(&self) -> &'static str {
+        match self {
+            CachedConsoleResource::ConsoleMessage(_) => "console-message",
+            CachedConsoleResource::PageError(_) => "error-message",
+        }
+    }
+
+    fn to_console_resource(&self, registry: &ActorRegistry, scope: ActorScope) -> ConsoleResource {
+        match self {
+            CachedConsoleResource::ConsoleMessage(message) => ConsoleResource::ConsoleMessage(
+                DevtoolsConsoleMessage::new(message.clone(), registry, scope),
+            ),
+            CachedConsoleResource::PageError(page_error) => {
+                ConsoleResource::PageError(page_error.clone())
+            },
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
 #[serde(untagged)]
 pub(crate) enum ConsoleResource {
     ConsoleMessage(DevtoolsConsoleMessage),
     PageError(PageErrorWrapper),
-}
-
-impl ConsoleResource {
-    pub fn resource_type(&self) -> String {
-        match self {
-            ConsoleResource::ConsoleMessage(_) => "console-message".into(),
-            ConsoleResource::PageError(_) => "error-message".into(),
-        }
-    }
 }
 
 #[derive(Serialize)]
@@ -266,7 +264,7 @@ pub(crate) struct ConsoleActor {
     name: String,
     scope: ActorScope,
     root: Root,
-    cached_events: AtomicRefCell<HashMap<UniqueId, Vec<ConsoleResource>>>,
+    cached_events: AtomicRefCell<HashMap<UniqueId, Vec<CachedConsoleResource>>>,
     /// Used to control whether to send resource array messages from
     /// `handle_console_resource`. It starts being false, and it only gets
     /// activated after the client requests `console-message` or `error-message`
@@ -388,12 +386,12 @@ impl ConsoleActor {
         Ok(reply)
     }
 
-    pub(crate) fn handle_console_resource(
+    pub(crate) fn handle_console_resource<'a>(
         &self,
-        resource: ConsoleResource,
+        resource: CachedConsoleResource,
         id: UniqueId,
         registry: &ActorRegistry,
-        stream: &mut DevtoolsConnection,
+        connections: impl Iterator<Item = &'a mut DevtoolsConnection>,
     ) {
         self.cached_events
             .borrow_mut()
@@ -406,19 +404,31 @@ impl ConsoleActor {
         {
             return;
         }
-        let resource_type = resource.resource_type();
-        if id == self.current_unique_id(registry) &&
-            let Root::BrowsingContext(browsing_context_name) = &self.root
-        {
-            registry
-                .find::<BrowsingContextActor>(browsing_context_name)
-                .resource_array(
-                    resource,
-                    resource_type,
-                    ResourceArrayType::Available,
-                    stream,
-                )
+        if id != self.current_unique_id(registry) {
+            return;
+        }
+        let Root::BrowsingContext(browsing_context_name) = &self.root else {
+            return;
         };
+        let mut connections = connections.peekable();
+        if connections.peek().is_none() {
+            return;
+        }
+        let scope = match id {
+            UniqueId::Pipeline(pipeline_id) => ActorScope::Pipeline(pipeline_id),
+            UniqueId::Worker(worker_id) => ActorScope::Worker(worker_id),
+        };
+        let resource_type = resource.resource_type().to_owned();
+        let console_resource = resource.to_console_resource(registry, scope);
+        let browsing_context_actor = registry.find::<BrowsingContextActor>(browsing_context_name);
+        for stream in connections {
+            browsing_context_actor.resource_array(
+                console_resource.clone(),
+                resource_type.clone(),
+                ResourceArrayType::Available,
+                stream,
+            );
+        }
     }
 
     pub(crate) fn send_clear_message(
@@ -449,6 +459,10 @@ impl ConsoleActor {
         resource: &str,
     ) -> Vec<ConsoleResource> {
         let id = self.current_unique_id(registry);
+        let scope = match id {
+            UniqueId::Pipeline(pipeline_id) => ActorScope::Pipeline(pipeline_id),
+            UniqueId::Worker(worker_id) => ActorScope::Worker(worker_id),
+        };
         let cached_events = self.cached_events.borrow();
         let Some(events) = cached_events.get(&id) else {
             return vec![];
@@ -456,7 +470,7 @@ impl ConsoleActor {
         events
             .iter()
             .filter(|event| event.resource_type() == resource)
-            .cloned()
+            .map(|event| event.to_console_resource(registry, scope))
             .collect()
     }
 
@@ -490,6 +504,11 @@ impl Actor for ConsoleActor {
 
     fn memory_category(&self) -> MemoryCategory {
         MemoryCategory::Console
+    }
+
+    fn cleanup_after_last_client_exit(&self) {
+        self.client_ready_to_receive_messages
+            .store(false, Ordering::Relaxed);
     }
 
     fn collect_extra_memory_reports(
