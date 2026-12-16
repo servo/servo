@@ -3129,7 +3129,7 @@ impl ScriptThread {
                         CreatorBrowsingContextInfo::from(last.as_deref(), None),
                     );
                     self.window_proxies
-                        .insert(browsing_context_id, &window_proxy);
+                        .insert(cx, browsing_context_id, &window_proxy);
                     last = Some(window_proxy);
                 }
 
@@ -3368,7 +3368,7 @@ impl ScriptThread {
                 if discard_browsing_context == DiscardBrowsingContext::Yes {
                     let browsing_context_id = window.window_proxy().browsing_context_id();
                     window.discard_browsing_context();
-                    self.window_proxies.remove(browsing_context_id);
+                    self.window_proxies.remove(cx, browsing_context_id);
                 }
 
                 // Clear the image cache now, instead of waiting for the Window to be

@@ -11,7 +11,7 @@ use content_security_policy::sandboxing_directive::{
 use dom_struct::dom_struct;
 use embedder_traits::ViewportDetails;
 use html5ever::{LocalName, Prefix, local_name, ns};
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use js::rust::HandleObject;
 use net_traits::ReferrerPolicy;
 use net_traits::request::Destination;
@@ -729,13 +729,14 @@ impl HTMLIFrameElement {
         // TODO
     }
 
-    fn destroy_nested_browsing_context(&self) {
+    fn destroy_nested_browsing_context(&self, no_gc: &NoGC) {
         self.pipeline_id.set(None);
         self.pending_pipeline_id.set(None);
         self.about_blank_pipeline_id.set(None);
         self.webview_id.set(None);
         if let Some(browsing_context_id) = self.browsing_context_id.take() {
-            self.script_window_proxies.remove(browsing_context_id)
+            self.script_window_proxies
+                .remove(no_gc, browsing_context_id)
         }
     }
 
@@ -942,7 +943,7 @@ impl HTMLIFrameElement {
         if let Some(exited_document) = ScriptThread::find_document(pipeline_id) {
             exited_document.destroy_document_and_its_descendants(cx);
         }
-        self.destroy_nested_browsing_context();
+        self.destroy_nested_browsing_context(cx);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#destroy-a-child-navigable>
@@ -966,7 +967,7 @@ impl HTMLIFrameElement {
         // the load doesn't think that it's a navigation, but instead
         // a new iframe. Without this, the constellation gets very
         // confused.
-        self.destroy_nested_browsing_context();
+        self.destroy_nested_browsing_context(cx);
 
         // Step 4. Inform the navigation API about child navigable destruction given navigable.
         // TODO
