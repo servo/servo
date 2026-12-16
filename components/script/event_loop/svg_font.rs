@@ -11,8 +11,8 @@ use fonts::{
 };
 use icu_locale_core::subtags::Language;
 use net_traits::image_cache::FontResolver;
-use resvg::usvg::{Font, FontFamily, FontStretch, FontStyle, fontdb};
-use rustc_hash::FxHashMap;
+use resvg::usvg::{Font, FontFamily, FontKey, FontStretch, FontStyle};
+use rustc_hash::{FxHashMap, FxHashSet};
 use style::computed_values::font_optical_sizing::T as FontOpticalSizing;
 use style::properties::longhands::font_variant_caps::computed_value::T as FontVariantCaps;
 use style::values::computed::font::{
@@ -27,91 +27,25 @@ use webrender_api::FontVariation;
 /// Used to dynamically query fonts used in SVGs and insert them into the fontDB used when rasterizing.
 #[derive(MallocSizeOf)]
 pub struct SvgFontResolver {
-    /// Cache for Font to the font it resolved to. It keeps the fonts and not their IDs, because
-    /// every SVG has a database of its own.
-    font_cache: Mutex<FxHashMap<Font, FontDataAndIndex>>,
-    fallback_font_cache: Mutex<FxHashMap<char, Vec<FontDataAndIndex>>>,
     #[conditional_malloc_size_of]
     context: Arc<FontContext>,
+    /// A small cache mapping [`resvg::usvg::Font`] to [`resvg::usvg::FontKey`]
+    font_cache: Mutex<FxHashMap<Font, FontKey>>,
+    /// A small cache for the Fallback
+    fallback_cache: Mutex<FxHashMap<(char, Font), FxHashSet<FontKey>>>,
+    /// The main database storing the FontData
+    database: Mutex<Vec<FontDataAndIndex>>,
 }
 
 impl SvgFontResolver {
     pub(crate) fn new(context: Arc<FontContext>) -> Self {
         Self {
-            font_cache: Mutex::new(FxHashMap::default()),
-            fallback_font_cache: Mutex::new(FxHashMap::default()),
             context,
+            database: Mutex::new(Vec::new()),
+            font_cache: Mutex::new(FxHashMap::default()),
+            fallback_cache: Mutex::new(FxHashMap::default()),
         }
     }
-
-    /// Insert the font into the database in [`SvgFontResolver`] and into the cache.
-    fn insert_into_database(
-        &self,
-        font: &Font,
-        database: &mut Arc<fontdb::Database>,
-    ) -> Option<fontdb::ID> {
-        let font_descriptor = font_to_fontdescriptor(font);
-
-        for family in font.families() {
-            let family_descriptor = FontFamilyDescriptor::new(
-                fontfamily_to_singlefontfamily(family),
-                FontSearchScope::Any,
-            );
-
-            let Some(font_template) = self
-                .context
-                .matching_templates(&font_descriptor, &family_descriptor)
-                .into_iter()
-                .next()
-            else {
-                log::debug!(
-                    "Cannot find matching font_template from font {font:?}, font-descriptor {font_descriptor:?}, family_descriptor: {family_descriptor:?} for this family {family:?}"
-                );
-                continue;
-            };
-
-            let Some(font_ref) = self.context.font(font_template, &font_descriptor) else {
-                continue;
-            };
-
-            let Ok(data_and_index) = font_ref.font_data_and_index() else {
-                continue;
-            };
-
-            if let Some(id) = get_or_load_font(data_and_index, database) {
-                self.font_cache
-                    .lock()
-                    .unwrap()
-                    .insert(font.clone(), data_and_index.clone());
-                return Some(id);
-            }
-        }
-
-        None
-    }
-}
-
-/// Add the font to the database if does not exist in it, otherwise returns the ID.
-fn get_or_load_font(
-    data_and_index: &FontDataAndIndex,
-    database: &mut Arc<fontdb::Database>,
-) -> Option<fontdb::ID> {
-    let data = data_and_index.data.as_ref();
-    let existing_face = database.faces().find(|face| {
-        let same_data = matches!(
-            &face.source,
-            fontdb::Source::Binary(face_data) if std::ptr::eq((**face_data).as_ref(), data)
-        );
-        same_data && face.index == data_and_index.index
-    });
-    if let Some(face) = existing_face {
-        return Some(face.id);
-    }
-
-    let ids = Arc::make_mut(database).load_font_source(fontdb::Source::Binary(Arc::new(
-        data_and_index.data.clone(),
-    )));
-    ids.get(data_and_index.index as usize).copied()
 }
 
 fn font_to_fontdescriptor(font: &Font) -> FontDescriptor {
@@ -183,35 +117,71 @@ fn fontfamily_to_singlefontfamily(family: &FontFamily) -> SingleFontFamily {
     }
 }
 
-impl FontResolver for SvgFontResolver {
-    fn resolve(&self, font: &Font, database: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
-        {
-            let font_cache = self.font_cache.lock().unwrap();
-            if let Some(data_and_index) = font_cache.get(font) {
-                return get_or_load_font(data_and_index, database);
-            }
+impl resvg::usvg::FontResolver for SvgFontResolver {
+    fn select_font(&self, font: &Font) -> Option<resvg::usvg::FontKey> {
+        if let Some(font_key) = self.font_cache.lock().unwrap().get(font) {
+            return Some(*font_key);
         }
-        self.insert_into_database(font, database)
+
+        let font_descriptor = font_to_fontdescriptor(font);
+
+        for family in font.families() {
+            let family_descriptor = FontFamilyDescriptor::new(
+                fontfamily_to_singlefontfamily(family),
+                FontSearchScope::Any,
+            );
+
+            let Some(font_template) = self
+                .context
+                .matching_templates(&font_descriptor, &family_descriptor)
+                .into_iter()
+                .next()
+            else {
+                log::debug!(
+                    "Cannot find matching font_template from font {font:?}, font-descriptor {font_descriptor:?}, family_descriptor: {family_descriptor:?} for this family {family:?}"
+                );
+                continue;
+            };
+
+            let Some(font_ref) = self.context.font(font_template, &font_descriptor) else {
+                continue;
+            };
+
+            let Ok(data_and_index) = font_ref.font_data_and_index() else {
+                continue;
+            };
+
+            let mut database = self.database.lock().unwrap();
+            database.push(data_and_index.clone());
+            let font_key = FontKey((database.len() - 1) as u64);
+            self.font_cache
+                .lock()
+                .unwrap()
+                .insert(font.clone(), font_key);
+            return Some(font_key);
+        }
+
+        None
     }
 
-    fn resolve_fallback(
+    fn select_fallback(
         &self,
         character: char,
-        excluded: &[fontdb::ID],
-        database: &mut Arc<fontdb::Database>,
-    ) -> Option<fontdb::ID> {
+        font: &Font,
+        used: &[resvg::usvg::FontKey],
+    ) -> Option<resvg::usvg::FontKey> {
+        if let Some(key_set) = self
+            .fallback_cache
+            .lock()
+            .unwrap()
+            .get(&(character, font.clone()))
         {
-            let font_cache = self.fallback_font_cache.lock().unwrap();
-            if let Some(font_id) = font_cache
-                .get(&character)
-                .into_iter()
-                .flatten()
-                .filter_map(|data_and_index| get_or_load_font(data_and_index, database))
-                .find(|font_id| !excluded.contains(font_id))
-            {
-                return Some(font_id);
+            let used_hashset = FxHashSet::from_iter(used.iter().cloned());
+            if let Some(valid_key) = key_set.difference(&used_hashset).next() {
+                return Some(*valid_key);
             }
         }
+
         let fallback_options =
             FallbackFontSelectionOptions::new(character, None, Language::UNKNOWN);
 
@@ -241,23 +211,30 @@ impl FontResolver for SvgFontResolver {
                     continue;
                 };
 
-                let Some(id) = get_or_load_font(data_and_index, database) else {
-                    continue;
-                };
+                let mut database = self.database.lock().unwrap();
+                database.push(data_and_index.clone());
+                let font_key = FontKey((database.len() - 1) as u64);
 
-                if excluded.contains(&id) {
-                    continue;
-                }
+                let mut fallback_cache = self.fallback_cache.lock().unwrap();
+                let entry = fallback_cache.entry((character, font.clone())).or_default();
+                entry.insert(font_key);
 
-                self.fallback_font_cache
-                    .lock()
-                    .unwrap()
-                    .entry(character)
-                    .or_default()
-                    .push(data_and_index.clone());
-                return Some(id);
+                return Some(font_key);
             }
         }
         None
     }
+
+    fn load(&self, key: resvg::usvg::FontKey) -> Option<resvg::usvg::FontData> {
+        self.database
+            .lock()
+            .unwrap()
+            .get(key.0 as usize)
+            .map(|data_and_index| resvg::usvg::FontData {
+                data: Arc::new(data_and_index.data.clone()),
+                index: data_and_index.index,
+            })
+    }
 }
+
+impl FontResolver for SvgFontResolver {}

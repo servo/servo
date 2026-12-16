@@ -209,6 +209,142 @@ skip = [
 ]
 
 # github.com organizations to allow git sources for
+[bans]
+external-default-features = "allow"
+highlight = "all"
+multiple-versions = "deny"
+wildcards = "allow"
+workspace-default-features = "allow"
+
+# List of crates that are allowed. Use with care!
+allow = []
+
+# List of crates to deny:
+deny = [
+    "num",
+]
+
+# List of crates to skip for the duplicate check:
+skip = [
+    "base64",
+    "bitflags",
+    "cookie",
+    "redox_syscall",
+
+    # New versions of these dependencies is pulled in by GStreamer / GLib.
+    "itertools",
+
+    # Duplicated by ndk and ndk-sys that are still on 0.3.1
+    "jni-sys",
+
+    # Duplicated by egui
+    "foldhash",
+
+    # Duplicated by winit.
+    "windows-sys",
+
+    # Duplicated by quite a few crates. The ecosystem seems
+    # to be upgrading slowly.
+    "windows-link",
+
+    # Duplicated by gilrs.
+    "core-foundation",
+
+    # wgpu crates still depend on 1.1.0
+    "rustc-hash",
+
+    # wgpu depends on thiserror 2, while rest is still on 1
+    "thiserror",
+    "thiserror-impl",
+
+    # duplicated by winit
+    "block2",
+    "objc2-app-kit",
+    "objc2-foundation",
+    "objc2",
+
+    # duplicated by tungstenite
+    "getrandom",
+    "rand",
+    "rand_core",
+    "sha1",
+
+    # duplicated by blurz/blurmock
+    "hex",
+
+    # duplciated by rustix
+    "linux-raw-sys",
+
+    # duplicated by async-io
+    "rustix",
+
+    # duplicated by sea-query
+    "heck",
+
+    # duplicated by bindgen as build dependency
+    # Remove when cexpr updates its nom version
+    # and bindgen updates the cexpr version
+    "nom",
+
+    # Dependency by quick_cache and other
+    "hashbrown",
+
+    # The following 5 duplicates were introduced when Servo's CI was failing to
+    # detect duplicates introduced in automatic dependabot PRs (#38945). They
+    # are added here to allow the fix for this issue to land as a priority.
+    # These need to be investigated separately to see if the duplication can be
+    # avoided.
+    "libloading",
+
+    # Duplicated by wgpu/egui+dependencies
+    "objc2-ui-kit",
+    "read-fonts",
+    "skrifa",
+    "vello_common",
+    "vello_cpu",
+    "fearless_simd",
+    "harfrust",
+
+    # Duplicated by resvg/image
+    "roxmltree",
+    "tiny-skia",
+    "tiny-skia-path",
+
+    # Duplicated by content-security-policy
+    "sha2",
+
+    # Duplicated by sha1 and sha2, which are duplicated by tungstenite
+    # and content-security-policy.
+    "cpufeatures",
+    "crypto-common",
+    "digest",
+    "block-buffer",
+
+    # Duplicated by bindgen
+    "shlex",
+
+    # duplicated by mozjs which brings in new versions
+    "anstream",
+    "anstyle-parse",
+    "syn",
+    "toml",
+    "toml_datetime",
+    "winnow",
+
+    # Duplicated by serde_with crate (proc macro helpers, so no binary size increase)
+    "darling",
+    "darling_core",
+    "darling_macro",
+
+    # env_logger still uses jiff 0.2
+    "jiff",
+    "jiff-core",
+
+    # duplicated by wgpu
+    "glow",
+]
+
+# github.com organizations to allow git sources for
 [sources.allow-org]
 github = [
     "servo",
