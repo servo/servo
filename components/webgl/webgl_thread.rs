@@ -3935,8 +3935,12 @@ mod tests {
         ];
         let white = || vec![u8::MAX; 4];
         for format in formats {
-            let float =
-                image_to_tex_image_data(PixelFormat::RGBA8, format, TexDataType::Float, white());
+            let float = image_to_tex_image_data(
+                PixelFormat::RGBA8,
+                format,
+                TexDataType::Float,
+                white().into(),
+            );
             assert!(
                 float
                     .chunks(4)
@@ -3947,7 +3951,7 @@ mod tests {
                 PixelFormat::RGBA8,
                 format,
                 TexDataType::HalfFloat,
-                white(),
+                white().into(),
             );
             assert!(
                 half.chunks(2)
