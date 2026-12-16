@@ -83,6 +83,10 @@ pub(crate) struct OneshotTimers {
     js_timers: JsTimers,
     next_timer_handle: Cell<OneshotTimerHandle>,
     timers: DomRefCell<VecDeque<OneshotTimer>>,
+    /// We need to keep all due timer callbacks of the same batch so that
+    /// `unschedule_callback` can find them during `clearTimeout`. It's step 9.2
+    /// of <https://html.spec.whatwg.org/multipage/#timer-initialisation-steps>
+    due_timers: DomRefCell<VecDeque<OneshotTimer>>,
     suspended_since: Cell<Option<Instant>>,
     /// Initially 0, increased whenever the associated document is reactivated
     /// by the amount of ms the document was inactive. The current time can be
@@ -285,6 +289,7 @@ impl OneshotTimers {
             runsteps_queues: Default::default(),
             next_runsteps_key: Cell::new(1),
             runsteps_start_seq: Cell::new(0),
+            due_timers: DomRefCell::new(VecDeque::new()),
         }
     }
 
@@ -433,11 +438,24 @@ impl OneshotTimers {
         let was_next = self.is_next_timer(handle);
 
         self.timers.borrow_mut().retain(|t| t.data.handle != handle);
+        self.due_timers
+            .borrow_mut()
+            .retain(|t| t.data.handle != handle);
 
         if was_next {
             self.invalidate_expected_event_id();
             self.schedule_timer_call();
         }
+    }
+
+    /// Takes the first due timer from the front and returns it rooted. `None`
+    /// if there are no more callbacks. This way the callback remains accounted
+    /// for until it runs and a `clearTimeout` can unschedule it if it did not
+    /// run yet.
+    #[cfg_attr(crown, expect(crown::unrooted_must_root))]
+    fn take_and_root_next_timer(&self, cx: &JSContext) -> Option<RootedOneshotTimer> {
+        let timer = self.due_timers.borrow_mut().pop_front()?;
+        Some(timer.root(cx))
     }
 
     fn is_next_timer(&self, handle: OneshotTimerHandle) -> bool {
@@ -471,25 +489,27 @@ impl OneshotTimers {
 
         // select timers to run to prevent firing timers
         // that were installed during fire of another timer
-        let timers_to_run = {
+        {
             let mut timers = self.timers.borrow_mut();
-            let mut timers_to_run = Vec::with_capacity(timers.len());
+            let mut due_timers = self.due_timers.borrow_mut();
             loop {
                 if timers.is_empty() || timers.back().unwrap().data.scheduled_for > base_time {
                     break;
                 }
 
-                timers_to_run.push(timers.pop_back().unwrap().root(cx));
+                due_timers.push_back(timers.pop_back().unwrap());
             }
-            timers_to_run
-        };
+        }
 
-        for timer in timers_to_run {
+        // A callback can cancel a timer from the same batch, so we take one at
+        // a time.
+        while let Some(timer) = self.take_and_root_next_timer(cx) {
             // Since timers can be coalesced together inside a task,
             // this loop can keep running, including after an interrupt of the JS,
             // and prevent a clean-shutdown of a JS-running thread.
             // This check prevents such a situation.
             if !self.global_scope.can_continue_running() {
+                self.due_timers.borrow_mut().clear();
                 return;
             }
             match &timer.callback {
