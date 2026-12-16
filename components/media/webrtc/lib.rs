@@ -55,7 +55,7 @@ pub trait WebRtcControllerBackend: Send {
     ) -> WebRtcResult;
     fn create_answer(
         &mut self,
-        cb: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
+        callback: Box<dyn FnOnce(SessionDescription) + Send + 'static>,
     ) -> WebRtcResult;
     fn add_stream(&mut self, stream: &MediaStreamId) -> WebRtcResult;
 
