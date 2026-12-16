@@ -284,7 +284,7 @@ impl Painter {
             rendering_context,
             needs_repaint: Cell::default(),
             pending_frames: Default::default(),
-            screenshot_taker: Default::default(),
+            screenshot_taker: ScreenshotTaker::new(paint.pending_callbacks.clone()),
             refresh_driver,
             animation_refresh_driver_observer,
             webrender_renderer: Some(webrender_renderer),
@@ -1346,6 +1346,8 @@ impl Painter {
     }
 
     pub(crate) fn remove_webview(&mut self, webview_id: WebViewId) {
+        self.screenshot_taker
+            .fail_requests_for_removed_webview(webview_id);
         let Some(webview_renderer) = self.webview_renderers.remove(&webview_id) else {
             warn!("Tried removing unknown WebView: {webview_id:?}");
             return;

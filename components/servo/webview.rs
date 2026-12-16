@@ -156,6 +156,7 @@ impl Drop for WebViewInner {
             .constellation_proxy()
             .send(EmbedderToConstellationMessage::CloseWebView(self.id));
         self.servo.paint_mut().remove_webview(self.id);
+        self.servo.run_pending_paint_callbacks();
     }
 }
 
@@ -783,6 +784,7 @@ impl WebView {
     /// Paint the contents of this [`WebView`] into its [`RenderingContext`].
     pub fn paint(&self) {
         self.servo().paint().render(self.id());
+        self.servo().run_pending_paint_callbacks();
     }
 
     /// Get the [`UserContentManager`] associated with this [`WebView`].
