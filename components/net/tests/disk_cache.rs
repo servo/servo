@@ -199,7 +199,7 @@ fn removed_element_is_first_added() {
     servo_config::prefs::set(Preferences {
         network_http_cache_size: 1,
         network_http_disk_cache_enabled: true,
-        network_http_disk_cache_size: serialized_size as u64 + 1, // we store 10 bytes per request but a request is this large
+        network_http_disk_cache_size: serialized_size as u64 + 8,
         ..Default::default()
     });
 
