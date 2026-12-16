@@ -104,6 +104,7 @@ impl FileInputType {
         }
 
         self.set_files(&FileList::new(cx, &window, files));
+        input.value_changed(cx, true);
         input.fire_value_change_events(cx, ValueChangeEvents::Input | ValueChangeEvents::Change);
     }
 }
