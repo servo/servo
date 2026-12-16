@@ -1403,7 +1403,7 @@ impl XMLHttpRequest {
         let mime = normalize_type_string(&self.final_mime_type().to_string());
 
         // Step 3, 4
-        let bytes = self.response.borrow().to_vec();
+        let bytes = self.response.borrow().clone().freeze();
         let blob = Blob::new(cx, &self.global(), BlobImpl::new_from_bytes(bytes, mime));
         self.response_blob.set(Some(&blob));
         blob

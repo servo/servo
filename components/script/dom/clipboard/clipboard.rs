@@ -4,6 +4,7 @@
 
 use std::str::FromStr;
 
+use bytes::Bytes;
 use data_url::mime::Mime;
 use dom_struct::dom_struct;
 use embedder_traits::EmbedderMsg;
@@ -158,7 +159,7 @@ impl ClipboardMethods<crate::DomTypeHolder> for Clipboard {
                 let text_blob = Blob::new(
                     cx,
                     &global,
-                    BlobImpl::new_from_bytes(bytes, "text/plain;charset=utf-8".into()),
+                    BlobImpl::new_from_bytes(Bytes::from_owner(bytes), "text/plain;charset=utf-8".into()),
                 );
 
                 // Step 3.3.3 Add textBlob to itemList.
@@ -274,7 +275,8 @@ fn write_blobs_and_option_to_the_clipboard(
             window.webview_id(),
             String::from_utf8(
                 item.get_bytes()
-                    .expect("No bytes found for Blob created by caller"),
+                    .expect("No bytes found for Blob created by caller")
+                    .to_vec(),
             )
             .expect("DOMString contained invalid bytes"),
         ));

@@ -8,6 +8,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use bytes::Bytes;
 use malloc_size_of_derive::MallocSizeOf;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
@@ -45,7 +46,7 @@ pub struct BlobBuf {
     /// Size of content in bytes
     pub size: u64,
     /// Content of blob
-    pub bytes: Vec<u8>,
+    pub bytes: Bytes,
 }
 
 /// Parse URL as Blob URL scheme's definition

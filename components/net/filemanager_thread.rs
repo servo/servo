@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{self, AtomicBool, AtomicUsize, Ordering};
 
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use embedder_traits::{
     EmbedderControlId, EmbedderControlResponse, FilePickerRequest, GenericEmbedderProxy,
     SelectedFile,
@@ -704,7 +704,7 @@ impl FileManagerStore {
                     filename: None,
                     type_string: buf.type_string,
                     size: range.len() as u64,
-                    bytes: buf.bytes.index(range).to_vec(),
+                    bytes: buf.bytes.slice(range),
                 };
 
                 let _ = sender.send(Ok(ReadFileProgress::Meta(buf)));
@@ -904,7 +904,7 @@ async fn read_file_in_chunks(
     type_string: String,
 ) {
     // First chunk
-    let mut buf = vec![0; FILE_CHUNK_SIZE];
+    let mut buf = BytesMut::zeroed(FILE_CHUNK_SIZE);
     match file.read(&mut buf).await {
         Ok(n) => {
             buf.truncate(n);
@@ -912,7 +912,7 @@ async fn read_file_in_chunks(
                 filename: opt_filename,
                 type_string,
                 size: size as u64,
-                bytes: buf,
+                bytes: buf.freeze(),
             };
             let _ = sender.send(Ok(ReadFileProgress::Meta(blob_buf)));
         },

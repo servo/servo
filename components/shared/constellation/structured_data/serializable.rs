@@ -10,6 +10,7 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 
+use bytes::Bytes;
 use euclid::default::Transform3D;
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::filemanager_thread::RelativePos;
@@ -204,13 +205,13 @@ impl BroadcastClone for SerializableFileList {
 pub struct FileBlob {
     id: Uuid,
     name: Option<PathBuf>,
-    cache: RefCell<Option<Vec<u8>>>,
+    cache: RefCell<Option<Bytes>>,
     size: u64,
 }
 
 impl FileBlob {
     /// Create a new file blob.
-    pub fn new(id: Uuid, name: Option<PathBuf>, cache: Option<Vec<u8>>, size: u64) -> FileBlob {
+    pub fn new(id: Uuid, name: Option<PathBuf>, cache: Option<Bytes>, size: u64) -> FileBlob {
         FileBlob {
             id,
             name,
@@ -225,12 +226,12 @@ impl FileBlob {
     }
 
     /// Get the cached file data, if any.
-    pub fn get_cache(&self) -> Option<Vec<u8>> {
+    pub fn get_cache(&self) -> Option<Bytes> {
         self.cache.borrow().clone()
     }
 
     /// Cache data.
-    pub fn cache_bytes(&self, bytes: Vec<u8>) {
+    pub fn cache_bytes(&self, bytes: Bytes) {
         *self.cache.borrow_mut() = Some(bytes);
     }
 
@@ -288,7 +289,7 @@ pub enum BlobData {
     /// File-based blob, whose content lives in the net process
     File(FileBlob),
     /// Memory-based blob, whose content lives in the script process
-    Memory(Vec<u8>),
+    Memory(Bytes),
     /// Sliced blob, including parent blob-id and
     /// relative positions of current slicing range,
     /// IMPORTANT: The depth of tree is only two, i.e. the parent Blob must be
@@ -298,7 +299,7 @@ pub enum BlobData {
 
 impl BlobImpl {
     /// Construct memory-backed BlobImpl
-    pub fn new_from_bytes(bytes: Vec<u8>, type_string: String) -> BlobImpl {
+    pub fn new_from_bytes(bytes: Bytes, type_string: String) -> BlobImpl {
         let blob_id = BlobId::new();
         let blob_data = BlobData::Memory(bytes);
         BlobImpl {
