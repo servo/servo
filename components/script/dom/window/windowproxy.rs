@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use std::ptr::{self, NonNull};
 use std::rc::Rc;
 
+use content_security_policy::NavigationCheckType;
 use content_security_policy::sandboxing_directive::SandboxingFlagSet;
 use dom_struct::dom_struct;
 use html5ever::local_name;
@@ -654,6 +655,7 @@ impl WindowProxy {
                     NavigationHistoryBehavior::Replace,
                     false,
                     load_data,
+                    NavigationCheckType::Other,
                 );
             }
         } else {
@@ -672,6 +674,7 @@ impl WindowProxy {
                     NavigationHistoryBehavior::Push,
                     false,
                     load_data,
+                    NavigationCheckType::Other,
                 );
             }
         }

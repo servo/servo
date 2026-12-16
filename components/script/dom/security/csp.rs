@@ -51,6 +51,7 @@ pub(crate) trait CspReporting {
         cx: &mut JSContext,
         global: &GlobalScope,
         load_data: &mut LoadData,
+        navigation_check_type: NavigationCheckType,
         element: Option<&Element>,
     ) -> bool;
     fn should_navigation_response_to_navigation_request_be_blocked(
@@ -138,6 +139,7 @@ impl CspReporting for Option<CspList> {
         cx: &mut JSContext,
         global: &GlobalScope,
         load_data: &mut LoadData,
+        navigation_check_type: NavigationCheckType,
         element: Option<&Element>,
     ) -> bool {
         let Some(csp_list) = self else {
@@ -159,10 +161,9 @@ impl CspReporting for Option<CspList> {
             integrity_metadata: String::new(),
             parser_metadata: ParserMetadata::None,
         };
-        // TODO: set correct navigation check type for form submission if applicable
         let (result, violations) = csp_list.should_navigation_request_be_blocked(
             &mut request,
-            NavigationCheckType::Other,
+            navigation_check_type,
             |script_source| {
                 // Step 4. Let convertedScriptSource be the result of executing
                 // Process value with a default policy algorithm, with the following arguments:

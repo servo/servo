@@ -4,6 +4,7 @@
 
 //! Defines shared hyperlink behaviour for `<link>`, `<a>`, `<area>` and `<form>` elements.
 
+use content_security_policy::NavigationCheckType;
 use html5ever::local_name;
 use js::context::JSContext;
 use malloc_size_of::malloc_size_of_is_0;
@@ -494,7 +495,14 @@ pub(crate) fn follow_hyperlink(
             document.creation_sandboxing_flag_set_considering_parent_iframe(),
         );
         debug!("following hyperlink to {}", load_data.url);
-        navigate(cx, target_window, history_handling, false, load_data);
+        navigate(
+            cx,
+            target_window,
+            history_handling,
+            false,
+            load_data,
+            NavigationCheckType::Other,
+        );
     };
 }
 

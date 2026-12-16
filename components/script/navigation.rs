@@ -9,6 +9,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use content_security_policy::NavigationCheckType;
 use content_security_policy::sandboxing_directive::SandboxingFlagSet;
 use crossbeam_channel::Sender;
 use embedder_traits::ViewportDetails;
@@ -44,6 +45,7 @@ use crate::dom::document::AbortReason;
 use crate::dom::element::Element;
 use crate::dom::html::htmliframeelement::HTMLIFrameElement;
 use crate::dom::node::node::NodeTraits;
+use crate::dom::security::csp::CspReporting;
 use crate::dom::window::Window;
 use crate::dom::windowproxy::WindowProxy;
 use crate::event_loop::script_thread::ScriptThread;
@@ -378,6 +380,7 @@ pub(crate) fn navigate(
     history_handling: NavigationHistoryBehavior,
     force_reload: bool,
     mut load_data: LoadData,
+    csp_navigation_type: NavigationCheckType,
 ) {
     let document = window.Document();
 
@@ -502,7 +505,7 @@ pub(crate) fn navigate(
             // Important re security. See https://github.com/servo/servo/issues/23373
             let target_window = target_window.root();
             let initiator_window = initiator_window.root();
-            if ScriptThread::navigate_to_javascript_url(cx, initiator_window.upcast(), target_window.upcast(), &mut load_data, None, None) {
+            if ScriptThread::navigate_to_javascript_url(cx, initiator_window.upcast(), target_window.upcast(), &mut load_data, csp_navigation_type, None, None) {
                 target_window
                     .as_global_scope()
                     .script_to_constellation_chan()
@@ -549,6 +552,36 @@ pub(crate) fn navigate(
         // TODO
         // Step 24.2.2. Abort these steps.
         return;
+    }
+
+    // <https://html.spec.whatwg.org/multipage/#create-navigation-params-by-fetching>
+    // If the result of should navigation request of type be blocked by Content
+    // Security Policy? given request and cspNavigationType is "Blocked", then set response
+    // to a network error and break.
+    //
+    // Note: The CSP list that applies here is the one of the source document (via
+    // sourceSnapshotParams's policy container). We perform this check before handing the
+    // load to the constellation, so that a blocked navigation request is never sent.
+    // TODO: This check should also run for each redirect of the navigation request.
+    if let Some(initiator_window) = load_data
+        .creator_pipeline_id
+        .and_then(ScriptThread::find_window)
+    {
+        let initiator_global = initiator_window.as_global_scope();
+        if initiator_global.call_on_csp_list(|csp_list| {
+            csp_list.should_navigation_request_be_blocked(
+                cx,
+                initiator_global,
+                &mut load_data,
+                csp_navigation_type,
+                None,
+            )
+        }) {
+            if window_proxy.parent().is_some() {
+                window_proxy.stop_delaying_load_events_mode();
+            }
+            return;
+        }
     }
 
     // Step 24.4. Queue a global task on the navigation and traversal task source given
