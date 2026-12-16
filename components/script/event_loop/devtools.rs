@@ -848,9 +848,10 @@ pub(crate) fn handle_get_unique_selector(
     }
     let selector = node
         .inclusive_ancestors(ShadowIncluding::Yes)
-        .filter_map(|ancestor| {
+        .map_while(|ancestor| {
             let Some(element) = ancestor.downcast::<Element>() else {
-                // TODO: figure out how to handle shadow roots here
+                // the walk stops at the document or the containing shadow root as Firefox does
+                // <https://searchfox.org/firefox-main/source/devtools/shared/inspector/css-logic.js#564>
                 return None;
             };
 
