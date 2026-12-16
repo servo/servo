@@ -275,7 +275,7 @@ impl DiskCache {
         let mut inner = self.inner.lock().await;
         let mut keys_to_delete = vec![];
         while self.max_size < inner.size {
-            if let Some(metadata) = inner.entries.pop_back() {
+            if let Some(metadata) = inner.entries.pop_front() {
                 keys_to_delete.push(metadata.key);
                 inner.size -= metadata.size;
             }
