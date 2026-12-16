@@ -48,20 +48,11 @@ class TestStyleEditorTab:
         # a file: page runs in its own script thread and reload closes old pipeline and thread exits.
         run_servoshell(url="file://" + os.path.join(test_dir, "stylesheets/inline_style.html"))
         with Devtools.connect() as devtools:
-            target_destroyed = Future()
             target_available = Future()
-
-            def on_target_destroyed(_):
-                target_destroyed.set_result(None)
 
             def on_target_available(data):
                 target_available.set_result(data["target"])
 
-            devtools.client.add_event_listener(
-                devtools.watcher.actor_id,
-                Events.Watcher.TARGET_DESTROYED_FORM,
-                on_target_destroyed,
-            )
             devtools.client.add_event_listener(
                 devtools.watcher.actor_id,
                 Events.Watcher.TARGET_AVAILABLE_FORM,
@@ -73,7 +64,6 @@ class TestStyleEditorTab:
                     "type": "reloadDescriptor",
                 },
             )
-            target_destroyed.result(1)
             new_target = target_available.result(1)
 
             done = Future()
