@@ -2338,6 +2338,8 @@ impl Element {
             };
             vtable_for(self.upcast()).attribute_mutated(cx, attr, attribute_mutation);
         }
+        self.upcast::<Node>()
+            .invalidate_svg_serialization_caches(cx.no_gc());
     }
 
     /// <https://dom.spec.whatwg.org/#concept-element-attributes-change>

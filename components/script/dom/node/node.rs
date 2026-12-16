@@ -122,6 +122,7 @@ use crate::dom::raredata::NodeRareData;
 use crate::dom::servoparser::html::HtmlSerialize;
 use crate::dom::servoparser::serialize_html_fragment;
 use crate::dom::shadowroot::shadowroot::{IsUserAgentWidget, ShadowRoot};
+use crate::dom::svg::svgsvgelement::SVGSVGElement;
 use crate::dom::text::Text;
 use crate::dom::traversal::LightDomNoGcTraversal;
 use crate::dom::types::{CDATASection, KeyboardEvent, ProcessingInstruction};
@@ -981,6 +982,18 @@ impl Node {
                 .restyle(no_gc, damage),
             _ => {},
         };
+    }
+
+    /// Drop cached serialization for every inline `<svg>` ancestor of this node.
+    /// Inline SVG is rasterized from a serialized copy of its subtree, so mutations
+    /// anywhere below an SVG root must invalidate that root's cached data URL (and
+    /// the caches of nested SVG roots, since they are part of the outer serialization).
+    pub(crate) fn invalidate_svg_serialization_caches(&self, no_gc: &NoGC) {
+        for ancestor in self.inclusive_ancestors(ShadowIncluding::No) {
+            if let Some(svg) = ancestor.downcast::<SVGSVGElement>() {
+                svg.invalidate_cached_serialized_subtree(no_gc);
+            }
+        }
     }
 
     /// The maximum version number of this node's descendants, including itself
@@ -4738,6 +4751,7 @@ impl VirtualMethods for Node {
 
         self.owner_doc_unrooted(cx.no_gc())
             .content_and_heritage_changed(cx.no_gc(), self);
+        self.invalidate_svg_serialization_caches(cx.no_gc());
     }
 
     fn moving_steps(&self, cx: &mut JSContext, context: &MoveContext) {

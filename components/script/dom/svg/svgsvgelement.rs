@@ -32,12 +32,10 @@ use crate::dom::bindings::str::DOMString;
 use crate::dom::console::Console;
 use crate::dom::document::Document;
 use crate::dom::element::attributes::storage::AttrRef;
-use crate::dom::element::{AttributeMutation, Element};
+use crate::dom::element::Element;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::node::virtualmethods::VirtualMethods;
-use crate::dom::node::{
-    ChildrenMutation, CloneChildrenFlag, Node, NodeDamage, NodeTraits, UnbindContext,
-};
+use crate::dom::node::{CloneChildrenFlag, Node, NodeDamage, NodeTraits, UnbindContext};
 use crate::dom::svg::svggraphicselement::SVGGraphicsElement;
 
 #[dom_struct]
@@ -102,6 +100,7 @@ impl SVGSVGElement {
             return;
         }
 
+        self.inline_computed_svg_styles(cx, &cloned_node);
         self.process_use_elements(cx, &cloned_node);
 
         let Ok(xml_source) = cloned_node.xml_serialize(TraversalScope::IncludeNode) else {
@@ -116,6 +115,138 @@ impl SVGSVGElement {
             Ok(url) => *self.cached_serialized_data_url.borrow_mut() = Some(Ok(url)),
             Err(error) => error!("Unable to parse serialized SVG data url: {error}"),
         };
+    }
+
+    /// Inline the computed values of the SVG presentation properties into the cloned
+    /// elements. Inline SVG is rasterized from this serialized subtree alone, where the
+    /// document stylesheets are not available, so without this author CSS rules never
+    /// reach the rendered SVG.
+    fn inline_computed_svg_styles(&self, cx: &mut JSContext, cloned_root: &Node) {
+        use style::properties::{LonghandId, PropertyDeclarationId};
+
+        // These longhands are derived from SVG presentation attributes by
+        // SVGElement::synthesize_presentational_hints, so their computed values are
+        // authoritative for both attributes and author CSS.
+        const SYNTHESIZED_PROPERTIES: &[(&str, LonghandId)] = &[
+            ("fill", LonghandId::Fill),
+            ("fill-opacity", LonghandId::FillOpacity),
+            ("fill-rule", LonghandId::FillRule),
+            ("stroke", LonghandId::Stroke),
+            ("stroke-width", LonghandId::StrokeWidth),
+            ("stroke-linecap", LonghandId::StrokeLinecap),
+            ("stroke-linejoin", LonghandId::StrokeLinejoin),
+            ("stroke-dasharray", LonghandId::StrokeDasharray),
+            ("stroke-dashoffset", LonghandId::StrokeDashoffset),
+            ("stroke-miterlimit", LonghandId::StrokeMiterlimit),
+            ("stroke-opacity", LonghandId::StrokeOpacity),
+            // Do not inline `display`: SVG descendants are computed as `display: none`
+            // because they are painted as part of the serialized SVG image, not laid out.
+            ("visibility", LonghandId::Visibility),
+            ("opacity", LonghandId::Opacity),
+            ("color", LonghandId::Color),
+        ];
+        // Typographic attributes are not synthesized from presentation attributes, so
+        // only inline them when the element has no corresponding attribute; otherwise
+        // the initial computed value would override the attribute in the rasterizer.
+        const TYPOGRAPHIC_PROPERTIES: &[(&str, LonghandId)] = &[
+            ("font-family", LonghandId::FontFamily),
+            ("font-size", LonghandId::FontSize),
+            ("font-style", LonghandId::FontStyle),
+            ("font-weight", LonghandId::FontWeight),
+            ("letter-spacing", LonghandId::LetterSpacing),
+            ("word-spacing", LonghandId::WordSpacing),
+        ];
+
+        let original_nodes: Vec<DomRoot<Node>> = self
+            .upcast::<Node>()
+            .traverse_preorder(ShadowIncluding::No)
+            .collect();
+        let cloned_nodes: Vec<DomRoot<Node>> =
+            cloned_root.traverse_preorder(ShadowIncluding::No).collect();
+        for (original_node, cloned_node) in original_nodes.iter().zip(cloned_nodes.iter()) {
+            let Some(original_element) = original_node.downcast::<Element>() else {
+                continue;
+            };
+            let Some(cloned_element) = cloned_node.downcast::<Element>() else {
+                continue;
+            };
+            if original_element.namespace() != &ns!(svg) {
+                continue;
+            }
+            let Some(style) = original_element.style_without_reflow() else {
+                continue;
+            };
+
+            let mut declarations = String::new();
+            for &(name, longhand) in SYNTHESIZED_PROPERTIES {
+                let value =
+                    style.computed_value_to_string(PropertyDeclarationId::Longhand(longhand));
+                let value = if name == "fill" || name == "stroke" {
+                    let Some(value) = Self::localize_svg_paint_url(&value) else {
+                        continue;
+                    };
+                    value
+                } else {
+                    value
+                };
+                if value.is_empty() {
+                    continue;
+                }
+                declarations.push_str(name);
+                declarations.push(':');
+                declarations.push_str(&value);
+                declarations.push(';');
+            }
+            for &(name, longhand) in TYPOGRAPHIC_PROPERTIES {
+                if original_element.has_attribute(&LocalName::from(name)) {
+                    continue;
+                }
+                let value =
+                    style.computed_value_to_string(PropertyDeclarationId::Longhand(longhand));
+                if value.is_empty() {
+                    continue;
+                }
+                declarations.push_str(name);
+                declarations.push(':');
+                declarations.push_str(&value);
+                declarations.push(';');
+            }
+            if declarations.is_empty() {
+                continue;
+            }
+
+            let mut style_attr = cloned_element
+                .get_string_attribute(&local_name!("style"))
+                .str()
+                .to_owned();
+            if !style_attr.is_empty() && !style_attr.ends_with(';') {
+                style_attr.push(';');
+            }
+            style_attr.push_str(&declarations);
+            cloned_element.set_attribute(cx, &local_name!("style"), AttrValue::String(style_attr));
+        }
+    }
+
+    /// Stylo serializes computed url() values as absolute URLs, while the SVG rasterizer
+    /// resolves paint servers by local fragment identifier. Rewrite fragment URLs back to
+    /// url(#id) and skip URLs that cannot refer to an element in this SVG.
+    fn localize_svg_paint_url(value: &str) -> Option<String> {
+        let Some(rest) = value.strip_prefix("url(") else {
+            return Some(value.to_owned());
+        };
+        let close = rest.find(')')?;
+        let raw_url = rest[..close].trim();
+        let suffix = &rest[close + 1..];
+        let (quote, url) = if raw_url.len() >= 2
+            && ((raw_url.starts_with('"') && raw_url.ends_with('"'))
+                || (raw_url.starts_with('\'') && raw_url.ends_with('\'')))
+        {
+            (&raw_url[..1], &raw_url[1..raw_url.len() - 1])
+        } else {
+            ("", raw_url)
+        };
+        let fragment = url.rfind('#')?;
+        Some(format!("url({quote}{}{quote}){suffix}", &url[fragment..]))
     }
 
     fn process_use_elements(&self, cx: &mut JSContext, root_node: &Node) {
@@ -169,6 +300,10 @@ impl SVGSVGElement {
             None,
         );
         let _ = root_node.AppendChild(cx, &cloned_node);
+    }
+
+    pub(crate) fn invalidate_cached_serialized_subtree(&self, no_gc: &NoGC) {
+        self.invalidate_cached_serialized_subtree_and_rasterization_result(no_gc);
     }
 
     fn invalidate_cached_serialized_subtree_and_rasterization_result(&self, no_gc: &NoGC) {
@@ -250,19 +385,6 @@ impl VirtualMethods for SVGSVGElement {
         Some(self.upcast::<SVGGraphicsElement>() as &dyn VirtualMethods)
     }
 
-    fn attribute_mutated(
-        &self,
-        cx: &mut js::context::JSContext,
-        attr: AttrRef<'_>,
-        mutation: AttributeMutation,
-    ) {
-        self.super_type()
-            .unwrap()
-            .attribute_mutated(cx, attr, mutation);
-
-        self.invalidate_cached_serialized_subtree_and_rasterization_result(cx.no_gc());
-    }
-
     fn attribute_affects_presentational_hints(&self, attr: AttrRef<'_>) -> bool {
         match attr.local_name() {
             &local_name!("width") | &local_name!("height") => true,
@@ -311,14 +433,6 @@ impl VirtualMethods for SVGSVGElement {
                 .unwrap()
                 .parse_plain_attribute(name, value),
         }
-    }
-
-    fn children_changed(&self, cx: &mut JSContext, mutation: &ChildrenMutation) {
-        if let Some(super_type) = self.super_type() {
-            super_type.children_changed(cx, mutation);
-        }
-
-        self.invalidate_cached_serialized_subtree_and_rasterization_result(cx.no_gc());
     }
 
     fn unbind_from_tree(&self, cx: &mut js::context::JSContext, context: &UnbindContext<'_>) {
