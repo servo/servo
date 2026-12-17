@@ -217,7 +217,7 @@ impl DiskCache {
             .filter(|cached_resource| cached_resource.is_done())
             .collect();
         let Ok(data) = postcard::to_vec(&*data_to_serialize) else {
-            error!("Could not deserialize value");
+            error!("Could not serialize value");
             return;
         };
 
