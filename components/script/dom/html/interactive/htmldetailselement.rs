@@ -2,13 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::cell::{Cell, Ref};
+use std::cell::Ref;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;
 
 use dom_struct::dom_struct;
-use html5ever::{LocalName, Prefix, local_name, ns};
+use html5ever::{LocalName, Prefix, local_name};
 use js::context::JSContext;
 use js::rust::HandleObject;
 use script_bindings::cell::DomRefCell;
@@ -38,7 +38,7 @@ use crate::dom::node::{
 use crate::dom::shadowroot::ShadowRoot;
 use crate::dom::shadowroot::ua_shadowroot::{CreateUAShadowRootForSelf, UAShadowRoot};
 use crate::dom::text::Text;
-use crate::dom::toggleevent::ToggleEvent;
+use crate::dom::toggleevent::{ToggleEvent, ToggleTaskId, ToggleTaskTracker};
 
 /// The summary that should be presented if no `<summary>` element is present
 static DEFAULT_SUMMARY: &str = "Details";
@@ -100,7 +100,8 @@ impl UAShadowRoot<ShadowTree> for HTMLDetailsElement {
 #[dom_struct]
 pub(crate) struct HTMLDetailsElement {
     htmlelement: HTMLElement,
-    toggle_counter: Cell<u32>,
+    /// <https://html.spec.whatwg.org/multipage/#details-toggle-task-tracker>
+    toggle_task_tracker: DomRefCell<Option<ToggleTaskTracker>>,
 
     /// Represents the UA widget for the details element
     shadow_tree: DomRefCell<Option<ShadowTree>>,
@@ -179,7 +180,7 @@ impl HTMLDetailsElement {
     ) -> HTMLDetailsElement {
         HTMLDetailsElement {
             htmlelement: HTMLElement::new_inherited(local_name, prefix, document),
-            toggle_counter: Cell::new(0),
+            toggle_task_tracker: Default::default(),
             shadow_tree: Default::default(),
         }
     }
@@ -347,6 +348,79 @@ impl HTMLDetailsElement {
             }
         }
     }
+
+    /// <https://html.spec.whatwg.org/multipage/#queue-a-details-toggle-event-task>
+    fn queue_details_toggle_event_task(
+        &self,
+        cx: &mut JSContext,
+        old_state: &'static str,
+        new_state: &'static str,
+    ) {
+        let old_state = {
+            let mut old_state = old_state;
+
+            // Step 1. If element's details toggle task tracker is not null, then:
+            let mut tracker = self.toggle_task_tracker.safe_borrow_mut(cx.no_gc());
+            if let Some(existing_tracker) = tracker.as_ref() {
+                // Step 1.1. Set oldState to element's details toggle task tracker's old state.
+                old_state = existing_tracker.old_state;
+
+                // Step 1.2. Remove element's details toggle task tracker's task from its task queue.
+                // Step 1.3. Set element's details toggle task tracker to null.
+                //
+                // We only run a toggle task when the task tracker holds the id. That means we
+                // effectively remove the task from the queue by clearing the task tracker.
+                *tracker = None;
+            }
+
+            old_state
+        };
+
+        // Step 2. Queue an element task given the DOM manipulation task source and element to run
+        // the following steps:
+        let task = ToggleTaskId::next();
+        let this = Trusted::new(self);
+        self.owner_global()
+            .task_manager()
+            .dom_manipulation_task_source()
+            .queue(task!(details_notification_task_steps: move |cx| {
+                let this = this.root();
+
+                {
+                    // Check if task has been removed from the queue.
+                    let mut tracker = this.toggle_task_tracker.safe_borrow_mut(cx.no_gc());
+                    if !tracker.as_ref().is_some_and(|tracker| tracker.can_task_run(task)) {
+                        return;
+                    }
+
+                    // Step 2.2. Set element's details toggle task tracker to null.
+                    //
+                    // We need to clear the toggle task tracker before step 2.1, as the event handler
+                    // might queue a new toggle event task, that would then be removed right away
+                    // after the event got handled.
+                    *tracker = None;
+                }
+
+                // Step 2.1. Fire an event named toggle at element, using ToggleEvent, with the
+                // oldState attribute initialized to oldState and the newState attribute
+                // initialized to newState.
+                let event = ToggleEvent::new(
+                    cx,
+                    this.global().as_window(),
+                    atom!("toggle"),
+                    EventBubbles::DoesNotBubble,
+                    EventCancelable::NotCancelable,
+                    DOMString::from_static(old_state),
+                    DOMString::from_static(new_state),
+                    None,
+                );
+                event.upcast::<Event>().fire(cx, this.upcast::<EventTarget>());
+            }));
+
+        // Step 3. Set element's details toggle task tracker to a struct with task set to the
+        // just-queued task and old state set to oldState.
+        *self.toggle_task_tracker.borrow_mut() = Some(ToggleTaskTracker { task, old_state });
+    }
 }
 
 impl HTMLDetailsElementMethods<crate::DomTypeHolder> for HTMLDetailsElement {
@@ -368,7 +442,7 @@ impl VirtualMethods for HTMLDetailsElement {
         Some(self.upcast::<HTMLElement>() as &dyn VirtualMethods)
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#the-details-element:concept-element-attributes-change-ext>
+    /// <https://html.spec.whatwg.org/multipage/#the-details-element:html-element-attribute-change-steps>
     fn attribute_mutated(
         &self,
         cx: &mut js::context::JSContext,
@@ -379,13 +453,8 @@ impl VirtualMethods for HTMLDetailsElement {
             .unwrap()
             .attribute_mutated(cx, attr, mutation);
 
-        // Step 1. If namespace is not null, then return.
-        if *attr.namespace() != ns!() {
-            return;
-        }
-
-        // Step 2. If localName is name, then ensure details exclusivity by closing the given element if needed
-        // given element.
+        // Step 1. If localName is name, then ensure details exclusivity by closing the given element
+        // if needed given element.
         if attr.local_name() == &local_name!("name") {
             let old_name = mutation.old_value(attr).map(|value| value.into());
 
@@ -416,57 +485,43 @@ impl VirtualMethods for HTMLDetailsElement {
 
             self.ensure_details_exclusivity(cx, ExclusivityConflictResolution::CloseThisElement);
         }
-        // Step 3. If localName is open, then:
-        else if attr.local_name() == &local_name!("open") {
-            self.update_shadow_tree_styles(cx);
 
-            let counter = self.toggle_counter.get().wrapping_add(1);
-            self.toggle_counter.set(counter);
-            let (old_state, new_state) = if self.Open() {
-                ("closed", "open")
-            } else {
-                ("open", "closed")
-            };
-
-            let this = Trusted::new(self);
-            self.owner_global()
-                .task_manager()
-                .dom_manipulation_task_source()
-                .queue(task!(details_notification_task_steps: move |cx| {
-                    let this = this.root();
-                    if counter == this.toggle_counter.get() {
-                        let event = ToggleEvent::new(
-                            cx,
-                            this.global().as_window(),
-                            atom!("toggle"),
-                            EventBubbles::DoesNotBubble,
-                            EventCancelable::NotCancelable,
-                            DOMString::from(old_state),
-                            DOMString::from(new_state),
-                            None,
-                        );
-                        let event = event.upcast::<Event>();
-                        event.fire(cx, this.upcast::<EventTarget>());
-                    }
-                }));
-            self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
-
-            // Step 3.2. If oldValue is null and value is not null, then ensure details exclusivity
-            // by closing other elements if needed given element.
-            let was_previously_closed = match mutation {
-                AttributeMutation::Set(old) => old.is_none(),
-                AttributeMutation::Removed => false,
-            };
-            if was_previously_closed && self.Open() {
-                self.ensure_details_exclusivity(
-                    cx,
-                    ExclusivityConflictResolution::CloseExistingOpenElement,
-                );
-            }
-
-            self.upcast::<Element>()
-                .set_open_state(cx.no_gc(), self.Open());
+        // Step 2. If localName is not open, then return.
+        if attr.local_name() != &local_name!("open") {
+            return;
         }
+
+        self.update_shadow_tree_styles(cx);
+        self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
+
+        // Step 3. If one of oldValue or value is null and the other is not null, then run the
+        // following details notification task steps:
+        if matches!(
+            mutation,
+            AttributeMutation::Set(None) | AttributeMutation::Removed
+        ) {
+            // Step 3.1. If oldValue is null, then queue a details toggle event task given element,
+            // "closed", and "open".
+            if matches!(mutation, AttributeMutation::Set(_)) {
+                self.queue_details_toggle_event_task(cx, "closed", "open");
+            }
+            // Step 3.2. Otherwise, queue a details toggle event task given element, "open", and "closed".
+            else {
+                self.queue_details_toggle_event_task(cx, "open", "closed");
+            }
+        }
+
+        // Step 4. If oldValue is null and value is not null, then ensure details exclusivity by
+        // closing other elements if needed given element.
+        if matches!(mutation, AttributeMutation::Set(None)) {
+            self.ensure_details_exclusivity(
+                cx,
+                ExclusivityConflictResolution::CloseExistingOpenElement,
+            );
+        }
+
+        self.upcast::<Element>()
+            .set_open_state(cx.no_gc(), self.Open());
     }
 
     fn children_changed(&self, cx: &mut JSContext, mutation: &ChildrenMutation) {

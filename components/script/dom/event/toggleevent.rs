@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::rust::HandleObject;
@@ -22,6 +24,37 @@ use crate::dom::event::{Event, EventBubbles, EventCancelable};
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::node::Node;
 use crate::dom::types::Window;
+
+/// <https://html.spec.whatwg.org/multipage/#toggle-task-tracker>
+#[derive(JSTraceable, MallocSizeOf)]
+pub(crate) struct ToggleTaskTracker {
+    /// <https://html.spec.whatwg.org/multipage/#toggle-task-task>
+    #[no_trace]
+    pub(crate) task: ToggleTaskId,
+    /// <https://html.spec.whatwg.org/multipage/#toggle-task-old-state>
+    #[ignore_malloc_size_of = "Static str"]
+    pub(crate) old_state: &'static str,
+}
+
+impl ToggleTaskTracker {
+    pub(crate) fn can_task_run(&self, task_id: ToggleTaskId) -> bool {
+        self.task == task_id
+    }
+}
+
+/// A unique identifier for a queued toggle event task.
+///
+/// Servo cannot remove a task from its task queue. Instead, a toggle event task only runs if the
+/// element's toggle task tracker still holds the id.
+#[derive(Clone, Copy, Eq, MallocSizeOf, PartialEq)]
+pub(crate) struct ToggleTaskId(u64);
+
+impl ToggleTaskId {
+    pub(crate) fn next() -> Self {
+        static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+        Self(NEXT_ID.fetch_add(1, Ordering::Relaxed))
+    }
+}
 
 #[dom_struct]
 pub(crate) struct ToggleEvent {
