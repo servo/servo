@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Lists: the outside marker gets aligned with first line</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#list-style-position-outside">
+<link rel="help" href="https://github.com/servo/servo/issues/50253">
+<link rel="match" href="outside-marker-with-padding-in-content-ref.html">
+
+<p>The test passes if the bullet is aligned with the "x".</p>
+
+<ul>
+  <li>
+    <div style="padding: 20px 0">x</div>
+  </li>
+</ul>
