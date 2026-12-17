@@ -22,18 +22,22 @@
 <input type="radio" id="second" checked name="group" />
 <input type="radio" id="third" required name="group1" />
 <input type="radio" id="fourth" name="group1" />
+<input type="radio" id="fifth" name="group" />
 
 <script>
   const first = document.getElementById("first");
   const second = document.getElementById("second");
   const third = document.getElementById("third");
   const fourth = document.getElementById("fourth");
+  const fifth = document.getElementById("fifth");
 
   test(() => {
     assert_equals(first.validity.valueMissing, false);
     assert_equals(second.validity.valueMissing, false);
+    assert_equals(fifth.validity.valueMissing, false);
     second.remove();
     assert_equals(first.validity.valueMissing, true);
+    assert_equals(fifth.validity.valueMissing, true);
   }, "valueMissing is true for all group members when checked group member is removed");
 
   test(() => {
