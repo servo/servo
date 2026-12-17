@@ -31,7 +31,6 @@ use net_traits::image_cache::{
     Image, ImageCacheResult, ImageOrMetadataAvailable, ImageResponse, PendingImageId,
 };
 use net_traits::request::InternalRequest;
-use pixels::PixelFormat;
 use rustc_hash::FxHashMap;
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::DocumentBinding::DocumentMethods;
@@ -724,13 +723,7 @@ impl DocumentEventHandler {
         let send_rasterized_cursor_image_to_embedder =
             |raster_image: &pixels::RasterImage| -> Cursor {
                 let frame = raster_image.first_frame();
-                let format = match raster_image.format {
-                    PixelFormat::K8 => embedder_traits::PixelFormat::K8,
-                    PixelFormat::KA8 => embedder_traits::PixelFormat::KA8,
-                    PixelFormat::RGB8 => embedder_traits::PixelFormat::RGB8,
-                    PixelFormat::RGBA8 => embedder_traits::PixelFormat::RGBA8,
-                    PixelFormat::BGRA8 => embedder_traits::PixelFormat::BGRA8,
-                };
+                let format = raster_image.format;
 
                 let embedder_image = embedder_traits::Image::new(
                     frame.width,

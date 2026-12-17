@@ -237,6 +237,7 @@ impl SharedWorkerGlobalScope {
                 insecure_requests_policy,
                 font_context,
                 Some(ScriptEventLoopSender::SharedWorker(own_sender.clone())),
+                image_cache.codec(),
             ),
             webview_id,
             task_queue: TaskQueue::new(receiver),
