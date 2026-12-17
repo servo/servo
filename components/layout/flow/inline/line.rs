@@ -36,9 +36,9 @@ use crate::positioned::{
 };
 use crate::style_ext::ComputedValuesExt;
 
-/// A block offset in the line that is an offset from the line-over edge. In some cases line-over is
-/// not block-start, so this type of offset must be handled differently from typical flow-relative
-/// offsets.
+/// A block axis offset in the line that is an offset from the line-over edge with increasing
+/// positives values moving toward the line-under edge. In some cases line-over is not block-start,
+/// so this type of offset must be handled differently from typical flow-relative offsets.
 #[derive(Copy, Clone)]
 pub(crate) struct LineRelativeBlockOffset(Au);
 
@@ -65,8 +65,8 @@ impl LineRelativeBlockOffset {
 #[derive(Clone, Copy)]
 pub(super) struct LineMetrics {
     /// The block offset of the line start in the containing
-    /// [`crate::flow::InlineFormattingContext`].
-    pub block_offset: Au,
+    /// [`crate::flow::InlineFormattingContext`] in flow-relative coordinates.
+    pub block_start_offset: Au,
 
     /// The block size of this line.
     pub block_size: Au,
@@ -82,12 +82,12 @@ pub(super) struct LineMetrics {
 
 impl LineMetrics {
     pub(crate) fn new(
-        block_start_position: Au,
+        block_start_offset: Au,
         effective_block_advance: &LineBlockSizes,
         writing_mode: WritingMode,
     ) -> Self {
         Self {
-            block_offset: block_start_position,
+            block_start_offset,
             block_size: effective_block_advance.resolve(),
             baseline_offset_from_line_over: effective_block_advance.find_baseline_offset(),
             line_over_is_block_end: writing_mode.contains(WritingMode::LINE_INVERTED),
@@ -111,7 +111,7 @@ impl LineMetrics {
     /// Get the baseline offset for this line in flow-relative coordinates relative to the block
     /// start of the containing inline formatting context.
     pub(crate) fn flow_relative_baseline_in_ifc(&self) -> Au {
-        self.block_offset +
+        self.block_start_offset +
             self.flow_relative_block_start(self.baseline_offset_from_line_over, Au::zero())
     }
 }
@@ -868,7 +868,7 @@ impl LineItemLayout<'_, '_> {
         // properties such as opacity & filters.
         let offset = LogicalVec2 {
             inline: Au::zero(),
-            block: -self.line_metrics.block_offset,
+            block: -self.line_metrics.block_start_offset,
         } - self.current_state.content_box_offset_in_line -
             self.cumulative_relative_offset;
         float.fragment.logical_rect.start_corner += offset;
@@ -882,7 +882,7 @@ impl LineItemLayout<'_, '_> {
         let content_rect = &mut block_level.logical_rect;
         // Block-level boxes are always placed at the logical origin of the line.
         content_rect.start_corner.inline -= self.current_state.content_box_offset_in_line.inline;
-        content_rect.start_corner.block -= self.line_metrics.block_offset;
+        content_rect.start_corner.block -= self.line_metrics.block_start_offset;
         self.current_state
             .fragments_and_logical_rect
             .push(block_level);
@@ -1025,7 +1025,7 @@ pub(super) struct AtomicLineItem {
 }
 
 impl AtomicLineItem {
-    /// Given the metrics for a line, our vertical alignment, find the block axi offset of this
+    /// Given the metrics for a line, our vertical alignment, find the block axis offset of this
     /// item's line-over edge relative to the container's line-over edge.
     fn calculate_line_over_offset(&self, line_metrics: &LineMetrics) -> LineRelativeBlockOffset {
         match self.fragment.style().get_baseline_shift() {
