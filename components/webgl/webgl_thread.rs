@@ -3514,16 +3514,10 @@ fn flip_pixels_y<'a>(
                 let top_start = row * stride;
                 let bottom_start = (height - 1 - row) * stride;
                 let (before_bottom, from_bottom) = pixels.split_at_mut(bottom_start);
-                let top = &mut before_bottom[top_start..top_start + stride];
-                let bottom = &mut from_bottom[..stride];
+                // Swap only the pixel data so padding bytes stay in place.
+                let top = &mut before_bottom[top_start..top_start + row_bytes];
+                let bottom = &mut from_bottom[..row_bytes];
                 top.swap_with_slice(bottom);
-            }
-
-            // Swapping whole rows can move non-zero bytes into the padding.
-            if row_padding > 0 {
-                for row in pixels.chunks_exact_mut(stride) {
-                    row[row_bytes..].fill(0);
-                }
             }
 
             Cow::Owned(pixels)
