@@ -770,28 +770,37 @@ pub struct DecodedRasterImage {
     pub loop_count: Option<Repeat>,
 }
 
-impl From<DecodedRasterImage> for Snapshot {
-    fn from(image: DecodedRasterImage) -> Self {
-        let size = Size2D::new(image.metadata.width, image.metadata.height);
-        let format = match image.format {
-            PixelFormat::BGRA8 => SnapshotPixelFormat::BGRA,
-            PixelFormat::RGBA8 => SnapshotPixelFormat::RGBA,
-            pixel_format => {
-                unimplemented!("unsupported pixel format ({pixel_format:?})");
-            },
-        };
+pub struct PixelFormatNotSupported;
 
+impl TryFrom<PixelFormat> for SnapshotPixelFormat {
+    type Error = PixelFormatNotSupported;
+
+    fn try_from(value: PixelFormat) -> Result<Self, Self::Error> {
+        match value {
+            PixelFormat::BGRA8 => Ok(SnapshotPixelFormat::BGRA),
+            PixelFormat::RGBA8 => Ok(SnapshotPixelFormat::RGBA),
+            _ => Err(PixelFormatNotSupported),
+        }
+    }
+}
+
+impl TryFrom<DecodedRasterImage> for Snapshot {
+    type Error = PixelFormatNotSupported;
+
+    fn try_from(image: DecodedRasterImage) -> Result<Self, Self::Error> {
+        let size = Size2D::new(image.metadata.width, image.metadata.height);
+        let format = image.format.try_into()?;
         let alpha_mode = SnapshotAlphaMode::Transparent {
             premultiplied: true,
         };
 
-        Snapshot::from_arc_vec(
+        Ok(Snapshot::from_arc_vec(
             size.cast(),
             format,
             alpha_mode,
             Arc::new(image.bytes),
             image.frames[0].byte_range.clone(),
-        )
+        ))
     }
 }
 

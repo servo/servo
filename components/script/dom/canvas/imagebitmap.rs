@@ -542,7 +542,10 @@ impl ImageBitmap {
 
                 // Step 6.4. Set imageBitmap's bitmap data to imageData, cropped
                 // to the source rectangle with formatting.
-                let snapshot: Snapshot = image.into();
+                let Ok(snapshot) = image.try_into() else {
+                    reject_promise_on_bitmap_task_source(&p);
+                    return p;
+                };
                 let Some(bitmap_data) =
                     ImageBitmap::crop_and_transform_bitmap_data(snapshot, sx, sy, sw, sh, options)
                 else {
