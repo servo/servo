@@ -6,7 +6,7 @@ use std::cmp::min;
 use std::sync::Arc;
 
 use dom_struct::dom_struct;
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use js::rust::{CustomAutoRooterGuard, HandleObject};
 use js::typedarray::{Float32, Float32Array, HeapFloat32Array};
 use script_bindings::cell::DomRefCell;
@@ -128,13 +128,13 @@ impl AudioBuffer {
     ) -> DomRoot<AudioBuffer> {
         let buffer = AudioBuffer::new_inherited(number_of_channels, length, sample_rate);
         let buffer = reflect_dom_object_with_proto(cx, Box::new(buffer), global, proto);
-        buffer.set_initial_data(initial_data);
+        buffer.set_initial_data(cx.no_gc(), initial_data);
         buffer
     }
 
     // Initialize the underlying channels data with initial data provided by
     // the user or silence otherwise.
-    fn set_initial_data(&self, initial_data: Option<&[Vec<f32>]>) {
+    fn set_initial_data(&self, no_gc: &NoGC, initial_data: Option<&[Vec<f32>]>) {
         let mut channels = ServoMediaAudioBuffer::new(
             self.number_of_channels as u8,
             self.length as usize,
@@ -146,7 +146,7 @@ impl AudioBuffer {
                 None => vec![0.; self.length as usize],
             };
         }
-        *self.shared_channels.borrow_mut() = Some(Arc::new(channels));
+        *self.shared_channels.safe_borrow_mut(no_gc) = Some(Arc::new(channels));
     }
 
     fn restore_js_channel_data(&self, cx: &mut JSContext) -> bool {

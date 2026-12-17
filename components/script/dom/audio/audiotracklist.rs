@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use dom_struct::dom_struct;
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object;
 
@@ -99,17 +99,19 @@ impl AudioTrackList {
         }));
     }
 
-    pub(crate) fn add(&self, track: &AudioTrack) {
-        self.tracks.borrow_mut().push(Dom::from_ref(track));
+    pub(crate) fn add(&self, no_gc: &NoGC, track: &AudioTrack) {
+        self.tracks
+            .safe_borrow_mut(no_gc)
+            .push(Dom::from_ref(track));
         track.add_track_list(self);
     }
 
-    pub(crate) fn clear(&self) {
+    pub(crate) fn clear(&self, no_gc: &NoGC) {
         self.tracks
             .borrow()
             .iter()
             .for_each(|t| t.remove_track_list());
-        self.tracks.borrow_mut().clear();
+        self.tracks.safe_borrow_mut(no_gc).clear();
     }
 }
 
