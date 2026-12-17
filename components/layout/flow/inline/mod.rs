@@ -97,8 +97,7 @@ use icu_segmenter::options::{LineBreakOptions, LineBreakStrictness, LineBreakWor
 use inline_box::{InlineBox, InlineBoxContainerState, InlineBoxIdentifier, InlineBoxes};
 use layout_api::LayoutNode;
 use line::{
-    AbsolutelyPositionedLineItem, AtomicLineItem, FloatLineItem, LineItem, LineItemLayout,
-    TextRunLineItem,
+    AbsolutelyPositionedLineItem, AtomicLineItem, FloatLineItem, LineItem, TextRunLineItem,
 };
 use malloc_size_of_derive::MallocSizeOf;
 use script::layout_dom::ServoLayoutNode;
@@ -131,6 +130,7 @@ use crate::context::LayoutContext;
 use crate::dom::WeakLayoutBox;
 use crate::dom_traversal::NodeAndStyleInfo;
 use crate::flow::float::{FloatBox, SequentialLayoutState};
+use crate::flow::inline::line::{LineItemLayout, LineMetrics, LineRelativeBlockOffset};
 use crate::flow::inline::shaping_queue::ShapingQueue;
 use crate::flow::inline::text_run::{
     CaretPlaceholder, FontAndScriptInfo, TextRunItem, TextRunSegment,
@@ -789,15 +789,15 @@ impl LineBlockSizes {
     ///  > to minimize the line box height. If such boxes are tall enough, there are multiple
     ///  > solutions and CSS 2 does not define the position of the line box's baseline (i.e.,
     ///  > the position of the strut, see below).
-    fn find_baseline_offset(&self) -> Au {
+    fn find_baseline_offset(&self) -> LineRelativeBlockOffset {
         match self.layout_bounds_size.as_ref() {
-            Some(size) => size.ascent,
+            Some(size) => LineRelativeBlockOffset::new(size.ascent),
             None => {
                 // This is the case mentioned above where there are multiple solutions.
                 // This code is putting the baseline roughly in the middle of the line.
                 let leading = self.resolve() -
                     (self.content_area_size.ascent + self.content_area_size.descent);
-                leading.scale_by(0.5) + self.content_area_size.ascent
+                LineRelativeBlockOffset::new(leading.scale_by(0.5) + self.content_area_size.ascent)
             },
         }
     }
@@ -1353,30 +1353,30 @@ impl InlineFormattingContextLayout<'_> {
             place_pending_floats(self, &mut line_to_layout.line_items);
         }
 
-        let start_position = LogicalVec2 {
-            block: block_start_position,
-            inline: inline_start_position,
-        };
-
-        let baseline_offset = effective_block_advance.find_baseline_offset();
         let start_positioning_context_length = self.positioning_context.len();
+        let line_metrics = LineMetrics::new(
+            block_start_position,
+            &effective_block_advance,
+            self.containing_block().style.writing_mode,
+        );
+
         let fragments = LineItemLayout::layout_line_items(
             self,
             line_to_layout.line_items,
-            start_position,
-            &effective_block_advance,
+            line_metrics,
+            inline_start_position,
             justification_adjustment,
             is_phantom_line,
             line_to_layout.for_block_level,
         );
 
         if !is_phantom_line {
-            let baseline = baseline_offset + block_start_position;
+            let baseline_in_ifc = line_metrics.flow_relative_baseline_in_ifc();
             self.placement_state
                 .inflow_baselines
                 .first
-                .get_or_insert(baseline);
-            self.placement_state.inflow_baselines.last = Some(baseline);
+                .get_or_insert(baseline_in_ifc);
+            self.placement_state.inflow_baselines.last = Some(baseline_in_ifc);
             self.placement_state
                 .next_in_flow_margin_collapses_with_parent_start_margin = false;
         }
