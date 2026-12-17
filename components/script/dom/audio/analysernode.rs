@@ -150,7 +150,7 @@ impl AnalyserNodeMethods<crate::DomTypeHolder> for AnalyserNode {
         // run whilst we're writing to it
         let dest = array.as_mut_slice_safe(no_gc);
         self.engine
-            .borrow_mut()
+            .safe_borrow_mut(no_gc)
             .fill_frequency_data(dest.unwrap_or(&mut []));
     }
 
@@ -160,7 +160,7 @@ impl AnalyserNodeMethods<crate::DomTypeHolder> for AnalyserNode {
         // run whilst we're writing to it
         let dest = array.as_mut_slice_safe(no_gc);
         self.engine
-            .borrow_mut()
+            .safe_borrow_mut(no_gc)
             .fill_byte_frequency_data(dest.unwrap_or(&mut []));
     }
 
@@ -185,13 +185,15 @@ impl AnalyserNodeMethods<crate::DomTypeHolder> for AnalyserNode {
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-analysernode-fftsize>
-    fn SetFftSize(&self, value: u32) -> Fallible<()> {
+    fn SetFftSize(&self, no_gc: &NoGC, value: u32) -> Fallible<()> {
         if !(32..=32768).contains(&value) || (value & (value - 1) != 0) {
             return Err(Error::IndexSize(Some(
                 "fftSize must be a power of two between 32 and 32768".into(),
             )));
         }
-        self.engine.borrow_mut().set_fft_size(value as usize);
+        self.engine
+            .safe_borrow_mut(no_gc)
+            .set_fft_size(value as usize);
         Ok(())
     }
 
@@ -211,13 +213,13 @@ impl AnalyserNodeMethods<crate::DomTypeHolder> for AnalyserNode {
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-analysernode-mindecibels>
-    fn SetMinDecibels(&self, value: Finite<f64>) -> Fallible<()> {
+    fn SetMinDecibels(&self, no_gc: &NoGC, value: Finite<f64>) -> Fallible<()> {
         if *value >= self.engine.borrow().get_max_decibels() {
             return Err(Error::IndexSize(Some(
                 "minDecibels must be less than maxDecibels".into(),
             )));
         }
-        self.engine.borrow_mut().set_min_decibels(*value);
+        self.engine.safe_borrow_mut(no_gc).set_min_decibels(*value);
         Ok(())
     }
 
@@ -227,13 +229,13 @@ impl AnalyserNodeMethods<crate::DomTypeHolder> for AnalyserNode {
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-analysernode-maxdecibels>
-    fn SetMaxDecibels(&self, value: Finite<f64>) -> Fallible<()> {
+    fn SetMaxDecibels(&self, no_gc: &NoGC, value: Finite<f64>) -> Fallible<()> {
         if *value <= self.engine.borrow().get_min_decibels() {
             return Err(Error::IndexSize(Some(
                 "maxDecibels must be greater than minDecibels".into(),
             )));
         }
-        self.engine.borrow_mut().set_max_decibels(*value);
+        self.engine.safe_borrow_mut(no_gc).set_max_decibels(*value);
         Ok(())
     }
 
@@ -243,13 +245,15 @@ impl AnalyserNodeMethods<crate::DomTypeHolder> for AnalyserNode {
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-analysernode-smoothingtimeconstant>
-    fn SetSmoothingTimeConstant(&self, value: Finite<f64>) -> Fallible<()> {
+    fn SetSmoothingTimeConstant(&self, no_gc: &NoGC, value: Finite<f64>) -> Fallible<()> {
         if *value < 0. || *value > 1. {
             return Err(Error::IndexSize(Some(
                 "smoothingTimeConstant must be between 0 and 1".into(),
             )));
         }
-        self.engine.borrow_mut().set_smoothing_constant(*value);
+        self.engine
+            .safe_borrow_mut(no_gc)
+            .set_smoothing_constant(*value);
         Ok(())
     }
 }
