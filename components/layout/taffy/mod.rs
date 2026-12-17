@@ -9,7 +9,6 @@ use app_units::Au;
 use malloc_size_of_derive::MallocSizeOf;
 use script::layout_dom::ServoLayoutNode;
 use servo_arc::Arc;
-use style::Atom;
 use style::context::SharedStyleContext;
 use style::properties::ComputedValues;
 pub(crate) use stylo_taffy::TaffyStyloStyle;
@@ -22,7 +21,7 @@ use crate::context::LayoutContext;
 use crate::dom::{LayoutBox, WeakLayoutBox};
 use crate::dom_traversal::{NodeAndStyleInfo, NonReplacedContents};
 use crate::formatting_contexts::IndependentFormattingContext;
-use crate::fragment_tree::{BoxFragment, FragmentChildren, FragmentFlags};
+use crate::fragment_tree::{BoxFragment, FragmentChildren, FragmentFlags, SpecificLayoutInfo};
 use crate::geom::{PhysicalPoint, PhysicalRect, PhysicalSize};
 use crate::layout_box_base::LayoutBoxBase;
 use crate::positioned::{AbsolutelyPositionedBox, PositioningContext};
@@ -187,24 +186,15 @@ impl TaffyItemBox {
     }
 }
 
-/// Details from Taffy grid layout that will be stored
-#[derive(Clone, Debug, MallocSizeOf)]
-pub(crate) struct SpecificTaffyGridInfo {
-    pub info: taffy::DetailedGridInfo<Atom>,
-}
-
-impl SpecificTaffyGridInfo {
-    fn from_detailed_grid_layout(grid_info: taffy::DetailedGridInfo<Atom>) -> Self {
-        Self { info: grid_info }
-    }
-
-    /// Resolve the grid area of an absolutely positioned grid item, returning a rectangle
-    /// relative to the grid container's content box.
+impl SpecificLayoutInfo {
+    /// Resolve the grid area of an absolutely positioned grid or grid lanes item, returning a
+    /// rectangle relative to the container's content box, or `None` if this is not the layout
+    /// info of a grid or grid lanes container.
     pub(crate) fn resolve_grid_area(
         &self,
         containing_block_fragment: &BoxFragment,
         item_style: &ComputedValues,
-    ) -> PhysicalRect<Au> {
+    ) -> Option<PhysicalRect<Au>> {
         // Fragment flags are not used when resolving the grid area, so empty flags are
         // sufficient here.
         let item_style = TaffyStyloStyle::new(item_style, FragmentFlags::empty());
@@ -230,16 +220,23 @@ impl SpecificTaffyGridInfo {
         };
 
         // Call into Taffy to resolve grid area
-        let area = self.info.resolve_absolute_grid_area(
-            item_style.grid_row(),
-            item_style.grid_column(),
-            direction,
-            padding_box,
-        );
+        let (grid_row, grid_column) = (item_style.grid_row(), item_style.grid_column());
+        let area = match self {
+            Self::Grid(grid_info) => {
+                grid_info.resolve_absolute_grid_area(grid_row, grid_column, direction, padding_box)
+            },
+            Self::GridLanes(grid_lanes_info) => grid_lanes_info.resolve_absolute_grid_area(
+                grid_row,
+                grid_column,
+                direction,
+                padding_box,
+            ),
+            _ => return None,
+        };
 
         // Convert grid area into a PhysicalRect, and adjust it to be relative to the content box.
         let containing_block_padding = containing_block_fragment.padding();
-        PhysicalRect::new(
+        Some(PhysicalRect::new(
             PhysicalPoint::new(
                 Au::from_f32_px(area.left) -
                     (containing_block_border.left + containing_block_padding.left),
@@ -250,6 +247,6 @@ impl SpecificTaffyGridInfo {
                 Au::from_f32_px(area.right - area.left),
                 Au::from_f32_px(area.bottom - area.top),
             ),
-        )
+        ))
     }
 }
