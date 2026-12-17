@@ -202,6 +202,7 @@ impl AudioParamMethods<crate::DomTypeHolder> for AudioParam {
 
     /// <https://webaudio.github.io/web-audio-api/#dom-audioparam-value>
     fn SetValue(&self, value: Finite<f32>) -> Fallible<()> {
+        self.check_automatic_makeup_gain()?;
         self.message_node(AudioNodeMessage::SetParam(
             self.param,
             UserAutomationEvent::SetValue(*value),
