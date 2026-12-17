@@ -266,6 +266,8 @@ pub(crate) enum ScriptType {
     Classic,
     Module,
     ImportMap,
+
+    WasmComponent,
 }
 
 #[derive(JSTraceable, MallocSizeOf)]
@@ -273,6 +275,7 @@ pub(crate) enum ScriptType {
 pub(crate) enum TracedScript {
     Classic(Box<ClassicScript>),
     Module(#[conditional_malloc_size_of] Rc<ModuleTree>),
+    WasmComponent(Vec<u8>),
 }
 
 #[expect(clippy::large_enum_variant)]
@@ -280,6 +283,8 @@ pub(crate) enum Script {
     Classic(RootedTraceableBox<ClassicScript>),
     Module(RootedTraceableBox<Rc<ModuleTree>>),
     ImportMap(Fallible<ImportMap>),
+
+    WasmComponent(Vec<u8>),
 }
 
 pub(crate) type TracedScriptResult = Result<TracedScript, ()>;
@@ -293,6 +298,7 @@ impl From<Script> for TracedScript {
             Script::ImportMap(_) => {
                 unreachable!("Import maps are executed immediately, traced variant is not needed")
             },
+            Script::WasmComponent(bytes) => TracedScript::WasmComponent(bytes),
         }
     }
 }
@@ -305,6 +311,7 @@ impl From<TracedScript> for Script {
                 Script::Classic(RootedTraceableBox::from_box(classic))
             },
             TracedScript::Module(module) => Script::Module(RootedTraceableBox::new(module)),
+            TracedScript::WasmComponent(bytes) => Script::WasmComponent(bytes),
         }
     }
 }
@@ -377,6 +384,13 @@ impl FetchResponseListener for ClassicContext {
         network_listener::submit_timing(cx, global, &self, &response, &timing);
 
         let elem = self.elem.root();
+
+        if matches!(elem.script_type(), Some(ScriptType::WasmComponent)) {
+            let wasm_bytes = self.data.to_vec();
+            *elem.result.borrow_mut() = Some(Ok(TracedScript::WasmComponent(wasm_bytes)));
+            elem.finish_fetching_a_script(cx, self.kind);
+            return;
+        }
 
         match (response.as_ref(), self.status.as_ref()) {
             (Err(error), _) | (_, Err(error)) => {
@@ -872,6 +886,17 @@ impl HTMLScriptElement {
                         encoding,
                     );
                 },
+                ScriptType::WasmComponent => {
+                    // Reuse Servo's fetch pipeline to fetch the raw bytes asynchronously
+                    fetch_a_classic_script(
+                        self,
+                        kind,
+                        url,
+                        cors_setting,
+                        script_fetch_options,
+                        encoding,
+                    );
+                },
                 ScriptType::Module => {
                     // If el does not have an integrity attribute, then set options's integrity metadata to
                     // the result of resolving a module integrity metadata with url and settings object.
@@ -991,6 +1016,12 @@ impl HTMLScriptElement {
                     self.execute(cx, Ok(script));
                     return;
                 },
+                ScriptType::WasmComponent => {
+                    warn!(
+                        "Inline wasm-component scripts are not supported yet, use the 'src' attribute"
+                    );
+                    return;
+                },
             }
         }
 
@@ -1081,6 +1112,12 @@ impl HTMLScriptElement {
                 // Step 6."importmap".1. Register an import map given el's relevant global object and el's result.
                 register_import_map(cx, &self.owner_global(), import_map);
             },
+            Script::WasmComponent(bytes) => {
+                // Pass `cx` as the first argument
+                if let Err(e) = crate::wasm_host::run_wasm_component(cx, &bytes, self.global()) {
+                    eprintln!("[Servo Wasm Error]: {:?}", e);
+                }
+            },
         }
 
         // Step 7.
@@ -1149,6 +1186,13 @@ impl HTMLScriptElement {
                 }
 
                 let type_attr_value = ty.as_attr_ref().value();
+
+                if type_attr_value
+                    .trim_matches(HTML_SPACE_CHARACTERS)
+                    .eq_ignore_ascii_case("wasm-component")
+                {
+                    return Some(ScriptType::WasmComponent);
+                }
 
                 // Step 9. If the script block's type string is a JavaScript MIME type essence match,
                 // or el has a type attribute whose value with leading and trailing ASCII whitespace
