@@ -311,6 +311,17 @@ impl WebGLFramebuffer {
         self.size.get()
     }
 
+    /// Returns whether this framebuffer has a stencil buffer.
+    ///
+    /// <https://registry.khronos.org/webgl/specs/latest/1.0/#STENCIL_SEPARATE_LIMIT>
+    pub(crate) fn has_stencil_attachment(&self) -> bool {
+        // STENCIL_ATTACHMENT        → self.stencil
+        //
+        // DEPTH_STENCIL_ATTACHMENT  → WebGL1: self.depthstencil
+        //                             WebGL2: self.depth (mirrored into self.stencil)
+        self.stencil.borrow().is_some() || self.depthstencil.borrow().is_some()
+    }
+
     pub(crate) fn get_attachment_formats(
         &self,
     ) -> WebGLResult<(Option<u32>, Option<u32>, Option<u32>)> {
