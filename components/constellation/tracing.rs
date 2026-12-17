@@ -138,6 +138,7 @@ mod from_script {
                 Self::DisentanglePorts(..) => target!("DisentanglePorts"),
                 Self::NewBroadcastChannelRouter(..) => target!("NewBroadcastChannelRouter"),
                 Self::RemoveBroadcastChannelRouter(..) => target!("RemoveBroadcastChannelRouter"),
+                Self::NewClientStorageConnection(..) => target!("NewClientStorageConnection"),
                 Self::NewBroadcastChannelNameInRouter(..) => {
                     target!("NewBroadcastChannelNameInRouter")
                 },
