@@ -10,7 +10,6 @@ use layout_api::ReflowPhasesRun;
 use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::domstring::DOMString;
 use script_bindings::root::DomRoot;
-use servo_base::Epoch;
 use time::Duration;
 
 use crate::dom::bindings::codegen::Bindings::ServoTestUtilsBinding::ServoTestUtilsMethods;
@@ -74,9 +73,7 @@ impl ServoTestUtilsMethods<crate::DomTypeHolder> for ServoTestUtils {
 
     fn EnsureAccessibilityActive(global: &GlobalScope) {
         let window = global.as_window();
-        window
-            .layout()
-            .set_accessibility_active(true, Epoch::default());
+        window.layout().set_accessibility_active(true, None);
     }
 
     fn ForceAccessibilityUpdate(

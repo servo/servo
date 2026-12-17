@@ -73,7 +73,11 @@ pub struct AccessibilityTree {
     pending_scroll_updates: FxHashMap<ExternalScrollId, LayoutVector2D>,
     /// Sent to the embedder alongside each [`accesskit::TreeUpdate`], so that the embedder can
     /// drop updates from documents which have been navigated away from.
-    embedder_epoch: Epoch,
+    ///
+    /// This is optional, to allow building and querying the accessibility tree even if an embedder
+    /// is not forwarding `TreeUpdate`s to an AccessKit adapter; for example, when implementing
+    /// WebDriver methods which query accessibility properties.
+    embedder_epoch: Option<Epoch>,
     /// Pending actions which have been processed from [`accesskit::ActionRequest`]s to retrieve the
     /// [`OpaqueNode`] for the corresponding DOM node.
     /// Any [`OpaqueNode`] in this list corresponds to an [`AccessibilityNode`] which is still in
@@ -142,7 +146,7 @@ pub(super) enum TreeChange {
 
 impl AccessibilityTree {
     /// See [`Self::tree_id`] and [`Self::embedder_epoch`] for explanations of the parameters.
-    pub(crate) fn new(tree_id: accesskit::TreeId, embedder_epoch: Epoch) -> Self {
+    pub(crate) fn new(tree_id: accesskit::TreeId, embedder_epoch: Option<Epoch>) -> Self {
         Self {
             nodes: FxHashMap::default(),
             focused_node_id: None,
@@ -156,6 +160,19 @@ impl AccessibilityTree {
             pending_actions: vec![],
             debug: opts::get().debug.clone(),
         }
+    }
+
+    /// See [`Self::embedder_epoch`].
+    pub(crate) fn set_embedder_epoch_if_none(&mut self, embedder_epoch: Epoch) {
+        if let Some(current_epoch) = self.embedder_epoch {
+            debug_assert!(
+                current_epoch == embedder_epoch,
+                "Attempting to set embedder epoch to a different value"
+            );
+            return;
+        }
+
+        self.embedder_epoch = Some(embedder_epoch);
     }
 
     /// Update this tree based on the current state of the given DOM tree, and if anything changed,
@@ -646,7 +663,7 @@ impl AccessibilityTree {
         self.opaque_node_to_id.get(&opaque).cloned()
     }
 
-    pub(crate) fn embedder_epoch(&self) -> Epoch {
+    pub(crate) fn embedder_epoch(&self) -> Option<Epoch> {
         self.embedder_epoch
     }
 
@@ -869,7 +886,7 @@ impl<'update> AccessibilityUpdate<'update> {
 #[cfg(test)]
 #[test]
 fn test_accessibility_update_add_some_nodes_twice() {
-    let mut tree = AccessibilityTree::new(accesskit::TreeId::ROOT, Epoch::default());
+    let mut tree = AccessibilityTree::new(accesskit::TreeId::ROOT, None);
     let mut root_update = AccessibilityUpdate::new(AccessibilityDamageMap::default(), &tree);
 
     let root_node = tree.get_or_create_node_with_id(NodeId(2), &mut root_update);

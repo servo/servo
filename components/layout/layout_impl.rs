@@ -816,7 +816,7 @@ impl Layout for LayoutThread {
         &mut self.stylist
     }
 
-    fn set_accessibility_active(&self, active: bool, epoch: Epoch) {
+    fn set_accessibility_active(&self, active: bool, embedder_epoch: Option<Epoch>) {
         self.accessibility_active.set(active);
         if !active {
             self.accessibility_tree.replace(None);
@@ -826,8 +826,15 @@ impl Layout for LayoutThread {
 
         self.set_force_accessibility_update_if_active();
         let mut accessibility_tree = self.accessibility_tree.borrow_mut();
-        if accessibility_tree.is_none() {
-            *accessibility_tree = Some(AccessibilityTree::new(self.id.into(), epoch));
+        match accessibility_tree.as_mut() {
+            Some(accessibility_tree) => {
+                if let Some(embedder_epoch) = embedder_epoch {
+                    accessibility_tree.set_embedder_epoch_if_none(embedder_epoch);
+                }
+            },
+            None => {
+                *accessibility_tree = Some(AccessibilityTree::new(self.id.into(), embedder_epoch))
+            },
         }
     }
 
@@ -1084,7 +1091,9 @@ impl LayoutThread {
             action_requests,
             accessibility_context,
         );
-        if let Some(tree_update) = tree_update {
+        if let Some(tree_update) = tree_update &&
+            let Some(embedder_epoch) = accessibility_tree.embedder_epoch()
+        {
             // FIXME: Handle send error. Could have a method on accessibility tree to
             // finalise after sending, removing accessibility damage? On fail, retain damage
             // for next reflow, as well as retaining document.needs_accessibility_update.
@@ -1093,7 +1102,7 @@ impl LayoutThread {
                 .send(EmbedderMsg::AccessibilityTreeUpdate(
                     self.webview_id,
                     tree_update,
-                    accessibility_tree.embedder_epoch(),
+                    embedder_epoch,
                 ));
         }
 
