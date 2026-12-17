@@ -767,10 +767,20 @@ impl AudioGraph {
         self.add_extra_dest(delay_writer_id);
         // Reroute delay node's neighbors to the DelayReader and DelayWriter.
         incoming_nodes.into_iter().for_each(|(input, weight)| {
-            self.graph.add_edge(input, delay_writer_id.0, weight);
+            let source = if input == delay_node_index {
+                delay_reader_id.0
+            } else {
+                input
+            };
+            self.graph.add_edge(source, delay_writer_id.0, weight);
         });
         outgoing_nodes.into_iter().for_each(|(output, weight)| {
-            self.graph.add_edge(delay_reader_id.0, output, weight);
+            let target = if output == delay_node_index {
+                delay_writer_id.0
+            } else {
+                output
+            };
+            self.graph.add_edge(delay_reader_id.0, target, weight);
         });
         Some((delay_node, delay_writer_id, delay_reader_id))
     }
@@ -808,10 +818,20 @@ impl AudioGraph {
         let delay_node_id = self.add_node(delay_node);
         // Reroute the connections from the DelayReader and DelayWriter back to the parent DelayNode
         incoming_nodes.into_iter().for_each(|(input, weight)| {
-            self.graph.add_edge(input, delay_node_id.0, weight);
+            let source = if input == delay_reader_id.0 {
+                delay_node_id.0
+            } else {
+                input
+            };
+            self.graph.add_edge(source, delay_node_id.0, weight);
         });
         outgoing_nodes.into_iter().for_each(|(output, weight)| {
-            self.graph.add_edge(delay_node_id.0, output, weight);
+            let target = if output == delay_writer_id.0 {
+                delay_node_id.0
+            } else {
+                output
+            };
+            self.graph.add_edge(delay_node_id.0, target, weight);
         });
     }
 }
@@ -839,5 +859,37 @@ impl Connection {
             output_idx,
             cache: RefCell::new(None),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audio_node::ChannelInfo;
+    use crate::block::Tick;
+    use crate::delay_node::DelayNodeOptions;
+
+    #[test]
+    fn delay_node_self_loop_does_not_panic() {
+        let mut graph = AudioGraph::new(2);
+        let delay = graph.add_node(Box::new(DelayNode::new(
+            DelayNodeOptions::default(),
+            ChannelInfo::default(),
+        )));
+
+        graph.add_edge(
+            PortId(delay, PortIndex::Port(0)),
+            PortId(delay, PortIndex::Port(0)),
+        );
+
+        let info = BlockInfo {
+            sample_rate: 44100.,
+            frame: Tick(0),
+            time: 0.,
+        };
+        graph.process(&info);
+        graph.process(&info);
+
+        assert_eq!(graph.graph.edge_count(), 1);
     }
 }
