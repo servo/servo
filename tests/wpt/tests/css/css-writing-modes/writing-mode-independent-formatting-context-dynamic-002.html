@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test: writing-mode formation of independent formatting context reacts properly to dynamic property changes</title>
+<link rel="author" title="Martin Robinson" href="mailto:mrobinson@igalia.com" />
+<link rel="help" title="CSS3 Writing modes: 3.2. Block Flow Direction: the 'writing-mode' property" href="http://www.w3.org/TR/css-writing-modes-4/#propdef-writing-mode" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+    #child {
+      writing-mode: vertical-rl;
+      background: red;
+    }
+    #inner {
+      margin-block-start: 50px;
+      block-size: 50px;
+      inline-size: 50px;
+      background: green;
+    }
+</style>
+
+<div id="container" style="writing-mode: vertical-lr">
+    <div id="child"><div id="inner"></div></div>
+</div>
+
+<script>
+    test(() => {
+        // Margin collapse does not happen because the child forms an independent
+        // formatting context due to having a different writing mode than the parent.
+        assert_equals(child.clientWidth, 100);
+
+        container.style.writingMode = "vertical-rl";
+
+        // The margin now collapses as the writing mode of the parent and child
+        // are the same, meaning the child no longer forms an independent formatting
+        // context.
+        assert_equals(child.clientWidth, 50);
+    });
+</script>
+
