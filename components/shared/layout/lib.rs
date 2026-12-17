@@ -437,8 +437,17 @@ pub trait Layout {
     fn stylist_mut(&mut self) -> &mut Stylist;
 
     /// Set whether the accessibility tree should be constructed for this Layout.
-    /// This should be called by the embedder when accessibility is requested by the user.
-    fn set_accessibility_active(&self, enabled: bool, epoch: Epoch);
+    ///
+    /// If an embedder has called this via [`ScriptThreadMessage::SetAccessibilityActive`],
+    /// `embedder_epoch` will be set to allow coordinating between active and inactive pipelines;
+    /// see <https://book.servo.org/design-documentation/accessibility/webview-internals.html#handling-navigations-grafted-tree-epoch>
+    /// for more information.
+    ///
+    /// If this method is called from within the pipeline, such as when ensuring the accessibility
+    /// tree has been built before querying accessibility properties, the `embedder_epoch` should
+    /// be `None`. This allows the embedder epoch to be set in the accessibility tree if an embedder
+    /// activates accessibility at a later stage.
+    fn set_accessibility_active(&self, enabled: bool, embedder_epoch: Option<Epoch>);
 
     /// Returns whether accessibility is active for this Layout.
     fn accessibility_active(&self) -> bool;
