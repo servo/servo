@@ -2420,7 +2420,7 @@ impl HTMLInputElement {
         self.update_user_valid_state(cx.no_gc());
     }
 
-    fn value_changed(&self, cx: &mut JSContext, changed_by_user: bool) {
+    pub(crate) fn value_changed(&self, cx: &mut JSContext, changed_by_user: bool) {
         self.changed_by_user_while_focused
             .set(changed_by_user && self.upcast::<Element>().focus_state());
         self.maybe_update_shared_selection();
