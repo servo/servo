@@ -561,6 +561,10 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
                 return true;
             }
 
+            if old.get_writing_mode() != new.get_writing_mode() {
+                return true;
+            }
+
             // NOTE: This should be kept in sync with the checks in `impl
             // StyleExt::establishes_block_formatting_context` for `ComputedValues` in
             // `components/layout/style_ext.rs`.
@@ -620,8 +624,7 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
         };
 
         let text_shaping_needs_recollect = || {
-            if !old.writing_mode_equals(new) ||
-                !old.direction_equals(new) ||
+            if !old.direction_equals(new) ||
                 !old.unicode_bidi_equals(new) ||
                 !old.text_orientation_equals(new)
             {
