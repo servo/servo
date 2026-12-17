@@ -478,25 +478,32 @@ impl HTMLMediaElement {
             .as_ref()
             .is_some_and(|player| !player.lock().unwrap().paused());
 
-        if self.is_potentially_playing() && !is_playing {
-            if let Some(ref player) = *self.player.borrow() {
-                let player = player.lock().unwrap();
+        let is_potentially_playing = self.is_potentially_playing();
 
-                if let Err(error) = player.set_playback_rate(self.playback_rate.get()) {
-                    warn!("Could not set the playback rate: {error:?}");
+        match (is_playing, is_potentially_playing) {
+            (false, true) => {
+                if let Some(ref player) = *self.player.borrow() {
+                    let player = player.lock().unwrap();
+
+                    if let Err(error) = player.set_playback_rate(self.playback_rate.get()) {
+                        warn!("Could not set the playback rate: {error:?}");
+                    }
+                    if let Err(error) = player.set_volume(self.volume.get()) {
+                        warn!("Could not set the volume: {error:?}");
+                    }
+                    if let Err(error) = player.play() {
+                        error!("Could not play media: {error:?}");
+                    }
                 }
-                if let Err(error) = player.set_volume(self.volume.get()) {
-                    warn!("Could not set the volume: {error:?}");
+            },
+            (true, false) => {
+                if let Some(ref player) = *self.player.borrow() &&
+                    let Err(error) = player.lock().unwrap().pause()
+                {
+                    error!("Could not pause player: {error:?}");
                 }
-                if let Err(error) = player.play() {
-                    error!("Could not play media: {error:?}");
-                }
-            }
-        } else if is_playing &&
-            let Some(ref player) = *self.player.borrow() &&
-            let Err(error) = player.lock().unwrap().pause()
-        {
-            error!("Could not pause player: {error:?}");
+            },
+            (true, true) | (false, false) => {},
         }
 
         self.update_keep_alive();

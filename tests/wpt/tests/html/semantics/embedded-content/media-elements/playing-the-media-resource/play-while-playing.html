@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>
+  Calling play() on a playing element does not stop playback
+</title>
+<link
+  rel="help"
+  href="https://html.spec.whatwg.org/multipage/media.html#internal-play-steps">
+<link
+  rel="help"
+  href="https://html.spec.whatwg.org/multipage/media.html#potentially-playing">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/media.js"></script>
+<video></video>
+<script>
+promise_test(async function testPlayOnPlayingRemainsPlaying(t) {
+  const video = document.querySelector("video");
+  video.src = getVideoURI("/media/movie_5");
+
+  await video.play();
+  assert_false(video.paused, "video should be playing");
+  await t.step_wait(function() {
+    return video.currentTime > 0;
+  }, "currentTime did not show progress", 3000, 250);
+
+  await video.play();
+  assert_false(video.paused, "video should still be playing");
+
+  const eventWatcher = new EventWatcher(t, video, ["ended"]);
+  await eventWatcher.wait_for("ended");
+}, "Calling play() on a playing element does not stop playback");
+</script>
