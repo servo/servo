@@ -3156,16 +3156,15 @@ fn prepare_pixels(
     }
 
     if y_axis_treatment == YAxisTreatment::Flipped {
-        // FINISHME: Consider doing premultiply and flip in a single mutable Vec.
+        // FINISHME: Apply alpha conversion and Y-axis flipping in a single pass.
         pixels = flip_pixels_y(
             format,
             data_type,
             size.width as usize,
             size.height as usize,
             unpacking_alignment as usize,
-            pixels.into_owned(),
-        )
-        .into();
+            pixels,
+        );
     }
 
     pixels
@@ -3491,31 +3490,56 @@ fn premultiply_inplace(format: TexFormat, data_type: TexDataType, pixels: &mut [
     }
 }
 
-/// Flips the pixels in the Vec on the Y axis.
-fn flip_pixels_y(
+/// Flips the pixels on the Y axis, reusing the buffer if already owned.
+fn flip_pixels_y<'a>(
     format: TexFormat,
     data_type: TexDataType,
     width: usize,
     height: usize,
     unpacking_alignment: usize,
-    pixels: Vec<u8>,
-) -> Vec<u8> {
-    let cpp = (data_type.element_size() * format.components() / data_type.components_per_element())
-        as usize;
+    pixels: Cow<'a, [u8]>,
+) -> Cow<'a, [u8]> {
+    let bytes_per_pixel = (data_type.element_size() * format.components() /
+        data_type.components_per_element()) as usize;
+    let row_bytes = width * bytes_per_pixel;
+    let stride = (row_bytes + unpacking_alignment - 1) & !(unpacking_alignment - 1);
+    let row_padding = stride - row_bytes;
 
-    let stride = (width * cpp + unpacking_alignment - 1) & !(unpacking_alignment - 1);
+    match pixels {
+        Cow::Owned(mut pixels) => {
+            // The input may omit padding after the last row.
+            pixels.resize(height * stride, 0);
 
-    let mut flipped = Vec::<u8>::with_capacity(pixels.len());
+            for row in 0..height / 2 {
+                let top_start = row * stride;
+                let bottom_start = (height - 1 - row) * stride;
+                let (before_bottom, from_bottom) = pixels.split_at_mut(bottom_start);
+                let top = &mut before_bottom[top_start..top_start + stride];
+                let bottom = &mut from_bottom[..stride];
+                top.swap_with_slice(bottom);
+            }
 
-    for y in 0..height {
-        let flipped_y = height - 1 - y;
-        let start = flipped_y * stride;
+            // Swapping whole rows can move non-zero bytes into the padding.
+            if row_padding > 0 {
+                for row in pixels.chunks_exact_mut(stride) {
+                    row[row_bytes..].fill(0);
+                }
+            }
 
-        flipped.extend_from_slice(&pixels[start..(start + width * cpp)]);
-        flipped.extend(vec![0u8; stride - width * cpp]);
+            Cow::Owned(pixels)
+        },
+        Cow::Borrowed(pixels) => {
+            let mut flipped = Vec::with_capacity(height * stride);
+
+            for source_row in (0..height).rev() {
+                let start = source_row * stride;
+                flipped.extend_from_slice(&pixels[start..start + row_bytes]);
+                flipped.resize(flipped.len() + row_padding, 0);
+            }
+
+            Cow::Owned(flipped)
+        },
     }
-
-    flipped
 }
 
 // Clamp a size to the current GL context's max viewport
