@@ -194,6 +194,8 @@ pub(crate) struct BoxFragment {
     /// When this [`BoxFragment`] is for content that has a baseline, this tracks
     /// the first and last baselines of that content. This is used to propagate baselines
     /// to things such as tables and inline formatting contexts.
+    // Note this is private to ensure it's only set via [`BoxFragment::with_baselines()`],
+    // which adjusts the baselines depending on various conditions.
     baselines: Baselines,
 
     /// The scrollable overflow of this box fragment in the same coordiante system as
@@ -270,11 +272,6 @@ impl BoxFragment {
         }
     }
 
-    pub(crate) fn with_baselines(mut self, baselines: Baselines) -> Self {
-        self.baselines = baselines;
-        self
-    }
-
     pub(crate) fn style<'a>(&'a self) -> AtomicRef<'a, ServoArc<ComputedValues>> {
         self.style.borrow()
     }
@@ -286,17 +283,24 @@ impl BoxFragment {
         }
     }
 
-    /// Get the baselines for this [`BoxFragment`] if they are compatible with the given [`WritingMode`].
-    /// If they are not compatible, [`Baselines::default()`] is returned.
-    pub(crate) fn baselines(&self, writing_mode: WritingMode) -> Baselines {
-        let style = self.style();
-        let mut baselines = if writing_mode.is_horizontal() == style.writing_mode.is_horizontal() {
-            self.baselines
-        } else {
+    /// Get the baselines for this [`BoxFragment`].
+    pub(crate) fn baselines(&self) -> Baselines {
+        self.baselines
+    }
+
+    /// Set the baselines for this [`BoxFragment`], adjusting the provided value as needed.
+    pub(crate) fn with_baselines(
+        mut self,
+        mut baselines: Baselines,
+        container_writing_mode: WritingMode,
+        is_block_container: bool,
+    ) -> Self {
+        let style = self.style.borrow();
+        if container_writing_mode.is_horizontal() != style.writing_mode.is_horizontal() {
             // If the writing mode of the container requesting baselines is not
             // compatible, ensure that the baselines established by this fragment are
             // not used.
-            Baselines::default()
+            baselines = Baselines::default();
         };
 
         // From the <https://drafts.csswg.org/css-align-3/#baseline-export> section on "block containers":
@@ -316,24 +320,27 @@ impl BoxFragment {
         // method, so it remains unclamped.
         if style.establishes_scroll_container(self.base.flags) {
             let content_rect_size =
-                LogicalVec2::from_physical_size(&self.content_rect().size, writing_mode);
-            let padding = LogicalSides::from_physical(&self.sides.padding, writing_mode);
-            let border = LogicalSides::from_physical(&self.sides.border, writing_mode);
-            let margin = LogicalSides::from_physical(&self.sides.margin, writing_mode);
+                LogicalVec2::from_physical_size(&self.content_rect().size, container_writing_mode);
+            let padding = LogicalSides::from_physical(&self.sides.padding, container_writing_mode);
+            let border = LogicalSides::from_physical(&self.sides.border, container_writing_mode);
+            let margin = LogicalSides::from_physical(&self.sides.margin, container_writing_mode);
             let block_start_border_edge = -padding.block_start - border.block_start;
             let block_end_border_edge =
                 content_rect_size.block + padding.block_end + border.block_end;
             if let Some(ref mut baseline) = baselines.first {
                 *baseline = (*baseline).clamp(block_start_border_edge, block_end_border_edge);
             }
-            if *style.get_baseline_source() == BaselineSource::Auto {
+            if is_block_container && *style.get_baseline_source() == BaselineSource::Auto {
                 let block_end_margin_edge = block_end_border_edge + margin.block_end;
                 baselines.last = Some(block_end_margin_edge);
             } else if let Some(ref mut baseline) = baselines.last {
                 *baseline = (*baseline).clamp(block_start_border_edge, block_end_border_edge);
             }
         }
-        baselines
+        drop(style);
+
+        self.baselines = baselines;
+        self
     }
 
     pub(crate) fn add_extra_background(&mut self, extra_background: ExtraBackground) {

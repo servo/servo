@@ -446,7 +446,11 @@ impl SameFormattingContextBlock {
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             flow_layout.specific_layout_info,
         )
-        .with_baselines(flow_layout.baselines)
+        .with_baselines(
+            flow_layout.baselines,
+            containing_block_writing_mode,
+            true, /* is_block_container */
+        )
         .with_block_level_layout_info(block_margins_collapsed_with_children, clearance);
         WithLogicalRect::new(fragment, content_rect)
     }

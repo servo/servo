@@ -2915,7 +2915,8 @@ impl IndependentFormattingContext {
         let container_writing_mode = layout.containing_block().style.writing_mode;
 
         // Apply baselines.
-        fragment = fragment.with_baselines(baselines);
+        fragment =
+            fragment.with_baselines(baselines, container_writing_mode, self.is_block_container());
 
         // Lay out absolutely positioned children if this new atomic establishes a containing block
         // for absolutes.
@@ -2936,7 +2937,7 @@ impl IndependentFormattingContext {
         }
 
         let size = pbm_sums.sum() + logical_rect.size;
-        let content_baseline = self.pick_baseline(&fragment.baselines(container_writing_mode));
+        let content_baseline = self.pick_baseline(&fragment.baselines());
         let (block_sizes, baseline_offset_in_item, baseline_offset_in_parent) = self
             .get_block_sizes_and_baseline_offset(layout, size.block, &pbm_sums, content_baseline);
 
