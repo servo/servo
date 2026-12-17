@@ -74,6 +74,7 @@ fn check_kern_return(kret: mach2::kern_return::kern_return_t) -> Result<(), ()> 
 }
 
 #[expect(unsafe_code)]
+#[expect(deprecated)] // `thread_suspend2` is not available on macOS 15 and older SDKs.
 unsafe fn suspend_thread(thread_id: MonitoredThreadId) -> Result<(), ()> {
     check_kern_return(unsafe { mach2::thread_act::thread_suspend(thread_id) })
 }
@@ -120,6 +121,7 @@ unsafe fn get_registers(thread_id: MonitoredThreadId) -> Result<Registers, ()> {
     }
 }
 #[expect(unsafe_code)]
+#[expect(deprecated)] // `thread_resume2` is not available on macOS 15 and older SDKs.
 unsafe fn resume_thread(thread_id: MonitoredThreadId) -> Result<(), ()> {
     check_kern_return(unsafe { mach2::thread_act::thread_resume(thread_id) })
 }
