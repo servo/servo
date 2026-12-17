@@ -252,12 +252,26 @@ pub(crate) fn perform_radio_group_validation(
     elem: &HTMLInputElement,
     group: Option<&Atom>,
 ) {
+    elem.perform_validation_and_update(cx, ValidationFlags::all());
+    let group_missing = elem
+        .validity_data()
+        .invalid_flags()
+        .contains(ValidationFlags::VALUE_MISSING);
+
     let root = elem
         .upcast::<Node>()
         .GetRootNode(&GetRootNodeOptions::empty());
     let form = elem.form_owner();
-    for r in radio_group_iter(elem, group, form.as_deref(), &root) {
-        r.perform_validation_and_update(cx, ValidationFlags::all());
+    for radio in radio_group_iter(elem, group, form.as_deref(), &root) {
+        // Another member's validity can only change through the group-wide missing state.
+        let radio_missing = radio
+            .validity_data()
+            .invalid_flags()
+            .contains(ValidationFlags::VALUE_MISSING);
+        if &*radio == elem || radio_missing == group_missing {
+            continue;
+        }
+        radio.perform_validation_and_update(cx, ValidationFlags::all());
     }
 }
 
