@@ -472,7 +472,7 @@ impl IDBObjectStore {
             },
             None => structuredclone::write(cx, cloned_js_value.handle(), None)?,
         };
-        let Ok(serialized_value) = postcard::to_stdvec(&cloned_value) else {
+        let Ok(serialized_value) = postcard::to_vec(&cloned_value) else {
             return Err(Error::InvalidState(None));
         };
         // Step 12. Let operation be an algorithm to run store a record into an object store with

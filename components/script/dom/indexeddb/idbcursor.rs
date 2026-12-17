@@ -660,7 +660,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
         }
 
         let cloned_value = structuredclone::write(cx, cloned_js_value.handle(), None)?;
-        let Ok(serialized_value) = postcard::to_stdvec(&cloned_value) else {
+        let Ok(serialized_value) = postcard::to_vec(&cloned_value) else {
             return Err(Error::InvalidState(Some(
                 "Failed to serialize cloned value".to_owned(),
             )));
