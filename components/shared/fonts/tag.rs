@@ -38,6 +38,7 @@ pub const RUBY: Tag = Tag::new(b"ruby");
 pub const SALT: Tag = Tag::new(b"salt");
 pub const SBIX: Tag = Tag::new(b"sbix");
 pub const SLNT: Tag = Tag::new(b"slnt");
+pub const SMCP: Tag = Tag::new(b"smcp");
 pub const SMPL: Tag = Tag::new(b"smpl");
 pub const SUBS: Tag = Tag::new(b"subs");
 pub const SUPS: Tag = Tag::new(b"sups");

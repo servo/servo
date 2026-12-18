@@ -14,7 +14,7 @@ use bitflags::bitflags;
 use euclid::default::Rect;
 use euclid::num::Zero;
 use font_types::{BigEndian, F48Dot16, NameId};
-use fonts_traits::tag::{CBDT, COLR, ITAL, SBIX, SLNT, WDTH, WGHT};
+use fonts_traits::tag::{CBDT, COLR, ITAL, SBIX, SLNT, SMCP, WDTH, WGHT};
 use fonts_traits::{FontDescriptor, FontFaceRuleInfo, FontTemplateDescriptor, SkrifaFont};
 use hashlink::LruCache;
 use icu_locale_core::subtags::Language;
@@ -59,6 +59,7 @@ use crate::{
     EmojiPresentationPreference, FallbackFontSelectionOptions, FontContext, FontData,
     FontDataAndIndex, FontDataError, FontIdentifier, FontTemplateRef, FontTemplateRefMethods,
     GlyphId, LocalFontIdentifier, ShapedText, Shaper, compute_used_font_features,
+    unicode_script_to_iso15924_tag,
 };
 
 pub const LAST_RESORT_GLYPH_ADVANCE: FractionalPixel = 10.0;
@@ -282,11 +283,6 @@ pub struct Font {
     /// writing modes.
     font_instance_key: RwLock<FxHashMap<(PainterId, FontInstanceFlags), FontInstanceKey>>,
 
-    /// If this is a synthesized small caps font, then this font reference is for
-    /// the version of the font used to replace lowercase ASCII letters. It's up
-    /// to the consumer of this font to properly use this reference.
-    pub(crate) synthesized_small_caps: Option<FontRef>,
-
     /// Whether or not this font supports color bitmaps or a COLR table. This is
     /// essentially equivalent to whether or not we use it for emoji presentation.
     /// This is cached, because getting table data is expensive.
@@ -300,6 +296,10 @@ pub struct Font {
 
     /// Whether or not synthetic oblique is applied to this font.
     synthetic_oblique: bool,
+
+    /// If this font does not support OpenType small caps, then this field holds a cached
+    /// font which is used to render synthesized small caps.
+    synthetic_small_caps_font: OnceLock<Option<FontRef>>,
 }
 
 /// An error indicating that the `name` table contained no usable family names.
@@ -340,7 +340,6 @@ impl Font {
         template: FontTemplateRef,
         descriptor: FontDescriptor,
         data: Option<FontData>,
-        synthesized_small_caps: Option<FontRef>,
         skrifa_font_cache: &SkrifaFontCache,
     ) -> Result<Font, &'static str> {
         let mut handle =
@@ -410,10 +409,10 @@ impl Font {
             shaper: OnceLock::new(),
             cached_shape_data: Default::default(),
             font_instance_key: Default::default(),
-            synthesized_small_caps,
             has_color_bitmap_or_colr_table: OnceLock::new(),
             family_name: Default::default(),
             synthetic_oblique,
+            synthetic_small_caps_font: OnceLock::new(),
         })
     }
 
@@ -860,6 +859,27 @@ impl Font {
     pub fn synthetic_oblique(&self) -> bool {
         self.synthetic_oblique
     }
+
+    pub(crate) fn needs_synthetic_small_caps(&self, script: Script) -> bool {
+        self.descriptor.variant == font_variant_caps::T::SmallCaps &&
+            self.descriptor.synthesis_small_caps != FontSynthesis::None &&
+            !self
+                .skrifa_font()
+                .supports_open_type_feature(unicode_script_to_iso15924_tag(script), SMCP)
+    }
+
+    pub(crate) fn synthetic_small_caps_font(&self, font_context: &FontContext) -> Option<FontRef> {
+        const SMALL_CAPS_SCALE_FACTOR: f32 = 0.8; // Matches Firefox (see gfxFont.h)
+
+        self.synthetic_small_caps_font
+            .get_or_init(|| {
+                let mut small_caps_descriptor = self.descriptor.clone();
+                small_caps_descriptor.pt_size =
+                    self.descriptor.pt_size.scale_by(SMALL_CAPS_SCALE_FACTOR);
+                font_context.font(self.template.clone(), &small_caps_descriptor)
+            })
+            .clone()
+    }
 }
 
 /// This is a port of `SynthesizeVerticalMetricFromHorizontalMetric` from Gecko.
@@ -957,9 +977,7 @@ struct ShapeCacheEntry {
 impl Font {
     #[servo_tracing::instrument(name = "Font::shape_text", skip_all)]
     pub fn shape_text(&self, text: &str, options: &ShapingOptions) -> Arc<ShapedText> {
-        let font_features: Box<[(Tag, u32)]> =
-            compute_used_font_features(options, self.template.borrow().font_face_rule.as_deref())
-                .collect();
+        let font_features: Box<[(Tag, u32)]> = compute_used_font_features(self, options).collect();
 
         let mut lookup_key = None;
         if text.len() <= MAXIMUM_SHAPE_CACHE_STRING_BYTE_LENGTH {
@@ -1020,19 +1038,8 @@ impl Font {
                 return *glyph;
             }
         }
-        let codepoint = match self.descriptor.variant {
-            font_variant_caps::T::SmallCaps => codepoint.to_ascii_uppercase(),
-            font_variant_caps::T::Normal => codepoint,
-            // The other values are behind `layout.css.font-variant-caps.all-values.enabled`
-            // which Servo does not enable, so they are never parsed.
-            font_variant_caps::T::AllSmallCaps |
-            font_variant_caps::T::PetiteCaps |
-            font_variant_caps::T::AllPetiteCaps |
-            font_variant_caps::T::Unicase |
-            font_variant_caps::T::TitlingCaps => unreachable!(),
-        };
-        let glyph_index = self.handle.glyph_index(codepoint);
 
+        let glyph_index = self.handle.glyph_index(codepoint);
         let mut cache = self.cached_shape_data.write();
         cache.glyph_indices.insert(codepoint, glyph_index);
         glyph_index
@@ -1198,11 +1205,15 @@ impl FontGroup {
 
         let options = FallbackFontSelectionOptions::new(codepoint, next_codepoint, language);
 
-        let should_look_for_small_caps = self.descriptor.variant == font_variant_caps::T::SmallCaps &&
-            options.character.is_ascii_lowercase();
+        let script_for_small_caps = (self.descriptor.variant == font_variant_caps::T::SmallCaps)
+            .then(|| Script::from(options.character));
+        let should_synthesize_small_caps = |font: &FontRef| {
+            script_for_small_caps.is_some_and(|script| font.needs_synthetic_small_caps(script))
+        };
+
         let font_or_synthesized_small_caps = |font: FontRef| {
-            if should_look_for_small_caps && font.synthesized_small_caps.is_some() {
-                return font.synthesized_small_caps.clone();
+            if should_synthesize_small_caps(&font) {
+                return font.synthetic_small_caps_font(font_context);
             }
             Some(font)
         };
@@ -1218,7 +1229,13 @@ impl FontGroup {
                 },
                 _ => {},
             }
-            font.has_glyph_for(options.character)
+            if !should_synthesize_small_caps(font) {
+                return font.has_glyph_for(options.character);
+            }
+            options
+                .character
+                .to_uppercase()
+                .all(|character| font.has_glyph_for(character))
         };
 
         let char_in_template =

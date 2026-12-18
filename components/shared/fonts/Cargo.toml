@@ -26,6 +26,7 @@ num-traits = { workspace = true }
 parking_lot = { workspace = true }
 profile_traits = { workspace = true }
 read-fonts = { workspace = true }
+rustc-hash = { workspace = true }
 serde = { workspace = true }
 servo_arc = { workspace = true }
 servo-base = { workspace = true }
