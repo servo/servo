@@ -60,8 +60,8 @@ use script_bindings::settings_stack::run_a_script;
 use servo_base::generic_channel;
 use servo_base::generic_channel::{GenericCallback, GenericSend};
 use servo_base::id::{
-    BlobId, BroadcastChannelRouterId, MessagePortId, MessagePortRouterId, PipelineId,
-    ServiceWorkerId, ServiceWorkerRegistrationId, TEST_WEBVIEW_ID, WebViewId,
+    BlobId, BroadcastChannelRouterId, BrowsingContextId, MessagePortId, MessagePortRouterId,
+    PipelineId, ServiceWorkerId, ServiceWorkerRegistrationId, TEST_WEBVIEW_ID, WebViewId,
 };
 #[cfg(feature = "webgl")]
 use servo_canvas_traits::webgl::WebGLChan;
@@ -403,7 +403,9 @@ impl GlobalScope {
         if let Some(worker) = self.downcast::<SharedWorkerGlobalScope>() {
             return Some(worker.webview_id());
         }
-        // TODO: This should only return None for ServiceWorkerGlobalScope.
+        if let Some(worker) = self.downcast::<ServiceWorkerGlobalScope>() {
+            return Some(worker.webview_id());
+        }
         None
     }
 
@@ -2696,6 +2698,23 @@ impl GlobalScope {
             worklet.task_manager()
         } else {
             unreachable!("Attempted to use task manager with unsupported global");
+        }
+    }
+
+    pub(crate) fn browsing_context_id(&self) -> BrowsingContextId {
+        if let Some(window) = self.downcast::<Window>() {
+            window.window_proxy().browsing_context_id()
+        } else if let Some(dedicated) = self.downcast::<DedicatedWorkerGlobalScope>() {
+            dedicated.browsing_context_id()
+        } else if let Some(shared_worker) = self.downcast::<SharedWorkerGlobalScope>() {
+            shared_worker.browsing_context_id()
+        } else if let Some(service_worker) = self.downcast::<ServiceWorkerGlobalScope>() {
+            service_worker.browsing_context_id()
+        } else {
+            unreachable!(
+                "Tried to access browsing context id for incompatible \
+                 GlobalScope (PaintWorklet or DissimilarOriginWindow)"
+            );
         }
     }
 

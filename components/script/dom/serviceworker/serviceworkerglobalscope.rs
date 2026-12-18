@@ -27,7 +27,10 @@ use net_traits::request::{
 use rand::random;
 use script_bindings::interfaces::HasOrigin;
 use servo_base::generic_channel::{GenericReceiver, GenericSend, GenericSender, RoutedReceiver};
-use servo_base::id::{PipelineId, ScriptEventLoopId, ServiceWorkerId, ServiceWorkerRegistrationId};
+use servo_base::id::{
+    BrowsingContextId, PipelineId, ScriptEventLoopId, ServiceWorkerId, ServiceWorkerRegistrationId,
+    WebViewId,
+};
 use servo_config::pref;
 use servo_constellation_traits::{
     ScopeThings, ServiceWorkerMsg, WorkerGlobalScopeInit, WorkerScriptLoadOrigin,
@@ -184,6 +187,14 @@ pub(crate) struct ServiceWorkerGlobalScope {
     #[no_trace]
     image_cache: Arc<dyn ImageCache>,
 
+    /// The browsing context id of the page that registered this service worker
+    #[no_trace]
+    browsing_context_id: BrowsingContextId,
+
+    /// The webview id of the page that registered the service worker
+    #[no_trace]
+    webview_id: WebViewId,
+
     /// A receiver of control messages,
     /// currently only used to signal shutdown.
     #[no_trace]
@@ -248,6 +259,8 @@ impl ServiceWorkerGlobalScope {
     fn new_inherited(
         init: WorkerGlobalScopeInit,
         registration_id: ServiceWorkerRegistrationId,
+        browsing_context_id: BrowsingContextId,
+        webview_id: WebViewId,
         worker_url: ServoUrl,
         from_devtools_receiver: Option<RoutedReceiver<WorkerDevtoolsControlMsg>>,
         runtime: Runtime,
@@ -281,6 +294,8 @@ impl ServiceWorkerGlobalScope {
             ),
             task_queue: TaskQueue::new(receiver),
             own_sender,
+            browsing_context_id,
+            webview_id,
             time_out_port,
             swmanager_sender,
             scope_url,
@@ -296,6 +311,8 @@ impl ServiceWorkerGlobalScope {
     pub(crate) fn new(
         init: WorkerGlobalScopeInit,
         registration_id: ServiceWorkerRegistrationId,
+        browsing_context_id: BrowsingContextId,
+        webview_id: WebViewId,
         worker_url: ServoUrl,
         from_devtools_receiver: Option<RoutedReceiver<WorkerDevtoolsControlMsg>>,
         runtime: Runtime,
@@ -315,6 +332,8 @@ impl ServiceWorkerGlobalScope {
         let scope = Box::new(ServiceWorkerGlobalScope::new_inherited(
             init,
             registration_id,
+            browsing_context_id,
+            webview_id,
             worker_url,
             from_devtools_receiver,
             runtime,
@@ -364,6 +383,8 @@ impl ServiceWorkerGlobalScope {
             script_url,
             init,
             worker_load_origin,
+            browsing_context_id,
+            webview_id,
             ..
         } = scope_things;
 
@@ -431,6 +452,8 @@ impl ServiceWorkerGlobalScope {
                 let service_worker_global_scope = ServiceWorkerGlobalScope::new(
                     init,
                     registration_id,
+                    browsing_context_id,
+                    webview_id,
                     script_url.clone(),
                     devtools_mpsc_port,
                     runtime,
@@ -642,6 +665,14 @@ impl ServiceWorkerGlobalScope {
 
     pub(crate) fn image_cache(&self) -> Arc<dyn ImageCache> {
         self.image_cache.clone()
+    }
+
+    pub(crate) fn browsing_context_id(&self) -> BrowsingContextId {
+        self.browsing_context_id
+    }
+
+    pub(crate) fn webview_id(&self) -> WebViewId {
+        self.webview_id
     }
 }
 

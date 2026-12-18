@@ -157,10 +157,7 @@ impl ServiceWorkerRegistration {
             #[cfg(feature = "webgl")]
             webgl_chan,
         );
-        let browsing_context_id = global
-            .downcast::<Window>()
-            .map(|w: &Window| w.window_proxy().browsing_context_id())
-            .expect("Service worker must be registered from a Window global");
+        let browsing_context_id = global.browsing_context_id();
         let webview_id = global
             .webview_id()
             .expect("Service worker must have a WebViewId");
