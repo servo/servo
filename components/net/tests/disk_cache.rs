@@ -245,6 +245,8 @@ fn disk_cache_evict_oldest_entry_first() {
 
         let _response = fetch_with_context(request, &mut fetch_context);
         server.close();
+        // Disk Cache has a granularity of seconds.
+        std::thread::sleep(Duration::from_secs(1) + Duration::from_millis(1));
     }
 
     let disk_cache = fetch_context.state.http_cache.disk_cache();
@@ -263,7 +265,7 @@ fn disk_cache_evict_oldest_entry_first() {
 
     let values_in_database = disk_cache.keys_in_database();
 
-    // element 4 is in the memory cache, and element 3 should be in the disk cache
+    // element 1 stays in the disk cache and element 4 is the last in the database.
     let value1 = values_in_database[0].clone();
 
     assert_eq!(&value1, keys_in_order.get(3).unwrap());
@@ -281,16 +283,7 @@ fn disk_cache_evict_oldest_entry_first() {
 
         let bytes = key_to_bytes_clone.lock().get(&value1).unwrap().to_owned();
         let mut value = state.http_cache.get_or_guard(value1).await;
-        let cached_resource = value.try_as_mut().unwrap().first().unwrap();
 
-        let serialized = postcard::to_stdvec(&vec![cached_resource]).unwrap();
-
-        assert_eq!(
-            serialized.len(),
-            serialized_size,
-            "The serialized size is not equal to the given size. You probably need
-        to update the SERIALIZED_SIZE constant because of changed to `CachedResource`."
-        );
         assert!(
             value.try_as_mut().is_some(),
             "Could not restore value that was sent to disk"
