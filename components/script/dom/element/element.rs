@@ -4369,11 +4369,11 @@ impl ElementMethods<crate::DomTypeHolder> for Element {
 
     /// <https://dom.spec.whatwg.org/#dom-element-matches>
     #[cfg_attr(crown, allow(crown::unrooted_must_root))]
-    fn Matches(&self, cx: &mut JSContext, selectors: BorrowedDOMString<'_>) -> Fallible<bool> {
+    fn Matches(&self, no_gc: &NoGC, selectors: BorrowedDOMString<'_>) -> Fallible<bool> {
         let document = self.owner_document();
         let url = document.url();
         let Some(selectors) =
-            parse_a_selector(selectors.as_str(cx.no_gc()), &UrlExtraData(url.get_arc()))
+            parse_a_selector(selectors.as_str(no_gc), &UrlExtraData(url.get_arc()))
         else {
             return Err(Error::Syntax(
                 format!("'{selectors}' is not a valid selector").into(),
