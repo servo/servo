@@ -38,6 +38,7 @@ default = ["default_base", "media-gstreamer"]
 # Feature groups:
 # Base default features, without GStreamer media support.
 default_base = [
+    "bluetooth",
     "bundled",
     "default_web_features",
     "default_tooling",
@@ -45,6 +46,7 @@ default_base = [
     "max_log_level",
     "multiprocess",
     "js_jit",
+    "testbinding",
 ]
 # Enable jemalloc on platforms that support it (not OHOS and not Windows).
 jemalloc = ["servo-allocator/use-jemalloc"]
@@ -52,6 +54,7 @@ jemalloc = ["servo-allocator/use-jemalloc"]
 # We also need to enable our own features, since we also have `cfg` gated code here.
 default_web_features = ["servo/default_web_features", "gamepad", "webgpu", "webgl", "webxr"]
 default_tooling = ["servo/default_tooling", "devtools"]
+bluetooth = ["servo/bluetooth"]
 # Bundle required resources in the binary.
 bundled = ["servo/bundled"]
 
@@ -71,6 +74,7 @@ multiprocess = ["servo/multiprocess"]
 native-bluetooth = ["servo/native-bluetooth"]
 profilemozjs = ["servo/profilemozjs"]
 subtlecrypto = ["servo/subtlecrypto"]
+testbinding = ["servo/testbinding"]
 tracing = ["dep:tracing", "dep:tracing-subscriber", "servo/tracing"]
 tracing-hitrace = ["tracing", "dep:hitrace"]
 tracing-perfetto = ["tracing", "dep:tracing-perfetto"]
@@ -96,7 +100,7 @@ log = { workspace = true }
 mime_guess = { workspace = true }
 raw-window-handle = { workspace = true }
 rustls = { workspace = true, features = ["aws-lc-rs"] }
-servo = { workspace = true, features = ["background_hang_monitor", "bluetooth", "geolocation", "testbinding"], default-features = false }
+servo = { workspace = true, features = ["background_hang_monitor", "geolocation"], default-features = false }
 tokio = { workspace = true }
 tracing = { workspace = true, optional = true }
 tracing-perfetto = { workspace = true, optional = true }
