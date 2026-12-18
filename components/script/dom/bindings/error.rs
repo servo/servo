@@ -241,7 +241,7 @@ pub(crate) fn create_dom_exception(
 }
 
 /// A struct encapsulating information about a runtime script error.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(crate) struct ErrorInfo {
     /// The error message.
     pub(crate) message: String,
