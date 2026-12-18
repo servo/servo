@@ -2343,17 +2343,15 @@ impl Element {
     /// <https://dom.spec.whatwg.org/#concept-element-attributes-change>
     pub(crate) fn change_attribute(&self, cx: &mut JSContext, attr: &Attr, mut value: AttrValue) {
         // Step 1. Let oldValue be attribute’s value.
-        //
-        // Clone to avoid double borrow
-        let old_value = &attr.value().clone();
         // Step 2. Set attribute’s value to value.
         self.will_mutate_attr(cx, AttrRef::Dom(attr));
         attr.swap_value(&mut value);
+        let old_value = value;
         // Step 3. Handle attribute changes for attribute with attribute’s element, oldValue, and value.
         //
         // Clone: attribute change steps can mutates this attribute again in beforetoggle handler.
         let new_value = attr.value().clone();
-        self.handle_attribute_changes(cx, AttrRef::Dom(attr), Some(old_value), Some(&new_value));
+        self.handle_attribute_changes(cx, AttrRef::Dom(attr), Some(&old_value), Some(&new_value));
     }
 
     /// <https://dom.spec.whatwg.org/#concept-element-attributes-append>
