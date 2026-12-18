@@ -8,6 +8,7 @@ use app_units::Au;
 use fonts::TypographicMode;
 use layout_api::{AxesOverflow, LayoutElementType, LayoutNode, LayoutNodeType};
 use malloc_size_of_derive::MallocSizeOf;
+use paint_api::display_list::TouchAction;
 use servo_config::pref;
 use style::Zero;
 use style::color::AbsoluteColor;
@@ -409,6 +410,14 @@ pub(crate) trait ComputedValuesExt {
     /// Whether this style indicates that a `Fragment` will participate in hit testing
     /// based on the vairous style properties that affect it.
     fn participates_in_hit_testing(&self, fragment_flags: FragmentFlags) -> bool;
+    /// The effective `touch-action` for this box and its descendants. The restriction
+    /// chains from the box up through its ancestors, but starts fresh at boxes that
+    /// can be panned by touch themselves.
+    fn effective_touch_action(
+        &self,
+        fragment_flags: FragmentFlags,
+        parent_touch_action: TouchAction,
+    ) -> TouchAction;
 }
 
 impl ComputedValuesExt for ComputedValues {
@@ -1272,6 +1281,23 @@ impl ComputedValuesExt for ComputedValues {
             return false;
         }
         true
+    }
+
+    fn effective_touch_action(
+        &self,
+        fragment_flags: FragmentFlags,
+        parent_touch_action: TouchAction,
+    ) -> TouchAction {
+        let overflow = self.effective_overflow(fragment_flags);
+        let scrolls_via_user_input =
+            |overflow| matches!(overflow, Overflow::Scroll | Overflow::Auto);
+        let touch_action = TouchAction::from(self.get_box().touch_action);
+        if scrolls_via_user_input(overflow.x) || scrolls_via_user_input(overflow.y) {
+            // This box can be panned by touch itself, so the chain starts fresh here.
+            touch_action
+        } else {
+            parent_touch_action.intersect(touch_action)
+        }
     }
 }
 
