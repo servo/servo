@@ -67,7 +67,6 @@ const DEFAULT_SELECT_SIZE: u32 = 0;
 const SELECT_BOX_STYLE: &str = "
     display: flex;
     align-items: center;
-    height: 100%;
     gap: 4px;
 ";
 

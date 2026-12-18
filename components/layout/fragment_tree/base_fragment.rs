@@ -218,6 +218,9 @@ impl From<ServoLayoutNode<'_>> for BaseFragmentInfo {
                 &local_name!("button") => {
                     flags.insert(FragmentFlags::IS_BUTTON);
                 },
+                &local_name!("select") => {
+                    flags.insert(FragmentFlags::IS_SELECT_ELEMENT);
+                },
                 _ => {},
             }
 
@@ -245,7 +248,7 @@ impl From<ServoLayoutNode<'_>> for BaseFragmentInfo {
 bitflags! {
     /// Flags used to track various information about a DOM node during layout.
     #[derive(Clone, Copy, Debug)]
-    pub(crate) struct FragmentFlags: u16 {
+    pub(crate) struct FragmentFlags: u32 {
         /// Whether or not the node that created this fragment is a `<body>` element on an HTML document.
         const IS_BODY_ELEMENT_OF_HTML_ELEMENT_ROOT = 1 << 0;
         /// Whether or not the node that created this Fragment is a `<br>` element, or a `::before`
@@ -286,7 +289,7 @@ bitflags! {
         /// Whether or not the node that created this Fragment is a `<input>` element
         /// with a textual or password type.
         const IS_TEXTUAL_OR_PASSWORD_INPUT_ELEMENT = 1 << 12;
-        /// Whether this is a <button> element, or an <input> that uses button layout.
+        /// Whether this is a `<button>` element, or an `<input>` that uses button layout.
         const IS_BUTTON = 1 << 13;
         /// Whether or not the element that created this fragment has the `containertiming`
         /// attribute, so we can later map out where roots are.
@@ -295,6 +298,8 @@ bitflags! {
         /// `containertimingignore` attribute, so that it and its descendants do not
         /// contribute to any enclosing container root.
         const IS_CONTAINER_TIMING_IGNORE = 1 << 15;
+        /// Whether this is an HTML `<select>` element.
+        const IS_SELECT_ELEMENT = 1 << 16;
     }
 }
 
