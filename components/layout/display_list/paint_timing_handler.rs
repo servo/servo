@@ -9,16 +9,16 @@ use app_units::Au;
 use euclid::{Rect, Size2D};
 use layout_api::{ContainerTimingRecord, LCPCandidate};
 use malloc_size_of_derive::MallocSizeOf;
-use paint_api::display_list::PaintTimingReport;
+use paint_api::display_list::{PaintTimingReport, ScrollTree};
 use rustc_hash::{FxHashMap, FxHashSet};
 use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
-use servo_base::id::{ContainerTimingID, LCPCandidateID};
+use servo_base::id::{ContainerTimingID, LCPCandidateID, ScrollTreeNodeId};
 use servo_geometry::FastLayoutTransform;
 use servo_url::ServoUrl;
 use style::dom::OpaqueNode;
 use style::properties::ComputedValues;
-use webrender_api::units::{LayoutPixel, LayoutRect, LayoutSize};
+use webrender_api::units::{LayoutPixel, LayoutRect, LayoutSize, LayoutVector2D};
 
 use super::painted_region::PaintedRegion;
 use crate::fragment_tree::{BaseFragment, FragmentFlags, Tag};
@@ -34,8 +34,9 @@ struct PendingImageRecord {
     bounds: LayoutRect,
     /// The element's content box.
     clip_rect: LayoutRect,
-    /// Cumulative transform to root space, computed at collection time.
-    transform: FastLayoutTransform,
+    /// The scroll tree node of the image element, used to resolve its
+    /// cumulative transform when computing the candidate.
+    spatial_node_id: ScrollTreeNodeId,
     /// The image URL, if the image has one.
     url: Option<ServoUrl>,
     /// <https://www.w3.org/TR/paint-timing/#pending-image-record-loadtime>
@@ -58,12 +59,15 @@ struct TextRecord {
     /// <https://www.w3.org/TR/paint-timing/#set-of-owned-text-nodes>
     /// Collection of border_boxes of all Text nodes accumulated
     border_boxes: Vec<LayoutRect>,
+    /// The scroll tree node of the containing element, used to resolve its
+    /// cumulative transform when computing the candidate.
+    spatial_node_id: ScrollTreeNodeId,
     /// The containing element's computed style
     style: ServoArc<ComputedValues>,
 }
 
 enum LCPCandidateType<'a> {
-    Image(&'a PendingImageRecord),
+    Image(&'a PendingImageRecord, FastLayoutTransform, LayoutVector2D),
     Text,
 }
 
@@ -229,7 +233,7 @@ impl PaintTimingHandler {
         tag: Option<Tag>,
         bounds: LayoutRect,
         clip_rect: LayoutRect,
-        transform: FastLayoutTransform,
+        spatial_node_id: ScrollTreeNodeId,
         url: Option<ServoUrl>,
         natural_width: Option<Au>,
         natural_height: Option<Au>,
@@ -239,7 +243,7 @@ impl PaintTimingHandler {
             tag,
             bounds,
             clip_rect,
-            transform,
+            spatial_node_id,
             url,
             natural_width,
             natural_height,
@@ -251,20 +255,18 @@ impl PaintTimingHandler {
         &mut self,
         tag: Tag,
         rect: LayoutRect,
-        transform: FastLayoutTransform,
+        spatial_node_id: ScrollTreeNodeId,
         style: &ServoArc<ComputedValues>,
     ) {
-        let border_box = transform_f32_rectangle(rect.to_rect(), transform)
-            .unwrap_or_default()
-            .to_box2d();
         self.elements_with_pending_rendered_text
             .entry(tag.node)
             .and_modify(|record| {
-                record.border_boxes.push(border_box);
+                record.border_boxes.push(rect);
             })
             .or_insert(TextRecord {
                 tag,
-                border_boxes: vec![border_box],
+                border_boxes: vec![rect],
+                spatial_node_id,
                 style: ServoArc::clone(style),
             });
     }
@@ -334,7 +336,7 @@ impl PaintTimingHandler {
         // Step 8: If imageRequest is not null, run the following steps to
         // adjust for image position and upscaling.
         // Note: This is skipped for Text aka the case of null request from specs
-        if let LCPCandidateType::Image(record) = candidate_type {
+        if let LCPCandidateType::Image(record, transform, reference_frame_offset) = candidate_type {
             // TODO Step 8.1: If imageRequest's response's content length in bytes
             // is less than size * 0.004, then return null. (Not Implemented)
 
@@ -351,9 +353,13 @@ impl PaintTimingHandler {
 
             // Step 8.4: Let clientContentRect be the smallest DOMRectReadOnly
             // containing visibleDimensions with element's transforms applied.
-            let client_content_rect =
-                transform_f32_rectangle(visible_dimensions.to_rect(), record.transform)
-                    .unwrap_or_default();
+            let client_content_rect = transform_f32_rectangle(
+                visible_dimensions
+                    .translate(reference_frame_offset)
+                    .to_rect(),
+                transform,
+            )
+            .unwrap_or_default();
 
             // Step 8.5: Let intersectingClientContentRect be the intersection of
             // clientContentRect with intersectionRect.
@@ -413,6 +419,7 @@ impl PaintTimingHandler {
     )]
     fn compute_new_lcp_candidate(
         &mut self,
+        scroll_tree: &ScrollTree,
         painted_images: Vec<PendingImageRecord>,
         painted_text_nodes: HashMap<OpaqueNode, TextRecord>,
     ) -> Option<LCPCandidate> {
@@ -440,17 +447,25 @@ impl PaintTimingHandler {
             // Step 4.3. Let intersectionRect be the value returned by the
             // intersection rect algorithm using imageElement as the target
             // and viewport as the root.
-            let intersection_rect =
-                transform_f32_rectangle(record.clip_rect.to_rect(), record.transform)
-                    .unwrap_or_default()
-                    .intersection(&self.viewport_rect.to_rect())
-                    .map(|rect| rect.to_box2d())
-                    .unwrap_or_default();
+            let reference_frame_offset = scroll_tree
+                .reference_frame_offset(record.spatial_node_id)
+                .to_vector();
+            let transform = scroll_tree.cumulative_node_to_root_transform(record.spatial_node_id);
+            let intersection_rect = transform_f32_rectangle(
+                record.clip_rect.translate(reference_frame_offset).to_rect(),
+                transform,
+            )
+            .unwrap_or_default()
+            .intersection(&self.viewport_rect.to_rect())
+            .map(|rect| rect.to_box2d())
+            .unwrap_or_default();
 
             // Step 4.4. Let result be the effective visual size of imageElement
             // given intersectionRect and record's request.
-            let result =
-                self.effective_visual_size(intersection_rect, LCPCandidateType::Image(&record));
+            let result = self.effective_visual_size(
+                intersection_rect,
+                LCPCandidateType::Image(&record, transform, reference_frame_offset),
+            );
 
             // Step 4.5. If result is null, continue.
             let Some((size, dimensions)) = result else {
@@ -498,9 +513,21 @@ impl PaintTimingHandler {
             // Step 5.3. Let intersectionRect be the union of the border boxes of
             // all Text nodes in textNode’s set of owned text nodes,
             // intersected with the visual viewport.
+            let reference_frame_offset = scroll_tree
+                .reference_frame_offset(record.spatial_node_id)
+                .to_vector();
+            let transform = scroll_tree.cumulative_node_to_root_transform(record.spatial_node_id);
             let intersection_rect = record
                 .border_boxes
                 .into_iter()
+                .map(|border_box| {
+                    transform_f32_rectangle(
+                        border_box.translate(reference_frame_offset).to_rect(),
+                        transform,
+                    )
+                    .unwrap_or_default()
+                    .to_box2d()
+                })
                 .reduce(|a, b| a.union(&b))
                 .unwrap_or_default()
                 .intersection(&self.viewport_rect)
@@ -546,6 +573,7 @@ impl PaintTimingHandler {
     fn report_largest_contentful_paint(
         &mut self,
         halt_lcp: bool,
+        scroll_tree: &ScrollTree,
         painted_images: Vec<PendingImageRecord>,
         painted_text_nodes: HashMap<OpaqueNode, TextRecord>,
     ) -> Option<LCPCandidate> {
@@ -560,7 +588,8 @@ impl PaintTimingHandler {
         // contentful paint candidate given document, paintedImages,
         // paintedTextNodes, and document’s current largest contentful paint
         // candidate.
-        let new_candidate = self.compute_new_lcp_candidate(painted_images, painted_text_nodes);
+        let new_candidate =
+            self.compute_new_lcp_candidate(scroll_tree, painted_images, painted_text_nodes);
 
         // Step 4. If newCandidate is null, return.
         let new_candidate = new_candidate?;
@@ -589,19 +618,27 @@ impl PaintTimingHandler {
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn update_container_timing(
         &mut self,
+        scroll_tree: &ScrollTree,
+        spatial_node_id: ScrollTreeNodeId,
         container_roots: &ContainerTimingRootChain,
         node: OpaqueNode,
         bounds: LayoutRect,
         clip_rect: LayoutRect,
-        transform: FastLayoutTransform,
         natural_width: Option<Au>,
         natural_height: Option<Au>,
     ) {
-        let intersection_rect = transform_f32_rectangle(clip_rect.to_rect(), transform)
-            .unwrap_or_default()
-            .intersection(&self.viewport_rect.to_rect())
-            .map(|rect| rect.to_box2d())
-            .unwrap_or_default();
+        let reference_frame_offset = scroll_tree
+            .reference_frame_offset(spatial_node_id)
+            .to_vector();
+        let transform = scroll_tree.cumulative_node_to_root_transform(spatial_node_id);
+        let intersection_rect = transform_f32_rectangle(
+            clip_rect.translate(reference_frame_offset).to_rect(),
+            transform,
+        )
+        .unwrap_or_default()
+        .intersection(&self.viewport_rect.to_rect())
+        .map(|rect| rect.to_box2d())
+        .unwrap_or_default();
 
         // Gate on the same "is this fragment eligible to be reported at all" check LCP
         // uses.
@@ -609,14 +646,16 @@ impl PaintTimingHandler {
             tag: None,
             bounds,
             clip_rect,
-            transform,
+            spatial_node_id,
             url: None,
             load_time: None,
             natural_width,
             natural_height,
         };
         let candidate_type = match (natural_width, natural_height) {
-            (Some(_), Some(_)) => LCPCandidateType::Image(&candidate_type),
+            (Some(_), Some(_)) => {
+                LCPCandidateType::Image(&candidate_type, transform, reference_frame_offset)
+            },
             _ => LCPCandidateType::Text,
         };
         if self
@@ -730,6 +769,7 @@ impl PaintTimingHandler {
         &mut self,
         paint_timing_eligible: bool,
         halt_lcp: bool,
+        scroll_tree: &ScrollTree,
     ) -> (PaintTimingReport, Option<LCPCandidate>) {
         // Step 1. If the document's browsing context is not paint-timing
         // eligible, return.
@@ -796,8 +836,12 @@ impl PaintTimingHandler {
 
         // Step 9.3. Report largest contentful paint given document,
         // paintTimingInfo, paintedImages and paintedTextNodes.
-        let lcp_candidate =
-            self.report_largest_contentful_paint(halt_lcp, painted_images, painted_text_nodes);
+        let lcp_candidate = self.report_largest_contentful_paint(
+            halt_lcp,
+            scroll_tree,
+            painted_images,
+            painted_text_nodes,
+        );
 
         // Note: Append the newly reported paints aka [`PaintTimingReport`] to
         // the document's set of previously reported paints.
