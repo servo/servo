@@ -43,16 +43,17 @@ const ASCII_CR: u8 = 0x0D;
 const ASCII_SPACE: u8 = 0x20;
 
 /// Return the Latin1 string bytes of the given `JSString`. As a garbage collection
-/// can collect this string, it must be later bound to the lifetime of a provided `NoGC`
-/// parameter. This function will never GC.
+/// can move or collect this string's buffer, the returned slice must be bound to the
+/// lifetime of a provided `NoGC` parameter. This function will never GC.
 ///
 /// # Safety
 ///
-/// `string` must be non-null. The resulting slice is guaranteed to live as long as no
-/// garbage collection operation happens. Afterwards this pointer can  point to arbitrary
-/// memory. Callers should enforce this using `NoGC`. It is essential for callers that this
-/// function not trigger a garbage collection.
-unsafe fn get_latin1_string_bytes<'a>(string: *mut JSString) -> &'a [u8] {
+/// `string.get()` must be non-null and have Latin1 characters. The resulting slice is
+/// guaranteed to live as long as no garbage collection operation happens. Afterwards this
+/// pointer can point to arbitrary memory. Callers should enforce this using `NoGC`. It is
+/// essential for callers that this function not trigger a garbage collection.
+unsafe fn get_latin1_string_bytes<'a>(string: Handle<'a, *mut JSString>) -> &'a [u8] {
+    let string = string.get();
     debug_assert!(!string.is_null());
     let mut length = 0;
     unsafe {
@@ -184,8 +185,8 @@ impl DOMStringType {
     unsafe fn as_raw_bytes(&self) -> &[u8] {
         match self {
             DOMStringType::Rust(s) => s.as_bytes(),
-            DOMStringType::JSString(rooted_traceable_box) => unsafe {
-                get_latin1_string_bytes(rooted_traceable_box.get())
+            DOMStringType::JSString(heap) => unsafe {
+                get_latin1_string_bytes(Handle::from_raw(heap.handle()))
             },
             #[cfg(test)]
             DOMStringType::Latin1Vec(items) => items,
@@ -1494,6 +1495,7 @@ impl<'a> BorrowedDOMString<'a> {
     pub fn str(&self) -> &str {
         match &self.0 {
             BorrowedDOMStringType::JSString(string, rust_string) => rust_string.get_or_init(|| {
+                // SAFETY: This is not a mutable JSContext and cannot trigger GC operations.
                 let cx = unsafe { JSContext::get_from_thread() };
                 let cx = cx.as_ref().expect("JS runtime has shut down");
                 // SAFETY: The string is rooted, and isn't null.
@@ -1512,7 +1514,7 @@ impl<'a> BorrowedDOMString<'a> {
         {
             // SAFETY: The string isn't null, and `_no_gc` keeps its characters in place for as
             // long as they are borrowed.
-            let latin1 = unsafe { get_latin1_string_bytes(string.get()) };
+            let latin1 = unsafe { get_latin1_string_bytes(*string) };
             if latin1.is_ascii() {
                 // SAFETY: ASCII is valid UTF-8.
                 return unsafe { str::from_utf8_unchecked(latin1) };
