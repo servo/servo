@@ -1455,7 +1455,11 @@ impl IndependentFormattingContext {
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             layout.specific_layout_info,
         )
-        .with_baselines(layout.baselines)
+        .with_baselines(
+            layout.baselines,
+            containing_block_writing_mode,
+            self.is_block_container(),
+        )
         .with_block_level_layout_info(block_margins_collapsed_with_children, None);
         WithLogicalRect::new(fragment, content_rect)
     }
@@ -1836,7 +1840,11 @@ impl IndependentFormattingContext {
             PhysicalBoxSides::from_pbm(&pbm, margin, containing_block_writing_mode),
             layout.specific_layout_info,
         )
-        .with_baselines(layout.baselines)
+        .with_baselines(
+            layout.baselines,
+            containing_block_writing_mode,
+            self.is_block_container(),
+        )
         .with_block_level_layout_info(CollapsedBlockMargins::from_margin(&margin), clearance);
         WithLogicalRect::new(fragment, content_rect)
     }
@@ -2332,8 +2340,7 @@ impl<'container> PlacementState<'container> {
         }
 
         let box_block_offset = fragment.logical_rect.start_corner.block;
-        let box_fragment_baselines =
-            box_fragment.baselines(self.containing_block.style.writing_mode);
+        let box_fragment_baselines = box_fragment.baselines();
         if let (None, Some(first)) = (self.inflow_baselines.first, box_fragment_baselines.first) {
             self.inflow_baselines.first = Some(first + box_block_offset);
         }

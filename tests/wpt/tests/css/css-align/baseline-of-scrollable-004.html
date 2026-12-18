@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<title>CSS Test: legacy last baseline adjustment only applies to block containers</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="help" href="https://github.com/servo/servo/issues/50926">
+<meta name="assert" content="
+  The spec says:
+  > for legacy reasons if its `baseline-source` is `auto` (the initial value)
+  > a block-level or inline-level block container that is a block-axis scroll
+  > container always has a last baseline set, whose baselines all correspond
+  > to its block-end margin edge.
+
+  This test checks that this adjustment happens when the scroll container
+  is a block container, but not if it is a flex or grid container.
+">
+
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+main {
+  position: relative;
+  font: 10px/1 Ahem;
+}
+.wrapper {
+  /* Use an inline-block wrapper in order to expose the last baseline
+     of the contents. */
+  display: inline-block;
+}
+.test {
+  /* Scroll container with some block-end margin. */
+  overflow: hidden;
+  margin-bottom: 2em;
+}
+</style>
+
+<main>
+  <div class="wrapper">
+    <div class="test" style="display: block" data-offset-y="0" >X</div>
+  </div>
+  <div class="wrapper">
+    <div class="test" style="display: flex"  data-offset-y="22">X</div>
+  </div>
+  <div class="wrapper">
+    <div class="test" style="display: grid"  data-offset-y="22">X</div>
+  </div>
+</main>
+
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<script>
+addEventListener("load", () => checkLayout(".test"));
+</script>

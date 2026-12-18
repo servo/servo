@@ -601,6 +601,7 @@ impl TaffyContainer {
                         fragment_info
                             .flags
                             .insert(FragmentFlags::IS_FLEX_OR_GRID_ITEM);
+                        let is_block_container = independent_box.is_block_container();
                         let mut box_fragment = BoxFragment::new(
                             fragment_info,
                             independent_box.style().clone(),
@@ -613,14 +614,18 @@ impl TaffyContainer {
                             },
                             child_specific_layout_info,
                         )
-                        .with_baselines(Baselines {
-                            first: child.taffy_baselines.first.map(|baseline| {
-                                Au::from_f32_px(baseline) - padding.top - border.top
-                            }),
-                            last: child.taffy_baselines.last.map(|baseline| {
-                                Au::from_f32_px(baseline) - padding.top - border.top
-                            }),
-                        });
+                        .with_baselines(
+                            Baselines {
+                                first: child.taffy_baselines.first.map(|baseline| {
+                                    Au::from_f32_px(baseline) - padding.top - border.top
+                                }),
+                                last: child.taffy_baselines.last.map(|baseline| {
+                                    Au::from_f32_px(baseline) - padding.top - border.top
+                                }),
+                            },
+                            container_style.writing_mode,
+                            is_block_container,
+                        );
 
                         child.positioning_context.layout_collected_children(
                             container_ctx.layout_context,
