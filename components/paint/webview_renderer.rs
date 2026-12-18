@@ -9,8 +9,8 @@ use std::rc::Rc;
 use crossbeam_channel::Sender;
 use embedder_traits::{
     AnimationState, InputEvent, InputEventAndId, InputEventId, InputEventResult,
-    PaintHitTestResult, Scroll, TouchEvent, TouchEventType, ViewportDetails, WebViewPoint,
-    WheelEvent,
+    PaintHitTestResult, Scroll, TouchAction, TouchEvent, TouchEventType, ViewportDetails,
+    WebViewPoint, WheelEvent,
 };
 use euclid::{Box2D, Rect, Scale, Size2D, Vector2D};
 use log::{debug, warn};
@@ -443,9 +443,9 @@ impl WebViewRenderer {
             None => None,
         };
 
-        // For touch-down, capture the hit node's `touch-action` and scrollable
-        // axes from the scroll tree so the pan axis-lock policy can be decided
-        // at pan-start.
+        // For touch-down, capture the hit node's `touch-action` and scrollable axes
+        // from the scroll tree, intersected with the hit test item's restriction, so
+        // the pan axis-lock policy can be decided at pan-start.
         if is_touch_down && let Some(hit) = &hit_test_result {
             let policy_input = self
                 .pipelines
@@ -457,7 +457,7 @@ impl WebViewRenderer {
                 })
                 .map(
                     |(touch_action, scrollable_x, scrollable_y)| PanPolicyInput {
-                        touch_action,
+                        touch_action: touch_action.intersect(hit.touch_action),
                         scrollable_x,
                         scrollable_y,
                     },
@@ -1018,6 +1018,8 @@ impl WebViewRenderer {
             // all the way through script and back here.
             point_in_viewport: Default::default(),
             external_scroll_id,
+            // No display list hit test item. No restriction.
+            touch_action: TouchAction::Auto,
         };
 
         self.send_scroll_positions_to_layout_for_pipeline(root_pipeline_id, external_scroll_id);

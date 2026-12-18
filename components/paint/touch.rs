@@ -138,7 +138,8 @@ impl PanPolicy {
 }
 
 /// Input captured at touch-down for deciding [`PanPolicy`] at pan-start.
-/// `touch_action` and the structurally scrollable axes of the hit node.
+/// `touch_action` is the effective restriction from the hit element up to the
+/// nearest pannable scroll container; the scrollable axes are those of the hit node.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PanPolicyInput {
     pub touch_action: TouchAction,
