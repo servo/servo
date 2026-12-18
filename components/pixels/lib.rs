@@ -30,7 +30,7 @@ use webrender_api::{
 
 pub use crate::default_image_codec::DefaultImageCodec;
 use crate::default_image_codec::ImageFormat;
-pub use crate::traits::ImageCodec;
+pub use crate::traits::{ImageCodec, ImageEncodeError};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize)]
 pub enum FilterQuality {
@@ -281,7 +281,7 @@ pub fn clip(
         .filter(|rect| !rect.is_empty())
 }
 
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum EncodedImageType {
     Png,
     Jpeg(Option<f64>),
@@ -316,7 +316,7 @@ impl EncodedImageType {
 
     /// Sets the jpeg quality if it is jpeg. Otherwise ignores the quality setting.
     pub fn insert_quality_for_jpeg(&mut self, quality: Option<f64>) {
-        if matches!(self, EncodedImageType::Jpeg(_)) {
+        if !matches!(self, EncodedImageType::Jpeg(_)) {
             return;
         }
         *self = EncodedImageType::Jpeg(quality);

@@ -6,9 +6,13 @@ use euclid::{Size2D, UnknownUnit};
 
 use crate::{DecodedRasterImage, EncodedImageType};
 
+/// Error resulting from Encoding an Image
 pub enum ImageEncodeError {
+    /// The image format is not supported by the backend.
     ImageFormatNotSupported,
+    /// Some other problem exists with encoding.
     CouldNotEncodeImage,
+    /// An IO error occured.
     IoError(std::io::Error),
 }
 

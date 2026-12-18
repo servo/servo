@@ -7,9 +7,13 @@ mod common;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, Ordering};
+use std::time::Duration;
 
 use base64::prelude::*;
-use servo::{ImageCodec, ImageFrame, ImageMetadata, PixelFormat, Preferences, WebViewBuilder};
+use servo::{
+    ImageCodec, ImageEncodeError, ImageFrame, ImageMetadata, PixelFormat, Preferences,
+    WebViewBuilder,
+};
 use url::Url;
 
 use crate::common::{
@@ -48,6 +52,15 @@ impl ImageCodec for DummyImageDecoder {
             is_opaque: true,
             loop_count: None,
         })
+    }
+
+    fn encode_image(
+        &self,
+        _: &[u8],
+        _: &pixels::EncodedImageType,
+        _: euclid::Size2D<u32, euclid::UnknownUnit>,
+    ) -> Result<Vec<u8>, ImageEncodeError> {
+        panic!("Should not be called")
     }
 }
 
@@ -120,4 +133,74 @@ fn test_use_proper_image_codec() {
         .build();
     show_webview_and_wait_for_rendering_to_be_ready(&servo_test, &webview, &delegate);
     assert_eq!(decoded_image_count.load(Ordering::SeqCst), 2);
+}
+
+struct DummyImageCodec {
+    sender: crossbeam_channel::Sender<()>,
+}
+
+impl ImageCodec for DummyImageCodec {
+    fn decode_image(&self, _: &[u8]) -> Option<servo::DecodedRasterImage> {
+        None
+    }
+
+    fn encode_image(
+        &self,
+        _buffer: &[u8],
+        image_type: &pixels::EncodedImageType,
+        _size: euclid::Size2D<u32, euclid::UnknownUnit>,
+    ) -> Result<Vec<u8>, ImageEncodeError> {
+        assert_eq!(image_type, &pixels::EncodedImageType::Png);
+        assert!(self.sender.send(()).is_ok());
+        Ok(vec![0x00, 0xab, 0xac, 0xaa])
+    }
+}
+
+#[test]
+/// Test if we use the provided image encoding for normal webpages.
+/// This tests currently only tests that the ImageCodec is called from canvas.toBlob but not that the values are correct.
+fn test_image_encoding() {
+    let (sender, receiver) = crossbeam_channel::unbounded();
+    let image_codec = Arc::new(DummyImageCodec { sender });
+    let mut preferences = Preferences::default();
+    preferences.dom_canvas_capture_enabled = true;
+    preferences.dom_offscreen_canvas_enabled = true;
+
+    let servo_test = ServoTest::new_with_builder(|builder| {
+        builder.image_decoder(image_codec).preferences(preferences)
+    });
+    let delegate = Rc::new(WebViewDelegateImpl::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(delegate.clone())
+        .url(
+            Url::parse(
+                "data:text/html,
+                <!DOCTYPE html>
+                <canvas id=\"myCanvas\"/>
+                <span id=\"putIn\"></span>
+                <script>
+                const canvas = document.getElementById(\"myCanvas\");
+                ctx = canvas.getContext(\"2d\");
+                ctx.beginPath();
+                ctx.arc(95, 50, 40, 0, 2 * Math.PI);
+                ctx.stroke();
+                </script>",
+            )
+            .unwrap(),
+        )
+        .build();
+    show_webview_and_wait_for_rendering_to_be_ready(&servo_test, &webview, &delegate);
+
+    webview.evaluate_javascript(
+        "document.getElementById(\"myCanvas\").toBlob((inner) => {
+        document.getElementById(\"putIn\").innerText = inner;
+        }, \"image/png\", 1.0);",
+        move |_| {},
+    );
+
+    let time_to_stop = std::time::Instant::now() + Duration::from_secs(1);
+    servo_test.spin(|| std::time::Instant::now() >= time_to_stop);
+    receiver
+        .recv_deadline(std::time::Instant::now() + Duration::from_secs(5))
+        .expect("Deadline");
 }
