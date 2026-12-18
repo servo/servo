@@ -481,6 +481,7 @@ impl OutsideMarker {
                 PhysicalBoxSides::zero(),
                 layout.specific_layout_info,
             )
+            .with_baselines(layout.baselines)
             .into(),
         );
         WithLogicalRect::new(fragment, content_rect)
@@ -693,7 +694,7 @@ impl BlockFormattingContext {
             //   clear if this logic is completely correct, but it seems to match Firefox.
             //   See <https://github.com/w3c/csswg-drafts/issues/13458>.
             // - On `<button>` or `<input>` laid out as a button, it behaves as `safe center`.
-            //   On textual or passowrd `<input>`, it behaves as `unsafe center`.
+            //   On textual or password `<input>`, it behaves as `unsafe center`.
             //   See <https://github.com/w3c/csswg-drafts/issues/14190>.
             // - Otherwise behaves as `start`.
             AlignFlags::NORMAL if self.is_table_cell() => match base.style.get_baseline_shift() {
@@ -1082,7 +1083,7 @@ fn layout_block_level_children(
     let mut placement_state =
         PlacementState::new(collapsible_with_parent_start_margin, containing_block);
 
-    let fragments = match sequential_layout_state {
+    let mut fragments = match sequential_layout_state {
         Some(ref mut sequential_layout_state) => layout_block_level_children_sequentially(
             layout_context,
             positioning_context,
@@ -1107,6 +1108,8 @@ fn layout_block_level_children(
             )
         })
     });
+
+    placement_state.adjust_outside_marker_position(&mut fragments);
 
     let (content_block_size, collapsible_margins_in_children, baselines) = placement_state.finish();
     IndependentFormattingContextLayoutResult {
@@ -2334,6 +2337,12 @@ impl<'container> PlacementState<'container> {
         let box_block_offset = fragment.logical_rect.start_corner.block;
         let box_fragment_baselines =
             box_fragment.baselines(self.containing_block.style.writing_mode);
+        if box_fragment.is_outside_marker() {
+            // Prevent an outside list marker from contributing baselines, because later on
+            // we will adjust its position, to align its baseline with the first baseline
+            // resulting from the other contents.
+            return;
+        }
         if let (None, Some(first)) = (self.inflow_baselines.first, box_fragment_baselines.first) {
             self.inflow_baselines.first = Some(first + box_block_offset);
         }
@@ -2357,18 +2366,16 @@ impl<'container> PlacementState<'container> {
                     .expect("Should be guaranteed by surrounding condition");
 
                 // If this child is a marker positioned outside of a list item, then record its
-                // size, but also ensure that it doesn't advance the block position of the placment.
+                // size, but also ensure that it doesn't advance the block position of the placement.
                 // This ensures item content is placed next to the marker.
                 //
                 // This is a pretty big hack because it doesn't properly handle all interactions
-                // between the marker and the item. For instance the marker should be positioned at
-                // the baseline of list item content and the first line of the item content should
-                // be at least as tall as the marker -- not the entire list item itself.
-                let is_outside_marker = box_fragment
-                    .base
-                    .flags
-                    .contains(FragmentFlags::IS_OUTSIDE_LIST_ITEM_MARKER);
-                if is_outside_marker {
+                // between the marker and the item. For instance, the first line of the item content
+                // should be at least as tall as the marker -- not the entire list item itself.
+                //
+                // Note that the marker should be positioned at the first baseline of the list item
+                // content. But we don't know that yet, so we will adjust the position later.
+                if box_fragment.is_outside_marker() {
                     assert!(self.marker_block_size.is_none());
                     self.marker_block_size = Some(fragment.logical_rect.size.block);
                     return;
@@ -2469,6 +2476,48 @@ impl<'container> PlacementState<'container> {
             },
             Fragment::Positioning(_) => {},
             _ => unreachable!("Unexpected Fragment type encountered during flow layout"),
+        }
+    }
+
+    /// Given the fragment children of a block container, adjusts the position of the
+    /// outside list marker (if present) to align its baseline with the first baseline
+    /// of the other contents.
+    // TODO: `place_fragment_and_update_baseline()` prevented the baselines of the marker
+    // from being included in `inflow_baselines`. Now that we will determine the final
+    // position of the marker, sould `inflow_baselines` be updated to include it?
+    fn adjust_outside_marker_position(&self, fragments: &mut FragmentChildren) {
+        // If there is an outside list marker, it must be the first fragment.
+        let Some(fragment_with_rect) = fragments.0.first_mut() else {
+            return;
+        };
+        let Fragment::Box(box_fragment) = &fragment_with_rect.fragment else {
+            return;
+        };
+        if !box_fragment.is_outside_marker() {
+            return;
+        }
+        let Some(first_baseline) = self.inflow_baselines.first else {
+            return;
+        };
+
+        // This chooses the last baseline because outside markers are block containers,
+        // so that's what `IndependentFormattingContext::pick_baseline()` would do.
+        // This matches Gecko, but Blink and Webkit use the first baseline instead.
+        // See discussion in <https://github.com/w3c/csswg-drafts/issues/15065>.
+        let Some(marker_baseline) = box_fragment
+            .baselines(self.containing_block.style.writing_mode)
+            .last
+        else {
+            return;
+        };
+
+        // If the offset is negative, give up and don't align the marker with the
+        // first baseline of the other contents, since letting it overflow doesn't
+        // seem ideal. It's not clear what should happen, browsers don't agree.
+        // See discussion in <https://github.com/w3c/csswg-drafts/issues/15064>.
+        let offset = first_baseline - marker_baseline;
+        if offset > Au::zero() {
+            fragment_with_rect.logical_rect.start_corner.block += offset;
         }
     }
 

@@ -426,6 +426,13 @@ impl BoxFragment {
         self.cumulative_parent_content_rect.set(*content_rect);
     }
 
+    #[inline]
+    pub(crate) fn is_outside_marker(&self) -> bool {
+        self.base
+            .flags
+            .contains(FragmentFlags::IS_OUTSIDE_LIST_ITEM_MARKER)
+    }
+
     pub(crate) fn offset_by_cumulative_content_offset(
         &self,
         rect: &PhysicalRect<Au>,
