@@ -992,7 +992,6 @@ impl MallocSizeOf for usvg::Tree {
         let clip_paths = self.clip_paths();
         let masks = self.masks();
         let filters = self.filters();
-        let fontdb = self.fontdb();
 
         let mut sum = root.size_of(ops) +
             linear_gradients.size_of(ops) +
@@ -1001,8 +1000,6 @@ impl MallocSizeOf for usvg::Tree {
             clip_paths.size_of(ops) +
             masks.size_of(ops) +
             filters.size_of(ops);
-
-        sum += fontdb.conditional_size_of(ops);
 
         if ops.has_malloc_enclosing_size_of() {
             unsafe {
@@ -1165,12 +1162,11 @@ impl MallocSizeOf for usvg::ClipPath {
     }
 }
 
-impl<'a> MallocSizeOf for usvg::Options<'a> {
+impl MallocSizeOf for usvg::Options {
     fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
         self.font_family.size_of(ops) +
             self.languages.size_of(ops) +
             self.style_sheet.size_of(ops) +
-            self.fontdb.conditional_size_of(ops) +
             self.resources_dir.size_of(ops)
     }
 }
@@ -1362,6 +1358,7 @@ malloc_size_of_is_0!(resvg::usvg::fontdb::Style);
 malloc_size_of_is_0!(resvg::usvg::fontdb::Weight);
 malloc_size_of_is_0!(resvg::usvg::fontdb::Stretch);
 malloc_size_of_is_0!(resvg::usvg::fontdb::Language);
+malloc_size_of_is_0!(resvg::usvg::FontKey);
 // The Skrifa font type isn't zero-sized, but it's opaque to us, so
 // we cannot effectively measure it.
 malloc_size_of_is_0!(skrifa::Font);

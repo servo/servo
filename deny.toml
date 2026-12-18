@@ -184,6 +184,7 @@ skip = [
     "vello_common",
     "vello_cpu",
     "fearless_simd",
+    "harfrust",
 
     # Duplicated by resvg/image
     "roxmltree",

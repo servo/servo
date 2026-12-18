@@ -22,7 +22,7 @@ use net_traits::{
 use paint_api::{CrossProcessPaintApi, PaintMessage};
 use pixels::DefaultImageCodec;
 // For dummy Font Resolver
-use resvg::usvg::{Font, fontdb};
+use resvg::usvg::Font;
 use servo_base::id::{PipelineId, TEST_PIPELINE_ID, TEST_WEBVIEW_ID};
 use servo_url::ServoUrl;
 use uuid::Uuid;
@@ -31,20 +31,33 @@ use webrender_api::ImageKey;
 use crate::mock_origin;
 
 #[derive(MallocSizeOf)]
-struct DummyFontResolver;
+struct DummyFontResolver(
+    #[ignore_malloc_size_of = "Only for tests"] Arc<resvg::usvg::FontdbResolver>,
+);
 
-impl FontResolver for DummyFontResolver {
-    fn resolve(&self, _: &Font, _: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
-        None
+impl DummyFontResolver {
+    fn new() -> Self {
+        DummyFontResolver(Arc::new(resvg::usvg::FontdbResolver::system()))
+    }
+}
+
+impl FontResolver for DummyFontResolver {}
+impl resvg::usvg::FontResolver for DummyFontResolver {
+    fn select_font(&self, font: &Font) -> Option<resvg::usvg::FontKey> {
+        self.0.select_font(font)
     }
 
-    fn resolve_fallback(
+    fn select_fallback(
         &self,
-        _: char,
-        _: &[fontdb::ID],
-        _: &mut Arc<fontdb::Database>,
-    ) -> Option<fontdb::ID> {
-        None
+        c: char,
+        font: &Font,
+        used: &[resvg::usvg::FontKey],
+    ) -> Option<resvg::usvg::FontKey> {
+        self.0.select_fallback(c, font, used)
+    }
+
+    fn load(&self, key: resvg::usvg::FontKey) -> Option<resvg::usvg::FontData> {
+        self.0.load(key)
     }
 }
 
@@ -55,7 +68,7 @@ fn create_test_image_cache() -> (Arc<dyn ImageCache>, Receiver<PipelineId>) {
             let _ = sender.send(pipeline_id);
         }
     })));
-    let dummy_resolver = Arc::new(DummyFontResolver);
+    let dummy_resolver = Arc::new(DummyFontResolver::new());
     let image_decoder = Arc::new(DefaultImageCodec::default());
 
     let factory = ImageCacheFactoryImpl::new(image_decoder, ResourceBytes::from_vec(vec![]));
