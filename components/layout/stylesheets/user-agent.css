@@ -7,6 +7,7 @@
  * content rendering inline until math layout is implemented. */
 math|* {
   display: inline math;
+  writing-mode: horizontal-tb !important;
 }
 math|math[display="block" i] {
   display: block math;
