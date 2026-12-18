@@ -579,8 +579,9 @@ impl OffscreenCanvasMethods<crate::DomTypeHolder> for OffscreenCanvas {
         let trusted_this = Trusted::new(self);
         let trusted_promise = TrustedPromise::from(&promise);
 
-        let image_type = EncodedImageType::from(&options.type_.str() as &str);
-        let quality = options.quality;
+        let mut image_type = EncodedImageType::from(&options.type_.str() as &str);
+        image_type.insert_quality_for_jpeg(options.quality);
+        let image_codec = self.global().image_cache().codec();
 
         self.global()
             .task_manager()
@@ -591,7 +592,7 @@ impl OffscreenCanvasMethods<crate::DomTypeHolder> for OffscreenCanvas {
 
                 let mut encoded: Vec<u8> = vec![];
 
-                if snapshot.encode_for_mime_type(&image_type, quality, &mut encoded).is_err() {
+                if snapshot.encode_for_mime_type(&image_type, &mut encoded, image_codec).is_err() {
                     // Step 7.2.1. If file is null, then reject result with an
                     // "EncodingError" DOMException.
                     promise.reject_error(cx, Error::Encoding(None));
