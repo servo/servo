@@ -9,6 +9,8 @@ Servo welcomes contribution from everyone. Check out:
 - The [Servo Book](https://book.servo.org) for documentation
 - [servo.org](https://servo.org/) for news and guides
 
+**Servo has a strict "No AI" policy**: https://book.servo.org/policy/ai-usage.html
+
 Coordination of Servo development happens:
 - Here in the Github Issues
 - On the [Servo Zulip](https://servo.zulipchat.com/)
