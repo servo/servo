@@ -307,6 +307,7 @@ impl BoxFragment {
         //
         // This applies even if there is no baseline set, so we unconditionally set the value here
         // and ignore anything that is set via [`Self::with_baselines`].
+        // Note `<input>` is excluded from this, but `<textarea>` is included.
         //
         // Also from <https://drafts.csswg.org/css-align-3/#baseline-export>:
         // > if the position of a scroll container’s first/last baseline is outside its border edge,
@@ -326,7 +327,12 @@ impl BoxFragment {
             if let Some(ref mut baseline) = baselines.first {
                 *baseline = (*baseline).clamp(block_start_border_edge, block_end_border_edge);
             }
-            if *style.get_baseline_source() == BaselineSource::Auto {
+            if *style.get_baseline_source() == BaselineSource::Auto &&
+                !self
+                    .base
+                    .flags
+                    .contains(FragmentFlags::IS_TEXTUAL_OR_PASSWORD_INPUT_ELEMENT)
+            {
                 let block_end_margin_edge = block_end_border_edge + margin.block_end;
                 baselines.last = Some(block_end_margin_edge);
             } else if let Some(ref mut baseline) = baselines.last {
