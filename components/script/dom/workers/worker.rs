@@ -42,9 +42,7 @@ use crate::dom::dedicatedworkerglobalscope::{
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::messageevent::MessageEvent;
-use crate::dom::sharedworkerglobalscope::SharedWorkerGlobalScope;
 use crate::dom::trustedtypes::trustedscripturl::TrustedScriptURL;
-use crate::dom::window::Window;
 use crate::dom::workerglobalscope::{WorkerGlobalScope, prepare_workerscope_init};
 use crate::realms::enter_auto_realm;
 use crate::runtime::script_runtime::ThreadSafeJSContext;
@@ -211,19 +209,7 @@ impl WorkerMethods<crate::DomTypeHolder> for Worker {
         let webview_id = global
             .webview_id()
             .expect("Global object must have a WebViewId");
-        let browsing_context = global
-            .downcast::<Window>()
-            .map(|w| w.window_proxy().browsing_context_id())
-            .or_else(|| {
-                global
-                    .downcast::<DedicatedWorkerGlobalScope>()
-                    .and_then(|w| w.browsing_context())
-                    .or_else(|| {
-                        global
-                            .downcast::<SharedWorkerGlobalScope>()
-                            .and_then(|w| w.browsing_context())
-                    })
-            });
+        let browsing_context = global.browsing_context_id();
 
         #[cfg(feature = "devtools")]
         let (devtools_sender, devtools_receiver) = generic_channel::channel().unwrap();
@@ -235,19 +221,17 @@ impl WorkerMethods<crate::DomTypeHolder> for Worker {
         let devtools_sender = if let Some(chan) = global.devtools_chan() {
             let pipeline_id = global.pipeline_id();
             let title = format!("Worker for {}", worker_url.url());
-            if let Some(browsing_context) = browsing_context {
-                let page_info = DevtoolsPageInfo {
-                    title,
-                    url: worker_url.url(),
-                    is_top_level_global: false,
-                    is_service_worker: false,
-                };
-                let _ = chan.send(ScriptToDevtoolsControlMsg::NewGlobal(
-                    (browsing_context, pipeline_id, Some(worker_id), webview_id),
-                    devtools_sender.clone(),
-                    page_info,
-                ));
-            }
+            let page_info = DevtoolsPageInfo {
+                title,
+                url: worker_url.url(),
+                is_top_level_global: false,
+                is_service_worker: false,
+            };
+            let _ = chan.send(ScriptToDevtoolsControlMsg::NewGlobal(
+                (browsing_context, pipeline_id, Some(worker_id), webview_id),
+                devtools_sender.clone(),
+                page_info,
+            ));
             Some(devtools_sender)
         } else {
             None

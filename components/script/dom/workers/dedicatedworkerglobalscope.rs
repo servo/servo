@@ -211,7 +211,7 @@ pub(crate) struct DedicatedWorkerGlobalScope {
     #[no_trace]
     image_cache: Arc<dyn ImageCache>,
     #[no_trace]
-    browsing_context: Option<BrowsingContextId>,
+    browsing_context_id: BrowsingContextId,
     #[conditional_malloc_size_of]
     animation_frame_provider_supported: Arc<AtomicBool>,
     animation_frame_provider_registered: Cell<bool>,
@@ -305,7 +305,7 @@ impl DedicatedWorkerGlobalScope {
         closing: Arc<AtomicBool>,
         animation_frame_provider_supported: Arc<AtomicBool>,
         image_cache: Arc<dyn ImageCache>,
-        browsing_context: Option<BrowsingContextId>,
+        browsing_context_id: BrowsingContextId,
         animation_frame_tick_sender: Option<GenericSender<WorkerAnimationFrameTick>>,
         animation_frame_tick_receiver: Option<RoutedReceiver<WorkerAnimationFrameTick>>,
         #[cfg(feature = "webgpu")] gpu_id_hub: Arc<IdentityHub>,
@@ -336,7 +336,7 @@ impl DedicatedWorkerGlobalScope {
             parent_event_loop_sender,
             worker: DomRefCell::new(None),
             image_cache,
-            browsing_context,
+            browsing_context_id,
             animation_frame_provider_supported,
             animation_frame_provider_registered: Cell::new(false),
             animation_frame_ident: Cell::new(0),
@@ -366,7 +366,7 @@ impl DedicatedWorkerGlobalScope {
         closing: Arc<AtomicBool>,
         animation_frame_provider_supported: Arc<AtomicBool>,
         image_cache: Arc<dyn ImageCache>,
-        browsing_context: Option<BrowsingContextId>,
+        browsing_context_id: BrowsingContextId,
         animation_frame_tick_sender: Option<GenericSender<WorkerAnimationFrameTick>>,
         animation_frame_tick_receiver: Option<RoutedReceiver<WorkerAnimationFrameTick>>,
         #[cfg(feature = "webgpu")] gpu_id_hub: Arc<IdentityHub>,
@@ -391,7 +391,7 @@ impl DedicatedWorkerGlobalScope {
             closing,
             animation_frame_provider_supported,
             image_cache,
-            browsing_context,
+            browsing_context_id,
             animation_frame_tick_sender,
             animation_frame_tick_receiver,
             #[cfg(feature = "webgpu")]
@@ -433,7 +433,7 @@ impl DedicatedWorkerGlobalScope {
         closing: Arc<AtomicBool>,
         animation_frame_provider_supported: Arc<AtomicBool>,
         image_cache: Arc<dyn ImageCache>,
-        browsing_context: Option<BrowsingContextId>,
+        browsing_context_id: BrowsingContextId,
         #[cfg(feature = "webgpu")] gpu_id_hub: Arc<IdentityHub>,
         control_receiver: Receiver<DedicatedWorkerControlMsg>,
         context_sender: Sender<ThreadSafeJSContext>,
@@ -567,7 +567,7 @@ impl DedicatedWorkerGlobalScope {
                     closing,
                     animation_frame_provider_supported,
                     image_cache,
-                    browsing_context,
+                    browsing_context_id,
                     animation_frame_tick_sender,
                     animation_frame_tick_receiver,
                     #[cfg(feature = "webgpu")]
@@ -1083,8 +1083,8 @@ impl DedicatedWorkerGlobalScope {
         Ok(())
     }
 
-    pub(crate) fn browsing_context(&self) -> Option<BrowsingContextId> {
-        self.browsing_context
+    pub(crate) fn browsing_context_id(&self) -> BrowsingContextId {
+        self.browsing_context_id
     }
 
     pub(crate) fn report_csp_violations(&self, violations: Vec<Violation>) {
