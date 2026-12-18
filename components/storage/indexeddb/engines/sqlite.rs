@@ -913,6 +913,7 @@ mod tests {
     use servo_base::id::{PIPELINE_NAMESPACE, PipelineNamespace, PipelineNamespaceId, WebViewId};
     use servo_base::threadpool::ThreadPool;
     use servo_url::ImmutableOrigin;
+    use servo_url::origin::Scheme;
     use storage_traits::client_storage::{
         ClientStorageThreadHandle, StorageIdentifier, StorageProxyMap, StorageType,
     };
@@ -933,7 +934,7 @@ mod tests {
 
     fn test_origin() -> ImmutableOrigin {
         ImmutableOrigin::Tuple(
-            "test_origin".to_string(),
+            Scheme::Other("test_origin".to_string()),
             Host::Domain("localhost".to_string()),
             80,
         )
