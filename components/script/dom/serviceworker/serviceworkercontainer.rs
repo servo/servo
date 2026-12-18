@@ -22,7 +22,10 @@ use servo_url::{ImmutableOrigin, ServoUrl};
 use crate::dom::bindings::codegen::Bindings::ServiceWorkerContainerBinding::{
     RegistrationOptions, ServiceWorkerContainerMethods,
 };
-use crate::dom::bindings::error::Error;
+use crate::dom::bindings::codegen::Bindings::ServiceWorkerRegistrationBinding::ServiceWorkerUpdateViaCache;
+use crate::dom::bindings::codegen::Bindings::WorkerBinding::WorkerType;
+use crate::dom::bindings::codegen::UnionTypes::TrustedScriptURLOrUSVString;
+use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{DomRoot, MutNullableDom};
@@ -33,6 +36,7 @@ use crate::dom::globalscope::GlobalScope;
 use crate::dom::promise::Promise;
 use crate::dom::serviceworker::ServiceWorker;
 use crate::dom::serviceworkerregistration::ServiceWorkerRegistration;
+use crate::dom::trustedtypes::trustedscripturl::TrustedScriptURL;
 use crate::dom::types::MessageEvent;
 use crate::dom::{RootedPromise, TracedPromise};
 
@@ -321,138 +325,128 @@ impl ServiceWorkerContainer {
             );
         }
     }
-}
 
-impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContainer {
-    /// <https://w3c.github.io/ServiceWorker/#service-worker-container-controller-attribute>
-    fn GetController(&self) -> Option<DomRoot<ServiceWorker>> {
-        None
+    /// <https://w3c.github.io/ServiceWorker/#validate-and-normalize-a-service-worker-url>
+    fn validate_and_normalize_service_worker_url(url: Option<ServoUrl>) -> Result<ServoUrl, Error> {
+        // Step 1. If url is failure, return failure.
+        let Some(mut url) = url else {
+            return Err(Error::Type(c"Failed to parse url".to_owned()));
+        };
+
+        // Step 2. Let normalizedURL be a copy of url.
+        //
+        // No need to copy here, as we take by value
+
+        // Step 3. Set normalizedURL’s fragment to null.
+        url.set_fragment(None);
+
+        // Step 4. If normalizedURL’s scheme is not one of "http" and "https", return failure.
+        if !matches!(url.scheme(), "https" | "http") {
+            return Err(Error::Type(c"Only secure origins are allowed".to_owned()));
+        }
+
+        // Step 5. If any of the strings in normalizedURL’s path contains either
+        // ASCII case-insensitive "%2f" or ASCII case-insensitive "%5c", return failure.
+        let path = url.path().to_ascii_lowercase();
+        if path.contains("%2f") || path.contains("%5c") {
+            return Err(Error::Type(
+                c"Script URL contains forbidden characters".to_owned(),
+            ));
+        }
+
+        // Step 6. Return normalizedURL.
+        Ok(url)
     }
 
-    /// <https://w3c.github.io/ServiceWorker/#dom-serviceworkercontainer-register> - A
-    /// and <https://w3c.github.io/ServiceWorker/#start-register> - B
-    fn Register(
+    /// <https://w3c.github.io/ServiceWorker/#start-register>
+    #[expect(clippy::too_many_arguments)]
+    fn start_register(
         &self,
         realm: &mut CurrentRealm,
-        script_url: USVString,
-        options: &RegistrationOptions,
-    ) -> RootedPromise {
-        // A: Step 2.
-        let global = self.global();
+        client: &GlobalScope,
+        scope_url: Option<ServoUrl>,
+        script_url: Option<ServoUrl>,
+        promise: &RootedPromise,
+        referrer: ServoUrl,
+        _worker_type: WorkerType,
+        _update_via_cache: ServiceWorkerUpdateViaCache,
+    ) {
+        // Step 1. Set scriptURL to the result of running
+        // Validate and Normalize a Service Worker URL with scriptURL.
+        let script_url = Self::validate_and_normalize_service_worker_url(script_url);
 
-        // A: Step 1
-        let promise = Promise::new_in_realm(realm);
-        let USVString(ref script_url) = script_url;
-
-        // A: Step 3
-        let api_base_url = global.api_base_url();
-        let script_url = match api_base_url.join(script_url) {
-            Ok(url) => url,
-            Err(_) => {
-                // B: Step 1
-                promise.reject_error(realm, Error::Type(c"Invalid script URL".to_owned()));
-                return promise;
+        let script_url = match script_url {
+            Ok(script_url) => script_url,
+            Err(error) => {
+                // Step 2. If scriptURL is failure,
+                // reject promise with a TypeError and abort these steps.
+                promise.reject_error(realm, error);
+                return;
             },
         };
 
-        // A: Step 4-5
-        let scope = match options.scope {
-            Some(ref scope) => {
-                let USVString(inner_scope) = scope;
-                match api_base_url.join(inner_scope) {
-                    Ok(url) => url,
-                    Err(_) => {
-                        promise.reject_error(realm, Error::Type(c"Invalid scope URL".to_owned()));
-                        return promise;
-                    },
-                }
+        // Step 3. If scopeURL is null, set scopeURL to the result of
+        // parsing the string "./" with scriptURL.
+        let scope_url = scope_url.unwrap_or_else(|| script_url.join("./").unwrap());
+
+        // Step 4. Set scopeURL to the result of running
+        // Validate and Normalize a Service Worker URL with scopeURL.
+        let scope_url = Self::validate_and_normalize_service_worker_url(Some(scope_url));
+
+        let scope_url = match scope_url {
+            Ok(scope_url) => scope_url,
+            Err(error) => {
+                // Step 5. If scopeURL is failure,
+                // reject promise with a TypeError and abort these steps.
+                promise.reject_error(realm, error);
+                return;
             },
-            None => script_url.join("./").unwrap(),
         };
 
-        // A: Step 6 -> invoke B.
-
-        // B: Step 3
-        match script_url.scheme() {
-            "https" | "http" => {},
-            _ => {
-                promise.reject_error(
-                    realm,
-                    Error::Type(c"Only secure origins are allowed".to_owned()),
-                );
-                return promise;
-            },
-        }
-        // B: Step 4
-        if script_url.path().to_ascii_lowercase().contains("%2f") ||
-            script_url.path().to_ascii_lowercase().contains("%5c")
-        {
-            promise.reject_error(
-                realm,
-                Error::Type(c"Script URL contains forbidden characters".to_owned()),
-            );
-            return promise;
-        }
-
-        // B: Step 6
-        match scope.scheme() {
-            "https" | "http" => {},
-            _ => {
-                promise.reject_error(
-                    realm,
-                    Error::Type(c"Only secure origins are allowed".to_owned()),
-                );
-                return promise;
-            },
-        }
-        // B: Step 7
-        if scope.path().to_ascii_lowercase().contains("%2f") ||
-            scope.path().to_ascii_lowercase().contains("%5c")
-        {
-            promise.reject_error(
-                realm,
-                Error::Type(c"Scope URL contains forbidden characters".to_owned()),
-            );
-            return promise;
-        }
-
-        let result_handler = self.get_or_setup_callback(&promise);
-
-        let scope_things =
-            ServiceWorkerRegistration::create_scope_things(&global, script_url.clone());
-
-        // B: Step 8 - 13
-
-        // Step 10: Let storage key be the result of running obtain a storage key given client.
-        let Some(storage_key) = global.obtain_storage_key() else {
+        // Step 6. Let storage key be the result of running obtain a storage key given client.
+        let Some(storage_key) = client.obtain_storage_key() else {
             promise.reject_error(
                 realm,
                 Error::Type(c"Failed to obtain a storage key".to_owned()),
             );
-            // Note: pop the promise we just pushed, since we will not get a result back to handle it.
+            // Note: pop the promise we just pushed,
+            // since we will not get a result back to handle it.
             self.pending_algorithm_results.borrow_mut().pop_back();
-            return promise;
+            return;
         };
 
+        // Step 7. Let job be the result of running Create Job with register,
+        // storage key, scopeURL, scriptURL, promise, and client.
+        let result_handler = self.get_or_setup_callback(promise);
+        let scope_things =
+            ServiceWorkerRegistration::create_scope_things(client, script_url.clone());
         let job = Job::create_job(
             JobType::Register,
-            scope,
+            scope_url,
             script_url,
             result_handler,
-            global.creation_url(),
+            // Step 10. Set job’s referrer to referrer.
+            referrer,
             Some(scope_things),
             storage_key,
         );
 
-        // B: Step 14: schedule job.
-        if global
+        // Step 8. Set job’s worker type to workerType.
+        // TODO
+
+        // Step 9. Set job’s update via cache mode to updateViaCache.
+        // TODO
+
+        // Step 11. Invoke Schedule Job with job.
+        if client
             .script_to_constellation_chan()
             .send(ScriptToConstellationMessage::ServiceWorkerAlgorithm(
                 ServiceWorkerAlgorithm::StartRegister(job),
             ))
             .is_err()
         {
-            // Note: pop the promise we just pushed, since we will not get a result back to handle it.
+            // Note: pop the promise we just pushed,
+            // since we will not get a result back to handle it.
             self.pending_algorithm_results.borrow_mut().pop_back();
             debug_assert!(
                 false,
@@ -463,9 +457,67 @@ impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContai
                 Error::Type(c"Failed to register a ServiceWorker".to_owned()),
             );
         }
+    }
+}
 
-        // A: Step 7
-        promise
+impl ServiceWorkerContainerMethods<crate::DomTypeHolder> for ServiceWorkerContainer {
+    /// <https://w3c.github.io/ServiceWorker/#service-worker-container-controller-attribute>
+    fn GetController(&self) -> Option<DomRoot<ServiceWorker>> {
+        None
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#dom-serviceworkercontainer-register>
+    fn Register(
+        &self,
+        realm: &mut CurrentRealm,
+        script_url: TrustedScriptURLOrUSVString,
+        options: &RegistrationOptions,
+    ) -> Fallible<RootedPromise> {
+        // Step 1. Let p be a promise.
+        let promise = Promise::new_in_realm(realm);
+
+        // Step 3. Let client be this’s service worker client.
+        let global = self.global();
+
+        // Step 2. Set scriptURL to the result of invoking
+        // Get Trusted Type compliant string with TrustedScriptURL,
+        // this’s relevant global object, scriptURL,
+        // "ServiceWorkerContainer register", and "script".
+        let script_url = TrustedScriptURL::get_trusted_type_compliant_string(
+            realm,
+            &global,
+            script_url,
+            "ServiceWorkerContainer register",
+        )?;
+
+        // Step 4. Let scriptURL be the result of parsing scriptURL
+        // with this’s relevant settings object’s API base URL.
+        let api_base_url = global.api_base_url();
+        let script_url = api_base_url.join(&script_url.str()).ok();
+
+        // Step 5. Let scopeURL be null.
+        // Step 6. If options["scope"] exists, set scopeURL to the result of
+        // parsing options["scope"] with this’s relevant settings object’s API base URL.
+        let scope_url = options
+            .scope
+            .as_ref()
+            .and_then(|USVString(inner_scope)| api_base_url.join(inner_scope).ok());
+
+        // Step 7. Invoke Start Register with scopeURL, scriptURL, p, client,
+        // client’s creation URL, options["type"], and options["updateViaCache"].
+        self.start_register(
+            realm,
+            &global,
+            scope_url,
+            script_url,
+            &promise,
+            global.creation_url(),
+            options.type_,
+            options.updateViaCache,
+        );
+
+        // Step 8. Return p.
+        Ok(promise)
     }
 
     /// <https://w3c.github.io/ServiceWorker/#navigator-service-worker-getRegistration>
