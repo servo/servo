@@ -97,15 +97,6 @@ impl<K, V, S: Default> Default for HashMapTracedValues<K, V, S> {
     }
 }
 
-impl<K, V> HashMapTracedValues<K, V, RandomState> {
-    /// Wrapper for HashMap::new()
-    #[inline]
-    #[must_use]
-    pub(crate) fn new() -> HashMapTracedValues<K, V, RandomState> {
-        Self(HashMap::new())
-    }
-}
-
 impl<K, V> HashMapTracedValues<K, V, FxBuildHasher> {
     #[inline]
     #[must_use]
