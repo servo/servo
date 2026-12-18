@@ -597,7 +597,7 @@ const CURSOR_HTML: &str = "data:text/html,<!DOCTYPE html>\
         div {\
             width: 100px;\
             height: 100px;\
-            cursor: url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVQIW2P8z8AARAwMjDAGACwBA/+8RVWvAAAAAElFTkSuQmCC\"), default;\
+            cursor: url(\"data:image/x-icon;base64,AAACAAEAICAAAAoACgDoAgAAFgAAACgAAAAgAAAAQAAAAAEABAAAAAAAgAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACAAAAAgIAAgAAAAIAAgACAgAAAgICAAMDAwAAAAP8AAP8AAAD//wD/AAAA/wD/AP//AAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYAAAAAAAAAAAAAAAAAAA7mYAAAAAAAAAAAAAAAAADu5mYAAAAAAAAAAAAAAAAO7uZmYAAAAAAAAAAAAAAAZmZmZmYAAAAAAAAAAAAAAAAG5gAAAAAAAAAAAAAAAGAABuYAAGYAAAAAAAAAAAZgAAbmAABmYAAAAAAAAABmYAAG5gAAZmYAAAAAAAAGZmBmZuZmZmZmYAAAAAAAbu7g7u7u7u5u7uAAAAAAAAbu4GZm5mZmbu4AAAAAAAAAbuAABuYAAG7gAAAAAAAAAAbgAAbmAABuAAAAAAAAAAAAYAAG5gAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbu7mZmAAAAAAAAAAAAAAAAbu5mYAAAAAAAAAAAAAAAAAbuZgAAAAAAAAAAAAAAAAAAbmAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAD//////////////////////////////////////////////////////8////+H////A////gH///wA///8AP//84c//+OHH//Dhw//gAAH/wAAA/8AAAP/gAAH/8OHD//jhx//84c///wA///8AP///gH///8D////h////8///w==\"), default;\
         }\
     </style>\
     <body><div></div></body>\
@@ -639,6 +639,10 @@ fn test_webview_custom_cursor() {
     let captured_delegate = delegate.clone();
     servo_test.spin(move || !captured_delegate.cursor_changed.get());
     assert!(matches!(webview.cursor(), Cursor::Image(_)));
+    // Confirm hotspot coordinates have been read from the image
+    if let Cursor::Image(cursor) = &webview.cursor() {
+        assert_eq!(cursor.metadata().hotspot, (10, 10));
+    }
 
     // Move back to non-cursor area
     delegate.cursor_changed.set(false);
