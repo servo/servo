@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body {
+    margin: 0;
+    background: white;
+}
+/* 0.4 * black + 0.6 * white == rgb(153, 153, 153), the result of compositing
+   opacity: 0.4 over the white canvas. */
+#caption-block, #cell-block {
+    width: 60px;
+    height: 40px;
+    background: rgb(153, 153, 153);
+}
+</style>
+</head>
+<body>
+<table>
+    <caption><div id=caption-block></div></caption>
+    <tr><td><div id=cell-block></div></td></tr>
+</table>
+</body>
+</html>

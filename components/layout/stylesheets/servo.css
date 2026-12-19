@@ -499,6 +499,17 @@ svg > * {
   container: unset;
   scroll-margin: unset;
 
+  /* The table wrapper box applies these to the grid and the captions, so the
+     grid must not inherit them (they would be applied twice). */
+  opacity: unset;
+  filter: unset;
+  mix-blend-mode: unset;
+  isolation: unset;
+  clip-path: unset;
+  perspective: unset;
+  perspective-origin: unset;
+  will-change: unset;
+
   /* The grid needs to be block-level, so avoid inheriting `display: inline-table`. */
   display: table;
 }

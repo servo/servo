@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel='match' href='table-opacity-caption-ref.html'>
+<!-- Tests that opacity on a <table> applies to its <caption> as well as to the
+     table's contents. See https://bugzilla.mozilla.org/show_bug.cgi?id=1286803 -->
+<style>
+body {
+    margin: 0;
+    background: white;
+}
+table {
+    opacity: 0.4;
+}
+#caption-block, #cell-block {
+    width: 60px;
+    height: 40px;
+    background: black;
+}
+</style>
+</head>
+<body>
+<table>
+    <caption><div id=caption-block></div></caption>
+    <tr><td><div id=cell-block></div></td></tr>
+</table>
+</body>
+</html>
