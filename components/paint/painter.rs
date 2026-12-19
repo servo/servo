@@ -24,8 +24,9 @@ use paint_api::display_list::{
 use paint_api::rendering_context::RenderingContext;
 use paint_api::viewport_description::ViewportDescription;
 use paint_api::{
-    ImageUpdate, PipelineExitSource, SendableFrameTree, SerializableDisplayListPayload,
-    SerializableImageData, WebRenderExternalImageHandlers, WebRenderImageHandlerType, WebViewTrait,
+    ImageUpdate, PipelineExitSource, ResolvedScrollBehavior, SendableFrameTree,
+    SerializableDisplayListPayload, SerializableImageData, WebRenderExternalImageHandlers,
+    WebRenderImageHandlerType, WebViewTrait,
 };
 use profile_traits::time::{ProfilerCategory, ProfilerChan};
 use profile_traits::time_profile;
@@ -965,12 +966,31 @@ impl Painter {
         self.send_transaction(txn);
     }
 
-    pub(crate) fn scroll_node_by_delta(
+    pub(crate) fn scroll_node_to_offset(
         &mut self,
         webview_id: WebViewId,
         pipeline_id: WebRenderPipelineId,
         offset: LayoutVector2D,
-        external_scroll_id: webrender_api::ExternalScrollId,
+        external_scroll_id: ExternalScrollId,
+        behavior: ResolvedScrollBehavior,
+    ) {
+        match behavior {
+            ResolvedScrollBehavior::Instant => {
+                self.apply_instant_scroll(webview_id, pipeline_id, offset, external_scroll_id);
+            },
+            ResolvedScrollBehavior::Smooth => {
+                // TODO: Start or replace a paint-side smooth scroll animation
+                // towards `offset` when smooth scrolling is implemented.
+            },
+        }
+    }
+
+    fn apply_instant_scroll(
+        &mut self,
+        webview_id: WebViewId,
+        pipeline_id: WebRenderPipelineId,
+        offset: LayoutVector2D,
+        external_scroll_id: ExternalScrollId,
     ) {
         let Some(webview_renderer) = self.webview_renderers.get_mut(&webview_id) else {
             return;

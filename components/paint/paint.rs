@@ -469,18 +469,20 @@ impl Paint {
                     painter.send_initial_pipeline_transaction(webview_id, pipeline_id);
                 }
             },
-            PaintMessage::ScrollNodeByDelta(
+            PaintMessage::ScrollNodeToOffset(
                 webview_id,
                 pipeline_id,
                 offset,
                 external_scroll_id,
+                behavior,
             ) => {
                 if let Some(mut painter) = self.maybe_painter_mut(webview_id.into()) {
-                    painter.scroll_node_by_delta(
+                    painter.scroll_node_to_offset(
                         webview_id,
                         pipeline_id,
                         offset,
                         external_scroll_id,
+                        behavior,
                     );
                 }
             },

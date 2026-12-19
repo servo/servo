@@ -33,8 +33,8 @@ use layout_api::{
 use log::{debug, warn};
 use malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOps};
 use net_traits::image_cache::ImageCache;
-use paint_api::CrossProcessPaintApi;
 use paint_api::display_list::{AxesScrollSensitivity, PaintDisplayListInfo, ScrollType};
+use paint_api::{CrossProcessPaintApi, ResolvedScrollBehavior};
 use parking_lot::{Mutex, RwLock};
 use profile_traits::mem::{Report, ReportKind};
 use profile_traits::time::{
@@ -1766,11 +1766,12 @@ impl LayoutThread {
                 ScrollType::Script,
             )
         {
-            self.paint_api.scroll_node_by_delta(
+            self.paint_api.scroll_node_to_offset(
                 self.webview_id,
                 self.id.into(),
                 offset,
                 external_scroll_id,
+                ResolvedScrollBehavior::Instant,
             );
 
             if self.accessibility_active() &&
