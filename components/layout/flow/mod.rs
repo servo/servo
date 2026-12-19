@@ -692,8 +692,9 @@ impl BlockFormattingContext {
             //   The spec still assumes that `vertical-align` is a longhand, so it's not very
             //   clear if this logic is completely correct, but it seems to match Firefox.
             //   See <https://github.com/w3c/csswg-drafts/issues/13458>.
-            // - On `<button>` or `<input>` laid out as a button, it behaves as `safe center`.
-            //   On textual or passowrd `<input>`, it behaves as `unsafe center`.
+            // - On `<button>` or `<input>` laid out as a button, and also on `<select>`,
+            //   it behaves as `safe center`.
+            //   On textual or password `<input>`, it behaves as `unsafe center`.
             //   See <https://github.com/w3c/csswg-drafts/issues/14190>.
             // - Otherwise behaves as `start`.
             AlignFlags::NORMAL if self.is_table_cell() => match base.style.get_baseline_shift() {
@@ -708,7 +709,9 @@ impl BlockFormattingContext {
                 let flags = base.base_fragment_info.flags;
                 if flags.contains(FragmentFlags::IS_TEXTUAL_OR_PASSWORD_INPUT_ELEMENT) {
                     ContentAlignment::UnsafeCenter
-                } else if flags.contains(FragmentFlags::IS_BUTTON) {
+                } else if flags
+                    .intersects(FragmentFlags::IS_BUTTON | FragmentFlags::IS_SELECT_ELEMENT)
+                {
                     ContentAlignment::SafeCenter
                 } else {
                     ContentAlignment::Start
