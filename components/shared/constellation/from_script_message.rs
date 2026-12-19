@@ -101,6 +101,13 @@ pub enum ServiceWorkerManagerMsg {
         /// The script url origin.
         origin: ImmutableOrigin,
     },
+    /// <https://w3c.github.io/ServiceWorker/#service-worker-registration-updatefound-event>
+    UpdateFound {
+        /// The identity of the service worker registration.
+        registration_id: ServiceWorkerRegistrationId,
+        /// The script url origin.
+        origin: ImmutableOrigin,
+    },
 }
 
 /// <https://w3c.github.io/ServiceWorker/#dfn-state>
@@ -332,6 +339,7 @@ pub enum ServiceWorkerMsg {
     HandleAlgorithm(ServiceWorkerAlgorithm),
     FinishInstall(ServiceWorkerId),
     SetNetworkOnlineState(bool),
+    ServiceWorkerUpdateFound(ServiceWorkerRegistrationId),
     /// Exit the service worker manager
     Exit,
 }
