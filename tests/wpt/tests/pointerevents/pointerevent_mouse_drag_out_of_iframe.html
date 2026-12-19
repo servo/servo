@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mouse drag started in an iframe delivers pointerup to the iframe after leaving it</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+  iframe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 200px;
+    height: 200px;
+    border: 0;
+  }
+</style>
+<iframe id="frame" srcdoc="<!doctype html><body style='margin: 0'><div id='target' style='width: 200px; height: 200px; background: green'></div>"></iframe>
+<script>
+promise_test(async (t) => {
+  const frame = document.getElementById("frame");
+
+  let innerDoc;
+  while (!(innerDoc = frame.contentDocument) || !innerDoc.getElementById("target")) {
+    await new Promise(resolve => t.step_timeout(resolve, 10));
+  }
+
+  const events = [];
+  innerDoc.addEventListener("pointerdown", () => events.push("pointerdown"));
+  const pointerUpPromise = new Promise(resolve => {
+    innerDoc.addEventListener("pointerup", () => {
+      events.push("pointerup");
+      resolve(true);
+    }, {once: true});
+  });
+
+  const outsideX = window.innerWidth - 10;
+  const outsideY = window.innerHeight - 10;
+
+  await new test_driver.Actions()
+    .addPointer("mouse")
+    .pointerMove(100, 100)
+    .pointerDown()
+    .pointerMove(outsideX, outsideY)
+    .pointerUp()
+    .send();
+
+  const receivedPointerUp = await Promise.race([
+    pointerUpPromise,
+    new Promise(resolve => t.step_timeout(() => resolve(false), 2000)),
+  ]);
+
+  assert_true(receivedPointerUp,
+              "Iframe should receive pointerup when the drag ends outside it");
+  assert_array_equals(events, ["pointerdown", "pointerup"],
+                      "Iframe should see pointerdown followed by pointerup");
+}, "A mouse drag that leaves an iframe still delivers pointerup to the iframe");
+</script>
