@@ -26,15 +26,14 @@ use crate::conversions::Convert;
 use crate::css::stylesheet_set::StylesheetSetRef;
 use crate::dom::bindings::codegen::Bindings::ElementBinding::GetHTMLOptions;
 use crate::dom::bindings::codegen::Bindings::HTMLSlotElementBinding::HTMLSlotElement_Binding::HTMLSlotElementMethods;
-use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
-    SetHTMLOptions, SetHTMLUnsafeOptions,
-};
+use crate::dom::bindings::codegen::Bindings::SanitizerBinding::SetHTMLOptions;
 use crate::dom::bindings::codegen::Bindings::ShadowRootBinding::ShadowRoot_Binding::ShadowRootMethods;
 use crate::dom::bindings::codegen::Bindings::ShadowRootBinding::{
     ShadowRootMode, SlotAssignmentMode,
 };
 use crate::dom::bindings::codegen::UnionTypes::{
-    TrustedHTMLOrNullIsEmptyString, TrustedHTMLOrString,
+    SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions, TrustedHTMLOrNullIsEmptyString,
+    TrustedHTMLOrString,
 };
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::num::Finite;
@@ -546,7 +545,7 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
         &self,
         cx: &mut JSContext,
         value: TrustedHTMLOrString,
-        options: &SetHTMLUnsafeOptions,
+        options: SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
     ) -> ErrorResult {
         // Step 1. Let compliantHTML be the result of invoking the
         // Get Trusted Type compliant string algorithm with TrustedHTML,
@@ -565,7 +564,7 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
             self.upcast(),
             &self.Host(),
             compliant_html,
-            options,
+            &options,
             false,
         )?;
 

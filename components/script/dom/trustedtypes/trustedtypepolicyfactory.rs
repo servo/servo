@@ -113,9 +113,9 @@ impl TrustedTypePolicyFactory {
 
         // Step 4: Let policy be a new TrustedTypePolicy object.
         // Step 5: Set policy’s name property value to policyName.
-        // Step 6: Set policy’s options value to «[ "createHTML" ->
-        // options["createHTML", "createScript" -> options["createScript",
-        // "createScriptURL" -> options["createScriptURL" ]».
+        // Step 6: Set policy’s options value to «[ "createHTML" -> options["createHTML"],
+        // "createScript" -> options["createScript"], "createScriptURL" -> options["createScriptURL"],
+        // "createParserOptions" -> options["createParserOptions"] ]».
         let policy = TrustedTypePolicy::new(cx, policy_name.clone(), options, global);
         // Step 7: If the policyName is default, set the factory’s default policy value to policy.
         if policy_name == "default" {

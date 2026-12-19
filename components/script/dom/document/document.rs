@@ -120,14 +120,13 @@ use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::codegen::Bindings::NodeFilterBinding::NodeFilter;
 use crate::dom::bindings::codegen::Bindings::PerformanceBinding::PerformanceMethods;
 use crate::dom::bindings::codegen::Bindings::PermissionStatusBinding::PermissionName;
-use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
-    SetHTMLOptions, SetHTMLUnsafeOptions,
-};
+use crate::dom::bindings::codegen::Bindings::SanitizerBinding::SetHTMLOptions;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::{ScrollBehavior, WindowMethods};
 use crate::dom::bindings::codegen::Bindings::XPathEvaluatorBinding::XPathEvaluatorMethods;
 use crate::dom::bindings::codegen::Bindings::XPathNSResolverBinding::XPathNSResolver;
 use crate::dom::bindings::codegen::UnionTypes::{
-    BooleanOrImportNodeOptions, NodeOrString, StringOrElementCreationOptions, TrustedHTMLOrString,
+    BooleanOrImportNodeOptions, NodeOrString, ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
+    StringOrElementCreationOptions, TrustedHTMLOrString,
 };
 use crate::dom::bindings::domname::{
     self, is_valid_attribute_local_name, is_valid_element_local_name, namespace_from_domstring,
@@ -5934,7 +5933,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
         cx: &mut JSContext,
         window: &Window,
         s: TrustedHTMLOrString,
-        options: &SetHTMLUnsafeOptions,
+        options: ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
     ) -> Fallible<DomRoot<Self>> {
         // Step 1. Let compliantHTML be the result of invoking the
         // Get Trusted Type compliant string algorithm with TrustedHTML, the current global object,
@@ -5984,10 +5983,13 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
 
         // Step 5. Let sanitizer be the result of calling get a sanitizer instance from options with
         // options and false.
-        let sanitizer = Sanitizer::get_sanitizer_instance_from_options(cx, window, options, false)?;
+        let sanitizer =
+            Sanitizer::get_sanitizer_instance_from_options(cx, window, &options, false)?;
 
         // Step 6. Call sanitize on document with sanitizer and false.
-        sanitizer.sanitize(cx, document.upcast(), false)?;
+        if let Some(sanitizer) = sanitizer {
+            sanitizer.sanitize(cx, document.upcast(), false)?;
+        }
 
         // Step 7. Return document.
         document.update_the_current_document_readiness(cx, DocumentReadyState::Complete);
@@ -6039,7 +6041,8 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
 
         // Step 4. Let sanitizer be the result of calling get a sanitizer instance from options with
         // options and true.
-        let sanitizer = Sanitizer::get_sanitizer_instance_from_options(cx, window, options, true)?;
+        let sanitizer = Sanitizer::get_sanitizer_instance_from_options(cx, window, options, true)?
+            .expect("This always returns a sanitizer with the safe flag");
 
         // Step 5. Call sanitize on document with sanitizer and true.
         sanitizer.sanitize(cx, document.upcast(), true)?;

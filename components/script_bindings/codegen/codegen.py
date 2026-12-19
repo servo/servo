@@ -2991,10 +2991,10 @@ def UnionTypes(
         assert isinstance(t, IDLUnionType) and t.flatMemberTypes is not None
         for memberType in t.flatMemberTypes:
             if memberType.isDictionary() or memberType.isEnum() or memberType.isCallback():
-                memberModule = getModuleFromObject(memberType)
-                memberName = (
-                    memberType.callback.identifier.name if memberType.isCallback() else memberType.inner.identifier.name
-                )
+                assert isinstance(memberType, (IDLCallbackType, IDLWrapperType))
+                definition = memberType.callback if isinstance(memberType, IDLCallbackType) else memberType.inner
+                memberModule = getModuleFromObject(definition)
+                memberName = definition.identifier.name
                 imports.append(f"{memberModule}::{memberName}")
                 if memberType.isEnum():
                     imports.append(f"{memberModule}::{memberName}Values")
@@ -9516,6 +9516,13 @@ class CallbackMember(CGNativeMember):
         )
         template = info.template
         declType = info.declType
+        if (
+            declType is not None
+            and self.retvalType is not None
+            and self.retvalType.isDictionary()
+            and self.retvalType.nullable()
+        ):
+            declType = CGWrapper(declType, pre="Option<", post=">")
 
         if self.usingOutparam:
             convertType = CGGeneric("")
