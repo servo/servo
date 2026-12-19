@@ -17,6 +17,7 @@ use crate::constant_source_node::ConstantSourceNode;
 use crate::context::{AudioContextOptions, ProcessingState, StateChangeResult};
 use crate::convolver_node::ConvolverNode;
 use crate::delay_node::DelayNode;
+use crate::dynamics_compressor_node::DynamicsCompressorNode;
 use crate::gain_node::GainNode;
 use crate::graph::{AudioGraph, InputPort, NodeId, OutputPort, PortId};
 use crate::iir_filter_node::IIRFilterNode;
@@ -218,6 +219,9 @@ impl AudioRenderThread {
                 Box::new(BiquadFilterNode::new(options, ch, self.sample_rate))
             },
             AudioNodeInit::DelayNode(options) => Box::new(DelayNode::new(options, ch)),
+            AudioNodeInit::DynamicsCompressorNode(options) => {
+                Box::new(DynamicsCompressorNode::new(options, ch))
+            },
             AudioNodeInit::GainNode(options) => Box::new(GainNode::new(options, ch)),
             AudioNodeInit::StereoPannerNode(options) => {
                 Box::new(StereoPannerNode::new(options, ch))

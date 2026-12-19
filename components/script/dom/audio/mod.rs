@@ -20,6 +20,7 @@ pub(crate) mod channelsplitternode;
 pub(crate) mod constantsourcenode;
 pub(crate) mod convolvernode;
 pub(crate) mod delaynode;
+pub(crate) mod dynamicscompressornode;
 pub(crate) mod gainnode;
 pub(crate) mod iirfilternode;
 pub(crate) mod mediaelementaudiosourcenode;
