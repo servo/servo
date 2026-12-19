@@ -1887,8 +1887,11 @@ impl FlexItem<'_> {
             // when laying out the grid items into their respective containing blocks,
             // after the grid is sized.
             // <https://drafts.csswg.org/css-grid-1/#layout-algorithm>
-            let is_grid = self.box_.independent_formatting_context.is_grid();
-            let main_size = if is_grid ||
+            let is_grid_or_grid_lanes = self
+                .box_
+                .independent_formatting_context
+                .is_grid_or_grid_lanes();
+            let main_size = if is_grid_or_grid_lanes ||
                 self.flex_base_size_is_definite ||
                 flex_context
                     .container_inner_size_constraint

@@ -390,6 +390,14 @@ impl<T: Deref<Target = ComputedValues>> taffy::GridContainerStyle for TaffyStylo
     }
 
     #[inline]
+    fn fit_tolerance(&self) -> taffy::FitTolerance {
+        convert::fit_tolerance(
+            &self.style.get_box().fit_tolerance,
+            self.style.get_font().font_size.computed_size().px(),
+        )
+    }
+
+    #[inline]
     fn gap(&self) -> taffy::Size<taffy::LengthPercentage> {
         let position_styles = self.style.get_position();
         taffy::Size {

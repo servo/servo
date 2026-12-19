@@ -298,6 +298,19 @@ pub fn grid_auto_flow(input: stylo::GridAutoFlow) -> taffy::GridAutoFlow {
 }
 
 #[inline]
+pub fn fit_tolerance(input: &stylo::FitTolerance, font_size: f32) -> taffy::FitTolerance {
+    match input {
+        // "normal" resolves to 1em, but Taffy has no font units. So we resolve that here.
+        // <https://drafts.csswg.org/css-grid-3/#fit-tolerance>
+        stylo::FitTolerance::Normal => taffy::FitTolerance::length(font_size),
+        stylo::FitTolerance::LengthPercentage(val) => {
+            taffy::FitTolerance(length_percentage(&val.0))
+        },
+        stylo::FitTolerance::Infinite => taffy::FitTolerance::INFINITE,
+    }
+}
+
+#[inline]
 pub fn grid_line(input: &stylo::GridLine) -> taffy::GridPlacement<Atom> {
     if input.is_auto() {
         taffy::GridPlacement::Auto
