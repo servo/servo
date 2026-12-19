@@ -2833,6 +2833,10 @@ pub(crate) trait SanitizerMember {
     fn is_trusted_html_parser_options(&self) -> bool {
         false
     }
+
+    fn run_scripts(&self) -> bool {
+        false
+    }
 }
 
 impl SanitizerMember for SetHTMLOptions {
@@ -2844,6 +2848,10 @@ impl SanitizerMember for SetHTMLOptions {
 impl SanitizerMember for SetHTMLUnsafeOptions {
     fn sanitizer(&self) -> Option<Cow<'_, SanitizerOrSanitizerConfigOrSanitizerPresets>> {
         self.sanitizer.as_ref().map(Cow::Borrowed)
+    }
+
+    fn run_scripts(&self) -> bool {
+        self.runScripts
     }
 }
 
@@ -2862,6 +2870,13 @@ impl SanitizerMember for SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions {
                     )
                 })
             },
+        }
+    }
+
+    fn run_scripts(&self) -> bool {
+        match self {
+            Self::SetHTMLUnsafeOptions(options) => options.run_scripts(),
+            Self::TrustedHTMLParserOptions(options) => options.run_scripts(),
         }
     }
 

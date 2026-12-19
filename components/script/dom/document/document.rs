@@ -120,13 +120,16 @@ use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::codegen::Bindings::NodeFilterBinding::NodeFilter;
 use crate::dom::bindings::codegen::Bindings::PerformanceBinding::PerformanceMethods;
 use crate::dom::bindings::codegen::Bindings::PermissionStatusBinding::PermissionName;
-use crate::dom::bindings::codegen::Bindings::SanitizerBinding::SetHTMLOptions;
+use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
+    SetHTMLOptions, SetHTMLUnsafeOptions,
+};
 use crate::dom::bindings::codegen::Bindings::WindowBinding::{ScrollBehavior, WindowMethods};
 use crate::dom::bindings::codegen::Bindings::XPathEvaluatorBinding::XPathEvaluatorMethods;
 use crate::dom::bindings::codegen::Bindings::XPathNSResolverBinding::XPathNSResolver;
 use crate::dom::bindings::codegen::UnionTypes::{
     BooleanOrImportNodeOptions, NodeOrString, ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
-    StringOrElementCreationOptions, TrustedHTMLOrString,
+    SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions, StringOrElementCreationOptions,
+    TrustedHTMLOrString,
 };
 use crate::dom::bindings::domname::{
     self, is_valid_attribute_local_name, is_valid_element_local_name, namespace_from_domstring,
@@ -222,6 +225,7 @@ use crate::dom::textevent::TextEvent;
 use crate::dom::touchevent::TouchEvent as DomTouchEvent;
 use crate::dom::touchlist::TouchList;
 use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
+use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
 use crate::dom::types::{HTMLCanvasElement, VisibilityStateEntry};
 use crate::dom::uievent::UIEvent;
 use crate::dom::window::scrolling_box::{ScrollAxisState, ScrollingBox};
@@ -5939,15 +5943,33 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
         s: TrustedHTMLOrString,
         options: ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
     ) -> Fallible<DomRoot<Self>> {
-        // Step 1. Let compliantHTML be the result of invoking the
-        // Get Trusted Type compliant string algorithm with TrustedHTML, the current global object,
-        // html, "Document parseHTMLUnsafe", and "script".
-        let compliant_html = TrustedHTML::get_trusted_type_compliant_string(
-            cx,
-            window.as_global_scope(),
-            s,
-            "Document parseHTMLUnsafe",
-        )?;
+        // Step 1. Let (compliantHTML, compliantOptions) be the result of invoking the get trusted
+        // type compliant input algorithm with the current global object, html, options, and
+        // "Document parseHTMLUnsafe".
+        let (compliant_html, compliant_options) =
+            TrustedTypePolicyFactory::get_trusted_type_compliant_input(
+                cx,
+                window.as_global_scope(),
+                s,
+                match options {
+                    ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions::ParseHTMLUnsafeOptions(
+                        options,
+                    ) => SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(
+                        SetHTMLUnsafeOptions {
+                            sanitizer: options.sanitizer,
+                            runScripts: false,
+                        },
+                    ),
+                    ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions::TrustedHTMLParserOptions(
+                        options,
+                    ) => SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::TrustedHTMLParserOptions(
+                        options,
+                    ),
+                },
+                "Document parseHTMLUnsafe",
+                None,
+                None,
+            )?;
 
         let url = window.get_url();
         let doc = window.Document();
@@ -5988,7 +6010,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
         // Step 5. Let sanitizer be the result of calling get a sanitizer instance from options with
         // options and false.
         let sanitizer =
-            Sanitizer::get_sanitizer_instance_from_options(cx, window, &options, false)?;
+            Sanitizer::get_sanitizer_instance_from_options(cx, window, &compliant_options, false)?;
 
         // Step 6. Call sanitize on document with sanitizer and false.
         if let Some(sanitizer) = sanitizer {

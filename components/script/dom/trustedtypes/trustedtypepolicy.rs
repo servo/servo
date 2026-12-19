@@ -153,6 +153,12 @@ impl TrustedTypePolicy {
         }
     }
 
+    pub(crate) fn create_parser_options(
+        &self,
+    ) -> Option<TracedCallback<CreateParserOptionsCallback>> {
+        self.create_parser_options.clone()
+    }
+
     /// <https://w3c.github.io/trusted-types/dist/spec/#get-trusted-type-policy-value-algorithm>
     ///
     /// This variant is used for TrustedHTMLParserOptions.

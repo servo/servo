@@ -26,7 +26,9 @@ use crate::conversions::Convert;
 use crate::css::stylesheet_set::StylesheetSetRef;
 use crate::dom::bindings::codegen::Bindings::ElementBinding::GetHTMLOptions;
 use crate::dom::bindings::codegen::Bindings::HTMLSlotElementBinding::HTMLSlotElement_Binding::HTMLSlotElementMethods;
-use crate::dom::bindings::codegen::Bindings::SanitizerBinding::SetHTMLOptions;
+use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
+    SetHTMLOptions, SetHTMLUnsafeOptions,
+};
 use crate::dom::bindings::codegen::Bindings::ShadowRootBinding::ShadowRoot_Binding::ShadowRootMethods;
 use crate::dom::bindings::codegen::Bindings::ShadowRootBinding::{
     ShadowRootMode, SlotAssignmentMode,
@@ -57,7 +59,7 @@ use crate::dom::node::{
     VecPreOrderInsertionHelper,
 };
 use crate::dom::sanitizer::Sanitizer;
-use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
+use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
 use crate::dom::types::EventTarget;
 use crate::dom::window::Window;
 
@@ -511,14 +513,22 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
         cx: &mut JSContext,
         value: TrustedHTMLOrNullIsEmptyString,
     ) -> ErrorResult {
-        // Step 1. Let compliantString be the result of invoking the Get Trusted Type compliant string algorithm
-        // with TrustedHTML, this's relevant global object, the given value, "ShadowRoot innerHTML", and "script".
-        let value = TrustedHTML::get_trusted_type_compliant_string(
-            cx,
-            &self.owner_global(),
-            value.convert(),
-            "ShadowRoot innerHTML",
-        )?;
+        // Step 1. Let (compliantString, compliantOptions) be the result of invoking the get trusted
+        // type compliant input algorithm with this's relevant global object, the given value, a new
+        // SetHTMLUnsafeOptions dictionary, "ShadowRoot innerHTML", this's node document's type, and
+        // false.
+        let (compliant_html, compliant_options) =
+            TrustedTypePolicyFactory::get_trusted_type_compliant_input(
+                cx,
+                &self.owner_global(),
+                value.convert(),
+                SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(
+                    SetHTMLUnsafeOptions::empty(),
+                ),
+                "ShadowRoot innerHTML",
+                Some(self.owner_document().document_type()),
+                Some(false),
+            )?;
 
         // Step 2. Let context be this's host.
         let context = self.Host();
@@ -528,7 +538,7 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
         //
         // NOTE: The spec doesn't strictly tell us to bail out here, but
         // we can't continue if parsing failed
-        let frag = context.parse_fragment(value, cx)?;
+        let frag = context.parse_fragment(compliant_html, &compliant_options, cx)?;
 
         // Step 4. Replace all with fragment within this.
         Node::replace_all(cx, Some(frag.upcast()), self.upcast());
@@ -547,15 +557,19 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
         value: TrustedHTMLOrString,
         options: SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
     ) -> ErrorResult {
-        // Step 1. Let compliantHTML be the result of invoking the
-        // Get Trusted Type compliant string algorithm with TrustedHTML,
-        // this's relevant global object, html, "ShadowRoot setHTMLUnsafe", and "script".
-        let compliant_html = TrustedHTML::get_trusted_type_compliant_string(
-            cx,
-            &self.owner_global(),
-            value,
-            "ShadowRoot setHTMLUnsafe",
-        )?;
+        // Step 1. Let (compliantHTML, compliantOptions) be the result of invoking the get trusted
+        // type compliant input algorithm with this's relevant global object, html, options, and
+        // "ShadowRoot setHTMLUnsafe".
+        let (compliant_html, compliant_options) =
+            TrustedTypePolicyFactory::get_trusted_type_compliant_input(
+                cx,
+                &self.owner_global(),
+                value,
+                options,
+                "ShadowRoot setHTMLUnsafe",
+                None,
+                None,
+            )?;
 
         // Step 2. Set and filter HTML given this, this's shadow host, compliantHTML, options, and
         // false.
@@ -564,7 +578,7 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
             self.upcast(),
             &self.Host(),
             compliant_html,
-            &options,
+            &compliant_options,
             false,
         )?;
 
