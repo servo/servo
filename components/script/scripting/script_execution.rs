@@ -19,8 +19,8 @@ use js::offthread::CompilationResult;
 use js::panic::maybe_resume_unwind;
 use js::rust::wrappers2::{
     Compile1, ConvertFrontendErrorsToRuntimeErrors, InstantiateGlobalStencil,
-    JS_ClearPendingException, JS_ExecuteScript, JS_GetScriptPrivate, ModuleEvaluate,
-    ThrowOnModuleEvaluationFailure,
+    JS_ClearPendingException, JS_ExecuteScript, JS_GetPendingException, JS_GetScriptPrivate,
+    ModuleEvaluate, ThrowOnModuleEvaluationFailure,
 };
 use js::rust::{
     CompileOptionsWrapper, HandleValue, MutableHandleValue, transform_str_to_source_text,
@@ -288,6 +288,11 @@ impl GlobalScope {
                         return Err(Error::JSFailed);
                     },
                     (RethrowErrors::Yes, true) => {
+                        rooted!(&in(cx) let mut err = UndefinedValue());
+                        unsafe { JS_GetPendingException(cx, err.handle_mut()) };
+                        let err_info = ErrorInfo::from_value(cx, err.handle());
+                        warn!("About to rethrow muted error: {:?}", err_info);
+
                         // Step 8.2. If rethrow errors is true and script's muted errors is true, then:
                         unsafe { JS_ClearPendingException(cx) };
                         // Throw a "NetworkError" DOMException.
@@ -301,6 +306,11 @@ impl GlobalScope {
                         return Err(Error::JSFailed);
                     },
                     (RethrowErrors::No, true) => {
+                        rooted!(&in(cx) let mut err = UndefinedValue());
+                        unsafe { JS_GetPendingException(cx, err.handle_mut()) };
+                        let err_info = ErrorInfo::from_value(cx, err.handle());
+                        error!("About to mute error: {:?}", err_info);
+
                         unsafe { JS_ClearPendingException(cx) };
                         self.report_an_error(
                             cx,
