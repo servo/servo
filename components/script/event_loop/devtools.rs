@@ -423,7 +423,7 @@ pub(crate) fn handle_query_selector(
         return;
     };
 
-    let Ok(Some(element)) = node.query_selector(cx.no_gc(), selector.into()) else {
+    let Ok(Some(element)) = node.query_selector(cx.no_gc(), selector.as_str().into()) else {
         let _ = reply.send(None);
         return;
     };

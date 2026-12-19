@@ -82,7 +82,7 @@ use crate::dom::bindings::inheritance::{
 use crate::dom::bindings::root::{
     Dom, DomRoot, DomSlice, LayoutDom, MutNullableDom, ToLayout, UnrootedDom,
 };
-use crate::dom::bindings::str::{DOMString, USVString};
+use crate::dom::bindings::str::{BorrowedDOMString, DOMString, USVString};
 use crate::dom::characterdata::CharacterData;
 use crate::dom::comparator::{DomPositionContainment, compare_dom_positions};
 use crate::dom::context::{BindContext, IsShadowTree, MoveContext, UnbindContext};
@@ -1681,7 +1681,7 @@ impl Node {
     pub(crate) fn query_selector(
         &self,
         no_gc: &NoGC,
-        selectors: DOMString,
+        selectors: BorrowedDOMString<'_>,
     ) -> Fallible<Option<DomRoot<Element>>> {
         // > The querySelector(selectors) method steps are to return the first result of running scope-match
         // > a selectors string selectors against this, if the result is not an empty list; otherwise null.
@@ -1698,7 +1698,7 @@ impl Node {
         let first_matching_element = with_layout_state(|| {
             let layout_node: LayoutDom<'_, _> = unsafe { traced_node.to_layout() };
             ServoDangerousStyleNode::from(layout_node)
-                .scope_match_a_selectors_string::<QueryFirst>(document_url, &selectors.str())
+                .scope_match_a_selectors_string::<QueryFirst>(document_url, selectors.as_str(no_gc))
         })?;
 
         Ok(first_matching_element.map(ServoDangerousStyleElement::rooted))
@@ -1710,7 +1710,7 @@ impl Node {
     pub(crate) fn query_selector_all(
         &self,
         cx: &mut JSContext,
-        selectors: DOMString,
+        selectors: BorrowedDOMString<'_>,
     ) -> Fallible<DomRoot<NodeList>> {
         // > The querySelectorAll(selectors) method steps are to return the static result of running scope-match
         // > a selectors string selectors against this.
@@ -1724,8 +1724,10 @@ impl Node {
         let unrooted_node = UnrootedDom::from_ref(self, cx.no_gc());
         let matching_elements = with_layout_state(|| {
             let layout_node: LayoutDom<'_, _> = unsafe { unrooted_node.to_layout() };
-            ServoDangerousStyleNode::from(layout_node)
-                .scope_match_a_selectors_string::<QueryAll>(document_url, &selectors.str())
+            ServoDangerousStyleNode::from(layout_node).scope_match_a_selectors_string::<QueryAll>(
+                document_url,
+                selectors.as_str(cx.no_gc()),
+            )
         })?;
         let iter = matching_elements
             .into_iter()
