@@ -144,7 +144,7 @@ pub(crate) fn outer_inline(
     containing_block: &IndefiniteContainingBlock,
     auto_minimum: &LogicalVec2<Au>,
     auto_block_size_stretches_to_containing_block: bool,
-    is_replaced: bool,
+    is_compressible_replaced: bool,
     establishes_containing_block: bool,
     skippable_for_block_percentage_quirk: bool,
     get_preferred_aspect_ratio: impl FnOnce(&LogicalVec2<Au>) -> Option<AspectRatio>,
@@ -273,14 +273,25 @@ pub(crate) fn outer_inline(
             })
             .unwrap_or_default();
 
-    // https://drafts.csswg.org/css-sizing-3/#replaced-percentage-min-contribution
+    // <https://drafts.csswg.org/css-sizing-3/#replaced-percentage-min-contribution>
     // > If the box is replaced, a cyclic percentage in the value of any max size property
     // > or preferred size property (width/max-width/height/max-height), is resolved against
     // > zero when calculating the min-content contribution in the corresponding axis.
     //
     // This means that e.g. the min-content contribution of `width: calc(100% + 100px)`
     // should be 100px, but it's just zero on other browsers, so we do the same.
-    if is_replaced {
+    //
+    // <https://drafts.csswg.org/css-sizing-3/#min-content-zero>
+    // The same applies to some elements which aren't actually replaced, but which are also
+    // treated as "compressible replaced elements".
+    //
+    // Note that in this case, Blink and WebKit resolve `width: calc(100% + 100px)` as 100px.
+    // But for simplicity we are consistent with the replaced case, like Gecko.
+    //
+    // Also for consistency, the min-content contribution of `width: 100px; max-width: 100%`
+    // is 0px. But other browsers only resolve max-width percentages against zero on elements
+    // that are actually replaced: <https://github.com/w3c/csswg-drafts/issues/6348>.
+    if is_compressible_replaced {
         let has_percentage = |size: Size<LengthPercentage>| {
             // We need a comment here to avoid breaking `./mach test-tidy`.
             matches!(size, Size::Numeric(numeric) if numeric.has_percentage())
