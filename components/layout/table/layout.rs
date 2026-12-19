@@ -332,7 +332,9 @@ impl<'a> TableLayout<'a> {
                     let constraint_space = ConstraintSpace::new(
                         SizeConstraint::default(),
                         &cell.context.base.style,
-                        cell.context.preferred_aspect_ratio(&padding_border_sums),
+                        cell.context
+                            .preferred_aspect_ratio(&padding_border_sums, writing_mode),
+                        writing_mode,
                     );
                     let inline_content_sizes = cell
                         .context
@@ -1113,7 +1115,10 @@ impl<'a> TableLayout<'a> {
                 border_spacing_spanned;
             total_cell_width = total_cell_width.max(Au::zero());
 
-            let preferred_aspect_ratio = cell.context.preferred_aspect_ratio(&padding_border_sums);
+            let preferred_aspect_ratio = cell.context.preferred_aspect_ratio(
+                &padding_border_sums,
+                containing_block_for_table.style.writing_mode,
+            );
             let containing_block_for_children = ContainingBlock {
                 size: ContainingBlockSize::new(
                     total_cell_width,          /* inline_size */
