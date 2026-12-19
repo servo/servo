@@ -9,6 +9,7 @@ use app_units::Au;
 use servo_base::id::ScrollTreeNodeId;
 use style::values::computed::TextDecorationLine;
 
+use crate::DisplayListBuilderToken;
 use crate::display_list::{
     ClipId, ContainerTimingRootChain, ContainerTimingRoots, FragmentTextDecoration,
     StackingContext, StackingContextFragments, resolve_underline_offset,
@@ -27,13 +28,21 @@ pub(crate) struct PaintTraversal<'a, Handler: PaintTraversalHandler> {
 }
 
 impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
-    pub(crate) fn traverse(root_stacking_context: &StackingContext, handler: &'a mut Handler) {
+    pub(crate) fn traverse(
+        root_stacking_context: &StackingContext,
+        handler: &'a mut Handler,
+        token: Option<&DisplayListBuilderToken>,
+    ) {
         Self {
             handler,
             outlines: Vec::new(),
             floats: Vec::new(),
         }
-        .traverse_stacking_context(&TraversalState::default(), root_stacking_context);
+        .traverse_stacking_context(
+            &TraversalState::default(),
+            root_stacking_context,
+            token,
+        );
     }
 
     /// <https://drafts.csswg.org/css-position-4/#paint-a-stacking-context>
@@ -41,9 +50,10 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         &mut self,
         state: &TraversalState,
         stacking_context: &StackingContext,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         let old_outlines_length = self.outlines.len();
-        let state = state.push_stacking_context(stacking_context);
+        let state = state.push_stacking_context(stacking_context, token);
         let stacking_context_state = self.handler.visit_stacking_context(stacking_context);
 
         // > Step 1: If root is an element, paint a stacking context given root’s principal
@@ -79,11 +89,12 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
             self.traverse_stacking_context(
                 &state,
                 children.next().expect("Should have a value due to peek."),
+                token,
             );
         }
 
         if let Some(root_fragment) = &root_fragment {
-            self.traverse_stacking_context_inner(&state, root_fragment);
+            self.traverse_stacking_context_inner(&state, root_fragment, token);
         }
 
         // > Step 9: For each of root’s positioned descendants with z-index: auto or
@@ -98,7 +109,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         // > tree order, and paint a stacking context given each descendant and canvas.
         for child in children {
             assert!(child.z_index >= 0);
-            self.traverse_stacking_context(&state, child);
+            self.traverse_stacking_context(&state, child, token);
         }
 
         // > Step 11: If the UA uses out-of-band outlines, draw all of root’s outlines
@@ -118,16 +129,17 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         &mut self,
         state: &TraversalState,
         root: &BoxFragmentWithStyle<'_>,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         let old_float_length = self.floats.len();
         let mut saw_inline_level_or_replaced = root.is_replaced();
 
         // > Step 6: For each of root’s in-flow, non-positioned, block-level descendants, in
         // > tree order, paint a block’s decorations given the descendant and canvas.
-        let inner_state = state.push_box_fragment(root);
+        let inner_state = state.push_box_fragment(root, token);
         for child in root.children.iter() {
             saw_inline_level_or_replaced |=
-                self.traverse_block_level_descendants_decorations(&inner_state, child);
+                self.traverse_block_level_descendants_decorations(&inner_state, child, token);
         }
 
         // Collapsed table borders are painted after block-level descendants. This isn't
@@ -143,7 +155,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
             for (state, float_fragment) in &self.floats.split_off(old_float_length) {
                 let float_fragment = &float_fragment.with_style();
                 self.handle_box(state, float_fragment);
-                self.traverse_stacking_context_inner(state, float_fragment);
+                self.traverse_stacking_context_inner(state, float_fragment, token);
             }
         }
 
@@ -164,6 +176,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                 root,
                 line_box_rect,
                 true, /* at_stacking_context_root */
+                token,
             );
         } else if saw_inline_level_or_replaced {
             // >  ↪ Otherwise
@@ -176,6 +189,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
             // >    3. If the UA uses in-band outlines, paint the outlines of the box into canvas.
             self.traverse_line_boxes_and_replaced_for_box(
                 state, root, true, /* at_root_of_stacking_context */
+                token,
             );
         }
     }
@@ -190,6 +204,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         state: &TraversalState,
         root: &BoxFragmentWithStyle<'_>,
         is_block_level: bool,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         let old_outlines_length = self.outlines.len();
 
@@ -200,7 +215,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         }
 
         // This is steps 6 through 8.
-        self.traverse_stacking_context_inner(state, root);
+        self.traverse_stacking_context_inner(state, root, token);
 
         // > Step 11: If the UA uses out-of-band outlines, draw all of root’s outlines
         // > (those that it skipped drawing due to not using in-band outlines during the
@@ -216,6 +231,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         &mut self,
         state: &TraversalState,
         fragment: &Fragment,
+        token: Option<&DisplayListBuilderToken>,
     ) -> bool {
         let mut saw_inline_level_or_replaced = false;
 
@@ -224,6 +240,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                 saw_inline_level_or_replaced = self.traverse_block_level_descendants_decorations(
                     state,
                     &layout_root_fragment.inner(),
+                    token,
                 );
             },
             Fragment::Box(box_fragment) => {
@@ -262,10 +279,14 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                     return true;
                 }
 
-                let state_for_children = state.push_box_fragment(box_fragment);
+                let state_for_children = state.push_box_fragment(box_fragment, token);
                 for child in box_fragment.children.iter() {
                     saw_inline_level_or_replaced |= self
-                        .traverse_block_level_descendants_decorations(&state_for_children, child);
+                        .traverse_block_level_descendants_decorations(
+                            &state_for_children,
+                            child,
+                            token,
+                        );
                 }
 
                 // Collapsed table borders are painted after block-level descendants. This isn't
@@ -292,7 +313,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                     let state = state.push_positioning_fragment(positioning_fragment);
                     for child in positioning_fragment.children.iter() {
                         saw_inline_level_or_replaced |=
-                            self.traverse_block_level_descendants_decorations(&state, child);
+                            self.traverse_block_level_descendants_decorations(&state, child, token);
                     }
                 }
             },
@@ -310,6 +331,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         state: &TraversalState,
         fragment: &BoxFragmentWithStyle<'_>,
         at_root_of_stacking_context: bool,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         let is_flex_or_grid = fragment.is_flex_or_grid_item();
         if fragment.is_replaced() {
@@ -317,22 +339,26 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                 self.handle_box(state, fragment);
             }
 
-            let inner_state = state.push_box_fragment(fragment);
-            self.traverse_replaced_content(&inner_state, fragment);
+            let inner_state = state.push_box_fragment(fragment, token);
+            self.traverse_replaced_content(&inner_state, fragment, token);
             return;
         }
 
         if !at_root_of_stacking_context && is_flex_or_grid {
-            self.traverse_stacking_container(state, fragment, true /* is_block_level */);
+            self.traverse_stacking_container(
+                state, fragment, true, /* is_block_level */
+                token,
+            );
             return;
         }
 
-        let inner_state = state.push_box_fragment(fragment);
+        let inner_state = state.push_box_fragment(fragment, token);
         for child in fragment.children.iter() {
             self.traverse_line_boxes_and_replaced(
                 &inner_state,
                 child,
                 false, /* at_root_of_stacking_context */
+                token,
             );
         }
     }
@@ -342,12 +368,14 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         state: &TraversalState,
         fragment: &Fragment,
         at_root_of_stacking_context: bool,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         match fragment {
             Fragment::LayoutRoot(layout_root_fragment) => self.traverse_line_boxes_and_replaced(
                 state,
                 &layout_root_fragment.inner(),
                 at_root_of_stacking_context,
+                token,
             ),
             Fragment::Box(box_fragment) => {
                 // The stacking context tree traversal doesn't descend into collapsed block-level
@@ -370,6 +398,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                     state,
                     &box_fragment.with_style(),
                     at_root_of_stacking_context,
+                    token,
                 );
             },
             Fragment::Positioning(positioning_fragment) if positioning_fragment.is_line_box() => {
@@ -377,7 +406,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                 let line_box_rect =
                     PhysicalRect::new(state.origin, positioning_fragment.base.rect().size);
                 for child in &positioning_fragment.children {
-                    self.traverse_fragment_in_a_line_box(&state, child, line_box_rect);
+                    self.traverse_fragment_in_a_line_box(&state, child, line_box_rect, token);
                 }
             },
             Fragment::Positioning(positioning_fragment) => {
@@ -386,6 +415,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                     for child in &positioning_fragment.children {
                         self.traverse_line_boxes_and_replaced(
                             &state, child, false, /* at at_root_of_stacking_context */
+                            token,
                         );
                     }
                 }
@@ -403,18 +433,21 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         state: &TraversalState,
         fragment: &Fragment,
         line_box_rect: PhysicalRect<Au>,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         match fragment {
             Fragment::LayoutRoot(layout_root_fragment) => self.traverse_fragment_in_a_line_box(
                 state,
                 &layout_root_fragment.inner(),
                 line_box_rect,
+                token,
             ),
             Fragment::Box(box_fragment) => self.traverse_box_in_a_line_box(
                 state,
                 &box_fragment.with_style(),
                 line_box_rect,
                 false, /* at_stacking_context_root */
+                token,
             ),
             Fragment::Text(text_fragment) => {
                 self.handler.visit_text(state, line_box_rect, text_fragment);
@@ -436,6 +469,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         box_fragment: &BoxFragmentWithStyle<'_>,
         line_box_rect: PhysicalRect<Au>,
         at_stacking_context_root: bool,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         // If this box establishes a stacking context or stacking container, do not paint
         // it during this phase. Instead it is painted when the stacking context or container
@@ -451,6 +485,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                 state,
                 box_fragment,
                 at_stacking_context_root,
+                token,
             );
             return;
         }
@@ -467,20 +502,25 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         // > ↪ If root is an inline-level replaced element
         // >   Paint the replaced content into canvas, atomically.
         if box_fragment.is_replaced() {
-            let state = state.push_box_fragment(box_fragment);
-            self.traverse_replaced_content(&state, box_fragment);
+            let state = state.push_box_fragment(box_fragment, token);
+            self.traverse_replaced_content(&state, box_fragment, token);
 
         // > ↪ If root is an inline-level block or table wrapper box
         // >   Paint a stacking container given root and canvas.
         } else if is_atomic_inline_level || box_fragment.is_flex_or_grid_item() {
-            self.traverse_stacking_container(state, box_fragment, false /* is_block_level */);
+            self.traverse_stacking_container(
+                state,
+                box_fragment,
+                false, /* is_block_level */
+                token,
+            );
 
         // > ↪ If root is an inline box
         // Note: This is handled via recursion into `paint_a_fragment_in_a_line_box`.
         } else {
-            let state = state.push_box_fragment(box_fragment);
+            let state = state.push_box_fragment(box_fragment, token);
             for child in &box_fragment.children {
-                self.traverse_fragment_in_a_line_box(&state, child, line_box_rect);
+                self.traverse_fragment_in_a_line_box(&state, child, line_box_rect, token);
             }
         }
     }
@@ -489,6 +529,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
         &mut self,
         state: &TraversalState,
         box_fragment: &Arc<BoxFragment>,
+        token: Option<&DisplayListBuilderToken>,
     ) {
         for child in &box_fragment.children {
             match child {
@@ -497,6 +538,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                         &state.without_text_decorations(),
                         &layout_root_fragment.inner_box_fragment().with_style(),
                         true, /* is_block_level */
+                        token,
                     );
                 },
                 Fragment::Image(image_fragment) => {
@@ -513,6 +555,7 @@ impl<'a, Handler: PaintTraversalHandler> PaintTraversal<'a, Handler> {
                         &state.without_text_decorations(),
                         &box_fragment.with_style(),
                         true, /* is_block_level */
+                        token,
                     );
                 },
                 _ => {},
@@ -604,8 +647,16 @@ impl Default for TraversalState {
 }
 
 impl TraversalState {
-    pub(crate) fn push_box_fragment(&self, box_fragment: &BoxFragmentWithStyle<'_>) -> Self {
-        let style = box_fragment.style();
+    pub(crate) fn push_box_fragment(
+        &self,
+        box_fragment: &BoxFragmentWithStyle<'_>,
+        token: Option<&DisplayListBuilderToken>,
+    ) -> Self {
+        let style = if let Some(token) = token {
+            box_fragment.style_for_displaylist_builder(token)
+        } else {
+            box_fragment.style()
+        };
 
         // Text decorations are not propagated to atomic inline-level descendants.
         // From https://drafts.csswg.org/css2/#lining-striking-props:
@@ -700,16 +751,26 @@ impl TraversalState {
         }
     }
 
-    pub(crate) fn push_stacking_context(&self, stacking_context: &StackingContext) -> Self {
+    pub(crate) fn push_stacking_context(
+        &self,
+        stacking_context: &StackingContext,
+        token: Option<&DisplayListBuilderToken>,
+    ) -> Self {
         Self {
             origin: stacking_context.containing_block_origin,
             spatial_id: stacking_context.scroll_tree_node_id,
             clip_id: stacking_context.clip_id,
             text_decorations: stacking_context.text_decorations.clone(),
             accumulated_opacity: self.accumulated_opacity *
-                stacking_context
-                    .fragment()
-                    .map_or(1.0, |fragment| fragment.style().slow_clone_opacity()),
+                stacking_context.fragment().map_or(1.0, |fragment| {
+                    if let Some(token) = token {
+                        fragment
+                            .style_for_displaylist_builder(token)
+                            .slow_clone_opacity()
+                    } else {
+                        fragment.style().slow_clone_opacity()
+                    }
+                }),
             containing_element_tag: self.containing_element_tag,
             container_timing_roots: stacking_context.container_timing_roots.clone(),
         }
