@@ -583,7 +583,7 @@ impl GlobalScope {
         // Step 2.9
         self.registration_map
             .borrow_mut()
-            .insert(registration_id, Dom::from_ref(&*new_registration));
+            .insert(registration_id, new_registration.as_traced());
 
         // Step 3
         new_registration
@@ -604,7 +604,7 @@ impl GlobalScope {
     /// <https://w3c.github.io/ServiceWorker/#update-state-algorithm>
     pub(crate) fn update_service_worker_state(
         &self,
-        cx: &mut js::context::JSContext,
+        cx: &mut JSContext,
         state: ServiceWorkerState,
         worker_id: ServiceWorkerId,
     ) {
@@ -625,6 +625,37 @@ impl GlobalScope {
         worker.upcast().fire_event(cx, atom!("statechange"));
 
         self.send_service_worker_state_update_done(worker_id);
+    }
+
+    /// Step 8 of <https://w3c.github.io/ServiceWorker/#install>
+    pub(crate) fn fire_update_found(
+        &self,
+        cx: &mut JSContext,
+        registration_id: ServiceWorkerRegistrationId,
+    ) {
+        // Step 8.1. Let registrationObjects be every ServiceWorkerRegistration
+        // object in settingsObject’s realm, whose service worker registration is registration.
+        //
+        // For dedicated workers we need to pass it on to the relevant dedicatedworker and
+        // fire the event in the globalscope there
+        for worker in &*self.list_auto_close_worker.borrow() {
+            let _ =
+                worker
+                    .control_sender
+                    .send(DedicatedWorkerControlMsg::ServiceWorkerUpdateFound(
+                        registration_id,
+                    ));
+        }
+        let registration_objects = self.registration_map.borrow();
+
+        // Step 8.2. For each registrationObject of registrationObjects,
+        // fire an event on registrationObject named updatefound.
+        let Some(registration) = registration_objects.get(&registration_id) else {
+            return;
+        };
+        registration
+            .upcast::<EventTarget>()
+            .fire_event(cx, atom!("updatefound"));
     }
 
     /// <https://w3c.github.io/ServiceWorker/#get-the-service-worker-object>

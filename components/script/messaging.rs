@@ -60,6 +60,9 @@ impl MixedMessage {
     pub(crate) fn pipeline_id(&self) -> Option<PipelineId> {
         match self {
             MixedMessage::FromConstellation(inner_msg) => match inner_msg {
+                ScriptThreadMessage::ServiceWorkerUpdateFound { pipeline_id, .. } => {
+                    Some(*pipeline_id)
+                },
                 ScriptThreadMessage::UpdateServiceWorkerState { pipeline_id, .. } => {
                     Some(*pipeline_id)
                 },

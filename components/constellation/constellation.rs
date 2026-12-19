@@ -1386,6 +1386,55 @@ where
                     }
                 }
             },
+            // Step 7 of <https://w3c.github.io/ServiceWorker/#install>
+            ServiceWorkerManagerMsg::UpdateFound {
+                registration_id,
+                origin,
+            } => {
+                // Step 7. Let settingsObjects be all environment settings objects
+                // whose origin is registration’s scope url’s origin.
+                //
+                // We implement this by sending out the relevant message to every single globalscope
+                // that we know about. For Window and their corresponding DedicatedWorkerGlobalScope,
+                // that is done by sending a message to the pipeline.
+                self.pipelines
+                    .values()
+                    .filter(|pipeline| pipeline.url.origin() == origin)
+                    .for_each(|pipeline| {
+                        if pipeline
+                            .event_loop
+                            .send(ScriptThreadMessage::ServiceWorkerUpdateFound {
+                                pipeline_id: pipeline.id,
+                                registration_id,
+                            })
+                            .is_err()
+                        {
+                            error!("Failed to send UpdateFound to pipeline {}", pipeline.id);
+                        }
+                    });
+                // For sharedworkers, that is to send a message to the manager for that particular origin,
+                // which then sends the message to each worker.
+                if let Some((_, manager)) =
+                    self.shared_worker_managers.get(&(origin.clone(), false)) &&
+                    let Err(error) = manager.send(
+                        SharedWorkerManagerMessage::ServiceWorkerUpdateFound(registration_id),
+                    )
+                {
+                    warn!(
+                        "Failed to send update found for service worker to SharedWorker manager: {error}"
+                    );
+                }
+                // Lastly we also send a message to each service worker manager for the origin. All globalscopes
+                // will receive the message to search for the corresponding registration id.
+                if let Some(manager) = self.sw_managers.get(&origin) &&
+                    let Err(error) =
+                        manager.send(ServiceWorkerMsg::ServiceWorkerUpdateFound(registration_id))
+                {
+                    error!(
+                        "Failed to send ServiceWorkerUpdateFound to ServiceWorker manager: {error}"
+                    );
+                }
+            },
         }
     }
 
@@ -2288,7 +2337,7 @@ where
         }
     }
 
-    /// <https://html.spec.whatwg.org/multipage/#shared-worker-managerr>
+    /// <https://html.spec.whatwg.org/multipage/#shared-worker-manager>
     /// Implementations could use one per origin; that would not be observably different and enables more concurrency.
     fn connect_shared_worker(
         &mut self,

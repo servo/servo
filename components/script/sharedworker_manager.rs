@@ -171,6 +171,11 @@ impl SharedWorkerManager {
                         self.has_loading_document = has_loading_document;
                     },
                     Ok(Ok(SharedWorkerManagerMessage::RemoveOwner(owner))) => self.remove_owner(owner),
+                    Ok(Ok(SharedWorkerManagerMessage::ServiceWorkerUpdateFound(registration_id))) => {
+                        for worker in self.workers.values() {
+                            worker.thread.service_worker_update_found(registration_id);
+                        }
+                    },
                     Ok(Ok(SharedWorkerManagerMessage::SetNetworkOnlineState(online))) => {
                         self.online = online;
                         for worker in self.workers.values() {
@@ -252,7 +257,11 @@ impl SharedWorkerManager {
                 .map(|worker| (*id, worker))
         });
         if let Some((id, worker)) = existing {
-            // Step 11.4. If workerGlobalScope is not null, and any of the following are true: workerGlobalScope's type is not equal to options["type"]; workerGlobalScope's credentials is not equal to options["credentials"]; or workerGlobalScope's extended lifetime is not equal to options["extendedLifetime"], then:
+            // Step 11.4. If workerGlobalScope is not null,
+            // and any of the following are true: workerGlobalScope's type
+            // is not equal to options["type"];
+            // workerGlobalScope's credentials is not equal to options["credentials"];
+            // or workerGlobalScope's extended lifetime is not equal to options["extendedLifetime"], then:
             if worker.options != request.creation.options {
                 // Step 11.4.1. Queue a global task on the DOM manipulation task source given worker's relevant global object to fire an event named error at worker.
                 connection.reply(SharedWorkerClientMessage::Error);
@@ -343,16 +352,26 @@ impl SharedWorkerManager {
                 };
                 // Step 11.5.3. If workerIsSecureContext is not callerIsSecureContext:
                 if !connection.is_initial && secure != connection.caller_is_secure {
-                    // Step 11.5.3.1. Queue a global task on the DOM manipulation task source given worker's relevant global object to fire an event named error at worker.
+                    // Step 11.5.3.1. Queue a global task on the DOM manipulation task source
+                    // given worker's relevant global object to fire an event named error at worker.
                     connection.reply(SharedWorkerClientMessage::Error);
                     connection.close();
                     // Step 11.5.3.2. Abort these steps.
                     return false;
                 }
                 // <https://html.spec.whatwg.org/multipage/#dom-sharedworker>
-                // Step 11.5.7. Queue a global task on the DOM manipulation task source given workerGlobalScope to fire an event named connect at workerGlobalScope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing only insidePort, and the source attribute initialized to insidePort.
+                // Step 11.5.7. Queue a global task on the DOM manipulation task source given
+                // workerGlobalScope to fire an event named connect at workerGlobalScope,
+                // using MessageEvent, with the data attribute initialized to the empty string,
+                // the ports attribute initialized to a new frozen array containing only insidePort,
+                // and the source attribute initialized to insidePort.
                 // onComplete of <https://html.spec.whatwg.org/multipage/#run-a-worker>
-                // Step 13. If is shared is true, then queue a global task on the DOM manipulation task source given worker global scope to fire an event named connect at worker global scope, using MessageEvent, with the data attribute initialized to the empty string, the ports attribute initialized to a new frozen array containing inside port, and the source attribute initialized to inside port.
+                // Step 13. If is shared is true, then queue a global task on
+                // the DOM manipulation task source given worker global scope to fire an event
+                // named connect at worker global scope, using MessageEvent,
+                // with the data attribute initialized to the empty string,
+                // the ports attribute initialized to a new frozen array containing inside port,
+                // and the source attribute initialized to inside port.
                 if !worker.thread.connect(*connection_id, port) {
                     failed = true;
                 } else if !connection.is_initial {
