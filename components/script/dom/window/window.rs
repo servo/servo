@@ -328,6 +328,13 @@ pub(crate) struct Window {
     performance: MutNullableDom<Performance>,
     #[no_trace]
     navigation_start: Cell<CrossProcessInstant>,
+    /// The time of the embedder's clock that the embedder first drove this [`Window`]'s clock to,
+    /// and the instant that time stands for, or `None` while the clock follows the wall clock.
+    #[no_trace]
+    driven_clock_origin: Cell<Option<(Duration, CrossProcessInstant)>>,
+    /// The instant the embedder most recently drove this [`Window`]'s clock to.
+    #[no_trace]
+    driven_now: Cell<Option<CrossProcessInstant>>,
     screen: MutNullableDom<Screen>,
     session_storage: MutNullableDom<Storage>,
     local_storage: MutNullableDom<Storage>,
@@ -2796,6 +2803,41 @@ impl Window {
         ScriptThread::handle_tick_all_animations_for_testing(no_gc, self.pipeline_id());
     }
 
+    /// The current time of this [`Window`]'s clock: the wall clock, unless the embedder drives it.
+    pub(crate) fn now(&self) -> CrossProcessInstant {
+        self.driven_now
+            .get()
+            .unwrap_or_else(CrossProcessInstant::now)
+    }
+
+    /// Drives this [`Window`]'s clock to `clock_time` of the embedder's clock. The first time picks
+    /// up from the wall clock, so that time keeps moving forward for the document, and later times
+    /// move the clock by however much the embedder's clock moved.
+    pub(crate) fn set_driven_time(&self, clock_time: Duration) {
+        let (origin_time, origin_instant) = match self.driven_clock_origin.get() {
+            Some(origin) => origin,
+            None => {
+                let origin = (clock_time, CrossProcessInstant::now());
+                self.driven_clock_origin.set(Some(origin));
+                origin
+            },
+        };
+        // The embedder's clock may also move backwards. Times too far apart for a `TimeDuration`
+        // saturate rather than overflow.
+        let offset = match clock_time.checked_sub(origin_time) {
+            Some(forward) => TimeDuration::try_from(forward).unwrap_or(TimeDuration::MAX),
+            None => TimeDuration::try_from(origin_time - clock_time)
+                .map_or(TimeDuration::MIN, |backward| -backward),
+        };
+        self.driven_now.set(Some(origin_instant + offset));
+    }
+
+    /// Stops driving this [`Window`]'s clock, which follows the wall clock again from now on.
+    pub(crate) fn reset_driven_time(&self) {
+        self.driven_clock_origin.set(None);
+        self.driven_now.set(None);
+    }
+
     /// Reflows the page unconditionally if possible and not suppressed. This method will wait for
     /// the layout to complete. If there is no window size yet, the page is presumed invisible and
     /// no reflow is performed. If reflow is suppressed, no reflow will be performed for ForDisplay
@@ -4339,6 +4381,8 @@ impl Window {
             document: Default::default(),
             performance: Default::default(),
             navigation_start: Cell::new(navigation_start),
+            driven_clock_origin: Default::default(),
+            driven_now: Default::default(),
             screen: Default::default(),
             session_storage: Default::default(),
             local_storage: Default::default(),
@@ -4454,6 +4498,10 @@ impl Window {
         *self.layout.borrow_mut() = layout;
         self.set_viewport_details(viewport_details);
         self.navigation_start.set(navigation_start);
+
+        // A driven clock starts over with the new environment, so that its time does not
+        // precede the new navigation start.
+        self.reset_driven_time();
 
         // Step 6. Set settings object's creation URL to creationURL, settings object's top-level
         // creation URL to topLevelCreationURL, and settings object's top-level origin to topLevelOrigin.

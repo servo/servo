@@ -386,6 +386,8 @@ impl WindowProxy {
             theme: Cell::new(window.webview_theme()),
             // WebViews start focused by default for now.
             has_system_focus: Cell::new(true),
+            // The embedder drives the clock of each `WebView` separately.
+            clock_time: Cell::new(None),
         };
 
         let details = InitialBrowsingContextDetails {
