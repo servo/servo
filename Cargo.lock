@@ -5355,9 +5355,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs"
-version = "0.28.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1afd2f24cf023a6da81deaf9c4b48903b2871911cec60ba7c60cbb51cf72bc57"
+version = "0.29.2"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "bindgen",
  "cc",
@@ -5370,9 +5369,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs_collator_glue"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5e275e550f4442566f33f59e0a33188d1109f1d034e8707c10936656a9c5791"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "arraystring",
  "arrayvec",
@@ -5385,9 +5383,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_collator"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be53f9fc168e9d48106bd0d04b0b1bc0262c17f692219ac1b6d88001ee60c596"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "displaydoc",
  "icu_locale",
@@ -5407,15 +5404,13 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_collator_data"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f427accbb65d5351a3a88a28d9b6a518ef096fef639e9215eb8b2fbbbff9d8ec"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 
 [[package]]
 name = "mozjs_icu_collections"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5a069092b63aa1f554ada5002d6e0bcc75821010e78c2602d0f31adf295449a"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "displaydoc",
  "icu_casemap",
@@ -5431,9 +5426,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_normalizer"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fee24045da5c2aa58790aa6b2453197dc1a97395f7a6e5543f0788fedeea3764"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "displaydoc",
  "icu_properties",
@@ -5450,15 +5444,13 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_normalizer_data"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "035ad9c1d0a4ac79c8e2ca0aa93e5ca7730d3ad427b23e9b88f22b4bbe6fcdd0"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 
 [[package]]
 name = "mozjs_locale_glue"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4b103aab2b469b83eb95a09964499fb18442006cf16924ce52549186ce9c035"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "cbindgen",
  "icu_locale",
@@ -5466,9 +5458,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs_normalizer_glue"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a428ccf6e9aaeb47c5f448ce300786014b27326676ce3ababc547624929386ad"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "cbindgen",
  "encoding_rs",
@@ -5479,9 +5470,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs_properties_glue"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23cb05ce374b3e39a3582f37741d934c4dc668b119597aa445169fcde130372f"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "cbindgen",
  "icu_casemap",
@@ -5491,9 +5481,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs_sys"
-version = "153.8.0-0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c908d60b1ec57e192d370d84f91778e0c7b13b01d59b89e3defa3097d11e37f7"
+version = "153.9.0-1"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "bindgen",
  "cc",
@@ -5514,9 +5503,8 @@ dependencies = [
 
 [[package]]
 name = "mozjs_unicode_bidi_ffi"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "102819b84f79224fe33f6621f760b2f9c49d384b2a7d83ca8cab43614f4ea9a9"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "cbindgen",
  "icu_properties",
@@ -5525,18 +5513,16 @@ dependencies = [
 
 [[package]]
 name = "mozjs_utf16_iter"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15a0c743a41faddddf616fc9351129284668d1330368dbd0df7cc7cc5721b5a0"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "utf_types",
 ]
 
 [[package]]
 name = "mozjs_utf8_iter"
-version = "153.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea271637415c2439bfa4b6fb037674fb76bca2d3ea73e7ddf27f0a786d702007"
+version = "153.9.0"
+source = "git+https://github.com/servo/mozjs.git?rev=refs%2Fpull%2F863%2Fhead#3053029df2172ea447b75cd957f2c3ec7c3d3d54"
 dependencies = [
  "utf_types",
 ]
