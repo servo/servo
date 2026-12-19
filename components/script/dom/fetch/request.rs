@@ -586,6 +586,10 @@ impl Request {
 
     /// <https://w3c.github.io/ServiceWorker/#cache-keys>
     pub(crate) fn for_cache(&self, cx: &mut JSContext) -> RequestBuilder {
+        // <https://w3c.github.io/ServiceWorker/#cache-put>
+        // Step 2: If request is a Request object, then set innerRequest to
+        // request’s request.
+        // <https://w3c.github.io/ServiceWorker/#cache-keys>
         // Step 2.1.1: Set r to request’s request.
         let request = self.request();
         let mut builder = request_init_from_request(request.clone());
