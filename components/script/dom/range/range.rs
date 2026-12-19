@@ -1372,7 +1372,7 @@ impl RangeMethods<crate::DomTypeHolder> for Range {
         let element = Element::fragment_parsing_context(cx, &owner_doc, element.as_deref());
 
         // Step 7. Let fragment node be the result of invoking the fragment parsing algorithm steps with element and compliantString.
-        let fragment_node = element.parse_fragment(fragment, cx)?;
+        let fragment_node = element.parse_fragment(fragment, cx);
 
         // Step 8. For each script of fragment node's script element descendants:
         for node in fragment_node

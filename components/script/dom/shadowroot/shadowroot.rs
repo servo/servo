@@ -529,10 +529,11 @@ impl ShadowRootMethods<crate::DomTypeHolder> for ShadowRoot {
         //
         // NOTE: The spec doesn't strictly tell us to bail out here, but
         // we can't continue if parsing failed
-        let frag = context.parse_fragment(value, cx)?;
+        let new_nodes = context.parse_fragment_to_nodes(value, cx);
+        let new_node_refs: Vec<&Node> = new_nodes.iter().map(|n| &**n).collect();
 
         // Step 4. Replace all with fragment within this.
-        Node::replace_all(cx, Some(frag.upcast()), self.upcast());
+        Node::replace_all_with_nodes(cx, &new_node_refs, self.upcast());
         Ok(())
     }
 
