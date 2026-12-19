@@ -413,7 +413,7 @@ impl NavigatorMethods<crate::DomTypeHolder> for Navigator {
     }
 
     /// <https://w3c.github.io/ServiceWorker/#navigator-service-worker-attribute>
-    fn ServiceWorker(&self, cx: &mut js::context::JSContext) -> DomRoot<ServiceWorkerContainer> {
+    fn ServiceWorker(&self, cx: &mut JSContext) -> DomRoot<ServiceWorkerContainer> {
         self.service_worker
             .or_init(|| ServiceWorkerContainer::new(cx, &self.global()))
     }

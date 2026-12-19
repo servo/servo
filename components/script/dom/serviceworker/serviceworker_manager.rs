@@ -144,8 +144,7 @@ struct ServiceWorkerRegistration {
     waiting_worker: Option<ServiceWorker>,
     /// <https://w3c.github.io/ServiceWorker/#dfn-installing-worker>
     installing_worker: Option<ServiceWorker>,
-    /// A channel to send control message to the worker,
-    /// currently only used to signal shutdown.
+    /// A channel to send control message to the worker
     control_sender: Option<Sender<ServiceWorkerControlMsg>>,
     /// A handle to join on the worker thread.
     join_handle: Option<JoinHandle<()>>,
@@ -398,6 +397,15 @@ impl ServiceWorkerManager {
         match msg {
             ServiceWorkerMsg::Timeout(_scope) => {
                 // TODO: https://w3c.github.io/ServiceWorker/#terminate-service-worker
+            },
+            ServiceWorkerMsg::ServiceWorkerUpdateFound(registration_id) => {
+                for registration in self.registrations.values() {
+                    if let Some(ref control_sender) = registration.control_sender {
+                        let _ = control_sender.send(
+                            ServiceWorkerControlMsg::ServiceWorkerUpdateFound(registration_id),
+                        );
+                    }
+                }
             },
             ServiceWorkerMsg::ForwardDOMMessage(msg, scope_url) => {
                 if let Some(registration) = self.registrations.get_mut(&scope_url) {
@@ -792,7 +800,7 @@ impl ServiceWorkerManager {
             )
         };
 
-        // Step 7: Invoke Resolve Job Promise with job and registration
+        // Step 6. Invoke Resolve Job Promise with job and registration
         let client = job.client.clone();
         if client
             .send(ServiceWorkerAlgorithmResult::Job(
@@ -811,6 +819,22 @@ impl ServiceWorkerManager {
             .is_err()
         {
             warn!("Failed to send resolve job promise result to script.");
+        }
+
+        // Step 7. Let settingsObjects be all environment settings
+        // objects whose origin is registration’s scope url’s origin.
+        // Step 8. For each settingsObject of settingsObjects,
+        // queue a task on settingsObject’s responsible event loop in the
+        // DOM manipulation task source to run the following steps:
+        if self
+            .constellation_sender
+            .send(ServiceWorkerManagerMsg::UpdateFound {
+                registration_id,
+                origin: new_worker.script_url.origin(),
+            })
+            .is_err()
+        {
+            error!("Failed to send UpdateFound message to constellation.");
         }
 
         // Step 19: Run the Update Worker State algorithm
