@@ -8221,6 +8221,8 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "vedro-sql",
+ "vedro-sqlite",
  "webrender",
  "webrender_api",
  "winit",
@@ -9705,6 +9707,7 @@ dependencies = [
  "url",
  "uuid",
  "vedro",
+ "vedro-sql",
 ]
 
 [[package]]

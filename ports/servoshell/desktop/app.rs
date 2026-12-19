@@ -99,6 +99,9 @@ impl App {
         ));
 
         servo.setup_logging();
+        if self.servoshell_preferences.check_storage_sql_conformance {
+            servo.check_storage_sql_conformance();
+        }
 
         let user_content_manager = Rc::new(UserContentManager::new(&servo));
         for script in load_userscripts(self.servoshell_preferences.userscripts_directory.as_deref())
