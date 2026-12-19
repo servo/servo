@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Flexbox: border-box sizing with oversized padding and border</title>
+<link href="support/flexbox.css" rel="stylesheet">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#valdef-box-sizing-border-box">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#min-size-auto">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#algo-main-item">
+<style>
+.flexbox > div { box-sizing: border-box; }
+</style>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<body onload="checkLayout('.test')">
+<div id="log"></div>
+
+<!-- height < padding (column, block axis) -->
+<div class="flexbox column test" style="width: 200px;" data-expected-height="100">
+  <div style="height: 0; padding-top: 100px;" data-expected-height="100"></div>
+</div>
+
+<!-- width < border + padding (row, inline axis) -->
+<div class="flexbox test" style="width: 200px;">
+  <div style="width: 20px; border-left: 40px solid transparent; padding-left: 60px;" data-expected-width="100"></div>
+</div>
+
+<!-- max-height < padding (column, block axis) -->
+<div class="flexbox column test" style="width: 200px;" data-expected-height="100">
+  <div style="max-height: 0; padding-top: 100px;" data-expected-height="100"></div>
+</div>
+
+<!-- max-width < padding in max-content container (row, inline axis) -->
+<div class="flexbox test" style="width: max-content;" data-expected-width="100">
+  <div style="max-width: 0; padding-left: 100px;" data-expected-width="100"></div>
+</div>
+
+<!-- flex-basis < padding with flex-grow -->
+<div class="flexbox test" style="width: 200px;">
+  <div style="flex: 1 0 0px; padding-left: 100px;" data-expected-width="150"></div>
+  <div style="flex: 1 0 0px;" data-expected-width="50"></div>
+</div>
+</body>

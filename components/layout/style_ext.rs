@@ -331,16 +331,6 @@ pub(crate) trait ComputedValuesExt {
         box_size: LogicalVec2<Size<Au>>,
         pbm: &PaddingBorderMargin,
     ) -> LogicalVec2<Size<Au>>;
-    fn content_min_box_size_for_min_size(
-        &self,
-        box_size: LogicalVec2<Size<Au>>,
-        pbm: &PaddingBorderMargin,
-    ) -> LogicalVec2<Size<Au>>;
-    fn content_max_box_size_for_max_size(
-        &self,
-        box_size: LogicalVec2<Size<Au>>,
-        pbm: &PaddingBorderMargin,
-    ) -> LogicalVec2<Size<Au>>;
     fn border_style_color(
         &self,
         containing_block_writing_mode: WritingMode,
@@ -490,42 +480,10 @@ impl ComputedValuesExt for ComputedValues {
     ) -> LogicalVec2<Size<Au>> {
         match self.get_position().box_sizing {
             BoxSizing::ContentBox => box_size,
-            // These may be negative, but will later be clamped by `min-width`/`min-height`
-            // which is clamped to zero.
             BoxSizing::BorderBox => box_size.map_inline_and_block_sizes(
-                |value| value - pbm.padding_border_sums.inline,
-                |value| value - pbm.padding_border_sums.block,
-            ),
-        }
-    }
-
-    fn content_min_box_size_for_min_size(
-        &self,
-        min_box_size: LogicalVec2<Size<Au>>,
-        pbm: &PaddingBorderMargin,
-    ) -> LogicalVec2<Size<Au>> {
-        match self.get_position().box_sizing {
-            BoxSizing::ContentBox => min_box_size,
-            // Clamp to zero to make sure the used size components are non-negative
-            BoxSizing::BorderBox => min_box_size.map_inline_and_block_sizes(
+                // <https://searchfox.org/firefox-main/source/layout/base/nsLayoutUtils.h#1683>
                 |value| Au::zero().max(value - pbm.padding_border_sums.inline),
                 |value| Au::zero().max(value - pbm.padding_border_sums.block),
-            ),
-        }
-    }
-
-    fn content_max_box_size_for_max_size(
-        &self,
-        max_box_size: LogicalVec2<Size<Au>>,
-        pbm: &PaddingBorderMargin,
-    ) -> LogicalVec2<Size<Au>> {
-        match self.get_position().box_sizing {
-            BoxSizing::ContentBox => max_box_size,
-            // This may be negative, but will later be clamped by `min-width`
-            // which itself is clamped to zero.
-            BoxSizing::BorderBox => max_box_size.map_inline_and_block_sizes(
-                |value| value - pbm.padding_border_sums.inline,
-                |value| value - pbm.padding_border_sums.block,
             ),
         }
     }
@@ -1360,11 +1318,11 @@ impl LayoutStyle<'_> {
         });
         let content_box_size = style.content_box_size_for_box_size(box_size, &pbm);
         let min_size = min_size.percentages_relative_to_basis(&containing_block_size_or_zero);
-        let content_min_box_size = style.content_min_box_size_for_min_size(min_size, &pbm);
+        let content_min_box_size = style.content_box_size_for_box_size(min_size, &pbm);
         let max_size = max_size.map_with(&containing_block_size, |size, basis| {
             size.resolve_percentages_for_max(*basis)
         });
-        let content_max_box_size = style.content_max_box_size_for_max_size(max_size, &pbm);
+        let content_max_box_size = style.content_box_size_for_box_size(max_size, &pbm);
         ContentBoxSizesAndPBM {
             content_box_sizes: LogicalVec2 {
                 block: Sizes::new(
