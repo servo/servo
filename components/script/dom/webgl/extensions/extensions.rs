@@ -9,7 +9,9 @@ use js::context::JSContext;
 use malloc_size_of::MallocSizeOf;
 use rustc_hash::{FxHashMap, FxHashSet};
 use script_bindings::str::DOMString;
-use servo_canvas_traits::webgl::{GlType, TexFormat, WebGLSLVersion, WebGLVersion};
+use servo_canvas_traits::webgl::{
+    GlType, NativeGLVersion, TexFormat, WebGLSLVersion, WebGLVersion,
+};
 type GLenum = u32;
 
 use js::rust::MutableHandleObject;
@@ -184,6 +186,8 @@ pub(crate) struct WebGLExtensions {
     api_type: GlType,
     #[no_trace]
     glsl_version: WebGLSLVersion,
+    #[no_trace]
+    gl_version: NativeGLVersion,
 }
 
 impl WebGLExtensions {
@@ -191,6 +195,7 @@ impl WebGLExtensions {
         webgl_version: WebGLVersion,
         api_type: GlType,
         glsl_version: WebGLSLVersion,
+        gl_version: NativeGLVersion,
     ) -> WebGLExtensions {
         Self {
             extensions: DomRefCell::new(HashMap::new()),
@@ -198,6 +203,7 @@ impl WebGLExtensions {
             webgl_version,
             api_type,
             glsl_version,
+            gl_version,
         }
     }
 
@@ -500,6 +506,15 @@ impl WebGLExtensions {
 
     pub(crate) fn is_gles(&self) -> bool {
         self.api_type == GlType::Gles
+    }
+
+    pub(crate) fn is_core<T: WebGLExtension>(&self) -> bool {
+        let min_version = match self.api_type {
+            GlType::Gl => T::MIN_GL_VERSION,
+            GlType::Gles => T::MIN_GLES_VERSION,
+        };
+
+        min_version.is_some_and(|min_version| self.gl_version >= min_version)
     }
 }
 

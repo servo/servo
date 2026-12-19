@@ -112,8 +112,8 @@ pub mod console {
 #[cfg(feature = "webgl")]
 pub mod webgl {
     pub use glow::{HALF_FLOAT, HALF_FLOAT_OES};
-    use servo_canvas_traits::webgl::WebGLSLVersion;
     pub use servo_canvas_traits::webgl::{GlType, TexFormat, WebGLVersion};
+    use servo_canvas_traits::webgl::{NativeGLVersion, WebGLSLVersion};
 
     use crate::dom::webgl::extensions::oestexturehalffloat::OESTextureHalfFloat;
     use crate::dom::webgl::extensions::{WebGLExtension, WebGLExtensions};
@@ -126,9 +126,10 @@ pub mod webgl {
         gl_extensions: &str,
         type_: u32,
     ) -> u32 {
-        // Upload types do not depend on the GLSL version.
+        // Upload types do not depend on the GLSL or native GL version.
         let glsl_version = WebGLSLVersion { major: 0, minor: 0 };
-        let extensions = WebGLExtensions::new(webgl_version, api_type, glsl_version);
+        let gl_version = NativeGLVersion { major: 0, minor: 0 };
+        let extensions = WebGLExtensions::new(webgl_version, api_type, glsl_version, gl_version);
         extensions.init_once(|| gl_extensions.to_owned());
         extensions.effective_type(type_)
     }
@@ -143,9 +144,10 @@ pub mod webgl {
         internal_format: TexFormat,
         type_: u32,
     ) -> TexFormat {
-        // Upload formats do not depend on the GLSL version.
+        // Upload types do not depend on the GLSL or native GL version.
         let glsl_version = WebGLSLVersion { major: 0, minor: 0 };
-        let extensions = WebGLExtensions::new(webgl_version, api_type, glsl_version);
+        let gl_version = NativeGLVersion { major: 0, minor: 0 };
+        let extensions = WebGLExtensions::new(webgl_version, api_type, glsl_version, gl_version);
         extensions.init_once(|| gl_extensions.to_owned());
         OESTextureHalfFloat::enable(&extensions);
         extensions.get_effective_tex_internal_format(internal_format, type_)

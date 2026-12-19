@@ -4,7 +4,7 @@
 
 use js::context::JSContext;
 use script_bindings::reflector::DomObject;
-use servo_canvas_traits::webgl::WebGLVersion;
+use servo_canvas_traits::webgl::{NativeGLVersion, WebGLVersion};
 
 use super::WebGLExtensions;
 use crate::dom::bindings::root::DomRoot;
@@ -16,6 +16,9 @@ pub(crate) trait WebGLExtension: Sized
 where
     Self::Extension: DomObject + JSTraceable,
 {
+    const MIN_GL_VERSION: Option<NativeGLVersion> = None;
+    const MIN_GLES_VERSION: Option<NativeGLVersion> = None;
+
     #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
     type Extension;
 

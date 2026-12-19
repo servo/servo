@@ -5,6 +5,7 @@
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
+use servo_canvas_traits::webgl::NativeGLVersion;
 
 use super::{WebGLExtension, WebGLExtensionSpec, WebGLExtensions, constants as webgl};
 use crate::dom::bindings::reflector::DomGlobal;
@@ -26,6 +27,17 @@ impl OESTextureFloatLinear {
 
 impl WebGLExtension for OESTextureFloatLinear {
     type Extension = OESTextureFloatLinear;
+
+    // From https://registry.khronos.org/OpenGL/specs/gl/glspec31.pdf, section F.1 New Features:
+    //
+    // New features in OpenGL 3.0, including the extension or extensions if any on which they were
+    // based, include:
+    // [...]
+    // - Floating-point color and depth internal formats for textures and renderbuffers
+    //   (GL_ARB_color_buffer_float, GL_NV_depth_buffer_float, GL_ARB_texture_float,
+    //   GL_EXT_packed_float, and GL_EXT_texture_shared_exponent)
+    const MIN_GL_VERSION: Option<NativeGLVersion> = Some(NativeGLVersion { major: 3, minor: 1 });
+
     fn new(cx: &mut JSContext, ctx: &WebGLRenderingContext) -> DomRoot<OESTextureFloatLinear> {
         reflect_dom_object(cx, Box::new(Self::new_inherited()), &*ctx.global())
     }
