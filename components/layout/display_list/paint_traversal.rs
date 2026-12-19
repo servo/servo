@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use app_units::Au;
+use paint_api::display_list::TouchAction;
 use servo_base::id::ScrollTreeNodeId;
 use style::values::computed::TextDecorationLine;
 
@@ -587,6 +588,10 @@ pub(crate) struct TraversalState {
     /// Note that this does not include the box currently being visited, see
     /// [`Self::container_timing_roots_including`].
     pub container_timing_roots: ContainerTimingRoots,
+    /// The `touch-action` restriction that applies to this fragment's children:
+    /// the intersection of the values of the boxes above it, restarting at the
+    /// nearest box that can be panned by touch.
+    pub touch_action: TouchAction,
 }
 
 impl Default for TraversalState {
@@ -599,6 +604,7 @@ impl Default for TraversalState {
             accumulated_opacity: 1.0,
             containing_element_tag: Default::default(),
             container_timing_roots: Default::default(),
+            touch_action: TouchAction::Auto,
         }
     }
 }
@@ -648,6 +654,7 @@ impl TraversalState {
             text_decorations,
             accumulated_opacity: self.accumulated_opacity * style.slow_clone_opacity(),
             container_timing_roots: self.container_timing_roots_including(box_fragment),
+            touch_action: style.effective_touch_action(box_fragment.base.flags, self.touch_action),
             // From <https://www.w3.org/TR/paint-timing/#sec-modifications-dom>:
             // > Let element be the Element which determines the containing block of text.
             // > Append text to element’s set of owned text nodes.
@@ -697,6 +704,7 @@ impl TraversalState {
                 positioning_fragment.style.borrow().slow_clone_opacity(),
             containing_element_tag: self.containing_element_tag,
             container_timing_roots: self.container_timing_roots.clone(),
+            touch_action: self.touch_action,
         }
     }
 
@@ -712,6 +720,9 @@ impl TraversalState {
                     .map_or(1.0, |fragment| fragment.style().slow_clone_opacity()),
             containing_element_tag: self.containing_element_tag,
             container_timing_roots: stacking_context.container_timing_roots.clone(),
+            // Paint order differs from tree order, so this value was captured while
+            // building the stacking context tree, which walks the box tree.
+            touch_action: stacking_context.touch_action,
         }
     }
 }
