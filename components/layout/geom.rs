@@ -12,7 +12,7 @@ use euclid::{Point2D, Size2D};
 use layout_api::WritingModeExt;
 use malloc_size_of_derive::MallocSizeOf;
 use style::Zero;
-use style::logical_geometry::{BlockFlowDirection, InlineBaseDirection, WritingMode};
+use style::logical_geometry::{PhysicalSide, WritingMode};
 use style::values::computed::{CSSPixelLength, LengthPercentage};
 use style::values::generics::length::GenericLengthPercentageOrAuto as AutoOr;
 use style_traits::CSSPixel;
@@ -237,26 +237,20 @@ impl<T: Clone> LogicalVec2<T> {
 }
 
 impl<T: Clone> LogicalSides<T> {
+    /// A conversion from physical sides to logical ones following the rules of
+    /// <https://drafts.csswg.org/css-writing-modes/#logical-to-physical>.
     pub(crate) fn from_physical(sides: &PhysicalSides<T>, mode: WritingMode) -> Self {
-        // https://drafts.csswg.org/css-writing-modes/#logical-to-physical
-        let block_flow = mode.block_flow_direction();
-        let (bs, be) = match mode.block_flow_direction() {
-            BlockFlowDirection::TopToBottom => (&sides.top, &sides.bottom),
-            BlockFlowDirection::RightToLeft => (&sides.right, &sides.left),
-            BlockFlowDirection::LeftToRight => (&sides.left, &sides.right),
-        };
-        use BlockFlowDirection::TopToBottom;
-        let (is, ie) = match (block_flow, mode.inline_base_direction()) {
-            (TopToBottom, InlineBaseDirection::LeftToRight) => (&sides.left, &sides.right),
-            (TopToBottom, InlineBaseDirection::RightToLeft) => (&sides.right, &sides.left),
-            (_, InlineBaseDirection::LeftToRight) => (&sides.top, &sides.bottom),
-            (_, InlineBaseDirection::RightToLeft) => (&sides.bottom, &sides.top),
+        let side = |side: PhysicalSide| match side {
+            PhysicalSide::Top => sides.top.clone(),
+            PhysicalSide::Right => sides.right.clone(),
+            PhysicalSide::Bottom => sides.bottom.clone(),
+            PhysicalSide::Left => sides.left.clone(),
         };
         Self {
-            inline_start: is.clone(),
-            inline_end: ie.clone(),
-            block_start: bs.clone(),
-            block_end: be.clone(),
+            inline_start: side(mode.inline_start_physical_side()),
+            inline_end: side(mode.inline_end_physical_side()),
+            block_start: side(mode.block_start_physical_side()),
+            block_end: side(mode.block_end_physical_side()),
         }
     }
 }
