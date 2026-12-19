@@ -14,9 +14,11 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{RecvTimeoutError, Sender};
-use euclid::{Angle, Length, Point2D, Rect, Rotation3D, Scale, Size2D, UnknownUnit, Vector3D};
+use euclid::{
+    Angle, Length, Point2D, Rect, Rotation3D, Scale, Size2D, UnknownUnit, Vector2D, Vector3D,
+};
 use keyboard_types::ShortcutMatcher;
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawWindowHandle};
 use servo::{
     AuthenticationRequest, BluetoothDeviceSelectionRequest, Cursor, CursorId,
@@ -24,15 +26,16 @@ use servo::{
     DevicePixel, DevicePoint, EmbedderControl, EmbedderControlId, ImeEvent, InputEvent,
     InputEventId, InputEventResult, InputMethodControl, Key, KeyState, KeyboardEvent, Modifiers,
     MouseButton as ServoMouseButton, MouseButtonAction, MouseButtonEvent, MouseLeftViewportEvent,
-    MouseMoveEvent, NamedCursor, NamedKey, OffscreenRenderingContext, PermissionRequest,
-    RenderingContext, ScreenGeometry, Theme, TouchEvent, TouchEventType, TouchId, TouchPointerType,
-    WebRenderDebugOption, WebView, WebViewId, WheelDelta, WheelEvent, WheelMode,
-    WindowRenderingContext, convert_rect_to_css_pixel,
+    MouseMoveEvent, MouseMovementSource, NamedCursor, NamedKey, OffscreenRenderingContext,
+    PermissionRequest, RenderingContext, ScreenGeometry, Theme, TouchEvent, TouchEventType,
+    TouchId, TouchPointerType, WebRenderDebugOption, WebView, WebViewId, WheelDelta, WheelEvent,
+    WheelMode, WindowRenderingContext, convert_rect_to_css_pixel,
 };
 use url::Url;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{
-    ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent,
+    DeviceEvent, ElementState, Ime, KeyEvent, MouseButton, MouseScrollDelta, TouchPhase,
+    WindowEvent,
 };
 use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 use winit::keyboard::{Key as LogicalKey, ModifiersState, NamedKey as WinitNamedKey};
@@ -40,7 +43,7 @@ use winit::keyboard::{Key as LogicalKey, ModifiersState, NamedKey as WinitNamedK
 use winit::platform::wayland::WindowAttributesExtWayland;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 use winit::window::Icon;
-use winit::window::{Cursor as WinitCursor, CursorIcon, CustomCursor};
+use winit::window::{Cursor as WinitCursor, CursorGrabMode, CursorIcon, CustomCursor};
 #[cfg(target_os = "macos")]
 use {
     objc2_app_kit::{NSColorSpace, NSView},
@@ -182,6 +185,11 @@ pub struct HeadedWindow {
     cursor_updated: Cell<bool>,
     /// A cached custom cursor, to prevent having to send custom cursors to winit constantly.
     current_custom_cursor: RefCell<Option<CachedCustomCursor>>,
+    /// Whether pointer lock is currently active
+    pointer_lock_active: Cell<bool>,
+    /// Whether to use DeviceMotion or CursorMove as the mouse movement source
+    /// while under pointer lock.
+    mouse_movement_source: Cell<MouseMovementSource>,
 }
 
 impl HeadedWindow {
@@ -306,6 +314,8 @@ impl HeadedWindow {
             current_cursor: Default::default(),
             cursor_updated: Default::default(),
             current_custom_cursor: Default::default(),
+            pointer_lock_active: Cell::new(false),
+            mouse_movement_source: Cell::new(MouseMovementSource::WindowEvent),
         })
     }
 
@@ -315,7 +325,9 @@ impl HeadedWindow {
 
     fn set_winit_window_cursor(&self, cursor: impl Into<WinitCursor>) {
         self.winit_window.set_cursor(cursor);
-        self.winit_window.set_cursor_visible(true);
+        if !self.pointer_lock_active() {
+            self.winit_window.set_cursor_visible(true);
+        }
     }
 
     fn reset_cursor(&self) {
@@ -518,7 +530,11 @@ impl HeadedWindow {
             return;
         }
 
-        webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(point.into())));
+        let movement = Vector2D::new(point.x - previous_point.x, point.y - previous_point.y);
+        webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
+            point.into(),
+            movement,
+        )));
     }
 
     /// Handle key events before sending them to Servo.
@@ -576,6 +592,12 @@ impl HeadedWindow {
                 Modifiers::empty(),
                 Key::Named(NamedKey::Escape),
                 || active_webview.exit_fullscreen(),
+            )
+            .optional_shortcut(
+                self.pointer_lock_active(),
+                Modifiers::empty(),
+                Key::Named(NamedKey::Escape),
+                || active_webview.request_pointer_unlock(),
             )
             // Select the first 8 tabs via shortcuts
             .shortcut(CMD_OR_CONTROL, '1', || window.activate_webview_by_index(0))
@@ -844,9 +866,11 @@ impl HeadedWindow {
                     self.handle_mouse_button_event(&webview, button, state);
                 },
                 WindowEvent::CursorMoved { position, .. } => {
-                    self.handle_mouse_move_event(&webview, position);
                     if self.gui.borrow_mut().restart_pending_tooltip_delay() {
                         self.tooltip_timer.schedule(TOOLTIP_DELAY);
+                    }
+                    if self.mouse_movement_source() == MouseMovementSource::WindowEvent {
+                        self.handle_mouse_move_event(&webview, position);
                     }
                 },
                 WindowEvent::CursorLeft { .. } => {
@@ -977,6 +1001,27 @@ impl HeadedWindow {
             {
                 self.winit_window.request_redraw();
             }
+        }
+    }
+
+    pub(crate) fn handle_winit_device_event(
+        &self,
+        state: Rc<RunningAppState>,
+        device_event: DeviceEvent,
+    ) {
+        let Some(window) = state.focused_window() else {
+            return;
+        };
+        if let DeviceEvent::MouseMotion { delta } = device_event &&
+            let Some(webview) = window.active_webview() &&
+            self.pointer_lock_active() &&
+            self.mouse_movement_source() == MouseMovementSource::DeviceMotion
+        {
+            webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent {
+                point: self.webview_relative_mouse_point.get().into(),
+                movement: Vector2D::new(delta.0 as f32, delta.1 as f32),
+                is_compatibility_event_for_touch: false,
+            }));
         }
     }
 
@@ -1131,6 +1176,22 @@ impl PlatformWindow for HeadedWindow {
 
     fn get_fullscreen(&self) -> bool {
         self.fullscreen.get()
+    }
+
+    fn set_pointer_lock_active(&self, state: bool) {
+        self.pointer_lock_active.set(state);
+    }
+
+    fn pointer_lock_active(&self) -> bool {
+        self.pointer_lock_active.get()
+    }
+
+    fn set_mouse_movement_source(&self, value: MouseMovementSource) {
+        self.mouse_movement_source.set(value);
+    }
+
+    fn mouse_movement_source(&self) -> MouseMovementSource {
+        self.mouse_movement_source.get()
     }
 
     fn set_cursor(&self, cursor: Cursor) {
@@ -1326,6 +1387,47 @@ impl PlatformWindow for HeadedWindow {
         self.gui
             .borrow_mut()
             .notify_accessibility_tree_update(tree_update);
+    }
+
+    fn lock_pointer(&self, _use_unadjusted: bool) -> bool {
+        // TODO: Properly distinguish adjusted vs unadjusted mouse movement across platforms.
+        // The current setup will unconditionally grab the cursor however it can,
+        // then set a flag to read mouse movement deltas from DeviceEvent::MouseMotion.
+        // On macOS, that event returns OS-adjusted movement values,
+        // but on all other platforms it returns unadjusted movement values.
+        let locked = self
+            .winit_window
+            .set_cursor_grab(CursorGrabMode::Locked)
+            .or_else(|_| self.winit_window.set_cursor_grab(CursorGrabMode::Confined));
+        match locked {
+            Ok(_) => {
+                self.winit_window.set_cursor_visible(false);
+                self.set_pointer_lock_active(true);
+                self.set_mouse_movement_source(MouseMovementSource::DeviceMotion);
+
+                true
+            },
+            Err(e) => {
+                warn!("Failed to lock pointer: {:?}", e);
+                false
+            },
+        }
+    }
+
+    fn unlock_pointer(&self) -> bool {
+        if let Err(e) = self
+            .winit_window
+            .set_cursor_grab(winit::window::CursorGrabMode::None)
+        {
+            warn!("Failed to unlock pointer: {:?}", e);
+            return false;
+        }
+        self.winit_window.set_cursor_visible(true);
+
+        self.set_pointer_lock_active(false);
+        self.set_mouse_movement_source(MouseMovementSource::WindowEvent);
+
+        true
     }
 }
 
