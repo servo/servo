@@ -113,7 +113,7 @@ pub struct IDBOpenDBRequest {
 impl IDBOpenDBRequest {
     pub fn new_inherited() -> IDBOpenDBRequest {
         IDBOpenDBRequest {
-            idbrequest: IDBRequest::new_inherited(),
+            idbrequest: IDBRequest::new_inherited(None),
             pending_connection: Default::default(),
             id: Uuid::new_v4(),
         }
