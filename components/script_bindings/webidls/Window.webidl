@@ -15,6 +15,7 @@
   [PutForwards=href, LegacyUnforgeable, CrossOriginReadable, CrossOriginWritable]
     readonly attribute Location location;
   readonly attribute History history;
+  [Replaceable, Pref="dom_navigation_api_enabled"] readonly attribute Navigation navigation;
   readonly attribute CustomElementRegistry customElements;
   //[Replaceable] readonly attribute BarProp locationbar;
   //[Replaceable] readonly attribute BarProp menubar;
