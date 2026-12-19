@@ -684,7 +684,8 @@ impl IndependentFormattingContext {
         } = layout_style.content_box_sizes_and_padding_border_margin(&containing_block.into());
         let is_table = layout_style.is_table();
         let is_table_or_replaced = is_table || self.is_replaced();
-        let preferred_aspect_ratio = self.preferred_aspect_ratio(&pbm.padding_border_sums);
+        let preferred_aspect_ratio =
+            self.preferred_aspect_ratio(&pbm.padding_border_sums, containing_block_writing_mode);
 
         let box_offset = style.box_offsets(containing_block.style.writing_mode);
 
@@ -739,8 +740,11 @@ impl IndependentFormattingContext {
         let block_automatic_size = block_axis_solver.automatic_size();
         let block_stretch_size = Some(block_axis_solver.stretch_size());
         let inline_stretch_size = Some(inline_axis_solver.stretch_size());
-        let tentative_block_content_size =
-            self.tentative_block_content_size(preferred_aspect_ratio, inline_stretch_size);
+        let tentative_block_content_size = self.tentative_block_content_size(
+            preferred_aspect_ratio,
+            inline_stretch_size,
+            containing_block_writing_mode,
+        );
         let tentative_block_size = if let Some(block_content_size) = tentative_block_content_size {
             SizeConstraint::Definite(block_axis_solver.computed_sizes.resolve(
                 LogicalAxis::Block,
@@ -764,8 +768,12 @@ impl IndependentFormattingContext {
         // The inline axis can be fully resolved, computing intrinsic sizes using the
         // extrinsic block size.
         let get_inline_content_size = || {
-            let constraint_space =
-                ConstraintSpace::new(tentative_block_size, &style, preferred_aspect_ratio);
+            let constraint_space = ConstraintSpace::new(
+                tentative_block_size,
+                &style,
+                preferred_aspect_ratio,
+                containing_block_writing_mode,
+            );
             self.inline_content_sizes(layout_context, &constraint_space)
                 .sizes
         };

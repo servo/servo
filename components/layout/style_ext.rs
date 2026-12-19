@@ -380,10 +380,12 @@ pub(crate) trait ComputedValuesExt {
         &self,
         natural_aspect_ratio: Option<CSSFloat>,
         padding_border_sums: &LogicalVec2<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<AspectRatio>;
     fn preferred_aspect_ratio_for_non_replaced(
         &self,
         padding_border_sums: &LogicalVec2<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<AspectRatio>;
     fn background_is_transparent(&self) -> bool;
     fn webrender_primitive_flags(&self) -> wr::PrimitiveFlags;
@@ -1056,9 +1058,10 @@ impl ComputedValuesExt for ComputedValues {
     fn preferred_aspect_ratio_for_non_replaced(
         &self,
         padding_border_sums: &LogicalVec2<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<AspectRatio> {
         if pref!(layout_css_aspect_ratio_enabled) {
-            self.preferred_aspect_ratio(None, padding_border_sums)
+            self.preferred_aspect_ratio(None, padding_border_sums, target_writing_mode)
         } else {
             None
         }
@@ -1071,6 +1074,7 @@ impl ComputedValuesExt for ComputedValues {
         &self,
         natural_aspect_ratio: Option<CSSFloat>,
         padding_border_sums: &LogicalVec2<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<AspectRatio> {
         let &GenericAspectRatio {
             ref auto,
@@ -1084,7 +1088,7 @@ impl ComputedValuesExt for ComputedValues {
         }
 
         let to_logical_ratio = |physical_ratio| {
-            if self.writing_mode.is_horizontal() {
+            if target_writing_mode.is_horizontal() {
                 physical_ratio
             } else {
                 1.0 / physical_ratio

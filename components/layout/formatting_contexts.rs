@@ -9,7 +9,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use script::layout_dom::{ServoDangerousStyleElement, ServoLayoutNode};
 use servo_arc::Arc;
 use style::context::SharedStyleContext;
-use style::logical_geometry::LogicalAxis;
+use style::logical_geometry::{LogicalAxis, WritingMode};
 use style::properties::ComputedValues;
 use style::selector_parser::PseudoElement;
 
@@ -328,10 +328,12 @@ impl IndependentFormattingContext {
         &self,
         preferred_aspect_ratio: Option<AspectRatio>,
         inline_stretch_size: Option<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<ContentSizes> {
         let result = self.tentative_block_content_size_with_dependency(
             preferred_aspect_ratio,
             inline_stretch_size,
+            target_writing_mode,
         );
         Some(result?.0)
     }
@@ -343,6 +345,7 @@ impl IndependentFormattingContext {
         &self,
         preferred_aspect_ratio: Option<AspectRatio>,
         inline_stretch_size: Option<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<(ContentSizes, bool)> {
         // See <https://github.com/w3c/csswg-drafts/issues/12333> regarding the difference
         // in behavior for the replaced and non-replaced cases.
@@ -350,8 +353,7 @@ impl IndependentFormattingContext {
             IndependentFormattingContextContents::Replaced(contents, _) => {
                 // For replaced elements with no ratio, the returned value doesn't matter.
                 let ratio = preferred_aspect_ratio?;
-                let writing_mode = self.style().writing_mode;
-                let natural_sizes = contents.logical_natural_sizes(writing_mode);
+                let natural_sizes = contents.logical_natural_sizes(target_writing_mode);
                 let (block_size, depends_on_inline_stretch_size) =
                     match (natural_sizes.block, natural_sizes.inline) {
                         (Some(block_size), None) => (block_size, false),
@@ -381,6 +383,7 @@ impl IndependentFormattingContext {
         auto_block_size_stretches_to_containing_block: bool,
         skippable_for_block_percentage_quirk: bool,
     ) -> InlineContentSizesResult {
+        let containing_block_writing_mode = containing_block.style.writing_mode;
         sizing::outer_inline(
             &self.base,
             &self.layout_style(),
@@ -390,10 +393,16 @@ impl IndependentFormattingContext {
             self.is_replaced(),
             true, /* establishes_containing_block */
             skippable_for_block_percentage_quirk,
-            |padding_border_sums| self.preferred_aspect_ratio(padding_border_sums),
+            |padding_border_sums| {
+                self.preferred_aspect_ratio(padding_border_sums, containing_block_writing_mode)
+            },
             |constraint_space| self.inline_content_sizes(layout_context, constraint_space),
             |preferred_aspect_ratio| {
-                self.tentative_block_content_size(preferred_aspect_ratio, None)
+                self.tentative_block_content_size(
+                    preferred_aspect_ratio,
+                    None,
+                    containing_block_writing_mode,
+                )
             },
         )
     }
@@ -472,6 +481,7 @@ impl IndependentFormattingContext {
                     layout_context,
                     containing_block_for_children,
                     preferred_aspect_ratio,
+                    containing_block.style.writing_mode,
                     &self.base,
                     lazy_block_size,
                 );
@@ -642,11 +652,11 @@ impl IndependentFormattingContext {
     pub(crate) fn preferred_aspect_ratio(
         &self,
         padding_border_sums: &LogicalVec2<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<AspectRatio> {
         match &self.contents {
-            IndependentFormattingContextContents::Replaced(replaced, _) => {
-                replaced.preferred_aspect_ratio(self.style(), padding_border_sums)
-            },
+            IndependentFormattingContextContents::Replaced(replaced, _) => replaced
+                .preferred_aspect_ratio(self.style(), padding_border_sums, target_writing_mode),
             // `aspect-ratio` doesn't apply to internal table boxes.
             // Note: Widgets ignore `display`, so check whether this actually is a
             // table cell in layout instead of checking the computed `display`.
@@ -658,7 +668,7 @@ impl IndependentFormattingContext {
             IndependentFormattingContextContents::Flex(_) |
             IndependentFormattingContextContents::Grid(_) => self
                 .style()
-                .preferred_aspect_ratio_for_non_replaced(padding_border_sums),
+                .preferred_aspect_ratio_for_non_replaced(padding_border_sums, target_writing_mode),
         }
     }
 
