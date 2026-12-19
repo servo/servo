@@ -3389,9 +3389,6 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
         };
 
         let unpacking_alignment = self.base.texture_unpacking_alignment();
-        let element_size = data_type.element_size();
-        let components_per_element = data_type.components_per_element();
-        let components = format.components();
         // NOTE: width, height and depth are positive or zero due to validate()
         let expected_byte_len = if height == 0 {
             0
@@ -3400,15 +3397,14 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             // alignment at the end of the image, otherwise (for
             // example) passing a single byte for uploading a 1x1x1
             // GL_ALPHA/GL_UNSIGNED_BYTE texture would throw an error.
-            let cpp = element_size * components / components_per_element;
-            let mut padding_bytes = (cpp * width) % unpacking_alignment;
+            let row_bytes = bytes_per_pixel(format, data_type) * width;
+            let mut padding_bytes = row_bytes % unpacking_alignment;
             if padding_bytes > 0 {
                 padding_bytes = unpacking_alignment - padding_bytes;
             }
-            let bytes_per_row = cpp * width + padding_bytes;
-            let bytes_last_row = cpp * width;
+            let bytes_per_row = row_bytes + padding_bytes;
             let bytes_per_image = bytes_per_row * height;
-            let bytes_last_image = bytes_per_row * (height - 1) + bytes_last_row;
+            let bytes_last_image = bytes_per_row * (height - 1) + row_bytes;
             bytes_per_image * (depth - 1) + bytes_last_image
         };
 
