@@ -10,7 +10,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use log::error;
 use malloc_size_of_derive::MallocSizeOf;
 use rusqlite::Row;
-use sea_query::{ColumnDef, Expr, ExprTrait, Iden, OnConflict, Query, SqliteQueryBuilder, Table};
+use sea_query::{
+    ColumnDef, Expr, ExprTrait, Iden, OnConflict, Order, Query, SqliteQueryBuilder, Table,
+};
 use sea_query_rusqlite::RusqliteBinder;
 use servo_config::pref;
 use servo_url::ServoUrl;
@@ -116,6 +118,7 @@ impl DiskCache {
         let (query, values) = Query::select()
             .columns([DiskCacheTable::Key, DiskCacheTable::Size])
             .from(DiskCacheTable::Table)
+            .order_by(DiskCacheTable::InsertionTimestamp, Order::Asc)
             .build_rusqlite(SqliteQueryBuilder);
 
         let (entries, size) = {
@@ -275,9 +278,11 @@ impl DiskCache {
         let mut inner = self.inner.lock().await;
         let mut keys_to_delete = vec![];
         while self.max_size < inner.size {
-            if let Some(metadata) = inner.entries.pop_back() {
+            if let Some(metadata) = inner.entries.pop_front() {
                 keys_to_delete.push(metadata.key);
                 inner.size -= metadata.size;
+            } else {
+                break;
             }
         }
 
