@@ -6,15 +6,23 @@ use std::io::Cursor;
 use std::time::Duration;
 use std::{cmp, fmt};
 
+use euclid::{Size2D, UnknownUnit};
+use image::codecs::jpeg::JpegEncoder;
+use image::codecs::png::PngEncoder;
+use image::codecs::webp::WebPEncoder;
 use image::codecs::{bmp, gif, ico, jpeg, png, webp};
 use image::metadata::LoopCount;
-use image::{AnimationDecoder, DynamicImage, ImageDecoder, ImageResult, Limits};
+use image::{
+    AnimationDecoder, DynamicImage, ExtendedColorType, GenericImageView, ImageDecoder,
+    ImageEncoder, ImageResult, Limits, Rgb,
+};
 use log::debug;
 
 use crate::cur_decoder::RustIcoDecoder;
+use crate::traits::ImageEncodeError;
 use crate::{
-    DecodedRasterImage, ImageCodec, ImageFrame, ImageMetadata, PixelFormat, Repeat,
-    detect_image_format, rgba8_premultiply_inplace,
+    DecodedRasterImage, EncodedImageType, ImageCodec, ImageFrame, ImageMetadata, PixelFormat,
+    Repeat, detect_image_format, rgba8_premultiply_inplace,
 };
 
 /// Image formats supported by Servo
@@ -394,5 +402,82 @@ impl ImageCodec for DefaultImageCodec {
                 }
             },
         }
+    }
+
+    fn encode_image(
+        &self,
+        buffer: &[u8],
+        image_type: &EncodedImageType,
+        size: Size2D<u32, UnknownUnit>,
+    ) -> Result<Vec<u8>, ImageEncodeError> {
+        let mut output_data = vec![];
+        let writer = Cursor::new(&mut output_data);
+        match image_type {
+            EncodedImageType::Png => {
+                // FIXME(nox): https://github.com/image-rs/image-png/issues/86
+                // FIXME(nox): https://github.com/image-rs/image-png/issues/87
+                PngEncoder::new(writer)
+                    .write_image(buffer, size.width, size.height, ExtendedColorType::Rgba8)
+                    .map_err(|_| ImageEncodeError::CouldNotEncodeImage)?
+            },
+            EncodedImageType::Jpeg(quality) => {
+                let mut jpeg_encoder = if let Some(quality) = quality {
+                    // The specification allows quality to be in [0.0..1.0] but the JPEG encoder
+                    // expects it to be in [1..100]
+                    if (0.0..=1.0).contains(quality) {
+                        JpegEncoder::new_with_quality(
+                            writer,
+                            (quality * 100.0).round().clamp(1.0, 100.0) as u8,
+                        )
+                    } else {
+                        JpegEncoder::new(writer)
+                    }
+                } else {
+                    JpegEncoder::new(writer)
+                };
+
+                // JPEG doesn't support transparency, so simply calling jpeg_encoder.write_image fails here.
+                // Instead we have to create a struct to translate from rgba to rgb.
+                struct RgbaDataForJpegEncoder<'a> {
+                    width: u32,
+                    height: u32,
+                    buffer: &'a [u8],
+                }
+
+                impl<'a> GenericImageView for RgbaDataForJpegEncoder<'a> {
+                    type Pixel = Rgb<u8>;
+
+                    fn dimensions(&self) -> (u32, u32) {
+                        (self.width, self.height)
+                    }
+
+                    fn get_pixel(&self, x: u32, y: u32) -> Self::Pixel {
+                        let offset = (self.width * y + x) as usize * 4;
+                        Rgb([
+                            self.buffer[offset],
+                            self.buffer[offset + 1],
+                            self.buffer[offset + 2],
+                        ])
+                    }
+                }
+
+                let image = RgbaDataForJpegEncoder {
+                    width: size.width,
+                    height: size.height,
+                    buffer,
+                };
+
+                jpeg_encoder
+                    .encode_image(&image)
+                    .map_err(|_| ImageEncodeError::CouldNotEncodeImage)?
+            },
+            EncodedImageType::Webp => {
+                // No quality support because of https://github.com/image-rs/image/issues/1984
+                WebPEncoder::new_lossless(writer)
+                    .write_image(buffer, size.width, size.height, ExtendedColorType::Rgba8)
+                    .map_err(|_| ImageEncodeError::CouldNotEncodeImage)?
+            },
+        }
+        Ok(output_data)
     }
 }
