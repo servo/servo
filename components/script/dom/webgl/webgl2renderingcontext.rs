@@ -69,8 +69,8 @@ use crate::dom::webgl::webglprogram::WebGLProgram;
 use crate::dom::webgl::webglquery::WebGLQuery;
 use crate::dom::webgl::webglrenderbuffer::{WebGLRenderbuffer, renderbuffer_format};
 use crate::dom::webgl::webglrenderingcontext::{
-    Operation, TexPixels, TexSource, VertexAttrib, WebGLRenderingContext, bytes_per_pixel,
-    uniform_get, uniform_typed,
+    Operation, TexPixels, TexSource, VertexAttrib, WebGLRenderingContext, uniform_get,
+    uniform_typed,
 };
 use crate::dom::webgl::webglsampler::{WebGLSampler, WebGLSamplerValue};
 use crate::dom::webgl::webglshader::WebGLShader;
@@ -3397,7 +3397,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             // alignment at the end of the image, otherwise (for
             // example) passing a single byte for uploading a 1x1x1
             // GL_ALPHA/GL_UNSIGNED_BYTE texture would throw an error.
-            let row_bytes = bytes_per_pixel(format, data_type) * width;
+            let row_bytes = data_type.bytes_per_pixel(format) * width;
             let mut padding_bytes = row_bytes % unpacking_alignment;
             if padding_bytes > 0 {
                 padding_bytes = unpacking_alignment - padding_bytes;
@@ -3416,7 +3416,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
                     width,
                     height,
                     Some(depth),
-                    bytes_per_pixel(format, data_type),
+                    data_type.bytes_per_pixel(format),
                 ) {
                     Ok(block) => block,
                     Err(()) => return Ok(()),
@@ -3756,7 +3756,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             width,
             height,
             None,
-            bytes_per_pixel(format, data_type),
+            data_type.bytes_per_pixel(format),
         ) {
             Ok(block) => block,
             Err(()) => return Ok(()),

@@ -2636,11 +2636,7 @@ impl WebGLImpl {
     }
 
     fn tex_bytes_per_pixel(format: TexFormat, data_type: TexDataType) -> usize {
-        match data_type {
-            TexDataType::Float32UnsignedInt248Rev => 8,
-            _ if data_type.components_per_element() > 1 => data_type.element_size() as usize,
-            _ => (format.components() * data_type.element_size()) as usize,
-        }
+        data_type.bytes_per_pixel(format) as usize
     }
 
     /// Zero-initializes a texture after texStorage allocation using tex_sub_image_2d or tex_sub_image_3d.
@@ -3533,8 +3529,7 @@ fn flip_pixels_y<'a>(
     unpacking_alignment: usize,
     pixels: Cow<'a, [u8]>,
 ) -> Cow<'a, [u8]> {
-    let bytes_per_pixel = (data_type.element_size() * format.components() /
-        data_type.components_per_element()) as usize;
+    let bytes_per_pixel = WebGLImpl::tex_bytes_per_pixel(format, data_type);
     let row_bytes = width * bytes_per_pixel;
     let stride = (row_bytes + unpacking_alignment - 1) & !(unpacking_alignment - 1);
     let row_padding = stride - row_bytes;

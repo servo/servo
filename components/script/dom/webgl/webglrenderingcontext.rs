@@ -1112,7 +1112,7 @@ impl WebGLRenderingContext {
             // alignment at the end of the image, otherwise (for
             // example) passing a single byte for uploading a 1x1
             // GL_ALPHA/GL_UNSIGNED_BYTE texture would throw an error.
-            let row_bytes = width * bytes_per_pixel(format, data_type);
+            let row_bytes = width * data_type.bytes_per_pixel(format);
             let stride = (row_bytes + unpacking_alignment - 1) & !(unpacking_alignment - 1);
             Ok(stride * (height - 1) + row_bytes)
         }
@@ -5146,7 +5146,7 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
                     width,
                     height,
                     None,
-                    bytes_per_pixel(format, data_type),
+                    data_type.bytes_per_pixel(format),
                 ) {
                     Ok(block) => block,
                     Err(()) => return Ok(()),
@@ -5353,16 +5353,11 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
             self.webgl_error(InvalidValue);
             return Ok(());
         };
-        let block = match self.unpack_block(
-            data,
-            width,
-            height,
-            None,
-            bytes_per_pixel(format, data_type),
-        ) {
-            Ok(block) => block,
-            Err(()) => return Ok(()),
-        };
+        let block =
+            match self.unpack_block(data, width, height, None, data_type.bytes_per_pixel(format)) {
+                Ok(block) => block,
+                Err(()) => return Ok(()),
+            };
         let buff = GenericSharedMemory::from_bytes(&block);
 
         // From the WebGL spec:
@@ -5847,11 +5842,6 @@ fn array_buffer_type_to_sized_type(type_: Type) -> Option<SizedDataType> {
         Type::Int64 |
         Type::Simd128 => None,
     }
-}
-
-/// The bytes one pixel of `format` and `data_type` takes in client memory.
-pub(crate) fn bytes_per_pixel(format: TexFormat, data_type: TexDataType) -> u32 {
-    data_type.element_size() * format.components() / data_type.components_per_element()
 }
 
 /// Checks that `copyTexImage2D` may fill a texture of `destination` format from a color buffer

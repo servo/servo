@@ -1652,7 +1652,7 @@ impl TexDataType {
             TexDataType::UnsignedInt248 => 4,
             TexDataType::Float => 4,
             TexDataType::HalfFloat => 2,
-            TexDataType::Float32UnsignedInt248Rev => 4,
+            TexDataType::Float32UnsignedInt248Rev => 8,
         }
     }
 
@@ -1671,12 +1671,17 @@ impl TexDataType {
             TexDataType::UnsignedInt => 1,
             TexDataType::UnsignedInt10f11f11fRev => 3,
             TexDataType::UnsignedInt2101010Rev => 4,
-            TexDataType::UnsignedInt5999Rev => 4,
+            TexDataType::UnsignedInt5999Rev => 3,
             TexDataType::UnsignedInt248 => 2,
             TexDataType::Float => 1,
             TexDataType::HalfFloat => 1,
             TexDataType::Float32UnsignedInt248Rev => 2,
         }
+    }
+
+    /// Returns the bytes one pixel of `format` takes in client memory.
+    pub fn bytes_per_pixel(&self, format: TexFormat) -> u32 {
+        self.element_size() * format.components() / self.components_per_element()
     }
 
     pub fn required_webgl_version(self) -> WebGLVersion {
