@@ -1060,21 +1060,13 @@ impl Debug for AccessibilityNode {
             write!(f, "[hidden] ")?;
         }
         write!(f, "{:?}: {:?}", self.id, self.role())?;
-        //Writes value truncated to 30 characters
+        // Writes value truncated to 30 characters.
         let write_truncated = |f: &mut std::fmt::Formatter<'_>, value: &str| {
-            let mut truncated = value.to_string();
-            let index = match truncated.char_indices().nth(30) {
-                None => truncated.len(),
-                Some(idx) => idx.0,
+            let (truncated, ellipsis) = match value.char_indices().nth(30) {
+                Some((index, _)) => (&value[..index], "…"),
+                None => (value, ""),
             };
-            truncated.truncate(index);
-            let ellipsis = if truncated.len() < value.len() {
-                "…"
-            } else {
-                ""
-            };
-            let truncated = truncated.replace("\n", "↵");
-            write!(f, "\"{truncated}{ellipsis}\"")
+            write!(f, "\"{}{ellipsis}\"", truncated.replace('\n', "↵"))
         };
 
         if let Some(value) = self.value() {
