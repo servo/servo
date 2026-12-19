@@ -100,6 +100,8 @@ use storage::{DataDirectory, new_storage_threads};
 use storage_traits::StorageThreads;
 #[cfg(feature = "multiprocess")]
 use style::global_style_data::StyleThreadPool;
+use vedro_sql::Provider;
+use vedro_sqlite::SqliteProvider;
 #[cfg(feature = "webxr")]
 use webxr::WebXrRegistry;
 
@@ -268,7 +270,9 @@ struct ServoInner {
     site_data_manager: SiteDataManager,
     /// The [`DataDirectory`] that tracks the target of persistent storage. This serves to keep
     /// temporary directories alive in the case that storage is not meant to persist.
-    _storage_directory: DataDirectory,
+    storage_directory: DataDirectory,
+    /// The SQL implementation used for storage.
+    sql_provider: Arc<dyn Provider>,
     /// The [`DataDirectory`] that tracks the target caches. This serves to keep temporary
     /// directories alive in the case that caches are not meant to persist.
     _cache_directory: DataDirectory,
@@ -1186,7 +1190,11 @@ impl Servo {
                 public_storage_threads,
                 private_storage_threads,
             ),
-            _storage_directory: storage_directory,
+            storage_directory,
+            // TODO: Let embedders choose the SQL implementation used for storage,
+            // for example OpenHarmony's RDB, with a `ServoBuilder::sql_provider`
+            // method. SQLite is the default.
+            sql_provider: Arc::new(SqliteProvider),
             _cache_directory: cache_directory,
             _private_storage_directory: private_storage_directory,
             javascript_evaluator: Rc::new(RefCell::new(JavaScriptEvaluator::new(
@@ -1228,6 +1236,16 @@ impl Servo {
     ///   - Maybe update the rendered `Paint` output, but *without* swapping buffers.
     pub fn spin_event_loop(&self) {
         self.0.spin_event_loop();
+    }
+
+    /// Runs the conformance checks of the SQL implementation used for storage on a
+    /// separate thread and logs the results. Call it once logging is set up (for
+    /// example after [`Servo::setup_logging`]), otherwise the results are lost.
+    pub fn check_storage_sql_conformance(&self) {
+        storage::check_sql_conformance(
+            self.0.storage_directory.path(),
+            self.0.sql_provider.clone(),
+        );
     }
 
     pub fn setup_logging(&self) {

@@ -302,6 +302,10 @@ impl App {
         let servo = servo_builder.build();
         #[cfg(feature = "webxr")]
         servo.register_webxr_registry(Box::new(XrDiscoveryWebXrRegistry::new(init.xr_discovery)));
+        // The platform's logger is already set up at this point.
+        if init.servoshell_preferences.check_storage_sql_conformance {
+            servo.check_storage_sql_conformance();
+        }
 
         let initial_url = init.initial_url.and_then(|string| Url::parse(&string).ok());
         let initial_url = initial_url
