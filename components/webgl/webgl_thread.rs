@@ -2635,10 +2635,6 @@ impl WebGLImpl {
         }
     }
 
-    fn tex_bytes_per_pixel(format: TexFormat, data_type: TexDataType) -> usize {
-        bytes_per_pixel(format, data_type) as usize
-    }
-
     /// Zero-initializes a texture after texStorage allocation using tex_sub_image_2d or tex_sub_image_3d.
     /// This is required by WebGL for security to prevent information leakage
     /// from uninitialized GPU memory without causing state corruption or format incompatibility.
@@ -2659,7 +2655,7 @@ impl WebGLImpl {
             return;
         };
         let unsized_format = internal_format.to_unsized();
-        let bpp = Self::tex_bytes_per_pixel(unsized_format, data_type);
+        let bpp = bytes_per_pixel(unsized_format, data_type) as usize;
 
         let gl_type = if data_type == TexDataType::HalfFloat {
             gl::HALF_FLOAT
@@ -3529,8 +3525,7 @@ fn flip_pixels_y<'a>(
     unpacking_alignment: usize,
     pixels: Cow<'a, [u8]>,
 ) -> Cow<'a, [u8]> {
-    let bytes_per_pixel = WebGLImpl::tex_bytes_per_pixel(format, data_type);
-    let row_bytes = width * bytes_per_pixel;
+    let row_bytes = width * bytes_per_pixel(format, data_type) as usize;
     let stride = (row_bytes + unpacking_alignment - 1) & !(unpacking_alignment - 1);
     let row_padding = stride - row_bytes;
 
@@ -3729,76 +3724,67 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_tex_bytes_per_pixel() {
+    fn test_bytes_per_pixel() {
         // Standard uncompressed formats
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedByte),
+            bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedByte),
             4
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedByte),
+            bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedByte),
             3
         );
+        assert_eq!(bytes_per_pixel(TexFormat::RG, TexDataType::UnsignedByte), 2);
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RG, TexDataType::UnsignedByte),
-            2
-        );
-        assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::Red, TexDataType::UnsignedByte),
+            bytes_per_pixel(TexFormat::Red, TexDataType::UnsignedByte),
             1
         );
+        assert_eq!(bytes_per_pixel(TexFormat::RGBA, TexDataType::Float), 16);
+        assert_eq!(bytes_per_pixel(TexFormat::RGBA, TexDataType::HalfFloat), 8);
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGBA, TexDataType::Float),
-            16
-        );
-        assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGBA, TexDataType::HalfFloat),
-            8
-        );
-        assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::DepthComponent, TexDataType::UnsignedShort),
+            bytes_per_pixel(TexFormat::DepthComponent, TexDataType::UnsignedShort),
             2
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::DepthComponent, TexDataType::UnsignedInt),
+            bytes_per_pixel(TexFormat::DepthComponent, TexDataType::UnsignedInt),
             4
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::DepthComponent, TexDataType::Float),
+            bytes_per_pixel(TexFormat::DepthComponent, TexDataType::Float),
             4
         );
 
         // Packed types
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedShort565),
+            bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedShort565),
             2
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedShort4444),
+            bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedShort4444),
             2
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedShort5551),
+            bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedShort5551),
             2
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedInt10f11f11fRev),
+            bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedInt10f11f11fRev),
             4
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedInt2101010Rev),
+            bytes_per_pixel(TexFormat::RGBA, TexDataType::UnsignedInt2101010Rev),
             4
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedInt5999Rev),
+            bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedInt5999Rev),
             4
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(TexFormat::DepthStencil, TexDataType::UnsignedInt248),
+            bytes_per_pixel(TexFormat::DepthStencil, TexDataType::UnsignedInt248),
             4
         );
         assert_eq!(
-            WebGLImpl::tex_bytes_per_pixel(
+            bytes_per_pixel(
                 TexFormat::DepthStencil,
                 TexDataType::Float32UnsignedInt248Rev
             ),
@@ -3988,7 +3974,7 @@ mod tests {
                 "Data type mismatch for {:?}",
                 sized
             );
-            let bpp = WebGLImpl::tex_bytes_per_pixel(unsized_format, first_type);
+            let bpp = bytes_per_pixel(unsized_format, first_type);
             assert_eq!(bpp, expected_bpp, "Bpp mismatch for {:?}", sized);
         }
     }
