@@ -1192,7 +1192,9 @@ impl Transferable for WritableStream {
         // Step 1. If ! IsWritableStreamLocked(value) is true, throw a
         // "DataCloneError" DOMException.
         if self.is_locked() {
-            return Err(Error::DataClone(None));
+            return Err(Error::DataClone(Some(
+                "WritableStream is locked and cannot be transferred".into(),
+            )));
         }
 
         let global = self.global();

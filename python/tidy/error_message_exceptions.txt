@@ -44,9 +44,6 @@
 ./components/script/dom/serviceworker/serviceworker.rs 1
 ./components/script/dom/serviceworker/serviceworkercontainer.rs 2
 ./components/script/dom/servointernals.rs 10
-./components/script/dom/stream/readablestream.rs 1
-./components/script/dom/stream/transformstream.rs 1
-./components/script/dom/stream/writablestream.rs 1
 ./components/script/dom/timeranges.rs 2
 ./components/script/dom/webgl/webglrenderingcontext.rs 4
 ./components/script/dom/webrtc/rtcdatachannel.rs 2
