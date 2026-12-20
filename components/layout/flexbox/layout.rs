@@ -2454,7 +2454,10 @@ impl FlexItemBox {
         // <https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution>
         let content_max_main_size_for_automatic_minimum =
             if stretch_size.main.is_none() && self.independent_formatting_context.is_replaced() {
-                match style.max_box_size(containing_block.style.writing_mode).inline {
+                match style
+                    .max_box_size(containing_block.style.writing_mode)
+                    .inline
+                {
                     Size::Numeric(numeric) if numeric.has_percentage() => {
                         Some(numeric.to_used_value(Au::zero()))
                     },

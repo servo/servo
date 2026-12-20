@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>A replaced grid item with a cyclic percentage max-width must collapse to zero</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#replaced-percentage-min-contribution">
+<link rel="match" href="grid-replaced-cyclic-max-min-ref.html">
+<style>
+  div {
+    border: solid;
+    width: min-content;
+    margin: 1em;
+  }
+  canvas {
+    display: block;
+    max-width: 100%;
+    background: magenta;
+  }
+</style>
+</head>
+<body>
+<div style="display: grid">
+  <canvas width="50" height="50"></canvas>
+</div>
+<div style="display: grid">
+  <canvas width="50" height="50" style="min-width: 0"></canvas>
+</div>
+</body>
+</html>
