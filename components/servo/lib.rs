@@ -137,6 +137,7 @@ pub mod webxr {
     #[cfg(target_os = "windows")]
     pub use webxr::openxr::{AppInfo as OpenXrAppInfo, OpenXrDiscovery};
     pub use webxr::{Discovery, MainThreadRegistry, WebXrRegistry};
+    pub use webxr_api::Quitter;
 }
 
 // TODO: The protocol handler interface needs to be cleaned and simplified.

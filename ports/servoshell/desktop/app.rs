@@ -204,6 +204,15 @@ impl ApplicationHandler<AppEvent> for App {
                 window,
                 window_event,
             );
+        } else {
+            #[cfg(feature = "webxr")]
+            for window in state.windows().iter() {
+                if let Some(headed) = window.platform_window().as_headed_window() &&
+                    headed.handle_xr_window_event(window_id, &window_event)
+                {
+                    break;
+                }
+            }
         }
 
         if !self.pump_servo_event_loop(event_loop.into()) {

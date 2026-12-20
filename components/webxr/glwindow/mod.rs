@@ -54,6 +54,7 @@ pub trait GlWindow {
         GlWindowMode::Blit
     }
     fn display_handle(&self) -> DisplayHandle<'_>;
+    fn set_quitter(&self, quitter: Quitter);
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -314,10 +315,8 @@ impl DeviceAPI for GlWindowDevice {
         self.events.callback(Event::SessionEnd);
     }
 
-    fn set_quitter(&mut self, _: Quitter) {
-        // Glwindow currently doesn't have any way to end its own session
-        // XXXManishearth add something for this that listens for the window
-        // being closed
+    fn set_quitter(&mut self, quitter: Quitter) {
+        self.window.set_quitter(quitter);
     }
 
     fn update_clip_planes(&mut self, near: f32, far: f32) {
