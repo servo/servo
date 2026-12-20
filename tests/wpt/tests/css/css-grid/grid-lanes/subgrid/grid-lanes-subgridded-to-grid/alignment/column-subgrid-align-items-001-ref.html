@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0;
+    font-size: 0;
+  }
+  .grid {
+    display: inline-grid;
+    grid-template-columns: 40px 40px 40px;
+    grid-template-rows: 120px;
+    column-gap: 10px;
+    background: lightgray;
+    margin: 4px;
+    vertical-align: top;
+  }
+  .subgrid {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: span 3;
+    background: lightblue;
+  }
+  .lane {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .center-slot {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .a { height: 30px; background: coral; }
+  .b { height: 120px; background: teal; }
+  .c { height: 20px; background: gold; }
+  .d { background: purple; }
+  .e { background: green; }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid">
+      <div class="lane">
+        <div class="a"></div>
+        <div class="e" style="flex-grow: 1;"></div>
+      </div>
+      <div class="lane">
+        <div class="b"></div>
+      </div>
+      <div class="lane">
+        <div class="c"></div>
+        <div class="d" style="flex-grow: 1;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid">
+      <div class="lane">
+        <div class="a"></div>
+        <div class="center-slot"><div class="e" style="height: 20px;"></div></div>
+      </div>
+      <div class="lane">
+        <div class="b"></div>
+      </div>
+      <div class="lane">
+        <div class="c"></div>
+        <div class="center-slot"><div class="d" style="height: 30px;"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid">
+      <div class="lane">
+        <div class="a"></div>
+        <div class="e" style="height: 20px; margin-top: auto;"></div>
+      </div>
+      <div class="lane">
+        <div class="b"></div>
+      </div>
+      <div class="lane">
+        <div class="c"></div>
+        <div class="d" style="height: 30px;"></div>
+      </div>
+    </div>
+  </div>
+</body>

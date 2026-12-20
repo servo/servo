@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<title>Single-axis scroll containers: changing scroll-snap-align re-snaps the outer scroller through layout containment</title>
+<link rel="help" href="https://drafts.csswg.org/css-scroll-snap-1/#snap-scope">
+<link rel="help" href="https://drafts.csswg.org/css-scroll-snap-1/#re-snap">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<style>
+#outer {
+  width: 200px;
+  height: 200px;
+  overflow: auto;
+  scroll-snap-type: both mandatory;
+  scrollbar-width: none;
+}
+
+#contained {
+  width: 200px;
+  height: 800px;
+  contain: strict;
+}
+
+#inner {
+  width: 200px;
+  height: 800px;
+  overflow: auto clip;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  position: relative;
+  background-color: blue;
+}
+
+.snap {
+  scroll-snap-align: start;
+  width: 100px;
+  height: 100px;
+  position: absolute;
+  left: 0px;
+  background-color: green;
+}
+</style>
+
+<div id="outer">
+  <div id="contained">
+    <div id="inner">
+      <div id="target1" class="snap" style="top: 0px;"></div>
+      <div id="target2" class="snap" style="top: 200px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+promise_test(async t => {
+  const outer = document.getElementById("outer");
+  const target2 = document.getElementById("target2");
+
+  outer.scrollTop = 200;
+  await waitForAnimationFrames(2);
+  assert_equals(outer.scrollTop, 200, "outer should initially snap vertically to target2 at 200");
+
+  target2.style.scrollSnapAlign = "none";
+  await waitForAnimationFrames(2);
+  assert_equals(outer.scrollTop, 0, "outer should drop target2 and snap to target1 at 0");
+}, "Changing scroll-snap-align of a snap area inside a single-axis scroll container re-snaps the outer scroller even when layout containment is in between");
+</script>

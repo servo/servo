@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Fragment navigation should decode invalid UTF-8 in the percent-decoded fragment to U+FFFD</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="log"></div>
+<script>
+const tests = [
+  ["%ED%A0%80", "\uFFFD\uFFFD\uFFFD", "An encoded surrogate should decode to three U+FFFD"],
+  ["%C0%AF", "\uFFFD\uFFFD", "An overlong form should decode to two U+FFFD"],
+  ["%F0%9F%98", "\uFFFD", "A truncated sequence at the end should decode to one U+FFFD"],
+  ["%F0%9F%98x", "\uFFFDx", "A truncated sequence followed by ASCII should decode to one U+FFFD"],
+  ["%E2x%99%A1", "\uFFFDx\uFFFD\uFFFD", "ASCII between escapes should end the sequence"],
+  ["%E2%99xy%A1", "\uFFFDxy\uFFFD", "Two ASCII characters between escapes should end the sequence"],
+];
+
+for (const [fragment, id, description] of tests) {
+  test(t => {
+    const element = document.createElement("div");
+    element.id = id;
+    document.body.append(element);
+    t.add_cleanup(() => {
+      element.remove();
+      location.hash = "";
+    });
+
+    location.hash = fragment;
+    assert_equals(document.querySelector(":target"), element);
+  }, description);
+}
+</script>

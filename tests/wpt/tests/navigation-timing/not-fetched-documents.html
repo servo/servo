@@ -46,6 +46,20 @@ promise_test(async t => {
 promise_test(async t => {
   const iframe = document.createElement("iframe");
   t.add_cleanup(() => iframe.remove());
+  iframe.srcdoc = `<!DOCTYPE html>
+    <script>history.replaceState(null, "", "about:srcdoc#updated");<\/script>`;
+  const loaded = nextLoad(iframe);
+  document.body.append(iframe);
+  await loaded;
+
+  assert_equals(iframe.contentDocument.URL, "about:srcdoc#updated");
+  const entries = iframe.contentWindow.performance.getEntriesByType("navigation");
+  assert_array_equals(entries.map(entry => entry.name), ["about:srcdoc"]);
+}, "about:srcdoc navigation timing entry uses the URL from before replaceState");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
   document.body.append(iframe);
 
   const loaded = nextLoad(iframe);

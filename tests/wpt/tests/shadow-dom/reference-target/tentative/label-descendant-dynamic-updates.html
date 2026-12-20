@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="log"></div>
+
+<!-- The following tests generalize cases from label-descendant.html to
+     cover more complex dynamic updates and label association. They all
+     have the same structure: a label element can apply to some of its
+     descendants (fancy-input-1, fancy-input-2, fancy-input-3,
+     real-input-4, fancy-input-5) or, if a for attribute is specified,
+     to its sibling real-input-6. When for is not specified, the label
+     applies to the first labelable element descendant in tree-order.
+     Initially, that's fancy-input-1 but this changes after DOM
+     mutations happen (node positions, shadowrootreferencetarget, for...).
+
+     In addition, to make this more complex than label-descendant.html:
+     - labelable descendants of the label are not just direct children
+       ordered linearly, but inserted in some nested div structure.
+     - labelable descendants of the label can be simple input or custom
+       elements with 1 or 2 layers of shadow roots.
+     - labelable descendants are removed and appended at different
+       positions and depths.
+     - shadowrootreferencetarget mutations can happen on labelable
+       descendants of the label, or on custom element inside their
+       shadow roots.
+     - a dummy label child of the label pointing to an invalid ID is inserted
+       and should be ignored.
+
+     Finally, the same pattern is repeated for different cases:
+     - labelAndLabelableInLightDOM: label and labelable descendants in the
+       light DOM.
+     - labelAndLabelableInShadowDOMAndNoReferenceTarget: label and labelable
+       descendants in the shadow DOM of a custom element (with no reference
+       target).
+     - labelAndLabelableInShadowDOMAndReferenceTargetToInputXXX: label and
+       labelable descendants in the shadow DOM of a fancy-input custom element
+       with reference target pointing to one of the labelable descendants.
+     - labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5: Same, but
+       label and labelable descendants are in a deeper level of nested
+       shadow DOM trees.
+     - *_disconnected: Same with disconnected subtrees.
+  -->
+
+<div>
+  <div id="labelAndLabelableInLightDOM">
+    <label>
+      <label for="invalid">
+        <div>
+          <div>
+            <fancy-input id="fancy-input-1">
+              <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                <fancy-input id="fancy-input-1-inner">
+                  <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                    <input id="real-input-1">
+                  </template>
+                </fancy-input>
+              </template>
+            </fancy-input>
+            <fancy-input id="fancy-input-2">
+              <template shadowrootmode="open">
+                <fancy-input id="fancy-input-2-inner">
+                  <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                    <input id="real-input-2">
+                  </template>
+                </fancy-input>
+              </template>
+            </fancy-input>
+          </div>
+          <fancy-input id="fancy-input-3">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+              <input id="real-input-3">
+            </template>
+          </fancy-input>
+          <input id="real-input-4">
+        </div>
+        <fancy-input id="fancy-input-5">
+          <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+            <input id="real-input-5">
+          </template>
+        </fancy-input>
+      </label>
+    </label>
+    <input id="real-input-6">
+  </div>
+</div>
+
+<div>
+  <x-custom id="labelAndLabelableInShadowDOMAndNoReferenceTarget">
+    <template shadowrootmode="open">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                  <fancy-input id="fancy-input-1-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                      <input id="real-input-1">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                      <input id="real-input-2">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                <input id="real-input-3">
+              </template>
+            </fancy-input>
+            <input id="real-input-4">
+          </div>
+          <fancy-input id="fancy-input-5">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+              <input id="real-input-5">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6">
+    </template>
+  </x-custom>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput1">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                  <fancy-input id="fancy-input-1-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                      <input id="real-input-1">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                      <input id="real-input-2">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                <input id="real-input-3">
+              </template>
+            </fancy-input>
+            <input id="real-input-4">
+          </div>
+          <fancy-input id="fancy-input-5">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+              <input id="real-input-5">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput2">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-2">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                  <fancy-input id="fancy-input-1-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                      <input id="real-input-1">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                      <input id="real-input-2">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                <input id="real-input-3">
+              </template>
+            </fancy-input>
+            <input id="real-input-4">
+          </div>
+          <fancy-input id="fancy-input-5">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+              <input id="real-input-5">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput3">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-3">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                  <fancy-input id="fancy-input-1-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                      <input id="real-input-1">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                      <input id="real-input-2">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                <input id="real-input-3">
+              </template>
+            </fancy-input>
+            <input id="real-input-4">
+          </div>
+          <fancy-input id="fancy-input-5">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+              <input id="real-input-5">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput4">
+    <template shadowrootmode="open" shadowrootreferencetarget="real-input-4">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                  <fancy-input id="fancy-input-1-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                      <input id="real-input-1">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                      <input id="real-input-2">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                <input id="real-input-3">
+              </template>
+            </fancy-input>
+            <input id="real-input-4">
+          </div>
+          <fancy-input id="fancy-input-5">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+              <input id="real-input-5">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput5">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-5">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                  <fancy-input id="fancy-input-1-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                      <input id="real-input-1">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                      <input id="real-input-2">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                <input id="real-input-3">
+              </template>
+            </fancy-input>
+            <input id="real-input-4">
+          </div>
+          <fancy-input id="fancy-input-5">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+              <input id="real-input-5">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput6">
+    <template shadowrootmode="open" shadowrootreferencetarget="real-input-6">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                  <fancy-input id="fancy-input-1-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                      <input id="real-input-1">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                      <input id="real-input-2">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                <input id="real-input-3">
+              </template>
+            </fancy-input>
+            <input id="real-input-4">
+          </div>
+          <fancy-input id="fancy-input-5">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+              <input id="real-input-5">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5">
+    <template shadowrootmode="open" shadowrootreferencetarget="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-1">
+      <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-1">
+        <template shadowrootmode="open" shadowrootreferencetarget="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-2">
+          <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-2">
+            <template shadowrootmode="open" shadowrootreferencetarget="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-3">
+              <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-3">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-5">
+                  <label>
+                    <label for="invalid">
+                      <div>
+                        <div>
+                          <fancy-input id="fancy-input-1">
+                            <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner">
+                              <fancy-input id="fancy-input-1-inner">
+                                <template shadowrootmode="open" shadowrootreferencetarget="real-input-1">
+                                  <input id="real-input-1">
+                                </template>
+                              </fancy-input>
+                            </template>
+                          </fancy-input>
+                          <fancy-input id="fancy-input-2">
+                            <template shadowrootmode="open">
+                              <fancy-input id="fancy-input-2-inner">
+                                <template shadowrootmode="open" shadowrootreferencetarget="real-input-2">
+                                  <input id="real-input-2">
+                                </template>
+                              </fancy-input>
+                            </template>
+                          </fancy-input>
+                        </div>
+                        <fancy-input id="fancy-input-3">
+                          <template shadowrootmode="open" shadowrootreferencetarget="real-input-3">
+                            <input id="real-input-3">
+                          </template>
+                        </fancy-input>
+                        <input id="real-input-4">
+                      </div>
+                      <fancy-input id="fancy-input-5">
+                        <template shadowrootmode="open" shadowrootreferencetarget="real-input-5">
+                          <input id="real-input-5">
+                        </template>
+                      </fancy-input>
+                    </label>
+                  </label>
+                  <input id="real-input-6">
+                </template>
+              </fancy-input>
+            </template>
+          </fancy-input>
+        </template>
+      </fancy-input>
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <div id="labelAndLabelableInLightDOM_disconnected">
+    <label>
+      <label for="invalid">
+        <div>
+          <div>
+            <fancy-input id="fancy-input-1_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                <fancy-input id="fancy-input-1-inner_disconnected">
+                  <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                    <input id="real-input-1_disconnected">
+                  </template>
+                </fancy-input>
+              </template>
+            </fancy-input>
+            <fancy-input id="fancy-input-2_disconnected">
+              <template shadowrootmode="open">
+                <fancy-input id="fancy-input-2-inner_disconnected">
+                  <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                    <input id="real-input-2_disconnected">
+                  </template>
+                </fancy-input>
+              </template>
+            </fancy-input>
+          </div>
+          <fancy-input id="fancy-input-3_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+              <input id="real-input-3_disconnected">
+            </template>
+          </fancy-input>
+          <input id="real-input-4_disconnected">
+        </div>
+        <fancy-input id="fancy-input-5_disconnected">
+          <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+            <input id="real-input-5_disconnected">
+          </template>
+        </fancy-input>
+      </label>
+    </label>
+    <input id="real-input-6_disconnected">
+  </div>
+</div>
+
+<div>
+  <x-custom id="labelAndLabelableInShadowDOMAndNoReferenceTarget_disconnected">
+    <template shadowrootmode="open">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                  <fancy-input id="fancy-input-1-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                      <input id="real-input-1_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2_disconnected">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                      <input id="real-input-2_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                <input id="real-input-3_disconnected">
+              </template>
+            </fancy-input>
+            <input id="real-input-4_disconnected">
+          </div>
+          <fancy-input id="fancy-input-5_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+              <input id="real-input-5_disconnected">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6_disconnected">
+    </template>
+  </x-custom>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput1_disconnected">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1_disconnected">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                  <fancy-input id="fancy-input-1-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                      <input id="real-input-1_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2_disconnected">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                      <input id="real-input-2_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                <input id="real-input-3_disconnected">
+              </template>
+            </fancy-input>
+            <input id="real-input-4_disconnected">
+          </div>
+          <fancy-input id="fancy-input-5_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+              <input id="real-input-5_disconnected">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6_disconnected">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput2_disconnected">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-2_disconnected">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                  <fancy-input id="fancy-input-1-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                      <input id="real-input-1_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2_disconnected">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                      <input id="real-input-2_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                <input id="real-input-3_disconnected">
+              </template>
+            </fancy-input>
+            <input id="real-input-4_disconnected">
+          </div>
+          <fancy-input id="fancy-input-5_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+              <input id="real-input-5_disconnected">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6_disconnected">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput3_disconnected">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-3_disconnected">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                  <fancy-input id="fancy-input-1-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                      <input id="real-input-1_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2_disconnected">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                      <input id="real-input-2_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                <input id="real-input-3_disconnected">
+              </template>
+            </fancy-input>
+            <input id="real-input-4_disconnected">
+          </div>
+          <fancy-input id="fancy-input-5_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+              <input id="real-input-5_disconnected">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6_disconnected">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput4_disconnected">
+    <template shadowrootmode="open" shadowrootreferencetarget="real-input-4_disconnected">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                  <fancy-input id="fancy-input-1-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                      <input id="real-input-1_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2_disconnected">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                      <input id="real-input-2_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                <input id="real-input-3_disconnected">
+              </template>
+            </fancy-input>
+            <input id="real-input-4_disconnected">
+          </div>
+          <fancy-input id="fancy-input-5_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+              <input id="real-input-5_disconnected">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6_disconnected">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput5_disconnected">
+    <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-5_disconnected">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                  <fancy-input id="fancy-input-1-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                      <input id="real-input-1_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2_disconnected">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                      <input id="real-input-2_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                <input id="real-input-3_disconnected">
+              </template>
+            </fancy-input>
+            <input id="real-input-4_disconnected">
+          </div>
+          <fancy-input id="fancy-input-5_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+              <input id="real-input-5_disconnected">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6_disconnected">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInShadowDOMAndReferenceTargetToInput6_disconnected">
+    <template shadowrootmode="open" shadowrootreferencetarget="real-input-6_disconnected">
+      <label>
+        <label for="invalid">
+          <div>
+            <div>
+              <fancy-input id="fancy-input-1_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                  <fancy-input id="fancy-input-1-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                      <input id="real-input-1_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+              <fancy-input id="fancy-input-2_disconnected">
+                <template shadowrootmode="open">
+                  <fancy-input id="fancy-input-2-inner_disconnected">
+                    <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                      <input id="real-input-2_disconnected">
+                    </template>
+                  </fancy-input>
+                </template>
+              </fancy-input>
+            </div>
+            <fancy-input id="fancy-input-3_disconnected">
+              <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                <input id="real-input-3_disconnected">
+              </template>
+            </fancy-input>
+            <input id="real-input-4_disconnected">
+          </div>
+          <fancy-input id="fancy-input-5_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+              <input id="real-input-5_disconnected">
+            </template>
+          </fancy-input>
+        </label>
+      </label>
+      <input id="real-input-6_disconnected">
+    </template>
+  </fancy-input>
+</div>
+
+<div>
+  <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5_disconnected">
+    <template shadowrootmode="open" shadowrootreferencetarget="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-1_disconnected">
+      <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-1_disconnected">
+        <template shadowrootmode="open" shadowrootreferencetarget="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-2_disconnected">
+          <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-2_disconnected">
+            <template shadowrootmode="open" shadowrootreferencetarget="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-3_disconnected">
+              <fancy-input id="labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-3_disconnected">
+                <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-5_disconnected">
+                  <label>
+                    <label for="invalid">
+                      <div>
+                        <div>
+                          <fancy-input id="fancy-input-1_disconnected">
+                            <template shadowrootmode="open" shadowrootreferencetarget="fancy-input-1-inner_disconnected">
+                              <fancy-input id="fancy-input-1-inner_disconnected">
+                                <template shadowrootmode="open" shadowrootreferencetarget="real-input-1_disconnected">
+                                  <input id="real-input-1_disconnected">
+                                </template>
+                              </fancy-input>
+                            </template>
+                          </fancy-input>
+                          <fancy-input id="fancy-input-2_disconnected">
+                            <template shadowrootmode="open">
+                              <fancy-input id="fancy-input-2-inner_disconnected">
+                                <template shadowrootmode="open" shadowrootreferencetarget="real-input-2_disconnected">
+                                  <input id="real-input-2_disconnected">
+                                </template>
+                              </fancy-input>
+                            </template>
+                          </fancy-input>
+                        </div>
+                        <fancy-input id="fancy-input-3_disconnected">
+                          <template shadowrootmode="open" shadowrootreferencetarget="real-input-3_disconnected">
+                            <input id="real-input-3_disconnected">
+                          </template>
+                        </fancy-input>
+                        <input id="real-input-4_disconnected">
+                      </div>
+                      <fancy-input id="fancy-input-5_disconnected">
+                        <template shadowrootmode="open" shadowrootreferencetarget="real-input-5_disconnected">
+                          <input id="real-input-5_disconnected">
+                        </template>
+                      </fancy-input>
+                    </label>
+                  </label>
+                  <input id="real-input-6_disconnected">
+                </template>
+              </fancy-input>
+            </template>
+          </fancy-input>
+        </template>
+      </fancy-input>
+    </template>
+  </fancy-input>
+</div>
+
+<script>
+  function assertDynamicUdatesforLabelAssociation(t, label, documentOrShadowRootForLabelableElements, lightElementToDisconnect, id_suffix) {
+    const fancy_input_1 = documentOrShadowRootForLabelableElements.getElementById(`fancy-input-1${id_suffix}`);
+    const fancy_input_1_inner = fancy_input_1.shadowRoot.getElementById(`fancy-input-1-inner${id_suffix}`);
+    const real_input_1 = fancy_input_1_inner.shadowRoot.getElementById(`real-input-1${id_suffix}`);
+    const fancy_input_2 = documentOrShadowRootForLabelableElements.getElementById(`fancy-input-2${id_suffix}`);
+    const fancy_input_2_inner = fancy_input_2.shadowRoot.getElementById(`fancy-input-2-inner${id_suffix}`);
+    const real_input_2 = fancy_input_2_inner.shadowRoot.getElementById(`real-input-2${id_suffix}`);
+    const fancy_input_3 = documentOrShadowRootForLabelableElements.getElementById(`fancy-input-3${id_suffix}`);
+    const real_input_3 = fancy_input_3.shadowRoot.getElementById(`real-input-3${id_suffix}`);
+    const real_input_4 = documentOrShadowRootForLabelableElements.getElementById(`real-input-4${id_suffix}`);
+    const fancy_input_5 = documentOrShadowRootForLabelableElements.getElementById(`fancy-input-5${id_suffix}`);
+    const real_input_5 = fancy_input_5.shadowRoot.getElementById(`real-input-5${id_suffix}`);
+    const real_input_6 = label.getRootNode().getElementById(`real-input-6${id_suffix}`);
+
+    // Disconnect the specified element during the test execution.
+    if (lightElementToDisconnect) {
+      const parentDiv = lightElementToDisconnect.parentNode;
+      lightElementToDisconnect.remove();
+      t.add_cleanup(async _ => parentDiv.appendChild(lightElementToDisconnect));
+    }
+
+    // Initially, the label applies to fancy-input-1, the first labelable descendant.
+    assert_array_equals(Array.from(real_input_1['labels']), [label]);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // label applies to the specified element when there is an explicit `for` attribute.
+    label.setAttribute("for", `real-input-6${id_suffix}`);
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), [label]);
+
+    // Same test, with a fancy-input descendant.
+    label.setAttribute("for", `fancy-input-5${id_suffix}`);
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), [label]);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // Same test, with an input descendant.
+    label.setAttribute("for", `real-input-4${id_suffix}`);
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), [label]);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // label does not apply to any element if `for` attribute does not point to any existing element.
+    label.setAttribute("for", "invalidID");
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // After removing the for attribute, label applies to fancy-input-1 again.
+    label.removeAttribute("for");
+    assert_array_equals(Array.from(real_input_1['labels']), [label]);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // If fancy-input-1 is no longer labelable, label applies to fancy-input-3 instead.
+    fancy_input_1.shadowRoot.referenceTarget = null;
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), [label]);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // If fancy-input-2 becomes labelable, label applies to it.
+    fancy_input_2.shadowRoot.referenceTarget = `fancy-input-2-inner${id_suffix}`;
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), [label]);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // Removing the inner reference makes fancy_input_2 no longer labelable.
+    fancy_input_2_inner.shadowRoot.referenceTarget = null;
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), [label]);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // Putting back the inner reference makes fancy_input_2 labelable again.
+    fancy_input_2_inner.shadowRoot.referenceTarget = `real-input-2${id_suffix}`;
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), [label]);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // Changing the id of real-input-2 makes fancy_input_2 no longer labelable.
+    real_input_2.id = `renamed-real-input-2${id_suffix}`;
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), [label]);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // Putting back the id of real-input-2 makes fancy_input_2 labelable again.
+    real_input_2.id = `real-input-2${id_suffix}`;
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), [label]);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // If fancy-input-2 is removed, label applies to fancy-input-3.
+    fancy_input_2.remove();
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), [label]);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // If fancy-input-2 is inserted back, label applies to it.
+    fancy_input_3.before(fancy_input_2);
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), [label]);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // If the previous fancy-inputs are no longer labelable, label applies to input input4.
+    fancy_input_2.shadowRoot.referenceTarget = null;
+    fancy_input_3.shadowRoot.referenceTarget = null;
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), [label]);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // If real-input-4 is removed, label applies to fancy-input-5.
+    real_input_4.remove();
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), []);
+    assert_array_equals(Array.from(real_input_5['labels']), [label]);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+
+    // If real-input-4 is inserted back, label applies to it.
+    fancy_input_5.before(real_input_4);
+    assert_array_equals(Array.from(real_input_1['labels']), []);
+    assert_array_equals(Array.from(real_input_2['labels']), []);
+    assert_array_equals(Array.from(real_input_3['labels']), []);
+    assert_array_equals(Array.from(real_input_4['labels']), [label]);
+    assert_array_equals(Array.from(real_input_5['labels']), []);
+    assert_array_equals(Array.from(real_input_6['labels']), []);
+  }
+
+  for (const disconnected of [false, true]) {
+
+    const id_suffix = disconnected ? "_disconnected" : "";
+
+    promise_test(async t => {
+      const div = document.getElementById(`labelAndLabelableInLightDOM${id_suffix}`);
+      const label = div.firstElementChild;
+      assertDynamicUdatesforLabelAssociation(t, label, document, disconnected ? div : null, id_suffix);
+    }, `Label association updates for label and labelable elements in light DOM (id=labelAndLabelableInLightDOM${id_suffix}).`);
+
+    [
+      `labelAndLabelableInShadowDOMAndNoReferenceTarget${id_suffix}`,
+      `labelAndLabelableInShadowDOMAndReferenceTargetToInput1${id_suffix}`,
+      `labelAndLabelableInShadowDOMAndReferenceTargetToInput2${id_suffix}`,
+      `labelAndLabelableInShadowDOMAndReferenceTargetToInput3${id_suffix}`,
+      `labelAndLabelableInShadowDOMAndReferenceTargetToInput4${id_suffix}`,
+      `labelAndLabelableInShadowDOMAndReferenceTargetToInput5${id_suffix}`,
+      `labelAndLabelableInShadowDOMAndReferenceTargetToInput6${id_suffix}`,
+    ].forEach(id => {
+      promise_test(async t => {
+        const host = document.getElementById(id);
+        const shadowRoot = host.shadowRoot;
+        const label = shadowRoot.firstElementChild;
+        assertDynamicUdatesforLabelAssociation(t, label, shadowRoot, disconnected ? host : null, id_suffix);
+      }, `Label association updates for label and labelable elements in shadow DOM (id=${id}).`);
+    });
+
+    promise_test(async t => {
+      const host = document.getElementById(`labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5${id_suffix}`);
+      const shadowRoot0 = host.shadowRoot;
+      const shadowRoot1 = shadowRoot0.getElementById(`labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-1${id_suffix}`).shadowRoot;
+      const shadowRoot2 = shadowRoot1.getElementById(`labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-2${id_suffix}`).shadowRoot;
+      const shadowRoot3 = shadowRoot2.getElementById(`labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5-3${id_suffix}`).shadowRoot;
+      const label = shadowRoot3.firstElementChild;
+      assertDynamicUdatesforLabelAssociation(t, label, shadowRoot3, disconnected ? host : null, id_suffix);
+    }, `Label association updates for label and labelable elements in a deep shadow DOM (id=labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5${id_suffix}).`);
+  }
+</script>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+body { margin: 0; padding: 0; font-size: 0; line-height: 0 }
+.grid {
+  background: gray;
+  display: inline-block;
+  vertical-align: top;
+  width: 100px;
+  height: 100px;
+}
+.subgrid {
+  box-sizing: border-box;
+  margin: 10px;
+  padding: 10px;
+  background: orangered;
+  border: blue solid 10px;
+  width: 80px;
+  height: 80px;
+}
+.subgrid > .item {
+  background: orange;
+  width: 40px;
+  height: 40px;
+}
+</style>
+<p>Test passes if there are four orange squares in a column.</p>
+<div class="grid"><div class="subgrid"><div class="item"></div></div></div><br>
+<div class="grid"><div class="subgrid"><div class="item"></div></div></div><br>
+<div class="grid"><div class="subgrid"><div class="item"></div></div></div><br>
+<div class="grid"><div class="subgrid"><div class="item"></div></div></div>

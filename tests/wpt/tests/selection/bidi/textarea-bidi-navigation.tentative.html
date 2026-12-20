@@ -81,6 +81,19 @@ promise_test(async () => {
   const value = "abc\n\u05D0\u05D1\u05D2\nabc";
   setupTextarea("ltr", value);
   await assertSweepNoTrap(adapter, {
+    reset: () => setCaret(value.length),
+    isAtTarget: s => s.focus === 0,
+    dir: "left",
+    word: true,
+    maxSteps: 12,
+    label: "textarea opposite-script word-left sweep",
+  });
+}, "textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): word ArrowLeft sweep");
+
+promise_test(async () => {
+  const value = "abc\n\u05D0\u05D1\u05D2\nabc";
+  setupTextarea("ltr", value);
+  await assertSweepNoTrap(adapter, {
     reset: () => setCaret(0),
     isAtTarget: s => s.focus === value.length,
     dir: "right",
@@ -89,6 +102,19 @@ promise_test(async () => {
     label: "textarea opposite-script ArrowRight sweep",
   });
 }, "textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): plain ArrowRight sweep");
+
+promise_test(async () => {
+  const value = "abc\n\u05D0\u05D1\u05D2\nabc";
+  setupTextarea("ltr", value);
+  await assertSweepNoTrap(adapter, {
+    reset: () => setCaret(value.length),
+    isAtTarget: s => s.focus === 0,
+    dir: "left",
+    maxSteps: 20,
+    mustVisit: [{label: "Hebrew middle line", match: s => s.focus >= 4 && s.focus <= 7}],
+    label: "textarea opposite-script ArrowLeft sweep",
+  });
+}, "textarea dir=ltr unicode-bidi:plaintext (abc / Hebrew / abc): plain ArrowLeft sweep");
 
 promise_test(async () => {
   const value = "abc\n\u05D0\u05D1\u05D2\nabc";
@@ -117,6 +143,19 @@ promise_test(async () => {
 }, "textarea dir=rtl unicode-bidi:plaintext blank line: plain ArrowLeft sweep");
 
 promise_test(async () => {
+  const value = "\u05D0\u05D1\u05D2\n\n\u05D0\u05D1\u05D2";
+  setupTextarea("rtl", value);
+  await assertSweepNoTrap(adapter, {
+    reset: () => setCaret(value.length),
+    isAtTarget: s => s.focus === 0,
+    dir: "right",
+    maxSteps: 16,
+    mustVisit: [{label: "blank middle line", match: s => s.focus === 4}],
+    label: "textarea RTL blank line ArrowRight sweep",
+  });
+}, "textarea dir=rtl unicode-bidi:plaintext blank line: plain ArrowRight sweep");
+
+promise_test(async () => {
   const value = "\u05D0\u05D1\u05D2\n123\n\u05D0\u05D1\u05D2";
   setupTextarea("rtl", value);
   await assertSweepNoTrap(adapter, {
@@ -128,4 +167,17 @@ promise_test(async () => {
     label: "textarea RTL digit-only line ArrowLeft sweep",
   });
 }, "textarea dir=rtl unicode-bidi:plaintext digit-only line: plain ArrowLeft sweep");
+
+promise_test(async () => {
+  const value = "\u05D0\u05D1\u05D2\n123\n\u05D0\u05D1\u05D2";
+  setupTextarea("rtl", value);
+  await assertSweepNoTrap(adapter, {
+    reset: () => setCaret(value.length),
+    isAtTarget: s => s.focus === 0,
+    dir: "right",
+    maxSteps: 20,
+    mustVisit: [{label: "digit-only middle line", match: s => s.focus >= 4 && s.focus <= 7}],
+    label: "textarea RTL digit-only line ArrowRight sweep",
+  });
+}, "textarea dir=rtl unicode-bidi:plaintext digit-only line: plain ArrowRight sweep");
 </script>

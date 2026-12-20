@@ -5,15 +5,23 @@
 body { background-color: orange; }
 </style>
 
-<div style="position: absolute; top: 37px; left: 173px">
-  <button>Show menu</button>
-  <!-- This puts the menulist right below the button to test that the default
-       anchor positioning styles do exactly that. -->
-  <div class="menulist" style="position:static; display: block">
-    <div class="menuitem">Menulist item A</div>
-    <div class="menuitem">Menulist item B</div>
-    <hr>
-    <div class="menuitem">Menulist item C</div>
-  </div>
+<button style="position: absolute; top: 37px; left: 173px">Show menu</button>
+
+<!-- Position the menulist popover right below the button without using anchor
+     positioning, to test that the default anchor positioning styles do
+     exactly that. -->
+<div class="menulist" popover id="menulist">
+  <div class="menuitem">Menulist item A</div>
+  <div class="menuitem">Menulist item B</div>
+  <hr>
+  <div class="menuitem">Menulist item C</div>
 </div>
 
+<script>
+const button = document.querySelector('button');
+const menulist = document.getElementById('menulist');
+const rect = button.getBoundingClientRect();
+menulist.style.top = `${rect.bottom}px`;
+menulist.style.left = `${rect.left}px`;
+menulist.showPopover();
+</script>

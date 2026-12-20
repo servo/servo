@@ -1,0 +1,54 @@
+<!DOCTYPE HTML>
+<meta charset=utf-8>
+<title>Resource timing entries for cached images of stylesheets</title>
+<link rel="help" href="https://w3c.github.io/resource-timing/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+const {ORIGIN, HTTP_REMOTE_ORIGIN} = get_host_info();
+const RESOURCES = "/resource-timing/resources/";
+
+async function loadInFrame(t, sheet) {
+  const iframe = document.createElement("iframe");
+  iframe.srcdoc = `<link rel="stylesheet" href="${sheet}">` +
+                  `<div class="x" style="width: 10px; height: 10px"></div>`;
+  await new Promise(resolve => {
+    iframe.onload = resolve;
+    document.body.appendChild(iframe);
+  });
+  t.add_cleanup(() => iframe.remove());
+  const win = iframe.contentWindow;
+  win.document.body.offsetHeight;
+  return win;
+}
+
+// The stylesheet is no-store, so the second document parses it again and gets
+// its background image from the image cache.
+async function loadTwice(t, sheetOrigin) {
+  const id = token();
+  const image = `${sheetOrigin}${RESOURCES}blue.png?pipe=header(Cache-Control,max-age=3600)&unique=${id}`;
+  const sheet = v =>
+    `${sheetOrigin}${RESOURCES}no-store-background-image.sub.css?id=${id}&v=${v}`;
+  const first = await loadInFrame(t, sheet(1));
+  await new Promise(resolve => {
+    const img = new first.Image();
+    img.onload = img.onerror = resolve;
+    img.src = image;
+  });
+  const second = await loadInFrame(t, sheet(2));
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  return second.performance.getEntriesByName(image).length;
+}
+
+promise_test(async t => {
+  assert_equals(await loadTwice(t, HTTP_REMOTE_ORIGIN), 0);
+}, "Cached images of cross-origin stylesheets are not in the timeline");
+
+promise_test(async t => {
+  assert_equals(await loadTwice(t, ORIGIN), 1);
+}, "Cached images of same-origin stylesheets are in the timeline");
+</script>
+</body>

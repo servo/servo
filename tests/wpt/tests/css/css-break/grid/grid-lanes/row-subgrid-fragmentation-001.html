@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A fragmented subgrid inherits the row grid-lanes tracks</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#pagination">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="row-subgrid-fragmentation-001-ref.html">
+<style>
+  .multicol {
+    columns: 2;
+    column-gap: 0;
+    column-fill: auto;
+    width: 100px;
+    height: 100px;
+  }
+  .lanes {
+    display: grid-lanes;
+    grid-template-rows: 40px 60px 100px;
+  }
+  .subgrid {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    grid-template-columns: 50px;
+    background: red;
+  }
+  .r1 { grid-row: 1; background: green; }
+  .r2 { grid-row: 2; background: teal; }
+  .r3 { grid-row: 3; background: blue; }
+</style>
+<div class="multicol">
+  <div class="lanes">
+    <div class="subgrid">
+      <div class="r1"></div>
+      <div class="r2"></div>
+      <div class="r3"></div>
+    </div>
+  </div>
+</div>

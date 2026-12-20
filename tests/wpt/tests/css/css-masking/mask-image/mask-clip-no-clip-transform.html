@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<title>CSS Masking: an opaque mask-clip: no-clip mask on a transformed element</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-transform-ref.html">
+<meta name="assert" content="An opaque no-clip mask renders the same as no mask: box-shadow, outline, and positioned and transformed descendants outside the border box stay visible.">
+<meta name="fuzzy" content="maxDifference=0-8;totalPixels=0-4000">
+<style>
+  #target {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    width: 60px;
+    height: 60px;
+    border: 5px solid blue;
+    border-radius: 15px;
+    background: green;
+    box-shadow: 10px 10px 8px 5px gray;
+    outline: 4px solid orange;
+    outline-offset: 6px;
+    isolation: isolate;
+    transform: scale(1.5);
+    transform-origin: 0 0;
+    mask-image: image(black);
+    mask-clip: no-clip;
+  }
+  #abs {
+    position: absolute;
+    top: 50px;
+    left: -50px;
+    width: 30px;
+    height: 30px;
+    background: purple;
+  }
+  #transformed {
+    width: 20px;
+    height: 20px;
+    background: navy;
+    transform: translate(-30px, -60px);
+  }
+</style>
+<div id="target"><div id="transformed"></div><div id="abs"></div></div>

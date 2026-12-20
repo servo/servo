@@ -12,26 +12,8 @@ promise_test(function(t) {
     var registration;
 
     function with_bad_iframe(url) {
-      return new Promise(function(resolve, reject) {
-        var frame = document.createElement('iframe');
-
-        // There is no cross-browser event to listen for to detect an
-        // iframe that fails to load due to a bad interception.  Unfortunately
-        // we have to use a timeout.
-        var timeout = setTimeout(function() {
-          frame.remove();
-          resolve();
-        }, 5000);
-
-        // If we do get a load event, though, we know something went wrong.
-        frame.addEventListener('load', function() {
-          clearTimeout(timeout);
-          frame.remove();
-          reject('expected bad iframe should not fire a load event!');
-        });
-
-        frame.src = url;
-        document.body.appendChild(frame);
+      return with_iframe(url).then(function(frame) {
+        frame.remove();
       });
     }
 

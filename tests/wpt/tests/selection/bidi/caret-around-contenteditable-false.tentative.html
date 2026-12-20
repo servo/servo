@@ -281,4 +281,16 @@ promise_test(async () => {
     label: "Touching RTL chip in LTR word-right sweep",
   });
 }, "Adjacent non-editable RTL inline span without spaces: word ArrowRight sweep");
+
+promise_test(async () => {
+  const f = setupParagraph("ltr", TOUCHING_CHIP_HTML);
+  await assertSweepNoTrap(adapter, {
+    reset: () => collapseTo(f.endText, f.endText.data.length),
+    isAtTarget: s => s.focusKey === f.startKey,
+    dir: "left",
+    word: true,
+    maxSteps: 10,
+    label: "Touching RTL chip in LTR word-left sweep",
+  });
+}, "Adjacent non-editable RTL inline span without spaces: word ArrowLeft sweep");
 </script>

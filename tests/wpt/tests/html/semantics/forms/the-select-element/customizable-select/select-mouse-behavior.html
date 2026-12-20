@@ -32,6 +32,8 @@ select, select::picker(select) {
 </select>
 
 <script>
+document.addEventListener('contextmenu', event => event.preventDefault());
+
 function touch(element) {
   return (new test_driver.Actions()
     .addPointer('finger', 'touch')

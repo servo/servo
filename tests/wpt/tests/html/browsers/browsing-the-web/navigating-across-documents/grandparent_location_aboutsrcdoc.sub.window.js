@@ -41,12 +41,9 @@ function run_test(cross_origin, same_doc, sandbox, name) {
             // or not.
             assert_equals(e.data, "about:srcdoc#the_anchor");
           } else if (cross_origin) {
-            const child_url = new URL(child_frame.src);
-            const expected_data = "SecurityError: " +
-                    "Failed to read a named property 'href' from 'Location': " +
-                    "Blocked a frame with origin \"" + child_url.origin +
-                    "\" from accessing a cross-origin frame."
-            assert_equals(String(e.data), expected_data);
+            assert_true(e.data instanceof DOMException,
+                        "should get an exception");
+            assert_equals(e.data.name, "SecurityError");
           } else {
             assert_equals(e.data, "about:srcdoc");
           }

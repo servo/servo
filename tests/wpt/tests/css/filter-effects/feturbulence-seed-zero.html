@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>feTurbulence: seed 0 is mapped to 1</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#element-attrdef-feturbulence-seed">
+<link rel="match" href="reference/feturbulence-seed-zero-ref.html">
+<meta name="assert" content="setup_seed maps a seed of 0 to 1, so seed 0 draws the same noise as seed 1.">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <filter id="f0" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="0"/>
+  </filter>
+  <rect width="100" height="100" filter="url(#f0)"/>
+</svg>

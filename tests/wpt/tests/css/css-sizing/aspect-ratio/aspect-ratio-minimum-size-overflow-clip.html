@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<title>CSS Sizing: aspect-ratio automatic minimum size applies to overflow: clip boxes</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip">
+<meta name="assert" content="A box with overflow: clip in both axes isn't a scroll container, so it gets the automatic minimum size in its ratio-dependent axis.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+
+<style>
+.target {
+  aspect-ratio: 1 / 1;
+}
+.inline {
+  display: inline-block;
+  width: auto;
+  height: 100px;
+}
+.block {
+  width: 100px;
+  height: auto;
+}
+.content {
+  width: 200px;
+  height: 200px;
+}
+.clip {
+  overflow: clip;
+}
+.hidden {
+  overflow: hidden;
+}
+</style>
+
+<p>
+  The target has a 100px size from its aspect ratio, but its content is
+  200px x 200px. A box with overflow: clip isn't a scroll container, so the
+  automatic minimum size raises its ratio-dependent axis to 200px. A box with
+  overflow: hidden is a scroll container, so that axis stays 100px.
+</p>
+
+<div class="target inline clip" data-expected-width="200" data-expected-height="100">
+  <div class="content"></div>
+</div>
+
+<div class="target block clip" data-expected-width="100" data-expected-height="200">
+  <div class="content"></div>
+</div>
+
+<div class="target inline hidden" data-expected-width="100" data-expected-height="100">
+  <div class="content"></div>
+</div>
+
+<div class="target block hidden" data-expected-width="100" data-expected-height="100">
+  <div class="content"></div>
+</div>
+
+<script>
+checkLayout('.target');
+</script>

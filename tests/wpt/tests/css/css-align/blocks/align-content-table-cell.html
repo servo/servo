@@ -35,9 +35,6 @@ td:nth-child(2) {
   vertical-align: bottom;
   height: 10px;
 }
-.valign-baseline td {
-  vertical-align: baseline;
-}
 
 .alignc-start td {
   align-content: start;
@@ -56,9 +53,6 @@ td:nth-child(2) {
   align-content: unsafe end;
   height: 10px;
 }
-.alignc-baseline td {
-  align-content: baseline;
-}
 
 .alignc-safe-center td {
   align-content: safe center;
@@ -76,7 +70,7 @@ td:nth-child(2) {
 }
 </style>
 
-<table border="0" id="ref" class="valign-baseline">
+<table border="0" id="ref" class="valign-top">
 <tr>
 <td><div class="content1">first<br>second</div></td>
 <td><div class="content2">first<br>second</div></td>
@@ -84,7 +78,7 @@ td:nth-child(2) {
 </tr>
 </table>
 
-<table border="0" id="target" class="alignc-baseline">
+<table border="0" id="target" class="alignc-start">
 <tr>
 <td><div class="content1">first<br>second</div></td>
 <td><div class="content2">first<br>second</div></td>
@@ -142,12 +136,6 @@ promise_test(async () => {
   testEquivalence(target, ref);
   assert_equals(target.querySelector('.content1').offsetTop, SHORT - C1HEIGHT);
 }, 'vertical-align:bottom and `align-content:unsafe end` are equivalent');
-
-promise_test(async () => {
-  ref.className = 'valign-baseline';
-  target.className = 'alignc-baseline';
-  testEquivalence(target, ref);
-}, 'vertical-align:baseline and align-content:baseline are equivalent');
 
 promise_test(async () => {
   ref.className = 'valign-middle';

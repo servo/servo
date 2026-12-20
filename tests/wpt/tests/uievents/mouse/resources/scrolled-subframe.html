@@ -17,7 +17,17 @@
   const params = new URLSearchParams(location.search);
   const frameId = params.get('frame_id') || '';
 
-  window.addEventListener('load', () => {
+  // An out-of-process iframe can finish loading before its embedder has told
+  // it that the iframe is rendered. Until then the document has no layout
+  // box and cannot be scrolled, so wait for one.
+  async function waitForLayoutBox() {
+    while (document.documentElement.getClientRects().length === 0) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+  }
+
+  window.addEventListener('load', async () => {
+    await waitForLayoutBox();
     window.scrollTo(200, 300);
 
     const clientX = 10;

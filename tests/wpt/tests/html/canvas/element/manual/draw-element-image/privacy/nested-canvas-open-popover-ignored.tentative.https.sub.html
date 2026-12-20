@@ -1,0 +1,99 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Open top-layer popover drawable in nested canvas is not drawn into outer drawable</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <link rel="help" href="https://www.w3.org/TR/css-position-4/#top-layer">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/html/canvas/resources/canvas-tests.js"></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+  <style>
+    [popover] {
+      margin: 0;
+      border: 0;
+      padding: 0;
+      width: 100px;
+      height: 100px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="outerCanvasCrossOrigin" width="100" height="100" content=drawable>
+    <div drawable id="outerBoxCrossOrigin" style="width: 100px; height: 100px; background: green;">
+      <canvas id="innerCanvasCrossOrigin" width="100" height="100" content=drawable>
+        <div drawable popover=manual id="nestedPopoverCrossOrigin">
+          <img id="nestedCrossOrigin" width="100" height="100"
+               src="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png">
+        </div>
+      </canvas>
+    </div>
+  </canvas>
+
+  <canvas id="outerCanvasSameOrigin" width="100" height="100" content=drawable>
+    <div drawable id="outerBoxSameOrigin" style="width: 100px; height: 100px; background: green;">
+      <canvas id="innerCanvasSameOrigin" width="100" height="100" content=drawable>
+        <div drawable popover=manual id="nestedPopoverSameOrigin" style="background: red;"></div>
+      </canvas>
+    </div>
+  </canvas>
+
+  <script>
+    promise_test(async function(t) {
+      await new Promise(resolve => {
+        if (document.readyState === "complete") {
+          resolve();
+        } else {
+          window.addEventListener("load", resolve, {once: true});
+        }
+      });
+
+      const outerContext = outerCanvasCrossOrigin.getContext("2d");
+      const innerContext = innerCanvasCrossOrigin.getContext("2d");
+      t.add_cleanup(() => nestedPopoverCrossOrigin.hidePopover());
+      nestedPopoverCrossOrigin.showPopover();
+      await nestedCrossOrigin.decode();
+      assert_true(
+          nestedCrossOrigin.complete && nestedCrossOrigin.naturalWidth > 0,
+          "Cross-origin image must load before testing");
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await waitForCanvasPaint(outerCanvasCrossOrigin);
+
+      assert_throws_dom(
+          "InvalidStateError",
+          () => innerContext.drawElementImage(nestedPopoverCrossOrigin, 0, 0),
+          "Direct drawElementImage on open top-layer popover should throw");
+
+      outerContext.drawElementImage(outerBoxCrossOrigin, 0, 0);
+      const imgData = outerContext.getImageData(
+          0, 0, outerCanvasCrossOrigin.width, outerCanvasCrossOrigin.height);
+      const pixel = _getPixelFromImageData(imgData, 50, 50);
+      assert_array_equals(
+          pixel, [0, 128, 0, 255],
+          "Cross-origin image in open nested popover should not draw into outer drawable");
+    }, "Cross-origin image in open top-layer popover in nested canvas is not drawn into outer drawable");
+
+    promise_test(async function(t) {
+      const outerContext = outerCanvasSameOrigin.getContext("2d");
+      const innerContext = innerCanvasSameOrigin.getContext("2d");
+      t.add_cleanup(() => nestedPopoverSameOrigin.hidePopover());
+      nestedPopoverSameOrigin.showPopover();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await waitForCanvasPaint(outerCanvasSameOrigin);
+
+      assert_throws_dom(
+          "InvalidStateError",
+          () => innerContext.drawElementImage(nestedPopoverSameOrigin, 0, 0),
+          "Direct drawElementImage on open top-layer popover should throw");
+
+      outerContext.drawElementImage(outerBoxSameOrigin, 0, 0);
+      const imgData = outerContext.getImageData(
+          0, 0, outerCanvasSameOrigin.width, outerCanvasSameOrigin.height);
+      const pixel = _getPixelFromImageData(imgData, 50, 50);
+      assert_array_equals(
+          pixel, [0, 128, 0, 255],
+          "Same-origin content in open nested popover should not draw into outer drawable");
+    }, "Same-origin content in open top-layer popover in nested canvas is not drawn into outer drawable");
+  </script>
+</body>
+</html>

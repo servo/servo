@@ -43,7 +43,7 @@ function createScalabilityTest(mimeType, scalabilityModes) {
       exchangeIceCandidates(pc1, pc2);
       await exchangeOfferAnswer(pc1, pc2);
       v.srcObject = new MediaStream([(await haveTrackEvent).track]);
-      await new Promise(r => v.onloadedmetadata = r);
+      await new Promise(r => v.requestVideoFrameCallback(r));
       await detectSignal(t, v, 100);
       const sendParams = pc1.getSenders()[0].getParameters();
       assert_equals(sendParams.encodings[0].scalabilityMode, scalabilityMode);

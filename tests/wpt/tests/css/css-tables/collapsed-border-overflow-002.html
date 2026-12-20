@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>Overflowing outer collapsed border in fixed-layout table</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#border-collapsing">
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+<style>
+  .table {
+    display: table;
+    table-layout: fixed;
+    margin-left: 30px;
+    width: 20px;
+    border-collapse: collapse;
+    will-change: transform;
+  }
+  .row {
+    display: table-row;
+    height: 50px;
+  }
+  .wide {
+    display: table-cell;
+    border-right: 100px solid green;
+  }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="width:100px; height:100px; background:red;">
+  <div class="table">
+    <div class="row"><div class="wide"></div></div>
+    <div class="row"><div class="wide"></div></div>
+  </div>
+</div>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Box Alignment: align-content after appending text</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#align-justify-content">
+<link rel="match" href="align-content-block-append-text-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="Appending text to the last line of a block container keeps its content aligned.">
+<style>
+.container {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 10px;
+  font: 20px/1 Ahem;
+  color: black;
+  background: orange;
+}
+</style>
+<div class="container" style="align-content: center">X<br>X</div>
+<div class="container" style="align-content: end">X<br>X</div>
+<script>
+const containers = document.querySelectorAll(".container");
+for (const container of containers)
+  container.offsetTop;
+for (const container of containers)
+  container.lastChild.appendData("X");
+for (const container of containers)
+  container.offsetTop;
+for (const container of containers)
+  container.lastChild.appendData("X");
+document.documentElement.classList.remove("reftest-wait");
+</script>
+</html>

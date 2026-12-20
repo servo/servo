@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<style>
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+<body>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<script>
+  'use strict';
+
+  async function invokePicker(method) {
+    const hadActivation = navigator.userActivation.isActive;
+    let promise;
+    try {
+      promise = window[method]();
+    } catch (error) {
+      return {
+        type: 'result',
+        method,
+        hadActivation,
+        outcome: `exception: ${error.name}`,
+      };
+    }
+    try {
+      await promise;
+      return {type: 'result', method, hadActivation, outcome: 'fulfilled'};
+    } catch (error) {
+      return {
+        type: 'result',
+        method,
+        hadActivation,
+        outcome: 'rejected',
+        errorName: error.name,
+        isDOMException: error instanceof DOMException,
+      };
+    }
+  }
+
+  const isOpenedWindow = window.parent === window && window.opener !== null;
+  if (isOpenedWindow) {
+    test_driver.set_test_context(window.opener);
+  }
+
+  window.addEventListener('message', async event => {
+    const data = event.data;
+    if (!data || !data.method) {
+      return;
+    }
+
+    if (data.type === 'arm') {
+      const {method} = data;
+      window.addEventListener('click', async () => {
+        event.source.postMessage(await invokePicker(method), '*');
+      }, {once: true});
+      event.source.postMessage({type: 'armed', method}, '*');
+      return;
+    }
+
+    if (data.type === 'run-blessed') {
+      const {method} = data;
+      try {
+        await test_driver.bless(`call ${method}`, async () => {
+          event.source.postMessage(await invokePicker(method), '*');
+        });
+      } catch (error) {
+        event.source.postMessage(
+            {type: 'error', method, message: String(error)}, '*');
+      }
+    }
+  });
+
+  (async () => {
+    await waitForAtLeastOneFrame();
+    const target = isOpenedWindow ? window.opener : window.parent;
+    target.postMessage({type: 'ready', origin: window.origin}, '*');
+  })();
+</script>
+</body>

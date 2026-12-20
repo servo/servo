@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+  <meta charset="utf-8">
+  <link rel="help" href="https://drafts.csswg.org/css-animations-2/#animation-trigger">
+  <link rel="match" href="animation-trigger-important-override-ref.html">
+  <script src="/common/reftest-wait.js"></script>
+  <script src="/web-animations/testcommon.js"></script>
+  <style>
+    @keyframes move {
+      from { transform: translateX(250px); }
+      to { transform: translateX(251px); }
+    }
+    #box {
+      position: fixed;
+      left: 50px;
+      top: 50px;
+      width: 100px;
+      height: 100px;
+      background: green;
+    }
+    #overlay {
+      position: fixed;
+      left: -200px;
+      top: 50px;
+      width: 100px;
+      height: 100px;
+      background: red;
+      /* Hold the animated transform constant while active so subsequent frames
+         do not observe a changing value. */
+      animation: move 100s steps(1, jump-end);
+      animation-trigger: --trigger play;
+    }
+    #scroller {
+      position: fixed;
+      left: 300px;
+      top: 50px;
+      width: 50px;
+      height: 100px;
+      overflow-y: scroll;
+      scrollbar-width: none;
+    }
+    #scroller > div {
+      height: 1000px;
+      timeline-trigger: --trigger scroll() 100px 500px;
+    }
+  </style>
+</head>
+<body>
+  <div id="box"></div>
+  <div id="overlay"></div>
+  <div id="scroller"><div></div></div>
+  <script>
+    async function run() {
+      // Wait for initial rendering of the paused animation and trigger.
+      await waitForCompositorReady();
+
+      // Apply an !important override during the scroll event so it takes effect
+      // before the animation trigger updates playback in the same rendering
+      // frame.
+      const scrollPromise = new Promise(resolve => {
+        scroller.addEventListener('scroll', () => {
+          overlay.style.setProperty('transform', 'translateX(0px)', 'important');
+          // Force a synchronous style update so the !important override applies
+          // before trigger activation runs later in this frame.
+          overlay.getBoundingClientRect();
+          resolve();
+        }, {once: true});
+      });
+
+      await runAndWaitForFrameUpdate(async () => {
+        scroller.scrollTop = 200;
+        await scrollPromise;
+      });
+      takeScreenshot();
+    }
+    run();
+  </script>
+</body>
+</html>

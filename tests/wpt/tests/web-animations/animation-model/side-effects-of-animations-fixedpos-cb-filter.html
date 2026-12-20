@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A current filter animation creates a containing block for fixed-position elements</title>
+<link rel="author" title="Helmut Januschka" href="mailto:helmut@januschka.com">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#side-effects-section">
+<link rel="help" href="http://www.w3.org/TR/filter-effects/#FilterProperty">
+<link rel="match" href="side-effects-of-animations-fixedpos-cb-ref.html">
+<meta name="assert" content="A filter animation that is current (here, still in its start delay) acts as if will-change: filter is set and thus generates a containing block for fixed- and absolute-positioned descendants.">
+<style>
+html, body { margin: 0; padding: 0; }
+div { width: 100px; height: 100px }
+/* The animation stays in its (current) before phase, so no filter value is
+   applied; only the will-change side effect should be observable. */
+@keyframes filt { from { filter: blur(2px) } to { filter: blur(6px) } }
+#anim { animation: filt 1s 1s paused; margin: 100px 0 0 100px; background: red }
+.child { top: 0; left: 0; width: 50px; background: green }
+#fixpos { position: fixed }
+#abspos { position: absolute; left: 50px }
+</style>
+<body>
+  <div id="anim">
+    <div class="child" id="fixpos"></div>
+    <div class="child" id="abspos"></div>
+  </div>
+</body>

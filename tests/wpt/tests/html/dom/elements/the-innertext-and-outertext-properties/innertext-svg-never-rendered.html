@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<title>innerText ignores the text inside never-rendered SVG elements</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dom.html#rendered-text-collection-steps">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/render.html#Rendered-vs-NonRendered">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="pattern"><svg><pattern><text>abc</text></pattern></svg></div>
+<div id="mask"><svg><mask><text>abc</text></mask></svg></div>
+<div id="clipPath"><svg><clipPath><text>abc</text></clipPath></svg></div>
+<div id="marker"><svg><marker><text>abc</text></marker></svg></div>
+<div id="symbol"><svg><symbol><text>abc</text></symbol></svg></div>
+<div id="nested"><svg><defs><g><text>abc</text></g></defs></svg></div>
+<div id="rendered"><svg><text>abc</text><defs><text>def</text></defs></svg></div>
+<script>
+for (const id of ["pattern", "mask", "clipPath", "marker", "symbol", "nested"]) {
+  test(() => {
+    assert_equals(document.getElementById(id).innerText, "");
+  }, `innerText ignores the text inside ${id}`);
+}
+test(() => {
+  assert_equals(document.getElementById("rendered").innerText, "abc");
+}, "innerText keeps rendered text next to never-rendered text");
+</script>

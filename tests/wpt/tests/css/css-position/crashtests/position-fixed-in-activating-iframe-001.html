@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2107376">
+<!-- A same-origin iframe that becomes scrollable because an absolutely
+     positioned element grows, inside a document that is already scrollable,
+     then a position:fixed element in the iframe gets repainted. -->
+<style>
+  body {
+    margin: 0;
+    height: 5000px;
+  }
+  iframe {
+    width: 300px;
+    height: 300px;
+    border: none;
+  }
+</style>
+<iframe id="frame" srcdoc="
+<html style='scrollbar-width: none'>
+<style>
+  body { margin: 0; }
+  #fixed { position: fixed; top: 0; left: 0; width: 100px; height: 100px; background-color: blue; }
+  #child { width: 50px; height: 50px; background-color: red; }
+  #spacer { position: absolute; top: 0; left: 0; width: 10px; height: 10px; }
+</style>
+<div id='fixed'><div id='child'></div>text</div>
+<div id='spacer'></div>
+</html>"></iframe>
+<script>
+  function paint() {
+    return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }
+  document.documentElement.addEventListener("TestRendered", async () => {
+    const doc = document.getElementById("frame").contentDocument;
+    await paint();
+    doc.getElementById("spacer").style.height = "5000px";
+    for (const c of ["green", "yellow", "orange", "purple"]) {
+      await paint();
+      doc.getElementById("child").style.backgroundColor = c;
+    }
+    await paint();
+    document.documentElement.classList.remove("test-wait");
+  });
+</script>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Performance Paint Timing: renderTime fallback when presentation is aborted on visibilitychange</title>
+<script src="../resources/utils.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/page-visibility/resources/window_state_context.js"></script>
+<body>
+<script>
+  setup({"hide_test_state": true});
+
+  promise_test(async t => {
+    assert_implements(window.PerformancePaintTiming, "Paint Timing isn't supported.");
+    assert_implements(
+      "paintTime" in window.PerformancePaintTiming.prototype,
+      "Paint Timing doesn't expose `paintTime`"
+    );
+
+    const {minimize, restore} = window_state_context(t);
+    await new Promise(r => window.addEventListener('load', r));
+    await assertNoFirstContentfulPaint(t);
+
+    const fcpPromise = new Promise(resolve => {
+      const observer = new PerformanceObserver(list => {
+        const [fcp] = list.getEntriesByName("first-contentful-paint");
+        if (fcp) {
+          observer.disconnect();
+          resolve(fcp);
+        }
+      });
+      t.add_cleanup(() => observer.disconnect());
+      observer.observe({type: "paint"});
+    });
+
+    const img = document.createElement('img');
+    const loaded = new Promise((resolve, reject) => {
+      img.addEventListener('load', resolve, {once: true});
+      img.addEventListener('error', reject, {once: true});
+    });
+    img.src = '../resources/circles.png';
+    // Ensure the image is both loaded and decoded before inserting into the
+    // DOM so it is ready to paint in the very next rendering update (without
+    // racing against network load or async image decoding).
+    await Promise.all([loaded, img.decode()]);
+
+    // Append inside rAF so the image paints in this rendering update, then
+    // yield via MessageChannel to run immediately after update-the-rendering
+    // (after mark paint timing, while presentation feedback is in flight).
+    await new Promise(resolve => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => resolve();
+      requestAnimationFrame(() => {
+        document.body.append(img);
+        channel.port2.postMessage(null);
+      });
+    });
+
+    await minimize();
+    await restore();
+
+    const entry = await fcpPromise;
+
+    assert_equals(typeof entry.renderTime, "number", "renderTime should be a number");
+    assert_greater_than(entry.paintTime, 0, "paintTime should be positive for a painted frame");
+    if (entry.presentationTime !== null) {
+      assert_greater_than_equal(
+        entry.presentationTime,
+        entry.paintTime,
+        "presentationTime, when non-null, should be >= paintTime"
+      );
+      assert_equals(
+        entry.renderTime,
+        entry.presentationTime,
+        "renderTime should equal presentationTime when presentation succeeded"
+      );
+    } else {
+      assert_equals(
+        entry.renderTime,
+        entry.paintTime,
+        "renderTime should fall back to paintTime when presentationTime is null"
+      );
+    }
+    assert_equals(entry.startTime, entry.renderTime, "startTime should match renderTime");
+    assert_equals(entry.toJSON().renderTime, entry.renderTime, "toJSON().renderTime should match");
+  }, "Paint timing entry does not hang across visibilitychange and maintains renderTime === (presentationTime ?? paintTime)");
+</script>
+</body>

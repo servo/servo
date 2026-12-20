@@ -91,6 +91,14 @@ self.onmessage = (event) => {{
     EARLY_LOG.push(msg.value);
     return;
   }}
+  if (msg && msg.cmd === 'attach-port') {{
+    const [directPort] = event.ports;
+    directPort.onmessage = (pe) => {{
+      directPort.postMessage({{echo: pe.data, count: ++count}});
+    }};
+    directPort.postMessage({{ready: true, earlyLog: EARLY_LOG.slice()}});
+    return;
+  }}
   self.postMessage({{tag: {tag_js}, count: ++count, echo: msg, earlyLog: EARLY_LOG.slice()}});
 }};
 """.encode("utf-8")

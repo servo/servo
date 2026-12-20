@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: Tracking continues across a navigation of the source</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+for (const [description, initialOrigin, origin] of [
+       ['same-origin', self.origin, self.origin],
+       ['cross-site', self.origin, HTTPS_NOTSAMESITE_ORIGIN],
+       ['cross-site to same-origin', HTTPS_NOTSAMESITE_ORIGIN, self.origin],
+     ]) {
+  promise_test(async t => {
+    const iframe = await addFrame(
+        t, toolsFrameUrl(initialOrigin, ['before'], [self.origin]));
+    const source = iframe.contentWindow;
+    const recorder = new ToolSourceRecorder(
+        t, source, {fromOrigins: [HTTPS_NOTSAMESITE_ORIGIN]});
+
+    assert_array_equals(toolNames(await recorder.nextUpdate()), ['before'],
+                        'The first update');
+    const loaded = new Promise(resolve => iframe.onload = resolve);
+    iframe.src = toolsFrameUrl(origin, ['after'], [self.origin]);
+    await loaded;
+    const updates = await updatesUntilTools(recorder, ['after']);
+    for (const tools of updates.slice(0, -1)) {
+      assert_array_equals(tools, [], 'Updates before the new tools are empty');
+    }
+  }, `Tracking continues across a ${description} navigation of the source`);
+}
+</script>
+</body>

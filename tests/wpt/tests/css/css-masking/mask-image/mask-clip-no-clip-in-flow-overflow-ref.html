@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<title>CSS Masking: reference</title>
+<style>
+  #target {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    width: 60px;
+    height: 60px;
+    background: green;
+    isolation: isolate;
+  }
+  #in-flow {
+    width: 120px;
+    height: 20px;
+    margin-top: 80px;
+    margin-left: -30px;
+    background: teal;
+  }
+</style>
+<div id="target"><div id="in-flow"></div></div>

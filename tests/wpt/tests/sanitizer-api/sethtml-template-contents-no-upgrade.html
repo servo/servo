@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>
+  setHTML() and setHTMLUnsafe() on a template do not upgrade custom elements in
+  its contents
+</title>
+<link rel="help" href="https://html.spec.whatwg.org/#dom-element-sethtml" />
+<link
+  rel="help"
+  href="https://html.spec.whatwg.org/#dom-element-sethtmlunsafe"
+/>
+<link
+  rel="help"
+  href="https://html.spec.whatwg.org/#look-up-a-custom-element-registry"
+/>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  for (const method of ["setHTML", "setHTMLUnsafe"]) {
+    test(() => {
+      const name = `template-contents-no-upgrade-${method.toLowerCase()}`;
+      let constructed = 0;
+      customElements.define(
+        name,
+        class extends HTMLElement {
+          constructor() {
+            super();
+            constructed++;
+          }
+        },
+      );
+
+      const template = document.createElement("template");
+      template[method](`<${name}></${name}>`, {
+        sanitizer: { elements: [name] },
+      });
+      const el = template.content.firstElementChild;
+      assert_equals(el.localName, name);
+      assert_equals(constructed, 0, "element is not upgraded");
+      assert_equals(
+        el.customElementRegistry,
+        null,
+        "element has a null registry",
+      );
+    }, `${method} on a template does not upgrade custom elements in its contents`);
+  }
+</script>

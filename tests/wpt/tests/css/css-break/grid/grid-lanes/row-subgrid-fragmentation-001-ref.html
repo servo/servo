@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference for a fragmented subgrid with inherited rows</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<style>
+  .row {
+    display: flex;
+    width: 100px;
+    height: 100px;
+  }
+  .col1 { width: 50px; height: 100px; }
+  .r1 { height: 40px; background: green; }
+  .r2 { height: 60px; background: teal; }
+  .col2 { width: 50px; height: 100px; background: blue; }
+</style>
+<div class="row">
+  <div class="col1">
+    <div class="r1"></div>
+    <div class="r2"></div>
+  </div>
+  <div class="col2"></div>
+</div>

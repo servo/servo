@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: self-alignment of a row-direction grid-lanes subgrid in its stacking (column) axis</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-box-alignment">
+<link rel="match" href="row-subgrid-alignment-in-stacking-axis-001-ref.html">
+<style>
+  body {
+    margin: 0;
+    font-size: 0;
+  }
+  .grid {
+    display: inline-grid;
+    grid-template-rows: 40px 40px 20px;
+    grid-template-columns: auto 20px;
+    gap: 10px;
+    background: lightgray;
+    margin: 4px;
+    vertical-align: top;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    column-gap: 10px;
+    background: lightblue;
+  }
+  .sibling { width: 120px; grid-row: 3; grid-column: 1; background: slategray; }
+  .sibling-col { grid-row: 1 / span 3; grid-column: 2; background: darkkhaki; }
+  .a { width: 20px; background: coral; }
+  .b { width: 50px; background: teal; }
+  .c { width: 10px; background: gold; }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid" style="justify-self: start;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-col"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="justify-self: center;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-col"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="justify-self: end;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-col"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="justify-self: stretch;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-col"></div>
+  </div>
+</body>

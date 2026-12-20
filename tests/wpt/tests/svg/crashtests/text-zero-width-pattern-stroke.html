@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<svg width="200" height="100">
+  <defs>
+    <pattern id="p" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="2" height="2" fill="red"/>
+    </pattern>
+  </defs>
+  <text x="10" y="50" font-size="30" fill="green" stroke="url(#p)"
+        stroke-width="0">Text</text>
+</svg>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

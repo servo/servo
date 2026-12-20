@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: explicit and invalid param(color) values</title>
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#param">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#ua-stylesheet">
+<link rel="match" href="link-parameters-color-value-ref.html">
+<style>
+  body { margin: 0; }
+  img { display: block; width: 50px; height: 50px; color: #a01010; }
+  #explicit { link-parameters: param(color: #0a5c2e); }
+  #invalid-ignored { link-parameters: param(color: #1d4f8c), param(color: 10px); }
+  #empty-ignored { link-parameters: param(color: #0a5c2e), param(color: ); }
+  #trailing-tokens-ignored { link-parameters: param(color: #1d4f8c), param(color: red blue); }
+  #invalid-only { link-parameters: param(color: 10px); }
+  #color-mix {
+    color: rgb(0, 200, 0);
+    link-parameters: param(color: color-mix(in srgb, currentcolor 50%, rgb(0, 0, 0)));
+  }
+  #light-parent {
+    color-scheme: light;
+    link-parameters: param(color: light-dark(#a01010, #6b2d8b));
+  }
+  #inherited-light-dark {
+    color-scheme: dark;
+    link-parameters: inherit;
+  }
+</style>
+<img id="explicit" src="resources/solid-currentcolor.svg">
+<img id="invalid-ignored" src="resources/solid-currentcolor.svg">
+<img id="empty-ignored" src="resources/solid-currentcolor.svg">
+<img id="trailing-tokens-ignored" src="resources/solid-currentcolor.svg">
+<img id="invalid-only" src="resources/solid-currentcolor.svg">
+<img id="color-mix" src="resources/solid-currentcolor.svg">
+<div id="light-parent">
+  <img id="inherited-light-dark" src="resources/solid-currentcolor.svg">
+</div>

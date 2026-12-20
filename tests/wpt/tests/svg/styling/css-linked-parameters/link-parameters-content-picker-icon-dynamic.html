@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters on ::picker-icon updates the images in its content</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="help" href="https://drafts.csswg.org/css-forms-1/#picker-icon">
+<link rel="match" href="link-parameters-content-picker-icon-ref.html">
+<meta name="assert" content="Changing link-parameters on ::picker-icon after its content images are drawn updates them, whether the content is a single image, several images, or images and text.">
+<style>
+  body { margin: 0; }
+  select { appearance: base-select; display: block; }
+  #single::picker-icon { content: url(resources/solid.svg); }
+  #multiple::picker-icon { content: url(resources/solid.svg) url(resources/solid.svg); }
+  #text::picker-icon { content: url(resources/solid.svg) "Text"; }
+  #single::picker-icon,
+  #multiple::picker-icon,
+  #text::picker-icon {
+    link-parameters: param(--bg: red);
+  }
+  #single.changed::picker-icon,
+  #multiple.changed::picker-icon,
+  #text.changed::picker-icon {
+    link-parameters: param(--bg: #0a5c2e);
+  }
+</style>
+<select id="single"><option>Option</option></select>
+<select id="multiple"><option>Option</option></select>
+<select id="text"><option>Option</option></select>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        for (const id of ["single", "multiple", "text"])
+            document.getElementById(id).classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

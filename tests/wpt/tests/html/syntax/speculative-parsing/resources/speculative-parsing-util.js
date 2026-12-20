@@ -1,3 +1,10 @@
+// The tests write <plaintext> so that only the speculative parser sees what follows. Don't render that text.
+{
+  const style = document.createElement('style');
+  style.textContent = 'plaintext { display: none }';
+  document.head.append(style);
+}
+
 function expect_fetched_onload(uuid, expectation) {
   return new Promise(resolve => {
     addEventListener('load', resolve);

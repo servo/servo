@@ -27,7 +27,7 @@ interface HTMLMenuItemCheckboxElement : HTMLElement {
   [HTMLConstructor] constructor();
 
   [CEReactions, Reflect] attribute boolean disabled;
-  [CEReactions] attribute boolean checked;
+  attribute boolean checked;
   [CEReactions, Reflect] attribute boolean defaultChecked;
 };
 
@@ -36,6 +36,6 @@ interface HTMLMenuItemRadioElement : HTMLElement {
   [HTMLConstructor] constructor();
 
   [CEReactions, Reflect] attribute boolean disabled;
-  [CEReactions] attribute boolean checked;
+  attribute boolean checked;
   [CEReactions, Reflect] attribute boolean defaultChecked;
 };

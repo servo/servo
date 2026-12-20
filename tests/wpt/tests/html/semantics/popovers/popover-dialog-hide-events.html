@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Opening a dialog fires beforetoggle and toggle on the popover that it hides</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interactive-elements.html#show-a-modal-dialog">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-show">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/popover.html#hide-popovers-until">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="popover" popover
+     onbeforetoggle="events.push('beforetoggle ' + event.newState)"
+     ontoggle="events.push('toggle ' + event.newState)">Popover</div>
+<dialog id="dialog">Dialog</dialog>
+
+<script>
+const popover = document.getElementById("popover");
+const dialog = document.getElementById("dialog");
+let events = [];
+
+const closers = {
+  "popover.hidePopover()": () => popover.hidePopover(),
+  "dialog.showModal()": () => dialog.showModal(),
+  "dialog.show()": () => dialog.show(),
+};
+
+for (const [name, close] of Object.entries(closers)) {
+  promise_test(async t => {
+    t.add_cleanup(() => {
+      dialog.close();
+      if (popover.matches(":popover-open")) popover.hidePopover();
+    });
+    popover.showPopover();
+    await new Promise((resolve) => popover.addEventListener("toggle", resolve, { once: true }));
+    events = [];
+
+    close();
+    assert_false(popover.matches(":popover-open"), "the popover is closed");
+    assert_array_equals(events, ["beforetoggle closed"], "events right after the call");
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert_array_equals(events, ["beforetoggle closed", "toggle closed"], "events two frames later");
+  }, `${name} fires beforetoggle, then toggle, on the open popover`);
+}
+</script>

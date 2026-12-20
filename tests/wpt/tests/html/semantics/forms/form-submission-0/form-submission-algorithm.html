@@ -178,5 +178,42 @@ promise_test(async () => {
   await loadPromise(iframe);
   assert_true(iframe.contentWindow.location.href.includes("?"));
 }, 'Submission URL should always have a non-null query part');
+
+for (const eventName of ['submit', 'formdata']) {
+  promise_test(async t => {
+    const form = populateForm('<input name=qux value=baz><button></button>');
+    const other = populateForm();
+    const target = form.previousSibling;
+    const otherTarget = other.previousSibling;
+    t.add_cleanup(() => {
+      form.remove();
+      other.remove();
+      target.remove();
+      otherTarget.remove();
+    });
+
+    form.action = 'resources/form-submission.py?query=1';
+    form.method = 'post';
+    form.enctype = 'text/plain';
+    other.id = 'other';
+    const button = form.querySelector('button');
+    form.addEventListener(eventName, () => {
+      button.setAttribute('form', other.id);
+    });
+
+    const navigation = Promise.race([
+      loadPromise(target).then(() => target),
+      loadPromise(otherTarget).then(() => otherTarget),
+    ]);
+    form.requestSubmit(button);
+    assert_equals(button.form, other, 'The submitter has changed form owner');
+    assert_equals(await navigation, target, 'The submitted form determines the target');
+    assert_equals(target.contentWindow.location.href, form.action,
+                  'The submitted form determines the action and POST method');
+    // form-submission.py checks for a text/plain POST body containing qux=baz.
+    assert_equals(target.contentDocument.body.textContent, 'OK',
+                  'The submitted form determines the encoding');
+  }, `Changing the submitter's form owner during ${eventName} does not change the submission attributes`);
+}
 </script>
 </body>

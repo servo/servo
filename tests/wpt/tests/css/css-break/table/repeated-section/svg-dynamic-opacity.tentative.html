@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Dynamic change inside SVG in a repeated table header</title>
+<link rel="help" href="https://www.w3.org/TR/css-tables-3/#repeated-headers">
+<link rel="match" href="../../../reference/ref-filled-green-100px-square.xht">
+<style>
+  .table {
+    display: table;
+    width: 100%;
+  }
+  .header {
+    display: table-header-group;
+    break-inside: avoid;
+  }
+  .filler {
+    display: table-row;
+    break-inside: avoid;
+    height: 350px;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 100px;
+  }
+</style>
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="width:100px; height:100px; background:green;">
+  <div style="columns:4; gap:0; column-fill:auto; height:500px;">
+    <div class="table">
+      <div class="header">
+        <svg>
+          <g id="group">
+            <rect width="100%" height="100%" fill="red"/>
+          </g>
+        </svg>
+      </div>
+      <div class="filler"></div>
+      <div class="filler"></div>
+      <div class="filler"></div>
+      <div class="filler"></div>
+    </div>
+  </div>
+</div>
+<script>
+  requestAnimationFrame(()=> {
+    requestAnimationFrame(()=> {
+      document.getElementById("group").style.opacity = "0";
+      document.documentElement.classList.remove("reftest-wait");
+    });
+  });
+</script>
+</html>

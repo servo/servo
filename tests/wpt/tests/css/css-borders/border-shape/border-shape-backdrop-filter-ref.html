@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<style>
+  .target {
+    width: 100px;
+    height: 100px;
+    margin: 20px;
+    background: rgb(0, 64, 0);
+  }
+  .polygon {
+    border-shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .circle {
+    border-shape: circle(40%);
+  }
+  .protruding {
+    width: 140px;
+    height: 140px;
+    margin: 0;
+    position: relative;
+    top: -20px;
+    background: black;
+    border-shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+</style>
+<div class="target polygon"></div>
+<div class="target circle"></div>
+<div class="target protruding"></div>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<title>CSS Box Alignment: align-content on large block container</title>
+<!-- Extracted from blocks/align-content-block-012.html -->
+<link rel="help" href="https://www.w3.org/TR/css-align-3/#align-block">
+<link rel="author" title="Elika J. Etemad" href="http://fantasai.inkedblade.net/contact">
+<link rel="match" href="align-content-block-012-ref.html">
+<style title="Needed for automation; delete to review/debug">
+  @import "/fonts/ahem.css";
+  html { font: 15px/1 Ahem; max-width: 800px;  }
+</style>
+
+<style>
+  .test { height: 3em; margin: 0.5em 1.25em;
+          /* show bounds of test box without interfering with margin-collapsing */
+          border-left: solid blue 5px;
+          /* ensure bullet follows first line */
+          display: list-item;
+          /* don't wrap, as that will throw off the reference */
+          white-space: nowrap; }
+
+  /* cram into 800x600 */
+  html { max-height: 600px; columns: 3 }
+  .wrapper { break-inside: avoid; border: solid 2px gray; }
+
+  /* predictability */
+  input { height: 4px; margin: 0; vertical-align: 4px; }
+  img { height: 8px }
+</style>
+
+<body>
+<div class="wrapper">
+  <div class="test" style="align-content: baseline" title="baseline">
+    BSLN
+    <input type=checkbox>
+    <img src='../../../support/swatch-orange.png'>
+    <span>
+      x
+      <input type=checkbox>
+      <img src='../../../support/swatch-orange.png'>
+    </div>
+  </div>
+</div>
+<div class="wrapper">
+  <div class="test" style="align-content: last baseline" title="last baseline">
+    LBSL
+    <input type=checkbox>
+    <img src='../../../support/swatch-orange.png'>
+    <span>
+      x
+      <input type=checkbox>
+      <img src='../../../support/swatch-orange.png'>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>feTurbulence: a seed above RAND_m - 1 is clamped</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#element-attrdef-feturbulence-seed">
+<link rel="match" href="reference/feturbulence-seed-clamped-ref.html">
+<meta name="assert" content="setup_seed clamps a seed above RAND_m - 1 (2147483646) to RAND_m - 1, so seeds 3000000000 and 4000000000 draw the same noise.">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <filter id="f0" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="3000000000"/>
+  </filter>
+  <rect width="100" height="100" filter="url(#f0)"/>
+</svg>

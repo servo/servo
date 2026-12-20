@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Finished transitions are silently cancelled when display computes to none</title>
+<link rel="help" href="https://drafts.csswg.org/css-transitions-2/#starting">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/6429">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/css-animations/support/testcommon.js"></script>
+<style>
+#target {
+  opacity: 1;
+  color: red;
+  transition: opacity 100ms, color 100s;
+}
+#target.change {
+  opacity: 0.5;
+  color: blue;
+}
+#target.hide {
+  display: none;
+}
+</style>
+
+<div id="target">hello</div>
+
+<script>
+'use strict';
+
+// The spec requires removing completed transitions from the set of completed
+// transitions when an element is no longer rendered, but doesn't say what that
+// means for the CSSTransition object. This test asserts our reading: removal
+// ends the transition silently, unlike cancelling a running one.
+promise_test(async t => {
+  t.add_cleanup(() => target.classList.remove('change', 'hide'));
+
+  assert_equals(getComputedStyle(target).opacity, '1');
+  target.classList.add('change');
+  assert_equals(getComputedStyle(target).opacity, '1');
+
+  const transitions = target.getAnimations();
+  const opacity = transitions.find(a => a.transitionProperty == 'opacity');
+  const color = transitions.find(a => a.transitionProperty == 'color');
+  await opacity.finished;
+  assert_equals(opacity.playState, 'finished');
+  assert_equals(color.playState, 'running');
+
+  const cancelled = [];
+  target.addEventListener('transitioncancel', e => {
+    cancelled.push(e.propertyName);
+  });
+
+  target.classList.add('hide');
+  assert_equals(getComputedStyle(target).display, 'none');
+
+  assert_equals(color.playState, 'idle',
+    'the in-progress transition is cancelled');
+  assert_equals(opacity.playState, 'idle',
+    'the finished transition is cancelled');
+
+  await waitForAnimationFrames(2);
+  assert_array_equals(cancelled, ['color'],
+    'transitioncancel only fires for the in-progress transition');
+}, 'A finished CSS Transition is cancelled without an event when its element becomes display:none');
+</script>

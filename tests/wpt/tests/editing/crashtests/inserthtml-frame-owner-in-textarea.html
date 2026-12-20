@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>execCommand("insertHTML") with frame owners inside a textarea</title>
+<script>
+"use strict";
+
+addEventListener("load", () => {
+  const textarea = document.querySelector("textarea");
+  textarea.focus();
+  document.execCommand("insertHTML", false, "<div></div><iframe></iframe>");
+  document.execCommand("insertHTML", false, "<embed>");
+  document.execCommand("insertHTML", false, "<object><iframe></iframe></object>");
+  document.execCommand(
+    "insertHTML",
+    false,
+    '<div><template shadowrootmode="open"><iframe></iframe></template></div>'
+  );
+}, {once: true});
+</script>
+</head>
+<body>
+<textarea autofocus></textarea>
+</body>
+</html>

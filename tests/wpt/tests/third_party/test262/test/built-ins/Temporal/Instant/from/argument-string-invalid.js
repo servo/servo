@@ -59,6 +59,9 @@ const invalidStrings = [
   // "00:0000" is invalid (the hour/minute and minute/second separator
   // or lack thereof needs to match).
   "2025-01-01T00:00:00+00:0000",
+  // Invalid time zone annotation (ignored but must be well-formed)
+  "2025-01-01T00:00:00Z[?]",
+  "2025-01-01T00:00:00Z[Bad/IANA/00]",
 ];
 for (const arg of invalidStrings) {
   assert.throws(

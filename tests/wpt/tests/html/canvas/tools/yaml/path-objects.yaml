@@ -2659,6 +2659,50 @@
     @assert pixel 10,40 == 0,255,0,255;
   expected: green
 
+- name: 2d.path.fill.repeated.after.many
+  desc: Paths filled again are drawn correctly when many other paths follow them
+  size: [800, 800]
+  timeout: long
+  code: |
+    const circles = [];
+    for (let i = 0; i < 32; i++) {
+      circles.push({x: (i % 8) * 100 + 50.25, y: 400 + Math.floor(i / 8) * 100 + 50.25,
+                    r: [15, 25, 35][i % 3]});
+    }
+    function drawCircles() {
+      ctx.fillStyle = '#00f';
+      for (const c of circles) {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
+    for (let round = 0; round < 10; round++) {
+      ctx.clearRect(0, 0, 800, 800);
+      drawCircles();
+      ctx.getImageData(0, 0, 1, 1);
+      ctx.clearRect(0, 0, 800, 800);
+      drawCircles();
+      // Many distinct paths, enough to exhaust any cache of path geometry.
+      ctx.fillStyle = '#f00';
+      for (let i = 0; i < 10000; i++) {
+        const r = 10 + ((round * 10000 + i) * 7919 % 10007) / 10007 * 30;
+        ctx.beginPath();
+        ctx.arc(r + (i * 37) % (800 - 2 * r), r + (i * 53) % (400 - 2 * r), r, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      for (const c of circles) {
+        const inner = c.r - 2;
+        const outer = c.r / Math.SQRT2 + 2;
+        for (const [dx, dy] of [[0, 0], [inner, 0], [-inner, 0], [0, inner], [0, -inner]]) {
+          _assertPixel(canvas, Math.floor(c.x + dx), Math.floor(c.y + dy), 0, 0, 255, 255);
+        }
+        for (const [dx, dy] of [[-outer, -outer], [outer, -outer], [-outer, outer], [outer, outer]]) {
+          _assertPixel(canvas, Math.floor(c.x + dx), Math.floor(c.y + dy), 0, 0, 0, 0);
+        }
+      }
+    }
+
 - name: 2d.path.stroke.overlap
   desc: Stroked subpaths are combined before being drawn
   code: |

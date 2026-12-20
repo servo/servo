@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>CSS Borders Reference: border-shape outline with a thin rounded inset() with a single shape and a square top-left corner</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="help" href="https://drafts.csswg.org/css-ui/#outline">
+<style>
+body {
+  margin: 0;
+}
+.container {
+  padding: 40px;
+}
+.test1, .test2 {
+  border: 6px solid blue;
+  outline: 120px solid green;
+  border-radius: 0 4px 4px 4px;
+}
+.test1 {
+  margin-left: 160px;
+  margin-top: 200px;
+  width: 20px;
+  height: 100px;
+}
+.test2 {
+  margin: -110px 549px;
+  width: 2px;
+  height: 100px;
+}
+.double {
+  outline-style: double;
+}
+</style>
+<div class="container">
+  <div class="test1"></div>
+  <div class="test2 double"></div>
+</div>

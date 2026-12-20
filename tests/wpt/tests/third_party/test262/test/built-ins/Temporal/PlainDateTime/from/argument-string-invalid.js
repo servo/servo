@@ -56,6 +56,11 @@ const invalidStrings = [
   "2025-0101T00:00:00",
   "2025-01-01T00:0000",
   "2025-01-01T0000:00",
+  // Invalid time zone annotation (ignored but must be well-formed)
+  "2025-01-01[?]",
+  "2025-01-01[Bad/IANA/00]",
+  "2025-01-01T00:00:00[?]",
+  "2025-01-01T00:00:00[Bad/IANA/00]",
 ];
 
 invalidStrings.forEach((s) => {

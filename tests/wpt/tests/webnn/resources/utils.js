@@ -1080,6 +1080,7 @@ const buildAndExecuteGraph = async (context, builder, graphResources) => {
   // Execute the compiled graph.
   const result = await computeGraph(
       context, graph, graphInputs, graphResources.expectedOutputs);
+  graph.destroy();
 
   return {result, intermediateOperands};
 };
@@ -1502,13 +1503,15 @@ async function webnn_conformance_test(
           testsToSkip.push(test);
         }
       });
+      context.destroy();
     });
 
     promise_test(async () => {
       testsToRun.map((test) => {
-        promise_test(async () => {
+        promise_test(async (t) => {
           // Create a context for each test.
           const context = await getContext();
+          t.add_cleanup(() => context.destroy());
           const builder = new MLGraphBuilder(context);
           const {result, intermediateOperands} =
               await buildAndExecuteGraphFunc(context, builder, test.graph);

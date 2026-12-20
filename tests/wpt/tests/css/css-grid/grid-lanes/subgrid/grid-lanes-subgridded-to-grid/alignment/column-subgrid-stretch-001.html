@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: column-direction grid-lanes subgrid is always stretched in its subgridded (column) axis</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-box-alignment">
+<link rel="match" href="column-subgrid-stretch-001-ref.html">
+<style>
+  body {
+    margin: 0;
+  }
+  .grid {
+    display: inline-grid;
+    background-color: red;
+    grid-template-columns: 100px;
+  }
+  .subgrid {
+    display: grid-lanes;
+    background-color: blue;
+    grid-template-columns: subgrid;
+    justify-self: baseline;
+    height: 100px;
+  }
+  .vrl {
+    writing-mode: vertical-rl;
+    grid-template-rows: subgrid;
+    grid-template-columns: none;
+  }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid" style="width: 50px;"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="width: 150px;"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="max-width: 50px;"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="min-width: 150px;"></div>
+  </div>
+
+  <br>
+
+  <div class="grid">
+    <div class="subgrid vrl" style="width: 50px;"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid vrl" style="width: 150px;"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid vrl" style="max-width: 50px;"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid vrl" style="min-width: 150px;"></div>
+  </div>
+</body>

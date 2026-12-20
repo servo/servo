@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Cross-site iframes inherit upgrade-insecure-requests from their parent document</title>
+<link rel="help" href="https://w3c.github.io/webappsec-upgrade-insecure-requests/#nesting">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const SAME_SITE_HTTPS = "https://{{host}}:{{ports[https][0]}}";
+const CROSS_SITE_HTTPS = "https://{{hosts[alt][]}}:{{ports[https][0]}}";
+const SAME_SITE_HTTP_ON_HTTPS_PORT = "http://{{host}}:{{ports[https][0]}}";
+const CROSS_SITE_HTTP_ON_HTTPS_PORT = "http://{{hosts[alt][]}}:{{ports[https][0]}}";
+const SUPPORT_PATH = "/upgrade-insecure-requests/support";
+
+function nextMessage() {
+  return new Promise(resolve => window.addEventListener("message", event => resolve(event.data), { once: true }));
+}
+
+function loadIframeAndWaitForMessage(t, src) {
+  const message = nextMessage();
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  iframe.src = src;
+  document.body.appendChild(iframe);
+  return message;
+}
+
+function openWindowAndWaitForMessage(t, url) {
+  const message = nextMessage();
+  const w = window.open(url);
+  t.add_cleanup(() => w.close());
+  return message;
+}
+
+promise_test(async t => {
+  const result = await loadIframeAndWaitForMessage(t, `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/load-script-then-notify-parent.sub.html`);
+  assert_equals(result, "loaded over https");
+}, "A cross-site iframe inherits upgrade-insecure-requests from its parent document");
+
+promise_test(async t => {
+  const destination = `${SAME_SITE_HTTP_ON_HTTPS_PORT}${SUPPORT_PATH}/post-protocol.html`;
+  const result = await loadIframeAndWaitForMessage(t, `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/navigate-frame.html?url=${encodeURIComponent(destination)}`);
+  assert_equals(result, "https:");
+}, "A cross-site iframe inherits its parent's upgrade insecure navigations set");
+
+promise_test(async t => {
+  const destination = `${CROSS_SITE_HTTP_ON_HTTPS_PORT}${SUPPORT_PATH}/post-protocol.html`;
+  const leafURL = `${SAME_SITE_HTTPS}${SUPPORT_PATH}/navigate-frame.html?target=top&url=${encodeURIComponent(destination)}`;
+  const middleURL = `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/embed-iframe.html?pipe=header(Content-Security-Policy,upgrade-insecure-requests)&src=${encodeURIComponent(leafURL)}`;
+  const topURL = `${SAME_SITE_HTTPS}${SUPPORT_PATH}/embed-iframe.html?src=${encodeURIComponent(middleURL)}`;
+  assert_equals(await openWindowAndWaitForMessage(t, topURL), "https:");
+}, "A cross-site grandchild inherits its parent's upgrade insecure navigations set when navigating top");
+
+promise_test(async t => {
+  const childURL = `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/load-script-then-notify-parent.sub.html`;
+  assert_equals(await openWindowAndWaitForMessage(t, `${SAME_SITE_HTTPS}${SUPPORT_PATH}/embed-iframe.html?meta=1&src=${encodeURIComponent(childURL)}`), "loaded over https");
+}, "A cross-site iframe inherits meta-delivered upgrade-insecure-requests from its parent");
+
+promise_test(async t => {
+  const grandchildURL = `${SAME_SITE_HTTPS}${SUPPORT_PATH}/load-script-then-notify-parent.sub.html`;
+  const result = await loadIframeAndWaitForMessage(t, `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/embed-iframe.html?src=${encodeURIComponent(grandchildURL)}`);
+  assert_equals(result, "loaded over https");
+}, "A cross-site grandchild inherits upgrade-insecure-requests across two cross-site frame boundaries");
+
+promise_test(async t => {
+  const nextURL = `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/load-script-then-notify-parent.sub.html`;
+  const result = await loadIframeAndWaitForMessage(t, `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/navigate-frame.html?url=${encodeURIComponent(nextURL)}`);
+  assert_equals(result, "loaded over https");
+}, "A subsequent same-site navigation in a committed cross-site iframe inherits upgrade-insecure-requests");
+
+promise_test(async t => {
+  const destination = `${SAME_SITE_HTTP_ON_HTTPS_PORT}${SUPPORT_PATH}/post-protocol.html`;
+  const leafURL = `${SAME_SITE_HTTPS}${SUPPORT_PATH}/navigate-frame.html?url=${encodeURIComponent(destination)}`;
+  const result = await loadIframeAndWaitForMessage(t, `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/embed-iframe.html?src=${encodeURIComponent(leafURL)}`);
+  assert_equals(result, "https:");
+}, "A cross-site grandchild inherits its grandparent's upgrade insecure navigations set across two cross-site frame boundaries");
+
+promise_test(async t => {
+  const destination = `${SAME_SITE_HTTP_ON_HTTPS_PORT}${SUPPORT_PATH}/post-protocol.html`;
+  const leafURL = `${SAME_SITE_HTTPS}${SUPPORT_PATH}/navigate-frame.html?url=${encodeURIComponent(destination)}`;
+  const result = await loadIframeAndWaitForMessage(t, `${CROSS_SITE_HTTPS}${SUPPORT_PATH}/embed-iframe.html?meta=1&src=${encodeURIComponent(leafURL)}`);
+  assert_equals(result, "https:");
+}, "A cross-site iframe adding meta upgrade-insecure-requests preserves its parent's upgrade insecure navigations set for children");
+</script>

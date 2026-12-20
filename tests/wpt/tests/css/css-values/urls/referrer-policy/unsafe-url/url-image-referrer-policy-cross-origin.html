@@ -6,6 +6,10 @@
 <link rel="author" title="Sam Weinig" href="mailto:weinig@webkit.org">
 <link rel="match" href="/css/reference/ref-filled-green-100px-square.xht">
 <meta name="assert" content="A cross origin url with the request URL modifier referrer-policy(unsafe-url) sends the appropriate referrer header.">
+<!-- The document referrer policy is unsafe-url so that this test does not
+     depend on whether the modifier can loosen the document's referrer policy
+     (see ../url-referrer-policy-restriction.tentative.html for that). -->
+<meta name="referrer" content="unsafe-url">
 <script src="../../support/image-referrer-policy.sub.js"></script>
 <script>
   test_image_referrer_policy({ load_type:`cross-origin`, referrer_policy:`unsafe-url`, expected_referrer:`url`});

@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: slot reassignment out of display lock applies blocked style changes</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { font-size: 16px; }
+  #dest #sel_child { width: 80px; }
+  #sel_child { width: 10px; height: 10px; }
+  #rem_child { width: 2rem; height: 10px; }
+  #cq_child { width: 10px; height: 10px; }
+  @container (min-width: 200px) {
+    #cq_child { width: 70px; }
+  }
+  #pop { position: fixed; width: 40px; height: 40px; padding: 0; border: 0; }
+  summary { display: block; list-style: none; }
+</style>
+<div id="container"></div>
+<script>
+test(t => {
+  t.add_cleanup(() => {
+    container.textContent = '';
+    document.documentElement.style.fontSize = '';
+  });
+  container.innerHTML = `
+    <div id="cq" style="container-type: inline-size; width: 100px">
+      <div id="dest"></div>
+      <div id="host">
+        <div id="slotted" slot="a">
+          <div id="sel_child"></div>
+          <div id="rem_child"></div>
+          <div id="cq_child"></div>
+          <div id="pop" popover="manual"></div>
+        </div>
+      </div>
+    </div>
+  `;
+  const cq = container.querySelector('#cq');
+  const dest = container.querySelector('#dest');
+  const host = container.querySelector('#host');
+  const slotted = container.querySelector('#slotted');
+  const selChild = container.querySelector('#sel_child');
+  const remChild = container.querySelector('#rem_child');
+  const cqChild = container.querySelector('#cq_child');
+  const pop = container.querySelector('#pop');
+
+  const sr = host.attachShadow({mode: 'open'});
+  sr.innerHTML = '<div id="outer"><slot name="a"></slot></div><div><slot name="b"></slot></div>';
+  const outer = sr.querySelector('#outer');
+
+  pop.showPopover();
+  document.body.offsetTop;
+  outer.style.contentVisibility = 'hidden';
+  document.body.offsetTop;
+  assert_equals(pop.offsetWidth, 0, 'popover is hidden while inside locked slot');
+
+  document.documentElement.style.fontSize = '25px';
+  cq.style.width = '300px';
+  dest.moveBefore(host, null);
+  document.body.offsetTop;
+
+  slotted.slot = 'b';
+  document.body.offsetTop;
+  assert_equals(selChild.offsetWidth, 80, 'ancestor selector change applies after leaving locked slot');
+  assert_equals(remChild.offsetWidth, 50, 'root rem unit change applies after leaving locked slot');
+  assert_equals(cqChild.offsetWidth, 70, 'container query change applies after leaving locked slot');
+  assert_equals(pop.offsetWidth, 40, 'top-layer popover reattaches after leaving locked slot');
+}, 'reassigning slotted element out of locked subtree applies blocked style changes');
+
+test(t => {
+  t.add_cleanup(() => { container.textContent = ''; });
+  container.innerHTML = `
+    <div id="dest"></div>
+    <div id="host">
+      <div id="slotted" slot="a">
+        <div id="sel_child"></div>
+      </div>
+    </div>
+  `;
+  const dest = container.querySelector('#dest');
+  const host = container.querySelector('#host');
+  const selChild = container.querySelector('#sel_child');
+
+  const sr = host.attachShadow({mode: 'open'});
+  sr.innerHTML = '<div id="outer"><slot id="s1" name="a"></slot></div><div id="open"><slot id="s2" name="a"></slot></div>';
+  const outer = sr.querySelector('#outer');
+  const s1 = sr.querySelector('#s1');
+  const open = sr.querySelector('#open');
+
+  document.body.offsetTop;
+  outer.style.contentVisibility = 'hidden';
+  document.body.offsetTop;
+
+  dest.moveBefore(host, null);
+  document.body.offsetTop;
+
+  open.moveBefore(s1, null);
+  document.body.offsetTop;
+  assert_equals(selChild.offsetWidth, 80, 'moving locked slot past an unlocked slot applies blocked style changes');
+}, 'moving locked slot past sibling slot applies blocked style changes');
+
+test(t => {
+  t.add_cleanup(() => { container.textContent = ''; });
+  container.innerHTML = `
+    <div id="dest"></div>
+    <details id="details" open>
+      <summary id="first">first</summary>
+      <summary id="second"><div id="sel_child"></div></summary>
+    </details>
+  `;
+  const dest = container.querySelector('#dest');
+  const details = container.querySelector('#details');
+  const first = container.querySelector('#first');
+  const selChild = container.querySelector('#sel_child');
+
+  document.body.offsetTop;
+  details.open = false;
+  document.body.offsetTop;
+
+  dest.moveBefore(details, null);
+  document.body.offsetTop;
+
+  first.remove();
+  document.body.offsetTop;
+  assert_equals(selChild.offsetWidth, 80, 'promoting summary out of closed details applies blocked style changes');
+}, 'promoting second summary out of closed details applies blocked style changes');
+</script>

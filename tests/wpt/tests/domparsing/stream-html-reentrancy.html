@@ -214,6 +214,9 @@
       assert_not_equals(abortPromise, null, "the mutation observer aborted the stream");
       assert_not_equals(target.querySelector("#late"), null, "the inline script was inserted");
       assert_false(window.ran_after_abort, "the script whose end tag was being processed does not run");
+      const late = target.querySelector("#late");
+      target.appendChild(late.cloneNode(true));
+      assert_false(window.ran_after_abort, "cloning and inserting the aborted script does not run it");
       await failOnTimeout(abortPromise);
       await promise_rejects_exactly(t, "aborted-from-microtask", writer.closed);
     }, `${method}: abort() from a microtask before a streamed script is prepared prevents that script from running`);
@@ -359,14 +362,14 @@
       await after_task(t);
       assert_array_equals(window.events, ["slow"]);
       assert_not_equals(abortPromise, null, "customized built-in template constructor ran at microtask checkpoint");
-      assert_equals(patchedTextAtUpgrade, "New",
-                    "marker was patched before backup element queue upgraded the template");
-      assert_equals(target.querySelector("#patched").textContent, "New");
-      assert_equals(target.querySelector("template"), null,
-                    "<template for> is not inserted into target");
+      assert_equals(patchedTextAtUpgrade, "Old",
+                    "customized built-in <template for> must not patch");
+      assert_equals(target.querySelector("#patched").textContent, "Old");
+      assert_not_equals(target.querySelector("template"), null,
+                        "customized built-in <template for> remains in target");
       await failOnTimeout(abortPromise);
       await promise_rejects_exactly(t, "aborted-from-template-for-ctor", writer.closed);
-    }, `${method}: customized built-in <template for> upgrades at microtask checkpoint after patching`);
+    }, `${method}: customized built-in <template for> does not patch and upgrades at microtask checkpoint`);
 
     promise_test(async (t) => {
       const target = document.getElementById("target");

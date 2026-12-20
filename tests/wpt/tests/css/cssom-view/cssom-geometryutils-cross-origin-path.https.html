@@ -11,13 +11,14 @@
 <div id="outer"></div>
 <iframe id="middle"></iframe>
 <script>
-promise_test(async t => {
+promise_setup(async () => {
   const ready = new Promise(resolve => {
-    addEventListener("message", t.step_func(event => {
+    addEventListener("message", function onReady(event) {
       if (event.data === "geometry-utils-inner-ready") {
+        removeEventListener("message", onReady);
         resolve();
       }
-    }));
+    });
   });
 
   const middle = document.getElementById("middle");
@@ -25,7 +26,10 @@ promise_test(async t => {
     "/css/cssom-view/resources/geometry-utils-cross-origin-middle.html" +
     `?inner_origin=${encodeURIComponent(location.origin)}`;
   await ready;
+});
 
+promise_test(async () => {
+  const middle = document.getElementById("middle");
   const outer = document.getElementById("outer");
   const inner = middle.contentWindow.frames[0].document.getElementById("inner");
   assert_throws_dom("SecurityError", inner.ownerDocument.defaultView.DOMException,
@@ -40,4 +44,21 @@ promise_test(async t => {
     outer.convertQuadFromNode(new DOMQuad(), inner),
     "convertQuadFromNode result");
 }, "GeometryUtils does not expose geometry across an A-B-A frame path");
+
+promise_test(async t => {
+  const middle = document.getElementById("middle");
+  const innerDoc = middle.contentWindow.frames[0].document;
+  const child = innerDoc.createElement("iframe");
+  child.style.cssText = "position: absolute; left: 10px; top: 20px; border: 0";
+  innerDoc.body.appendChild(child);
+  t.add_cleanup(() => child.remove());
+
+  const childDoc = child.contentDocument;
+  const quad = childDoc.getBoxQuads({relativeTo: innerDoc})[0];
+  assert_equals(quad.p1.x, 10);
+  assert_equals(quad.p1.y, 20);
+  const point = innerDoc.convertPointFromNode({x: 0, y: 0}, childDoc);
+  assert_equals(point.x, 10);
+  assert_equals(point.y, 20);
+}, "GeometryUtils ignores cross-origin ancestors above the common document");
 </script>

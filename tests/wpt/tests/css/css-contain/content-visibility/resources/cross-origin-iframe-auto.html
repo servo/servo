@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<style>
+body {
+  margin: 0;
+}
+#spacer {
+  height: 600px;
+}
+#target {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100px;
+}
+</style>
+<div id="spacer"></div>
+<div id="target"><p>Content</p></div>
+<script>
+target.addEventListener("contentvisibilityautostatechange", e => {
+  parent.postMessage({ type: e.skipped ? "skipped" : "shown" }, "*");
+});
+</script>

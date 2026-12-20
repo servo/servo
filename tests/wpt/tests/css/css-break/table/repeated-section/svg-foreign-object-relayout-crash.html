@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>Relayout of SVG content with foreignObject in a repeated table header doesn't crash</title>
+<link rel="help" href="https://www.w3.org/TR/css-tables-3/#repeated-headers">
+<div id="container" style="width:100px; height:100px;">
+  <div style="columns:4; gap:3px; column-fill:auto; height:500px;">
+    <div style="display:table; width:100%;">
+      <div style="display:table-header-group; break-inside:avoid;">
+        <svg style="display:block; width:100%; height:100px;">
+          <foreignObject x="0" y="0" width="20" height="20">
+            X
+          </foreignObject>
+          <g>
+            <foreignObject x="0" y="20" width="20" height="20">
+              <div style="opacity:0.5">Y</div>
+            </foreignObject>
+          </g>
+        </svg>
+      </div>
+      <div style="height:1400px;"></div>
+    </div>
+  </div>
+</div>
+<script>
+  requestAnimationFrame(()=> {
+    requestAnimationFrame(()=> {
+      container.style.width = "101px";
+      requestAnimationFrame(()=> {
+        requestAnimationFrame(()=> {
+          document.documentElement.classList.remove("test-wait");
+        });
+      });
+    });
+  });
+</script>
+</html>

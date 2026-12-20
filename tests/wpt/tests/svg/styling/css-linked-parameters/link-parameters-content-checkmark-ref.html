@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<style>
+  body { margin: 0; }
+  input { appearance: base; display: block; width: 250px; height: 120px; margin: 0; border: 0; padding: 0; }
+  #single:checked::checkmark { content: url(resources/solid-0a5c2e.svg); }
+  #multiple:checked::checkmark { content: url(resources/solid-0a5c2e.svg) url(resources/solid-0a5c2e.svg); }
+  #text:checked::checkmark { content: url(resources/solid-0a5c2e.svg) "Text"; }
+</style>
+<input type="checkbox" id="single" checked>
+<input type="checkbox" id="multiple" checked>
+<input type="checkbox" id="text" checked>

@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>A dedicated worker with COEP is not cross-origin isolated when its owner is not</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async () => {
+  assert_false(self.crossOriginIsolated, "the owner is not cross-origin isolated");
+  const worker = new Worker("resources/report-cross-origin-isolation-worker.js");
+  const result = await new Promise(resolve => worker.onmessage = e => resolve(e.data));
+  assert_false(result.crossOriginIsolated, "crossOriginIsolated");
+  assert_equals(result.sharedArrayBuffer, "undefined", "typeof SharedArrayBuffer");
+  assert_equals(result.sharedMemoryCloning, "DataCloneError", "cloning shared memory");
+}, "Dedicated worker with Cross-Origin-Embedder-Policy: require-corp");
+</script>

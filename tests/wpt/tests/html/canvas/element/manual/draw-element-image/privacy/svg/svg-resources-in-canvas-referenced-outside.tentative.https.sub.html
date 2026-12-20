@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+  <meta charset="utf-8">
+  <title>SVG masks and clipPaths inside a canvas subtree referenced from outside</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <link rel="match" href="svg-resources-in-canvas-referenced-outside-ref.html">
+  <script src="/common/reftest-wait.js"></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+  <style>
+    body {
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="10" height="10" content="drawable" style="display: block">
+    <svg width="0" height="0">
+      <defs>
+        <filter id="filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <filter id="filter-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <mask id="mask-same" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <rect width="100" height="100" fill="black" filter="url(#filter-same)"/>
+        </mask>
+        <mask id="mask-cross" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <rect width="100" height="100" fill="black" filter="url(#filter-cross)"/>
+        </mask>
+        <clipPath id="clip-plain" clipPathUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="50" height="50"/>
+        </clipPath>
+        <!-- Two corner rects make ResourceBoundingBox 100x100 while leaving the rest unclipped unless the filter paints it. -->
+        <clipPath id="clip-cross" clipPathUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="50" height="50" style="filter: url(#filter-cross); will-change: filter; transform: translateZ(1px);"/>
+          <rect x="90" y="90" width="10" height="10"/>
+        </clipPath>
+      </defs>
+    </svg>
+  </canvas>
+
+  <!-- Elements outside the canvas subtree referencing SVG resources inside it. -->
+  <svg width="100" height="400" style="display: block">
+    <rect width="100" height="400" fill="blue"/>
+    <!-- Same-origin filter in canvas mask still applies. -->
+    <svg x="0" y="0" width="100" height="100">
+      <rect width="100" height="100" fill="rgb(0, 255, 0)" mask="url(#mask-same)"/>
+    </svg>
+    <!-- Origin-tainted filter in canvas mask is dropped even when referenced from outside. -->
+    <svg x="0" y="100" width="100" height="100">
+      <rect width="100" height="100" fill="rgb(255, 0, 0)" mask="url(#mask-cross)"/>
+    </svg>
+    <!-- ClipPath inside canvas still clips elements outside the canvas. -->
+    <svg x="0" y="200" width="100" height="100">
+      <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-plain)"/>
+    </svg>
+    <!-- ClipPath inside canvas clips without applying filters on descendants. -->
+    <svg x="0" y="300" width="100" height="100">
+      <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-cross)"/>
+    </svg>
+  </svg>
+
+  <script>
+    window.onload = async () => {
+      await waitForCanvasPaint(document.getElementById("canvas"));
+      takeScreenshot();
+    };
+  </script>
+</body>
+</html>

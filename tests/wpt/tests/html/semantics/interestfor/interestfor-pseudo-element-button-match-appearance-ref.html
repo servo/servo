@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://open-ui.org/components/interest-invokers.explainer">
+
+<div>
+  <button>Button</button><button>&#x24D8;</button>
+</div>
+<div>
+  <button class="base">Base button</button><button class="base interest-colors">&#x24D8;</button>
+</div>
+<div>
+  <a href="#">Link with base pseudo</a><button class="base interest-colors">&#x24D8;</button>
+</div>
+<div>
+  <button class="large">Large button</button><button class="large">&#x24D8;</button>
+</div>
+
+<style>
+  .base {
+    appearance: base;
+  }
+  .interest-colors {
+    color: ButtonText;
+    background-color: ButtonFace;
+  }
+  .large {
+    font-size: 20px;
+  }
+</style>

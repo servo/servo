@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591294372">
+
+<style>
+  #quote::before { content: open-quote; }
+</style>
+<div id="outer">
+  <div id="host">
+    <div id="scoped" style="contain: style">
+      <div id="quote"></div>
+    </div>
+  </div>
+</div>
+<div id="trigger"></div>
+<script>
+const host = document.getElementById('host');
+const sr = host.attachShadow({mode: 'open'});
+sr.innerHTML = '<slot></slot>';
+document.body.offsetTop;
+
+document.getElementById('outer').remove();
+host.appendChild(document.createElement('span'));
+
+document.getElementById('trigger').style.contain = 'style';
+document.body.offsetTop;
+</script>

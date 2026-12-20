@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: justify-items and justify-self in the stacking axis of a row-direction grid-lanes subgrid</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#alignment">
+<link rel="match" href="row-subgrid-justify-items-001-ref.html">
+<style>
+  body {
+    margin: 0;
+    font-size: 0;
+  }
+  .grid {
+    display: inline-grid;
+    grid-template-rows: 40px 40px 40px;
+    grid-template-columns: 120px;
+    row-gap: 10px;
+    background: lightgray;
+    margin: 4px;
+    vertical-align: top;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    column-gap: 10px;
+    background: lightblue;
+  }
+  .a { width: 30px; background: coral; }
+  .b { width: 120px; background: teal; }
+  .c { width: 20px; background: gold; }
+  .d { background: purple; }
+  .e { background: green; }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid" style="justify-items: stretch;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+      <div class="d" style="min-width: 20px;"></div>
+      <div class="e"></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="justify-items: center;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+      <div class="d" style="width: 30px;"></div>
+      <div class="e" style="width: 20px;"></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="justify-items: end;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+      <div class="d" style="width: 30px; justify-self: start;"></div>
+      <div class="e" style="width: 20px;"></div>
+    </div>
+  </div>
+</body>

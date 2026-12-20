@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: hit testing border-shape outside the border box in vertical writing modes</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<meta name="assert" content="Points inside the border-shape, but outside the border box, hit the element regardless of the writing mode of the element or its containing block.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body {
+    margin: 0;
+    padding-top: 460px;
+  }
+  .container {
+    position: absolute;
+    top: 20px;
+    width: 200px;
+    height: 200px;
+    background: lightgray;
+  }
+  .target {
+    box-sizing: content-box;
+    width: 80px;
+    height: 80px;
+    border: 10px solid purple;
+    background: green;
+    /* The border box is 100x100, and the circle is centered in it, extending 35px past each side. */
+    border-shape: circle(80px at 50% 50%);
+  }
+  #rl-container { left: 20px; writing-mode: vertical-rl; }
+  #lr-container { left: 260px; writing-mode: vertical-lr; }
+  #rl-target { writing-mode: vertical-rl; position: absolute; left: 150px; top: 250px; }
+  #lr-target { writing-mode: vertical-lr; position: absolute; left: 400px; top: 250px; }
+  /* In the containers, the targets are at 50,50 in the containers, and the circles extend past the sides of the containers' content. */
+  .container .target { margin: 50px; }
+</style>
+<div class="container" id="rl-container"><div class="target" id="rl-in-flow"></div></div>
+<div class="container" id="lr-container"><div class="target" id="lr-in-flow"></div></div>
+<div class="target" id="rl-target"></div>
+<div class="target" id="lr-target"></div>
+<script>
+  function checkSides(target) {
+    const rect = target.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    // The circle has a radius of 80px, plus half of the border width.
+    const inside = [['above', 0, -82], ['below', 0, 82], ['left of', -82, 0], ['right of', 82, 0]];
+    for (const [description, dx, dy] of inside) {
+      test(() => {
+        assert_equals(document.elementFromPoint(cx + dx, cy + dy), target);
+      }, `${target.id}: a point ${description} the border box, inside the border-shape, hits the element`);
+    }
+
+    const outside = [['above', 0, -90], ['below', 0, 90], ['left of', -90, 0], ['right of', 90, 0]];
+    for (const [description, dx, dy] of outside) {
+      test(() => {
+        assert_not_equals(document.elementFromPoint(cx + dx, cy + dy), target);
+      }, `${target.id}: a point ${description} the border box, outside the border-shape, does not hit the element`);
+    }
+  }
+
+  for (const id of ['rl-target', 'lr-target', 'rl-in-flow', 'lr-in-flow'])
+    checkSides(document.getElementById(id));
+</script>

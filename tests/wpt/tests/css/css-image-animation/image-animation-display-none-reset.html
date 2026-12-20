@@ -2,50 +2,103 @@
 <html class="reftest-wait">
 <title>image-animation reset when display: none</title>
 <link rel="help" href="https://drafts.csswg.org/css-image-animation-1/">
-<meta charset="utf-8" />
-<link rel="match" href="image-animation-display-none-reset-ref.html" />
+<meta charset="utf-8">
+<link rel="match" href="image-animation-display-none-reset-ref.html">
 <style>
   img {
     image-animation: paused;
   }
 </style>
 <script src="/common/reftest-wait.js"></script>
+<script src="/web-animations/testcommon.js"></script>
 <script src="resources/image-animation-utils.js"></script>
+<body>
+<img id="img1">
+<img id="img2">
 <script>
-  let count = 0;
-  function loaded() {
-    count++;
-    if (count < document.querySelectorAll('img').length)
-      return;
+  async function setup() {
+    const src = '../../images/anim-rgb.gif';
+    // Preload and decode the animated image before assigning it to the <img>
+    // elements so both start without a resource-loading race.
+    const preloaded = new Image();
+    preloaded.src = src;
+    await preloaded.decode();
 
     const img1 = document.getElementById('img1');
     const img2 = document.getElementById('img2');
-    img1.style.imageAnimation = "running";
-    img2.style.imageAnimation = "running";
+    img1.src = src;
+    img2.src = src;
+    await Promise.all([img1.decode(), img2.decode()]);
 
-    // The GIF (anim-rgb.gif) has 3 frames:
+    await waitForCompositorReady();
+  }
+
+  async function test() {
+    const img1 = document.getElementById('img1');
+    const img2 = document.getElementById('img2');
+
+    const startTime = document.timeline.currentTime;
+    await runAndWaitForFrameUpdate(() => {
+      img1.style.imageAnimation = 'running';
+      img2.style.imageAnimation = 'running';
+    });
+
+    // anim-rgb.gif has 3 frames:
     //   Frame 1: red,   20ms
     //   Frame 2: green, 200ms
-    //   Frame 3: blue
+    //   Frame 3: blue,  10s
     //
-    // Wait for frame 2 (green) to be reached.
-    waitForFrameTime(100).then(() => {
-      img2.style.imageAnimation = 'paused';
-      img1.style.display = 'none';
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            img1.style.display = 'inline';
-            img1.style.imageAnimation = 'paused';
-            requestAnimationFrame(()=>{
-              takeScreenshot();
-            })
-          });
-      });
+    // Wait past frame 1 (20ms) while staying within frame 2's 200ms window
+    // (green).
+    await waitForFrameTime(50);
+
+    img2.style.imageAnimation = 'paused';
+    img1.style.display = 'none';
+
+    let elapsed;
+    await runAndWaitForFrameUpdate(() => {
+      img1.style.display = 'inline';
+      img1.style.imageAnimation = 'paused';
+      elapsed = document.timeline.currentTime - startTime;
+    });
+
+    // Consider the run stalled if elapsed time reached frame 3 (blue at 220ms).
+    return elapsed >= 220;
+  }
+
+  async function resetTest() {
+    const img1 = document.getElementById('img1');
+    const img2 = document.getElementById('img2');
+
+    // Reset both per-element timelines back to frame 1.
+    await runAndWaitForFrameUpdate(() => {
+      img1.style.imageAnimation = 'stopped';
+      img2.style.imageAnimation = 'stopped';
+    });
+
+    // Restore the initial CSS state (image-animation: paused) before retrying.
+    await runAndWaitForFrameUpdate(() => {
+      img1.style.display = '';
+      img1.style.imageAnimation = '';
+      img2.style.imageAnimation = '';
     });
   }
+
+  async function run() {
+    await setup();
+
+    const maxAttempts = 10;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const stalled = await test();
+      if (!stalled || attempt === maxAttempts - 1) {
+        takeScreenshot();
+        return;
+      }
+      await resetTest();
+    }
+  }
+
+  window.addEventListener('load', run);
 </script>
-
-<img id="img1" src="../../images/anim-rgb.gif" onload="loaded()" />
-<img id="img2" src="../../images/anim-rgb.gif" onload="loaded()" />
-
+</body>
 </html>

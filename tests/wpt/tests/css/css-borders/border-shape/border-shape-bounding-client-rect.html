@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: getBoundingClientRect and getClientRects with border-shape</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { margin: 0; }
+  .box {
+    box-sizing: border-box;
+    width: 100px;
+    height: 100px;
+    position: relative;
+  }
+  #shrunk {
+    border-shape: inset(20px 10px 30px 15px) border-box;
+  }
+  #protruding {
+    border-shape: polygon(-20px 10px, 130px 50px, 0px 120px) border-box;
+  }
+  #single-stroke {
+    border-shape: circle(30px at 50px 50px) border-box;
+    border: 10px solid green;
+  }
+  #sibling {
+    width: 50px;
+    height: 50px;
+  }
+  #inline-container {
+    line-height: 20px;
+    font-size: 20px;
+  }
+  #inline-protruding {
+    border-shape: polygon(-10px 0px, 120px 0px, 120px 40px, -10px 40px) border-box;
+  }
+</style>
+<div id="shrunk" class="box"></div>
+<div id="protruding" class="box"></div>
+<div id="single-stroke" class="box"></div>
+<div id="sibling"></div>
+<div id="inline-container"><span id="inline-protruding">inline</span></div>
+<script>
+  test(() => {
+    const rect = document.getElementById('shrunk').getBoundingClientRect();
+    assert_equals(rect.left, 15);
+    assert_equals(rect.top, 20);
+    assert_equals(rect.right, 90);
+    assert_equals(rect.bottom, 70);
+    assert_equals(rect.width, 75);
+    assert_equals(rect.height, 50);
+
+    const clientRects = document.getElementById('shrunk').getClientRects();
+    assert_equals(clientRects.length, 1);
+    assert_equals(clientRects[0].left, 15);
+    assert_equals(clientRects[0].top, 20);
+    assert_equals(clientRects[0].width, 75);
+    assert_equals(clientRects[0].height, 50);
+  }, 'getBoundingClientRect and getClientRects reflect shrunk border-shape');
+
+  test(() => {
+    const rect = document.getElementById('protruding').getBoundingClientRect();
+    assert_equals(rect.left, -20);
+    assert_equals(rect.top, 110);
+    assert_equals(rect.right, 130);
+    assert_equals(rect.bottom, 220);
+    assert_equals(rect.width, 150);
+    assert_equals(rect.height, 110);
+  }, 'getBoundingClientRect reflects protruding border-shape');
+
+  test(() => {
+    const rect = document.getElementById('single-stroke').getBoundingClientRect();
+    // Circle of radius 30px + half of 10px stroke = 35px around (50, 250).
+    assert_approx_equals(rect.left, 15, 1);
+    assert_approx_equals(rect.top, 215, 1);
+    assert_approx_equals(rect.width, 70, 1);
+    assert_approx_equals(rect.height, 70, 1);
+  }, 'getBoundingClientRect includes stroke width for single-shape border-shape');
+
+  test(() => {
+    const siblingRect = document.getElementById('sibling').getBoundingClientRect();
+    assert_equals(siblingRect.top, 300, 'border-shape does not affect layout of siblings');
+  }, 'border-shape does not affect layout');
+
+  test(() => {
+    const el = document.getElementById('inline-protruding');
+    const rect = el.getBoundingClientRect();
+    assert_equals(rect.left, -10);
+    assert_equals(rect.width, 130);
+    assert_equals(rect.height, 40);
+
+    const clientRects = el.getClientRects();
+    assert_equals(clientRects.length, 1);
+    assert_equals(clientRects[0].left, -10);
+    assert_equals(clientRects[0].width, 130);
+    assert_equals(clientRects[0].height, 40);
+  }, 'getBoundingClientRect and getClientRects reflect border-shape on inline elements');
+</script>

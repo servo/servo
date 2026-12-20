@@ -13,9 +13,20 @@
 
   promise_test(async t => {
     await test_driver.delete_all_cookies();
+    t.add_cleanup(() => test_driver.delete_all_cookies());
 
     let executor = 'cookies.py';
     let agent = await spawnWindow(t, { executor });
+    let nextUrl = agent.getExecutorURL({
+      executor, hostname: CROSS_ORIGIN_HOST_THAT_WORKS_WITH_ACIWCO, page: 2
+    });
+    // The destination is cross-origin, so the test window's cookie cleanup
+    // cannot remove these cookies.
+    t.add_cleanup(() => clearCookiesAtOrigin(nextUrl, [
+      {name: 'count', path: '/speculation-rules/'},
+      {name: 'type', path: '/speculation-rules/'},
+    ]));
+
     let response_cookies = await agent.getResponseCookies();
     let request_cookies = await agent.getRequestCookies();
     assert_equals(request_cookies["count"], undefined);
@@ -23,7 +34,6 @@
     assert_equals(response_cookies["count"], "1");
     assert_equals(response_cookies["type"], "navigate");
 
-    let nextUrl = agent.getExecutorURL({ executor, hostname: CROSS_ORIGIN_HOST_THAT_WORKS_WITH_ACIWCO, page: 2 });
     await agent.forceSinglePrefetchAndWaitForStatus(
         nextUrl, { requires: ["anonymous-client-ip-when-cross-origin"] });
     // A duplicate rule may be coalesced and does not guarantee a fresh event.

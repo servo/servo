@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Encoding API: SharedArrayBuffer inputs and outputs longer than 1024 bytes</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+
+function sharedBytes(bytes) {
+  const view = new Uint8Array(new SharedArrayBuffer(bytes.length));
+  view.set(bytes);
+  return view;
+}
+
+function asciiBytes(length) {
+  return new Array(length).fill(0x61);
+}
+
+[
+  { char: "é", bytes: [0xC3, 0xA9] },
+  { char: "€", bytes: [0xE2, 0x82, 0xAC] },
+  { char: "\u{1F600}", bytes: [0xF0, 0x9F, 0x98, 0x80] },
+].forEach(({ char, bytes }) => {
+  for (let offset = 1; offset < bytes.length; offset++) {
+    const prefixLength = 1024 - offset;
+    const source = "a".repeat(prefixLength) + char + "b";
+    const expected = [...asciiBytes(prefixLength), ...bytes, 0x62];
+
+    test(() => {
+      const view = new Uint8Array(new SharedArrayBuffer(expected.length));
+      const result = new TextEncoder().encodeInto(source, view);
+      assert_equals(result.read, source.length, "read");
+      assert_equals(result.written, expected.length, "written");
+      assert_array_equals(Array.from(view), expected);
+    }, `encodeInto() into SharedArrayBuffer with ${bytes.length}-byte ` +
+       `sequence starting at byte ${prefixLength}`);
+
+    test(() => {
+      const view = new Uint8Array(new SharedArrayBuffer(1024));
+      const result = new TextEncoder().encodeInto(source, view);
+      assert_equals(result.read, prefixLength, "read");
+      assert_equals(result.written, prefixLength, "written");
+      assert_array_equals(Array.from(view),
+                          [...asciiBytes(prefixLength),
+                           ...new Array(offset).fill(0)]);
+    }, `encodeInto() into 1024-byte SharedArrayBuffer with ` +
+       `${bytes.length}-byte sequence starting at byte ${prefixLength}`);
+  }
+});
+
+[
+  { encoding: "utf-8", bytes: [0xC3, 0xA9], char: "é" },
+  { encoding: "shift_jis", bytes: [0x82, 0xA0], char: "あ" },
+].forEach(({ encoding, bytes, char }) => {
+  const input = [...asciiBytes(1023), ...bytes];
+  const expected = "a".repeat(1023) + char;
+
+  [false, true].forEach(fatal => {
+    test(() => {
+      const view = sharedBytes(input);
+      assert_equals(view.length, 1025);
+      assert_equals(new TextDecoder(encoding, { fatal }).decode(view),
+                    expected);
+    }, `decode() of 1025-byte SharedArrayBuffer with ${encoding} sequence ` +
+       `crossing byte 1024, fatal: ${fatal}`);
+
+    test(() => {
+      const decoder = new TextDecoder(encoding, { fatal });
+      const view = sharedBytes(input);
+      assert_equals(decoder.decode(view, { stream: true }), expected);
+      assert_equals(decoder.decode(), "");
+    }, `streaming decode() of 1025-byte SharedArrayBuffer with ${encoding} ` +
+       `sequence crossing byte 1024, fatal: ${fatal}`);
+  });
+
+  test(() => {
+    const view = sharedBytes(input.slice(0, 1024));
+    assert_equals(new TextDecoder(encoding).decode(view),
+                  "a".repeat(1023) + "�");
+  }, `decode() of 1024-byte SharedArrayBuffer ending with a truncated ` +
+     `${encoding} sequence`);
+
+  test(() => {
+    const view = sharedBytes(input.slice(0, 1024));
+    assert_throws_js(TypeError,
+                     () => new TextDecoder(encoding, { fatal: true }).decode(view));
+  }, `fatal decode() of 1024-byte SharedArrayBuffer ending with a truncated ` +
+     `${encoding} sequence`);
+});
+
+</script>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<title>View transitions: inbound cross-document transition is skipped when the document becomes hidden</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions/#page-visibility-change-steps">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/page-visibility/resources/window_state_context.js"></script>
+<style>
+@view-transition {
+  navigation: auto;
+}
+::view-transition-group(*) {
+  animation-duration: 300s;
+}
+</style>
+<body>
+<script>
+const params = new URLSearchParams(location.search);
+const mode = params.get("mode") || "test";
+
+switch (mode) {
+case "test":
+  promise_test(async t => {
+    const transition = await new Promise((resolve, reject) => {
+      window.did_reveal = resolve;
+      window.did_fail = reject;
+      const iframe = document.createElement("iframe");
+      iframe.src = "?mode=old";
+      document.body.append(iframe);
+      t.add_cleanup(() => iframe.remove());
+    });
+
+    const wsc = window_state_context(t);
+    await wsc.minimize();
+    assert_true(document.hidden, "Document should be hidden after minimizing");
+
+    const result = await new Promise(resolve => {
+      transition.finished.then(() => resolve("finished"), () => resolve("rejected"));
+      t.step_timeout(() => resolve("timeout"), 1000);
+    });
+    assert_equals(result, "finished");
+  }, "An inbound cross-document view transition should be skipped when the document becomes hidden");
+  break;
+case "old":
+  onload = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    location.replace("?mode=new");
+  }));
+  break;
+case "new":
+  addEventListener("pagereveal", async e => {
+    if (!e.viewTransition) {
+      parent.did_fail(new Error("pagereveal has no viewTransition"));
+      return;
+    }
+    try {
+      await e.viewTransition.ready;
+    } catch (err) {
+      parent.did_fail(err);
+      return;
+    }
+    requestAnimationFrame(() => parent.did_reveal(e.viewTransition));
+  });
+  break;
+}
+</script>

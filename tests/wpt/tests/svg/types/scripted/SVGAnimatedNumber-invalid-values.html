@@ -55,6 +55,8 @@ const unparseable = [
   { label: 'unit suffix', value: '5px' },
   { label: 'trailing junk', value: '12abc' },
   { label: 'trailing dot', value: '5.' },
+  { label: 'trailing comma', value: '5,' },
+  { label: 'trailing comma and space', value: '5, ' },
   { label: 'two signs', value: '--3' },
   { label: 'lone sign', value: '-' },
 ];
@@ -133,7 +135,7 @@ for (let info of pairs) {
 
   // A pair fails as a whole, so both properties revert. Keeping the first number would leave the
   // element in a state the author never asked for.
-  for (let value of ['3 abc', '3px', '']) {
+  for (let value of ['3 abc', '3px', '', '3,', '3,4,']) {
     test(function() {
       let e = create(info.element);
       e.setAttribute(info.contentAttribute, primer);
@@ -143,6 +145,32 @@ for (let info of pairs) {
       assert_equals(e[info.y].baseVal, info.initial, 'y reverted');
       assert_equals(e.getAttribute(info.contentAttribute), value, 'content attribute');
     }, label + ' (both revert, "' + value + '")');
+  }
+}
+
+// <stop offset> accepts <number> | <percentage>. A <percentage> is a single CSS token, so no
+// whitespace is allowed between the number and the '%' sign.
+// https://w3c.github.io/svgwg/svg2-draft/pservers.html#StopElementOffsetAttribute
+{
+  let label = document.title + ', SVGStopElement.prototype.offset';
+
+  for (let value of ['50%', ' 50% ', '\n50%\n']) {
+    test(function() {
+      let e = create('stop');
+      e.setAttribute('offset', value);
+      assert_approx_equals(e.offset.baseVal, 0.5, 1e-6);
+    }, label + ' (percentage, ' + JSON.stringify(value) + ')');
+  }
+
+  for (let value of ['50 %', '50\t%', '50\n%', '%', '50%%', '50%,']) {
+    test(function() {
+      let e = create('stop');
+      e.setAttribute('offset', '0.7');
+      assert_approx_equals(e.offset.baseVal, 0.7, 1e-6, 'primed');
+      e.setAttribute('offset', value);
+      assert_equals(e.offset.baseVal, 0, 'initial after');
+      assert_equals(e.getAttribute('offset'), value, 'content attribute');
+    }, label + ' (invalid percentage, ' + JSON.stringify(value) + ')');
   }
 }
 </script>

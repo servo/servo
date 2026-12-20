@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS flex-wrap does not affect a select</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#the-select-element-2">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#flex-wrap-property">
+<link rel="match" href="select-flex-wrap-ref.html">
+<meta name="assert" content="A select is not a flex container, so flex-wrap does not change how it renders.">
+<style>
+body > * {
+  width: 150px;
+  height: 80px;
+  margin: 4px;
+  vertical-align: top;
+}
+</style>
+<select style="flex-wrap: wrap"><option>X</option></select>
+<select style="flex-wrap: wrap-reverse"><option>X</option></select>
+<select style="display: block; flex-wrap: wrap"><option>X</option></select>

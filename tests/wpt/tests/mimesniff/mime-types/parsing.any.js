@@ -25,6 +25,25 @@ function isByteCompatible(str) {
   return "compatible";
 }
 
+// Fetch splits Content-Type on commas outside quoted strings, so such inputs are not one MIME type there.
+function hasCommaOutsideQuotedString(str) {
+  let inQuotedString = false;
+  for(let i = 0; i < str.length; i++) {
+    if(inQuotedString) {
+      if(str[i] === "\\") {
+        i++;
+      } else if(str[i] === "\"") {
+        inQuotedString = false;
+      }
+    } else if(str[i] === "\"") {
+      inQuotedString = true;
+    } else if(str[i] === ",") {
+      return true;
+    }
+  }
+  return false;
+}
+
 function runTests(tests) {
   tests.forEach(val => {
     if(typeof val === "string") {
@@ -37,7 +56,7 @@ function runTests(tests) {
     }, val.input + " (Blob/File)");
 
     const compatibleNess = isByteCompatible(val.input);
-    if(compatibleNess === "header-value-incompatible") {
+    if(compatibleNess === "header-value-incompatible" || hasCommaOutsideQuotedString(val.input)) {
       return;
     }
 

@@ -85,17 +85,46 @@ class PrefetchAgent extends RemoteContext {
   // Requires testdriver.js imported with `?feature=bidi`.
   async forceSpeculationRulesAndWaitForStatus(
       rules, awaitedUrl, targetStatus = PRELOADING_STATUS.READY) {
+    return this.executeScriptAndWaitForPrefetchStatus(
+        awaitedUrl, rules => insertSpeculationRules(rules), [rules],
+        targetStatus);
+  }
+
+  // Arms the listener before running a custom trigger in the remote context.
+  // Both operations are observed immediately: a status can arrive before the
+  // executor has returned its response.
+  async executeScriptAndWaitForPrefetchStatus(
+      url, fn, args = [], targetStatus = PRELOADING_STATUS.READY) {
     const unsubscribe = await subscribePrefetchStatusUpdated();
     if (unsubscribe === null) {
-      return this.forceSpeculationRules(rules);
+      await this.execute_script(fn, args);
+      return new Promise(resolve => this.t.step_timeout(resolve, 2000));
     }
+    const controller = new AbortController();
+    let triggerTimeoutId;
     try {
-      const statusReached = waitForPrefetchStatus(awaitedUrl, targetStatus);
-      await this.execute_script((rules) => {
-        insertSpeculationRules(rules);
-      }, [rules]);
-      return await statusReached;
+      const triggerPromise =
+          Promise
+              .race([
+                Promise.resolve().then(() => this.execute_script(fn, args)),
+                new Promise((resolve, reject) => {
+                  triggerTimeoutId = this.t.step_timeout(() => {
+                    reject(new Error(
+                        'Timed out waiting for prefetch trigger response'));
+                  }, PREFETCH_TRIGGER_TIMEOUT_MS);
+                }),
+              ])
+              .finally(() => clearTimeout(triggerTimeoutId));
+      const statusReached = waitForPrefetchStatus(
+          this.t, url, targetStatus, controller.signal, triggerPromise);
+      const [event] = await Promise.all([
+        statusReached,
+        triggerPromise,
+      ]);
+      return event;
     } finally {
+      clearTimeout(triggerTimeoutId);
+      controller.abort();
       await unsubscribe();
     }
   }
@@ -188,14 +217,20 @@ async function isUrlPrefetched(url) {
 // server-side, so callers should assert on the returned value rather than
 // calling isUrlPrefetched again.
 async function waitUntilPrefetched(t, url, deadline_ms) {
-  const start = performance.now();
-  let count = 0;
-  while (true) {
-    count = await isUrlPrefetched(url);
-    if (count > 0 || performance.now() - start >= deadline_ms) {
-      return count;
+  let timedOut = false;
+  const timerId = t.step_timeout(() => {
+    timedOut = true;
+  }, deadline_ms);
+  try {
+    while (true) {
+      const count = await isUrlPrefetched(url);
+      if (count > 0 || timedOut) {
+        return count;
+      }
+      await new Promise(resolve => t.step_timeout(resolve, 100));
     }
-    await new Promise(resolve => t.step_timeout(resolve, 100));
+  } finally {
+    clearTimeout(timerId);
   }
 }
 
@@ -211,6 +246,45 @@ async function spawnWindowWithReference(t, options = {}, uuid = token()) {
 async function spawnWindow(t, options = {}, uuid = token()) {
   let agent_window_pair = await spawnWindowWithReference(t, options, uuid);
   return agent_window_pair.agent;
+}
+
+// A failed navigation can leave its executor unreachable. Use a fresh top-level
+// context so cleanup also accesses the destination's unpartitioned cookies.
+// Each descriptor supplies the name and path of a host-only, non-HttpOnly
+// cookie.
+async function clearCookiesAtOrigin(url, cookies) {
+  const destination = new URL(url, location.href);
+  const agent = new RemoteContext(token());
+  const cleanupUrl = remoteExecutorUrl(agent.context_id, {
+    host: destination.host,
+    protocol: destination.protocol,
+  });
+  const cleanupWindow = window.open();
+  assert_not_equals(cleanupWindow, null, 'Cookie cleanup window must open');
+  let timeoutId;
+  try {
+    // Start the load outside window.open()'s nested event loop.
+    cleanupWindow.location = cleanupUrl;
+    await Promise.race([
+      agent.execute_script(
+          cookies => {
+            for (const {name, path} of cookies) {
+              document.cookie = `${name}=; path=${path}; max-age=0`;
+            }
+          },
+          [cookies]),
+      new Promise((resolve, reject) => {
+        // Test-scoped steps do not run once test cleanup has started.
+        timeoutId = step_timeout(() => {
+          reject(new Error(
+              `Timed out clearing cookies for ${destination.origin}`));
+        }, 10000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timeoutId);
+    cleanupWindow.close();
+  }
 }
 
 function insertSpeculationRules(body) {
@@ -235,11 +309,10 @@ function insertSpeculationRules(body) {
 //   1. Import testdriver with the bidi feature plus the vendor shim:
 //        <script src="/resources/testdriver.js?feature=bidi"></script>
 //        <script src="/resources/testdriver-vendor.js"></script>
-//   2. For custom rule insertion, subscribe via
-//      `subscribePrefetchStatusUpdated()` before calling
-//      `waitForPrefetchStatus()`. The force helpers manage their own
-//      subscriptions. If subscribing returns null, insert the rules and use the
-//      existing timeout instead.
+//   2. Use `executeScriptAndWaitForPrefetchStatus()` for custom rule insertion.
+//      Like the force helpers, it owns the subscription and listener lifetime.
+//      Direct users of `waitForPrefetchStatus()` must subscribe first and
+//      observe its promise immediately, before awaiting their trigger.
 // -----------------------------------------------------------------------------
 
 // `speculation.PreloadingStatus` has known issues:
@@ -250,6 +323,11 @@ const PRELOADING_STATUS = {
   READY: 'ready',
   FAILURE: 'failure',
 };
+
+// Allow the dispatcher round trip its own budget, without consuming the
+// subsequent event-delivery allowance. Both deadlines scale with test timeouts.
+const PREFETCH_TRIGGER_TIMEOUT_MS = 10000;
+const PREFETCH_STATUS_UPDATE_TIMEOUT_MS = 2000;
 
 // Subscribes globally to `speculation.prefetchStatusUpdated` for the entire
 // BiDi session (`contexts: null`). This includes spawned windows and cross-site
@@ -282,28 +360,73 @@ async function subscribePrefetchStatusUpdated() {
 //
 // Unless `targetStatus` is 'failure', an intervening 'failure' event for the
 // matched URL rejects the promise so tests fail fast rather than time out.
+// The listener and timeout are removed on settlement or test cleanup. A caller
+// can also pass a signal to cancel the wait if its trigger fails.
+// If supplied, `triggerPromise` defers the event deadline until the trigger
+// completes. Events are still observed immediately; the caller must separately
+// bound the trigger and await its completion.
 //
 // Requires an active subscription (see `subscribePrefetchStatusUpdated()`) and
 // testdriver.js imported with `?feature=bidi`.
-function waitForPrefetchStatus(url, targetStatus = PRELOADING_STATUS.READY) {
+function waitForPrefetchStatus(t, url, targetStatus = PRELOADING_STATUS.READY,
+                               signal = t.get_signal(), triggerPromise = null) {
   const targetHref = url == null ? null : new URL(url, location.href).href;
   return new Promise((resolve, reject) => {
-    const removeHandler =
+    let removeHandler = () => {};
+    let timeoutId;
+    let settled = false;
+    const cleanup = () => {
+      settled = true;
+      clearTimeout(timeoutId);
+      removeHandler();
+      signal.removeEventListener('abort', onAbort);
+      t.get_signal().removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(new DOMException('Prefetch status wait aborted', 'AbortError'));
+    };
+    if (signal.aborted || t.get_signal().aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, {once: true});
+    t.get_signal().addEventListener('abort', onAbort, {once: true});
+    const startTimeout = () => {
+      if (settled) {
+        return;
+      }
+      timeoutId = t.step_timeout(() => {
+        cleanup();
+        reject(new Error(
+            `Timed out waiting for prefetch status '${targetStatus}' for ` +
+            `${targetHref ?? 'any URL'}`));
+      }, PREFETCH_STATUS_UPDATE_TIMEOUT_MS);
+    };
+    removeHandler =
         test_driver.bidi.speculation.prefetch_status_updated.on(event => {
           if (targetHref !== null && event.url !== targetHref) {
             return;
           }
           if (event.status === targetStatus) {
-            removeHandler();
+            cleanup();
             resolve(event);
           } else if (event.status === PRELOADING_STATUS.FAILURE &&
                      targetStatus !== PRELOADING_STATUS.FAILURE) {
-            removeHandler();
+            cleanup();
             reject(new Error(
                 `Prefetch for ${event.url} reported 'failure' while waiting ` +
                 `for '${targetStatus}'.`));
           }
         });
+    if (triggerPromise === null) {
+      startTimeout();
+    } else {
+      triggerPromise.then(startTimeout, error => {
+        cleanup();
+        reject(error);
+      });
+    }
   });
 }
 

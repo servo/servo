@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Images: display-p3 linear-gradient keeps its colors with background-repeat: space</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-repeat">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#linear-gradients">
+<link rel="match" href="gradient-display-p3-repeat-ref.html">
+<meta name="assert" content="Tiles of a display-p3 linear-gradient spaced out with background-repeat: space paint the same color as the display-p3 background-color showing in the gaps.">
+<style>
+.frame { display: inline-block; border: 4px solid gray; }
+.box { width: 120px; height: 60px; box-sizing: border-box; background: linear-gradient(color(display-p3 0 1 0), color(display-p3 0 1 0)) 0 0 / 25px 25px space, color(display-p3 0 1 0); }
+</style>
+</head>
+<body>
+<p>Test passes if the box inside the gray frame is one flat green, with no lines, squares or change of shade. On a wide gamut screen it is the saturated display-p3 green.</p>
+<div class="frame"><div class="box"></div></div>
+</body>
+</html>

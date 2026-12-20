@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .root {
+    position: relative;
+    display: inline-grid;
+    vertical-align: top;
+    grid-template-rows: 20px 40px 60px 80px 100px;
+    width: 40px;
+    height: 300px;
+    padding: 8px;
+    border: 2px solid black;
+    margin-right: 8px;
+    background: lightgrey;
+  }
+  .subgrid {
+    display: grid;
+    grid-template-rows: subgrid [] [a] [a];
+    grid-row: 2 / 5;
+    box-sizing: border-box;
+    width: 24px;
+    padding: 4px;
+    border: 2px solid purple;
+    background: yellow;
+  }
+  .area { grid-template-areas: "." "target" "target"; }
+  .named { grid-template-rows: 20px 40px 60px [a] 80px [a] 100px; }
+  .item {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 10px;
+    width: 10px;
+    background: green;
+  }
+  .local { grid-row: a / a -1; }
+  .area .item { grid-row: target-start / target-end; }
+  .missing { grid-row: missing / auto; }
+</style>
+<div class="root"><div class="subgrid"><div class="item local"></div></div></div>
+<div class="root"><div class="subgrid area"><div class="item"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item missing"></div></div></div>
+<div class="root named"><div class="subgrid"><div class="item local"></div></div></div>

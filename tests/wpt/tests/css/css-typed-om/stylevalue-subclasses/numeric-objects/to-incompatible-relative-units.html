@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSSNumericValue.to() and toSum() with relative units that have no fixed ratio</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#dom-cssnumericvalue-to">
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#dom-cssnumericvalue-tosum">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+'use strict';
+
+const gIncompatiblePairs = [
+  ['em', 'rem'],
+  ['em', 'ex'],
+  ['rem', 'em'],
+  ['vw', 'vh'],
+  ['vh', 'vmin'],
+  ['cqw', 'cqh'],
+];
+
+for (const [from, to] of gIncompatiblePairs) {
+  test(() => {
+    assert_throws_js(TypeError, () => CSS[from](1).to(to));
+  }, `Converting ${from} to ${to} throws a TypeError`);
+}
+
+test(() => {
+  assert_throws_js(TypeError, () => new CSSMathSum(CSS.em(1), CSS.rem(2)).toSum('rem'));
+}, 'toSum() with a font-relative unit that cannot be converted throws a TypeError');
+
+test(() => {
+  assert_throws_js(TypeError, () => new CSSMathSum(CSS.vw(1), CSS.vh(2)).toSum('vh'));
+}, 'toSum() with a viewport-relative unit that cannot be converted throws a TypeError');
+</script>

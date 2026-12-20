@@ -40,9 +40,12 @@ promise_test(async t => {
   // by the AudioWorkletNode.
   const workletFrame = construct1.reply.currentFrame;
 
-  // Assert that contextTime * sampleRate equals workletFrame.
+  // Assert that contextTime * sampleRate equals workletFrame. currentTime is
+  // currentFrame / sampleRate in double precision, so multiplying back can
+  // land just below the integer frame (e.g. 222719.99999999997); round to
+  // the nearest frame instead of truncating.
   assert_equals(
-      Math.floor(contextTime * sampleRate), workletFrame,
+      Math.round(contextTime * sampleRate), workletFrame,
       `Expected workletFrame (${
           workletFrame}) to be equal to contextTime * sampleRate (${
           contextTime * sampleRate})`);

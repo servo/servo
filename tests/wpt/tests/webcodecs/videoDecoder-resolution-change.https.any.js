@@ -70,10 +70,11 @@ promise_test(async t => {
   let decoderError = null;
   const decoder = new VideoDecoder({
     output: frame => {
+      // Coded size may include codec/buffer padding, so check visibleRect.
       decoded.push({
         timestamp: frame.timestamp,
-        width: frame.codedWidth,
-        height: frame.codedHeight
+        width: frame.visibleRect.width,
+        height: frame.visibleRect.height
       });
       frame.close();
     },
@@ -95,7 +96,9 @@ promise_test(async t => {
       decoded.map(frame => frame.timestamp),
       expected.map(frame => frame.timestamp), 'timestamps');
   for (let index = 0; index < expected.length; ++index) {
-    assert_equals(decoded[index].width, expected[index].width, `codedWidth of frame ${index}`);
-    assert_equals(decoded[index].height, expected[index].height, `codedHeight of frame ${index}`);
+    assert_equals(decoded[index].width, expected[index].width,
+                  `visibleRect.width of frame ${index}`);
+    assert_equals(decoded[index].height, expected[index].height,
+                  `visibleRect.height of frame ${index}`);
   }
 }, 'Test decoding across key frames that change the resolution');

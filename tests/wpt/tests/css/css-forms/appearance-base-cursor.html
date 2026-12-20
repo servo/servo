@@ -31,7 +31,7 @@ test(() => {
 }, 'cursor for <input type=range>');
 
 const testCases = [
-  { tag: 'button', expectedEnabled: 'default' },
+  { tag: 'button', expectedEnabled: 'pointer' },
   { tag: 'select', expectedEnabled: 'default' },
   { tag: 'select', attrs: { multiple: '' }, expectedEnabled: 'default' },
   { tag: 'textarea', expectedEnabled: 'text' },
@@ -44,10 +44,10 @@ const testCases = [
   { tag: 'input', attrs: { type: 'number' }, expectedEnabled: 'text' },
   { tag: 'input', attrs: { type: 'checkbox' }, expectedEnabled: 'default' },
   { tag: 'input', attrs: { type: 'radio' }, expectedEnabled: 'default' },
-  { tag: 'input', attrs: { type: 'button' }, expectedEnabled: 'default' },
-  { tag: 'input', attrs: { type: 'submit' }, expectedEnabled: 'default' },
-  { tag: 'input', attrs: { type: 'reset' }, expectedEnabled: 'default' },
-  { tag: 'input', attrs: { type: 'color' }, expectedEnabled: 'default' },
+  { tag: 'input', attrs: { type: 'button' }, expectedEnabled: 'pointer' },
+  { tag: 'input', attrs: { type: 'submit' }, expectedEnabled: 'pointer' },
+  { tag: 'input', attrs: { type: 'reset' }, expectedEnabled: 'pointer' },
+  { tag: 'input', attrs: { type: 'color' }, expectedEnabled: 'pointer' },
   { tag: 'input', attrs: { type: 'file' }, expectedEnabled: 'default' },
   { tag: 'input', attrs: { type: 'date' }, expectedEnabled: 'default' },
   { tag: 'input', attrs: { type: 'datetime-local' }, expectedEnabled: 'default' },
@@ -76,7 +76,7 @@ for (const tc of testCases) {
     if (tc.attrs?.type === 'file') {
       assert_equals(
         getComputedStyle(el, '::file-selector-button').cursor,
-        'default',
+        'pointer',
         'enabled ::file-selector-button cursor'
       );
     }

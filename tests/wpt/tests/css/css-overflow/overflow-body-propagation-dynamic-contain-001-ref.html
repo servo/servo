@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference: the body has its own scrollbars because the root element has containment</title>
+<style>
+html {
+    background-color: white;
+    contain: style;
+}
+body {
+    overflow: scroll;
+    width: 100px;
+    height: 100px;
+    margin: 0;
+    background-color: green;
+}
+</style>
+<body>
+</body>

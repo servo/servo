@@ -1,0 +1,139 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>ProcessingInstruction.prototype.toggleAttribute</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-processinginstruction-toggleattribute" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  const createPI = {
+    html: (target, data) => document.createProcessingInstruction(target, data),
+    xml: (target, data) =>
+      new DOMParser()
+        .parseFromString("<root/>", "application/xml")
+        .createProcessingInstruction(target, data),
+  };
+
+  for (const [docType, create] of Object.entries(createPI)) {
+    test(() => {
+      const pi = create("target", "");
+      assert_false(pi.hasAttribute("attr")); // precondition
+
+      const observer = new MutationObserver(() => { });
+      observer.observe(pi, { characterData: true });
+
+      assert_true(pi.toggleAttribute("attr"));
+      assert_true(pi.hasAttribute("attr"));
+      assert_equals(pi.getAttribute("attr"), "");
+      assert_equals(pi.data, 'attr=""');
+
+      const records = observer.takeRecords();
+      assert_equals(records.length, 1);
+    }, `toggleAttribute(name) adds absent attribute (${docType})`);
+
+    test(() => {
+      const pi = create("target", 'attr=""');
+      assert_true(pi.hasAttribute("attr")); // precondition
+
+      const observer = new MutationObserver(() => { });
+      observer.observe(pi, { characterData: true });
+
+      assert_false(pi.toggleAttribute("attr"));
+      assert_false(pi.hasAttribute("attr"));
+      assert_equals(pi.getAttribute("attr"), null);
+      assert_equals(pi.data, "");
+
+      const records = observer.takeRecords();
+      assert_equals(records.length, 1);
+    }, `toggleAttribute(name) removes present attribute (${docType})`);
+
+    test(() => {
+      const pi = create("target", "");
+      assert_false(pi.hasAttribute("attr")); // precondition
+
+      const observer = new MutationObserver(() => { });
+      observer.observe(pi, { characterData: true });
+
+      assert_true(pi.toggleAttribute("attr", true));
+      assert_true(pi.hasAttribute("attr"));
+      assert_equals(pi.getAttribute("attr"), "");
+      assert_equals(pi.data, 'attr=""');
+
+      const records = observer.takeRecords();
+      assert_equals(records.length, 1);
+    }, `toggleAttribute(name, true) adds absent attribute (${docType})`);
+
+    test(() => {
+      const pi = create("target", ' attr="value" ');
+      assert_true(pi.hasAttribute("attr")); // precondition
+
+      const observer = new MutationObserver(() => { });
+      observer.observe(pi, { characterData: true });
+
+      assert_true(pi.toggleAttribute("attr", true));
+      assert_equals(pi.getAttribute("attr"), "value");
+      assert_equals(pi.data, ' attr="value" '); // not normalized
+
+      const records = observer.takeRecords();
+      assert_equals(records.length, 0);
+    }, `toggleAttribute(name, true) is a no-op when attribute is present (${docType})`);
+
+    test(() => {
+      const pi = create("target", 'attr="value"');
+      assert_true(pi.hasAttribute("attr")); // precondition
+
+      const observer = new MutationObserver(() => { });
+      observer.observe(pi, { characterData: true });
+
+      assert_false(pi.toggleAttribute("attr", false), "removing existing attribute returns false");
+      assert_false(pi.hasAttribute("attr"));
+      assert_equals(pi.getAttribute("attr"), null);
+      assert_equals(pi.data, "");
+
+      const records = observer.takeRecords();
+      assert_equals(records.length, 1);
+    }, `toggleAttribute(name, false) removes present attribute (${docType})`);
+
+    test(() => {
+      const pi = create("target", ' other="" ');
+      assert_false(pi.hasAttribute("attr")); // precondition
+
+      const observer = new MutationObserver(() => { });
+      observer.observe(pi, { characterData: true });
+
+      assert_false(pi.toggleAttribute("attr", false));
+      assert_false(pi.hasAttribute("attr"));
+      assert_equals(pi.data, ' other="" '); // not normalized
+
+      const records = observer.takeRecords();
+      assert_equals(records.length, 0);
+    }, `toggleAttribute(name, false) is a no-op when attribute is absent (${docType})`);
+
+    test(() => {
+      const pi = create("target", "");
+      assert_false(pi.hasAttribute("attr")); // precondition
+      assert_false(pi.hasAttribute("ATTR")); // precondition
+
+      assert_true(pi.toggleAttribute("attr"));
+      assert_true(pi.hasAttribute("attr"));
+      assert_false(pi.hasAttribute("ATTR"));
+
+      assert_true(pi.toggleAttribute("ATTR"));
+      assert_true(pi.hasAttribute("attr"));
+      assert_true(pi.hasAttribute("ATTR"));
+
+      assert_false(pi.toggleAttribute("attr"));
+      assert_false(pi.hasAttribute("attr"));
+      assert_true(pi.hasAttribute("ATTR"));
+    }, `toggleAttribute() is case-sensitive (${docType})`);
+
+    test(() => {
+      const pi = create("target", "");
+      // https://dom.spec.whatwg.org/#valid-attribute-local-name
+      for (const invalid of ["", "a b", "a\0b", "a/b", "a=b", "a>b"]) {
+        assert_throws_dom("InvalidCharacterError", () => pi.toggleAttribute(invalid));
+        assert_throws_dom("InvalidCharacterError", () => pi.toggleAttribute(invalid, true));
+        assert_throws_dom("InvalidCharacterError", () => pi.toggleAttribute(invalid, false));
+      }
+    }, `toggleAttribute() throws InvalidCharacterError for invalid names (${docType})`);
+  }
+</script>

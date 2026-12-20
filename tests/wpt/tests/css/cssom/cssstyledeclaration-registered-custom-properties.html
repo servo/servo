@@ -55,4 +55,16 @@
     assert_present(props, '--universal-without-initial');
     assert_absent(props, '--non-registered-inner');
   }, 'Only relevant custom properties are included');
+
+  test(t => {
+    const child = outer.appendChild(document.createElement('div'));
+    t.add_cleanup(() => child.remove());
+    child.style.cssText = '--non-registered-outer: initial; --inherited-length: initial';
+    const style = getComputedStyle(child);
+    assert_equals(style.length, getComputedStyle(outer).length - 1);
+    const names = Array.from(style).filter(name => name.startsWith('--'));
+    assert_array_equals(names.sort(), [
+      '--inherited-length', '--non-inherited-length', '--universal-with-initial'
+    ]);
+  }, 'Removing an inherited property preserves registered properties with initial values');
 </script>

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<title>CSS Grid Reference: a grid container's first baseline skips grid items that have no baseline set</title>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+.line {
+    font: 20px/1 Ahem;
+    margin-bottom: 10px;
+}
+.inline-block {
+    display: inline-block;
+}
+.inline-flex {
+    display: inline-flex;
+}
+.table {
+    display: table;
+}
+.cell {
+    display: table-cell;
+    vertical-align: baseline;
+}
+.block {
+    position: relative;
+    width: 80px;
+    height: 40px;
+    border-top: 5px solid gray;
+    padding-bottom: 30px;
+    background: lightgray;
+}
+.empty {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 40px;
+    height: 40px;
+    background: blue;
+}
+.abs {
+    position: absolute;
+}
+</style>
+<p>Test passes if it has the same rendering as the reference.</p>
+
+<div class="line">X<div class="inline-block"><div class="block">
+    <div class="empty"></div>
+    <div style="margin-left: 40px">X</div>
+</div></div>X</div>
+
+<div class="line">X<div class="inline-block" style="baseline-source: first"><div class="block" style="height: 65px">
+    <div class="empty"></div>
+    <div class="abs" style="left: 0; top: 45px">X</div>
+    <div style="margin-left: 40px">X</div>
+</div></div>X</div>
+
+<div class="line table">
+    <div class="cell">X</div>
+    <div class="cell"><div class="block">
+        <div class="empty"></div>
+        <div style="margin-left: 40px">X</div>
+    </div></div>
+</div>
+
+<div class="line">X<div class="inline-flex"><div class="block">
+    <div class="empty"></div>
+    <div style="margin-left: 40px">X</div>
+</div><div style="padding-top: 30px">X</div></div>X</div>
+</html>

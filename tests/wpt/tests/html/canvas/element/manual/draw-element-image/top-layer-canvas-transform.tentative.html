@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Canvas Transform: top-layer elements ignore canvas transform and hit-testing</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <link rel="help" href="https://www.w3.org/TR/css-position-4/#top-layer">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <link rel="stylesheet" type="text/css" href="/fonts/ahem.css" />
+  <style>
+    body {
+      margin: 0;
+    }
+    [popover], dialog {
+      margin: 0;
+      border: 0;
+      padding: 0;
+    }
+    dialog::backdrop {
+      display: none;
+    }
+    #popover-drawable, #popover-ancestor, #dialog-drawable {
+      display: block;
+      position: fixed;
+      left: 200px;
+      top: 200px;
+      width: 60px;
+      height: 60px;
+      background: green;
+      font: 25px/1 Ahem;
+    }
+  </style>
+</head>
+<body>
+  <div id="other-popover" popover="manual" style="position: fixed; left: 500px; top: 500px; width: 10px; height: 10px;"></div>
+  <canvas id="canvas" style="position: absolute; left: 10px; top: 20px; width: 400px; height: 400px;" content=drawable>
+    <div id="wrapper">
+      <div id="popover-drawable" drawable popover="manual"></div>
+      <div id="popover-ancestor" popover="manual">
+        <div id="nested-block" drawable style="width: 40px; height: 30px; background: blue;"></div>
+        <span id="nested-inline" drawable style="font: 25px/1 Ahem;">X</span>
+      </div>
+      <dialog id="dialog-drawable" drawable></dialog>
+    </div>
+  </canvas>
+
+  <script>
+    'use strict';
+
+    promise_test(async (t) => {
+      await document.fonts.ready;
+      const canvas = document.getElementById('canvas');
+      const popover = document.getElementById('popover-drawable');
+      t.add_cleanup(() => {
+        if (popover.matches(':popover-open')) {
+          popover.hidePopover();
+        }
+        canvas.clearElementGeometry(popover);
+      });
+
+      canvas.updateElementGeometry(popover, {
+        canvasTransform: new DOMMatrix().translate(30, 40),
+        canvasClip: new DOMRect(0, 0, 10, 10),
+      });
+      let rect = popover.getBoundingClientRect();
+      assert_equals(rect.left, 10 + 30, 'closed popover uses canvas transform (left)');
+      assert_equals(rect.top, 20 + 40, 'closed popover uses canvas transform (top)');
+      assert_equals(document.elementFromPoint(10 + 30 + 5, 20 + 40 + 5), popover,
+                    'closed popover hit-tests inside canvas clip');
+      assert_not_equals(document.elementFromPoint(10 + 30 + 30, 20 + 40 + 30), popover,
+                        'closed popover is clipped by canvasClip');
+
+      popover.showPopover();
+      rect = popover.getBoundingClientRect();
+      assert_equals(rect.left, 200, 'open popover ignores canvas transform (left)');
+      assert_equals(rect.top, 200, 'open popover ignores canvas transform (top)');
+      assert_equals(document.elementFromPoint(230, 230), popover,
+                    'open popover hit-tests at full top-layer box ignoring canvasClip');
+      assert_not_equals(document.elementFromPoint(10 + 30 + 5, 20 + 40 + 5), popover,
+                        'open popover does not hit-test at canvas-transformed position');
+
+      popover.hidePopover();
+      rect = popover.getBoundingClientRect();
+      assert_equals(rect.left, 10 + 30, 're-closed popover restores canvas transform (left)');
+      assert_equals(rect.top, 20 + 40, 're-closed popover restores canvas transform (top)');
+      assert_equals(document.elementFromPoint(10 + 30 + 5, 20 + 40 + 5), popover,
+                    're-closed popover restores canvas hit-testing inside clip');
+      assert_not_equals(document.elementFromPoint(10 + 30 + 30, 20 + 40 + 30), popover,
+                        're-closed popover restores canvasClip');
+
+      // Updating geometry while open should not affect top-layer bounds, and
+      // should take effect once closed; clearing while open should prevent
+      // restoration on close.
+      popover.showPopover();
+      canvas.updateElementGeometry(popover, {
+        canvasTransform: new DOMMatrix().translate(80, 90),
+        canvasClip: new DOMRect(0, 0, 20, 20),
+      });
+      rect = popover.getBoundingClientRect();
+      assert_equals(rect.left, 200, 'updateElementGeometry while open leaves top-layer left unchanged');
+      assert_equals(rect.top, 200, 'updateElementGeometry while open leaves top-layer top unchanged');
+
+      popover.hidePopover();
+      rect = popover.getBoundingClientRect();
+      assert_equals(rect.left, 10 + 80, 'updated transform takes effect after hidePopover (left)');
+      assert_equals(rect.top, 20 + 90, 'updated transform takes effect after hidePopover (top)');
+
+      popover.showPopover();
+      canvas.clearElementGeometry(popover);
+      popover.hidePopover();
+      rect = popover.getBoundingClientRect();
+      assert_equals(rect.left, 10, 'clearElementGeometry while open prevents restoration on close (left)');
+      assert_equals(rect.top, 20, 'clearElementGeometry while open prevents restoration on close (top)');
+    }, 'Drawable popover ignores canvas transform and canvas hit-testing while in top layer');
+
+    promise_test(async (t) => {
+      await document.fonts.ready;
+      const canvas = document.getElementById('canvas');
+      const otherPopover = document.getElementById('other-popover');
+      const ancestor = document.getElementById('popover-ancestor');
+      const nestedBlock = document.getElementById('nested-block');
+      const nestedInline = document.getElementById('nested-inline');
+      t.add_cleanup(() => {
+        if (ancestor.matches(':popover-open')) {
+          ancestor.hidePopover();
+        }
+        if (otherPopover.matches(':popover-open')) {
+          otherPopover.hidePopover();
+        }
+        canvas.clearElementGeometry(nestedBlock);
+        canvas.clearElementGeometry(nestedInline);
+      });
+
+      // Keep another popover open to exercise non-empty top layer during hidePopover().
+      otherPopover.showPopover();
+      canvas.updateElementGeometry(
+          nestedBlock, {canvasTransform: new DOMMatrix().translate(50, 60)});
+      canvas.updateElementGeometry(
+          nestedInline, {canvasTransform: new DOMMatrix().translate(70, 80)});
+
+      ancestor.showPopover();
+      let blockRect = nestedBlock.getBoundingClientRect();
+      assert_equals(blockRect.left, 200, 'block drawable inside open popover ignores canvas transform');
+      assert_equals(blockRect.top, 200, 'block drawable inside open popover ignores canvas transform (top)');
+      assert_equals(document.elementFromPoint(210, 210), nestedBlock,
+                    'block drawable inside open popover hit-tests at top-layer position');
+      assert_not_equals(document.elementFromPoint(10 + 50 + 10, 20 + 60 + 10), nestedBlock,
+                        'block drawable does not hit-test at canvas-transformed position while open');
+
+      let inlineRect = nestedInline.getBoundingClientRect();
+      assert_equals(inlineRect.left, 200, 'inline drawable inside open popover ignores canvas transform');
+      assert_equals(inlineRect.top, 230, 'inline drawable inside open popover ignores canvas transform (top)');
+      assert_equals(document.elementFromPoint(210, 240), nestedInline,
+                    'inline drawable inside open popover hit-tests at top-layer position');
+      assert_not_equals(document.elementFromPoint(10 + 70 + 10, 20 + 80 + 10), nestedInline,
+                        'inline drawable does not hit-test at canvas-transformed position while open');
+
+      ancestor.hidePopover();
+      blockRect = nestedBlock.getBoundingClientRect();
+      assert_equals(blockRect.left, 10 + 50, 'block drawable restores canvas transform after hidePopover');
+      assert_equals(blockRect.top, 20 + 60, 'block drawable restores canvas transform after hidePopover (top)');
+      assert_equals(document.elementFromPoint(10 + 50 + 10, 20 + 60 + 10), nestedBlock,
+                    'block drawable restores canvas hit-testing after hidePopover');
+
+      inlineRect = nestedInline.getBoundingClientRect();
+      assert_equals(inlineRect.left, 10 + 70, 'inline drawable restores canvas transform after hidePopover');
+      assert_equals(inlineRect.top, 20 + 80, 'inline drawable restores canvas transform after hidePopover (top)');
+      assert_equals(document.elementFromPoint(10 + 70 + 10, 20 + 80 + 10), nestedInline,
+                    'inline drawable restores canvas hit-testing after hidePopover');
+    }, 'Block and inline drawables inside a top-layer ancestor ignore and restore canvas transforms');
+
+    promise_test(async (t) => {
+      const canvas = document.getElementById('canvas');
+      const dialog = document.getElementById('dialog-drawable');
+      t.add_cleanup(() => {
+        if (dialog.open) {
+          dialog.close();
+        }
+        canvas.clearElementGeometry(dialog);
+      });
+
+      canvas.updateElementGeometry(
+          dialog, {canvasTransform: new DOMMatrix().translate(30, 40)});
+      dialog.showModal();
+      let rect = dialog.getBoundingClientRect();
+      assert_equals(rect.left, 200, 'modal dialog ignores canvas transform (left)');
+      assert_equals(rect.top, 200, 'modal dialog ignores canvas transform (top)');
+      assert_equals(document.elementFromPoint(210, 210), dialog,
+                    'modal dialog hit-tests at top-layer position');
+      assert_not_equals(document.elementFromPoint(10 + 30 + 10, 20 + 40 + 10), dialog,
+                        'modal dialog does not hit-test at canvas-transformed position while open');
+
+      dialog.close();
+      rect = dialog.getBoundingClientRect();
+      assert_equals(rect.left, 10 + 30, 'closed dialog restores canvas transform (left)');
+      assert_equals(rect.top, 20 + 40, 'closed dialog restores canvas transform (top)');
+      assert_equals(document.elementFromPoint(10 + 30 + 10, 20 + 40 + 10), dialog,
+                    'closed dialog restores canvas hit-testing');
+    }, 'Modal dialog drawable ignores canvas transform while in top layer');
+  </script>
+</body>
+</html>

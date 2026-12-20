@@ -65,3 +65,31 @@
               assert_equals(reader.readyState, reader.DONE);
             });
       }, "Aborting a reused reader after a previous read completed");
+
+    promise_test(t => {
+      var reader = new FileReader();
+      var events = [];
+
+      return new Promise(resolve => {
+        reader.addEventListener('loadstart', t.step_func(() => {
+          events.push('loadstart');
+          reader.abort();
+        }));
+        reader.addEventListener('abort', t.step_func(() => {
+          events.push('abort');
+        }));
+        reader.addEventListener('loadend', t.step_func(() => {
+          events.push('loadend');
+          assert_array_equals(events, ['loadstart', 'abort', 'loadend']);
+          assert_equals(reader.readyState, reader.DONE);
+          assert_equals(reader.result, null);
+          resolve();
+        }));
+        reader.addEventListener('load',
+                                t.unreached_func('load should not fire'));
+        reader.addEventListener('error',
+                                t.unreached_func('error should not fire'));
+
+        reader.readAsText(new Blob(['test abort in loadstart']));
+      });
+    }, 'Aborting synchronously in loadstart');

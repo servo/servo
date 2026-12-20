@@ -49,6 +49,22 @@ const cases = [
   [{ seconds: -9007199254740991, milliseconds: -1000 }, "property bag where milliseconds balance into seconds < min"],
   [{ seconds: -9007199254740991, microseconds: -1000000 }, "property bag where microseconds balance into seconds < min"],
   [{ seconds: -9007199254740991, nanoseconds: -1000000000 }, "property bag where nanoseconds balance into seconds < min"],
+
+  // 2^64 - 1 = 18446744073709551615
+  ["P18446744073709551615Y", "string with years = 2^64 - 1"],
+  ["P18446744073709551615M", "string with months = 2^64 - 1"],
+  ["P18446744073709551615W", "string with weeks = 2^64 - 1"],
+  ["P18446744073709551615D", "string with days = 2^64 - 1"],
+  ["PT18446744073709551615H", "string with hours = 2^64 - 1"],
+  ["PT18446744073709551615M", "string with minutes = 2^64 - 1"],
+  ["PT18446744073709551615S", "string with seconds = 2^64 - 1"],
+  ["-P18446744073709551615Y", "string with years = -(2^64 - 1)"],
+  ["-P18446744073709551615M", "string with months = -(2^64 - 1)"],
+  ["-P18446744073709551615W", "string with weeks = -(2^64 - 1)"],
+  ["-P18446744073709551615D", "string with days = -(2^64 - 1)"],
+  ["-PT18446744073709551615H", "string with hours = -(2^64 - 1)"],
+  ["-PT18446744073709551615M", "string with minutes = -(2^64 - 1)"],
+  ["-PT18446744073709551615S", "string with seconds = -(2^64 - 1)"],
 ];
 
 for (const [arg, descr] of cases) {

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
-<title>border-shape: collapsed shape clips background fully</title>
+<title>border-shape: a collapsed outer shape clips the background fully, and a collapsed inner shape doesn't</title>
 <link rel="author" title="Jason Leo" href="mailto:cgqaq@chromium.org">
 <link rel="author" title="一丝" href="mailto:yiorsi@gmail.com">
 <link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
@@ -18,7 +18,7 @@
 
   .inner {
     box-sizing: border-box;
-    background: linear-gradient(red, red);
+    background: linear-gradient(blue, blue);
     border: 10px solid transparent;
   }
 
@@ -30,9 +30,13 @@
     height: 200px;
     border-shape: circle(0%);
   }
+  /* The background fills the outer edge of the border-shape, so the collapsed inner shape doesn't remove it. */
+  .t3 {
+    background: none;
+  }
   .t3 .inner {
     height: 100%;
-    background: red;
+    background: green;
     border-shape: inset(0) circle(0%);
   }
 </style>

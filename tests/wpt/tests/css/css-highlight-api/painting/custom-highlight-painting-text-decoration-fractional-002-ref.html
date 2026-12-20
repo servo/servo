@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Highlight API Test Reference: originating text-decoration split by ::highlight at fractional boundaries</title>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  .row {
+    font: 20px/2 Ahem;
+    color: rgba(255, 0, 0, 0.5);
+    text-decoration-line: underline;
+    text-decoration-skip-ink: none;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+</style>
+<div id="container"></div>
+<script>
+  for (let i = 1; i < 8; ++i) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.letterSpacing = `${i / 8}px`;
+    row.textContent = 'XXX';
+    document.getElementById('container').append(row);
+  }
+</script>

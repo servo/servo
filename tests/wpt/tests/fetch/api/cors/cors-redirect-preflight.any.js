@@ -27,6 +27,21 @@ function corsRedirect(desc, redirectUrl, redirectLocation, redirectStatus, expec
   }, desc + " (preflight after redirection failure case)");
 }
 
+function corsRedirectTaintedOrigin(desc, redirectUrl, redirectLocation, redirectStatus) {
+  var redirectLocationParameters = "?allow_headers=x-w3c&origin=null";
+  var urlParameters = "&redirect_status=" + redirectStatus + "&allow_headers=x-w3c&location=" + encodeURIComponent(redirectLocation + redirectLocationParameters);
+  var requestInit = {"mode": "cors", "redirect": "follow", "headers" : [["x-w3c", "test"]]};
+
+  promise_test(async function(test) {
+    var uuid_token = token();
+    await fetch(RESOURCES_DIR + "clean-stash.py?token=" + uuid_token);
+    var resp = await fetch(redirectUrl + "?token=" + uuid_token + "&max_age=0" + urlParameters, requestInit);
+    assert_equals(resp.status, 200, "Response's status is 200");
+    assert_equals(resp.headers.get("x-did-preflight"), "1", "Preflight request has been made");
+    assert_equals(resp.headers.get("x-origin"), "null", "Request has a null origin");
+  }, desc + " (preflight after redirection uses the redirect-tainted origin)");
+}
+
 var redirPath = dirname(location.pathname) + RESOURCES_DIR + "redirect.py";
 var preflightPath = dirname(location.pathname) + RESOURCES_DIR + "preflight.py";
 
@@ -43,4 +58,6 @@ for (var code of [301, 302, 303, 307, 308]) {
   corsRedirect("Redirect " + code + ": same origin to cors", localRedirect, remoteLocation, code);
   corsRedirect("Redirect " + code + ": cors to same origin", remoteRedirect, localLocation, code);
   corsRedirect("Redirect " + code + ": cors to another cors", remoteRedirect, remoteLocation2, code);
+  corsRedirectTaintedOrigin("Redirect " + code + ": cors to another cors", remoteRedirect, remoteLocation2, code);
+  corsRedirectTaintedOrigin("Redirect " + code + ": cors to same origin", remoteRedirect, localLocation, code);
 }

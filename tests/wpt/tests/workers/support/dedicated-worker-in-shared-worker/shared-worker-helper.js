@@ -12,6 +12,9 @@ onconnect = ({ports: [clientPort]}) => {
     const hasReplyPort =
         Boolean(msg && msg.useReplyPort && transferredPorts[0]);
     const replyPort = hasReplyPort ? transferredPorts[0] : clientPort;
+    const extraPorts =
+        hasReplyPort ? transferredPorts.slice(1) : transferredPorts;
+    let extraPortsTransferred = false;
     let replied = false;
     const reply = data => {
       if (hasReplyPort) {
@@ -86,8 +89,17 @@ onconnect = ({ports: [clientPort]}) => {
               entry.worker.terminate();
               children.delete(key);
             }
-            const url = msg.url || defaultChildUrl();
-            const worker = new Worker(url, {type: msg.type || 'classic'});
+            const url = msg.blobCode ?
+                URL.createObjectURL(
+                    new Blob([msg.blobCode], {type: 'text/javascript'})) :
+                (msg.url || defaultChildUrl());
+            let worker;
+            try {
+              worker = new Worker(url, {type: msg.type || 'classic'});
+            } finally {
+              if (msg.blobCode)
+                URL.revokeObjectURL(url);
+            }
             const newEntry = {
               worker,
               url,
@@ -108,6 +120,10 @@ onconnect = ({ports: [clientPort]}) => {
             for (const v of msg.earlyMessages) {
               entry.worker.postMessage({cmd: 'early', value: v});
             }
+          }
+          if (extraPorts.length > 0) {
+            entry.worker.postMessage({cmd: 'attach-port'}, extraPorts);
+            extraPortsTransferred = true;
           }
           if (msg.terminateImmediately) {
             entry.worker.terminate();
@@ -134,7 +150,8 @@ onconnect = ({ports: [clientPort]}) => {
           const {worker} = entry;
           const channel = msg.raw ? null : new MessageChannel();
           const replyTarget = channel ? channel.port1 : worker;
-          const transfer = channel ? [channel.port2] : [];
+          const transfer =
+              channel ? [channel.port2, ...extraPorts] : extraPorts;
           const controller = new AbortController();
           let settled = false;
           entry.activeSendCount++;
@@ -165,6 +182,7 @@ onconnect = ({ports: [clientPort]}) => {
           }, {signal: controller.signal});
           try {
             worker.postMessage(msg.payload, transfer);
+            extraPortsTransferred = true;
           } catch (e) {
             if (channel) {
               channel.port2.close();
@@ -189,6 +207,12 @@ onconnect = ({ports: [clientPort]}) => {
       }
     } catch (e) {
       reply({error: String(e)});
+    } finally {
+      if (!extraPortsTransferred) {
+        for (const port of extraPorts) {
+          port.close();
+        }
+      }
     }
   };
 };

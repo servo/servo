@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>::before and ::after with content: &lt;image&gt; are replaced elements</title>
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="pseudo-element-replaced-before-after-ref.html">
+<meta name="assert" content="A pseudo-element whose content is a single image is itself a replaced element, so an inline one honors width and height, which do not apply to non-replaced inlines.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+}
+#before::before, #after::after {
+  content: linear-gradient(green, green);
+  width: 50px;
+  height: 30px;
+}
+</style>
+<div id="before">x</div>
+<div id="after">x</div>

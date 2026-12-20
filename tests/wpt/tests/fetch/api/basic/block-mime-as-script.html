@@ -40,4 +40,15 @@
     }, "Should load script with text/" + test_case + " MIME type");
   });
 
+  [["text/csv, text/javascript", true],
+   ["text/javascript, image/jpeg", false]].forEach(function([contentType, loads]) {
+    async_test(function(t) {
+      var script = document.createElement("script");
+      script.onerror = loads ? t.unreached_func("Unexpected error event") : t.step_func_done(noop);
+      script.onload = loads ? t.step_func_done(noop) : t.unreached_func("Unexpected load event");
+      script.src = "../resources/script-with-header.py?mime=" + encodeURIComponent(contentType);
+      document.body.appendChild(script);
+    }, "Should " + (loads ? "load" : "fail loading") + " script with Content-Type: " + contentType);
+  });
+
 </script>

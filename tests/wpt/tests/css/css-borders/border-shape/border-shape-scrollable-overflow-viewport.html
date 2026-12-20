@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: border-shape contributes to the scrollable overflow of the viewport</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<meta name="assert" content="The part of a border-shape that extends outside of the border box makes the document scrollable.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  html, body {
+    margin: 0;
+    overflow: hidden;
+  }
+  #target {
+    position: absolute;
+    top: 0;
+    /* The border box ends at the right edge of the viewport. */
+    left: calc(100vw - 100px);
+    width: 100px;
+    height: 100px;
+    /* The circle extends 50px past the border box on all sides. */
+    border-shape: circle(100px at 50% 50%);
+    background: green;
+  }
+</style>
+<div id="target"></div>
+<script>
+  test(() => {
+    const root = document.scrollingElement;
+    assert_approx_equals(root.scrollWidth, root.clientWidth + 50, 1, 'scrollWidth');
+  }, 'A border-shape extending past the end of the viewport extends the document scrollable overflow');
+
+  test(() => {
+    const root = document.scrollingElement;
+    assert_equals(root.scrollHeight, root.clientHeight, 'scrollHeight');
+  }, 'A border-shape extending past the start edge of the viewport does not extend the document scrollable overflow');
+</script>

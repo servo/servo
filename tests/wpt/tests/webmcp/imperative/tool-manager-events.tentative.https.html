@@ -18,6 +18,11 @@ promise_test(async t => {
   await toolManager.registerTool({
     name: 'slow',
     execute: () => new Promise(() => {}),
+    naturalLanguageProperties: {
+      description: 'A tool that never finishes',
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
   }, {signal: regController.signal});
 
   const [tool] = await document.modelContext.getTools();

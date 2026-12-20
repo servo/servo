@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591294372">
+
+<div id="host"></div>
+<script>
+const host = document.getElementById('host');
+const sr = host.attachShadow({mode: 'open'});
+sr.innerHTML = '<slot></slot>';
+document.body.offsetTop;
+
+host.appendChild(document.createElement('span'));
+const slot = document.createElement('slot');
+slot.dir = 'auto';
+host.appendChild(slot);
+</script>

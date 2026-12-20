@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>Crash when anchor-positioned element changes display via disabled :in-range input</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#range-pseudos">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/">
+<style>
+#target {
+  position: absolute;
+  position-anchor: --a;
+  display: contents;
+}
+#i:in-range + #target {
+  display: block;
+}
+</style>
+<input id="i" type="number">
+<div id="target"></div>
+<script>
+document.body.offsetTop;
+i.disabled = true;
+document.body.style.height = '1px';
+document.body.offsetTop;
+</script>

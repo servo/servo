@@ -20,4 +20,24 @@
   ]) {
     test_valid_value("color", value);
   }
+
+  // The origin color is known at parse time and is translucent. Omitting
+  // alpha would give a half-transparent color instead of an opaque one.
+  // https://github.com/w3c/csswg-drafts/issues/13992
+  for (const value of [
+    "rgb(from rgba(255, 0, 0, 0.5) r g b / 1)",
+    "hsl(from rgba(255, 0, 0, 0.5) h s l / 1)",
+    "hwb(from rgba(255, 0, 0, 0.5) h w b / 1)",
+    "lab(from rgba(255, 0, 0, 0.5) l a b / 1)",
+    "oklab(from rgba(255, 0, 0, 0.5) l a b / 1)",
+    "lch(from rgba(255, 0, 0, 0.5) l c h / 1)",
+    "oklch(from rgba(255, 0, 0, 0.5) l c h / 1)",
+    "color(from rgba(255, 0, 0, 0.5) srgb r g b / 1)"
+  ]) {
+    test_valid_value("color", value);
+  }
+
+  // An opaque origin color is not a reason to drop the alpha either.
+  test_valid_value("color", "rgb(from red r g b / 1)");
+  test_valid_value("color", "oklch(from red l c h / 1)");
 </script>

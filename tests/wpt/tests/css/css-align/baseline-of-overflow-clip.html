@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Align: baseline of an overflow: clip box</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip">
+<meta name="assert" content="A box with overflow: clip in both axes isn't a scroll container, so it uses its content baseline rather than the synthesized baseline of a block-axis scroll container.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+html, body {
+  margin: 0;
+}
+.line {
+  font: 20px/20px Ahem;
+  line-height: 160px;
+  white-space: nowrap;
+  margin: 0 0 20px;
+}
+.vertical {
+  writing-mode: vertical-lr;
+}
+.box {
+  display: inline-block;
+  width: 150px;
+  height: 100px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  box-sizing: border-box;
+  vertical-align: baseline;
+  font: 20px/20px Ahem;
+}
+.content {
+  display: block;
+  width: 200px;
+  height: 120px;
+  font: inherit;
+}
+.clip {
+  overflow: clip;
+}
+.hidden {
+  overflow: hidden;
+}
+</style>
+
+<div class="line">
+  <span>Outer</span>
+  <span id="h-content-ref" class="box"><span class="content">Inner</span></span>
+  <span id="h-clip" class="box clip"><span class="content">Inner</span></span>
+  <span id="h-synth-ref" class="box"></span>
+  <span id="h-hidden" class="box hidden"><span class="content">Inner</span></span>
+</div>
+
+<div class="line vertical">
+  <span>Outer</span>
+  <span id="v-content-ref" class="box"><span class="content">Inner</span></span>
+  <span id="v-clip" class="box clip"><span class="content">Inner</span></span>
+  <span id="v-synth-ref" class="box"></span>
+  <span id="v-hidden" class="box hidden"><span class="content">Inner</span></span>
+</div>
+
+<script>
+const rect = id => document.getElementById(id).getBoundingClientRect();
+
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_approx_equals(rect("h-clip").top, rect("h-content-ref").top, 1);
+}, "overflow: clip uses its content baseline in a horizontal writing mode");
+
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_approx_equals(rect("h-hidden").top, rect("h-synth-ref").top, 1);
+}, "overflow: hidden uses the synthesized baseline in a horizontal writing mode");
+
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_approx_equals(rect("v-clip").left, rect("v-content-ref").left, 1);
+}, "overflow: clip uses its content baseline in a vertical writing mode");
+
+promise_test(async () => {
+  await document.fonts.ready;
+  assert_approx_equals(rect("v-hidden").left, rect("v-synth-ref").left, 1);
+}, "overflow: hidden uses the synthesized baseline in a vertical writing mode");
+</script>

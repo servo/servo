@@ -7,25 +7,17 @@
 <script src="/resources/testdriver-vendor.js"></script>
 
 <script>
-    let checkCount = 0;
-
     // The "mobile" text layout mode enables text autosizing, which makes the
     // browser honor the `text-size-adjust` CSS property. Detect it by
     // comparing the computed font size of an element with
     // `text-size-adjust: 200%` against one with `text-size-adjust: none`.
     function isTextAutosizingEnabled() {
-        // Use a unique inline style per call, so that styles cached before the
-        // override changed are not reused. Workaround for
-        // https://crbug.com/564804235.
-        checkCount++;
         const unadjusted = document.createElement("div");
         unadjusted.style.fontSize = "16px";
         unadjusted.style.textSizeAdjust = "none";
-        unadjusted.style.zIndex = String(checkCount);
         const adjusted = document.createElement("div");
         adjusted.style.fontSize = "16px";
         adjusted.style.textSizeAdjust = "200%";
-        adjusted.style.zIndex = String(checkCount);
         // `document.body` does not exist yet when the test starts.
         document.documentElement.append(unadjusted, adjusted);
         const unadjustedSize = parseFloat(getComputedStyle(unadjusted).fontSize);

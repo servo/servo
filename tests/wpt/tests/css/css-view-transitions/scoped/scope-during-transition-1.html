@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="help" href="https://drafts.csswg.org/css-view-transitions-2/">
-  <title>Apply view-transition-scope: all during transition</title>
+  <title>Active view transition does not modify computed view-transition-scope</title>
 </head>
 <style>
   #scope {
@@ -31,34 +31,41 @@ function assert_scope(expected_value, message) {
 
 async function finish_transition(transition) {
   await transition.ready;
-  scope.getAnimations().forEach(a => a.finish());
+  document.getAnimations()
+      .filter(a => a.effect.target === scope)
+      .forEach(a => a.finish());
   return transition.finished;
 }
 
-async function skip_transition(test, transition) {
-  try {
-    transition.skipTransition();
-  } catch (e) {}
+async function skip_transition(transition) {
+  transition.ready.catch(() => {});
+  transition.skipTransition();
   return transition.finished;
 }
 
 promise_test(async t => {
   assert_scope('none', 'before transition');
-  const vt = scope.startViewTransition();
-  assert_scope('all', 'during transition');
+  let scope_in_callback = null;
+  const vt = scope.startViewTransition(() => {
+    scope_in_callback = getComputedStyle(scope).viewTransitionScope;
+  });
+  assert_scope('none', 'immediately after starting transition');
+  await vt.ready;
+  assert_equals(scope_in_callback, 'none', 'during update callback');
+  assert_scope('none', 'while transition is animating');
   await finish_transition(vt);
   assert_scope('none', 'after finishing transition');
-}, 'view-transition-scope updated to all during transition and reset after ' +
-   'finishing the transition');
+}, 'view-transition-scope computed value remains none throughout a ' +
+   'finished transition');
 
 promise_test(async t => {
   assert_scope('none', 'before transition');
   const vt = scope.startViewTransition();
-  assert_scope('all', 'during transition');
-  await skip_transition(t, vt);
+  assert_scope('none', 'during transition');
+  await skip_transition(vt);
   assert_scope('none', 'after aborted transition');
-}, 'view-transition-scope updated to all during transition and reset after ' +
-   'aborting the transition');
+}, 'view-transition-scope computed value remains none throughout an ' +
+   'aborted transition');
 
 promise_test(async t => {
   scope.classList.add('explicit-all');
@@ -68,9 +75,9 @@ promise_test(async t => {
   assert_scope('all', 'before transition');
   const vt = scope.startViewTransition();
   assert_scope('all', 'during transition');
-  await finish_transition(t, vt);
+  await finish_transition(vt);
   assert_scope('all', 'after transition');
-}, 'Auto-reset of "view-transition-scope: all" does not clobber an ' +
-   'explicitly set value');
+}, 'Explicitly set "view-transition-scope: all" is preserved throughout ' +
+   'a transition');
 </script>
 </html>

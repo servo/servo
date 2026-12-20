@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS flex-wrap does not affect a button</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#button-layout">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#flex-wrap-property">
+<link rel="match" href="flex-wrap-ref.html">
+<meta name="assert" content="A button that is not display: flex or inline-flex is not a flex container, so flex-wrap does not change how it renders.">
+<style>
+body > * {
+  width: 150px;
+  height: 80px;
+  margin: 4px;
+  vertical-align: top;
+}
+</style>
+<button style="flex-wrap: wrap">X</button>
+<button style="flex-wrap: wrap-reverse">X</button>
+<button style="display: block; flex-wrap: wrap">X</button>

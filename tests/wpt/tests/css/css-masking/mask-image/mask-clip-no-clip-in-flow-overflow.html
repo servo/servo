@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<title>CSS Masking: an opaque mask-clip: no-clip mask keeps in-flow content overflowing the border box</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-in-flow-overflow-ref.html">
+<meta name="assert" content="An opaque no-clip mask renders the same as no mask: in-flow content that overflows the border box stays visible.">
+<style>
+  #target {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    width: 60px;
+    height: 60px;
+    background: green;
+    isolation: isolate;
+    mask-image: image(black);
+    mask-clip: no-clip;
+  }
+  #in-flow {
+    width: 120px;
+    height: 20px;
+    margin-top: 80px;
+    margin-left: -30px;
+    background: teal;
+  }
+</style>
+<div id="target"><div id="in-flow"></div></div>

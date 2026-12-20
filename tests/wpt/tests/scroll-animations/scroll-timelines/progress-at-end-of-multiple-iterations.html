@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Progress of a scroll-driven animation with multiple iterations at the end of its timeline</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-simple-iteration-progress">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-current-iteration">
+<meta name="assert" content="A scroll-driven animation with an auto duration and multiple iterations is at the end of its last iteration when its timeline is at the end of its range, even if its active duration divided by its iteration duration is not exactly its iteration count in floating-point arithmetic.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<script src="testcommon.js"></script>
+<style>
+  .scroller {
+    overflow: auto;
+    height: 100px;
+    width: 100px;
+  }
+  .contents {
+    height: 1000px;
+    width: 100%;
+  }
+</style>
+<body>
+<div id="log"></div>
+<script>
+'use strict';
+
+for (const iterations of [29, 31]) {
+  promise_test(async t => {
+    const timeline = createScrollTimeline(t);
+    const animation = createScrollLinkedAnimationWithTiming(t, { iterations, fill: 'both' }, timeline);
+    animation.play();
+    await animation.ready;
+
+    const scroller = timeline.source;
+    scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight;
+    await waitForNextFrame();
+
+    const timing = animation.effect.getComputedTiming();
+    assert_percents_equal(timing.localTime, 100, 'The local time is at the end of the effect');
+    assert_equals(timing.currentIteration, iterations - 1, 'The current iteration is the last one');
+    assert_equals(timing.progress, 1, 'The effect is at the end of its last iteration');
+    assert_equals(getComputedStyle(animation.effect.target).opacity, '1', 'The animated value is the end value');
+  }, `A scroll-driven animation with ${iterations} iterations is at the end of its last iteration at the end of its timeline`);
+}
+
+</script>

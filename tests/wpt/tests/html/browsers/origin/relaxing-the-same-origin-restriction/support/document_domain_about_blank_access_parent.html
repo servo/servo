@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<body>
+<iframe id="c1"></iframe>
+<script>
+const c1 = document.getElementById('c1');
+
+window.addEventListener('message', (e) => {
+  if (e.data === 'setDomainInC1') {
+    c1.contentDocument.domain = document.domain;
+    e.ports[0].postMessage('done');
+  } else if (e.data === 'checkParentAccess') {
+    let threwSecurityError = false;
+    try {
+      void window.parent.document;
+    } catch (err) {
+      threwSecurityError = err instanceof DOMException && err.name === 'SecurityError';
+    }
+    e.ports[0].postMessage({ threwSecurityError });
+  }
+});
+</script>
+</body>
+</html>

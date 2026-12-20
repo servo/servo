@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2107376">
+<!-- Same as position-fixed-in-activating-iframe-001.html, but first repaint
+     something in the iframe that doesn't overlap the position:fixed element,
+     so the iframe's root scroll frame is painted without the fixed element
+     being rebuilt before the iframe becomes scrollable. -->
+<style>
+  body {
+    margin: 0;
+    height: 5000px;
+  }
+  iframe {
+    width: 300px;
+    height: 300px;
+    border: none;
+  }
+</style>
+<iframe id="frame" srcdoc="
+<html style='scrollbar-width: none'>
+<style>
+  body { margin: 0; }
+  #fixed { position: fixed; top: 0; left: 0; width: 100px; height: 100px; background-color: blue; }
+  #child { width: 50px; height: 50px; background-color: red; }
+  #spacer { position: absolute; top: 0; left: 0; width: 10px; height: 10px; }
+  #other { position: absolute; top: 250px; left: 250px; width: 20px; height: 20px; background-color: red; }
+</style>
+<div id='fixed'><div id='child'></div>text</div>
+<div id='spacer'></div>
+<div id='other'></div>
+</html>"></iframe>
+<script>
+  function paint() {
+    return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  }
+  document.documentElement.addEventListener("TestRendered", async () => {
+    const doc = document.getElementById("frame").contentDocument;
+    await paint();
+    doc.getElementById("other").style.backgroundColor = "green";
+    await paint();
+    doc.getElementById("spacer").style.height = "5000px";
+    for (const c of ["green", "yellow", "orange", "purple"]) {
+      await paint();
+      doc.getElementById("child").style.backgroundColor = c;
+    }
+    await paint();
+    document.documentElement.classList.remove("test-wait");
+  });
+</script>
+</html>

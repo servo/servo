@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>HTMLImageElement.prototype.decode() rejects when the node document is not fully active</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-decode">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/document-sequences.html#fully-active">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+"use strict";
+
+function loadIframe(t, src = "/common/blank.html") {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  const loaded = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  iframe.src = src;
+  document.body.append(iframe);
+  return loaded.then(() => iframe);
+}
+
+function loadImage(img, src) {
+  return new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error("image failed to load"));
+    img.src = src;
+  });
+}
+
+async function assertRejectsWithEncodingError(promise) {
+  let error;
+  try {
+    await promise;
+  } catch (e) {
+    error = e;
+  }
+  assert_not_equals(error, undefined, "decode() should reject");
+  assert_equals(error.name, "EncodingError");
+}
+
+promise_test(async t => {
+  const iframe = await loadIframe(t);
+  const img = iframe.contentDocument.createElement("img");
+  await loadImage(img, "/images/green.png");
+  iframe.remove();
+  await assertRejectsWithEncodingError(img.decode());
+}, "decode() of a loaded image in a removed iframe rejects");
+
+promise_test(async t => {
+  const iframe = await loadIframe(t);
+  const img = iframe.contentDocument.createElement("img");
+  await loadImage(img, "/images/green.png");
+  const promise = img.decode();
+  iframe.remove();
+  await assertRejectsWithEncodingError(promise);
+}, "decode() of a loaded image rejects when its iframe is removed afterwards");
+
+promise_test(async t => {
+  const iframe = await loadIframe(t);
+  const oldDocument = iframe.contentDocument;
+  const img = oldDocument.createElement("img");
+  await loadImage(img, "/images/green.png");
+  const navigated = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  iframe.src = "/common/blank.html?navigated";
+  await navigated;
+  assert_not_equals(iframe.contentDocument, oldDocument, "iframe navigated to a new document");
+  await assertRejectsWithEncodingError(img.decode());
+}, "decode() of a loaded image in a navigated-away document rejects");
+
+promise_test(async t => {
+  const outer = await loadIframe(t);
+  const inner = outer.contentDocument.createElement("iframe");
+  const innerLoaded = new Promise(resolve => inner.addEventListener("load", resolve, { once: true }));
+  inner.src = "/common/blank.html";
+  outer.contentDocument.body.append(inner);
+  await innerLoaded;
+  const img = inner.contentDocument.createElement("img");
+  await loadImage(img, "/images/green.png");
+  const navigated = new Promise(resolve => outer.addEventListener("load", resolve, { once: true }));
+  outer.src = "/common/blank.html?navigated";
+  await navigated;
+  await assertRejectsWithEncodingError(img.decode());
+}, "decode() of a loaded image in an iframe whose parent document was navigated away rejects");
+</script>
+</body>

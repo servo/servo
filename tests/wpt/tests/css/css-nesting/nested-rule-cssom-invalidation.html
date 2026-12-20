@@ -2,6 +2,7 @@
 <title>CSS Nesting: Style invalidates after CSSOM mutations to nested rules</title>
 <link rel="help" href="https://drafts.csswg.org/css-nesting-1/#nested-style-rule">
 <link rel="help" href="https://drafts.csswg.org/css-nesting-1/#nested-group-rules">
+<link rel="help" href="https://drafts.csswg.org/css-nesting-1/#nested-declarations-rule">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 
@@ -39,3 +40,83 @@
   }, 'Nested rule responds to parent selector text change');
 </script>
 
+<div class=nested_declarations id=nested_declarations><span></span></div>
+<div class=sibling id=sibling></div>
+<script>
+  function nestedDeclarationsZIndex() {
+    return getComputedStyle(nested_declarations).zIndex;
+  }
+
+  function adoptSheet(t, text) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    document.adoptedStyleSheets = [sheet];
+    t.add_cleanup(() => {
+      document.adoptedStyleSheets = [];
+    });
+    return sheet;
+  }
+
+  test(t => {
+    const rule = adoptSheet(t, '.nested_declarations { .unused {} }').cssRules[0];
+    assert_equals(nestedDeclarationsZIndex(), 'auto');
+    rule.insertRule('z-index: 1', 1);
+    assert_true(rule.cssRules[1] instanceof CSSNestedDeclarations);
+    assert_equals(nestedDeclarationsZIndex(), '1');
+    rule.cssRules[1].style.zIndex = '2';
+    assert_equals(nestedDeclarationsZIndex(), '2');
+    rule.deleteRule(1);
+    assert_equals(nestedDeclarationsZIndex(), 'auto');
+  }, 'Inserting, changing and deleting nested declarations');
+
+  test(t => {
+    const rule = adoptSheet(t, '.nested_declarations { .unused {} }').cssRules[0];
+    assert_equals(nestedDeclarationsZIndex(), 'auto');
+    rule.insertRule('@media all { z-index: 3 }', 0);
+    assert_equals(nestedDeclarationsZIndex(), '3');
+    rule.deleteRule(0);
+    assert_equals(nestedDeclarationsZIndex(), 'auto');
+  }, 'Inserting and deleting a grouping rule with nested declarations');
+
+  test(t => {
+    const rule = adoptSheet(t, '.nested_declarations {}').cssRules[0];
+    assert_equals(nestedDeclarationsZIndex(), 'auto');
+    const sibling = document.getElementById('sibling');
+    assert_equals(getComputedStyle(sibling).zIndex, 'auto');
+    rule.insertRule(`@media all {
+      .unused { @media all { z-index: 1 } }
+      @media all { z-index: 4 }
+      & + .sibling { @media all { z-index: 5 } }
+    }`, 0);
+    const group = rule.cssRules[0];
+    assert_equals(getComputedStyle(sibling).zIndex, '5');
+    assert_equals(nestedDeclarationsZIndex(), '4');
+    group.media.mediaText = 'not all';
+    assert_equals(nestedDeclarationsZIndex(), 'auto');
+    group.media.mediaText = 'all';
+    assert_equals(nestedDeclarationsZIndex(), '4');
+    rule.deleteRule(0);
+    assert_equals(group.parentRule, null);
+    assert_equals(group.parentStyleSheet, null);
+    assert_equals(nestedDeclarationsZIndex(), 'auto');
+    assert_equals(getComputedStyle(sibling).zIndex, 'auto');
+  }, 'Nested declarations and sibling style rules invalidate their own targets');
+
+  test(t => {
+    const rule = adoptSheet(t, '.nested_declarations, .sibling {}').cssRules[0];
+    const child = nested_declarations.firstElementChild;
+    const sibling = document.getElementById('sibling');
+    assert_equals(getComputedStyle(child).zIndex, 'auto');
+    assert_equals(getComputedStyle(sibling).zIndex, 'auto');
+    rule.insertRule(`@media all {
+      z-index: 6;
+      @media all { z-index: 7 }
+      &.nested_declarations > * { z-index: 8 }
+    }`, 0);
+    assert_equals(getComputedStyle(child).zIndex, '8');
+    assert_equals(getComputedStyle(sibling).zIndex, '7');
+    rule.deleteRule(0);
+    assert_equals(getComputedStyle(child).zIndex, 'auto');
+    assert_equals(getComputedStyle(sibling).zIndex, 'auto');
+  }, 'A style rule following nested declarations can also affect descendants');
+</script>

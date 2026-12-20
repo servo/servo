@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<title>CSS Masking: mask-clip: no-clip repeats the mask image outside the border box</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-repeat-ref.html">
+<meta name="assert" content="A repeating no-clip mask layer tiles in every direction outside the border box, with the tile phase anchored to the mask positioning area.">
+<style>
+  #target {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    width: 40px;
+    height: 40px;
+    mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><rect x='10' width='10' height='10'/><rect y='10' width='10' height='10'/></svg>");
+    mask-size: 20px 20px;
+    mask-clip: no-clip;
+  }
+  #child {
+    position: absolute;
+    top: -40px;
+    left: -40px;
+    width: 120px;
+    height: 120px;
+    background: green;
+  }
+</style>
+<div id="target"><div id="child"></div></div>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<head>
+<meta charset="utf-8">
+<link rel="help" href="https://crbug.com/595834174">
+<title>SVG clip-path + opacity animation ending off-screen then GC does not crash</title>
+<style>
+  html { scroll-behavior: auto; }
+  body { margin: 0; }
+  .spacer { height: 12000px; }
+</style>
+<script src="/common/gc.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+</head>
+<body>
+<svg id="svg" width="400" height="200">
+  <rect id="target" x="10" y="10" width="300" height="10" fill="steelblue"/>
+</svg>
+<div class="spacer"></div>
+<script>
+function startAnimations() {
+  const keyframes = [
+    { clipPath: 'inset(0 100% 0 0)', opacity: 0.4 },
+    { clipPath: 'inset(0 0 0 0)', opacity: 1 },
+  ];
+  const svg = document.getElementById('svg');
+  const template = document.getElementById('target');
+  for (let i = 1; i < 8; i++) {
+    const rect = template.cloneNode();
+    rect.removeAttribute('id');
+    rect.setAttribute('y', 10 + i * 14);
+    svg.append(rect);
+  }
+  const animations = [];
+  for (const rect of svg.querySelectorAll('rect')) {
+    animations.push(
+        rect.animate(keyframes, { duration: 100000, fill: 'backwards' }));
+  }
+  return animations;
+}
+
+window.onload = async () => {
+  // Start long-running animations and let them composite while visible.
+  await runAndWaitForFrameUpdate(async () => {
+    const animations = startAnimations();
+    await Promise.all(animations.map(a => a.ready));
+  });
+
+  // Scroll far off-screen so compositor state is dropped while still running,
+  // then allow the subsequent off-screen PrePaint frame to run.
+  await runAndWaitForFrameUpdate(() => {
+    window.scrollTo({ top: 9000, behavior: 'instant' });
+  });
+
+  // Finish the animations while still off-screen and drop JS references once
+  // their finished promises settle.
+  await runAndWaitForFrameUpdate(async () => {
+    const animations = document.getAnimations();
+    for (const animation of animations) {
+      animation.finish();
+    }
+    await Promise.all(animations.map(a => a.finished));
+  });
+
+  // Collect the unreferenced finished animations.
+  await garbageCollect();
+
+  // Scroll back into view and repaint.
+  await runAndWaitForFrameUpdate(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+
+  document.documentElement.classList.remove('test-wait');
+};
+</script>
+</body>
+</html>

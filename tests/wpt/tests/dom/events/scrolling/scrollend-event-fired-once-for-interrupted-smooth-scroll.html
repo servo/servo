@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
+<title>scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#perform-a-scroll">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#eventdef-document-scrollend">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="scroll_support.js"></script>
+<style>
+  html {
+    height: 6000px;
+  }
+  #scroller {
+    width: 200px;
+    height: 200px;
+    overflow: auto;
+  }
+  #content {
+    height: 6000px;
+  }
+</style>
+<div id="scroller"><div id="content"></div></div>
+<script>
+  const firstTarget = 2000;
+  const finalTarget = 4000;
+
+  // Performing a scroll aborts an ongoing smooth scroll, and only a scroll that isn't interrupted emits scrollend. So
+  // interrupting a smooth scroll with another one fires a single scrollend, once the second scroll has finished.
+  async function testInterruptedSmoothScroll(t, scroller, eventTarget) {
+    await waitForCompositorReady();
+    await waitForScrollReset(t, scroller);
+
+    let scrollendCount = 0;
+    let scrollTopAtFirstScrollend = -1;
+    const scrollendListener = () => {
+      scrollendCount++;
+      if (scrollendCount == 1)
+        scrollTopAtFirstScrollend = scroller.scrollTop;
+    };
+    eventTarget.addEventListener('scrollend', scrollendListener);
+    t.add_cleanup(() => eventTarget.removeEventListener('scrollend', scrollendListener));
+
+    const firstScroll = new Promise(resolve => eventTarget.addEventListener('scroll', resolve, { once: true }));
+    scroller.scrollTo({ top: firstTarget, behavior: 'smooth' });
+    await firstScroll;
+    assert_implements_optional(scroller.scrollTop < firstTarget, 'The first scroll is smooth');
+
+    const scrollend = waitForScrollendEventNoTimeout(eventTarget);
+    scroller.scrollTo({ top: finalTarget, behavior: 'smooth' });
+    await scrollend;
+
+    assert_equals(scrollTopAtFirstScrollend, finalTarget, 'scrollend fires once the second scroll has finished');
+    assert_equals(scrollendCount, 1, 'scrollend fires once');
+  }
+
+  promise_test(async (t) => {
+    const scroller = document.getElementById('scroller');
+    await testInterruptedSmoothScroll(t, scroller, scroller);
+  }, 'Element: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll');
+
+  promise_test(async (t) => {
+    await testInterruptedSmoothScroll(t, document.scrollingElement, document);
+  }, 'Document: scrollend fires once, at the final position, when a smooth scroll is interrupted by another smooth scroll');
+</script>

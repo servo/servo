@@ -2,14 +2,14 @@
 <title>SVGPathElement.setPathData() with malformed segments</title>
 <link rel="help" href="https://w3c.github.io/svgwg/specs/paths/#__svg__SVGPathData__setPathData">
 <link rel="help" href="https://w3c.github.io/svgwg/specs/paths/#PathDataErrorHandling">
-<link rel="author" title="Virali Purbey" href="mailto:viralipurbey@microsoft.com">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="support/getPathData-helpers.js"></script>
 
 <svg></svg>
 <script>
-// Invalid segments (unknown type, wrong values count, non-finite values) and
+// Invalid segments (unknown type, wrong values count, non-finite values, arc
+// flags other than 0 or 1, a first segment that is not a moveto) and
 // everything after them are dropped (valid-prefix semantics).
 
 test(() => {
@@ -24,6 +24,7 @@ test(() => {
     { type: "M", values: [0, 0] },
     { type: "L", values: [10, 10] }
   ]);
+  assert_equals(path.getAttribute("d"), "M 0 0 L 10 10");
 }, "setPathData() with an unknown command letter truncates at that segment");
 
 test(() => {
@@ -37,6 +38,7 @@ test(() => {
   assert_path_data_equals(path.getPathData(), [
     { type: "M", values: [0, 0] }
   ]);
+  assert_equals(path.getAttribute("d"), "M 0 0");
 }, "setPathData() with extra values truncates at that segment");
 
 test(() => {
@@ -48,7 +50,36 @@ test(() => {
   assert_path_data_equals(path.getPathData(), [
     { type: "M", values: [0, 0] }
   ]);
+  assert_equals(path.getAttribute("d"), "M 0 0");
 }, "setPathData() with too few values truncates at that segment");
+
+const SEGMENT_VALUE_COUNTS = {
+  Z: 0, z: 0,
+  H: 1, h: 1, V: 1, v: 1,
+  M: 2, m: 2, L: 2, l: 2, T: 2, t: 2,
+  Q: 4, q: 4, S: 4, s: 4,
+  C: 6, c: 6,
+  A: 7, a: 7
+};
+
+for (const [type, count] of Object.entries(SEGMENT_VALUE_COUNTS)) {
+  for (const wrongCount of [count - 1, count + 1]) {
+    if (wrongCount < 0)
+      continue;
+    test(() => {
+      const path = createPath();
+      path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type, values: Array(wrongCount).fill(1) },
+        { type: "L", values: [30, 30] }
+      ]);
+      assert_path_data_equals(path.getPathData(), [
+        { type: "M", values: [0, 0] }
+      ]);
+      assert_equals(path.getAttribute("d"), "M 0 0");
+    }, `setPathData() drops ${type} with ${wrongCount} values along with the rest`);
+  }
+}
 
 test(() => {
   const path = createPath();
@@ -59,6 +90,7 @@ test(() => {
   assert_path_data_equals(path.getPathData(), [
     { type: "M", values: [0, 0] }
   ]);
+  assert_equals(path.getAttribute("d"), "M 0 0");
 }, "setPathData() with NaN truncates at that segment");
 
 test(() => {
@@ -70,7 +102,29 @@ test(() => {
   assert_path_data_equals(path.getPathData(), [
     { type: "M", values: [0, 0] }
   ]);
+  assert_equals(path.getAttribute("d"), "M 0 0");
 }, "setPathData() with Infinity truncates at that segment");
+
+for (const [description, segment] of [
+  ["-Infinity", { type: "L", values: [-Infinity, 10] }],
+  ["NaN as the last value of L", { type: "L", values: [10, NaN] }],
+  ["NaN as the last value of C", { type: "C", values: [1, 2, 3, 4, 5, NaN] }],
+  ["NaN as the arc rotation", { type: "A", values: [10, 10, NaN, 0, 1, 20, 20] }],
+  ["Infinity as the last value of A", { type: "A", values: [10, 10, 0, 0, 1, 20, Infinity] }]
+]) {
+  test(() => {
+    const path = createPath();
+    path.setPathData([
+      { type: "M", values: [0, 0] },
+      segment,
+      { type: "L", values: [30, 30] }
+    ]);
+    assert_path_data_equals(path.getPathData(), [
+      { type: "M", values: [0, 0] }
+    ]);
+    assert_equals(path.getAttribute("d"), "M 0 0");
+  }, `setPathData() with ${description} truncates at that segment`);
+}
 
 for (const [description, value] of [
   ["a non-numeric string", "a"],
@@ -112,6 +166,14 @@ const invalidInputs = [
   {
     description: "a Symbol coordinate",
     input: [{ type: "M", values: [Symbol(), 0] }]
+  },
+  {
+    // Web IDL converts the whole sequence before `setPathData()` checks any
+    // segment. "X" converts fine and is only rejected by `setPathData()` later.
+    // However, the third segment lacks the required values, which fails WebIDL conversion.
+    // So this throws, instead of stopping at "X" and setting `d` to "M 0 0".
+    description: "a segment without values after an invalid segment",
+    input: [{ type: "M", values: [0, 0] }, { type: "X", values: [] }, { type: "L" }]
   }
 ];
 
@@ -136,6 +198,7 @@ test(() => {
   assert_path_data_equals(path.getPathData(), [
     { type: "M", values: [0, 0] }
   ]);
+  assert_equals(path.getAttribute("d"), "M 0 0");
 }, "setPathData() rejects ClosePath with non-empty values");
 
 test(() => {
@@ -148,11 +211,29 @@ test(() => {
   assert_path_data_equals(path.getPathData(), [
     { type: "M", values: [0, 0] }
   ]);
+  assert_equals(path.getAttribute("d"), "M 0 0");
 }, "setPathData() rejects multi-character type strings");
+
+// The path segment `type` must be exactly one of the command letters: no trimming, no case or
+// Unicode folding.
+for (const type of [" L", "L ", "", "L\u0000", "\uFF2C", "\u212A"]) {
+  test(() => {
+    const path = createPath();
+    path.setPathData([
+      { type: "M", values: [0, 0] },
+      { type, values: [10, 10] },
+      { type: "L", values: [30, 30] }
+    ]);
+    assert_path_data_equals(path.getPathData(), [
+      { type: "M", values: [0, 0] }
+    ]);
+    assert_equals(path.getAttribute("d"), "M 0 0");
+  }, `setPathData() rejects the type ${JSON.stringify(type)}`);
+}
 
 for (const command of ["A", "a"]) {
   for (const [flagIndex, flagName] of [[3, "large-arc"], [4, "sweep"]]) {
-    for (const invalidValue of [-1, 0.5, 2]) {
+    for (const invalidValue of [-1, 0.5, 0.99999, 2, NaN]) {
       test(() => {
         const values = [10, 10, 0, 0, 1, 20, 20];
         values[flagIndex] = invalidValue;
@@ -165,8 +246,37 @@ for (const command of ["A", "a"]) {
         assert_path_data_equals(path.getPathData(), [
           { type: "M", values: [0, 0] }
         ]);
+        assert_equals(path.getAttribute("d"), "M 0 0");
       }, `setPathData() rejects ${command} ${flagName} flag ${invalidValue}`);
     }
+  }
+}
+
+// The path segment `values` property is a sequence<unrestricted float>, so Web
+// IDL rounds each number to a 32-bit float before `setPathData()` checks the arc
+// flags. 1.00000001 becomes exactly 1 and 1e-46 becomes 0, so both are valid flags
+// and are written to `d` as 1 and 0.
+for (const [flagIndex, flagName] of [[3, "large-arc"], [4, "sweep"]]) {
+  for (const [value, flag] of [[1.00000001, 1], [1e-46, 0]]) {
+    test(() => {
+      const values = [10, 10, 0, 0, 0, 20, 20];
+      values[flagIndex] = value;
+      const expected = [10, 10, 0, 0, 0, 20, 20];
+      expected[flagIndex] = flag;
+      const path = createPath();
+      path.setPathData([
+        { type: "M", values: [0, 0] },
+        { type: "A", values },
+        { type: "L", values: [30, 30] }
+      ]);
+        assert_path_data_equals(path.getPathData(), [
+          { type: "M", values: [0, 0] },
+          { type: "A", values: expected },
+          { type: "L", values: [30, 30] },
+        ]);
+      assert_equals(path.getAttribute("d"),
+          `M 0 0 A ${expected.join(" ")} L 30 30`);
+    }, `setPathData() accepts A ${flagName} flag ${value}, which is ${flag} as a float`);
   }
 }
 
@@ -178,9 +288,23 @@ test(() => {
     { type: "L", values: [10, 10] },
     { type: "L", values: [20, 20] }
   ]);
+  assert_path_data_equals(path.getPathData(), []);
   assert_equals(path.getAttribute("d"), null,
       "leading non-moveto removes the attribute");
 }, "setPathData() rejects a leading non-moveto segment");
+
+test(() => {
+  const path = createPath("M 99 99");
+  // Processing stops at the first invalid segment; a valid moveto after it is
+  // not used as a new start.
+  path.setPathData([
+    { type: "L", values: [10, 10] }, // Invalid: A path cannot start with a "lineto"!
+    { type: "M", values: [20, 20] },
+    { type: "L", values: [30, 30] }
+  ]);
+  assert_path_data_equals(path.getPathData(), []);
+  assert_equals(path.getAttribute("d"), null);
+}, "setPathData() does not skip a leading non-moveto to a later moveto");
 
 test(() => {
   const path = createPath("M 99 99");
@@ -188,6 +312,7 @@ test(() => {
   path.setPathData([
     { type: "M", values: [0] }
   ]);
+  assert_path_data_equals(path.getPathData(), []);
   assert_equals(path.getAttribute("d"), null,
       "malformed leading moveto removes the attribute");
 }, "setPathData() rejects a leading moveto with the wrong arity");
@@ -198,6 +323,10 @@ test(() => {
   path.setPathData([
     { type: "m", values: [5, 5] },
     { type: "l", values: [3, 4] }
+  ]);
+  assert_path_data_equals(path.getPathData(), [
+    { type: "m", values: [5, 5] },
+    { type: "l", values: [3, 4] },
   ]);
   assert_equals(path.getAttribute("d"), "m 5 5 l 3 4");
 }, "setPathData() accepts a leading relative moveto");

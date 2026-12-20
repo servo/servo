@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+  <meta charset="utf-8">
+  <title>Rotated overflow: hidden clip updates after CSS animation keyframe mutation or animation-name swap</title>
+  <link rel="help" href="https://drafts.csswg.org/css-animations-1/#animations">
+  <link rel="help" href="https://drafts.csswg.org/css-transforms-1/#transform-rendering">
+  <link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-hidden">
+  <link rel="match" href="transform-animation-update-rotated-clip-ref.html">
+  <meta name="fuzzy" content="maxDifference=0-2;totalPixels=0-400">
+  <script src="/common/reftest-wait.js"></script>
+  <script src="/web-animations/testcommon.js"></script>
+  <style id="sheet">
+    @keyframes slide-mutated {
+      0% { transform: translateX(0px); }
+      100% { transform: translateX(20px); }
+    }
+    @keyframes slide-swapped {
+      0% { transform: translateX(0px); }
+      100% { transform: translateX(20px); }
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(90deg); }
+    }
+    .slot {
+      display: inline-block;
+      padding: 90px 40px;
+    }
+    .rotator {
+      width: 160px;
+      height: 32px;
+      animation-duration: 1000000s;
+      animation-delay: -500000s;
+      animation-timing-function: cubic-bezier(0, 1, 1, 0);
+    }
+    #mutated {
+      animation-name: slide-mutated;
+    }
+    #swapped {
+      animation-name: slide-swapped;
+    }
+    .clip {
+      width: 160px;
+      height: 32px;
+      overflow: hidden;
+    }
+    .child {
+      position: relative;
+      left: -80px;
+      top: -80px;
+      width: 320px;
+      height: 192px;
+      background: red;
+      will-change: transform;
+    }
+    .safe {
+      position: relative;
+      left: 76px;
+      top: 76px;
+      width: 168px;
+      height: 40px;
+      background: green;
+    }
+  </style>
+</head>
+<body>
+  <div class="slot">
+    <div id="mutated" class="rotator">
+      <div class="clip"><div class="child"><div class="safe"></div></div></div>
+    </div>
+  </div>
+  <div class="slot">
+    <div id="swapped" class="rotator">
+      <div class="clip"><div class="child"><div class="safe"></div></div></div>
+    </div>
+  </div>
+  <script>
+    window.onload = async () => {
+      await waitForAllAnimations(document.getAnimations());
+      await waitForAnimationFrames(2);
+
+      // 1. Mutate @keyframes rule via CSSOM on running animation.
+      const sheet = document.getElementById('sheet').sheet;
+      const keyframesRule = sheet.cssRules[0];
+      keyframesRule.deleteRule('0%');
+      keyframesRule.deleteRule('100%');
+      keyframesRule.appendRule('0% { transform: rotate(0deg); }');
+      keyframesRule.appendRule('100% { transform: rotate(90deg); }');
+
+      // 2. Swap animation-name from axis-aligned to rotating keyframes.
+      document.getElementById('swapped').style.animationName = 'spin';
+
+      await waitForAllAnimations(document.getAnimations());
+      await waitForAnimationFrames(2);
+      takeScreenshot();
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Images: display-p3 two-color gradient, last row painted separately (reference)</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-repeat">
+<style>
+.frame { display: inline-block; border: 4px solid gray; }
+.top { width: 120px; height: 59px; background-image: linear-gradient(to bottom, color(display-p3 0 0.537 0.294) 0%, color(display-p3 0 1 0.276) 100%); }
+.bottom { width: 120px; height: 1px; background: linear-gradient(to bottom, color(display-p3 0 0.537 0.294) 0%, color(display-p3 0 1 0.276) 100%) 0 0 / 100% 59px no-repeat; }
+</style>
+</head>
+<body>
+<p>Test passes if the box inside the gray frame looks the same as in the reference: a vertical gradient from dark to bright green, whose last pixel row is dark green again.</p>
+<div class="frame"><div class="top"></div><div class="bottom"></div></div>
+</body>
+</html>

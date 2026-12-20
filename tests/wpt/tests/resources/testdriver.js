@@ -809,6 +809,54 @@
                 }
             },
             /**
+             * `browser <https://www.w3.org/TR/webdriver-bidi/#module-browser>`_ module.
+             */
+            browser: {
+                /**
+                 * Pre-configures how file and directory picker dialogs (such as
+                 * `<input type="file">`, `window.showOpenFilePicker()`,
+                 * `window.showSaveFilePicker()`, and
+                 * `window.showDirectoryPicker()`) are answered until changed or
+                 * reset. Matches the `browser.setFileDialogBehavior
+                 * <https://w3c.github.io/webdriver-bidi/#command-browser-setFileDialogBehavior>`_
+                 * WebDriver BiDi command.
+                 *
+                 * @example
+                 * await test_driver.bidi.browser.set_file_dialog_behavior({
+                 *     fileDialogBehavior: {
+                 *         type: "accept",
+                 *         paths: ["/path/to/file.txt"],
+                 *     },
+                 * });
+                 *
+                 * @example
+                 * await test_driver.bidi.browser.set_file_dialog_behavior({
+                 *     fileDialogBehavior: { type: "dismiss" },
+                 * });
+                 *
+                 * @example
+                 * await test_driver.bidi.browser.set_file_dialog_behavior({
+                 *     fileDialogBehavior: null,
+                 * });
+                 *
+                 * @param {object} params - Parameters for the command.
+                 * @param {null|object} params.fileDialogBehavior - The file
+                 * dialog behavior to set: `{type: "accept", paths: [...]}` to
+                 * select the given absolute paths, `{type: "dismiss"}` to
+                 * dismiss dialogs, or `null` to restore the default behavior.
+                 * @param {Array.<string>} [params.userContexts] - Optional list
+                 * of user context IDs to scope the behavior to. If omitted,
+                 * applies globally.
+                 * @returns {Promise<void>} Fulfilled after the file dialog
+                 * behavior is set, or rejected if the operation fails.
+                 */
+                set_file_dialog_behavior: function (params) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.browser.set_file_dialog_behavior(
+                        params);
+                }
+            },
+            /**
              * `browsingContext <https://www.w3.org/TR/webdriver-bidi/#module-browsingContext>`_ module.
              */
             browsing_context: {
@@ -2819,6 +2867,12 @@
                         throw new Error(
                             'bidi.bluetooth.descriptor_event_generated.on is not implemented by testdriver-vendor.js');
                     }
+                }
+            },
+            browser: {
+                async set_file_dialog_behavior() {
+                    throw new Error(
+                        "bidi.browser.set_file_dialog_behavior() is not implemented by testdriver-vendor.js");
                 }
             },
             browsing_context: {

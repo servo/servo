@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<title>CSS Masking: an opaque mask-clip: no-clip mask on an inline box</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-inline-ref.html">
+<meta name="assert" content="An opaque no-clip mask on an inline box renders the same as no mask.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+  .container {
+    position: absolute;
+    left: 60px;
+    width: 60px;
+    font: 20px/1 Ahem;
+    color: green;
+  }
+  .target {
+    position: relative;
+    background: lime;
+    box-shadow: 0 0 0 10px blue;
+    outline: 3px solid orange;
+    outline-offset: 13px;
+    isolation: isolate;
+    mask-image: image(black);
+    mask-clip: no-clip;
+  }
+  .child {
+    position: absolute;
+    top: -40px;
+    left: -40px;
+    width: 20px;
+    height: 20px;
+    background: purple;
+  }
+</style>
+<div class="container" style="top: 60px"><span class="target">XX<span class="child"></span></span></div>

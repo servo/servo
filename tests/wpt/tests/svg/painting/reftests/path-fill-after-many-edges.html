@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width">
+<title>A filled path drawn after paths with many edges</title>
+<link rel="help" href="https://svgwg.org/svg2-draft/painting.html#FillProperties">
+<link rel="match" href="path-fill-after-many-edges-ref.html">
+<style>body { margin: 0; }</style>
+<svg width="300" height="300" viewBox="0 0 100 100">
+  <g id="filler" fill="white"></g>
+  <path d="M20,50A30,30 0 0 1 80,50A30,30 0 0 1 20,50Z" fill="green"/>
+</svg>
+<script>
+  // White zigzag shapes on the white background: invisible, but they make the
+  // page draw a large number of path segments before the circle.
+  let d = "";
+  for (let i = 0; i < 4000; i++) {
+    const a = (i / 4000) * 2 * Math.PI;
+    const r = i % 2 ? 40 : 46;
+    d += (i ? "L" : "M") + (50 + r * Math.cos(a)).toFixed(3) + "," + (50 + r * Math.sin(a)).toFixed(3);
+  }
+  const filler = document.getElementById("filler");
+  for (let i = 0; i < 12; i++) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d + "Z");
+    filler.appendChild(path);
+  }
+</script>

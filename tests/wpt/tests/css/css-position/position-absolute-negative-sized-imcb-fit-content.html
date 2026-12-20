@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<title>An abspos box with width: fit-content sizes against the clamped inset-modified containing block</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#resolving-inset-overconstraint">
+<link rel="match" href="position-absolute-negative-sized-imcb-fit-content-ref.html">
+<meta name="assert" content="When the insets make the inset-modified containing block negative-sized, it is clamped to zero size before width: fit-content is resolved against it.">
+<style>
+.container { position: relative; width: 20px; height: 20px; }
+.abspos { position: absolute; inset: 18px; margin: -10px; width: fit-content; height: 20px; font-size: 0; background: green; }
+.item { display: inline-block; width: 10px; height: 10px; }
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div class="container">
+  <div class="abspos"><span class="item"></span> <span class="item"></span> <span class="item"></span></div>
+</div>

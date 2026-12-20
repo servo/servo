@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<style>
+  body { margin: 0; }
+  .box {
+    width: 100px;
+    height: 100px;
+    margin: 20px;
+    border-radius: 50%;
+    outline-offset: -15px;
+  }
+  .dashed {
+    outline: 10px dashed green;
+  }
+  .dotted {
+    outline: 10px dotted blue;
+  }
+  .double {
+    outline: 12px double purple;
+    outline-offset: -16px;
+  }
+  .relevant-edge {
+    outline: 10px dashed orange;
+  }
+</style>
+<div class="box dashed"></div>
+<div class="box dotted"></div>
+<div class="box double"></div>
+<div class="box relevant-edge"></div>

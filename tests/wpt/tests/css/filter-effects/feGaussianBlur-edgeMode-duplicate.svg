@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:h="http://www.w3.org/1999/xhtml" width="150" height="150" viewBox="0 0 150 150">
+  <title>feGaussianBlur edgeMode duplicate</title>
+  <h:link rel="help" href="https://www.w3.org/TR/filter-effects-1/#feGaussianBlurElement"/>
+  <h:link rel="match" href="reference/feGaussianBlur-edgeMode-duplicate-ref.svg"/>
+  <defs>
+    <filter id="blur" x="0%" y="0%" width="100%" height="100%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="15" edgeMode="duplicate"/>
+    </filter>
+  </defs>
+  <g filter="url(#blur)">
+    <rect x="0" y="0" width="75" height="150" fill="#ff3b30" />
+    <rect x="75" y="0" width="75" height="150" fill="#007aff" />
+  </g>
+</svg>

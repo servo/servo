@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow Test: adding containment to the root element stops overflow propagation from the body</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#overflow-propagation">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#contain-property">
+<link rel="match" href="overflow-body-propagation-dynamic-contain-001-ref.html">
+<meta name="assert" content="When the root element gets contain: style after layout, the body no longer propagates its overflow to the viewport, so the body gets its own scrollbars and the viewport has none.">
+<style>
+html {
+    background-color: white;
+}
+body {
+    overflow: scroll;
+    width: 100px;
+    height: 100px;
+    margin: 0;
+    background-color: green;
+}
+</style>
+<body>
+<script>
+document.body.offsetTop;
+document.documentElement.style.contain = "style";
+</script>
+</body>

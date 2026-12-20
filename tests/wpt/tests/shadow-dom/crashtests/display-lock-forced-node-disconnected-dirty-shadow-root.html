@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591294372">
+
+<div id="host"><span id="child">text</span></div>
+<div id="locker"></div>
+<script>
+const host = document.getElementById('host');
+const child = document.getElementById('child');
+const locker = document.getElementById('locker');
+const sr = host.attachShadow({mode: 'open'});
+sr.innerHTML = '<slot></slot>';
+document.body.offsetTop;
+
+host.remove();
+host.appendChild(document.createElement('div'));
+locker.style.contentVisibility = 'hidden';
+
+const range = document.createRange();
+range.setStart(child, 0);
+range.setEnd(child, 0);
+range.getBoundingClientRect();
+
+locker.style.contentVisibility = '';
+document.body.offsetTop;
+host.appendChild(document.createElement('div'));
+locker.style.contentVisibility = 'hidden';
+range.setEnd(child, 1);
+range.getBoundingClientRect();
+</script>

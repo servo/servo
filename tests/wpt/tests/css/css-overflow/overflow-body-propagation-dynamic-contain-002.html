@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html style="contain: style">
+<meta charset="utf-8">
+<title>CSS Overflow Test: removing containment from the root element restores overflow propagation from the body</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#overflow-propagation">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#contain-property">
+<link rel="match" href="overflow-body-propagation-dynamic-contain-002-ref.html">
+<meta name="assert" content="When the root element loses its containment after layout, the body propagates its overflow to the viewport again, so the viewport gets the scrollbars and the body has none.">
+<style>
+html {
+    background-color: white;
+}
+body {
+    overflow: scroll;
+    width: 100px;
+    height: 100px;
+    margin: 0;
+    background-color: green;
+}
+</style>
+<body>
+<script>
+document.body.offsetTop;
+document.documentElement.style.contain = "none";
+</script>
+</body>
+</html>

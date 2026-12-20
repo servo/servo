@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Rangegroup mutation and focus lifecycle</title>
+<link rel="help" href="https://open-ui.org/components/enhanced-range-input.explainer/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<body>
+<template id="focus-fixture">
+  <rangegroup tabindex="0">
+    <input type="range" disabled>
+    <fieldset><legend></legend><div><input type="range"></div></fieldset>
+  </rangegroup>
+</template>
+<template id="drag-fixture">
+  <div>
+    <input type="range" min="0" max="100" value="0" style="width: 200px">
+    <fieldset disabled><div></div></fieldset>
+  </div>
+</template>
+<script>
+function setupFixture(t, id) {
+  const root = document.getElementById(id).content.firstElementChild.cloneNode(true);
+  document.body.append(root);
+  t.add_cleanup(() => root.remove());
+  return root;
+}
+
+for (const mutation of ['disable-fieldset', 'remove-input', 'remove-wrapper']) {
+  for (const inShadowTree of [false, true]) {
+    promise_test(async t => {
+      const group = setupFixture(t, 'focus-fixture');
+      if (inShadowTree) {
+        const host = document.createElement('div');
+        document.body.append(host);
+        t.add_cleanup(() => host.remove());
+        host.attachShadow({mode: 'open'}).append(group);
+      }
+      const focusRoot = group.getRootNode();
+      const fieldset = group.querySelector('fieldset');
+      const input = fieldset.querySelector('input');
+      group.focus();
+      assert_equals(focusRoot.activeElement, group);
+      assert_true(group.matches(':enabled'));
+      if (mutation === 'disable-fieldset') {
+        fieldset.disabled = true;
+      } else if (mutation === 'remove-input') {
+        input.remove();
+      } else {
+        input.parentElement.remove();
+      }
+      assert_true(group.matches(':disabled'), 'Aggregate updates synchronously');
+      await new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      assert_not_equals(focusRoot.activeElement, group);
+    }, `${mutation} updates aggregate and focus in a ${inShadowTree ? 'shadow' : 'light'} tree`);
+  }
+}
+
+promise_test(async t => {
+  const group = setupFixture(t, 'focus-fixture');
+  const fieldset = group.querySelector('fieldset');
+  const legend = fieldset.querySelector('legend');
+  const input = fieldset.querySelector('input');
+  legend.append(input);
+  const replacement = document.createElement('legend');
+  replacement.innerHTML = '<input type="range">';
+  fieldset.append(replacement);
+  fieldset.disabled = true;
+  group.focus();
+  assert_equals(document.activeElement, group);
+  assert_true(group.matches(':enabled'));
+  assert_true(replacement.firstElementChild.matches(':disabled'));
+  legend.remove();
+  assert_true(group.matches(':enabled'));
+  assert_true(replacement.firstElementChild.matches(':enabled'));
+  assert_equals(document.activeElement, group);
+  await new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  assert_equals(document.activeElement, group, 'Focus survives the rendering update');
+}, 'Removing the first legend of a fieldset preserves focus on its enabled enclosing group');
+
+for (const mutation of ['disabled-attribute', 'first-legend']) {
+  promise_test(async t => {
+    const group = setupFixture(t, 'focus-fixture');
+    const fieldset = group.querySelector('fieldset');
+    const emptyLegend = document.createElement('legend');
+    if (mutation === 'first-legend') {
+      fieldset.querySelector('legend').append(fieldset.querySelector('input'));
+      fieldset.disabled = true;
+    }
+    group.focus();
+    assert_equals(document.activeElement, group);
+    assert_true(group.matches(':enabled'));
+    if (mutation === 'disabled-attribute') {
+      fieldset.disabled = true;
+    } else {
+      fieldset.prepend(emptyLegend);
+    }
+    assert_true(group.matches(':disabled'));
+    if (mutation === 'disabled-attribute') {
+      fieldset.disabled = false;
+    } else {
+      emptyLegend.remove();
+    }
+    assert_true(group.matches(':enabled'));
+    assert_equals(document.activeElement, group);
+    await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert_equals(document.activeElement, group);
+  }, `A temporary fieldset ${mutation} change preserves focus on its enabled enclosing group`);
+}
+
+promise_test(async t => {
+  const fixture = setupFixture(t, 'drag-fixture');
+  const owner = document.createElement('rangegroup');
+  owner.append(...fixture.childNodes);
+  fixture.append(owner);
+  const input = owner.querySelector('input');
+  const fieldset = owner.querySelector('fieldset');
+  const events = [];
+  input.addEventListener('change', () => events.push('change'));
+  const pointer = 'grouped-drag';
+  const rect = input.getBoundingClientRect();
+  try {
+    await new test_driver.Actions()
+        .addPointer(pointer, 'mouse')
+        .pointerMove(rect.left + 10, rect.top + rect.height / 2)
+        .pointerDown()
+        .pointerMove(rect.right - 10, rect.top + rect.height / 2, {duration: 100})
+        .send();
+    assert_greater_than(input.valueAsNumber, 0);
+    assert_array_equals(events, []);
+    fieldset.querySelector('div').moveBefore(input, null);
+    assert_true(input.matches(':disabled'));
+    // Re-enable before rendering-time blur, which can independently commit value.
+    owner.moveBefore(input, fieldset);
+    assert_true(input.matches(':enabled'));
+    assert_equals(document.activeElement, input);
+    const valueAfterMove = input.valueAsNumber;
+    const movedRect = input.getBoundingClientRect();
+    await new test_driver.Actions()
+        .addPointer(pointer, 'mouse')
+        .pointerMove(movedRect.left + 10, movedRect.top + movedRect.height / 2,
+            {duration: 100})
+        .send();
+    assert_equals(input.valueAsNumber, valueAfterMove);
+  } finally {
+    await new test_driver.Actions().addPointer(pointer, 'mouse').pointerUp().send();
+  }
+  assert_array_equals(events, []);
+}, 'Same-owner atomic moves cancel range dragging without firing a change event');
+
+promise_test(async t => {
+  const group = setupFixture(t, 'focus-fixture');
+  const input = group.querySelector('fieldset input');
+  input.focus();
+  for (const type of ['RANGE', 'range']) {
+    input.setAttribute('type', type);
+    assert_true(group.matches(':enabled'));
+    assert_equals(document.activeElement, input);
+    await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    assert_equals(document.activeElement, input, 'Focus survives the rendering update');
+  }
+}, 'Equivalent range type spellings preserve participation and focus');
+
+test(t => {
+  const group = setupFixture(t, 'focus-fixture');
+  const host = document.createElement('div');
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  const shadow = host.attachShadow({mode: 'open'});
+  const input = group.querySelector('fieldset input');
+  shadow.append(input);
+  group.disabled = true;
+  group.moveBefore(input, null);
+  assert_true(input.matches(':disabled'));
+  shadow.moveBefore(input, null);
+  assert_true(input.matches(':enabled'));
+}, 'Atomic moves across shadow roots update group-inherited disabledness');
+</script>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<body>
+<script>
+const params = new URLSearchParams(location.search);
+if (opener)
+  window.addEventListener("message", event => opener.postMessage(event.data, "*"), { once: true });
+window.addEventListener("load", () => {
+  if (params.has("meta")) {
+    const meta = document.createElement("meta");
+    meta.httpEquiv = "Content-Security-Policy";
+    meta.content = "upgrade-insecure-requests";
+    document.head.appendChild(meta);
+  }
+  const iframe = document.createElement("iframe");
+  iframe.src = params.get("src");
+  document.body.appendChild(iframe);
+});
+</script>

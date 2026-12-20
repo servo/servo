@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: Navigating the source fires change only if the tools change</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['before']));
+  const recorder = new ToolSourceRecorder(t, iframe.contentWindow);
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['before'],
+                      'The first update');
+
+  const loaded = new Promise(resolve => iframe.onload = resolve);
+  iframe.src = '/common/blank.html';
+  await loaded;
+  assert_array_equals(await recorder.nextUpdate(), [], 'tools');
+}, 'Navigating the source to a document without tools fires change with no ' +
+   'tools');
+
+for (const [description, origin] of [
+       ['same-origin', self.origin],
+       ['cross-site', HTTPS_NOTSAMESITE_ORIGIN],
+     ]) {
+  promise_test(async t => {
+    const iframe = await addFrame(t, toolsFrameUrl());
+    const recorder = new ToolSourceRecorder(
+        t, iframe.contentWindow, {fromOrigins: [HTTPS_NOTSAMESITE_ORIGIN]});
+
+    await navigateFrame(iframe, toolsFrameUrl(origin));
+    await sendCommand(iframe.contentWindow,
+                      {action: 'register', name: 'x', exposedTo: [self.origin]});
+    assert_array_equals(toolNames(await recorder.nextUpdate()), ['x'],
+                        'The first change is for the registration');
+    assert_equals(recorder.updates.length, 0, 'no other changes');
+  }, `A ${description} navigation between documents without tools fires no ` +
+     'change');
+}
+</script>
+</body>

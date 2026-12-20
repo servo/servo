@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Performance Paint Timing: PaintTimingMixin renderTime</title>
+<script src="../resources/utils.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+  setup({"hide_test_state": true});
+
+  promise_test(async t => {
+    assert_implements(window.PerformancePaintTiming, "Paint Timing isn't supported.");
+    assert_implements(
+      "paintTime" in window.PerformancePaintTiming.prototype,
+      "Paint Timing doesn't expose `paintTime`"
+    );
+
+    await new Promise(r => window.addEventListener('load', r));
+    await assertNoFirstContentfulPaint(t);
+
+    const img = document.createElement('img');
+    img.src = '../resources/circles.png';
+    document.body.append(img);
+
+    const reference_time = performance.now();
+    const entry = await new Promise(resolve => {
+      const observer = new PerformanceObserver(list => {
+        const [fcp] = list.getEntriesByName("first-contentful-paint");
+        if (fcp) {
+          observer.disconnect();
+          resolve(fcp);
+        }
+      });
+      observer.observe({type: "paint"});
+    });
+
+    assert_true(
+      "renderTime" in window.PerformancePaintTiming.prototype,
+      "PerformancePaintTiming should expose `renderTime` via PaintTimingMixin"
+    );
+    assert_equals(typeof entry.renderTime, "number", "renderTime should be a number");
+    assert_greater_than(entry.paintTime, reference_time);
+
+    const expectedRenderTime =
+      entry.presentationTime !== null ? entry.presentationTime : entry.paintTime;
+    assert_equals(
+      entry.renderTime,
+      expectedRenderTime,
+      "renderTime should equal presentationTime when non-null, otherwise paintTime"
+    );
+    assert_equals(
+      entry.startTime,
+      entry.renderTime,
+      "PerformancePaintTiming startTime should equal renderTime"
+    );
+
+    const json = entry.toJSON();
+    assert_equals(
+      json.renderTime,
+      entry.renderTime,
+      "toJSON().renderTime should match entry.renderTime"
+    );
+  }, "PerformancePaintTiming exposes renderTime via PaintTimingMixin and serializes it in toJSON()");
+</script>
+</body>

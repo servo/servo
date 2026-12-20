@@ -34,6 +34,13 @@
   </rangegroup>
 </template>
 
+<template id="owner-move-fixture">
+  <div>
+    <rangegroup id="source"><div><input type="range" disabled></div></rangegroup>
+    <rangegroup id="destination"></rangegroup>
+  </div>
+</template>
+
 <script>
 function setupFixture(t) {
   const form = document.importNode(
@@ -452,10 +459,16 @@ for (const tag of ['input', 'textarea']) {
 }
 
 test(t => {
+  const sourceDocument = document.implementation.createHTMLDocument();
   const otherDocument = document.implementation.createHTMLDocument();
-  const group = document.createElement('rangegroup');
-  const textarea = document.createElement('textarea');
+  const group = sourceDocument.createElement('rangegroup');
+  const textarea = sourceDocument.createElement('textarea');
   group.append(textarea);
+  assert_true(textarea.matches(':enabled'));
+  group.disabled = true;
+  assert_true(textarea.matches(':disabled'));
+  group.disabled = false;
+  assert_true(textarea.matches(':enabled'));
   otherDocument.adoptNode(group);
   assert_true(textarea.matches(':enabled'));
   group.disabled = true;
@@ -463,5 +476,38 @@ test(t => {
   group.disabled = false;
   assert_true(textarea.matches(':enabled'));
 }, 'Adopting a detached group activates disabledness checks in a fresh document');
+
+for (const atomic of [false, true]) {
+  for (const moveWrapper of [false, true]) {
+    test(t => {
+      const fixture = document.importNode(
+          document.getElementById('owner-move-fixture').content,
+          true).firstElementChild;
+      document.body.append(fixture);
+      t.add_cleanup(() => fixture.remove());
+      const source = fixture.querySelector('#source');
+      const destination = fixture.querySelector('#destination');
+      const input = fixture.querySelector('input');
+      const moved = moveWrapper ? input.parentElement : input;
+      assert_true(source.matches(':disabled'));
+      assert_true(destination.matches(':enabled'));
+      if (atomic) {
+        destination.moveBefore(moved, null);
+      } else {
+        destination.append(moved);
+      }
+      assert_true(source.matches(':enabled'));
+      assert_true(destination.matches(':disabled'));
+      assert_true(input.matches(':disabled'));
+      if (atomic) {
+        source.moveBefore(moved, null);
+      } else {
+        source.append(moved);
+      }
+      assert_true(source.matches(':disabled'));
+      assert_true(destination.matches(':enabled'));
+    }, `${atomic ? 'Atomic' : 'Ordinary'} cross-owner ${moveWrapper ? 'wrapper' : 'input'} moves invalidate both primed aggregates`);
+  }
+}
 
 </script>

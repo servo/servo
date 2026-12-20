@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Masking: clip-path box shape with corner-shape covering a box at a fractional position</title>
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-clip-path">
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#corner-shaping">
+<link rel="match" href="clip-path-fractional-position-ref.html">
+<meta name="assert" content="A clip-path that covers the whole box doesn't cut off the right or bottom edge of the box's background when the box has a fractional position and size.">
+<style>
+body { margin: 0; }
+.column { position: absolute; top: 0; }
+.column + .column { left: 200px; }
+.column > div { background: black; }
+.a { margin: 10.25px 0 0 8.25px; width: 120.28px; height: 20.28px; }
+.b { margin: 10.4px 0 0 8.4px; width: 120.4px; height: 20.4px; }
+.c { margin: 10.2px 0 0 8.2px; width: 120.15px; height: 20.15px; }
+.composited { will-change: transform; }
+.border-box { border-radius: 10px; corner-shape: square; clip-path: border-box; }
+.padding-box { border-radius: 10px; corner-shape: square; clip-path: padding-box; }
+.content-box { border-radius: 10px; corner-shape: square; clip-path: content-box; }
+.margin-box { border-radius: 10px; corner-shape: square; clip-path: margin-box; }
+</style>
+<div class="column">
+  <div class="a border-box"></div>
+  <div class="b border-box"></div>
+  <div class="c border-box"></div>
+  <div class="a padding-box"></div>
+  <div class="b padding-box"></div>
+  <div class="c padding-box"></div>
+  <div class="a content-box"></div>
+  <div class="b content-box"></div>
+  <div class="c content-box"></div>
+  <div class="a margin-box"></div>
+  <div class="b margin-box"></div>
+  <div class="c margin-box"></div>
+</div>
+<div class="column">
+  <div class="a border-box composited"></div>
+  <div class="b border-box composited"></div>
+  <div class="c border-box composited"></div>
+  <div class="a padding-box composited"></div>
+  <div class="b padding-box composited"></div>
+  <div class="c padding-box composited"></div>
+  <div class="a content-box composited"></div>
+  <div class="b content-box composited"></div>
+  <div class="c content-box composited"></div>
+  <div class="a margin-box composited"></div>
+  <div class="b margin-box composited"></div>
+  <div class="c margin-box composited"></div>
+</div>

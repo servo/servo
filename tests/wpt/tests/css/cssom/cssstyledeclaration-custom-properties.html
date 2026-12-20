@@ -16,4 +16,53 @@
     assert_equals(withCustom.length, withoutCustom.length + 1, "Should show up in .length");
     assert_equals(withCustom[withCustom.length - 1], "--foo", "Should be after all the non-custom properties");
   }, "Custom properties are included in computed style");
+
+  function customPropertyNames(style) {
+    return Array.from(style).filter(name => name.startsWith("--"));
+  }
+
+  test(t => {
+    const parent = document.body.appendChild(document.createElement("div"));
+    t.add_cleanup(() => parent.remove());
+    const child = parent.appendChild(document.createElement("div"));
+    const names = Array.from({ length: 10 }, (_, i) => "--p" + i);
+    for (const name of names) {
+      parent.style.setProperty(name, "1");
+    }
+
+    const parentStyle = getComputedStyle(parent);
+    const overridden = customPropertyNames(parentStyle)[0];
+    child.style.setProperty(overridden, "2");
+    const style = getComputedStyle(child);
+    assert_equals(style.getPropertyValue(overridden), "2");
+    assert_equals(style.length, parentStyle.length);
+    assert_array_equals(customPropertyNames(style).sort(), names.sort());
+  }, "Overriding an inherited custom property lists each name exactly once");
+
+  for (const count of [0, 10]) {
+    test(t => {
+      const parent = document.body.appendChild(document.createElement("div"));
+      t.add_cleanup(() => parent.remove());
+      const child = parent.appendChild(document.createElement("div"));
+      const grandchild = child.appendChild(document.createElement("div"));
+      parent.style.cssText = "--empty:; --keep: 1; --a: 1; --b: 2";
+      child.style.cssText = "--a: initial; --b: var(--missing)";
+      const names = ["--empty", "--keep"];
+      for (let i = 0; i < count; ++i) {
+        const name = "--p" + i;
+        parent.style.setProperty(name, "1");
+        child.style.setProperty(name, "2");
+        names.push(name);
+      }
+
+      const style = getComputedStyle(child);
+      assert_equals(style.length, getComputedStyle(parent).length - 2);
+      assert_array_equals(customPropertyNames(style).sort(), names.sort());
+
+      grandchild.style.setProperty("--a", "3");
+      const restored = getComputedStyle(grandchild);
+      assert_equals(restored.length, style.length + 1);
+      assert_array_equals(customPropertyNames(restored).sort(), [...names, "--a"].sort());
+    }, `Guaranteed-invalid custom properties are excluded with ${count} additional properties`);
+  }
 </script>

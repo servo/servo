@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Images: display-p3 linear-gradient keeps its colors when background-size makes it repeat</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-repeat">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-size">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#linear-gradients">
+<link rel="match" href="gradient-display-p3-repeat-ref.html">
+<meta name="assert" content="A display-p3 linear-gradient repeated in both directions paints the same color as a display-p3 background-color.">
+<style>
+.frame { display: inline-block; border: 4px solid gray; }
+.box { width: 120px; height: 60px; box-sizing: border-box; background: linear-gradient(color(display-p3 0 1 0), color(display-p3 0 1 0)) 0 0 / 20px 20px; }
+</style>
+</head>
+<body>
+<p>Test passes if the box inside the gray frame is one flat green, with no lines, squares or change of shade. On a wide gamut screen it is the saturated display-p3 green.</p>
+<div class="frame"><div class="box"></div></div>
+</body>
+</html>

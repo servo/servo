@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Highlight API Test: ::highlight text-decoration at fractional offsets</title>
+<link rel="help" href="https://drafts.csswg.org/css-highlight-api-1/#applicable-properties">
+<link rel="match" href="custom-highlight-painting-text-decoration-fractional-001-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="Highlight text decorations at fractional inline offsets should match element text decorations without clipping edge pixels.">
+<style>
+  .column {
+    display: inline-block;
+    width: 100px;
+    vertical-align: top;
+    font: 20px/2 Ahem;
+  }
+  ::highlight(h1),
+  ::highlight(h2),
+  ::highlight(h3) {
+    text-decoration-skip-ink: none;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 2px;
+  }
+  ::highlight(h1) {
+    text-decoration-line: underline;
+    text-decoration-color: red;
+    color: blue;
+  }
+  ::highlight(h2) {
+    text-decoration-line: line-through;
+    text-decoration-color: violet;
+    text-decoration-style: double;
+  }
+  ::highlight(h3) {
+    text-decoration-line: overline;
+    text-decoration-color: orange;
+    text-decoration-style: dotted;
+  }
+</style>
+<div id="container"></div>
+<script>
+  const highlights = [new Highlight(), new Highlight(), new Highlight()];
+  for (let h = 0; h < highlights.length; ++h) {
+    const column = document.createElement('div');
+    column.className = 'column';
+    document.getElementById('container').append(column);
+    for (let i = 1; i < 8; ++i) {
+      const row = document.createElement('div');
+      row.style.letterSpacing = `${i / 8}px`;
+      row.textContent = 'XXX';
+      column.append(row);
+      highlights[h].add(new StaticRange({
+        startContainer: row.firstChild,
+        startOffset: 1,
+        endContainer: row.firstChild,
+        endOffset: 2,
+      }));
+    }
+    CSS.highlights.set(`h${h + 1}`, highlights[h]);
+  }
+</script>

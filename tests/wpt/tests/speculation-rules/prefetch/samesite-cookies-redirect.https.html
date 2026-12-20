@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<title>SameSite cookies on prefetch requests with redirects</title>
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/cookies/resources/cookie-helper.sub.js"></script>
+<script src="../resources/utils.js"></script>
+<script src="resources/utils.sub.js"></script>
+
+<script>
+"use strict";
+
+setup(() => assertSpeculationRulesIsSupported());
+
+// Spec references:
+// - https://wicg.github.io/nav-speculation/prefetch.html#create-a-navigation-request
+// - https://httpwg.org/http-extensions/draft-ietf-httpbis-rfc6265bis.html#section-5.2
+
+async function runSameSiteRedirectTest(
+    t, value, buildPrefetchUrl, expectedStatus) {
+  await test_driver.delete_all_cookies();
+  t.add_cleanup(() => test_driver.delete_all_cookies());
+
+  const response = await credFetch(`/cookies/resources/setSameSite.py?${value}`);
+  assert_true(response.ok, "setSameSite.py should succeed");
+
+  const agent = await spawnWindow(t);
+  const finalUrl = agent.getExecutorURL({ executor: 'cookies.py', page: 2 });
+  const prefetchUrl = buildPrefetchUrl(finalUrl);
+
+  await agent.forceSinglePrefetchAndWaitForStatus(prefetchUrl);
+  await agent.navigate(prefetchUrl, { expectedDestinationUrl: finalUrl });
+
+  assert_prefetched(await agent.getRequestHeaders(), "must be prefetched");
+  const requestCookies = await agent.getRequestCookies();
+  verifySameSiteCookieState(expectedStatus, value, requestCookies);
+}
+
+promise_test(async t => {
+  await runSameSiteRedirectTest(
+      t,
+      'no-redirect',
+      finalUrl => finalUrl,
+      SameSiteStatus.STRICT);
+}, 'SameSite cookies on same-origin prefetch without redirect');
+
+promise_test(async t => {
+  await runSameSiteRedirectTest(
+      t,
+      'same-origin-redirect',
+      finalUrl => {
+        const nextUrl = new URL('/common/redirect.py', location.href);
+        nextUrl.searchParams.set('location', finalUrl);
+        return nextUrl;
+      },
+      SameSiteStatus.STRICT);
+}, 'SameSite cookies on same-origin redirect to same-origin');
+
+promise_test(async t => {
+  await runSameSiteRedirectTest(
+      t,
+      'same-site-redirect',
+      finalUrl => {
+        const nextUrl = new URL('/common/redirect.py', location.href);
+        nextUrl.hostname = get_host_info().REMOTE_HOST;
+        nextUrl.searchParams.set('location', finalUrl);
+        return nextUrl;
+      },
+      SameSiteStatus.STRICT);
+}, 'SameSite cookies on same-site redirect to same-origin');
+
+promise_test(async t => {
+  await runSameSiteRedirectTest(
+      t,
+      'cross-site-redirect',
+      finalUrl => {
+        const nextUrl = new URL('/common/redirect.py', location.href);
+        nextUrl.hostname = get_host_info().NOTSAMESITE_HOST;
+        nextUrl.searchParams.set('location', finalUrl);
+        return nextUrl;
+      },
+      SameSiteStatus.LAX);
+}, 'SameSite cookies on cross-site redirect to same-origin');
+
+promise_test(async t => {
+  await runSameSiteRedirectTest(
+      t,
+      'same-to-cross-to-same-redirect',
+      finalUrl => {
+        const crossSiteRedirectUrl = new URL('/common/redirect.py', location.href);
+        crossSiteRedirectUrl.hostname = get_host_info().NOTSAMESITE_HOST;
+        crossSiteRedirectUrl.searchParams.set('location', finalUrl);
+        const nextUrl = new URL('/common/redirect.py', location.href);
+        nextUrl.searchParams.set('location', crossSiteRedirectUrl);
+        return nextUrl;
+      },
+      SameSiteStatus.LAX);
+}, 'SameSite cookies on same-origin redirect to cross-site redirect to same-origin');
+</script>

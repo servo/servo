@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Images: display-p3 green box (reference)</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#background-repeat">
+<style>
+.frame { display: inline-block; border: 4px solid gray; }
+.box { width: 120px; height: 60px; background-color: color(display-p3 0 1 0); }
+</style>
+</head>
+<body>
+<p>Test passes if the box inside the gray frame is one flat green, with no lines, squares or change of shade. On a wide gamut screen it is the saturated display-p3 green.</p>
+<div class="frame"><div class="box"></div></div>
+</body>
+</html>

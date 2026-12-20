@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Auto-placed, clamped, and explicitly placed nested subgrids</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#track-sizing">
+<link rel="match" href="nested-subgrid-auto-and-explicit-placement-ref.html">
+<meta name="assert" content="Auto-placed and clamped leaves inside auto-placed nested subgrids contribute across their candidate bounds, while an explicitly placed nested regular grid subgrid only sizes its explicit tracks.">
+<style>
+  .root {
+    display: inline-grid;
+    grid-template-columns: 20px repeat(3, minmax(10px, max-content)) 20px;
+    margin: 4px;
+    border: 2px solid black;
+    vertical-align: top;
+    background: lightgray;
+  }
+  .lanes {
+    display: grid-lanes;
+    fit-tolerance: 0;
+  }
+  .grid {
+    display: grid;
+  }
+  .leaf {
+    height: 20px;
+    background: teal;
+  }
+  .leaf-alt {
+    height: 20px;
+    background: navy;
+  }
+  .marker {
+    grid-row: 2;
+    height: 20px;
+  }
+  .t1 { background: red; }
+  .t2 { background: orange; }
+  .t3 { background: green; }
+  .t4 { background: blue; }
+  .t5 { background: purple; }
+</style>
+
+<!-- Auto-placed leaf inside an auto-placed nested regular grid subgrid -->
+<div class="root">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf" style="width: 60px"></div>
+    </div>
+  </div>
+  <div class="marker t1" style="grid-column: 1"></div>
+  <div class="marker t2" style="grid-column: 2"></div>
+  <div class="marker t3" style="grid-column: 3"></div>
+  <div class="marker t4" style="grid-column: 4"></div>
+  <div class="marker t5" style="grid-column: 5"></div>
+</div>
+
+<!-- Over-spanning leaf clamped to its auto-placed nested grid-lanes subgrid span -->
+<div class="root">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="lanes" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf" style="grid-column: span 5; width: 80px"></div>
+    </div>
+  </div>
+  <div class="marker t1" style="grid-column: 1"></div>
+  <div class="marker t2" style="grid-column: 2"></div>
+  <div class="marker t3" style="grid-column: 3"></div>
+  <div class="marker t4" style="grid-column: 4"></div>
+  <div class="marker t5" style="grid-column: 5"></div>
+</div>
+
+<!-- Explicitly placed nested regular grid subgrid alongside an auto-placed sibling -->
+<div class="root">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: 3 / span 1">
+      <div class="leaf-alt" style="grid-column: 1; width: 80px"></div>
+    </div>
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf" style="grid-column: 1; width: 50px"></div>
+    </div>
+  </div>
+  <div class="marker t1" style="grid-column: 1"></div>
+  <div class="marker t2" style="grid-column: 2"></div>
+  <div class="marker t3" style="grid-column: 3"></div>
+  <div class="marker t4" style="grid-column: 4"></div>
+  <div class="marker t5" style="grid-column: 5"></div>
+</div>

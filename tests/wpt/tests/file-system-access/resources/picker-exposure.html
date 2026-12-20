@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+'use strict';
+
+// Reports to the parent window whether this document is a secure context and
+// which of the `method` query parameters are exposed on its global.
+const methods = new URLSearchParams(location.search).getAll('method');
+parent.postMessage(
+    {
+      isSecureContext: self.isSecureContext,
+      exposed:
+          Object.fromEntries(methods.map(method => [method, method in self])),
+    },
+    '*');
+</script>

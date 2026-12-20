@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Inserting into a document when an unload handler gives the document an element</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-node-ensure-pre-insertion-validity">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+function createElementWithUnloadingIframe(t, doc) {
+  return new Promise(resolve => {
+    const element = document.createElement("div");
+    const iframe = element.appendChild(document.createElement("iframe"));
+    iframe.allow = "unload";
+    iframe.srcdoc = "iframe";
+    iframe.onload = t.step_func(() => {
+      iframe.contentWindow.addEventListener("unload", () => doc.appendChild(doc.createElement("x")));
+      resolve(element);
+    });
+    document.body.appendChild(element);
+    t.add_cleanup(() => element.remove());
+  });
+}
+
+const tests = [
+  ["append()", (doc, element) => doc.append(element)],
+  ["prepend()", (doc, element) => doc.prepend(element)],
+  ["replaceChildren()", (doc, element) => doc.replaceChildren(element)],
+  ["appendChild()", (doc, element) => doc.appendChild(element)],
+  ["insertBefore()", (doc, element) => doc.insertBefore(element, doc.firstChild)],
+  ["insertBefore() with a null child", (doc, element) => doc.insertBefore(element, null)],
+  ["before()", (doc, element) => doc.firstChild.before(element)],
+  ["after()", (doc, element) => doc.firstChild.after(element)],
+];
+
+for (const [name, insert] of tests) {
+  promise_test(async t => {
+    const doc = document.implementation.createDocument(null, null);
+    doc.appendChild(doc.createComment("comment"));
+    const element = await createElementWithUnloadingIframe(t, doc);
+    assert_throws_dom("HierarchyRequestError", () => insert(doc, element));
+    assert_equals(doc.childElementCount, 1, "document has a single element child");
+    assert_equals(doc.documentElement.localName, "x", "document element was added by the unload handler");
+    assert_equals(element.parentNode, null, "element was removed from its old parent");
+  }, `Document ${name} when an unload handler appends an element to the document`);
+}
+</script>

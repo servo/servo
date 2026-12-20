@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: hit testing border-shape protrusions</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { margin: 0; }
+  .target {
+    width: 100px;
+    height: 100px;
+    border-shape: polygon(0 0, 180px 50px, 0 100px) border-box;
+    background: green;
+  }
+  #layered {
+    position: relative;
+  }
+  #overflow-hidden {
+    overflow: hidden;
+  }
+  img.target {
+    display: block;
+  }
+  #multicol {
+    columns: 2;
+    column-gap: 100px;
+    column-fill: auto;
+    width: 300px;
+    height: 100px;
+  }
+  #fragmented-overflow-clip {
+    width: 100px;
+    height: 200px;
+    overflow: clip;
+    border-shape: polygon(0 0, 180px 50px, 0 100px) border-box;
+    background: green;
+  }
+</style>
+<div id="plain" class="target"></div>
+<div id="layered" class="target"></div>
+<img id="replaced" class="target" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100' height='100' fill='blue'/></svg>">
+<div id="overflow-hidden" class="target"></div>
+<div id="multicol"><div id="fragmented-overflow-clip"></div></div>
+<script>
+  test(() => {
+    const plain = document.getElementById('plain');
+    // (150, 50) is outside the 100x100 border box, inside the polygon protrusion.
+    assert_equals(document.elementFromPoint(150, 50), plain);
+    // (150, 10) is outside the polygon.
+    assert_not_equals(document.elementFromPoint(150, 10), plain);
+  }, 'hit-testing hits non-layered border-shape protrusion');
+
+  test(() => {
+    const layered = document.getElementById('layered');
+    assert_equals(document.elementFromPoint(150, 150), layered);
+    assert_not_equals(document.elementFromPoint(150, 110), layered);
+  }, 'hit-testing hits layered border-shape protrusion');
+
+  test(() => {
+    const replaced = document.getElementById('replaced');
+    assert_equals(document.elementFromPoint(150, 250), replaced);
+    assert_not_equals(document.elementFromPoint(150, 210), replaced);
+  }, 'hit-testing hits replaced element border-shape protrusion');
+
+  test(() => {
+    const overflowHidden = document.getElementById('overflow-hidden');
+    assert_equals(document.elementFromPoint(150, 350), overflowHidden);
+    assert_not_equals(document.elementFromPoint(150, 310), overflowHidden);
+  }, 'hit-testing hits overflow:hidden border-shape protrusion');
+
+  test(() => {
+    const fragmented = document.getElementById('fragmented-overflow-clip');
+    // First column is at x=[0, 100], y=[400, 500]; protrusion extends to x=180.
+    assert_equals(document.elementFromPoint(150, 450), fragmented);
+    assert_not_equals(document.elementFromPoint(150, 410), fragmented);
+    // Second column is at x=[200, 300], y=[400, 500]; protrusion extends to x=380.
+    assert_equals(document.elementFromPoint(350, 450), fragmented);
+    assert_not_equals(document.elementFromPoint(350, 410), fragmented);
+  }, 'hit-testing hits fragmented overflow:clip border-shape protrusion');
+</script>

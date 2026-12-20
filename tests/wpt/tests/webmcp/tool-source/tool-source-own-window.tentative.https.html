@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: A document can track the tools of its own window</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const recorder = new ToolSourceRecorder(t, window);
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await window.toolManager.registerTool(
+      {name: 'own', execute: () => 'result'},
+      {signal: controller.signal});
+  const tools = await recorder.nextUpdate();
+  assert_equals(recorder.toolSource.source, window, 'source');
+  assert_array_equals(toolNames(tools), ['own']);
+  assert_equals(tools[0].source, window, 'tool source');
+}, 'A document can track the tools of its own window');
+</script>
+</body>

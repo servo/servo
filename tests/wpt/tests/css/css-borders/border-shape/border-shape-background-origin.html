@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>border-shape: background-origin is unchanged when a circular border edge protrudes at the top and left of the border box</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="match" href="border-shape-background-origin-ref.html">
+<meta name="fuzzy" content="maxDifference=0-120;totalPixels=0-8000">
+<style>
+  body { margin: 0; }
+  .test {
+    position: absolute;
+    box-sizing: border-box;
+    width: 240px;
+    height: 240px;
+    border: 20px solid rgba(128, 0, 128, 0.5);
+    padding: 30px;
+    /* The outer circle has a radius of 120px and is centered at 25% 25% of the border box, so it extends beyond the border box. The inner circle is 20px smaller. */
+    border-shape: circle(50% at 25% 25%) circle(100px at 25% 25%) border-box;
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60'><rect fill='green' width='60' height='60'/></svg>");
+    background-size: 60px 60px;
+    background-repeat: no-repeat;
+    background-color: lightblue;
+  }
+  .padding-origin { left: 80px; top: 80px; }
+  .border-origin { left: 340px; top: 80px; background-origin: border-box; }
+  .content-origin { left: 80px; top: 340px; background-origin: content-box; }
+  .position-offset { left: 340px; top: 340px; background-position: 30px 50px; }
+</style>
+<div class="test padding-origin"></div>
+<div class="test border-origin"></div>
+<div class="test content-origin"></div>
+<div class="test position-offset"></div>

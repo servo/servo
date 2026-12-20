@@ -36,7 +36,7 @@ promise_test(async () => {
 }, 'blob: URL');
 
 promise_test(async () => {
-  const img = await loadImage(svgURL('bitmap-property'), { attach: true, style: 'link-parameters: param(--right, fuchsia)' });
+  const img = await loadImage(svgURL('bitmap-property'), { attach: true, style: 'link-parameters: param(--right: fuchsia)' });
   assertNoView(await drawnBitmap(img), FUCHSIA);
 }, 'link-parameters on the <img>');
 

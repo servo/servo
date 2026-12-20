@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: hit testing clipped children of an element with border-shape</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip">
+<meta name="assert" content="With overflow clipping, children are clipped to the border-shape, so points inside the border box but outside the border-shape don't hit the element or its children.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body {
+    margin: 0;
+    padding-top: 300px;
+  }
+  .target {
+    position: absolute;
+    left: 20px;
+    box-sizing: content-box;
+    width: 200px;
+    height: 100px;
+    border: 10px solid purple;
+    background: green;
+    /* The circle covers the left of the 220x120 border box, and the right of the border box is outside of it. */
+    border-shape: circle(50px at 25% 50%);
+  }
+  #clip { top: 20px; overflow: clip; }
+  #hidden { top: 20px; left: 260px; overflow: hidden; }
+  #auto { top: 160px; overflow: auto; }
+  #scroll { top: 160px; left: 260px; overflow: scroll; }
+  .child {
+    width: 100%;
+    height: 100%;
+    background: lightblue;
+  }
+</style>
+<div class="target" id="clip"><div class="child" id="clip-child"></div></div>
+<div class="target" id="hidden"><div class="child" id="hidden-child"></div></div>
+<div class="target" id="auto"><div class="child" id="auto-child"></div></div>
+<div class="target" id="scroll"><div class="child" id="scroll-child"></div></div>
+<script>
+  // Points relative to the border box of each target: one inside the circle, one inside the border box but outside the circle.
+  const insideShape = { x: 60, y: 60 };
+  const outsideShape = { x: 170, y: 60 };
+
+  function pointFor(target, offset) {
+    const rect = target.getBoundingClientRect();
+    return { x: rect.left + offset.x, y: rect.top + offset.y };
+  }
+
+  for (const id of ['clip', 'hidden', 'auto', 'scroll']) {
+    const target = document.getElementById(id);
+    const child = document.getElementById(`${id}-child`);
+    const overflow = getComputedStyle(target).overflow;
+
+    test(() => {
+      const { x, y } = pointFor(target, insideShape);
+      assert_equals(document.elementFromPoint(x, y), child);
+    }, `overflow: ${overflow}: a point inside the border-shape hits the child`);
+
+    test(() => {
+      const { x, y } = pointFor(target, outsideShape);
+      const hit = document.elementFromPoint(x, y);
+      assert_not_equals(hit, child, 'child');
+      assert_not_equals(hit, target, 'target');
+    }, `overflow: ${overflow}: a point inside the border box but outside the border-shape hits neither the element nor its child`);
+  }
+</script>

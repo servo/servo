@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .root {
+    display: inline-grid;
+    margin: 4px;
+    border: 2px solid black;
+    vertical-align: top;
+    background: lightgray;
+  }
+  /* The fixed 60px track is the leaf's contribution from the other candidate
+     placement of its auto-placed grid-lanes subgrid in the test. */
+  .cols-ltr {
+    grid-template-columns: 20px 10px max-content 60px 20px;
+  }
+  .cols-rtl {
+    grid-template-columns: 20px max-content 60px 10px 20px;
+  }
+  .grid {
+    display: grid;
+  }
+  .rtl {
+    direction: rtl;
+  }
+  .leaf-col {
+    width: 60px;
+    height: 20px;
+    background: teal;
+  }
+  .marker-col {
+    grid-row: 2;
+    height: 20px;
+  }
+  .t1 { background: red; }
+  .t2 { background: orange; }
+  .t3 { background: green; }
+  .t4 { background: blue; }
+  .t5 { background: purple; }
+</style>
+
+<div class="root cols-ltr">
+  <div class="grid" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf-col" style="grid-column: 2"></div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+  <div class="marker-col t4" style="grid-column: 4"></div>
+  <div class="marker-col t5" style="grid-column: 5"></div>
+</div>
+
+<div class="root cols-rtl">
+  <div class="grid" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid rtl" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf-col" style="grid-column: 2"></div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+  <div class="marker-col t4" style="grid-column: 4"></div>
+  <div class="marker-col t5" style="grid-column: 5"></div>
+</div>
+
+<div class="root cols-ltr">
+  <div class="grid" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="grid" style="grid-template-columns: subgrid; grid-column: 2">
+        <div class="leaf-col" style="grid-column: 1"></div>
+      </div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+  <div class="marker-col t4" style="grid-column: 4"></div>
+  <div class="marker-col t5" style="grid-column: 5"></div>
+</div>

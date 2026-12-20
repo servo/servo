@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>drawElementImage does not use cross-origin feImages inside masks after drawable state is toggled</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <script src='/resources/testharness.js'></script>
+  <script src='/resources/testharnessreport.js'></script>
+  <script src='/html/canvas/resources/canvas-tests.js'></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+</head>
+
+<body>
+  <canvas id="canvas" width="100" height="400" content=drawable>
+    <svg width="0" height="0">
+      <defs>
+        <filter id="filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <filter id="filter-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <mask id="mask-same" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-same)">x</text>
+        </mask>
+        <mask id="mask-cross" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-cross)">x</text>
+        </mask>
+      </defs>
+    </svg>
+    <svg drawable id="child" width="100" height="400">
+      <defs>
+        <filter id="filter-descendant-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <filter id="filter-descendant-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <mask id="mask-descendant-same" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-descendant-same)">x</text>
+        </mask>
+        <mask id="mask-descendant-cross" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-descendant-cross)">x</text>
+        </mask>
+      </defs>
+      <svg x="0" y="0" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(30, 130, 230)" mask="url(#mask-same)"/>
+      </svg>
+      <svg x="0" y="100" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(40, 140, 240)" mask="url(#mask-cross)"/>
+      </svg>
+      <svg x="0" y="200" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(50, 150, 250)" mask="url(#mask-descendant-same)"/>
+      </svg>
+      <svg x="0" y="300" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(60, 160, 250)" mask="url(#mask-descendant-cross)"/>
+      </svg>
+    </svg>
+  </canvas>
+
+  <script>
+    function waitForFrames() {
+      return new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    }
+
+    function drawAndCheck(description) {
+      const child = document.getElementById('child');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'blue';
+      ctx.fillRect(0, 0, 100, 400);
+      ctx.drawElementImage(child, 0, 0);
+
+      // Fetch all pixel data once to avoid multiple slow readbacks.
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+      let pixel = _getPixelFromImageData(imgData, 50, 50);
+      assert_array_equals(pixel, [30, 130, 230, 255],
+          `${description}: same origin filter image in sibling mask should be drawn`);
+
+      pixel = _getPixelFromImageData(imgData, 50, 150);
+      assert_array_equals(pixel, [0, 0, 255, 255],
+          `${description}: cross origin filter image in sibling mask should not be drawn`);
+
+      pixel = _getPixelFromImageData(imgData, 50, 250);
+      assert_array_equals(pixel, [50, 150, 250, 255],
+          `${description}: same origin filter image in descendant mask should be drawn`);
+
+      pixel = _getPixelFromImageData(imgData, 50, 350);
+      assert_array_equals(pixel, [0, 0, 255, 255],
+          `${description}: cross origin filter image in descendant mask should not be drawn`);
+    }
+
+    window.onload = () => {
+      promise_test(async function(t) {
+        const child = document.getElementById('child');
+
+        await waitForCanvasPaint(canvas);
+        drawAndCheck('initial');
+
+        // Remove and re-add the drawable attribute on the drawn element.
+        child.removeAttribute('drawable');
+        await waitForFrames();
+        child.setAttribute('drawable', '');
+        await waitForCanvasPaint(canvas);
+        drawAndCheck('after drawable toggled');
+
+        // Remove and re-add content=drawable on the canvas.
+        canvas.removeAttribute('content');
+        await waitForFrames();
+        canvas.setAttribute('content', 'drawable');
+        await waitForCanvasPaint(canvas);
+        drawAndCheck('after canvas content toggled');
+      });
+    }
+  </script>
+</body>
+</html>

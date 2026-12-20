@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Shadow DOM: Event.target is retargeted while activation behavior runs</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-event-dispatch">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+"use strict";
+
+// Activation behavior runs after the click event has been dispatched along
+// its path, so script it runs (here, listeners for the checkbox's input and
+// change events) must see the click event's target retargeted against the
+// document, never the checkbox inside the shadow tree.
+for (const mode of ["open", "closed"]) {
+  test(t => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    t.add_cleanup(() => host.remove());
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    host.attachShadow({mode}).append(checkbox);
+
+    let clickEvent = null;
+    const onClick = e => { clickEvent = e; };
+    document.addEventListener("click", onClick);
+    t.add_cleanup(() => document.removeEventListener("click", onClick));
+
+    const seen = [];
+    const onInput = () => seen.push(["input", clickEvent.target, clickEvent.srcElement]);
+    document.addEventListener("input", onInput);
+    t.add_cleanup(() => document.removeEventListener("input", onInput));
+    checkbox.addEventListener(
+        "change", () => seen.push(["change", clickEvent.target, clickEvent.srcElement]));
+
+    checkbox.click();
+
+    assert_true(checkbox.checked, "activation behavior ran");
+    assert_array_equals(seen.map(([type]) => type), ["input", "change"]);
+    for (const [type, target, srcElement] of seen) {
+      assert_equals(target, host,
+                    `click event's target seen from the ${type} listener`);
+      assert_equals(srcElement, host,
+                    `click event's srcElement seen from the ${type} listener`);
+    }
+    assert_equals(clickEvent.target, host,
+                  "click event's target after dispatch");
+    assert_equals(clickEvent.srcElement, host,
+                  "click event's srcElement after dispatch");
+  }, `Event.target is retargeted while activation behavior runs (${mode})`);
+
+  // Clicking an element whose default event handler dispatches DOMActivate
+  // must also expose the retargeted target to DOMActivate listeners.
+  test(t => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    t.add_cleanup(() => host.remove());
+    const inner = document.createElement("div");
+    host.attachShadow({mode}).append(inner);
+
+    let clickEvent = null;
+    const onClick = e => { clickEvent = e; };
+    document.addEventListener("click", onClick);
+    t.add_cleanup(() => document.removeEventListener("click", onClick));
+
+    const seen = [];
+    const onDOMActivate = () => {
+      seen.push([clickEvent.target, clickEvent.srcElement]);
+    };
+    document.addEventListener("DOMActivate", onDOMActivate);
+    t.add_cleanup(() => document.removeEventListener("DOMActivate", onDOMActivate));
+
+    inner.click();
+
+    assert_equals(seen.length, 1, "DOMActivate listener ran");
+    const [target, srcElement] = seen[0];
+    assert_equals(target, host,
+                  "click event's target seen from the DOMActivate listener");
+    assert_equals(srcElement, host,
+                  "click event's srcElement seen from the DOMActivate listener");
+    assert_equals(clickEvent.target, host,
+                  "click event's target after dispatch");
+    assert_equals(clickEvent.srcElement, host,
+                  "click event's srcElement after dispatch");
+  }, `Event.target is retargeted during DOMActivate (${mode})`);
+}
+
+// A non-composed event dispatched in a shadow tree does not leave it, so its
+// target is cleared before activation behavior runs.
+test(t => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  host.attachShadow({mode: "open"}).append(checkbox);
+
+  let clickEvent = null;
+  checkbox.addEventListener("click", e => { clickEvent = e; });
+  const seen = [];
+  checkbox.addEventListener("input", () => seen.push(clickEvent.target));
+
+  checkbox.dispatchEvent(
+      new MouseEvent("click", {bubbles: true, composed: false}));
+
+  assert_true(checkbox.checked, "activation behavior ran");
+  assert_array_equals(seen, [null],
+                      "click event's target seen from the input listener");
+  assert_equals(clickEvent.target, null,
+                "click event's target after dispatch");
+}, "Event.target of a non-composed event is null while activation behavior " +
+   "runs");
+
+// The dispatch flag is unset before activation behavior runs, so script it
+// runs can dispatch the same event again; listeners of that dispatch must see
+// the usual, shadow-adjusted target.
+test(t => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  const shadowRoot = host.attachShadow({mode: "open"});
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  const inner = document.createElement("div");
+  shadowRoot.append(checkbox, inner);
+
+  let clickEvent = null;
+  const onClick = e => { clickEvent ??= e; };
+  document.addEventListener("click", onClick);
+  t.add_cleanup(() => document.removeEventListener("click", onClick));
+
+  let innerTarget = null;
+  let targetInChange = null;
+  inner.addEventListener("click", e => { innerTarget = e.target; });
+  checkbox.addEventListener("input", () => inner.dispatchEvent(clickEvent));
+  checkbox.addEventListener("change", () => {
+    targetInChange = clickEvent.target;
+  });
+
+  checkbox.click();
+
+  assert_true(checkbox.checked, "activation behavior ran");
+  assert_equals(innerTarget, inner,
+                "target seen from a listener of the nested dispatch");
+  assert_equals(targetInChange, host,
+                "target seen in subsequent activation behavior after nested dispatch");
+}, "Event.target is shadow-adjusted when the event is dispatched again from " +
+   "activation behavior");
+
+// Dispatching the same event to a non-Node EventTarget from activation
+// behavior exposes that EventTarget to its listeners.
+test(t => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  host.attachShadow({mode: "open"}).append(checkbox);
+
+  let clickEvent = null;
+  const onClick = e => { clickEvent ??= e; };
+  document.addEventListener("click", onClick);
+  t.add_cleanup(() => document.removeEventListener("click", onClick));
+
+  const target = new EventTarget();
+  let seenTarget = null;
+  target.addEventListener("click", e => { seenTarget = e.target; });
+  checkbox.addEventListener("change", () => target.dispatchEvent(clickEvent));
+
+  checkbox.click();
+
+  assert_true(checkbox.checked, "activation behavior ran");
+  assert_equals(seenTarget, target,
+                "target seen from a listener of the non-Node EventTarget");
+}, "Event.target is preserved when the event is dispatched again to a " +
+   "non-Node EventTarget from activation behavior");
+
+// The event path, and so the final target, is determined before listeners
+// run, so moving the target out of the shadow tree from a listener does not
+// change the target seen while activation behavior runs.
+test(t => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  host.attachShadow({mode: "open"}).append(checkbox);
+  t.add_cleanup(() => checkbox.remove());
+
+  let clickEvent = null;
+  const onClick = e => {
+    clickEvent = e;
+    document.body.append(checkbox);
+  };
+  document.addEventListener("click", onClick);
+  t.add_cleanup(() => document.removeEventListener("click", onClick));
+
+  const seen = [];
+  const onInput = () => seen.push(clickEvent.target);
+  document.addEventListener("input", onInput);
+  t.add_cleanup(() => document.removeEventListener("input", onInput));
+
+  checkbox.click();
+
+  assert_true(checkbox.checked, "activation behavior ran");
+  assert_array_equals(seen, [host],
+                      "click event's target seen from the input listener");
+  assert_equals(clickEvent.target, host,
+                "click event's target after dispatch");
+}, "Event.target seen while activation behavior runs is not affected by " +
+   "moving the target out of the shadow tree");
+</script>

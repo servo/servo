@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>::checkmark becomes and stops being a replaced element when content changes</title>
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="pseudo-element-replaced-dynamic-ref.html">
+<meta name="assert" content="Changing a ::checkmark's content between an image and anything else rebuilds it so that it is replaced exactly when css-content-3 says it is.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+input {
+  appearance: base;
+  width: 60px;
+  height: 60px;
+  margin: 0 10px 0 0;
+  border: 0;
+  padding: 0;
+  vertical-align: top;
+}
+input::checkmark {
+  display: block;
+  width: 40px;
+  height: 20px;
+  font: 20px/1 Ahem;
+  color: green;
+}
+input.text::checkmark {
+  content: "xx";
+}
+input.image::checkmark {
+  content: linear-gradient(green, green);
+}
+</style>
+<div>
+  <input id="textToImage" type="checkbox" checked class="text">
+  <input id="imageToText" type="checkbox" checked class="image">
+</div>
+<script>
+// Let the first state render, so that the change below is a style change on existing renderers.
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  textToImage.className = "image";
+  imageToText.className = "text";
+  document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

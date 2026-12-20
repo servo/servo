@@ -10,7 +10,7 @@
 <script>
 async_test((t) => {
   requestAnimationFrame(() => {
-    t.step(() => assert_true(!!document.getElementsByName("second")));
+    t.step(() => assert_true(!!document.getElementById("second")));
     t.step(() => assert_false(!!document.getElementById("last")), "the second element should already unblock rendering");
     t.done();
   });

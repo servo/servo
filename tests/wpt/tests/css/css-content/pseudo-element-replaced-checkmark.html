@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>::checkmark with content: &lt;image&gt; is a replaced element</title>
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="pseudo-element-replaced-checkmark-ref.html">
+<meta name="assert" content="A pseudo-element whose content is a single image is itself a replaced element, so its width and height size the image. It does not contain a replaced element that is sized independently.">
+<style>
+input {
+  appearance: base;
+  width: 100px;
+  height: 100px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+input:checked::checkmark {
+  content: linear-gradient(green, green);
+  display: block;
+  width: 40px;
+  height: 20px;
+}
+</style>
+<input type="checkbox" checked>

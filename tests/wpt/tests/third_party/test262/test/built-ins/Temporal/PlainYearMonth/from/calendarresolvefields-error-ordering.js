@@ -24,6 +24,13 @@ assert.throws(
   "Missing month/monthCode throws TypeError"
 );
 
+// Missing required property (month/monthCode) should throw TypeError even with out-of-range year
+assert.throws(
+  TypeError,
+  () => Temporal.PlainYearMonth.from({ year: 1000000000 }),
+  "Missing month throws TypeError before out-of-range year throws RangeError"
+);
+
 // After type validation passes, range validation should throw RangeError
 assert.throws(
   RangeError,

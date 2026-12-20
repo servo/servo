@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .root {
+    display: grid;
+    grid-template-columns: 20px 40px 60px 80px 100px;
+    width: 300px;
+    height: 40px;
+    padding: 8px;
+    border: 2px solid black;
+    margin-bottom: 8px;
+    background: lightgrey;
+  }
+  .subgrid {
+    position: relative;
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 2 / 5;
+    box-sizing: border-box;
+    height: 24px;
+    padding: 4px;
+    border: 2px solid purple;
+    background: yellow;
+  }
+  .item {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 4px;
+    height: 10px;
+    background: green;
+  }
+  .both { grid-column: 2 / 3; }
+  .negative { grid-column: 2 / -1; }
+  .auto-end { grid-column: 2 / auto; }
+  .auto-start { grid-column: auto / 2; }
+  .edge { grid-column: auto / 1; }
+  .outside { grid-column: 8 / 9; }
+  .rtl { direction: rtl; }
+</style>
+<div class="root"><div class="subgrid"><div class="item both"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item negative"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item auto-end"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item auto-start"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item edge"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item outside"></div></div></div>
+<div class="root"><div class="subgrid rtl"><div class="item negative"></div></div></div>
+<div class="root"><div class="subgrid rtl"><div class="item auto-start"></div></div></div>

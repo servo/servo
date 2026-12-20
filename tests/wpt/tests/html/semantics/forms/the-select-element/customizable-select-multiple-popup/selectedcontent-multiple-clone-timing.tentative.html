@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<link rel=author href="mailto:jarhar@chromium.org">
+<link rel=help href="https://github.com/whatwg/html/issues/12342">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<!--
+This tests when a <select multiple> clones all of its options into its
+<selectedcontent>, and when it leaves the existing clones alone:
+
+- Once, when the parser is done with the <select>. Nothing is cloned while the
+  <select> is still being parsed.
+- Once, in a microtask, after options are inserted, removed, or moved, or after
+  the <selectedcontent> is moved to another <select>.
+- Synchronously, when a <selectedcontent> is inserted or when the multiple
+  attribute is added.
+- Not at all when the selectedness of options changes, which updates the
+  existing clones instead, or when the <select> or <selectedcontent> is moved
+  without changing which <select> the <selectedcontent> belongs to.
+-->
+
+<body>
+<script>
+// The MutationObserver callback runs at every microtask checkpoint during
+// parsing, so the records are accumulated here.
+const parsingRecords = [];
+const parsingObserver = new MutationObserver(records => {
+  parsingRecords.push(...records);
+});
+parsingObserver.observe(document.body, {childList: true, subtree: true});
+const childCountsDuringParsing = [];
+</script>
+
+<select multiple size=1 id=parsed>
+  <button>
+    <selectedcontent></selectedcontent>
+  </button>
+  <option selected>one</option>
+  <option>two</option>
+  <script>
+  childCountsDuringParsing.push(
+    document.querySelector('#parsed selectedcontent').childNodes.length);
+  </script>
+  <option selected>three</option>
+  <script>
+  // A microtask checkpoint was performed after the previous script ran, so
+  // this also checks that no microtask cloned the options.
+  childCountsDuringParsing.push(
+    document.querySelector('#parsed selectedcontent').childNodes.length);
+  </script>
+</select>
+
+<script>
+parsingRecords.push(...parsingObserver.takeRecords());
+parsingObserver.disconnect();
+
+function createMultiSelectWithSelectedcontent() {
+  const select = document.createElement('select');
+  select.multiple = true;
+  select.size = 1;
+  const button = document.createElement('button');
+  const selectedcontent = document.createElement('selectedcontent');
+  button.appendChild(selectedcontent);
+  select.appendChild(button);
+  return {select, selectedcontent};
+}
+
+function createOption(text, selected) {
+  const option = document.createElement('option');
+  option.textContent = text;
+  option.selected = selected;
+  return option;
+}
+
+function assertClonesMatchOptions(select, selectedcontent, message) {
+  const options = Array.from(select.options);
+  const clones = Array.from(selectedcontent.childNodes);
+  assert_equals(clones.length, options.length,
+    `${message}: there should be one clone per option.`);
+  for (let i = 0; i < options.length; i++) {
+    assert_true(clones[i] instanceof HTMLOptionElement,
+      `${message}: clone ${i} should be an <option>.`);
+    assert_equals(clones[i].textContent, options[i].textContent,
+      `${message}: clone ${i} should have the same contents as its option.`);
+    assert_equals(clones[i].matches(':checked'), options[i].selected,
+      `${message}: clone ${i} should match :checked when its option is selected.`);
+  }
+}
+
+test(() => {
+  const select = document.getElementById('parsed');
+  const selectedcontent = select.querySelector('selectedcontent');
+
+  assert_array_equals(childCountsDuringParsing, [0, 0],
+    '<selectedcontent> should stay empty while the <select> is being parsed.');
+  assertClonesMatchOptions(select, selectedcontent, 'After parsing');
+
+  const selectedcontentRecords =
+    parsingRecords.filter(record => record.target == selectedcontent);
+  assert_equals(selectedcontentRecords.length, 1,
+    'The options should be cloned into <selectedcontent> exactly once.');
+  assert_equals(selectedcontentRecords[0].addedNodes.length, 3,
+    'All of the options should be cloned at once.');
+  assert_equals(selectedcontentRecords[0].removedNodes.length, 0,
+    'Nothing should have been cloned before the <select> was done being parsed.');
+}, 'Options are cloned into <selectedcontent> once when a <select multiple> is done being parsed.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  document.body.appendChild(select);
+  t.add_cleanup(() => select.remove());
+  await new Promise(queueMicrotask);
+
+  const records = [];
+  const observer = new MutationObserver(newRecords => {
+    records.push(...newRecords);
+  });
+  observer.observe(selectedcontent, {childList: true});
+
+  select.appendChild(createOption('one', /*selected=*/true));
+  assert_equals(selectedcontent.childNodes.length, 0,
+    'Appending a selected option should not synchronously clone.');
+  select.appendChild(createOption('two', /*selected=*/false));
+  assert_equals(selectedcontent.childNodes.length, 0,
+    'Appending an unselected option should not synchronously clone.');
+  select.appendChild(createOption('three', /*selected=*/true));
+  assert_equals(selectedcontent.childNodes.length, 0,
+    'Appending another selected option should not synchronously clone.');
+
+  await new Promise(queueMicrotask);
+  records.push(...observer.takeRecords());
+  observer.disconnect();
+
+  assertClonesMatchOptions(select, selectedcontent, 'After a microtask');
+  assert_equals(records.length, 1,
+    'Appending several options in one task should only clone once.');
+  assert_equals(records[0].addedNodes.length, 3,
+    'All of the options should be cloned at once.');
+}, 'Appending several options to a <select multiple> clones them into <selectedcontent> once in a microtask.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  selectedcontent.remove();
+  select.appendChild(createOption('one', /*selected=*/true));
+  select.appendChild(createOption('two', /*selected=*/false));
+  document.body.appendChild(select);
+  t.add_cleanup(() => select.remove());
+  await new Promise(queueMicrotask);
+
+  select.querySelector('button').appendChild(selectedcontent);
+  assertClonesMatchOptions(select, selectedcontent, 'Synchronously after inserting');
+}, 'Inserting a <selectedcontent> into a <select multiple> synchronously clones the options.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  select.multiple = false;
+  select.appendChild(createOption('one', /*selected=*/true));
+  select.appendChild(createOption('two', /*selected=*/false));
+  document.body.appendChild(select);
+  t.add_cleanup(() => select.remove());
+  await new Promise(queueMicrotask);
+  assert_equals(selectedcontent.innerHTML, 'one',
+    '<selectedcontent> should hold the contents of the selected option without the multiple attribute.');
+
+  select.multiple = true;
+  assertClonesMatchOptions(select, selectedcontent, 'Synchronously after adding the multiple attribute');
+
+  select.multiple = false;
+  assert_equals(selectedcontent.innerHTML, 'one',
+    '<selectedcontent> should hold the contents of the selected option after removing the multiple attribute.');
+}, 'Adding the multiple attribute synchronously clones the options into <selectedcontent>.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  const optionOne = createOption('one', /*selected=*/true);
+  const optionTwo = createOption('two', /*selected=*/false);
+  select.append(optionOne, optionTwo);
+  document.body.appendChild(select);
+  t.add_cleanup(() => select.remove());
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+
+  const clones = Array.from(selectedcontent.childNodes);
+  optionTwo.selected = true;
+  optionOne.selected = false;
+  assertClonesMatchOptions(select, selectedcontent, 'After changing selectedness');
+  assert_array_equals(Array.from(selectedcontent.childNodes), clones,
+    'Changing selectedness should synchronously update the clones without replacing them.');
+}, 'Changing the selectedness of options in a <select multiple> does not replace the clones.');
+
+promise_test(async t => {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  t.add_cleanup(() => container.remove());
+
+  // The fragment parser clones the options when it is done with the select,
+  // and inserting the select clones them again in the post-insertion steps of
+  // its selectedcontent element.
+  container.innerHTML = `
+    <select multiple size=1>
+      <button><selectedcontent></selectedcontent></button>
+      <option selected>one</option>
+      <option>two</option>
+    </select>`;
+  const select = container.querySelector('select');
+  const selectedcontent = select.querySelector('selectedcontent');
+  assertClonesMatchOptions(select, selectedcontent, 'Synchronously after innerHTML');
+}, 'Options of a <select multiple> created with innerHTML are cloned synchronously.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  select.append(createOption('one', /*selected=*/true),
+                createOption('two', /*selected=*/false));
+  const wrapper = document.createElement('div');
+  const otherWrapper = document.createElement('div');
+  wrapper.appendChild(select);
+  document.body.append(wrapper, otherWrapper);
+  t.add_cleanup(() => {
+    wrapper.remove();
+    otherWrapper.remove();
+  });
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+
+  const clones = Array.from(selectedcontent.childNodes);
+  otherWrapper.moveBefore(select, null);
+  await new Promise(queueMicrotask);
+  assert_array_equals(Array.from(selectedcontent.childNodes), clones,
+    'Moving a <select multiple> should not replace the clones.');
+}, 'Moving a <select multiple> does not clone the options again.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  const optionOne = createOption('one', /*selected=*/true);
+  const optionTwo = createOption('two', /*selected=*/false);
+  const optionThree = createOption('three', /*selected=*/true);
+  select.append(optionOne, optionTwo, optionThree);
+  document.body.appendChild(select);
+  t.add_cleanup(() => select.remove());
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+
+  select.moveBefore(optionThree, optionOne);
+  assert_array_equals(Array.from(select.options), [optionThree, optionOne, optionTwo]);
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'After moving an option');
+
+  optionOne.remove();
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'After removing an option');
+}, 'Moving and removing options of a <select multiple> clones the options in a microtask.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  select.appendChild(createOption('one', /*selected=*/false));
+  document.body.appendChild(select);
+  t.add_cleanup(() => select.remove());
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+
+  const records = [];
+  const observer = new MutationObserver(newRecords => {
+    records.push(...newRecords);
+  });
+  observer.observe(selectedcontent, {childList: true});
+
+  select.appendChild(createOption('two', /*selected=*/false));
+  select.multiple = false;
+  assert_equals(selectedcontent.innerHTML, 'one',
+    'Removing the multiple attribute should synchronously update <selectedcontent>.');
+  await new Promise(queueMicrotask);
+  records.push(...observer.takeRecords());
+  observer.disconnect();
+
+  assert_equals(selectedcontent.innerHTML, 'one',
+    'The queued microtask should not clone the options without the multiple attribute.');
+  assert_equals(records.length, 1,
+    'The queued microtask should not update <selectedcontent> again.');
+}, 'Removing the multiple attribute while a clone is queued only updates <selectedcontent> once.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  select.append(createOption('one', /*selected=*/true),
+                createOption('two', /*selected=*/false));
+  const otherButton = document.createElement('button');
+  const {select: otherSelect} = createMultiSelectWithSelectedcontent();
+  otherSelect.querySelector('selectedcontent').remove();
+  otherSelect.appendChild(createOption('three', /*selected=*/true));
+  document.body.append(select, otherSelect);
+  t.add_cleanup(() => {
+    select.remove();
+    otherSelect.remove();
+  });
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+
+  const clones = Array.from(selectedcontent.childNodes);
+  select.appendChild(otherButton);
+  otherButton.moveBefore(selectedcontent, null);
+  await new Promise(queueMicrotask);
+  assert_array_equals(Array.from(selectedcontent.childNodes), clones,
+    'Moving <selectedcontent> within the same <select> should not replace the clones.');
+
+  otherSelect.querySelector('button').moveBefore(selectedcontent, null);
+  assert_array_equals(Array.from(selectedcontent.childNodes), clones,
+    'Moving <selectedcontent> to another <select> should not synchronously clone.');
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(otherSelect, selectedcontent, 'After moving to another select');
+}, 'Moving a <selectedcontent> only clones the options when it moves to another <select multiple>.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createMultiSelectWithSelectedcontent();
+  select.multiple = false;
+  const optionOne = createOption('one', /*selected=*/true);
+  const optionTwo = createOption('two', /*selected=*/false);
+  select.append(optionOne, optionTwo);
+  t.add_cleanup(() => select.remove());
+
+  select.multiple = true;
+  assertClonesMatchOptions(select, selectedcontent,
+    'Synchronously after adding the multiple attribute to a disconnected <select>');
+
+  optionTwo.remove();
+  assert_equals(selectedcontent.childNodes.length, 2,
+    'Removing an option should not synchronously clone.');
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent,
+    'After removing an option from a disconnected <select>');
+
+  document.body.appendChild(select);
+  assertClonesMatchOptions(select, selectedcontent, 'Synchronously after inserting the select');
+
+  select.appendChild(optionTwo);
+  select.remove();
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent,
+    'After a microtask, even though the <select> was disconnected');
+}, 'Options of a disconnected <select multiple> are cloned the same way as a connected one.');
+</script>

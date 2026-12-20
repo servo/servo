@@ -1,0 +1,3 @@
+Reporting-Endpoints: endpoint="/reporting/resources/report.py?reportID={{$id:uuid()}}"
+Server-Timing: report-id;desc="{{$id}}"
+Connection-Allowlist{{GET[ro]}}: (response-origin "https://{{hosts[][www1]}}:*" "https://{{hosts[alt][]}}:*"); redirects={{GET[r]}}; report-to=endpoint

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid: baseline-aligned items keep their position when the grid is reflowed again</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#alignment">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-align-content">
+<link rel="help" href="https://bugzil.la/2093889">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#wrapper { width: 300px; font: 20px/1 serif; }
+.grid { float: left; display: grid; grid: 100px / repeat(10, auto); border: 2px solid; margin: 1px; align-content: end; }
+span { display: inline-block; border: 1px solid; }
+.ab { font-size: 30px; align-self: last baseline; }
+.mn { font-size: 15px; align-content: last baseline; align-self: self-end; justify-self: self-end; }
+.vl { writing-mode: vertical-lr; text-orientation: sideways; }
+</style>
+<div id="wrapper">
+  <div class="grid"><span class="ab">A<br>B</span><span class="mn">M<br>N</span></div>
+  <div class="grid vl"><span class="ab">A<br>B</span><span class="mn">M<br>N</span></div>
+</div>
+<script>
+function itemRects() {
+  return Array.from(document.querySelectorAll(".grid span"), span => {
+    const r = span.getBoundingClientRect();
+    const g = span.parentNode.getBoundingClientRect();
+    return [r.left - g.left, r.top - g.top, r.width, r.height].join(",");
+  });
+}
+
+test(() => {
+  const expected = itemRects();
+  for (const mn of document.querySelectorAll(".mn")) {
+    mn.innerHTML = "M<br>N";
+  }
+  assert_array_equals(itemRects(), expected, "after the items are reflowed");
+  document.getElementById("wrapper").style.width = "600px";
+  assert_array_equals(itemRects(), expected, "after the grids are reflowed");
+}, "Baseline-aligned grid items keep their position when the grid is reflowed again");
+</script>

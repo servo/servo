@@ -117,3 +117,42 @@ def test_source_origin(session, inline, iframe, domain):
     assert png_dimensions(screenshot) == frame_dimensions
 
     assert screenshot == reference_screenshot
+
+
+@pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
+def test_frame_element_zoomed(session, inline, iframe, domain):
+    # Use solid colors only, because text is rasterized differently when it is
+    # scaled by the CSS zoom instead of the device pixel ratio.
+    quadrants = """
+        <style>body { margin: 0; }</style>
+        <div id="quadrants" style="display: grid; width: 200px; grid-template: 100px 100px / 100px 100px">
+          <div style="background: red"></div>
+          <div style="background: lime"></div>
+          <div style="background: blue"></div>
+          <div style="background: yellow"></div>
+        </div>
+    """
+
+    session.url = inline(f"<div style='zoom: 2'>{quadrants}</div>")
+
+    reference_element = session.find.css("#quadrants", all=False)
+    reference_dimensions = element_dimensions(session, reference_element)
+    response = take_element_screenshot(session, reference_element.id)
+    reference_screenshot = assert_success(response)
+    assert png_dimensions(reference_screenshot) == reference_dimensions
+
+    session.url = inline(
+        f"{OUTER_IFRAME_STYLE}<div style='zoom: 2'>"
+        f"{iframe(quadrants, domain=domain)}</div>"
+    )
+
+    frame = session.find.css("iframe", all=False)
+    session.switch_to_frame(frame)
+    element = session.find.css("#quadrants", all=False)
+    assert element_dimensions(session, element) == reference_dimensions
+
+    response = take_element_screenshot(session, element.id)
+    screenshot = assert_success(response)
+
+    assert png_dimensions(screenshot) == reference_dimensions
+    assert screenshot == reference_screenshot

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<style>
+  body { margin: 0; }
+  .box {
+    box-sizing: border-box;
+    width: 100px;
+    height: 100px;
+    margin: 10px;
+    background: green;
+  }
+  .single-border-box {
+    border-shape: circle(45px at 50px 50px) border-box;
+  }
+  .single-padding-box {
+    border-shape: circle(35px at 50px 50px) border-box;
+  }
+  .two-border-box {
+    border-shape: circle(45px at 50px 50px) border-box;
+  }
+  .two-padding-box {
+    border-shape: circle(30px at 50px 50px) border-box;
+  }
+  .content-box-clip {
+    width: 60px;
+    height: 60px;
+    margin: 30px;
+    overflow: hidden;
+  }
+  .content-box-inner {
+    width: 100px;
+    height: 100px;
+    margin: -20px 0 0 -20px;
+    background: green;
+    border-shape: circle(38px at 50px 50px) border-box;
+  }
+  .protruding-border-box {
+    width: 140px;
+    height: 100px;
+    margin: 10px;
+    background: green;
+    clip-path: polygon(0 0, 140px 50px, 0 100px);
+  }
+  .protruding-padding-box {
+    box-sizing: border-box;
+    width: 100px;
+    height: 100px;
+    margin: 10px;
+    border-shape: polygon(0 0, 140px 50px, 0 100px) border-box;
+    border: 10px solid white;
+    background: green;
+  }
+</style>
+<div class="box single-border-box"></div>
+<div class="box single-padding-box"></div>
+<div class="box two-border-box"></div>
+<div class="box two-padding-box"></div>
+<div class="content-box-clip"><div class="content-box-inner"></div></div>
+<div class="protruding-border-box"></div>
+<div class="protruding-padding-box"></div>
+<div class="box" style="background: transparent;"></div>

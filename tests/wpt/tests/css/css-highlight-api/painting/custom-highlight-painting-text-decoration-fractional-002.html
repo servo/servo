@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Highlight API Test: originating text-decoration split by ::highlight at fractional boundaries</title>
+<link rel="help" href="https://drafts.csswg.org/css-highlight-api-1/#painting">
+<link rel="match" href="custom-highlight-painting-text-decoration-fractional-002-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="An originating semi-transparent text decoration split across a highlight boundary at fractional offsets should not double-paint at the boundary.">
+<style>
+  .row {
+    font: 20px/2 Ahem;
+    color: rgba(255, 0, 0, 0.5);
+    text-decoration-line: underline;
+    text-decoration-skip-ink: none;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  ::highlight(hl) {
+    color: rgba(255, 0, 0, 0.5);
+  }
+</style>
+<div id="container"></div>
+<script>
+  const highlight = new Highlight();
+  for (let i = 1; i < 8; ++i) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.style.letterSpacing = `${i / 8}px`;
+    row.textContent = 'XXX';
+    document.getElementById('container').append(row);
+    highlight.add(new StaticRange({
+      startContainer: row.firstChild,
+      startOffset: 1,
+      endContainer: row.firstChild,
+      endOffset: 2,
+    }));
+  }
+  CSS.highlights.set('hl', highlight);
+</script>

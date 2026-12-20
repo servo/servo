@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Clicking select when an option overlaps the select should still open the picker.</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<style>
+  select,::picker(select) {
+    appearance: base-select;
+  }
+  body { margin: 0; }
+  #options { position: fixed; top: 0; left: 0; }
+</style>
+<select>
+<div id=options>
+  <option id="option1">option 1</option>
+  <option id="option2" selected>option 2</option>
+  <option id="option3">option 3</option>
+</div>
+</select>
+
+<script>
+const select = document.querySelector("select");
+
+function reset() {
+  select.remove();
+  document.body.append(select);
+  document.getElementById("option2").selected = true;
+}
+
+promise_test(async t => {
+  t.add_cleanup(reset);
+  await test_driver.click(select);
+  assert_true(select.matches(":open"), "Picker is open");
+  assert_equals(select.value, "option 2", "Selected option shouldn't change.");
+}, "Clicking the select should open the picker, even if an option overlaps it.");
+
+promise_test(async t => {
+  t.add_cleanup(reset);
+  await new test_driver.Actions()
+    .pointerMove(0, 0, {origin: select})
+    .pointerDown()
+    .pointerMove(0, 0, {origin: document.getElementById("option3")})
+    .pointerUp()
+    .send();
+  assert_false(select.matches(":open"), "Picker is closed");
+  assert_equals(select.value, "option 3", "Selected option should change according to the drag end point.");
+}, "Clicking the select and dragging to an option selects the option and closes the picker.");
+
+</script>

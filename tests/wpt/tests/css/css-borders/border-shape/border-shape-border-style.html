@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: border-style dashed, dotted, double with single-shape border-shape</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="match" href="border-shape-border-style-ref.html">
+<meta name="fuzzy" content="maxDifference=0-255;totalPixels=0-4500">
+<style>
+  body { margin: 0; }
+  .box {
+    box-sizing: border-box;
+    width: 100px;
+    height: 100px;
+    margin: 20px;
+    border-shape: circle(40px at 50px 50px) border-box;
+  }
+  .dashed {
+    border: 10px dashed green;
+  }
+  .dotted {
+    border: 10px dotted blue;
+  }
+  .double {
+    border: 12px double purple;
+  }
+  .relevant-edge {
+    border-top: 10px none red;
+    border-left: 10px dashed orange;
+    border-bottom: 10px solid blue;
+  }
+</style>
+<div class="box dashed"></div>
+<div class="box dotted"></div>
+<div class="box double"></div>
+<div class="box relevant-edge"></div>

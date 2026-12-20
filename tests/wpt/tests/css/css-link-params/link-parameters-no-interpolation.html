@@ -12,4 +12,14 @@ test_no_interpolation({
   from: "param(--color: red)",
   to: "param(--color: blue)"
 });
+test_no_interpolation({
+  property: "link-parameters",
+  from: "param(color: blue)",
+  to: "param(color: red)"
+});
+test_no_interpolation({
+  property: "link-parameters",
+  from: "param(color)",
+  to: "param(color: red)"
+});
 </script>

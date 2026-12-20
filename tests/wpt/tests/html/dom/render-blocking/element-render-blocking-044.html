@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta name="timeout" content="long">
+<head>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/utils.js"></script>
+<title>`link rel=expect` does not block on an element inserted before the link</title>
+
+<script>
+  const target = document.createElement("meta");
+  target.id = "target";
+  document.head.append(target);
+</script>
+<link rel=expect href="#target" blocking="render">
+<script>
+async_test((t) => {
+  requestAnimationFrame(() => {
+    t.step(() => assert_true(!!document.getElementById("target"), "The target element should be present"));
+    t.step(() => assert_false(!!document.getElementById("last"), "rendering should not be blocked until the end of the document"));
+    t.done();
+  });
+}, "an element inserted by script before the link does not block rendering");
+</script>
+</head>
+<body>
+  <div id="first">
+    Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vestibulum augue
+    nibh, venenatis a ligula in, tempus pharetra urna. Fusce semper, velit
+    tincidunt lobortis sollicitudin, sapien velit fermentum odio, ultricies
+    tempor mi est eget ipsum egestas.
+  </div>
+  <script>
+    generateParserDelay();
+  </script>
+  <div id="last">
+    Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vestibulum augue
+    nibh, venenatis a ligula in, tempus pharetra urna. Fusce semper, velit
+    tincidunt lobortis sollicitudin, sapien velit fermentum odio, ultricies
+    tempor mi est eget ipsum egestas.
+  </div>
+</body>

@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Numeric values only match a base type with an exponent of 1</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#cssnumericvalue-match">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+'use strict';
+
+const gSquaredLength = () => new CSSMathProduct(CSS.px(1), CSS.px(1));
+const gInverseLength = () => new CSSMathInvert(CSS.px(1));
+const gSquaredAngle = () => new CSSMathProduct(CSS.deg(1), CSS.deg(1));
+
+test(() => {
+  assert_throws_js(TypeError, () => new CSSTranslate(gSquaredLength(), CSS.px(0)));
+  assert_throws_js(TypeError, () => new CSSTranslate(CSS.px(0), gSquaredLength()));
+  assert_throws_js(TypeError, () => new CSSTranslate(CSS.px(0), CSS.px(0), gSquaredLength()));
+}, 'Constructing a CSSTranslate with a length squared throws a TypeError');
+
+test(() => {
+  assert_throws_js(TypeError, () => new CSSTranslate(gInverseLength(), CSS.px(0)));
+}, 'Constructing a CSSTranslate with an inverse length throws a TypeError');
+
+test(() => {
+  const result = new CSSTranslate(CSS.px(0), CSS.px(0), CSS.px(0));
+  assert_throws_js(TypeError, () => result.z = gSquaredLength());
+}, 'Updating CSSTranslate.z to a length squared throws a TypeError');
+
+test(() => {
+  assert_throws_js(TypeError, () => new CSSRotate(gSquaredAngle()));
+  assert_throws_js(TypeError, () => new CSSRotate(0, 0, 1, gSquaredAngle()));
+}, 'Constructing a CSSRotate with an angle squared throws a TypeError');
+
+test(() => {
+  const result = new CSSRotate(CSS.deg(0));
+  assert_throws_js(TypeError, () => result.angle = gSquaredAngle());
+}, 'Updating CSSRotate.angle to an angle squared throws a TypeError');
+
+test(() => {
+  assert_throws_js(TypeError, () => new CSSSkew(gSquaredAngle(), CSS.deg(0)));
+  assert_throws_js(TypeError, () => new CSSSkewX(gSquaredAngle()));
+  assert_throws_js(TypeError, () => new CSSSkewY(gSquaredAngle()));
+}, 'Constructing a skew with an angle squared throws a TypeError');
+
+test(() => {
+  assert_throws_js(TypeError, () => new CSSPerspective(gSquaredLength()));
+}, 'Constructing a CSSPerspective with a length squared throws a TypeError');
+
+test(() => {
+  assert_throws_js(TypeError, () => document.body.attributeStyleMap.set('width', gSquaredLength()));
+}, 'Setting width to a length squared throws a TypeError');
+</script>

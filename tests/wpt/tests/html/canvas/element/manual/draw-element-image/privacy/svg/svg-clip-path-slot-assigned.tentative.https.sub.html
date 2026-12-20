@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>drawElementImage ignores SVG clipPaths slotted outside the canvas subtree and filters inside clipPaths</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/html/canvas/resources/canvas-tests.js"></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+</head>
+
+<body>
+  <div id="host">
+    <!-- The drawn content, slotted into a drawable element in the canvas. -->
+    <svg id="content" width="100" height="300">
+      <svg x="0" y="0" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-plain)"/>
+      </svg>
+      <svg x="0" y="100" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-same)"/>
+      </svg>
+      <svg x="0" y="200" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-cross)"/>
+      </svg>
+    </svg>
+    <!-- The clipPath resources, slotted either outside or inside the canvas. -->
+    <svg id="resources" width="0" height="0">
+      <defs>
+        <filter id="filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+        </filter>
+        <filter id="filter-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+        </filter>
+        <clipPath id="clip-plain" clipPathUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="10" height="10"/>
+        </clipPath>
+        <!-- Two corner rects make ResourceBoundingBox 100x100 while leaving (50,50) unclipped unless the filter paints it. -->
+        <clipPath id="clip-same" clipPathUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="10" height="10" style="filter: url(#filter-same); will-change: filter; transform: translateZ(1px);"/>
+          <rect x="90" y="90" width="10" height="10"/>
+        </clipPath>
+        <clipPath id="clip-cross" clipPathUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="10" height="10" style="filter: url(#filter-cross); will-change: filter; transform: translateZ(1px);"/>
+          <rect x="90" y="90" width="10" height="10"/>
+        </clipPath>
+      </defs>
+    </svg>
+  </div>
+
+  <script>
+    const host = document.getElementById("host");
+    const shadow = host.attachShadow({mode: "open", slotAssignment: "manual"});
+    shadow.innerHTML = `
+      <slot id="outside-slot"></slot>
+      <canvas id="canvas" width="100" height="300" content="drawable">
+        <slot id="inside-slot"></slot>
+        <div drawable id="drawable" style="width: 100px; height: 300px">
+          <slot id="content-slot"></slot>
+        </div>
+      </canvas>`;
+    const canvas = shadow.getElementById("canvas");
+    const drawable = shadow.getElementById("drawable");
+    const outsideSlot = shadow.getElementById("outside-slot");
+    const insideSlot = shadow.getElementById("inside-slot");
+    const resources = document.getElementById("resources");
+    shadow.getElementById("content-slot").assign(
+        document.getElementById("content"));
+    outsideSlot.assign(resources);
+
+    function draw() {
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "blue";
+      ctx.fillRect(0, 0, 100, 300);
+      ctx.drawElementImage(drawable, 0, 0);
+      // Fetch all pixel data once to avoid multiple slow readbacks.
+      return ctx.getImageData(0, 0, canvas.width, canvas.height);
+    }
+
+    // ClipPaths outside the canvas subtree are ignored, so the green rects are
+    // drawn unclipped.
+    function checkClipPathsIgnored(imgData, description) {
+      assert_array_equals(_getPixelFromImageData(imgData, 50, 50), [0, 255, 0, 255],
+          `${description}: plain clipPath outside the canvas subtree should be ignored`);
+      assert_array_equals(_getPixelFromImageData(imgData, 50, 150), [0, 255, 0, 255],
+          `${description}: same-origin filtered clipPath outside the canvas subtree should be ignored`);
+      assert_array_equals(_getPixelFromImageData(imgData, 50, 250), [0, 255, 0, 255],
+          `${description}: cross-origin filtered clipPath outside the canvas subtree should be ignored`);
+    }
+
+    // ClipPaths inside the canvas subtree clip to their shapes without applying
+    // filters on descendants.
+    function checkClipPathsApplied(imgData, description) {
+      assert_array_equals(_getPixelFromImageData(imgData, 5, 5), [0, 255, 0, 255],
+          `${description}: plain clipPath inside the canvas subtree should keep clipped-in region`);
+      assert_array_equals(_getPixelFromImageData(imgData, 50, 50), [0, 0, 255, 255],
+          `${description}: plain clipPath inside the canvas subtree should clip`);
+      assert_array_equals(_getPixelFromImageData(imgData, 5, 105), [0, 255, 0, 255],
+          `${description}: same-origin filtered clipPath inside the canvas subtree should keep clipped-in region`);
+      assert_array_equals(_getPixelFromImageData(imgData, 50, 150), [0, 0, 255, 255],
+          `${description}: filter inside same-origin clipPath should not apply`);
+      assert_array_equals(_getPixelFromImageData(imgData, 5, 205), [0, 255, 0, 255],
+          `${description}: cross-origin filtered clipPath inside the canvas subtree should keep clipped-in region`);
+      assert_array_equals(_getPixelFromImageData(imgData, 50, 250), [0, 0, 255, 255],
+          `${description}: filter inside cross-origin clipPath should not apply`);
+    }
+
+    window.onload = () => {
+      promise_test(async () => {
+        await waitForCanvasPaint(canvas);
+        checkClipPathsIgnored(draw(), "slotted outside the canvas");
+
+        insideSlot.assign(resources);
+        await waitForCanvasPaint(canvas);
+        checkClipPathsApplied(draw(), "slotted into the canvas");
+
+        outsideSlot.assign(resources);
+        await waitForCanvasPaint(canvas);
+        checkClipPathsIgnored(draw(), "slotted back outside the canvas");
+
+        insideSlot.assign(resources);
+        await waitForCanvasPaint(canvas);
+        checkClipPathsApplied(draw(), "slotted into the canvas again");
+      });
+    };
+  </script>
+</body>
+</html>

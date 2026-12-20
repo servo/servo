@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<title>CSS Writing Modes: dynamic propagation from inline body when first body is removed</title>
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-3/#principal-flow">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #hidden-body { display: none; }
+  #inline-body { display: inline; direction: rtl; margin: 0; }
+</style>
+<body id="inline-body">X</body>
+<script>
+test(() => {
+  const inlineBody = document.getElementById('inline-body');
+  const hiddenBody = document.createElement('body');
+  hiddenBody.id = 'hidden-body';
+  inlineBody.before(hiddenBody);
+
+  assert_equals(
+      inlineBody.getBoundingClientRect().left,
+      document.documentElement.getBoundingClientRect().left);
+
+  hiddenBody.remove();
+
+  assert_equals(
+      inlineBody.getBoundingClientRect().right,
+      document.documentElement.getBoundingClientRect().right);
+});
+</script>

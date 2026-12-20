@@ -182,25 +182,28 @@ class Manifest:
                 remaining_manifest_paths.remove(path_parts)
             else:
                 assert self.tests_root is not None
-                source_file = SourceFile(self.tests_root,
-                                         path,
-                                         self.url_base,
-                                         file_hash)
-
-                hash_changed: bool = False
+                source_file = None
 
                 if not is_new:
                     if file_hash is None:
+                        source_file = SourceFile(self.tests_root,
+                                                 path,
+                                                 self.url_base,
+                                                 file_hash)
                         file_hash = source_file.hash
                     remaining_manifest_paths.remove(path_parts)
                     old_type = types[path_parts]
                     old_hash = data[old_type].hashes[path_parts]
-                    if old_hash != file_hash:
-                        hash_changed = True
-                        del data[old_type][path_parts]
+                    if old_hash == file_hash:
+                        continue
+                    del data[old_type][path_parts]
 
-                if is_new or hash_changed:
-                    to_update.append(source_file)
+                if source_file is None:
+                    source_file = SourceFile(self.tests_root,
+                                             path,
+                                             self.url_base,
+                                             file_hash)
+                to_update.append(source_file)
 
         if to_update:
             logger.debug("Computing manifest update for %s items" % len(to_update))

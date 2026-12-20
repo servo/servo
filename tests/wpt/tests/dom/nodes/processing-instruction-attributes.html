@@ -549,7 +549,10 @@
     // CR is left out because the HTML parser normalizes newlines in data.
     test_valid_value_in_data("a\tb", "a\tb");
     test_valid_value_in_data("a\nb", "a\nb");
-    test_valid_value_in_data(">", ">");
+    if (source !== "html-parser") {
+      // '>' terminates a processing instruction in the HTML parser.
+      test_valid_value_in_data(">", ">");
+    }
     test_invalid_value_in_data("<");
 
     test(() => {

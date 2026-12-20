@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>An attribute keeps its creation realm across adoption, however its Attr node is obtained</title>
+<link rel=help href="https://dom.spec.whatwg.org/#create-an-attribute">
+<link rel=help href="https://dom.spec.whatwg.org/#concept-node-adopt">
+<link rel=help href="https://drafts.csswg.org/cssom/#update-style-attribute-for">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<body>
+<iframe></iframe>
+<iframe></iframe>
+<script>
+const [inner, other] = [...document.querySelectorAll("iframe")].map(iframe => iframe.contentWindow);
+
+function adoptedElement(...names) {
+  const element = inner.document.createElement("div");
+  for (const name of names)
+    element.setAttribute(name, "");
+  document.body.append(element);
+  return element;
+}
+
+test(() => {
+  const element = adoptedElement("before");
+  assert_true(element.attributes[0] instanceof inner.Attr);
+}, "NamedNodeMap item()");
+
+test(() => {
+  const element = adoptedElement("before");
+  assert_true(element.attributes.removeNamedItem("before") instanceof inner.Attr);
+}, "NamedNodeMap removeNamedItem()");
+
+test(() => {
+  const element = adoptedElement("before");
+  assert_true(element.setAttributeNode(document.createAttribute("before")) instanceof inner.Attr);
+}, "setAttributeNode() return value");
+
+test(() => {
+  const element = adoptedElement("before");
+  assert_true(element.setAttributeNodeNS(document.createAttribute("before")) instanceof inner.Attr);
+}, "setAttributeNodeNS() return value");
+
+test(() => {
+  const element = adoptedElement("before");
+  element.setAttribute("before", "changed");
+  assert_true(element.getAttributeNode("before") instanceof inner.Attr);
+}, "Changing the value after adoption keeps the attribute");
+
+test(() => {
+  const element = adoptedElement("before");
+  element.removeAttribute("before");
+  element.setAttribute("before", "");
+  assert_true(element.getAttributeNode("before") instanceof Attr);
+}, "Removing and adding the attribute after adoption creates a new one");
+
+test(() => {
+  const element = adoptedElement("first", "second");
+  element.removeAttribute("first");
+  element.setAttribute("after", "");
+  assert_true(element.getAttributeNode("second") instanceof inner.Attr, "added before adoption");
+  assert_true(element.getAttributeNode("after") instanceof Attr, "added after adoption");
+}, "Removing an earlier attribute after adoption");
+
+test(() => {
+  const element = inner.document.createElement("div");
+  element.style.color = "green";
+  document.body.append(element);
+  assert_true(element.getAttributeNode("style") instanceof inner.Attr);
+}, "style attribute added through CSSOM before adoption");
+
+test(() => {
+  const container = inner.document.createElement("div");
+  container.innerHTML = "<span before></span>";
+  document.body.append(container);
+  assert_true(container.firstChild.getAttributeNode("before") instanceof inner.Attr);
+}, "Element without a JavaScript object before adoption");
+
+test(() => {
+  const host = inner.document.createElement("div");
+  host.attachShadow({ mode: "open" }).innerHTML = "<span before></span>";
+  document.body.append(host);
+  assert_true(host.shadowRoot.firstChild.getAttributeNode("before") instanceof inner.Attr);
+}, "Element in a shadow tree");
+
+test(() => {
+  const element = adoptedElement("first");
+  element.setAttribute("second", "");
+  other.document.body.append(element);
+  element.setAttribute("third", "");
+  assert_true(element.getAttributeNode("first") instanceof inner.Attr, "added in the first realm");
+  assert_true(element.getAttributeNode("second") instanceof Attr, "added in the second realm");
+  assert_true(element.getAttributeNode("third") instanceof other.Attr, "added in the third realm");
+}, "Adoption into a third realm");
+
+test(() => {
+  const element = adoptedElement("first");
+  element.setAttribute("second", "");
+  inner.document.body.append(element);
+  element.setAttribute("third", "");
+  document.body.append(element);
+  assert_true(element.getAttributeNode("first") instanceof inner.Attr, "added before the first adoption");
+  assert_true(element.getAttributeNode("second") instanceof Attr, "added after the first adoption");
+  assert_true(element.getAttributeNode("third") instanceof inner.Attr, "added after the adoption back");
+}, "Adoption back into the original realm and out again");
+</script>

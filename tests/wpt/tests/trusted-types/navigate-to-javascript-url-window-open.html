@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<!-- The top-level document deliberately does not enforce Trusted Types, so each
+     subframe only gets the Content Security Policy it declares itself. Each
+     subframe calls window.open() from a message listener so that the subframe
+     (not the top-level document) is the entry realm / initiator. -->
+<script>
+  function addFrame(markup) {
+    const iframe = document.createElement("iframe");
+    const loaded = new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+    });
+    iframe.srcdoc = markup;
+    document.head.appendChild(iframe);
+    return { iframe, loaded };
+  }
+
+  // Forces a connect-src violation on `targetWindow` (which must enforce
+  // `connect-src 'none'`) and resolves when that violation event fires,
+  // flushing any earlier securitypolicyviolation events queued on the
+  // violation task source (matching support/csp-violations.js).
+  function flushViolations(targetWindow) {
+    return new Promise(resolve => {
+      const handler = e => {
+        if (e.effectiveDirective === "connect-src") {
+          targetWindow.document.removeEventListener(
+            "securitypolicyviolation", handler, true);
+          e.stopImmediatePropagation();
+          resolve();
+        }
+      };
+      targetWindow.document.addEventListener(
+        "securitypolicyviolation", handler, true);
+      try {
+        new targetWindow.WebSocket("ws:/common/blank.html");
+      } catch (e) {
+        // WebKit throws SecurityError; Firefox throws NS_ERROR_CONTENT_BLOCKED.
+      }
+    });
+  }
+
+  function waitForTask(t) {
+    return new Promise(resolve => t.step_timeout(resolve, 0));
+  }
+
+  promise_test(async t => {
+    let policyCalls = 0;
+    let callsImmediatelyAfterOpen = -1;
+    let openedWindow = null;
+    let executedResult = null;
+    let resolveOpened;
+    const opened = new Promise(resolve => { resolveOpened = resolve; });
+    let resolveExecuted;
+    const executed = new Promise(resolve => { resolveExecuted = resolve; });
+
+    window.onPolicyCall = () => {
+      policyCalls++;
+    };
+    window.onExecuted = value => {
+      executedResult = value;
+      resolveExecuted();
+    };
+    window.onOpened = win => {
+      openedWindow = win;
+      callsImmediatelyAfterOpen = policyCalls;
+      resolveOpened();
+    };
+    t.add_cleanup(() => {
+      openedWindow?.close();
+      delete window.onPolicyCall;
+      delete window.onExecuted;
+      delete window.onOpened;
+    });
+
+    const { iframe, loaded } = addFrame(`<!DOCTYPE html>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+  trustedTypes.createPolicy("default", {
+    createScript: s => {
+      top.onPolicyCall();
+      return s.replace("original", "rewritten");
+    }
+  });
+  window.addEventListener("message", () => {
+    const win = window.open("javascript:opener.top.onExecuted('original'); void 0");
+    top.onOpened(win);
+  });
+<\/script>`);
+    t.add_cleanup(() => iframe.remove());
+    await loaded;
+
+    iframe.contentWindow.postMessage("open", "*");
+    await opened;
+
+    assert_not_equals(openedWindow, null, "window.open() should return a Window");
+    assert_equals(callsImmediatelyAfterOpen, 0,
+      "Trusted Types default policy should not run synchronously during window.open()");
+
+    await executed;
+
+    assert_equals(policyCalls, 1,
+      "Trusted Types default policy should be invoked exactly once");
+    assert_equals(executedResult, "rewritten",
+      "The script rewritten by the default policy should execute in the new window");
+  }, "window.open() with a javascript: URL invokes the Trusted Types default policy once asynchronously.");
+
+  promise_test(async t => {
+    let policyCalls = 0;
+    let connectedAfterOpen = false;
+    let openedWindow = null;
+    let resolveOpened;
+    const opened = new Promise(resolve => { resolveOpened = resolve; });
+    let resolveExecuted;
+    const executed = new Promise(resolve => { resolveExecuted = resolve; });
+
+    window.onPolicyCall = () => {
+      policyCalls++;
+    };
+    window.onExecuted = () => {
+      resolveExecuted();
+    };
+    window.onOpened = win => {
+      openedWindow = win;
+      connectedAfterOpen = iframe.isConnected;
+      resolveOpened();
+    };
+    t.add_cleanup(() => {
+      openedWindow?.close();
+      delete window.onPolicyCall;
+      delete window.onExecuted;
+      delete window.onOpened;
+    });
+
+    const { iframe, loaded } = addFrame(`<!DOCTYPE html>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+  const topWindow = window.top;
+  trustedTypes.createPolicy("default", {
+    createScript: s => {
+      window.frameElement.remove();
+      topWindow.onPolicyCall();
+      return s;
+    }
+  });
+  window.addEventListener("message", () => {
+    const win = window.open("javascript:window.onExecuted(); void 0");
+    if (win) {
+      win.onExecuted = () => topWindow.onExecuted();
+    }
+    topWindow.onOpened(win);
+  });
+<\/script>`);
+    t.add_cleanup(() => iframe.remove());
+    await loaded;
+
+    iframe.contentWindow.postMessage("open", "*");
+    await opened;
+
+    assert_not_equals(openedWindow, null, "window.open() should return a Window");
+    assert_true(connectedAfterOpen,
+      "Opener iframe should not be detached synchronously during window.open()");
+
+    await executed;
+
+    assert_false(iframe.isConnected,
+      "Default policy should have removed the opener iframe");
+    assert_equals(policyCalls, 1,
+      "Trusted Types default policy should be invoked exactly once");
+  }, "Detaching the opener frame in the Trusted Types default policy during window.open('javascript:...') does not crash.");
+
+  promise_test(async t => {
+    const violations = [];
+    let openedWindow = null;
+    let resolveOpened;
+    const opened = new Promise(resolve => { resolveOpened = resolve; });
+    let resolveFirstViolation;
+    const firstViolation = new Promise(resolve => {
+      resolveFirstViolation = resolve;
+    });
+
+    window.onViolation = directive => {
+      violations.push(directive);
+      if (directive === "require-trusted-types-for") {
+        resolveFirstViolation();
+      }
+    };
+    window.onOpened = win => {
+      openedWindow = win;
+      resolveOpened();
+    };
+    t.add_cleanup(() => {
+      openedWindow?.close();
+      delete window.onViolation;
+      delete window.onOpened;
+    });
+
+    const { iframe, loaded } = addFrame(`<!DOCTYPE html>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'; connect-src 'none'">
+<script>
+  document.addEventListener("securitypolicyviolation", e => {
+    if (e.effectiveDirective !== "connect-src") {
+      top.onViolation(e.effectiveDirective);
+    }
+  });
+  window.addEventListener("message", () => {
+    const win = window.open("javascript:window.executed = true; void 0");
+    top.onOpened(win);
+  });
+<\/script>`);
+    t.add_cleanup(() => iframe.remove());
+    await loaded;
+
+    iframe.contentWindow.postMessage("open", "*");
+    await opened;
+
+    assert_not_equals(openedWindow, null, "window.open() should return a Window");
+
+    await firstViolation;
+    await flushViolations(iframe.contentWindow);
+    await waitForTask(t);
+
+    assert_array_equals(violations, ["require-trusted-types-for"],
+      "Exactly one require-trusted-types-for violation should be reported");
+    assert_equals(openedWindow.executed, undefined,
+      "Blocked javascript: URL should not execute");
+  }, "window.open() with a javascript: URL without a default policy reports one violation and does not execute.");
+
+  promise_test(async t => {
+    const violations = [];
+    let openedWindow = null;
+    let resolveOpened;
+    const opened = new Promise(resolve => { resolveOpened = resolve; });
+    let resolveExecuted;
+    const executed = new Promise(resolve => { resolveExecuted = resolve; });
+
+    window.onExecuted = () => {
+      resolveExecuted();
+    };
+    window.onOpened = win => {
+      openedWindow = win;
+      resolveOpened();
+    };
+    t.add_cleanup(() => {
+      openedWindow?.close();
+      delete window.onExecuted;
+      delete window.onOpened;
+    });
+
+    const iframe = document.createElement("iframe");
+    const loaded = new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+    });
+    iframe.src = "/common/blank.html?pipe=header(Content-Security-Policy,connect-src 'none')|header(Content-Security-Policy-Report-Only,require-trusted-types-for 'script')";
+    document.head.appendChild(iframe);
+    t.add_cleanup(() => iframe.remove());
+    await loaded;
+
+    const script = iframe.contentDocument.createElement("script");
+    script.textContent = `
+      window.addEventListener("message", () => {
+        const win = window.open("javascript:window.onExecuted(); void 0");
+        if (win) {
+          win.onExecuted = () => top.onExecuted();
+        }
+        top.onOpened(win);
+      });
+    `;
+    iframe.contentDocument.head.appendChild(script);
+    // Flush the report-only violation queued by injecting `script.textContent`
+    // before listening for the window.open('javascript:...') violation.
+    await flushViolations(iframe.contentWindow);
+
+    iframe.contentDocument.addEventListener("securitypolicyviolation", e => {
+      if (e.effectiveDirective !== "connect-src") {
+        violations.push(e.effectiveDirective);
+      }
+    });
+
+    iframe.contentWindow.postMessage("open", "*");
+    await opened;
+
+    assert_not_equals(openedWindow, null, "window.open() should return a Window");
+
+    await executed;
+    await flushViolations(iframe.contentWindow);
+
+    assert_array_equals(violations, ["require-trusted-types-for"],
+      "Exactly one require-trusted-types-for violation should be reported");
+  }, "window.open() with a javascript: URL in report-only mode without a default policy reports one violation and executes.");
+
+  promise_test(async t => {
+    let openedWindow = null;
+    let resolveOpened;
+    const opened = new Promise(resolve => { resolveOpened = resolve; });
+
+    window.onOpened = win => {
+      openedWindow = win;
+      resolveOpened();
+    };
+    t.add_cleanup(() => {
+      openedWindow?.close();
+      delete window.onOpened;
+    });
+
+    const { iframe, loaded } = addFrame(`<!DOCTYPE html>
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script>
+  const topWindow = window.top;
+  window.addEventListener("message", () => {
+    const win = window.open("javascript:window.executed = true; void 0");
+    window.frameElement.remove();
+    topWindow.onOpened(win);
+  });
+<\/script>`);
+    t.add_cleanup(() => iframe.remove());
+    await loaded;
+
+    iframe.contentWindow.postMessage("open", "*");
+    await opened;
+
+    assert_not_equals(openedWindow, null, "window.open() should return a Window");
+    assert_false(iframe.isConnected, "Opener iframe should be detached");
+
+    await waitForTask(t);
+    await waitForTask(t);
+
+    assert_equals(openedWindow.executed, undefined,
+      "Enforcing Trusted Types should fail closed when initiator is detached");
+  }, "Detaching the opener frame after window.open('javascript:...') with enforcing Trusted Types fails closed without crashing.");
+
+  promise_test(async t => {
+    let openedWindow = null;
+    let resolveOpened;
+    const opened = new Promise(resolve => { resolveOpened = resolve; });
+    let resolveExecuted;
+    const executed = new Promise(resolve => { resolveExecuted = resolve; });
+
+    window.onExecuted = () => {
+      resolveExecuted();
+    };
+    window.onOpened = win => {
+      openedWindow = win;
+      resolveOpened();
+    };
+    t.add_cleanup(() => {
+      openedWindow?.close();
+      delete window.onExecuted;
+      delete window.onOpened;
+    });
+
+    const iframe = document.createElement("iframe");
+    const loaded = new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+    });
+    iframe.src = "/common/blank.html?pipe=header(Content-Security-Policy-Report-Only,require-trusted-types-for 'script')";
+    document.head.appendChild(iframe);
+    t.add_cleanup(() => iframe.remove());
+    await loaded;
+
+    const script = iframe.contentDocument.createElement("script");
+    script.textContent = `
+      const topWindow = window.top;
+      window.addEventListener("message", () => {
+        const win = window.open("javascript:window.onExecuted(); void 0");
+        if (win) {
+          win.onExecuted = () => topWindow.onExecuted();
+        }
+        window.frameElement.remove();
+        topWindow.onOpened(win);
+      });
+    `;
+    iframe.contentDocument.head.appendChild(script);
+
+    iframe.contentWindow.postMessage("open", "*");
+    await opened;
+
+    assert_not_equals(openedWindow, null, "window.open() should return a Window");
+    assert_false(iframe.isConnected, "Opener iframe should be detached");
+
+    await executed;
+  }, "Detaching the opener frame after window.open('javascript:...') with report-only Trusted Types allows execution without crashing.");
+</script>

@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<meta charset="utf-8">
+<title>Container Timing: PaintTimingMixin renderTime</title>
+<style>
+body {
+  margin: 0;
+}
+</style>
+<body>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/container-timing/resources/container-timing-helpers.js"></script>
+<script>
+  promise_test(async t => {
+    assert_implements(
+      window.PerformanceContainerTiming,
+      "PerformanceContainerTiming is not implemented"
+    );
+
+    const root = addContainerRoot(document.body, "p_ct_render_time");
+    addText(root);
+    const entries = await getContainerEntries(t);
+    assert_equals(entries.length, 1);
+    const entry = entries[0];
+
+    assert_true(
+      "renderTime" in window.PerformanceContainerTiming.prototype,
+      "PerformanceContainerTiming should expose `renderTime` via PaintTimingMixin"
+    );
+    assert_equals(typeof entry.renderTime, "number", "renderTime should be a number");
+    assert_greater_than(entry.paintTime, 0, "paintTime should be positive");
+
+    const expectedRenderTime =
+      entry.presentationTime !== null ? entry.presentationTime : entry.paintTime;
+    assert_equals(
+      entry.renderTime,
+      expectedRenderTime,
+      "renderTime should equal presentationTime when non-null, otherwise paintTime"
+    );
+    assert_equals(
+      entry.startTime,
+      entry.renderTime,
+      "PerformanceContainerTiming startTime should equal renderTime"
+    );
+    assert_equals(
+      entry.toJSON().renderTime,
+      entry.renderTime,
+      "toJSON().renderTime should match entry.renderTime"
+    );
+  }, "PerformanceContainerTiming exposes renderTime via PaintTimingMixin and serializes it in toJSON()");
+</script>
+</body>

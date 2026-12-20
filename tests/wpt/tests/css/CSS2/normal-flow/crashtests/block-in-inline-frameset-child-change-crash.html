@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>CSS Test: Re-layout after a child change in a frameset inside an inline box</title>
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=335805">
+<div><span id="inlineBox"></span></div>
+<script>
+const frameset = document.createElement("frameset");
+document.getElementById("inlineBox").appendChild(frameset);
+document.body.offsetHeight;
+frameset.appendChild(document.createElement("frame"));
+document.body.offsetHeight;
+</script>

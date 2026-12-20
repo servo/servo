@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Box Alignment: align-content moves sticky inline boxes</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#align-justify-content">
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#stickypos-insets">
+<link rel="match" href="align-content-block-inline-sticky-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="A sticky inline box sticks relative to its aligned position.">
+<style>
+.scroller {
+  width: 100px;
+  height: 100px;
+  overflow: hidden;
+}
+.container {
+  height: 300px;
+  align-content: center;
+  font: 20px/1 Ahem;
+  color: green;
+}
+.sticky {
+  position: sticky;
+  top: 0;
+}
+</style>
+<p>Test passes if there is a green square.</p>
+<div class="scroller"><div class="container"><span class="sticky">X</span></div></div>
+<script>
+document.querySelector(".scroller").scrollTop = 200;
+</script>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Filter Effects Module Level 1: valid filter() values</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/filter-effects/#funcdef-filter">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14833">
+<meta name="assert" content="filter() supports the grammar 'filter( <image>, <filter-value-list> )'.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<div id="target"></div>
+<script>
+// <filter-value-list>
+test_valid_value("background-image", 'filter(url("image.png"), blur(3px))');
+test_valid_value("background-image", 'filter(url("image.png"), blur(0))', 'filter(url("image.png"), blur(0px))');
+test_valid_value("background-image", 'filter(url("image.png"), brightness(50%))');
+test_valid_value("background-image", 'filter(url("image.png"), grayscale(1.0))', 'filter(url("image.png"), grayscale(1))');
+test_valid_value("background-image", 'filter(url("image.png"), hue-rotate(0))', 'filter(url("image.png"), hue-rotate(0deg))');
+test_valid_value("background-image", 'filter(url("image.png"), drop-shadow(1px 2px 3px red))', 'filter(url("image.png"), drop-shadow(red 1px 2px 3px))');
+test_valid_value("background-image", 'filter(url("image.png"), url("#a"))');
+test_valid_value("background-image", 'filter(url("image.png"), url("#a") url("#b"))');
+test_valid_value("background-image", 'filter(url("image.png"), grayscale(1) url("#a"))');
+test_valid_value("background-image", 'filter(url("image.png"), grayscale(0.5) sepia(0.25) saturate(0.75) hue-rotate(35deg) invert(0.2) opacity(0.9) blur(5px) drop-shadow(green 1px 2px 3px))');
+
+// <image>
+test_valid_value("background-image", "filter(url('image.png'), blur(3px))", 'filter(url("image.png"), blur(3px))');
+test_valid_value("background-image", 'filter(linear-gradient(white, black), hue-rotate(90deg))');
+test_valid_value("background-image", 'filter(linear-gradient(to left top, white, black), hue-rotate(90deg))');
+test_valid_value("background-image", 'filter(linear-gradient(0deg, white -20%, blue, black 120%), hue-rotate(90deg))');
+test_valid_value("background-image", 'filter(radial-gradient(circle closest-side at 50px 50%, white, black), hue-rotate(90deg))');
+test_valid_value("background-image", 'filter(filter(url("image.png"), blur(3px)), sepia(1))');
+
+// cross-fade() as the input image, and filter() inside cross-fade().
+test_valid_value("background-image", 'filter(cross-fade(url("a.png") 50%, url("b.png") 50%), contrast(0.5))');
+test_valid_value("background-image", 'filter(cross-fade(url("a.png"), url("b.png")), contrast(0.5))');
+test_valid_value("background-image", 'filter(cross-fade(50% url("a.png"), url("b.png")), contrast(0.5))', 'filter(cross-fade(url("a.png") 50%, url("b.png")), contrast(0.5))');
+test_valid_value("background-image", 'filter(cross-fade(url("a.png") 25%, linear-gradient(white, black) 75%), blur(3px))');
+test_valid_value("background-image", 'filter(cross-fade(url("a.png") 20%, url("b.png") 30%, url("c.png") 50%), grayscale(1))');
+test_valid_value("background-image", 'cross-fade(filter(url("a.png"), blur(3px)) 30%, url("b.png"))');
+test_valid_value("background-image", 'cross-fade(filter(url("a.png"), blur(3px)), filter(url("b.png"), sepia(1)))');
+
+// Properties that take <image>.
+test_valid_value("border-image-source", 'filter(url("image.png"), invert(50%))');
+test_valid_value("list-style-image", 'filter(url("image.png"), invert(50%))');
+test_valid_value("mask-image", 'filter(url("image.png"), invert(50%))');
+test_valid_value("content", 'filter(url("image.png"), invert(50%))');
+</script>

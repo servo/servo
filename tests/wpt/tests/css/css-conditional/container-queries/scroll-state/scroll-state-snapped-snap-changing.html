@@ -49,6 +49,12 @@
   }, "Initially snapped to #snapped1, scroll-state() styling #target1")
 
   promise_test(async t => {
+    t.add_cleanup(async () => {
+      await new test_driver.Actions()
+        .addPointer("pointer1", "touch")
+        .pointerUp()
+        .send();
+    });
     await new test_driver.Actions()
         .addPointer("pointer1", "touch")
         .pointerMove(0, 200, {origin: "viewport"})

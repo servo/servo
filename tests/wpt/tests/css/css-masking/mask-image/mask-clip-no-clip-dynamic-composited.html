@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>CSS Masking: changing mask-clip to no-clip, composited</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-box-shadow-ref.html">
+<meta name="assert" content="Switching a mask layer to no-clip after the first paint uncovers the box-shadow.">
+<style>
+  #target {
+    position: absolute;
+    top: 40px;
+    left: 40px;
+    width: 60px;
+    height: 60px;
+    border: 20px solid transparent;
+    background: green border-box;
+    box-shadow: 0 0 0 20px blue;
+    mask-image: image(black), image(black);
+    mask-clip: padding-box, border-box;
+    mask-composite: exclude;
+    will-change: transform;
+  }
+</style>
+<div id="target"></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  document.getElementById("target").style.maskClip = "padding-box, no-clip";
+  document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

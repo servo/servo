@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<title>Cross-window access checks after about:blank child mutates document.domain</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsers.html#dom-document-domain">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsers.html#determining-the-origin">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<iframe id="p" src="support/document_domain_about_blank_access_parent.html"></iframe>
+<script>
+function sendMessage(targetWindow, msg) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = (ev) => resolve(ev.data);
+    targetWindow.postMessage(msg, '*', [channel.port2]);
+  });
+}
+
+promise_test(async () => {
+  const p = document.getElementById('p');
+  await new Promise((resolve) => {
+    if (p.contentDocument && p.contentDocument.readyState === 'complete' &&
+        p.contentDocument.URL !== 'about:blank') {
+      resolve();
+    } else {
+      p.addEventListener('load', resolve, { once: true });
+    }
+  });
+
+  // Before setting document.domain, top and P are same-origin-domain.
+  assert_not_equals(p.contentDocument, null);
+  assert_equals(p.contentWindow.document, p.contentDocument);
+  let res = await sendMessage(p.contentWindow, 'checkParentAccess');
+  assert_false(res.threwSecurityError,
+               'P should be able to access top.document initially');
+
+  // Mutating document.domain in P's about:blank child C1 mutates the shared
+  // SecurityOrigin of P and C1, so top and P are no longer same-origin-domain.
+  await sendMessage(p.contentWindow, 'setDomainInC1');
+
+  assert_equals(p.contentDocument, null,
+                'top should no longer have access to p.contentDocument');
+  assert_throws_dom('SecurityError', () => p.contentWindow.document,
+                    'top accessing p.contentWindow.document should throw SecurityError');
+  res = await sendMessage(p.contentWindow, 'checkParentAccess');
+  assert_true(res.threwSecurityError,
+              'P accessing window.parent.document should throw SecurityError');
+
+  // Setting document.domain on top restores same-origin-domain access.
+  document.domain = document.domain;
+  assert_not_equals(p.contentDocument, null);
+  assert_equals(p.contentWindow.document, p.contentDocument);
+  res = await sendMessage(p.contentWindow, 'checkParentAccess');
+  assert_false(res.threwSecurityError,
+               'P should be able to access top.document after top sets document.domain');
+}, 'Mutating document.domain in about:blank child makes the parent sharing its origin cross-origin-domain to top');
+</script>
+</body>
+</html>

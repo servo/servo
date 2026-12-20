@@ -20,6 +20,8 @@ promise_setup(async () => {
   }
 }, {explicit_timeout: true});
 
+add_completion_callback(() => context && context.destroy());
+
 promise_test(async t => {
   const builder = new MLGraphBuilder(context);
   const operandType = {dataType: 'float32', shape: [1]};

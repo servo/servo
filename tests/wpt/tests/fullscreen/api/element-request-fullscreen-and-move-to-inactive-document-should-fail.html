@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<title>
+    Element#requestFullscreen() followed by moving the element into an inactive
+    document should fail
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../trusted-click.js"></script>
+<div id="log"></div>
+<div id="target"></div>
+<script>
+    // rfsPromise will be uncaught
+    setup({ allow_uncaught_exception: true });
+
+    promise_test(async (t) => {
+        const target = document.getElementById("target");
+        const inactiveDocument = document.implementation.createHTMLDocument("");
+
+        document.onfullscreenchange = t.unreached_func(
+            "fullscreenchange event"
+        );
+
+        const errorPromise = new Promise(
+            (resolve) => (document.onfullscreenerror = resolve)
+        );
+        await trusted_click(document.body);
+        const rfsPromise = target.requestFullscreen();
+        inactiveDocument.body.appendChild(target);
+        const event = await errorPromise;
+        assert_equals(
+            document.fullscreenElement,
+            null,
+            "fullscreen element"
+        );
+        assert_equals(event.target, document, "event target");
+        await promise_rejects_js(
+            t,
+            TypeError,
+            rfsPromise,
+            "requestFullscreen promise"
+        );
+    }, "Element#requestFullscreen() followed by moving the element into an inactive document should fail");
+</script>

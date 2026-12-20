@@ -10,12 +10,15 @@ div {
   font-size: 16px;
   box-sizing: border-box;
   background-color: transparent;
-  border: 1px solid currentColor;
+  border: 1px solid color-mix(currentColor 50%, transparent);
 
   padding-block: 0.25em;
   padding-inline: 0.5em;
 
-  border-radius: 0.5em;
+  border-radius: 4px;
+
+  min-block-size: calc-size(auto, max(size, 24px, 1lh));
+  min-inline-size: calc-size(auto, max(size, 24px));
 
   display: inline-flex;
 }

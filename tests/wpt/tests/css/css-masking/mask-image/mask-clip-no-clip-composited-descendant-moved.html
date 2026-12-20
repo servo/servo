@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>CSS Masking: an opaque mask-clip: no-clip mask keeps a composited descendant that moves outside the border box</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-composited-descendant-ref.html">
+<meta name="assert" content="A composited descendant that moves outside the border box after the first paint stays visible under an opaque no-clip mask.">
+<meta name="fuzzy" content="maxDifference=0-8;totalPixels=0-4000">
+<style>
+  #target {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    width: 60px;
+    height: 60px;
+    border: 5px solid blue;
+    border-radius: 15px;
+    background: green;
+    box-shadow: 10px 10px 8px 5px gray;
+    outline: 4px solid orange;
+    outline-offset: 6px;
+    isolation: isolate;
+    mask-image: image(black);
+    mask-clip: no-clip;
+  }
+  #abs {
+    position: absolute;
+    top: 50px;
+    left: 10px;
+    width: 30px;
+    height: 30px;
+    background: purple;
+    will-change: transform;
+  }
+  #transformed {
+    width: 20px;
+    height: 20px;
+    background: navy;
+    transform: translate(-30px, -60px);
+  }
+</style>
+<div id="target"><div id="transformed"></div><div id="abs"></div></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  document.getElementById("abs").style.left = "-50px";
+  document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>

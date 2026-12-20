@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Transitions: CSS Animations do not start CSS Transitions</title>
+<link rel="help" href="https://drafts.csswg.org/css-transitions-1/#starting">
+<link rel="help" href="https://drafts.csswg.org/css-transitions-1/#before-change-style">
+<link rel="help" href="https://drafts.csswg.org/css-transitions-1/#after-change-style">
+<meta name="assert" content="The before-change and after-change styles both include the effect of CSS Animations, so changes to computed values caused by CSS Animations alone, including several CSS Animations affecting the same properties, do not start CSS Transitions.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/helper.js"></script>
+<style>
+  @keyframes move-and-recolor-1 {
+    to { transform: translateX(100px); background-color: red; }
+  }
+  @keyframes move-and-recolor-2 {
+    to { transform: translateX(200px); background-color: blue; }
+  }
+  @keyframes move-1 {
+    from { transform: translateX(0px); }
+    to { transform: translateX(100px); }
+  }
+  @keyframes move-2 {
+    from { transform: translateX(0px); }
+    to { transform: translateX(200px); }
+  }
+  .target {
+    width: 50px;
+    height: 50px;
+    background-color: gray;
+    transition: all 0.5s;
+  }
+</style>
+<body>
+<script>
+'use strict';
+
+for (const [title, style] of [
+  ['A single CSS Animation does not start CSS Transitions',
+   'animation: move-and-recolor-2 1s linear both'],
+  ['Stacked CSS Animations affecting the same properties do not start CSS Transitions',
+   'animation: move-and-recolor-1 1s linear both, move-and-recolor-2 1s linear both'],
+  ['Staggered CSS Animations affecting the same properties do not start CSS Transitions',
+   'animation: move-and-recolor-1 1s linear both, move-and-recolor-2 1s linear 300ms both'],
+  ['Additive CSS Animations affecting the same property do not start CSS Transitions',
+   'animation: move-1 1s linear both, move-2 1s linear both; animation-composition: replace, add'],
+]) {
+  promise_test(async t => {
+    const target = addDiv(t, { class: 'target', style });
+    const transitionRunEvents = [];
+    target.addEventListener('transitionrun', event => transitionRunEvents.push(event.propertyName));
+
+    const animationCount = getComputedStyle(target).animationName.split(',').length;
+    assert_equals(target.getAnimations().length, animationCount, 'The target has CSS Animations');
+
+    for (let frame = 0; frame < 6; ++frame) {
+      await waitForFrame();
+      const transitions = target.getAnimations().filter(animation => animation instanceof CSSTransition);
+      assert_equals(transitions.length, 0, `No CSS Transition is running on frame ${frame}`);
+    }
+    assert_array_equals(transitionRunEvents, [], 'No transitionrun event was dispatched');
+  }, title);
+}
+</script>

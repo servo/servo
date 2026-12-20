@@ -49,6 +49,7 @@ const tests = [
   "PT.1S",
   "PT,1S",
   "",
+  "P1M2M",
 ];
 
 for (const input of tests) {

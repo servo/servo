@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference</title>
+<style>
+.box {
+  display: inline-block;
+  position: relative;
+  width: 60px;
+  height: 60px;
+  margin: 0 10px 10px 0;
+  background: green;
+  vertical-align: top;
+}
+.box > div {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: black;
+}
+</style>
+<div>
+  <div class="box"><div style="left: 20px; top: 20px"></div></div>
+  <div class="box"><div style="left: 20px; top: 0"></div></div>
+  <div class="box"><div style="left: 20px; top: 40px"></div></div>
+  <div class="box"><div style="left: 20px; top: 20px"></div></div>
+</div>
+<div>
+  <div class="box"><div style="left: 20px; top: 20px"></div></div>
+  <div class="box"><div style="left: 20px; top: 0"></div></div>
+  <div class="box"><div style="left: 20px; top: 40px"></div></div>
+  <div class="box"><div style="left: 20px; top: 20px"></div></div>
+</div>
+<div>
+  <div class="box"><div style="left: 20px; top: 20px"></div></div>
+  <div class="box"><div style="left: 40px; top: 20px"></div></div>
+  <div class="box"><div style="left: 0; top: 20px"></div></div>
+  <div class="box"><div style="left: 40px; top: 20px"></div></div>
+</div>

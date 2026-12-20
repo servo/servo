@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<link rel="help" href="https://crbug.com/591913143">
+<style>
+  #hidden-body { display: none; }
+  #inline-body { display: inline; direction: rtl; }
+  #wrapper { width: 200px; }
+  #container-body { display: block; container-type: inline-size; }
+  @container (width < 150px) { #container-body > div { color: green; } }
+</style>
+<body id="inline-body">
+  <div id="wrapper"></div>
+</body>
+<script>
+  const hiddenBody = document.createElement('body');
+  hiddenBody.id = 'hidden-body';
+  document.body.before(hiddenBody);
+
+  const containerBody = document.createElement('body');
+  containerBody.id = 'container-body';
+  containerBody.append(document.createElement('div'));
+  wrapper.append(containerBody);
+
+  document.documentElement.offsetTop;
+
+  hiddenBody.remove();
+  wrapper.style.width = '100px';
+  document.documentElement.offsetTop;
+</script>

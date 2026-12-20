@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<title>@scope - Adding, removing and changing @scope rules and the rules in them</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scope-atrule">
+<link rel="help" href="https://drafts.csswg.org/cssom/#insert-a-css-rule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div class=outer>
+  <div class=middle>
+    <div class=root id=scope_root></div>
+  </div>
+</div>
+<script>
+  function zIndex(id) {
+    return getComputedStyle(document.getElementById(id)).zIndex;
+  }
+
+  function adoptSheet(t, text) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    document.adoptedStyleSheets = [sheet];
+    t.add_cleanup(() => {
+      document.adoptedStyleSheets = [];
+    });
+    return sheet;
+  }
+
+  test(t => {
+    const sheet = adoptSheet(t, '@scope (.root) { .unused {} }');
+    const scope = sheet.cssRules[0];
+    assert_equals(zIndex('scope_root'), 'auto');
+    scope.insertRule('z-index: 5', 0);
+    assert_true(scope.cssRules[0] instanceof CSSNestedDeclarations);
+    assert_equals(zIndex('scope_root'), '5');
+    scope.cssRules[0].style.zIndex = '6';
+    assert_equals(zIndex('scope_root'), '6');
+    scope.deleteRule(0);
+    assert_equals(zIndex('scope_root'), 'auto');
+  }, 'Inserting, changing and deleting nested declarations in a @scope rule');
+
+  test(t => {
+    const sheet = adoptSheet(t, '@scope (.root) { .unused {} }');
+    const scope = sheet.cssRules[0];
+    assert_equals(zIndex('scope_root'), 'auto');
+    scope.insertRule('@media all { z-index: 7 }', 0);
+    assert_equals(zIndex('scope_root'), '7');
+    scope.deleteRule(0);
+    assert_equals(zIndex('scope_root'), 'auto');
+  }, 'Inserting and deleting a grouping rule with nested declarations in a @scope rule');
+
+  test(t => {
+    const outer = adoptSheet(t, '.outer {}').cssRules[0];
+    assert_equals(zIndex('scope_root'), 'auto');
+    outer.insertRule(`@media all {
+      .middle { @scope (& > .root) { z-index: 8 } }
+    }`, 0);
+    const group = outer.cssRules[0];
+    const scope = group.cssRules[0].cssRules[0];
+    assert_true(scope.cssRules[0] instanceof CSSNestedDeclarations);
+    assert_equals(zIndex('scope_root'), '8');
+    scope.cssRules[0].style.zIndex = '9';
+    assert_equals(zIndex('scope_root'), '9');
+    scope.deleteRule(0);
+    assert_equals(zIndex('scope_root'), 'auto');
+    scope.insertRule('z-index: 10', 0);
+    assert_equals(zIndex('scope_root'), '10');
+    group.deleteRule(0);
+    assert_equals(zIndex('scope_root'), 'auto');
+  }, 'A scope nested inside two style rules targets its own root');
+</script>

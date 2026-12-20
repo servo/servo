@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>StylePropertyMap set and append with a value that has no internal representation</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#dom-stylepropertymap-set">
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#dom-stylepropertymap-append">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../resources/testhelper.js"></script>
+<body>
+<script>
+'use strict';
+
+const gTestCases = [
+  { property: 'transition-duration', value: () => CSS.px(1).mul(CSS.px(1)), desc: 'a CSSMathValue with an invalid type' },
+  { property: 'transition-duration', value: () => CSS.px(-1), desc: 'a negative CSSUnitValue of the wrong type' },
+  { property: 'animation-duration', value: () => CSS.px(-1), desc: 'a negative CSSUnitValue of the wrong type for animation-duration' },
+];
+
+for (const {property, value, desc} of gTestCases) {
+  test(t => {
+    let styleMap = createInlineStyleMap(t, `${property}: 5s`);
+    assert_throws_js(TypeError, () => styleMap.set(property, CSS.s(1), value()));
+    assert_equals(styleMap.getAll(property).map(v => v.toString()).join(', '), '5s');
+  }, `Setting ${property} to a list containing ${desc} throws TypeError and leaves the value unchanged`);
+
+  test(t => {
+    let styleMap = createInlineStyleMap(t, `${property}: 5s`);
+    assert_throws_js(TypeError, () => styleMap.append(property, value()));
+    assert_equals(styleMap.getAll(property).map(v => v.toString()).join(', '), '5s');
+  }, `Appending ${desc} to ${property} throws TypeError and leaves the value unchanged`);
+
+  test(t => {
+    let styleMap = createInlineStyleMap(t, `${property}: 5s`);
+    assert_throws_js(TypeError, () => styleMap.append(property, CSS.s(1), value()));
+    assert_equals(styleMap.getAll(property).map(v => v.toString()).join(', '), '5s');
+  }, `Appending a valid value and ${desc} to ${property} throws TypeError and leaves the value unchanged`);
+}
+
+</script>

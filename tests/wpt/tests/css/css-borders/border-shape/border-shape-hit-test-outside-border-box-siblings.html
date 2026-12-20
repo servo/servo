@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: hit testing border-shape outside the border box with overlapping siblings</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<meta name="assert" content="The parts of a border-shape outside the border box take part in hit testing in paint order.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  /* The boxes are absolutely positioned, so leave room for them above the test results. */
+  body {
+    margin: 0;
+    padding-top: 410px;
+  }
+  .box { position: absolute; }
+  #below {
+    left: 0;
+    top: 0;
+    width: 400px;
+    height: 400px;
+    background: lightgray;
+    z-index: 1;
+  }
+  #target {
+    left: 150px;
+    top: 150px;
+    width: 100px;
+    height: 100px;
+    /* The border box is 150,150 to 250,250. The circle is centered at 200,200, and extends 30px past the border box. */
+    border-shape: circle(80px at 50% 50%);
+    background: green;
+    z-index: 2;
+  }
+  #above {
+    left: 260px;
+    top: 150px;
+    width: 100px;
+    height: 100px;
+    background: blue;
+    z-index: 3;
+  }
+</style>
+<div class="box" id="below"></div>
+<div class="box" id="target"></div>
+<div class="box" id="above"></div>
+<script>
+  const below = document.getElementById('below');
+  const target = document.getElementById('target');
+  const above = document.getElementById('above');
+
+  test(() => {
+    // 20px to the left of the border box, inside the circle.
+    assert_equals(document.elementFromPoint(130, 200), target);
+  }, 'The border-shape outside the border box hit-tests in front of a sibling underneath it');
+
+  test(() => {
+    // 20px to the right of the border box, inside the circle, and under #above.
+    assert_equals(document.elementFromPoint(270, 200), above);
+  }, 'A sibling painted above the border-shape is hit before the border-shape');
+
+  test(() => {
+    // 5px to the left of the circle.
+    assert_equals(document.elementFromPoint(115, 200), below);
+  }, 'A point outside the border-shape hits the sibling underneath it');
+</script>

@@ -70,37 +70,8 @@ promise_test(async t => {
 
 promise_test(async t => {
   await ensureLanguageModel();
-
-  const lowAvailability =
-      await LanguageModel.availability({thinkingEffort: 'low'});
-  const mediumAvailability =
-      await LanguageModel.availability({thinkingEffort: 'medium'});
-  const highAvailability =
-      await LanguageModel.availability({thinkingEffort: 'high'});
-  if (lowAvailability === 'unavailable' ||
-      mediumAvailability === 'unavailable' ||
-      highAvailability === 'unavailable') {
-    const session = await createLanguageModel();
-    t.add_cleanup(() => session.destroy());
-    assert_equals(session.thinkingEffort, 'none');
-
-    const promptReply =
-        await session.prompt('Reply with OK.', {thinkingEffort: 'none'});
-    assert_equals(typeof promptReply, 'string');
-    assert_greater_than(promptReply.length, 0);
-
-    const streamedReply = await readStream(
-        session.promptStreaming('Reply with OK.', {thinkingEffort: 'none'}));
-    assert_equals(typeof streamedReply, 'string');
-    assert_greater_than(streamedReply.length, 0);
-
-    const baselineUsage = await session.measureContextUsage(kTestPrompt);
-    assert_greater_than(baselineUsage, 0);
-    const noneUsage = await session.measureContextUsage(
-        kTestPrompt, {thinkingEffort: 'none'});
-    assert_equals(noneUsage, baselineUsage);
-    assert_equals(session.thinkingEffort, 'none');
-    return;
+  for (const effort of ['low', 'medium', 'high']) {
+    await ensureLanguageModel({thinkingEffort: effort});
   }
 
   const session = await createLanguageModel({thinkingEffort: 'medium'});
@@ -108,7 +79,7 @@ promise_test(async t => {
   assert_equals(session.thinkingEffort, 'medium');
 
   const promptReply =
-      await session.prompt('Reply with OK.', {thinkingEffort: 'none'});
+      await session.prompt('Reply with OK.', {thinkingEffort: 'high'});
   assert_equals(typeof promptReply, 'string');
   assert_greater_than(promptReply.length, 0);
   assert_equals(session.thinkingEffort, 'medium');
@@ -119,6 +90,14 @@ promise_test(async t => {
   assert_greater_than(streamedReply.length, 0);
   assert_equals(session.thinkingEffort, 'medium');
 
+  await promise_rejects_dom(
+      t, 'NotSupportedError',
+      session.prompt('Reply with OK.', {thinkingEffort: 'none'}));
+  assert_throws_dom('NotSupportedError',
+                    () => session.promptStreaming('Reply with OK.',
+                                                  {thinkingEffort: 'none'}));
+  assert_equals(session.thinkingEffort, 'medium');
+
   const baselineUsage = await session.measureContextUsage(kTestPrompt);
   assert_greater_than(baselineUsage, 0);
   for (const effort of kValidThinkingEfforts) {
@@ -127,7 +106,51 @@ promise_test(async t => {
     assert_equals(usage, baselineUsage);
     assert_equals(session.thinkingEffort, 'medium');
   }
-}, 'Per-call thinkingEffort overrides work on prompt(), promptStreaming(), and measureContextUsage() without mutating session.thinkingEffort');
+}, 'Per-call thinkingEffort overrides stay within active tiers and reject toggling off on prompt() and promptStreaming()');
+
+promise_test(async t => {
+  await ensureLanguageModel();
+
+  for (const createOptions of [{}, {thinkingEffort: 'none'}]) {
+    const session = await createLanguageModel(createOptions);
+    t.add_cleanup(() => session.destroy());
+    assert_equals(session.thinkingEffort, 'none');
+
+    const promptReply =
+        await session.prompt('Reply with OK.', {thinkingEffort: 'none'});
+    assert_equals(typeof promptReply, 'string');
+    assert_greater_than(promptReply.length, 0);
+    assert_equals(session.thinkingEffort, 'none');
+
+    const streamedReply = await readStream(
+        session.promptStreaming('Reply with OK.', {thinkingEffort: 'none'}));
+    assert_equals(typeof streamedReply, 'string');
+    assert_greater_than(streamedReply.length, 0);
+    assert_equals(session.thinkingEffort, 'none');
+
+    for (const effort of ['low', 'medium', 'high']) {
+      await promise_rejects_dom(
+          t, 'NotSupportedError',
+          session.prompt(kTestPrompt, {thinkingEffort: effort}),
+          `prompt() should reject enabling thinkingEffort=${effort}`);
+      assert_throws_dom(
+          'NotSupportedError',
+          () => session.promptStreaming(kTestPrompt, {thinkingEffort: effort}),
+          `promptStreaming() should throw for enabling thinkingEffort=${
+              effort}`);
+    }
+
+    const baselineUsage = await session.measureContextUsage(kTestPrompt);
+    assert_greater_than(baselineUsage, 0);
+    for (const effort of kValidThinkingEfforts) {
+      const usage = await session.measureContextUsage(kTestPrompt,
+                                                      {thinkingEffort: effort});
+      assert_equals(usage, baselineUsage);
+      assert_equals(session.thinkingEffort, 'none');
+    }
+    session.destroy();
+  }
+}, 'Non-thinking session allows none, ignores thinkingEffort in measureContextUsage(), and rejects enabling thinkingEffort');
 
 promise_test(async t => {
   await ensureLanguageModel();

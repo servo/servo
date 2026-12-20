@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Motion Path: coord-box offset-path tracks painted border when corner-shape collapses a side</title>
+<link rel="help" href="https://drafts.fxtf.org/motion/#valdef-offset-path-coord-box">
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#corner-shaping">
+<meta name="assert" content="With corner-shape: notch (or any concave shape) and a border-radius large enough to collapse a side of the box, the <coord-box> offset path follows the painted fill contour rather than the construction spikes that would extend to the original box corners.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { margin: 0; }
+  .outer {
+    position: absolute;
+    border-radius: 9999px;
+    corner-shape: notch;
+    width: 400px;
+    height: 200px;
+    border: 1px solid transparent;
+    box-sizing: border-box;
+  }
+  .target {
+    position: relative;
+    width: 10px;
+    height: 10px;
+    offset-path: border-box;
+    offset-rotate: 0deg;
+  }
+</style>
+<div class="outer">
+  <div class="target" id="t-right-spike" style="offset-distance: 350px;"></div>
+  <div class="target" id="t-left-spike" style="offset-distance: 950px;"></div>
+</div>
+<script>
+  // Radii clamp to 100 (half of min(400, 200)) so the TL/BL and TR/BR
+  // notch Centers coincide and the raw construction path collapses the
+  // left and right sides into zero-area spikes toward (0, 100) and
+  // (400, 100). The painted border and the offset-path reduce to a
+  // 200x200 central bar spanning x in [100, 300]. The target is
+  // centered on the path point via offset-anchor: auto, so its
+  // bounding rect center must stay within the bar.
+  for (const id of ['t-right-spike', 't-left-spike']) {
+    test(() => {
+      const r = document.getElementById(id).getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      assert_greater_than_equal(cx, 100 - 0.5, `center x >= 100 for ${id}`);
+      assert_less_than_equal(cx, 300 + 0.5, `center x <= 300 for ${id}`);
+    }, `offset-path stays on painted bar for ${id}`);
+  }
+</script>

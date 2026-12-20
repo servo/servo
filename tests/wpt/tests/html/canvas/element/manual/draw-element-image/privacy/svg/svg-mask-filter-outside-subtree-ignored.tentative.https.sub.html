@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>drawElementImage does not use masks outside the canvas subtree, or cross-origin feImages in masks inside it</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <script src='/resources/testharness.js'></script>
+  <script src='/resources/testharnessreport.js'></script>
+  <script src='/html/canvas/resources/canvas-tests.js'></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+</head>
+
+<body>
+  <svg width="0" height="0">
+    <defs>
+      <filter id="filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="0" intercept="1"/>
+          <feFuncG type="linear" slope="0" intercept="1"/>
+          <feFuncB type="linear" slope="0" intercept="1"/>
+        </feComponentTransfer>
+      </filter>
+      <filter id="filter-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+        <feComponentTransfer>
+          <feFuncR type="linear" slope="0" intercept="1"/>
+          <feFuncG type="linear" slope="0" intercept="1"/>
+          <feFuncB type="linear" slope="0" intercept="1"/>
+        </feComponentTransfer>
+      </filter>
+      <!-- Masks outside the canvas subtree. -->
+      <mask id="outside-mask-same" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <text x="0" y="50" filter="url(#filter-same)">x</text>
+      </mask>
+      <mask id="outside-mask-cross" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <text x="0" y="50" filter="url(#filter-cross)">x</text>
+      </mask>
+    </defs>
+  </svg>
+
+  <canvas id="canvas" width="100" height="400" content=drawable>
+    <!-- Masks inside the canvas subtree, but not in a drawable subtree. -->
+    <svg width="0" height="0">
+      <defs>
+        <filter id="inside-filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <filter id="inside-filter-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <mask id="inside-mask-same" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#inside-filter-same)">x</text>
+        </mask>
+        <mask id="inside-mask-cross" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#inside-filter-cross)">x</text>
+        </mask>
+      </defs>
+    </svg>
+    <svg drawable id="child" width="100" height="400">
+      <svg x="0" y="0" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(10, 110, 210)" mask="url(#outside-mask-same)"/>
+      </svg>
+      <svg x="0" y="100" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(20, 120, 220)" mask="url(#outside-mask-cross)"/>
+      </svg>
+      <svg x="0" y="200" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(30, 130, 230)" mask="url(#inside-mask-same)"/>
+      </svg>
+      <svg x="0" y="300" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(40, 140, 240)" mask="url(#inside-mask-cross)"/>
+      </svg>
+    </svg>
+  </canvas>
+
+  <script>
+    window.onload = () => {
+      promise_test(async function(t) {
+        await waitForCanvasPaint(canvas);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = 'blue';
+        ctx.fillRect(0, 0, 100, 400);
+        ctx.drawElementImage(document.getElementById('child'), 0, 0);
+
+        // Fetch all pixel data once to avoid multiple slow readbacks.
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+        // The contents of masks outside the canvas subtree are not painted, so
+        // the masked content is not drawn.
+        let pixel = _getPixelFromImageData(imgData, 50, 50);
+        assert_array_equals(pixel, [0, 0, 255, 255],
+            "Same origin mask outside the canvas subtree should not be used");
+        pixel = _getPixelFromImageData(imgData, 50, 150);
+        assert_array_equals(pixel, [0, 0, 255, 255],
+            "Cross origin mask outside the canvas subtree should not be used");
+
+        // Masks inside the canvas subtree are used, without cross-origin
+        // filter images.
+        pixel = _getPixelFromImageData(imgData, 50, 250);
+        assert_array_equals(pixel, [30, 130, 230, 255],
+            "Same origin filter image in internal mask should be drawn");
+        pixel = _getPixelFromImageData(imgData, 50, 350);
+        assert_array_equals(pixel, [0, 0, 255, 255],
+            "Cross origin filter image in internal mask should not be drawn");
+      });
+    }
+  </script>
+</body>
+</html>

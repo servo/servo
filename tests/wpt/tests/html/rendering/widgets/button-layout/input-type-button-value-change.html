@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Changing the value of an input button updates its label</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#button-layout">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/input.html#button-state-(type=button)">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+input { font: 16px sans-serif; }
+</style>
+<input type="button" id="button" value="a">
+<input type="submit" id="submit">
+<input type="button" id="reference" value="aaaaaaaaaaaaaaaaaaaa">
+<script>
+test(() => {
+    const button = document.getElementById("button");
+    const before = button.offsetWidth;
+    button.value = "aaaaaaaaaaaaaaaaaaaa";
+    assert_equals(button.offsetWidth, document.getElementById("reference").offsetWidth);
+    button.value = "a";
+    assert_equals(button.offsetWidth, before);
+}, "value change updates the button text");
+
+test(() => {
+    const submit = document.getElementById("submit");
+    const before = submit.offsetWidth;
+    assert_greater_than(before, 0);
+    submit.value = "aaaaaaaaaaaaaaaaaaaa";
+    assert_equals(submit.offsetWidth, document.getElementById("reference").offsetWidth);
+    submit.removeAttribute("value");
+    assert_equals(submit.offsetWidth, before);
+}, "removing the value shows the default label again");
+</script>

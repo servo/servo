@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Auto-placed nested subgrid inherits resolved track sizes</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#track-sizing">
+<link rel="match" href="nested-subgrid-resolved-placement-ref.html">
+<meta name="assert" content="An auto-placed nested regular grid subgrid forced into a non-first lane inherits the resolved track sizes rather than the temporary first-candidate placeholder.">
+<style>
+  .root {
+    display: inline-grid;
+    margin: 4px;
+    border: 2px solid black;
+    vertical-align: top;
+    background: lightgray;
+  }
+  .cols-2 {
+    grid-template-columns: 50px 100px;
+  }
+  .cols-4 {
+    grid-template-columns: 25px 25px 50px 50px;
+  }
+  .rows-2 {
+    grid-template-rows: 50px 100px;
+  }
+  .lanes {
+    display: grid-lanes;
+    fit-tolerance: 0;
+  }
+  .grid {
+    display: grid;
+    background: lightblue;
+  }
+  .blocker {
+    background: orange;
+  }
+  .leaf {
+    aspect-ratio: 1;
+    background: green;
+  }
+</style>
+
+<!-- 1-track column span forced into lane 2 (100px) -->
+<div class="root cols-2">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 1 / -1">
+    <div class="blocker" style="grid-column: 1; width: 50px; height: 100px"></div>
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 1">
+      <div class="leaf" style="width: 100%"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 2-track column span forced into lanes 3-4 (50px + 50px = 100px) -->
+<div class="root cols-4">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 1 / -1">
+    <div class="blocker" style="grid-column: 1 / span 2; height: 100px"></div>
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf" style="grid-column: 1 / -1; width: 100%"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 1-track row span forced into lane 2 (100px) -->
+<div class="root rows-2">
+  <div class="lanes" style="grid-template-rows: subgrid; grid-row: 1 / -1">
+    <div class="blocker" style="grid-row: 1; width: 100px; height: 50px"></div>
+    <div class="grid" style="grid-template-rows: subgrid; grid-row: span 1">
+      <div class="leaf" style="height: 100%"></div>
+    </div>
+  </div>
+</div>

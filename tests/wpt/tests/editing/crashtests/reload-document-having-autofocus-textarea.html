@@ -1,0 +1,43 @@
+<!doctype html>
+<html class="reftest-wait">
+<head>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<script>
+"use strict";
+
+addEventListener("load", async () => {
+  const iframe = document.querySelector("iframe");
+  iframe.focus();
+  for (let i = 0; i < 10; i++) {
+    const doc = iframe.contentDocument;
+    const textarea = doc.querySelector("textarea");
+    const svgText = doc.querySelector("svg > text");
+    textarea.defaultValue = "t";
+    svgText.selectSubString(0, 9);
+
+    await new Promise(
+      resolve => requestAnimationFrame(
+        () => requestAnimationFrame(resolve)
+      )
+    );
+    const waitForLoad = new Promise(resolve => {
+      iframe.addEventListener("load", resolve, {once: true});
+    });
+
+    doc.body.style.display = "none";
+    doc.body.offsetHeight;
+    doc.body.style.display = "";
+
+    iframe.contentWindow.location.reload();
+    await waitForLoad;
+    iframe.contentWindow.focus();
+    iframe.contentDocument.querySelector("textarea").focus();
+  }
+  document.documentElement.removeAttribute("class");
+}, {once: true});
+</script>
+</head>
+<body>
+  <iframe srcdoc="<body><textarea></textarea><svg><text>Text</text></body>"></iframe>
+</html>

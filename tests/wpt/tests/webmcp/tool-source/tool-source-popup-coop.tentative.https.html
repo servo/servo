@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: A popup that moves to another browsing context group fires change with no tools</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const popup = await openPopup(t, toolsFrameUrl(self.origin, ['tool']));
+  const recorder = new ToolSourceRecorder(t, popup);
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['tool'],
+                      'The first update');
+
+  // A document with COOP moves the popup to another browsing context group,
+  // so this document can no longer reach it.
+  popup.location.href = '/common/blank.html?pipe=header(' +
+      'Cross-Origin-Opener-Policy,same-origin)';
+  assert_array_equals(await recorder.nextUpdate(), [], 'tools');
+  // The opener loses its reference to the popup.
+  await t.step_wait(() => popup.closed, 'popup.closed');
+  assert_equals(recorder.toolSource.source, popup, 'source');
+}, 'A popup that moves to another browsing context group fires change with ' +
+   'no tools');
+</script>
+</body>

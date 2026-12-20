@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://open-ui.org/components/interest-invokers.explainer/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/invoker-utils.js"></script>
+
+<style>
+  [interestfor] {
+    interest-delay: 0s;
+  }
+  #unrelated {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+  }
+  #triggers {
+    position: fixed;
+    top: 80px;
+    left: 10px;
+    display: flex;
+    gap: 10px;
+  }
+  #labelForInvoker {
+    position: fixed;
+    top: 160px;
+    left: 10px;
+  }
+  #dialog, #menu, #card {
+    position: fixed;
+    top: 250px;
+    left: 250px;
+    margin: 0;
+  }
+</style>
+
+<button id="unrelated">Unrelated</button>
+
+<div id="triggers">
+  <button id="dialogTrigger" interestfor="tip" commandfor="dialog" command="show-modal">Open Dialog</button>
+  <button id="menuTrigger" interestfor="tip" commandfor="menu" command="toggle-popover">Open Menu</button>
+  <a id="linkInvoker" href="#" interestfor="tip">Link</a>
+  <button id="labelInvoker" interestfor="tip">Labelled</button>
+  <button id="cardInvoker" interestfor="card">Open Card</button>
+  <button id="nestedInvoker" interestfor="tip"><span id="nestedChild" tabindex="0">Nested Child</span></button>
+</div>
+
+<dialog id="dialog"><button id="dialogClose" commandfor="dialog" command="close">Close</button></dialog>
+<div id="menu" popover><button id="menuClose" autofocus commandfor="menu" command="hide-popover">Close Menu</button></div>
+<label id="labelForInvoker" for="labelInvoker">Click label</label>
+<div id="card" popover="hint">
+  <button id="cardBtn1">Card Button 1</button>
+  <button id="cardBtn2">Card Button 2</button>
+</div>
+
+<div id="tip" popover="hint">Tip</div>
+
+<script>
+const kEnter = '\uE007';
+const kEscape = '\uE00C';
+
+async function resetState() {
+  dialog.close();
+  menu.hidePopover();
+  card.hidePopover();
+  tip.hidePopover();
+  await hoverOver(unrelated);
+  unrelated.focus({focusVisible: false});
+  await waitForRender();
+}
+
+promise_test(async (t) => {
+  await resetState();
+
+  await clickOn(dialogTrigger);
+  assert_true(dialog.open, 'Dialog should open on click');
+  assert_false(tip.matches(':popover-open'), 'Tip should not be open while dialog is open');
+
+  let interestFired = false;
+  tip.addEventListener('interest', () => { interestFired = true; }, {signal: t.get_signal()});
+
+  await clickOn(dialogClose);
+  assert_false(dialog.open, 'Dialog should close on mouse click');
+  assert_equals(document.activeElement, dialogTrigger, 'Focus should be restored to trigger');
+  assert_false(dialogTrigger.matches(':focus-visible'), 'Restored focus after mouse close should not match :focus-visible');
+  assert_false(dialogTrigger.matches(':hover'), 'Trigger should not be hovered');
+  assert_false(interestFired, 'Interest event should not fire on non-:focus-visible restored focus');
+  assert_false(tip.matches(':popover-open'), 'Tip should stay closed');
+  assert_false(dialogTrigger.matches(':interest-source'), 'Trigger should not have interest');
+}, 'Closing a modal dialog with the mouse does not show interest on restored focus');
+
+promise_test(async (t) => {
+  await resetState();
+
+  await focusOn(dialogTrigger);
+  assert_true(tip.matches(':popover-open'), 'Tip should open on visible focus');
+
+  await new test_driver.Actions().keyDown(kEnter).keyUp(kEnter).send();
+  await waitForRender();
+  assert_true(dialog.open, 'Dialog should open on Enter');
+  assert_false(tip.matches(':popover-open'), 'Tip should close when focus moves into dialog');
+
+  await new test_driver.Actions().keyDown(kEscape).keyUp(kEscape).send();
+  await waitForRender();
+  assert_false(dialog.open, 'Dialog should close on Escape');
+  assert_equals(document.activeElement, dialogTrigger, 'Focus should be restored to trigger');
+  assert_true(dialogTrigger.matches(':focus-visible'), 'Restored focus after keyboard close should match :focus-visible');
+  assert_true(tip.matches(':popover-open'), 'Tip should open on :focus-visible restored focus');
+  assert_true(dialogTrigger.matches(':interest-source'), 'Trigger should have interest');
+}, 'Closing a modal dialog with the keyboard shows interest on restored :focus-visible focus');
+
+promise_test(async (t) => {
+  await resetState();
+
+  await clickOn(menuTrigger);
+  assert_true(menu.matches(':popover-open'), 'Menu popover should open on click');
+  assert_equals(document.activeElement, menuClose, 'Autofocus should move focus into menu');
+
+  let interestFired = false;
+  tip.addEventListener('interest', () => { interestFired = true; }, {signal: t.get_signal()});
+
+  await clickOn(menuClose);
+  assert_false(menu.matches(':popover-open'), 'Menu popover should close on mouse click');
+  assert_equals(document.activeElement, menuTrigger, 'Focus should be restored to trigger');
+  assert_false(menuTrigger.matches(':focus-visible'), 'Restored focus after mouse close should not match :focus-visible');
+  assert_false(interestFired, 'Interest event should not fire on non-:focus-visible restored focus');
+  assert_false(tip.matches(':popover-open'), 'Tip should stay closed');
+}, 'Closing a popover menu with the mouse does not show interest on restored focus');
+
+for (const invoker of [dialogTrigger, linkInvoker]) {
+  promise_test(async (t) => {
+    await resetState();
+
+    // Establish mouse as the last focus type.
+    await clickOn(unrelated);
+
+    invoker.focus();
+    await waitForRender();
+    assert_equals(document.activeElement, invoker, 'Invoker should be focused');
+    assert_false(invoker.matches(':focus-visible'), 'Programmatic focus after mouse click should not match :focus-visible');
+    assert_false(tip.matches(':popover-open'), 'Tip should stay closed without :focus-visible');
+    assert_false(invoker.matches(':interest-source'), 'Invoker should not have interest');
+
+    // Focusing with focusVisible: true should show interest.
+    unrelated.focus();
+    await waitForRender();
+    await focusOn(invoker);
+    assert_true(invoker.matches(':focus-visible'), 'focus({focusVisible: true}) should match :focus-visible');
+    assert_true(tip.matches(':popover-open'), 'Tip should open with :focus-visible');
+  }, `Programmatic focus() after mouse click does not show interest on <${invoker.localName}>`);
+}
+
+promise_test(async (t) => {
+  await resetState();
+
+  await focusOn(unrelated);
+  dialogTrigger.focus({focusVisible: false});
+  await waitForRender();
+  assert_equals(document.activeElement, dialogTrigger, 'Trigger should be focused');
+  assert_false(dialogTrigger.matches(':focus-visible'), 'focus({focusVisible: false}) should not match :focus-visible');
+  assert_false(tip.matches(':popover-open'), 'Tip should stay closed');
+}, 'focus({focusVisible: false}) does not show interest');
+
+promise_test(async (t) => {
+  await resetState();
+
+  await clickOn(labelForInvoker);
+  assert_equals(document.activeElement, labelInvoker, 'Clicking label should focus button');
+  assert_false(labelInvoker.matches(':focus-visible'), 'Mouse focus via label should not match :focus-visible');
+  assert_false(tip.matches(':popover-open'), 'Tip should stay closed');
+}, 'Clicking a <label> with the mouse does not show interest on the associated button');
+
+promise_test(async (t) => {
+  await resetState();
+
+  await focusOn(cardInvoker);
+  assert_true(card.matches(':popover-open'), 'Card should open on visible focus');
+
+  await focusOn(cardBtn1);
+  assert_true(card.matches(':popover-open'), 'Card should stay open when focusing inside');
+
+  // Move focus to another button inside the card with non-visible focus while
+  // the pointer stays on unrelated; this must still cancel the pending lose
+  // interest task scheduled by focusout on cardBtn1.
+  cardBtn2.focus({focusVisible: false});
+  await waitForRender();
+  assert_equals(document.activeElement, cardBtn2, 'Focus should move to cardBtn2');
+  assert_false(cardBtn2.matches(':focus-visible'), 'cardBtn2 should not match :focus-visible');
+  assert_true(card.matches(':popover-open'), 'Card should stay open when non-visible focus moves within it');
+  assert_true(cardInvoker.matches(':interest-source'), 'Invoker should retain interest');
+}, 'Non-:focus-visible focus moving within an interest target maintains interest');
+
+promise_test(async (t) => {
+  await resetState();
+  dialogTrigger.style.interestDelayEnd = '300ms';
+  t.add_cleanup(() => { dialogTrigger.style.interestDelayEnd = ''; });
+
+  await hoverOver(dialogTrigger);
+  assert_true(tip.matches(':popover-open'), 'Tip should open on hover');
+
+  // Move pointer away to schedule the lose-interest task, then give the
+  // invoker non-visible focus before the delay elapses.
+  const start = performance.now();
+  await new test_driver.Actions().pointerMove(0, 0, {origin: unrelated}).send();
+  dialogTrigger.focus({focusVisible: false});
+  assert_equals(document.activeElement, dialogTrigger, 'Trigger should be focused');
+  assert_false(dialogTrigger.matches(':focus-visible'), 'Trigger should not match :focus-visible');
+  if (performance.now() - start < 300) {
+    assert_true(tip.matches(':popover-open'), 'Tip should still be open before interest-delay-end elapses');
+  }
+
+  await waitForHoverTime(400);
+  assert_false(tip.matches(':popover-open'), 'Pending lose-interest task should not be cancelled by non-:focus-visible focus');
+  assert_false(dialogTrigger.matches(':interest-source'), 'Trigger should have lost interest');
+}, 'Non-:focus-visible focus on an invoker does not cancel a pending lose-interest task');
+
+promise_test(async (t) => {
+  await resetState();
+
+  await clickOn(unrelated);
+  nestedChild.focus();
+  await waitForRender();
+  assert_equals(document.activeElement, nestedChild, 'Nested child should be focused');
+  assert_false(nestedChild.matches(':focus-visible'), 'Nested child should not match :focus-visible');
+  assert_false(tip.matches(':popover-open'), 'Tip should stay closed when nested child gets non-visible focus');
+
+  unrelated.focus();
+  await waitForRender();
+  await focusOn(nestedChild);
+  assert_true(nestedChild.matches(':focus-visible'), 'Nested child should match :focus-visible');
+  assert_true(tip.matches(':popover-open'), 'Tip should open when nested child gets :focus-visible focus');
+}, 'Descendant focus checks :focus-visible on the focused element, not the ancestor invoker');
+</script>

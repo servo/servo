@@ -109,6 +109,126 @@ promise_test(async t => {
       window.toolManager.registerTool({name: 'missing_execute'}),
       'tool without execute');
 }, 'registerTool() throws a TypeError when a required member is missing');
+
+// Tool arguments are always objects, so as in MCP, an inputSchema must say so,
+// with exactly `"type": "object"` at its root. The check reads the
+// inputSchema's serialization, which is what agents see, so `toJSON()` and
+// property enumerability count.
+const kInputSchemasWithoutObjectType = [
+  ['no "type"', {properties: {query: {type: 'string'}}}],
+  ['a non-object "type"', {type: 'string'}],
+  ['a differently-cased "type"', {type: 'Object'}],
+  ['a "type" array, even of just "object"', {type: ['object']}],
+  ['a "type" array that allows null', {type: ['object', 'null']}],
+  ['a non-enumerable "type"',
+   Object.defineProperty({}, 'type', {value: 'object'})],
+  ['a toJSON() that drops "type"', {type: 'object', toJSON: () => ({})}],
+];
+
+for (const [description, schema] of kInputSchemasWithoutObjectType) {
+  promise_test(async t => {
+    await promise_rejects_js(t, TypeError, window.toolManager.registerTool({
+      name: 'input_schema_without_object_type',
+      execute: () => 'done',
+      naturalLanguageProperties: {
+        description: 'A tool whose inputSchema does not describe an object',
+        inputSchema: schema,
+        outputSchema,
+      },
+    }));
+  }, `registerTool() rejects an inputSchema whose root has ${description}`);
+}
+
+promise_test(async t => {
+  // A "type" that the inputSchema inherits isn't part of its serialization, so
+  // it doesn't count, and its getter must not run.
+  let getterCalls = 0;
+  Object.defineProperty(Object.prototype, 'type', {
+    get() {
+      getterCalls++;
+      return 'object';
+    },
+    configurable: true,
+  });
+  t.add_cleanup(() => {
+    delete Object.prototype.type;
+  });
+  await promise_rejects_js(t, TypeError, window.toolManager.registerTool({
+    name: 'input_schema_with_inherited_type',
+    execute: () => 'done',
+    naturalLanguageProperties: {
+      description: 'A tool whose inputSchema inherits "type"',
+      inputSchema: {},
+      outputSchema,
+    },
+  }));
+  assert_equals(getterCalls, 0, 'the inherited getter is not run');
+}, 'registerTool() ignores a "type" that the inputSchema inherits');
+
+promise_test(async t => {
+  let reads = 0;
+  const inputSchema = {
+    // Only the first read sees `"type": "object"`.
+    get type() {
+      return reads++ ? 'not a type' : 'object';
+    },
+  };
+  await registerTool(t, {
+    name: 'schema_with_getter',
+    execute: () => 'done',
+    naturalLanguageProperties: {
+      description: 'A tool whose inputSchema has a getter',
+      inputSchema,
+      outputSchema: {},
+    },
+  });
+  assert_equals(reads, 1, 'the schema is only read to serialize it');
+
+  const tool = await getTool('schema_with_getter');
+  assert_equals(JSON.stringify(tool.inputSchema), '{"type":"object"}');
+}, 'registerTool() checks the serialized schema, without reading the schema ' +
+   'object again');
+
+promise_test(async t => {
+  await registerTool(t, {
+    name: 'input_schema_with_to_json',
+    execute: () => 'done',
+    naturalLanguageProperties: {
+      description: 'A tool whose inputSchema serializes to an object schema',
+      inputSchema: {toJSON: () => ({type: 'object'})},
+      outputSchema,
+    },
+  });
+
+  const tool = await getTool('input_schema_with_to_json');
+  assert_equals(JSON.stringify(tool.inputSchema), '{"type":"object"}');
+}, 'registerTool() accepts an inputSchema whose toJSON() returns ' +
+   '{"type": "object"}');
+
+// Serializing the inputSchema runs script, like getters and `toJSON()`, before
+// the root is checked. registerTool() rejects with whatever that script throws.
+const kThrowingInputSchemas = [
+  ['"type" getter', error => ({get type() { throw error; }})],
+  ['toJSON()', error => ({type: 'object', toJSON() { throw error; }})],
+];
+
+for (const [description, makeInputSchema] of kThrowingInputSchemas) {
+  promise_test(async t => {
+    const error = new Error(`${description} threw`);
+    await promise_rejects_exactly(t, error, window.toolManager.registerTool({
+      name: 'input_schema_that_throws',
+      execute: () => 'done',
+      naturalLanguageProperties: {
+        description: 'A tool whose inputSchema throws when serialized',
+        inputSchema: makeInputSchema(error),
+        outputSchema,
+      },
+    }));
+    assert_equals(await getTool('input_schema_that_throws'), undefined,
+                  'the tool is not registered');
+  }, `registerTool() rejects with the error that the inputSchema's ` +
+     `${description} throws`);
+}
 </script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG fragment identifier: CSS background-image ignores fragment directives</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiers">
+<link rel="help" href="https://github.com/w3c/svgwg/issues/1144">
+<link rel="match" href="../../struct/reftests/reference/green-100x100.html">
+<meta name="assert" content="A fragment directive starting with :~: is stripped
+    before SVG fragment lookup (named view elements and :target) for CSS
+    background-image.">
+<style>
+  .row {
+    display: flex;
+  }
+  .square-tile, .wide-tile {
+    height: 50px;
+    background-color: red;
+    background-repeat: no-repeat;
+  }
+  .square-tile {
+    width: 50px;
+  }
+  .wide-tile {
+    width: 100px;
+  }
+</style>
+<div class="row">
+  <div class="square-tile" style="background-image: url('support/fragment-directive.svg#square-view:~:text=foo')"></div>
+  <div class="square-tile" style="background-image: url('support/fragment-directive.svg#square-view:~:param(--x:1)')"></div>
+</div>
+<div class="wide-tile" style="background-image: url('support/fragment-directive.svg#target-rect:~:text=foo')"></div>

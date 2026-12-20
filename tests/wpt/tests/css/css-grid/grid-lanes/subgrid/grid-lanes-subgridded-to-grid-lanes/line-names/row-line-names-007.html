@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Named absolute placement through a non-positioned row subgrid</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#abspos">
+<link rel="match" href="row-line-names-007-ref.html">
+<meta name="assert" content="Names local to a non-positioned row subgrid do not select containing-block edges for an absolute descendant positioned against the outer grid-lanes container.">
+<style>
+  .root {
+    position: relative;
+    display: inline-grid-lanes;
+    vertical-align: top;
+    grid-template-rows: 20px 40px 60px 80px 100px;
+    width: 40px;
+    height: 300px;
+    padding: 8px;
+    border: 2px solid black;
+    margin-right: 8px;
+    background: lightgrey;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-rows: subgrid [] [a] [a];
+    grid-row: 2 / 5;
+    box-sizing: border-box;
+    width: 24px;
+    padding: 4px;
+    border: 2px solid purple;
+    background: yellow;
+  }
+  .area { grid-template-areas: "." "target" "target"; }
+  .named { grid-template-rows: 20px 40px 60px [a] 80px [a] 100px; }
+  .item {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 10px;
+    width: 10px;
+    background: green;
+  }
+  .local { grid-row: a / a -1; }
+  .area .item { grid-row: target-start / target-end; }
+  .missing { grid-row: missing / auto; }
+</style>
+<div class="root"><div class="subgrid"><div class="item local"></div></div></div>
+<div class="root"><div class="subgrid area"><div class="item"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item missing"></div></div></div>
+<div class="root named"><div class="subgrid"><div class="item local"></div></div></div>

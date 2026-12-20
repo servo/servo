@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<style>
+  body { margin: 0; }
+  select { appearance: base-select; display: block; }
+  #single::picker-icon { content: url(resources/solid-0a5c2e.svg); }
+  #multiple::picker-icon { content: url(resources/solid-0a5c2e.svg) url(resources/solid-0a5c2e.svg); }
+  #text::picker-icon { content: url(resources/solid-0a5c2e.svg) "Text"; }
+</style>
+<select id="single"><option>Option</option></select>
+<select id="multiple"><option>Option</option></select>
+<select id="text"><option>Option</option></select>

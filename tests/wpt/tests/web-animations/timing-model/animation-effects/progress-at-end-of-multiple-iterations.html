@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Progress at the end of the active interval of an animation with multiple iterations</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-simple-iteration-progress">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-current-iteration">
+<meta name="assert" content="An animation effect at the end of its active interval is at the end of its last iteration, even if its active duration divided by its iteration duration is not exactly its iteration count in floating-point arithmetic.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../testcommon.js"></script>
+<body>
+<div id="log"></div>
+<script>
+'use strict';
+
+const timings = [
+  { duration: 100, iterations: 3 },
+  { duration: 100, iterations: 6 },
+  { duration: 200, iterations: 3 },
+  { duration: 300, iterations: 7 },
+  { duration: 700, iterations: 3 },
+  { duration: 1300, iterations: 7 },
+];
+
+for (const { duration, iterations } of timings) {
+  test(t => {
+    const div = createDiv(t);
+    const animation = div.animate({ opacity: [0, 1] }, { duration, iterations, fill: 'forwards' });
+    animation.finish();
+
+    const timing = animation.effect.getComputedTiming();
+    assert_equals(timing.currentIteration, iterations - 1, 'The current iteration is the last one');
+    assert_equals(timing.progress, 1, 'The effect is at the end of its last iteration');
+    assert_equals(getComputedStyle(div).opacity, '1', 'The animated value is the end value');
+  }, `A finished animation with ${iterations} iterations of ${duration}ms is at the end of its last iteration`);
+
+  test(t => {
+    const div = createDiv(t);
+    const animation = div.animate({ opacity: [0, 1] }, { duration, iterations, fill: 'forwards' });
+    animation.pause();
+    animation.currentTime = duration * iterations + 1;
+
+    const timing = animation.effect.getComputedTiming();
+    assert_equals(timing.currentIteration, iterations - 1, 'The current iteration is the last one');
+    assert_equals(timing.progress, 1, 'The effect is at the end of its last iteration');
+    assert_equals(getComputedStyle(div).opacity, '1', 'The animated value is the end value');
+  }, `An animation with ${iterations} iterations of ${duration}ms seeked past its end is at the end of its last iteration`);
+}
+
+</script>

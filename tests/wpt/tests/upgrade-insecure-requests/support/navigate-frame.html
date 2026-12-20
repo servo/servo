@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<script>
+const params = new URLSearchParams(location.search);
+const target = params.get("target") === "top" ? top : window;
+window.addEventListener("load", () => {
+  target.location.href = params.get("url");
+});
+</script>

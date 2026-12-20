@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>XHR consuming a link rel=preload as=fetch response that was redirected</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script>
+
+const dummyContent = '<?xml version="1.0" encoding="utf-8"?>\n<root>Text.me</root>\n';
+
+function redirectURL(target, origin = '') {
+  return `${origin}/common/redirect.py?enable-cors&location=${encodeURIComponent(target)}`;
+}
+
+function addPreload(url) {
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'fetch';
+  link.href = url;
+  link.crossOrigin = 'anonymous';
+  const loaded = new Promise((resolve, reject) => {
+    link.addEventListener('load', resolve, {once: true});
+    link.addEventListener('error', reject, {once: true});
+  });
+  document.head.appendChild(link);
+  return loaded;
+}
+
+function xhrGet(t, url) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => resolve(xhr);
+    xhr.onerror = () => reject(new Error('XHR error'));
+    xhr.ontimeout = () => reject(new Error('XHR timeout'));
+    xhr.open('GET', url);
+    xhr.send();
+  });
+}
+
+promise_test(async t => {
+  const target = `/preload/resources/dummy.xml?token=${token()}`;
+  const url = redirectURL(target);
+  addPreload(url);
+  const xhr = await xhrGet(t, url);
+  assert_equals(xhr.status, 200);
+  assert_equals(xhr.responseText, dummyContent);
+  assert_equals(xhr.responseURL, new URL(target, location.href).href);
+}, 'XHR made immediately after a same-origin redirecting link rel=preload');
+
+promise_test(async t => {
+  const target = `/preload/resources/dummy.xml?token=${token()}`;
+  const url = redirectURL(target);
+  await addPreload(url);
+  const xhr = await xhrGet(t, url);
+  assert_equals(xhr.status, 200);
+  assert_equals(xhr.responseText, dummyContent);
+  assert_equals(xhr.responseURL, new URL(target, location.href).href);
+}, 'XHR made after a same-origin redirecting link rel=preload has loaded');
+
+promise_test(async t => {
+  const {HTTP_REMOTE_ORIGIN} = get_host_info();
+  const target = `${HTTP_REMOTE_ORIGIN}/preload/resources/dummy.xml?token=${token()}` +
+                 `&pipe=header(Access-Control-Allow-Origin,*)`;
+  const url = redirectURL(target, HTTP_REMOTE_ORIGIN);
+  addPreload(url);
+  const xhr = await xhrGet(t, url);
+  assert_equals(xhr.status, 200);
+  assert_equals(xhr.responseText, dummyContent);
+  assert_equals(xhr.responseURL, target);
+}, 'XHR made immediately after a cross-origin redirecting link rel=preload');
+
+</script>

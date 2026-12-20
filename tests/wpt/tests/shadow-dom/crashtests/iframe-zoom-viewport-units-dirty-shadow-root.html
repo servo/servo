@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591294372">
+
+<iframe id="f" width="300" height="200"></iframe>
+<script>
+const iframe = document.getElementById('f');
+const doc = iframe.contentDocument;
+doc.open();
+doc.write(`
+  <style>
+    @media (min-width: 200px) { .a { color: green; } }
+    #vh { height: 10vh; }
+  </style>
+  <div id="vh"></div>
+  <div id="host"><span class="a">x</span></div>
+`);
+doc.close();
+const host = doc.getElementById('host');
+const sr = host.attachShadow({mode: 'open'});
+sr.innerHTML = '<slot></slot>';
+doc.body.offsetTop;
+
+// Dirty the iframe's slot assignment without flushing its lifecycle, then
+// change zoom on the iframe so parent style recalc propagates zoom into it.
+host.appendChild(doc.createElement('span'));
+iframe.style.zoom = '2';
+document.body.offsetTop;
+</script>

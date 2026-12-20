@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Scoped view transitions auto-nest and apply per-axis overflow clipping</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-2/#vt-group-reparent">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/pull/14995">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .scope {
+    width: 100px;
+    height: 100px;
+    position: relative;
+  }
+  .part {
+    width: 150px;
+    height: 150px;
+    view-transition-name: part;
+  }
+  ::view-transition-group(*) {
+    animation-play-state: paused;
+  }
+</style>
+
+<div id="host"></div>
+
+<script>
+function createScope(scopeStyle, innerHtml = '<div class="part"></div>') {
+  const host = document.getElementById("host");
+  host.innerHTML = "";
+  const scope = document.createElement("div");
+  scope.className = "scope";
+  scope.style.cssText = scopeStyle;
+  scope.innerHTML = innerHtml;
+  host.appendChild(scope);
+  return scope;
+}
+
+promise_test(async t => {
+  const scope = createScope("overflow: visible;");
+  assert_equals(getComputedStyle(scope).viewTransitionGroup, "normal");
+
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  assert_equals(getComputedStyle(scope).viewTransitionGroup, "contain");
+
+  const docVt = document.startViewTransition();
+  t.add_cleanup(() => docVt.skipTransition());
+  await docVt.ready;
+
+  assert_equals(getComputedStyle(document.documentElement).viewTransitionGroup, "normal");
+}, "UA rule sets view-transition-group: contain on non-root active scoped view transitions only");
+
+promise_test(async t => {
+  const scope = createScope("overflow: visible;");
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "visible");
+  assert_equals(style.overflowY, "visible");
+}, "overflow: visible does not clip ::view-transition-group-children");
+
+promise_test(async t => {
+  const scope = createScope("overflow-x: clip; overflow-y: visible;");
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "clip");
+  assert_equals(style.overflowY, "visible");
+}, "overflow-x: clip applies only overflow-x: clip to ::view-transition-group-children");
+
+promise_test(async t => {
+  const scope = createScope("overflow-x: visible; overflow-y: clip;");
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "visible");
+  assert_equals(style.overflowY, "clip");
+}, "overflow-y: clip applies only overflow-y: clip to ::view-transition-group-children");
+
+promise_test(async t => {
+  const scope = createScope("overflow: hidden;");
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "clip");
+  assert_equals(style.overflowY, "clip");
+}, "overflow: hidden applies overflow-x: clip and overflow-y: clip");
+
+promise_test(async t => {
+  const scope = createScope("overflow: visible; contain: paint;");
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "clip");
+  assert_equals(style.overflowY, "clip");
+}, "paint containment applies overflow-x: clip and overflow-y: clip");
+
+promise_test(async t => {
+  const scope = createScope("overflow-x: clip; overflow-y: visible;");
+  const vt = scope.startViewTransition(() => {
+    scope.style.overflowX = "visible";
+    scope.style.overflowY = "clip";
+  });
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "clip");
+  assert_equals(style.overflowY, "clip");
+}, "per-axis clipping unions old and new states");
+
+promise_test(async t => {
+  const scope = createScope("overflow-x: clip; overflow-y: visible;");
+  const vt = scope.startViewTransition(() => {
+    scope.style.overflowX = "visible";
+    scope.style.overflowY = "visible";
+  });
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "clip");
+  assert_equals(style.overflowY, "visible");
+}, "clipping in old state alone still clips that axis");
+
+promise_test(async t => {
+  const scope = createScope(
+    "overflow: clip;",
+    '<div style="view-transition-name: inner; view-transition-group: contain; overflow: visible;">' +
+      '<div class="part"></div>' +
+    '</div>'
+  );
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const rootStyle = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(rootStyle.overflowX, "clip");
+  assert_equals(rootStyle.overflowY, "clip");
+
+  const innerStyle = getComputedStyle(scope, "::view-transition-group-children(inner)");
+  assert_equals(innerStyle.overflowX, "visible");
+  assert_equals(innerStyle.overflowY, "visible");
+}, "automatic overflow clip applies only to the scope element, not nested groups");
+
+promise_test(async t => {
+  const scope = createScope("view-transition-name: custom-scope; overflow-x: clip; overflow-y: visible;");
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(custom-scope)");
+  assert_equals(style.overflowX, "clip");
+  assert_equals(style.overflowY, "visible");
+}, "per-axis clipping works with a custom view-transition-name on the scope");
+
+promise_test(async t => {
+  const scope = createScope("overflow: clip; view-transition-group: normal;");
+  const vt = scope.startViewTransition();
+  t.add_cleanup(() => vt.skipTransition());
+  await vt.ready;
+
+  const style = getComputedStyle(scope, "::view-transition-group-children(root)");
+  assert_equals(style.overflowX, "visible");
+  assert_equals(style.overflowY, "visible");
+}, "no overflow clip rule is added when ::view-transition-group-children is not generated");
+</script>

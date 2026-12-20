@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>showDirectoryPicker() tests</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/test-helpers.js"></script>
+
+<body>
+<script>
+'use strict';
+
+const testDir = String.raw`{{fs_path(resources/data)}}`;
+
+// Must run before the readwrite test below, since user agents may cache write
+// grants per origin and path.
+promise_test(async t => {
+  await setFileDialogBehavior(t, {type: 'accept', paths: [testDir]});
+
+  const dir = await test_driver.bless(
+      'show a directory picker', () => self.showDirectoryPicker());
+  assert_true(dir instanceof FileSystemHandle);
+  assert_true(dir instanceof FileSystemDirectoryHandle);
+  assert_equals(dir.kind, 'directory');
+  assert_equals(dir.name, 'data');
+  assert_array_equals(
+      await getSortedDirectoryEntries(dir), ['testfile.txt', 'testfile2.txt']);
+  assert_equals(await dir.queryPermission(), 'granted');
+  assert_not_equals(
+      await dir.queryPermission({mode: 'readwrite'}), 'granted');
+}, 'showDirectoryPicker() selects a directory.');
+
+promise_test(async t => {
+  await setFileDialogBehavior(t, {type: 'accept', paths: [testDir]});
+
+  const dir = await test_driver.bless(
+      'show a directory picker',
+      () => self.showDirectoryPicker({mode: 'readwrite'}));
+  assert_true(dir instanceof FileSystemHandle);
+  assert_true(dir instanceof FileSystemDirectoryHandle);
+  assert_equals(dir.kind, 'directory');
+  assert_equals(dir.name, 'data');
+  assert_equals(await dir.queryPermission({mode: 'read'}), 'granted');
+  assert_equals(await dir.queryPermission({mode: 'readwrite'}), 'granted');
+}, 'showDirectoryPicker() selects a directory with readwrite mode.');
+
+promise_test(async t => {
+  // Verify accept succeeds first so switching to dismiss is non-vacuous even
+  // when the runner cancels file dialogs by default.
+  await setFileDialogBehavior(t, {type: 'accept', paths: [testDir]});
+  const accepted = await test_driver.bless(
+      'show a directory picker', () => self.showDirectoryPicker());
+  assert_equals(accepted.name, 'data');
+
+  await setFileDialogBehavior(t, {type: 'dismiss'});
+  await promise_rejects_dom(
+      t, 'AbortError',
+      test_driver.bless(
+          'show a directory picker', () => self.showDirectoryPicker()));
+}, 'showDirectoryPicker() rejects with AbortError when dismissed.');
+</script>
+</body>

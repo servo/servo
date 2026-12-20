@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Scoped view transition auto-nesting per-axis overflow clip reference</title>
+  <style>
+    .scope {
+      position: absolute;
+      top: 20px;
+      width: 100px;
+      height: 100px;
+      background: lightgray;
+    }
+    #x-clip {
+      left: 20px;
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+    #y-clip {
+      left: 200px;
+      overflow-x: visible;
+      overflow-y: clip;
+    }
+    #paint-contain {
+      left: 380px;
+      overflow: visible;
+      contain: paint;
+    }
+    .part {
+      width: 150px;
+      height: 150px;
+      background: green;
+    }
+  </style>
+</head>
+<body>
+  <div id="x-clip" class="scope"><div class="part"></div></div>
+  <div id="y-clip" class="scope"><div class="part"></div></div>
+  <div id="paint-contain" class="scope"><div class="part"></div></div>
+</body>
+</html>

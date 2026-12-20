@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-object-element">
+<link rel="help" href="https://crbug.com/597138692">
+
+<body>
+<script>
+const PNG_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+async function runTest(tag, urlAttr) {
+  const el1 = document.createElement(tag);
+  el1.type = "image/png";
+  el1[urlAttr] = PNG_DATA_URL;
+  const el2 = document.createElement(tag);
+  el2.type = "image/png";
+  el2[urlAttr] = PNG_DATA_URL;
+
+  const el2Loaded = new Promise(resolve => {
+    el2.addEventListener("load", resolve, { once: true });
+  });
+  const el1Loaded = new Promise(resolve => {
+    el1.addEventListener("load", () => {
+      el2.style.display = "none";
+      el2.getBoundingClientRect();
+      el2.style.display = "";
+      el2.getBoundingClientRect();
+      resolve();
+    }, { once: true });
+  });
+
+  document.body.append(el1, el2);
+  await Promise.all([el1Loaded, el2Loaded]);
+  el1.remove();
+  el2.remove();
+}
+
+(async () => {
+  await runTest("object", "data");
+  await runTest("embed", "src");
+  document.documentElement.classList.remove("test-wait");
+})();
+</script>

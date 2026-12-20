@@ -8,7 +8,10 @@
 promise_test(async () => {
   const scriptURL = 'resources/import-scripts-worker.js';
   const worker = new Worker(scriptURL, { type: 'module' });
-  const msg_event = await new Promise(resolve => worker.onmessage = resolve);
+  const msg_event = await new Promise((resolve, reject) => {
+    worker.onmessage = resolve;
+    worker.onerror = e => reject(new Error(e.message));
+  });
   assert_equals(msg_event.data, 'TypeError');
 }, 'importScripts() on module worker should throw an exception.');
 

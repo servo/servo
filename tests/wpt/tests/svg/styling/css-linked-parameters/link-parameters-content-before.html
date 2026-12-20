@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: parameters apply to the images in the content of ::before</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#generated-content">
+<link rel="match" href="link-parameters-content-before-ref.html">
+<meta name="assert" content="link-parameters on ::before reaches the images in its content, whether the content is a single image, several images, or images and text.">
+<style>
+  body { margin: 0; }
+  #single::before { content: url(resources/solid.svg); }
+  #multiple::before { content: url(resources/solid.svg) url(resources/solid.svg); }
+  #text::before { content: url(resources/solid.svg) "Text"; }
+  #single::before,
+  #multiple::before,
+  #text::before {
+    link-parameters: param(--bg: #0a5c2e);
+  }
+</style>
+<div id="single"></div>
+<div id="multiple"></div>
+<div id="text"></div>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="100" style="display: block">
+  <filter id="f0" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="1"/>
+  </filter>
+  <filter id="f1" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="2"/>
+  </filter>
+  <rect width="100" height="100" filter="url(#f0)"/>
+  <rect x="110" width="100" height="100" filter="url(#f1)"/>
+</svg>

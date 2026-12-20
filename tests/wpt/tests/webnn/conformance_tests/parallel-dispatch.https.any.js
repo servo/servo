@@ -19,6 +19,8 @@ promise_setup(async () => {
   mlContext = await navigator.ml.createContext(contextOptions);
 });
 
+add_completion_callback(() => mlContext && mlContext.destroy());
+
 function buildMulGraph(context, operandDescriptor, multiplier) {
   // Construct a simple graph: A = B * `multiplier`.
   const builder = new MLGraphBuilder(context);
@@ -29,7 +31,7 @@ function buildMulGraph(context, operandDescriptor, multiplier) {
   return builder.build({'output': outputOperand});
 }
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -44,6 +46,7 @@ promise_test(async () => {
         mlContext.createTensor(operandDescriptor),
         mlContext.createTensor(operandDescriptor)
       ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   mlContext.writeTensor(inputTensor1, Float32Array.from([1]));
   mlContext.writeTensor(inputTensor2, Float32Array.from([10]));
@@ -70,7 +73,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [2, 20]);
 }, 'dispatch queues behind readTensor');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -78,6 +81,7 @@ promise_test(async () => {
     writable: true,
   };
   const mlGraph = await buildMulGraph(mlContext, operandDescriptor, 3);
+  t.add_cleanup(() => mlGraph.destroy());
 
   // write/dispatch/read, write/dispatch/read, ...
   const testInputs = [1, 2, 3, 4];
@@ -99,7 +103,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [3, 6, 9, 12]);
 }, 'same graph: write/dispatch/read, write/dispatch/read, ...');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -107,6 +111,7 @@ promise_test(async () => {
     writable: true,
   };
   const mlGraph = await buildMulGraph(mlContext, operandDescriptor, 10);
+  t.add_cleanup(() => mlGraph.destroy());
 
   // write/write...
   const testInputs = [1, 2, 3, 4];
@@ -139,7 +144,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [10, 20, 30, 40]);
 }, 'same graph: write/write..., dispatch/read, dispatch/read, ...');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -147,6 +152,7 @@ promise_test(async () => {
     writable: true,
   };
   const mlGraph = await buildMulGraph(mlContext, operandDescriptor, 9);
+  t.add_cleanup(() => mlGraph.destroy());
 
   // write/write...
   const testInputs = [1, 2, 3, 4];
@@ -178,7 +184,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [9, 18, 27, 36]);
 }, 'same graph: write/write..., dispatch/dispatch..., read/read...');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -186,6 +192,7 @@ promise_test(async () => {
     writable: true,
   };
   const mlGraph = await buildMulGraph(mlContext, operandDescriptor, 2);
+  t.add_cleanup(() => mlGraph.destroy());
 
   const tensors = await Promise.all([
     mlContext.createTensor(operandDescriptor),
@@ -212,7 +219,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [1, 2, 4, 8, 16]);
 }, 'same graph serial inputs: dispatch/dispatch..., read/read...');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -233,6 +240,8 @@ promise_test(async () => {
         mlContext.writeTensor(inputTensor, Float32Array.from([testInput]));
         return [graph, inputTensor, outputTensor];
       }));
+  graphsAndTensors.forEach(
+      ([graph]) => t.add_cleanup(() => graph.destroy()));
 
   // dispatch/read, dispatch/read, ...
   let readTensorPromises = [];
@@ -252,7 +261,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [1, 4, 9, 16]);
 }, 'different graphs: write/write..., dispatch/read, dispatch/read, ...');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -273,6 +282,8 @@ promise_test(async () => {
         mlContext.writeTensor(inputTensor, Float32Array.from([testInput]));
         return [graph, inputTensor, outputTensor];
       }));
+  graphsAndTensors.forEach(
+      ([graph]) => t.add_cleanup(() => graph.destroy()));
 
   // dispatch/dispatch...
   for (let i = 0; i < graphsAndTensors.length; i++) {
@@ -291,7 +302,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [2, 8, 18, 32]);
 }, 'different graphs: write/write..., dispatch/dispatch..., read/read...');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -302,6 +313,7 @@ promise_test(async () => {
   const graphs = await Promise.all([3, 2].map(async (multiplier) => {
     return buildMulGraph(mlContext, operandDescriptor, multiplier);
   }));
+  graphs.forEach((graph) => t.add_cleanup(() => graph.destroy()));
 
   const tensors = await Promise.all([
     mlContext.createTensor(operandDescriptor),
@@ -328,7 +340,7 @@ promise_test(async () => {
   assert_array_equals(actualOutputs, [1, 3, 6, 18, 36]);
 }, 'different graphs serial inputs: dispatch/dispatch..., read/read...');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -339,6 +351,7 @@ promise_test(async () => {
   const graphs = await Promise.all([2, 3].map(async (multiplier) => {
     return buildMulGraph(mlContext, operandDescriptor, multiplier);
   }));
+  graphs.forEach((graph) => t.add_cleanup(() => graph.destroy()));
 
   const tensors = await Promise.all([
     mlContext.createTensor(operandDescriptor),

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<style>
+  body { margin: 0; }
+  #single::before { content: url(resources/solid-0a5c2e.svg); }
+  #multiple::before { content: url(resources/solid-0a5c2e.svg) url(resources/solid-0a5c2e.svg); }
+  #text::before { content: url(resources/solid-0a5c2e.svg) "Text"; }
+</style>
+<div id="single"></div>
+<div id="multiple"></div>
+<div id="text"></div>

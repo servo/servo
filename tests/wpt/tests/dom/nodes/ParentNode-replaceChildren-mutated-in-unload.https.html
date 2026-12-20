@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>ParentNode.replaceChildren() when an unload handler moves the parent into the new child</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-replacechildren">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="parent"></div>
+<script>
+async_test(t => {
+  const parent = document.getElementById("parent");
+  const newChild = document.createElement("div");
+  const iframe = document.createElement("iframe");
+  iframe.allow = "unload";
+  iframe.srcdoc = "iframe";
+  iframe.onload = t.step_func_done(() => {
+    iframe.contentWindow.addEventListener("unload", () => newChild.appendChild(parent));
+    try {
+      parent.replaceChildren(newChild);
+    } catch (e) {
+      assert_equals(e.name, "HierarchyRequestError");
+    }
+    assert_true(parent.parentNode === newChild, "unload handler ran");
+    assert_false(newChild.parentNode === parent, "no cycle");
+  });
+  parent.appendChild(iframe);
+});
+</script>

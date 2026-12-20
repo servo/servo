@@ -1,0 +1,22 @@
+<!-- Same as iframe_insert_by_nonce.sub.html, but provides the CSP in a meta
+     tag. -->
+<!DOCTYPE html>
+<html>
+  <meta http-equiv="Content-Security-Policy" content="{{GET[policy]}}">
+<body>
+    <script nonce='forinlinescript' src="violation_listener.js"></script>
+    <script nonce='forinlinescript'>
+        // Inserts externalScript.js with the method given in the method
+        // parameter: "createElement", which isn't parser-inserted, or
+        // "document.write", which is.
+        if (new URLSearchParams(location.search).get('method') ==
+            'document.write') {
+          document.write('<script src="externalScript.js"><\/script>');
+        } else {
+          const script = document.createElement('script');
+          script.src = 'externalScript.js';
+          document.body.appendChild(script);
+        }
+    </script>
+</body>
+</html>

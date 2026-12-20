@@ -423,6 +423,13 @@
                     'bluetooth.descriptorEventGenerated', on_event);
     };
 
+    window.test_driver_internal.bidi.browser.set_file_dialog_behavior =
+        function (params) {
+            return create_action(
+                "bidi.browser.set_file_dialog_behavior",
+                params ?? {});
+        };
+
     window.test_driver_internal.bidi.browsing_context = {
         set_viewport: function(params) {
             const actionParams = {...(params ?? {})};

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: An opener tracks the tools that a cross-site popup exposes to it</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_REMOTE_ORIGIN, HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+promise_test(async t => {
+  const popup = await openPopup(
+      t, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN, ['exposed'], [self.origin]));
+  const recorder = new ToolSourceRecorder(
+      t, popup, {fromOrigins: [HTTPS_NOTSAMESITE_ORIGIN]});
+
+  const initial = await recorder.nextUpdate();
+  assert_array_equals(toolNames(initial), ['exposed'], 'initial tools');
+  assert_equals(initial[0].origin, HTTPS_NOTSAMESITE_ORIGIN, 'origin');
+  assert_equals(initial[0].source, popup, 'tool source');
+
+  // A tool that isn't exposed to this origin doesn't fire change, so the next
+  // update is for the tool registered after it.
+  await sendCommand(popup, {
+    action: 'register',
+    name: 'hidden',
+    exposedTo: [HTTPS_REMOTE_ORIGIN],
+  });
+  await sendCommand(popup, {
+    action: 'register',
+    name: 'exposed2',
+    exposedTo: [self.origin],
+  });
+  assert_array_equals(toolNames(await recorder.nextUpdate()),
+                      ['exposed', 'exposed2']);
+}, 'An opener tracks the tools that a cross-site popup exposes to it');
+</script>
+</body>

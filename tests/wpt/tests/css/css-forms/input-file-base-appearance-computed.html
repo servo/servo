@@ -19,6 +19,7 @@ body {
 </style>
 
 <input class=base id=input-file type=file>
+<div id=border-ref style="border: 1px solid color-mix(currentColor 50%, transparent)"></div>
 <script>
 const bodyStyle = getComputedStyle(document.body);
 test(() => {
@@ -39,8 +40,9 @@ test(() => {
     assert_equals(fileSelectorButtonStyle.fontStyle, bodyStyle.fontStyle, "button font-style should inherit");
     assert_equals(fileSelectorButtonStyle.boxSizing, "border-box", "button box-sizing should be border-box");
     assert_equals(fileSelectorButtonStyle.backgroundColor, "rgba(0, 0, 0, 0)", "button background-color should be transparent");
-    assert_equals(fileSelectorButtonStyle.border, "1px solid " + bodyStyle.color, "button border should be 1px solid currentColor");
-    assert_equals(fileSelectorButtonStyle.borderRadius, "10px", "button border-radius should be 0.25em");
+    const borderRefStyle = getComputedStyle(document.getElementById("border-ref"));
+    assert_equals(fileSelectorButtonStyle.border, borderRefStyle.border, "button border should be 1px solid 50% currentColor");
+    assert_equals(fileSelectorButtonStyle.borderRadius, "4px", "button border-radius should be 4px");
     assert_equals(fileSelectorButtonStyle.paddingBlock, "5px", "button padding-block should be 0.25em");
     assert_equals(fileSelectorButtonStyle.paddingInline, "10px", "button padding-inline should be 0.5em");
     assert_equals(fileSelectorButtonStyle.display, "inline-flex", "button display should be inline-flex");

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      #rotator {
+        position: fixed;
+        top: 100px;
+        left: 100px;
+        width: 200px;
+        height: 200px;
+        transform: rotate(45deg);
+      }
+      #clip {
+        width: 200px;
+        height: 200px;
+        overflow: hidden;
+      }
+      #child {
+        position: relative;
+        left: -200px;
+        top: -200px;
+        width: 600px;
+        height: 600px;
+        background: green;
+        will-change: transform;
+      }
+      #scroller {
+        position: fixed;
+        top: 400px;
+        left: 100px;
+        width: 100px;
+        height: 100px;
+        overflow-y: scroll;
+        scrollbar-width: none;
+      }
+      .spacer {
+        height: 300px;
+      }
+      #subject {
+        height: 50px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="rotator">
+      <div id="clip">
+        <div id="child"></div>
+      </div>
+    </div>
+    <div id="scroller">
+      <div class="spacer"></div>
+      <div id="subject"></div>
+      <div class="spacer"></div>
+    </div>
+    <script>
+      scroller.scrollTop = 275;
+    </script>
+  </body>
+</html>

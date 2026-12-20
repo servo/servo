@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://open-ui.org/components/interest-invokers.explainer">
+<link rel="match" href="interestfor-pseudo-element-button-match-appearance-ref.html">
+
+<div>
+  <button interestfor="target">Button</button>
+</div>
+<div>
+  <button class="base" interestfor="target">Base button</button>
+</div>
+<div>
+  <a href="#" class="base-pseudo" interestfor="target">Link with base pseudo</a>
+</div>
+<div>
+  <button class="large" interestfor="target">Large button</button>
+</div>
+
+<div id="target" popover>Target</div>
+
+<style>
+  [interestfor]::interest-button {
+    content: "\24D8";
+  }
+  .base {
+    appearance: base;
+  }
+  .base-pseudo::interest-button {
+    appearance: base;
+  }
+  .large {
+    font-size: 20px;
+  }
+</style>

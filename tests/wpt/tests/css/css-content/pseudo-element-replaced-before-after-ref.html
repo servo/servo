@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+div {
+  font: 20px/1 Ahem;
+}
+#before::before, #after::after {
+  content: "";
+  display: inline-block;
+  width: 50px;
+  height: 30px;
+  background: linear-gradient(green, green);
+}
+</style>
+<div id="before">x</div>
+<div id="after">x</div>

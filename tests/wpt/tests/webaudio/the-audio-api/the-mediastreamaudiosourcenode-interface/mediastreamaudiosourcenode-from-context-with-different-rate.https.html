@@ -3,6 +3,14 @@
 <head>
 <title>Connecting to MediaStreamAudioSourceNode from nodes in different rates</title>
 <meta name="timeout" content="long">
+<meta name="variant" content="?cloned-ms">
+<meta name="variant" content="?cloned-mst">
+<meta name="variant" content="?cloned-ms-mst">
+<meta name="variant" content="?cloned-mst-ms">
+<meta name="variant" content="?shared-ms">
+<meta name="variant" content="?shared-mst">
+<meta name="variant" content="?shared-ms-mst">
+<meta name="variant" content="?shared-mst-ms">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 </head>
@@ -50,21 +58,28 @@ const AUDIO_SOURCE_NODETYPE = {
 };
 async function createAudioSource(type, rate, stream, usage) {
   const ctx = new AudioContext({ sampleRate: rate });
-  const stm =
-    usage === TRACK_USAGES.CLONED
-      ? new MediaStream(stream.getTracks().map((track) => track.clone()))
-      : stream;
+  try {
+    const stm =
+      usage === TRACK_USAGES.CLONED
+        ? new MediaStream(stream.getTracks().map((track) => track.clone()))
+        : stream;
 
-  let sourceNode;
-  if (type === AUDIO_SOURCE_NODETYPE.MEDIA_STREAM) {
-    sourceNode = ctx.createMediaStreamSource(stm);
-  } else {
-    sourceNode = ctx.createMediaStreamTrackSource(stm.getTracks()[0]);
-    sourceNode.mediaStream = stm;
+    let sourceNode;
+    if (type === AUDIO_SOURCE_NODETYPE.MEDIA_STREAM) {
+      sourceNode = ctx.createMediaStreamSource(stm);
+    } else {
+      sourceNode = ctx.createMediaStreamTrackSource(stm.getTracks()[0]);
+      sourceNode.mediaStream = stm;
+    }
+    sourceNode.type = type;
+    sourceNode.connect(ctx.destination);
+    return sourceNode;
+  } catch (e) {
+    if (ctx.state !== "closed") {
+      await ctx.close();
+    }
+    throw e;
   }
-  sourceNode.type = type;
-  sourceNode.connect(ctx.destination);
-  return sourceNode;
 }
 
 async function createDetectorNode(ctx) {
@@ -88,9 +103,8 @@ async function waitForMessagesAfterAction(
 }
 
 // Helper function to create test pairs and wait for them to become non-silent.
-async function createAndStartTestPairs(input, dsts, usage) {
+async function createAndStartTestPairs(input, dsts, usage, pairs) {
   // Create multiple MediaStreamAudioSourceNodes with different AudioContext sample rates.
-  const pairs = [];
   for (const {type, rate} of dsts) {
     const sourceNode = await createAudioSource(
       type,
@@ -98,10 +112,10 @@ async function createAndStartTestPairs(input, dsts, usage) {
       input.dest.stream,
       usage
     );
-    const detectorNode = await createDetectorNode(sourceNode.context);
-    sourceNode.connect(detectorNode);
-
-    pairs.push({ sourceNode, detectorNode });
+    const pair = { sourceNode, detectorNode: null };
+    pairs.push(pair);
+    pair.detectorNode = await createDetectorNode(sourceNode.context);
+    sourceNode.connect(pair.detectorNode);
   }
 
   // Make sure all detectors are not silent after starting the oscillator.
@@ -116,8 +130,6 @@ async function createAndStartTestPairs(input, dsts, usage) {
       `Detector in context with rate ${pairs[i].detectorNode.context.sampleRate} should not be silent after oscillator starts.`
     );
   });
-
-  return pairs;
 }
 
 async function ensureAudioSourceIsNotSilent(sourceNode) {
@@ -142,6 +154,13 @@ async function ensureAudioSourceIsNotSilent(sourceNode) {
 
 // Test template that handles setup, execution, and cleanup
 async function setupAndRunTest(tone, srcRate, dsts, usage, testFn) {
+  if (dsts.some((d) => d.type === AUDIO_SOURCE_NODETYPE.MEDIA_STREAM_TRACK)) {
+    assert_implements(
+      "createMediaStreamTrackSource" in AudioContext.prototype,
+      "AudioContext.createMediaStreamTrackSource is not supported"
+    );
+  }
+
   const rates = dsts.map(d => d.rate);
   assert_false(
     rates.includes(srcRate),
@@ -149,8 +168,9 @@ async function setupAndRunTest(tone, srcRate, dsts, usage, testFn) {
   );
 
   const input = createSineWaveInput(srcRate, tone);
-  const pairs = await createAndStartTestPairs(input, dsts, usage);
+  const pairs = [];
   try {
+    await createAndStartTestPairs(input, dsts, usage, pairs);
     await testFn(input, pairs);
   } finally {
     // Clean up AudioContexts
@@ -266,7 +286,8 @@ async function testSilencingOneMediaStream(
         pairsToBecomeSilent.map((p) => p.detectorNode),
         async () => {
           await stmOp(pairToOperate.sourceNode.mediaStream);
-        }
+        },
+        (data) => data.isSilent || !data.hasInput
       );
 
       // Verify detectors lost their input
@@ -321,7 +342,7 @@ async function testDisablingOneMediaStream(tone, srcRate, dsts, usage) {
     },
     // Disabling tracks should make detectors lose input:
     // https://bugzilla.mozilla.org/show_bug.cgi?id=2005070
-    async (msg, detectorNode) => {
+    (msg, detectorNode) => {
       assert_true(
         msg.data.isSilent,
         `Detector in context with rate ${detectorNode.context.sampleRate} should be silent after disabling tracks.`
@@ -379,7 +400,8 @@ async function testStoppingInputStream(tone, srcRate, dsts, usage) {
       } else {
         const msgs = await waitForMessagesAfterAction(
           pairs.map((p) => p.detectorNode),
-          stopInputStream
+          stopInputStream,
+          (data) => data.isSilent || !data.hasInput
         );
         msgs.forEach((msg, i) => {
           assert_true(
@@ -409,7 +431,8 @@ async function testSuspendingInputContextSilencesAll(
         pairs.map((p) => p.detectorNode),
         async () => {
           await input.ctx.suspend();
-        }
+        },
+        (data) => data.isSilent
       );
       msgs.forEach((msg, i) => {
         assert_true(
@@ -438,7 +461,8 @@ async function testClosingInputContextSilencesAll(
         pairs.map((p) => p.detectorNode),
         async () => {
           await input.ctx.close();
-        }
+        },
+        (data) => data.isSilent
       );
       msgs.forEach((msg, i) => {
         assert_true(
@@ -494,7 +518,7 @@ function runTestsForScenario(trackUsage, description, destList) {
   }, `Test closing the input AudioContext silences all detectors (${description}, ${destRateDescription})`);
 }
 
-function buildDestRatesArray() {
+function buildDestLists() {
   const allStreamNodes = DEST_CONTEXT_RATES.map((rate) => {
     return { type: AUDIO_SOURCE_NODETYPE.MEDIA_STREAM, rate: rate };
   });
@@ -509,14 +533,15 @@ function buildDestRatesArray() {
     allTrackNodes[0],
     ...allStreamNodes.slice(1),
   ];
-  return [
-    allStreamNodes,
-    allTrackNodes,
-    firstStreamThenTracks,
-    firstTrackThenStreams,
-  ];
+  // Keep keys in sync with the <meta name="variant"> tags in <head>.
+  return {
+    ms: allStreamNodes,
+    mst: allTrackNodes,
+    "ms-mst": firstStreamThenTracks,
+    "mst-ms": firstTrackThenStreams,
+  };
 }
-const DEST_LISTS = buildDestRatesArray();
+const DEST_LISTS = buildDestLists();
 
 const TRACK_USAGES = {
   CLONED: "cloned",
@@ -540,13 +565,8 @@ const NOTE_FREQUENCIES = {
   E5: 659.25,
 };
 
-for (const { trackUsage, description } of SCENARIOS) {
-  for (const destList of DEST_LISTS) {
-    runTestsForScenario(trackUsage, description, destList);
-  }
-
+function runIdenticalRateTest(trackUsage, description) {
   // Tests for one source context to multiple destination contexts with identical sample rates.
-
   const identicalRateDsts = [
     { type: AUDIO_SOURCE_NODETYPE.MEDIA_STREAM, rate: DEST_CONTEXT_RATES[0] },
     { type: AUDIO_SOURCE_NODETYPE.MEDIA_STREAM, rate: DEST_CONTEXT_RATES[0] },
@@ -555,6 +575,32 @@ for (const { trackUsage, description } of SCENARIOS) {
   promise_test(async t => {
     await testRemovingTracksInOneMediaStream(NOTE_FREQUENCIES.C4, SOURCE_CONTEXT_RATE, identicalRateDsts, trackUsage);
   }, `Test removing tracks from one MediaStream does not silence any detector when destination rates are the same (${description}, ${identicalRateDestDescription})`);
+}
+
+// Match compact variant queries directly instead of using
+// /common/subset-tests-by-key.js (?include=...), which would push baseline
+// filenames over Windows path-length limits.
+const selectedVariant = location.search.slice(1);
+let matchedVariant = false;
+
+for (const { trackUsage, description } of SCENARIOS) {
+  for (const [nodeKey, destList] of Object.entries(DEST_LISTS)) {
+    const variant = `${trackUsage}-${nodeKey}`;
+    if (selectedVariant && selectedVariant !== variant) {
+      continue;
+    }
+    matchedVariant = true;
+    runTestsForScenario(trackUsage, description, destList);
+    if (nodeKey === "ms") {
+      runIdenticalRateTest(trackUsage, description);
+    }
+  }
+}
+
+if (selectedVariant && !matchedVariant) {
+  test(() => {
+    assert_unreached(`Unknown variant: ${selectedVariant}`);
+  }, "Variant selection");
 }
 
 </script>

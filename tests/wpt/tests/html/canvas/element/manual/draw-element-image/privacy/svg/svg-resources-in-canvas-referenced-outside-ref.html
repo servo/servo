@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reference: SVG masks and clipPaths inside a canvas subtree referenced from outside</title>
+  <style>
+    body {
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div style="width: 10px; height: 10px"></div>
+  <svg width="100" height="400" style="display: block">
+    <rect width="100" height="400" fill="blue"/>
+    <rect x="0" y="0" width="100" height="100" fill="rgb(0, 255, 0)"/>
+    <rect x="0" y="200" width="50" height="50" fill="rgb(0, 255, 0)"/>
+    <rect x="0" y="300" width="50" height="50" fill="rgb(0, 255, 0)"/>
+    <rect x="90" y="390" width="10" height="10" fill="rgb(0, 255, 0)"/>
+  </svg>
+</body>
+</html>

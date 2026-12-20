@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Column min-content widths from a colspan cell spanning fixed-width and auto columns</title>
+<link rel="author" title="Karl Dubost" href="mailto:karlcow@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#width-distribution-algorithm">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=313192">
+<meta name="assert" content="When a colspan cell needs less than the min-content-specified sizing-guess (fixed-width columns at their width, other columns at their min-content width), the columns are the linear combination of the min-content and min-content-specified guesses: auto columns stay at their min-content width and each fixed-width column grows by the same share of its room. When the cell needs that much or more, the fixed-width columns take their width and the rest goes to the auto columns.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+  table { border-spacing: 0; width: 1px; }
+  td { padding: 0; }
+  div { height: 20px; background: teal; }
+</style>
+<p>Every table is width:1px, so each column is at its min-content width.</p>
+
+<!-- 1. Cell (90) below the fixed width (100): the extra goes to the column with room. -->
+<table data-expected-width="90">
+  <tr><td colspan="2"><div style="width:90px"></div></td></tr>
+  <tr><td data-expected-width="10"><div style="width:10px"></div></td><td style="width:100px" data-expected-width="80"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 2. Cell (105) between 100 and 110 (fixed width + auto min): fixed column grows 85 of its 90. -->
+<table data-expected-width="105">
+  <tr><td colspan="2"><div style="width:105px"></div></td></tr>
+  <tr><td data-expected-width="10"><div style="width:10px"></div></td><td style="width:100px" data-expected-width="95"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 3. Same as 2 with the width attribute. -->
+<table data-expected-width="105">
+  <tr><td colspan="2"><div style="width:105px"></div></td></tr>
+  <tr><td data-expected-width="10"><div style="width:10px"></div></td><td width="100" data-expected-width="95"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 4. Cell (110) exactly fixed width + auto min. -->
+<table data-expected-width="110">
+  <tr><td colspan="2"><div style="width:110px"></div></td></tr>
+  <tr><td data-expected-width="10"><div style="width:10px"></div></td><td style="width:100px" data-expected-width="100"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 5. Cell (150) above fixed width + auto min: fixed column at its width, the rest to the auto column. -->
+<table data-expected-width="150">
+  <tr><td colspan="2"><div style="width:150px"></div></td></tr>
+  <tr><td data-expected-width="50"><div style="width:10px"></div></td><td style="width:100px" data-expected-width="100"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 6. Auto column with content (40). Cell (80) between 70 and 110: fixed column grows 30 of its 60. -->
+<table data-expected-width="80">
+  <tr><td colspan="2"><div style="width:80px"></div></td></tr>
+  <tr><td data-expected-width="40"><div style="width:40px"></div></td><td style="width:70px" data-expected-width="40"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 7. Three columns. Cell (192) between 177 and 205: fixed column grows 150 of its 163. -->
+<table data-expected-width="192">
+  <tr><td colspan="3"><div style="width:192px"></div></td></tr>
+  <tr><td data-expected-width="14"><div style="width:14px"></div></td><td data-expected-width="14"><div style="width:14px"></div></td><td style="width:177px" data-expected-width="164"><div style="width:14px"></div></td></tr>
+</table>
+
+<!-- 8. Two fixed columns. Cell (150) between 140 and 180: each grows 3/4 of its room (30 of 40, 60 of 80). -->
+<table data-expected-width="150">
+  <tr><td colspan="3"><div style="width:150px"></div></td></tr>
+  <tr><td data-expected-width="40"><div style="width:40px"></div></td><td style="width:50px" data-expected-width="40"><div style="width:10px"></div></td><td style="width:90px" data-expected-width="70"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 9. Fixed column whose content (50) is wider than its width (30): no room, the extra goes to the auto column. -->
+<table data-expected-width="70">
+  <tr><td colspan="2"><div style="width:70px"></div></td></tr>
+  <tr><td data-expected-width="20"><div style="width:10px"></div></td><td style="width:30px" data-expected-width="50"><div style="width:50px"></div></td></tr>
+</table>
+
+<!-- 10. Cell (90) below the fixed width (100); auto column can wrap (min 30, max 60): it stays at 30, the fixed column grows 50 of its 90. -->
+<table data-expected-width="90">
+  <tr><td colspan="2"><div style="width:90px"></div></td></tr>
+  <tr><td data-expected-width="30"><span style="display:inline-block;width:30px;height:20px;background:olive"></span><wbr><span style="display:inline-block;width:30px;height:20px;background:olive"></span></td><td style="width:100px" data-expected-width="60"><div style="width:10px"></div></td></tr>
+</table>
+
+<!-- 11. Same columns, cell (50): the fixed column grows 10 of its 90. -->
+<table data-expected-width="50">
+  <tr><td colspan="2"><div style="width:50px"></div></td></tr>
+  <tr><td data-expected-width="30"><span style="display:inline-block;width:30px;height:20px;background:olive"></span><wbr><span style="display:inline-block;width:30px;height:20px;background:olive"></span></td><td style="width:100px" data-expected-width="20"><div style="width:10px"></div></td></tr>
+</table>
+
+<script>
+  checkLayout('table');
+</script>

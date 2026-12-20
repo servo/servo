@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource created on initial empty document works after window reuse</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const controllerA = new AbortController();
+  t.add_cleanup(() => controllerA.abort());
+  await window.toolManager.registerTool({
+    name: 'a',
+    execute: () => 'result',
+    naturalLanguageProperties: {
+      description: 'The a tool',
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
+  }, {signal: controllerA.signal});
+
+  // Hold the iframe's initial navigation before headers arrive so ToolSource
+  // observes tools on the initial empty about:blank Document before the
+  // navigation commits and reuses its Window.
+  const key = crypto.randomUUID();
+  const redirectUrl = `resources/controlled-redirect.py?key=${key}`;
+  t.add_cleanup(() => fetch(`${redirectUrl}&action=release`));
+
+  const iframe = document.createElement('iframe');
+  iframe.allow = 'tools *';
+  iframe.src = `${redirectUrl}&location=${encodeURIComponent(toolsFrameUrl(self.origin, []))}`;
+  const ready = toolsFrameReady(() => iframe.contentWindow);
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const initialWindow = iframe.contentWindow;
+  const initialDocument = iframe.contentDocument;
+  initialWindow.reused = true;
+  const recorder =
+      new ToolSourceRecorder(t, window, {}, initialWindow.ToolSource);
+
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['a'],
+                      'initial update arrives on initial empty document');
+  assert_equals(iframe.contentDocument, initialDocument,
+                'iframe should still be on initial empty document');
+
+  await fetch(`${redirectUrl}&action=release`);
+  await ready;
+  assert_equals(iframe.contentWindow, initialWindow,
+                'Window is reused across initial about:blank replacement');
+  assert_true(iframe.contentWindow.reused,
+              'Window object properties survive reuse');
+  assert_not_equals(iframe.contentDocument, initialDocument,
+                    'Document is replaced on navigation commit');
+
+  const controllerB = new AbortController();
+  t.add_cleanup(() => controllerB.abort());
+  await window.toolManager.registerTool({
+    name: 'b',
+    execute: () => 'result',
+    naturalLanguageProperties: {
+      description: 'The b tool',
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
+  }, {signal: controllerB.signal});
+
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['a', 'b'],
+                      'ToolSource continues receiving updates after window reuse');
+}, 'ToolSource created on initial empty document continues receiving updates after window reuse');
+</script>
+</body>

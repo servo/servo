@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://drafts.csswg.org/css-forms-1/#stylesheet-button">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  #parent {
+    color: rgb(0, 128, 0);
+    font-size: 20px;
+    text-transform: uppercase;
+    text-align: end;
+    text-indent: 5em;
+  }
+  .base,
+  .base::file-selector-button {
+    appearance: base;
+  }
+  #small-empty {
+    font-size: 8px;
+    padding: 0;
+  }
+  #ref-default {
+    border: 1px solid color-mix(currentColor 50%, transparent);
+    min-block-size: calc-size(auto, max(size, 24px, 1lh));
+    min-inline-size: calc-size(auto, max(size, 24px));
+  }
+  #ref-focus {
+    border: 1px solid color-mix(currentColor 80%, transparent);
+  }
+  #ref-disabled {
+    color: color-mix(currentColor 55%, transparent);
+    border: 1px solid color-mix(currentColor 25%, transparent);
+    background-color: color-mix(currentColor 6%, transparent);
+  }
+</style>
+
+<div id="parent">
+  <button id="btn" class="base">x</button>
+  <button id="small-empty" class="base"></button>
+  <input id="input-button" class="base" type="button" value="x">
+  <input id="input-submit" class="base" type="submit" value="x">
+  <input id="input-reset" class="base" type="reset" value="x">
+  <input id="input-color" class="base" type="color">
+  <input id="input-file" class="base" type="file">
+  <div id="ref-default"></div>
+  <div id="ref-focus"></div>
+  <div id="ref-disabled"></div>
+</div>
+
+<script>
+const refDefault = getComputedStyle(document.getElementById('ref-default'));
+const refFocus = getComputedStyle(document.getElementById('ref-focus'));
+const refDisabled = getComputedStyle(document.getElementById('ref-disabled'));
+
+const controls = [
+  { id: 'btn' },
+  { id: 'input-button' },
+  { id: 'input-submit' },
+  { id: 'input-reset' },
+  { id: 'input-color', isColor: true },
+  { id: 'input-file', pseudo: '::file-selector-button' },
+];
+
+for (const { id, isColor, pseudo } of controls) {
+  const el = document.getElementById(id);
+  const label = pseudo ? `#${id}${pseudo}` : `#${id}`;
+
+  test(() => {
+    const style = getComputedStyle(el, pseudo);
+    assert_equals(style.borderTopWidth, '1px');
+    assert_equals(style.borderTopStyle, 'solid');
+    assert_equals(style.borderTopColor, refDefault.borderTopColor);
+    assert_equals(style.backgroundColor, 'rgba(0, 0, 0, 0)');
+    assert_equals(style.color, 'rgb(0, 128, 0)');
+    assert_equals(style.paddingBlockStart, isColor ? '0px' : '5px');
+    assert_equals(style.paddingInlineStart, isColor ? '0px' : '10px');
+    assert_equals(style.borderRadius, '4px');
+    assert_equals(style.minBlockSize, refDefault.minBlockSize);
+    assert_equals(style.minInlineSize, refDefault.minInlineSize);
+    assert_equals(style.maxInlineSize, 'none');
+    assert_equals(style.display, 'inline-flex');
+    assert_equals(style.gap, '10px');
+    assert_equals(style.userSelect, 'none');
+    assert_equals(style.cursor, 'pointer');
+    if (!isColor) {
+      assert_equals(style.textTransform, 'none');
+      assert_equals(style.textAlign, 'start');
+      assert_equals(style.textIndent, '0px');
+    }
+  }, `UA default styles of appearance: base ${label}`);
+
+  test(() => {
+    el.focus();
+    const style = getComputedStyle(el, pseudo);
+    assert_equals(style.borderTopColor, refFocus.borderTopColor);
+    assert_equals(style.backgroundColor, 'rgba(0, 0, 0, 0)');
+    el.blur();
+  }, `UA :focus styles of appearance: base ${label}`);
+
+  test(() => {
+    el.disabled = true;
+    const style = getComputedStyle(el, pseudo);
+    assert_equals(style.color, refDisabled.color);
+    assert_equals(style.borderTopColor, refDisabled.borderTopColor);
+    assert_equals(style.backgroundColor, refDisabled.backgroundColor);
+    assert_equals(style.cursor, 'not-allowed');
+    el.disabled = false;
+  }, `UA :disabled styles of appearance: base ${label}`);
+}
+
+test(() => {
+  const rect = document.getElementById('small-empty').getBoundingClientRect();
+  assert_equals(rect.width, 24);
+  assert_equals(rect.height, 24);
+}, 'Empty small-font appearance: base <button> meets 24x24 minimum target size');
+</script>

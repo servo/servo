@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: tools lists the source's tools, and is replaced after they change</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['a']));
+  const recorder = new ToolSourceRecorder(t, iframe.contentWindow);
+  const toolSource = recorder.toolSource;
+  assert_true(toolSource instanceof EventTarget, 'ToolSource is an EventTarget');
+  assert_array_equals(toolSource.tools, [], 'tools is empty initially');
+  assert_true(Object.isFrozen(toolSource.tools), 'the initial tools is frozen');
+
+  // The first update lists the tools of the source.
+  const initial = await recorder.nextUpdate();
+  assert_array_equals(toolNames(initial), ['a'], 'initial tool names');
+
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'b'});
+  const tools = await recorder.nextUpdate();
+  assert_array_equals(toolNames(tools), ['a', 'b'], 'tool names');
+  assert_true(Object.isFrozen(tools), 'tools is frozen');
+  assert_equals(toolSource.tools, tools, 'tools is the same object until it changes');
+  assert_not_equals(tools, initial, 'tools is a new array after a change');
+  assert_array_equals(toolNames(initial), ['a'],
+                      'the previous array is unchanged');
+  for (const tool of tools) {
+    assert_true(tool instanceof Tool);
+    assert_equals(tool.source, iframe.contentWindow, `${tool.name} source`);
+    assert_equals(tool.origin, self.origin, `${tool.name} origin`);
+    assert_equals(tool.description, `The ${tool.name} tool`);
+    assert_object_equals(tool.inputSchema, {type: 'object'});
+    assert_object_equals(tool.outputSchema, {type: 'object'});
+  }
+
+  const event = recorder.events[1];
+  assert_equals(event.constructor, Event, 'event interface');
+  assert_equals(event.type, 'change', 'event type');
+  assert_equals(event.target, toolSource, 'event target');
+  assert_true(event.isTrusted, 'event isTrusted');
+  assert_false(event.bubbles, 'event bubbles');
+  assert_false(event.cancelable, 'event cancelable');
+
+  await sendCommand(iframe.contentWindow, {action: 'unregister', name: 'a'});
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['b'],
+                      'tool names after unregistering a');
+}, "tools lists the source's tools, and is replaced after they change");
+</script>
+</body>

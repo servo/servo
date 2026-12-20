@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>align-content on a select</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#the-select-element-2">
+<link rel="help" href="https://drafts.csswg.org/css-align/#align-justify-content">
+<link rel="match" href="select-align-content-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="A drop-down select safely centers its contents in the block axis by default, and aligns them according to align-content otherwise.">
+<style>
+select {
+  appearance: none;
+  box-sizing: border-box;
+  width: 60px;
+  height: 60px;
+  margin: 0 10px 10px 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: green;
+  color: black;
+  font: 20px/1 Ahem;
+  vertical-align: top;
+}
+</style>
+<div>
+  <select><option>X</option></select>
+  <select style="align-content: start"><option>X</option></select>
+  <select style="align-content: end"><option>X</option></select>
+  <select style="align-content: center"><option>X</option></select>
+</div>
+<div>
+  <!-- The 100px line overflows the select, so it is aligned to the start unless the alignment is unsafe. -->
+  <select style="line-height: 100px"><option>X</option></select>
+  <select style="line-height: 100px; align-content: unsafe center"><option>X</option></select>
+</div>

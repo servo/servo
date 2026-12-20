@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: Discarding the source's browsing context fires change if it had tools</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['a']));
+  const source = iframe.contentWindow;
+  const recorder = new ToolSourceRecorder(t, source);
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['a'],
+                      'The first update');
+
+  iframe.remove();
+  assert_array_equals(await recorder.nextUpdate(), [], 'tools');
+}, 'Removing a source iframe with tools fires change with no tools');
+
+promise_test(async t => {
+  const popup = await openPopup(t, toolsFrameUrl(self.origin, ['a']));
+  const recorder = new ToolSourceRecorder(t, popup);
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['a'],
+                      'The first update');
+
+  popup.close();
+  assert_array_equals(await recorder.nextUpdate(), [], 'tools');
+  assert_true(popup.closed, 'popup.closed');
+}, 'Closing a source popup with tools fires change with no tools');
+
+promise_test(async t => {
+  const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+  const iframe = await addFrame(
+      t, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN, ['a'], [self.origin]));
+  const source = iframe.contentWindow;
+  // `recorder` doesn't see the frame's tools. `sentinel` does, and gets its
+  // last update in the same task as `recorder` would.
+  const recorder = new ToolSourceRecorder(t, source);
+  const sentinel = new ToolSourceRecorder(
+      t, source, {fromOrigins: [HTTPS_NOTSAMESITE_ORIGIN]});
+  assert_array_equals(toolNames(await sentinel.nextUpdate()), ['a'],
+                      'The first update of the sentinel');
+
+  iframe.remove();
+  assert_array_equals(await sentinel.nextUpdate(), [],
+                      'The last update of the sentinel');
+  assert_equals(recorder.updates.length, 0, 'no change');
+}, 'Removing a source iframe without tools fires no change');
+</script>
+</body>

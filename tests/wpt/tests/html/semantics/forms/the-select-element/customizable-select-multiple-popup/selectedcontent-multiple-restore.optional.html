@@ -14,20 +14,29 @@
 const iframe1 = document.getElementById('iframe1');
 const iframe1load = new Promise(resolve => iframe1.onload = resolve);
 
+// selectedcontent holds a clone of every option, and the clones match :checked
+// when their option is selected.
+function assertSelectedcontentMatchesOptions(doc, message) {
+  const select = doc.querySelector('select');
+  const clones = Array.from(doc.querySelector('selectedcontent').children);
+  assert_array_equals(clones.map(clone => clone.textContent),
+    Array.from(select.options).map(option => option.textContent), message);
+  assert_array_equals(clones.map(clone => clone.matches(':checked')),
+    Array.from(select.options).map(option => option.selected), message);
+}
+
 promise_test(async () => {
   await iframe1load;
   await test_driver.bless();
   let doc = iframe1.contentDocument;
 
-  doc.querySelector('.one').selected = true;
-  doc.querySelector('.two').selected = true;
+  doc.querySelector('select').options[0].selected = true;
+  doc.querySelector('select').options[1].selected = true;
   assert_array_equals(
     Array.from(doc.querySelector('select').selectedOptions),
-    [doc.querySelector('.one'), doc.querySelector('.two')],
+    [doc.querySelector('select').options[0], doc.querySelector('select').options[1]],
     'Selecting two options should work.');
-  assert_equals(
-    doc.querySelector('selectedcontent').innerHTML,
-    '<div>one</div><div>two</div>',
+  assertSelectedcontentMatchesOptions(doc,
     'Selectedcontent element should contain selected options.');
   doc.querySelector('form').submit();
   await new Promise(resolve => iframe1.onload = resolve);
@@ -43,11 +52,9 @@ promise_test(async () => {
   doc = iframe1.contentDocument;
   assert_array_equals(
     Array.from(doc.querySelector('select').selectedOptions),
-    [doc.querySelector('.one'), doc.querySelector('.two')],
+    [doc.querySelector('select').options[0], doc.querySelector('select').options[1]],
     'Selected options should be restored after navigating back.');
-  assert_equals(
-    doc.querySelector('selectedcontent').innerHTML,
-    '<div>one</div><div>two</div>',
+  assertSelectedcontentMatchesOptions(doc,
     'Selectedcontent element should be restored.');
 }, '<selectedcontent> should be up to date after form restoration.');
 </script>

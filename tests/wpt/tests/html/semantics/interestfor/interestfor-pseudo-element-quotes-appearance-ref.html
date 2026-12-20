@@ -5,15 +5,15 @@
 <link rel="stylesheet" href="resources/interest-button-styles.css">
 
 <div class="container custom-quotes">
-  <button interestfor="target">Button 1</button><span class="fake-interest-button">ⓘ</span>
+  <button interestfor="target">Button 1</button><button class="fake-interest-button">ⓘ</button>
 </div>
 
 <div class="container custom-quotes">
-  <a href="#" interestfor="target">Link 1</a><span class="fake-interest-button">ⓘ</span>
+  <a href="#" interestfor="target">Link 1</a><button class="fake-interest-button">ⓘ</button>
 </div>
 
 <div class="container french-quotes">
-  <button interestfor="target">Button 2</button><span class="fake-interest-button">ⓘ</span>
+  <button interestfor="target">Button 2</button><button class="fake-interest-button">ⓘ</button>
 </div>
 
 <div id="target"></div>
@@ -26,7 +26,7 @@
     border: 1px solid gray;
     padding: 5px;
   }
-  button, a {
+  button:not(.fake-interest-button), a {
     appearance: none;
     font: inherit;
     color: inherit;

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>SVG content with foreignObject that starts repeating in a table header after first paint doesn't crash on relayout</title>
+<link rel="help" href="https://www.w3.org/TR/css-tables-3/#repeated-headers">
+<div id="container" style="width:100px; height:100px;">
+  <div style="columns:4; gap:3px; column-fill:auto; height:500px;">
+    <div style="display:table; width:100%;">
+      <div style="display:table-header-group; break-inside:avoid;">
+        <svg style="display:block; width:100%; height:100px;">
+          <foreignObject x="0" y="0" width="20" height="20">
+            X
+          </foreignObject>
+        </svg>
+      </div>
+      <!-- Not tall enough to repeat the header until the test makes it so. -->
+      <div id="body" style="height:10px;"></div>
+    </div>
+  </div>
+</div>
+<script>
+  function nextFrame() {
+    return new Promise(resolve => requestAnimationFrame(resolve));
+  }
+  (async () => {
+    await nextFrame();
+    await nextFrame();
+    document.getElementById("body").style.height = "1400px";
+    await nextFrame();
+    await nextFrame();
+    container.style.width = "101px";
+    await nextFrame();
+    await nextFrame();
+    document.documentElement.classList.remove("test-wait");
+  })();
+</script>
+</html>

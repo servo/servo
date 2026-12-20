@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: Destroying the ToolSource's context clears tools without firing change</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const recorder = new ToolSourceRecorder(t, window, {},
+                                          iframe.contentWindow.ToolSource);
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await window.toolManager.registerTool(
+      {name: 'own', execute: () => 'result'},
+      {signal: controller.signal});
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['own']);
+
+  iframe.remove();
+  assert_array_equals(recorder.toolSource.tools, [],
+                      'tools cleared when the iframe is removed');
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_equals(recorder.updates.length, 0,
+                'no change event when the context is destroyed');
+}, 'Removing the iframe of a ToolSource clears tools without firing change');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const recorder = new ToolSourceRecorder(t, window, {},
+                                          iframe.contentWindow.ToolSource);
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await window.toolManager.registerTool(
+      {name: 'own', execute: () => 'result'},
+      {signal: controller.signal});
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['own']);
+
+  await navigateFrame(iframe, toolsFrameUrl());
+  assert_array_equals(recorder.toolSource.tools, [],
+                      'tools cleared when the iframe navigates');
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_equals(recorder.updates.length, 0,
+                'no change event when the context is destroyed by navigation');
+}, 'Navigating the iframe of a ToolSource clears tools without firing change');
+</script>
+</body>

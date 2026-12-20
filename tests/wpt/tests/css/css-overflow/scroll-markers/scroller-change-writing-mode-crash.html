@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<title>Scroller with ::scroll-marker-group, change writing-mode</title>
+<link rel="author" title="Morten Stenshorne" href="mailto:mstensho@chromium.org">
+<link rel="help" href="https://issues.chromium.org/issues/593786366">
+<style>
+  #sc::column::scroll-marker { content: "c"; }
+</style>
+<div id="sc" style="overflow:hidden; columns:3; scroll-marker-group:after; writing-mode:vertical-rl;"></div>
+<script>
+  document.body.offsetTop;
+  sc.style.writingMode = "horizontal-tb";
+</script>

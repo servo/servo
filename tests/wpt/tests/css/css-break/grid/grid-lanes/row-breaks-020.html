@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Balanced multicol clamps row grid-lanes intrinsic size at forced break-after</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#pagination">
+<link rel="help" href="https://drafts.csswg.org/css-multicol-1/#cf">
+<link rel="match" href="../../../reference/ref-filled-green-100px-square.xht">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="columns: 2; column-gap: 0; width: 100px; background: red;">
+  <div style="display: grid-lanes; grid-template-rows: 100px 100px;">
+    <div style="grid-row: 1; width: 50px; break-after: column; background: green;"></div>
+    <div style="grid-row: 2; width: 50px; background: green;"></div>
+  </div>
+</div>

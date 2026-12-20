@@ -9,7 +9,7 @@ function assert_numeric_type_equals(type, expectedType) {
 }
 
 function assert_color_channel_approx_equals(a, b) {
-  // Color is is limited to 32bit RGBA, thus channels are values within 0-255.
+  // Color is limited to 32bit RGBA, thus channels are values within 0-255.
   // Our epsilon needs to reflect this relatively limited precision.
   const EPSILON = 1/255;
 

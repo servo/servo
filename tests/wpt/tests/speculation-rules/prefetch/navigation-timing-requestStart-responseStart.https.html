@@ -32,11 +32,12 @@ subsetTestByKey('noPrefetch', promise_test, async t => {
   assert_not_prefetched(await agent.getRequestHeaders(), `${landingUrl} should not be prefetched.`);
 
   // It's generally expected that events occur in this order:
-  //   ... -> connectEnd --> requestStart --> responseStart --> ...
+  //   ... -> connectEnd --> requestStart --> responseStart --> responseEnd --> ...
   const [entry] = await agent.execute_script(
       () => performance.getEntriesByType('navigation'));
   assert_less_than_equal(entry.connectEnd, entry.requestStart);
   assert_less_than_equal(entry.requestStart, entry.responseStart);
+  assert_less_than_equal(entry.responseStart, entry.responseEnd);
 }, "PerformanceNavigationTiming data should be in the correct order (no prefetch)");
 
 subsetTestByKey('afterResponse', promise_test, async t => {
@@ -47,12 +48,13 @@ subsetTestByKey('afterResponse', promise_test, async t => {
   await agent.navigate(landingUrl);
   assert_prefetched(await agent.getRequestHeaders(), `${landingUrl} should have been prefetched.`);
 
-  // Since the response should have started before the navigation, these should
-  // all have the same value (i.e., the start of the fetch).
+  // Since the response should have started and ended before the navigation,
+  // these should all have the same value (i.e., the start of the fetch).
   const [entry] = await agent.execute_script(
       () => performance.getEntriesByType('navigation'));
   assert_equals(entry.connectEnd, entry.requestStart);
   assert_equals(entry.requestStart, entry.responseStart);
+  assert_equals(entry.responseStart, entry.responseEnd);
 }, "PerformanceNavigationTiming data should show 'instantaneous' events completed beforehand");
 
 subsetTestByKey('waitingForResponse', promise_test, async t => {
@@ -77,6 +79,7 @@ subsetTestByKey('waitingForResponse', promise_test, async t => {
       () => performance.getEntriesByType('navigation'));
   assert_less_than_equal(entry.connectEnd, entry.requestStart, "connectEnd must be before requestStart");
   assert_greater_than(entry.responseStart, entry.requestStart + 100, "responseStart must be > 100 ms after requestStart");
+  assert_less_than_equal(entry.responseStart, entry.responseEnd, "responseStart must be before responseEnd");
 }, "PerformanceNavigationTiming data should show noticeable TTFB if the response is slow");
 
 subsetTestByKey('waitingForRedirect', promise_test, async t => {
@@ -99,6 +102,7 @@ subsetTestByKey('waitingForRedirect', promise_test, async t => {
       () => performance.getEntriesByType('navigation'));
   assert_less_than_equal(entry.connectEnd, entry.requestStart, "connectEnd must be before requestStart");
   assert_less_than_equal(entry.requestStart, entry.responseStart, "requestStart must be before responseStart");
+  assert_less_than_equal(entry.responseStart, entry.responseEnd, "responseStart must be before responseEnd");
   assert_greater_than(entry.connectEnd, 100, "connectEnd must be > 100 ms");
 }, "PerformanceNavigationTiming data should show noticeable TTFB if the response is slow");
 </script>

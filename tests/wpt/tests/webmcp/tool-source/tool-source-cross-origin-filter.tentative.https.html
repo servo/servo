@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: fromOrigins and exposedTo filter the tools of a frame</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_REMOTE_ORIGIN, HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+for (const [description, origin] of [
+       ['same-site', HTTPS_REMOTE_ORIGIN],
+       ['cross-site', HTTPS_NOTSAMESITE_ORIGIN],
+     ]) {
+  promise_test(async t => {
+    const iframe = await addFrame(
+        t, toolsFrameUrl(origin, ['exposed'], [self.origin]));
+    // `unfiltered` doesn't ask for the frame's origin, so it never sees its
+    // tools, and never fires change.
+    const unfiltered = new ToolSourceRecorder(t, iframe.contentWindow);
+    const recorder = new ToolSourceRecorder(t, iframe.contentWindow,
+                                            {fromOrigins: [origin]});
+    assert_array_equals(toolNames(await recorder.nextUpdate()), ['exposed'],
+                        'The first update');
+
+    // A tool that isn't exposed to this origin changes nothing for this
+    // document, so it doesn't fire change. The next update is for the tool
+    // registered after it.
+    await sendCommand(iframe.contentWindow, {
+      action: 'register',
+      name: 'hidden',
+      exposedTo: [HTTPS_NOTSAMESITE_ORIGIN === origin ? HTTPS_REMOTE_ORIGIN :
+                                                        HTTPS_NOTSAMESITE_ORIGIN],
+    });
+    await sendCommand(iframe.contentWindow, {
+      action: 'register',
+      name: 'exposed2',
+      exposedTo: [self.origin],
+    });
+    const tools = await recorder.nextUpdate();
+    assert_array_equals(toolNames(tools), ['exposed', 'exposed2'],
+                        'With fromOrigins, the frame\'s tools are listed');
+    assert_equals(tools[0].origin, origin, 'tool origin');
+    assert_equals(tools[0].source, iframe.contentWindow, 'tool source');
+
+    await sendCommand(iframe.contentWindow, {
+      action: 'register',
+      name: 'exposed3',
+      exposedTo: [self.origin],
+    });
+    assert_array_equals(toolNames(await recorder.nextUpdate()),
+                        ['exposed', 'exposed2', 'exposed3']);
+    // Without fromOrigins, the frame's tools are hidden.
+    assert_equals(unfiltered.updates.length, 0,
+                  'No change when the filtered tools don\'t change');
+    assert_array_equals(unfiltered.toolSource.tools, [], 'unfiltered tools');
+  }, `fromOrigins and exposedTo filter the tools of a ${description} frame`);
+}
+</script>
+</body>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: background-clip border-box, padding-box, content-box with border-shape</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="match" href="border-shape-background-clip-ref.html">
+<meta name="fuzzy" content="maxDifference=0-130;totalPixels=0-700">
+<style>
+  body { margin: 0; }
+  .box {
+    box-sizing: border-box;
+    width: 100px;
+    height: 100px;
+    margin: 10px;
+    background: green;
+  }
+  .single-border-box {
+    border-shape: circle(40px at 50px 50px) border-box;
+    border: 10px solid transparent;
+    background-clip: border-box;
+  }
+  .single-padding-box {
+    border-shape: circle(40px at 50px 50px) border-box;
+    border: 10px solid transparent;
+    background-clip: padding-box;
+  }
+  .two-border-box {
+    border-shape: circle(45px at 50px 50px) border-box circle(30px at 50px 50px) border-box;
+    border-color: transparent;
+    background-clip: border-box;
+  }
+  .two-padding-box {
+    border-shape: circle(45px at 50px 50px) border-box circle(30px at 50px 50px) border-box;
+    border-color: transparent;
+    background-clip: padding-box;
+  }
+  .content-box {
+    border-shape: circle(38px at 50px 50px) border-box;
+    border-radius: 20px;
+    padding: 20px;
+    background-clip: content-box;
+  }
+  .protruding-border-box {
+    border-shape: polygon(0 0, 140px 50px, 0 100px) border-box;
+    background: linear-gradient(green, green);
+    background-clip: border-box;
+  }
+  .protruding-padding-box {
+    border-shape: polygon(0 0, 140px 50px, 0 100px) border-box;
+    border: 10px solid transparent;
+    background: linear-gradient(green, green);
+    background-clip: padding-box;
+  }
+  .disjoint-content-box {
+    border-shape: polygon(0 0, 20px 0, 20px 20px, 0 20px) border-box;
+    padding: 30px;
+    background: red;
+    background-clip: content-box;
+  }
+</style>
+<div class="box single-border-box"></div>
+<div class="box single-padding-box"></div>
+<div class="box two-border-box"></div>
+<div class="box two-padding-box"></div>
+<div class="box content-box"></div>
+<div class="box protruding-border-box"></div>
+<div class="box protruding-padding-box"></div>
+<div class="box disjoint-content-box"></div>

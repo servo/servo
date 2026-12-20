@@ -6,23 +6,12 @@
     <style type="text/css">
       <![CDATA[
       div {
+        /* Match background image sampling without using contain to size the tiles. */
         background-color: red;
+        background-image: url("support/rectangle-96x60.png");
+        background-size: 200px 125px;
         height: 200px;
         width: 200px;
-        position: relative;
-        overflow: hidden;
-      }
-      div > img {
-        height: 125px;
-        width: 200px;
-        position: absolute;
-        left: 0;
-      }
-      div > img.first {
-        top: 0;
-      }
-      div > img.second {
-        top: 125px;
       }
       ]]>
     </style>
@@ -31,9 +20,6 @@
     <p><img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/></p>
     <p>Test passes if the above image appears, scaled and repeating vertically, inside the below square.</p>
     <p>Test fails if any red area is seen outside of the image.</p>
-    <div>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled" class="first"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled" class="second"/>
-    </div>
+    <div></div>
   </body>
 </html>

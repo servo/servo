@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  html { overflow: hidden; }
+  body { margin: 0; }
+  div {
+    position: absolute;
+    box-sizing: border-box;
+    border-radius: 50%;
+  }
+  .ring { top: 100px; width: 240px; height: 240px; border: 20px solid rgba(128, 0, 128, 0.5); }
+  .border-clip { background: green; }
+  .fill { background: green; }
+  .padding-fill { left: 300px; top: 120px; width: 200px; height: 200px; }
+  /* The content box (140px square) intersected with the shaped padding edge (circle of radius 100px, centered at (60px, 120px) in the border box). */
+  .content-fill { left: 650px; top: 150px; width: 140px; height: 140px; border-radius: 0; clip-path: circle(100px at 10px 70px); }
+  .r1 { left: 20px; } .r2 { left: 280px; } .r3 { left: 540px; }
+</style>
+<div class="ring border-clip r1"></div>
+<div class="fill padding-fill"></div>
+<div class="ring r2"></div>
+<div class="fill content-fill"></div>
+<div class="ring r3"></div>

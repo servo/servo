@@ -1,0 +1,33 @@
+<!doctype html>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-htmlslotelement-assign">
+<link rel="match" href="imperative-slot-print-ref.html">
+<div id="host1"><span slot="other">Slotted with a different slot attribute</span></div>
+<div id="host2"><span>Slotted into a named slot</span></div>
+<div id="host3">Slotted text</div>
+<div id="host4"><span>Second</span><span>First</span></div>
+<div id="host5"><span>Two</span><span>One</span></div>
+<div id="host6"><div id="inner"><span>Slotted into a nested shadow root</span></div></div>
+<script>
+  function attach(host, slotNames) {
+    const root = host.attachShadow({ mode: "open", slotAssignment: "manual" });
+    return slotNames.map(name => {
+      const slot = document.createElement("slot");
+      if (name) {
+        slot.name = name;
+      }
+      root.appendChild(slot);
+      return slot;
+    });
+  }
+
+  attach(host1, ["contentEnd"])[0].assign(host1.firstChild);
+  attach(host2, ["content"])[0].assign(host2.firstChild);
+  attach(host3, ["content"])[0].assign(host3.firstChild);
+  attach(host4, [""])[0].assign(host4.lastChild, host4.firstChild);
+  const [slotA, slotB] = attach(host5, ["a", "b"]);
+  slotA.assign(host5.lastChild);
+  slotB.assign(host5.firstChild);
+  attach(inner, ["content"])[0].assign(inner.firstChild);
+  inner.shadowRoot.prepend("Shadow text, ");
+  attach(host6, ["content"])[0].assign(inner);
+</script>

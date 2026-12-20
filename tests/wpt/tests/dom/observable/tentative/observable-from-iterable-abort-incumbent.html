@@ -173,5 +173,40 @@ promise_test(async (t) => {
   assert_not_equals(observedSource, window);
   assert_not_equals(observedSource, targetWin);
 }, "Detached subscribing incumbent does not fall back to aborting or target frame on iterable abort");
+
+promise_test(async (t) => {
+  const signal = AbortSignal.timeout(0);
+  const log = [];
+  const asyncIterable = {
+    [Symbol.asyncIterator]() {
+      const iterator = { next: () => new Promise(() => {}) };
+      Object.defineProperty(iterator, "return", {
+        get() {
+          log.push("getter");
+          Promise.resolve().then(() => log.push("microtask"));
+        },
+      });
+      return iterator;
+    },
+  };
+
+  Observable.from(asyncIterable).subscribe({}, { signal });
+
+  // `AbortSignal.timeout(0)` aborts from a timer task with no JS on the stack,
+  // running the iterable abort algorithm before dispatching the `abort` event.
+  // A microtask checkpoint must run after the abort algorithm completes.
+  await new Promise((resolve) => {
+    signal.addEventListener(
+      "abort",
+      () => {
+        log.push("abort-listener");
+        resolve();
+      },
+      { once: true }
+    );
+  });
+
+  assert_array_equals(log, ["getter", "microtask", "abort-listener"]);
+}, "Timer-driven Observable.from(asyncIterable) abort performs a microtask checkpoint");
 </script>
 </body>

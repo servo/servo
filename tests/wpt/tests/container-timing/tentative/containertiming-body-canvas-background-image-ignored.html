@@ -1,0 +1,29 @@
+<!DOCTYPE HTML>
+<head>
+<meta charset=utf-8>
+<title>Container Timing: a body background painted by the canvas is not observed</title>
+<style>
+body {
+  margin: 0;
+  height: 120px;
+  background: url('/container-timing/resources/square100.png');
+}
+</style>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/container-timing/resources/container-timing-helpers.js"></script>
+<script>
+  promise_test(async t => {
+    assert_implements(window.PerformanceContainerTiming, "PerformanceContainerTiming is not implemented");
+    // Background images delay the load event.
+    await new Promise(resolve => window.addEventListener('load', resolve));
+
+    // <html> has no background, so the <body> background propagates to the
+    // canvas, which belongs to the document, not to <body>.
+    const entries = await getContainerEntries(t, 0);
+    assert_equals(entries.length, 0);
+  }, 'A body background painted by the canvas is not observed.');
+</script>
+</head>
+<body containertiming="body_ct">
+</body>

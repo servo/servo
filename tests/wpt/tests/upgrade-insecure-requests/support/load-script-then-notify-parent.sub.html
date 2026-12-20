@@ -1,0 +1,4 @@
+<!DOCTYPE html>
+<script src="http://{{hosts[alt][]}}:{{ports[https][0]}}/common/blank.html?pipe=header(Content-Type,text/javascript)"
+        onload="top.postMessage('loaded over https', '*')"
+        onerror="top.postMessage('script was blocked', '*')"></script>

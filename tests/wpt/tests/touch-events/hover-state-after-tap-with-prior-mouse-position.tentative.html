@@ -1,0 +1,359 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Touch tap hover state should not revert to prior mouse position on layout change or scroll</title>
+<link rel="help" href="https://w3c.github.io/pointerevents/#dfn-tracking-the-effective-position-of-the-legacy-mouse-pointer">
+<!--
+  This test is tentative because neither CSS Selectors (#the-hover-pseudo) nor
+  Pointer Events (#mapping-for-devices-that-do-not-support-hover) normatively
+  requires touch taps to apply or retain :hover
+  (see https://github.com/w3c/pointerevents/issues/657), and Pointer Events
+  (#dfn-tracking-the-effective-position-of-the-legacy-mouse-pointer) only
+  specifies SHOULD-level legacy mouse transitions on pointer events without
+  defining how subsequent layout changes or scrolls interact with a prior
+  stationary mouse position
+  (related: https://github.com/w3c/pointerevents/issues/529).
+-->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+  #neutral {
+    width: 120px;
+    height: 20px;
+  }
+  .box {
+    position: relative;
+    width: 120px;
+    height: 50px;
+    background-color: rgb(255, 255, 255);
+  }
+  .box:hover {
+    background-color: rgb(255, 0, 0);
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background-color: rgb(0, 0, 255);
+  }
+  #overlay:hover {
+    background-color: rgb(0, 255, 0);
+  }
+  #scroller {
+    width: 120px;
+    height: 100px;
+    overflow-y: scroll;
+  }
+  .scroll-item {
+    height: 50px;
+    background-color: rgb(255, 255, 255);
+  }
+  .scroll-item:hover {
+    background-color: rgb(255, 0, 0);
+  }
+  #submenu {
+    inset: auto 0 0 auto;
+    margin: 0;
+  }
+  iframe {
+    display: block;
+    width: 160px;
+    height: 120px;
+    border: 0;
+  }
+</style>
+<body>
+<div id="neutral"></div>
+<div id="top-area">
+  <div id="box-a" class="box">A</div>
+  <div id="box-b" class="box">B</div>
+  <div id="submenu" popover="manual">Submenu</div>
+</div>
+<div id="scroller">
+  <div id="scroll-a" class="scroll-item">0</div>
+  <div id="scroll-b" class="scroll-item">1</div>
+  <div id="scroll-c" class="scroll-item">2</div>
+  <div id="scroll-d" class="scroll-item">3</div>
+</div>
+<script>
+"use strict";
+
+function waitForTwoFrames() {
+  return new Promise(resolve => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(resolve);
+    });
+  });
+}
+
+function waitForChildMessage(predicate) {
+  return new Promise(resolve => {
+    function onMessage(e) {
+      if (e.data && e.data.source === "hover-after-tap-child" && predicate(e.data)) {
+        window.removeEventListener("message", onMessage);
+        resolve(e.data);
+      }
+    }
+    window.addEventListener("message", onMessage);
+  });
+}
+
+async function moveMouseTo(target, x = 0, y = 0) {
+  await new test_driver.Actions()
+    .addPointer("mouse", "mouse")
+    .pointerMove(x, y, { origin: target })
+    .send();
+}
+
+async function tapAt(target, x = 0, y = 0) {
+  await new test_driver.Actions()
+    .addPointer("touch", "touch")
+    .pointerMove(x, y, { origin: target })
+    .pointerDown()
+    .pointerUp()
+    .send();
+}
+
+async function resetMouseToNeutral() {
+  await moveMouseTo(document.getElementById("neutral"));
+}
+
+promise_test(async t => {
+  const boxA = document.getElementById("box-a");
+  const boxB = document.getElementById("box-b");
+  const submenu = document.getElementById("submenu");
+
+  t.add_cleanup(() => {
+    boxB.style.height = "";
+    if (submenu.matches(":popover-open")) {
+      submenu.hidePopover();
+    }
+    const existingOverlay = document.getElementById("overlay");
+    if (existingOverlay) {
+      existingOverlay.remove();
+    }
+  });
+
+  await resetMouseToNeutral();
+
+  // 1. Establish a real mouse position over #box-a.
+  await moveMouseTo(boxA);
+  assert_true(boxA.matches(":hover"), "#box-a should be hovered after mousemove");
+  assert_equals(getComputedStyle(boxA).backgroundColor, "rgb(255, 0, 0)");
+
+  // 2. Tap #box-b whose click handler mutates layout and opens a popover.
+  const postClickEvents = [];
+  let clicked = false;
+  for (const [el, name] of [[boxA, "box-a"], [boxB, "box-b"]]) {
+    for (const type of ["mouseover", "mouseenter", "mouseout", "mouseleave"]) {
+      const handler = () => {
+        if (clicked) {
+          postClickEvents.push(`${type}:${name}`);
+        }
+      };
+      el.addEventListener(type, handler);
+      t.add_cleanup(() => el.removeEventListener(type, handler));
+    }
+  }
+
+  const clickPromise = new Promise(resolve => {
+    boxB.addEventListener("click", () => {
+      clicked = true;
+      boxB.style.height = "70px";
+      submenu.showPopover();
+      void boxB.offsetHeight;
+      resolve();
+    }, { once: true });
+  });
+
+  await tapAt(boxB);
+  await clickPromise;
+  await waitForTwoFrames();
+
+  assert_true(submenu.matches(":popover-open"), "popover should stay open");
+  assert_true(boxB.matches(":hover"), "#box-b should retain :hover after layout change");
+  assert_equals(getComputedStyle(boxB).backgroundColor, "rgb(255, 0, 0)");
+  assert_false(boxA.matches(":hover"), "#box-a should not regain :hover");
+  assert_array_equals(
+    postClickEvents,
+    [],
+    "no boundary events should fire after tap-triggered layout change"
+  );
+
+  // 3. Moving the real mouse again over #box-a resumes normal mouse tracking.
+  await moveMouseTo(boxA, 10, 10);
+  assert_true(boxA.matches(":hover"), "#box-a should be hovered after real mousemove");
+  assert_false(boxB.matches(":hover"), "#box-b should lose :hover after real mousemove");
+  assert_true(
+    postClickEvents.includes("mouseleave:box-b"),
+    "mouseleave should fire on #box-b when real mouse moves"
+  );
+  assert_true(
+    postClickEvents.includes("mouseenter:box-a"),
+    "mouseenter should fire on #box-a when real mouse moves"
+  );
+
+  // 4. Layout changes under the stationary real mouse now recompute hover again.
+  const overlay = document.createElement("div");
+  overlay.id = "overlay";
+  let overlayEntered = false;
+  overlay.addEventListener("mouseenter", () => { overlayEntered = true; });
+  boxA.appendChild(overlay);
+  void overlay.offsetHeight;
+  await waitForTwoFrames();
+  assert_true(overlayEntered, "layout change under real mouse should fire mouseenter on overlay");
+  assert_true(overlay.matches(":hover"), "layout change under real mouse should hover overlay");
+  assert_equals(getComputedStyle(overlay).backgroundColor, "rgb(0, 255, 0)");
+}, "Tap hover does not revert to prior mouse position on layout change, and resumes on real mousemove");
+
+promise_test(async t => {
+  const scroller = document.getElementById("scroller");
+  const itemA = document.getElementById("scroll-a");
+  const itemB = document.getElementById("scroll-b");
+  const itemC = document.getElementById("scroll-c");
+  const itemD = document.getElementById("scroll-d");
+
+  t.add_cleanup(() => {
+    scroller.scrollTop = 0;
+  });
+
+  await resetMouseToNeutral();
+
+  // Establish mouse position over itemA.
+  await moveMouseTo(itemA);
+  assert_true(itemA.matches(":hover"), "itemA should be hovered after mousemove");
+
+  // Tap itemB.
+  let postClickLeaves = 0;
+  let clicked = false;
+  const onLeaveB = () => {
+    if (clicked) {
+      postClickLeaves++;
+    }
+  };
+  itemB.addEventListener("mouseleave", onLeaveB);
+  t.add_cleanup(() => itemB.removeEventListener("mouseleave", onLeaveB));
+
+  const clickB = new Promise(resolve => {
+    itemB.addEventListener("click", () => {
+      clicked = true;
+      resolve();
+    }, { once: true });
+  });
+  await tapAt(itemB);
+  await clickB;
+  assert_true(itemB.matches(":hover"));
+
+  // Scroll so itemC moves under itemA's viewport coords and itemD moves under itemB's.
+  const scrolled = new Promise(resolve => {
+    scroller.addEventListener("scroll", resolve, { once: true });
+  });
+  scroller.scrollTop = 100;
+  await scrolled;
+  await waitForTwoFrames();
+
+  assert_true(itemB.matches(":hover"), "tapped item should keep :hover after scroll");
+  assert_false(itemA.matches(":hover"), "previously mouse-hovered item should not be hovered");
+  assert_false(itemC.matches(":hover"), "item scrolled into old mouse coords should not be hovered");
+  assert_false(itemD.matches(":hover"), "item scrolled into old tap coords should not be hovered");
+  assert_equals(postClickLeaves, 0, "no mouseleave should fire on tapped item during/after scroll");
+}, "Tap hover stays element-bound after scroll without reverting to stale mouse coords or sticking to tap viewport coords");
+
+async function runIframeTest(t, iframeUrl, moveMouseInParentFirst) {
+  await resetMouseToNeutral();
+
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const ready = waitForChildMessage(m => m.type === "ready");
+  iframe.src = iframeUrl;
+  await ready;
+  await waitForTwoFrames();
+
+  if (moveMouseInParentFirst) {
+    const boxA = document.getElementById("box-a");
+    await moveMouseTo(boxA);
+    assert_true(boxA.matches(":hover"), "parent #box-a should be hovered before tap");
+  } else {
+    // In the 160x120 iframe, #child-a occupies the top half (y: 0..60) and
+    // #child-b occupies the bottom half (y: 60..120).
+    await moveMouseTo(iframe, 0, -30);
+    const initialStatePromise = waitForChildMessage(m => m.type === "state");
+    iframe.contentWindow.postMessage({
+      source: "hover-after-tap-parent",
+      command: "wait-frames-and-report",
+    }, "*");
+    const initialState = await initialStatePromise;
+    assert_true(initialState.aHovered, "iframe #child-a should be hovered before tap");
+  }
+
+  // Tap child-b inside the iframe (its click handler mutates layout and opens a popover).
+  const clicked = waitForChildMessage(m => m.type === "clicked");
+  await tapAt(iframe, 0, 30);
+  await clicked;
+
+  // Wait for BeginMainFrame in both parent and child frames.
+  await waitForTwoFrames();
+  const statePromise = waitForChildMessage(m => m.type === "state");
+  iframe.contentWindow.postMessage({
+    source: "hover-after-tap-parent",
+    command: "wait-frames-and-report",
+  }, "*");
+  const state = await statePromise;
+
+  assert_true(state.popoverOpen, "iframe popover should stay open");
+  assert_true(state.bHovered, "tapped iframe element should keep :hover");
+  assert_equals(state.bBg, "rgb(255, 0, 0)");
+  assert_false(state.aHovered, "stale mouse target in iframe should not regain :hover");
+  assert_array_equals(
+    state.postClickEvents,
+    [],
+    "no boundary events should fire in iframe after tap-triggered layout change"
+  );
+  if (moveMouseInParentFirst) {
+    assert_false(
+      document.getElementById("box-a").matches(":hover"),
+      "parent stale mouse target should not regain :hover"
+    );
+  }
+
+  // Moving the real mouse over child-a resumes mouse hover tracking.
+  await moveMouseTo(iframe, 10, -20);
+  const afterMousePromise = waitForChildMessage(m => m.type === "state");
+  iframe.contentWindow.postMessage({
+    source: "hover-after-tap-parent",
+    command: "wait-frames-and-report",
+  }, "*");
+  const afterMouse = await afterMousePromise;
+  assert_true(afterMouse.aHovered, "child-a should be hovered after real mousemove");
+  assert_false(afterMouse.bHovered, "child-b should lose :hover after real mousemove");
+  assert_true(
+    afterMouse.postClickEvents.includes("mouseleave:child-b"),
+    "mouseleave should fire on child-b when real mouse moves"
+  );
+}
+
+const CHILD_PATH = "/touch-events/support/hover-after-tap-child.html";
+
+promise_test(async t => {
+  await runIframeTest(t, CHILD_PATH, /*moveMouseInParentFirst=*/true);
+}, "Same-origin iframe: tap in iframe after mousemove in parent does not revert hover on layout change");
+
+promise_test(async t => {
+  await runIframeTest(t, CHILD_PATH, /*moveMouseInParentFirst=*/false);
+}, "Same-origin iframe: tap in iframe after mousemove in iframe does not revert hover on layout change");
+
+promise_test(async t => {
+  const remoteUrl = `${get_host_info().HTTP_REMOTE_ORIGIN}${CHILD_PATH}`;
+  await runIframeTest(t, remoteUrl, /*moveMouseInParentFirst=*/false);
+}, "Cross-origin iframe: tap in iframe after mousemove in iframe does not revert hover on layout change");
+</script>
+</body>

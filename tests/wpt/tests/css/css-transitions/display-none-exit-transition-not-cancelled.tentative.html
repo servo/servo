@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>An exit transition to display:none is not cancelled by the element becoming unrendered</title>
+<link rel="help" href="https://drafts.csswg.org/css-animations-2/#owning-element-section">
+<link rel="help" href="https://drafts.csswg.org/css-display-4/#display-animation">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/6429">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#target {
+  display: none;
+  opacity: 0;
+  transition: opacity 100ms, display 100ms allow-discrete;
+}
+#target.shown {
+  display: block;
+  opacity: 1;
+}
+</style>
+
+<div id="target" class="shown">hello</div>
+
+<script>
+'use strict';
+
+// The element's display computes to none without the Transitions cascade
+// origin, which is what makes this an exit transition. The running `display`
+// transition is the only thing keeping the element rendered, so terminating on
+// the base style alone would kill every exit transition.
+promise_test(async t => {
+  const ended = new Set();
+  target.addEventListener('transitioncancel', e => {
+    assert_unreached(`transitioncancel fired for ${e.propertyName}`);
+  });
+  const allEnded = new Promise(resolve => {
+    target.addEventListener('transitionend', e => {
+      ended.add(e.propertyName);
+      if (ended.size == 2) {
+        resolve();
+      }
+    });
+  });
+
+  // Force a style resolution so that removing the class is a style change.
+  assert_equals(getComputedStyle(target).display, 'block');
+
+  target.classList.remove('shown');
+
+  const animations = target.getAnimations();
+  assert_equals(animations.length, 2,
+    'both the opacity and the display transition are running');
+  assert_equals(getComputedStyle(target).display, 'block',
+    'the display transition keeps the element rendered');
+
+  await allEnded;
+
+  assert_true(ended.has('opacity'), 'transitionend fired for opacity');
+  assert_true(ended.has('display'), 'transitionend fired for display');
+  assert_equals(getComputedStyle(target).display, 'none',
+    'the element is hidden once the transition finishes');
+}, 'A display:none exit transition runs to completion and fires transitionend');
+</script>

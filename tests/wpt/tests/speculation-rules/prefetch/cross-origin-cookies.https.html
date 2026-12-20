@@ -12,11 +12,23 @@
 <script>
   setup(() => assertSpeculationRulesIsSupported());
 
+  const cookiesToClear = [
+    {name: 'count', path: '/speculation-rules/'},
+    {name: 'type', path: '/speculation-rules/'},
+  ];
+
   promise_test(async t => {
     await test_driver.delete_all_cookies();
+    t.add_cleanup(() => test_driver.delete_all_cookies());
 
     let executor = 'cookies.py';
     let agent = await spawnWindow(t, { executor });
+    let nextUrl = agent.getExecutorURL({
+      executor, hostname: get_host_info().NOTSAMESITE_HOST, page: 2
+    });
+    // The test window's cookie cleanup cannot remove destination-origin cookies.
+    t.add_cleanup(() => clearCookiesAtOrigin(nextUrl, cookiesToClear));
+
     let response_cookies = await agent.getResponseCookies();
     let request_cookies = await agent.getRequestCookies();
     assert_equals(request_cookies["count"], undefined);
@@ -24,7 +36,6 @@
     assert_equals(response_cookies["count"], "1");
     assert_equals(response_cookies["type"], "navigate");
 
-    let nextUrl = agent.getExecutorURL({ executor, hostname: get_host_info().NOTSAMESITE_HOST, page: 2 });
     await agent.forceSinglePrefetchAndWaitForStatus(nextUrl);
     await agent.navigate(nextUrl);
 
@@ -38,4 +49,65 @@
     let requestHeaders = await agent.getRequestHeaders();
     assert_prefetched(requestHeaders);
   }, "speculation rules based prefetch should not use cookies for cross origin urls.");
+
+  for (const reachesDestination of [false, true]) {
+    promise_test(async t => {
+      await test_driver.delete_all_cookies();
+      t.add_cleanup(() => test_driver.delete_all_cookies());
+      const hostname = get_host_info().NOTSAMESITE_HOST;
+      const destination =
+          await spawnWindow(t, {hostname, executor: 'cookies.py'});
+      const destinationUrl = destination.getExecutorURL({hostname});
+      const extraCookies = [
+        {name: 'cleanup-target', path: '/'},
+        {name: 'cleanup-target', path: '/speculation-rules/'},
+        {name: 'cleanup-unrelated', path: '/speculation-rules/'},
+      ];
+      t.add_cleanup(() => clearCookiesAtOrigin(
+          destinationUrl, [...cookiesToClear, ...extraCookies]));
+      const initialCookies = await destination.getResponseCookies();
+      assert_equals(initialCookies.count, '1');
+      assert_equals(initialCookies.type, 'navigate');
+      const initialExtraCookies = await destination.execute_script(() => {
+        document.cookie = 'cleanup-target=remove; path=/';
+        document.cookie = 'cleanup-target=keep; path=/speculation-rules/';
+        document.cookie = 'cleanup-unrelated=keep; path=/speculation-rules/';
+        return document.cookie.split('; ').filter(
+            cookie => cookie.startsWith('cleanup-')).sort();
+      });
+      assert_array_equals(initialExtraCookies, [
+        'cleanup-target=keep', 'cleanup-target=remove', 'cleanup-unrelated=keep',
+      ]);
+
+      const {agent, window: navigationWindow} = await spawnWindowWithReference(t);
+      const nextUrl = agent.getExecutorURL({hostname, executor: 'cookies.py'});
+      document.cookie = 'count=source; path=/speculation-rules/';
+
+      const failure = new Error('Injected navigation failure');
+      const navigate = agent.navigate.bind(agent);
+      agent.navigate = async url => {
+        if (reachesDestination) {
+          await navigate(url);
+        }
+        throw failure;
+      };
+      await promise_rejects_exactly(t, failure, agent.navigate(nextUrl));
+      navigationWindow.close();
+
+      await clearCookiesAtOrigin(nextUrl, [...cookiesToClear, extraCookies[0]]);
+      const cookies = await destination.getResponseCookies();
+      assert_equals(cookies.count, undefined);
+      assert_equals(cookies.type, undefined);
+      const remainingExtraCookies = await destination.execute_script(() => {
+        return document.cookie.split('; ').filter(
+            cookie => cookie.startsWith('cleanup-')).sort();
+      });
+      assert_array_equals(remainingExtraCookies, [
+        'cleanup-target=keep', 'cleanup-unrelated=keep',
+      ]);
+      assert_true(document.cookie.split('; ').includes('count=source'));
+    }, 'Destination cookies are cleared after navigation rejects ' +
+        (reachesDestination ? 'after' : 'before') +
+        ' reaching the destination, even with its window closed');
+  }
 </script>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Reference: Rotated overflow: hidden clip</title>
+  <style>
+    #rotator {
+      margin: 120px;
+      width: 200px;
+      height: 40px;
+      transform: rotate(45deg);
+    }
+    #clip {
+      width: 200px;
+      height: 40px;
+      overflow: hidden;
+    }
+    #child {
+      position: relative;
+      left: -100px;
+      top: -100px;
+      width: 400px;
+      height: 240px;
+      background: red;
+      will-change: transform;
+    }
+    #safe {
+      position: relative;
+      left: 96px;
+      top: 96px;
+      width: 208px;
+      height: 48px;
+      background: green;
+    }
+  </style>
+</head>
+<body>
+  <div id="rotator">
+    <div id="clip">
+      <div id="child">
+        <div id="safe"></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

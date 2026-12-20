@@ -1,0 +1,53 @@
+<!doctype html>
+<title>touch-action applies to a visible element in a hidden element</title>
+<link rel="help" href="https://w3c.github.io/pointerevents/#determining-supported-direct-manipulation-behavior">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2102049">
+<meta name="viewport" content="width=device-width">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="pointerevent_support.js"></script>
+<style>
+body {
+  margin: 0;
+  height: 500vh;
+}
+.box {
+  height: 200px;
+}
+.child {
+  visibility: visible;
+  height: 200px;
+}
+</style>
+<div class="box"><div style="visibility: hidden"><div id="control" class="child"></div></div></div>
+<div class="box" style="touch-action: none"><div style="visibility: hidden"><div id="ancestor" class="child"></div></div></div>
+<div class="box" style="touch-action: none; visibility: hidden"><div id="hidden" class="child"></div></div>
+<script>
+async function dragAndGetEndEvent(target) {
+  window.scrollTo(0, 0);
+  const ended = new Promise(resolve => {
+    for (const type of ["pointerup", "pointercancel"]) {
+      target.addEventListener(type, resolve, { once: true });
+    }
+  });
+  await touchScrollInTarget(target, "down");
+  return (await ended).type;
+}
+
+promise_test(async () => {
+  assert_equals(await dragAndGetEndEvent(control), "pointercancel");
+}, "The page can be panned without touch-action");
+
+promise_test(async () => {
+  assert_equals(await dragAndGetEndEvent(ancestor), "pointerup");
+  assert_equals(window.scrollY, 0);
+}, "touch-action: none on an ancestor of the hidden element");
+
+promise_test(async () => {
+  assert_equals(await dragAndGetEndEvent(hidden), "pointerup");
+  assert_equals(window.scrollY, 0);
+}, "touch-action: none on the hidden element");
+</script>

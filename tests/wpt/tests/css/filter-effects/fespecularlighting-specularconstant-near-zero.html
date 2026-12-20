@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>feSpecularLighting: a very small specularConstant adds no visible coverage</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#feSpecularLightingElement">
+<link rel="match" href="reference/green-100x100.html">
+<meta name="assert" content="With specularConstant=0.001 and white light on a flat surface every color component is 0.001, so the alpha is 0.001, which rounds to 0 at 8 bits per channel. The green square underneath stays visible.">
+<meta name="fuzzy" content="maxDifference=0-1;totalPixels=0-10000">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <filter id="f" x="0" y="0" width="1" height="1">
+    <feSpecularLighting specularConstant="0.001" lighting-color="white">
+      <feDistantLight elevation="90"/>
+    </feSpecularLighting>
+  </filter>
+  <rect width="100" height="100" fill="green"/>
+  <rect width="100" height="100" fill="black" filter="url(#f)"/>
+</svg>

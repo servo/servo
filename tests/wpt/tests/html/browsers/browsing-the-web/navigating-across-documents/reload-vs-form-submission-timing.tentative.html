@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Test timing of form.submit() vs location.reload()</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<link rel="help" href="https://github.com/whatwg/html/issues/11562">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2093481">
+<body>
+<script>
+const iframe = document.createElement("iframe");
+iframe.srcdoc = `<!doctype html>
+<p>frame</p>
+<form action="reload-vs-form-submission-timing-form-action.html"></form>
+<script>parent.postMessage("reloaded");</`+`script>`;
+async function reset() {
+  document.body.append(iframe);
+  await new Promise(r => addEventListener("message", r, {once: true}));
+}
+promise_setup(reset);
+
+promise_test(async t => {
+  t.add_cleanup(reset);
+  const form = iframe.contentDocument.querySelector("form");
+  const {promise, resolve} = Promise.withResolvers();
+  addEventListener("message", e => resolve(e.data), {once: true});
+  iframe.contentWindow.location.reload();
+  form.submit();
+  assert_equals(await promise, "submitted");
+}, "Form submission should win out over reload if submit() is called after reload()");
+
+promise_test(async t => {
+  t.add_cleanup(reset);
+  const form = iframe.contentDocument.querySelector("form");
+  const {promise, resolve} = Promise.withResolvers();
+  addEventListener("message", e => resolve(e.data), {once: true});
+  form.submit();
+  iframe.contentWindow.location.reload();
+  assert_equals(await promise, "reloaded");
+}, "Reload should win out over form submission if reload() is called after submit()");
+
+promise_test(async t => {
+  t.add_cleanup(reset);
+  const form = iframe.contentDocument.querySelector("form");
+  const {promise, resolve} = Promise.withResolvers();
+  addEventListener("message", e => resolve(e.data), {once: true});
+  iframe.contentWindow.navigation.addEventListener("navigate", e => {
+    form.submit();
+  }, {once: true});
+  iframe.contentWindow.location.reload();
+  assert_equals(await promise, "reloaded");
+}, "Reload should win out over form submission if submit() is called in the navigate event of reload()");
+</script>

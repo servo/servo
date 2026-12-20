@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<title>Single-axis scroll containers: start and end alignments resolve against the direction of the snap container</title>
+<link rel="help" href="https://drafts.csswg.org/css-scroll-snap-1/#scroll-snap-align">
+<link rel="help" href="https://drafts.csswg.org/css-scroll-snap-1/#snap-scope">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#outer {
+  width: 200px;
+  height: 200px;
+  overflow: auto;
+  scroll-snap-type: both mandatory;
+  scrollbar-width: none;
+  direction: rtl;
+}
+
+#inner {
+  width: 400px;
+  height: 200px;
+  overflow: clip auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  direction: ltr;
+}
+
+.space {
+  width: 400px;
+  height: 400px;
+  background-color: blue;
+}
+
+.target {
+  position: relative;
+  left: 150px;
+  top: 150px;
+  width: 100px;
+  height: 100px;
+  background-color: red;
+  scroll-snap-align: start;
+}
+</style>
+
+<div id="outer">
+  <div id="inner">
+    <div class="space">
+      <div class="target"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+test(() => {
+  const outer = document.getElementById("outer");
+  const inner = document.getElementById("inner");
+
+  assert_equals(inner.scrollTop, 150, "inner should snap target block-start vertically");
+  assert_equals(inner.scrollLeft, 0, "inner with overflow-x: clip cannot scroll horizontally");
+  assert_equals(outer.scrollTop, 0, "outer should not snap vertically as inner trapped vertical snap");
+  // The target spans [-50px, 50px] in the outer scroller, whose inline start is its right edge.
+  assert_equals(outer.scrollLeft, -150, "outer should align the target's right edge to its snapport's right edge");
+}, "Single-axis scroll container resolves inline-start of a propagated snap area against the outer scroller's direction");
+</script>

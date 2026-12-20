@@ -84,3 +84,12 @@ async function cleanup_writable(test, value) {
     }
   });
 }
+
+async function setFileDialogBehavior(t, fileDialogBehavior) {
+  await test_driver.bidi.browser.set_file_dialog_behavior({
+    fileDialogBehavior,
+  });
+  t.add_cleanup(() => test_driver.bidi.browser.set_file_dialog_behavior({
+    fileDialogBehavior: null,
+  }));
+}

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>Forced break after an empty block that a preceding block-end margin collapses through</title>
+<link rel="help" href="https://issues.chromium.org/issues/597046407">
+<link rel="help" href="https://www.w3.org/TR/css-break-3/#break-margins">
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="columns:2; column-fill:auto; column-gap:0; width:100px; height:100px; background:red;">
+  <div style="height:100px; margin-bottom:50px; background:green;"></div>
+  <!-- The margin above collapses through this empty block, and is truncated
+       at the forced break, so the empty block should stay in the first
+       column, and the next block should start at the top of the second
+       column. -->
+  <div style="break-after:column;"></div>
+  <div style="height:100px; background:green;"></div>
+</div>
