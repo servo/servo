@@ -1762,3 +1762,20 @@ pub struct GLLimits {
     pub max_varying_components: u32,
     pub max_vertex_output_components: u32,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_bytes_per_pixel_packed_types() {
+        assert_eq!(
+            TexDataType::UnsignedInt5999Rev.bytes_per_pixel(TexFormat::RGB),
+            4
+        );
+        assert_eq!(
+            TexDataType::Float32UnsignedInt248Rev.bytes_per_pixel(TexFormat::DepthStencil),
+            8
+        );
+    }
+}
