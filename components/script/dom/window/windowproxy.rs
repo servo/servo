@@ -1379,16 +1379,19 @@ pub(crate) fn popup_window_is_requested(tokenized_features: &IndexMap<String, St
 /// <https://html.spec.whatwg.org/multipage/#concept-window-open-features-parse-boolean>
 fn parse_open_feature_boolean(tokenized_features: &IndexMap<String, String>, name: &str) -> bool {
     if let Some(value) = tokenized_features.get(name) {
-        // Steps 1, 2, 3
+        // Step 1. If value is the empty string, then return true.
+        // Step 2. If value is "yes", then return true.
+        // Step 3. If value is "true", then return true.
         if value.is_empty() || value == "yes" || value == "true" {
             return true;
         }
-        // Steps 4 & 6
+        // Step 4. Let parsed be the result of parsing value as an integer.
         if let Ok(int) = parse_integer(value.chars()) {
+            // Step 6. Return false if parsed is 0, and true otherwise.
             return int != 0;
         }
     }
-    // Step 5
+    // Step 5. If parsed is an error, then set it to 0.
     false
 }
 
