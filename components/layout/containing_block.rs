@@ -137,6 +137,16 @@ impl IndefiniteContainingBlock<'_> {
     }
 
     #[inline]
+    pub fn inline_stretch_size(&self, inline_pbm_sum: Au) -> Option<Au> {
+        inline_stretch_size(self.size.inline_size, inline_pbm_sum)
+    }
+
+    #[inline]
+    pub fn inline_size(&self) -> Option<Au> {
+        self.size.inline_size
+    }
+
+    #[inline]
     pub fn maybe_quirky_block_size(&self) -> Option<Au> {
         self.size.maybe_quirky_block_size
     }

@@ -1335,7 +1335,7 @@ impl LayoutStyle<'_> {
         // TODO: Blink and WebKit consider that a `calc()` that contains a percentage fulfills
         // the percentage requirement. See <https://github.com/whatwg/quirks/issues/48>.
         let containing_block_size = LogicalVec2 {
-            inline: containing_block.size.inline_size,
+            inline: containing_block.inline_size(),
             block: if box_size.block.to_percentage().is_some() {
                 containing_block.maybe_quirky_block_size()
             } else {

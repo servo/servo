@@ -462,7 +462,7 @@ impl IndependentFormattingContext {
         layout_context: &LayoutContext,
         positioning_context: &mut PositioningContext,
         containing_block_for_children: &ContainingBlock,
-        containing_block: &ContainingBlock,
+        containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
     ) -> IndependentFormattingContextLayoutResult {
@@ -490,7 +490,7 @@ impl IndependentFormattingContext {
                         layout_context,
                         positioning_context,
                         &widget_containing_block,
-                        &widget_containing_block,
+                        &(&widget_containing_block).into(),
                         None,
                         &LazySize::intrinsic(),
                     );
@@ -535,7 +535,7 @@ impl IndependentFormattingContext {
         layout_context: &LayoutContext,
         positioning_context: &mut PositioningContext,
         containing_block_for_children: &ContainingBlock,
-        containing_block: &ContainingBlock,
+        containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
     ) -> (IndependentFormattingContextLayoutResult, bool) {
@@ -578,7 +578,7 @@ impl IndependentFormattingContext {
         layout_context: &LayoutContext,
         positioning_context: &mut PositioningContext,
         containing_block_for_children: &ContainingBlock,
-        containing_block: &ContainingBlock,
+        containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
     ) -> IndependentFormattingContextLayoutResult {
@@ -598,7 +598,7 @@ impl IndependentFormattingContext {
         layout_context: &LayoutContext,
         positioning_context: &mut PositioningContext,
         inline_size: Au,
-        containing_block: &ContainingBlock,
+        containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
     ) -> Au {
