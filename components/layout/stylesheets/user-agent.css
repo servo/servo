@@ -181,7 +181,8 @@ rt { display: ruby-text; }
  * possible.
  */
 a:link, area:link, link:link { color: LinkText; }
-a:visited, area:visited, link:visited { color: #551A8B; }
+a:visited, area:visited, link:visited { color: VisitedText; }
+a:any-link:active, area:any-link:active, link:any-link:active { color: ActiveText; }
 a:link, a:visited,
 area:link, area:visited,
 link:link, link:visited { text-decoration: underline; cursor: pointer; }
