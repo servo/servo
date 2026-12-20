@@ -584,9 +584,11 @@ impl FontFaceSetMethods<crate::DomTypeHolder> for FontFaceSet {
 
         // Step 1. Remove all non-CSS-connected items from the FontFaceSet’s set entries,
         // its [[LoadedFonts]] list, and its [[FailedFonts]] list.
-        self.set_entries.safe_borrow_mut(cx.no_gc()).clear();
-        self.loaded_fonts.safe_borrow_mut(cx.no_gc()).clear();
-        self.failed_fonts.safe_borrow_mut(cx.no_gc()).clear();
+        for fonts in [&self.set_entries, &self.loaded_fonts, &self.failed_fonts] {
+            fonts
+                .safe_borrow_mut(cx.no_gc())
+                .retain(|face| face.is_css_connected());
+        }
 
         // Step 2. If the FontFaceSet’s [[LoadingFonts]] list is non-empty, remove all items from it,
         // then switch the FontFaceSet to loaded.
