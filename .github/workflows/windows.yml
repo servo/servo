@@ -109,10 +109,20 @@ jobs:
     steps:
       - uses: servo/ci-runners/actions/checkout@b42c96524cdd72126255602c69c4ad649c750ebf
 
+      # The ccache action installs ccache by downloading a zip and unpacking it
+      # with `unzip` from Git Bash, which recent GitHub-hosted Windows images no
+      # longer ship, so the setup fails with "unzip: command not found". Install
+      # ccache with Chocolatey instead and tell the action not to install it.
+      - name: Install ccache
+        if: ${{ runner.environment != 'self-hosted' }}
+        shell: powershell
+        run: choco install ccache --no-progress -y
       - name: ccache
         # FIXME: “Error: Restoring cache failed: Error: Unable to locate executable file: sh.”
         if: ${{ runner.environment != 'self-hosted' }}
         uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          install: no
       - if: ${{ runner.environment != 'self-hosted' }}
         run: |
           echo CCACHE=ccache >> $GITHUB_ENV
