@@ -9,6 +9,7 @@ pub(crate) mod client;
 pub(crate) mod extendablecookiechangeevent;
 pub(crate) mod extendableevent;
 pub(crate) mod extendablemessageevent;
+pub(crate) mod installevent;
 pub(crate) mod navigationpreloadmanager;
 pub(crate) mod notification;
 #[allow(
