@@ -354,6 +354,7 @@ impl FontFaceSet {
 
             // The load of a removed `@font-face` rule is cancelled, so it will never finish.
             self.remove_from_loading_fonts(cx, &matching_font_face_object);
+            self.delete_face(&matching_font_face_object);
         }
     }
 
