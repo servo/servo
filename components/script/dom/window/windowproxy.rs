@@ -1392,6 +1392,7 @@ fn parse_open_feature_boolean(tokenized_features: &IndexMap<String, String>, nam
         }
     }
     // Step 5. If parsed is an error, then set it to 0.
+    // In practice this just means returning false on a failed parse.
     false
 }
 
