@@ -171,7 +171,6 @@ skip = [
     "objc2-ui-kit",
 
     # Duplicated by resvg/image
-    "roxmltree",
     "tiny-skia",
     "tiny-skia-path",
 
