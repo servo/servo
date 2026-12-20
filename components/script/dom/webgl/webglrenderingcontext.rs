@@ -32,7 +32,7 @@ use servo_canvas_traits::webgl::{
     SizedDataType, TexComponentType, TexDataType, TexFormat, TexParameter, WebGLCommand,
     WebGLCommandBacktrace, WebGLContextId, WebGLError, WebGLFramebufferBindingRequest, WebGLMsg,
     WebGLMsgSender, WebGLProgramId, WebGLResult, WebGLSLVersion, WebGLVersion, YAxisTreatment,
-    webgl_channel,
+    bytes_per_pixel, webgl_channel,
 };
 use servo_config::pref;
 use webrender_api::ImageKey;
@@ -5847,11 +5847,6 @@ fn array_buffer_type_to_sized_type(type_: Type) -> Option<SizedDataType> {
         Type::Int64 |
         Type::Simd128 => None,
     }
-}
-
-/// The bytes one pixel of `format` and `data_type` takes in client memory.
-pub(crate) fn bytes_per_pixel(format: TexFormat, data_type: TexDataType) -> u32 {
-    data_type.element_size() * format.components() / data_type.components_per_element()
 }
 
 /// Checks that `copyTexImage2D` may fill a texture of `destination` format from a color buffer
