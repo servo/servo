@@ -3742,7 +3742,7 @@ impl Document {
         };
         self.window
             .as_global_scope()
-            .report_an_error(cx, error_info, false, HandleValue::null());
+            .report_an_error(cx, error_info, HandleValue::null());
     }
 
     pub(crate) fn status_code(&self) -> Option<u16> {

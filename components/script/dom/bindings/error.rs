@@ -251,6 +251,8 @@ pub(crate) struct ErrorInfo {
     pub(crate) lineno: c_uint,
     /// The column number.
     pub(crate) column: c_uint,
+    /// Whether this error should be muted.
+    pub(crate) muted: bool,
 }
 
 impl ErrorInfo {
@@ -291,6 +293,7 @@ impl ErrorInfo {
                 message,
                 lineno,
                 column,
+                muted: false,
             })
         })
     }
@@ -303,6 +306,7 @@ impl ErrorInfo {
             filename: scripted_caller.filename,
             lineno: scripted_caller.line,
             column: scripted_caller.col + 1,
+            muted: false,
         })
     }
 
@@ -333,6 +337,7 @@ impl ErrorInfo {
                     filename: scripted_caller.filename,
                     lineno: scripted_caller.line,
                     column: scripted_caller.col + 1,
+                    muted: false,
                 }
             },
             _ => {
@@ -345,36 +350,28 @@ impl ErrorInfo {
 /// Report a pending exception, thereby clearing it.
 pub(crate) fn report_pending_exception(cx: &mut CurrentRealm) {
     rooted!(&in(cx) let mut value = UndefinedValue());
-    if let Some((error_info, muted_errors)) =
-        error_info_from_pending_exception(cx, value.handle_mut())
-    {
-        GlobalScope::from_current_realm(cx).report_an_error(
-            cx,
-            error_info,
-            muted_errors,
-            value.handle(),
-        );
+    if let Some(error_info) = error_info_from_pending_exception(cx, value.handle_mut()) {
+        GlobalScope::from_current_realm(cx).report_an_error(cx, error_info, value.handle());
     }
 }
 
 fn error_info_from_pending_exception(
     cx: &mut JSContext,
     value: MutableHandleValue,
-) -> Option<(ErrorInfo, bool)> {
+) -> Option<ErrorInfo> {
     if !JS_IsExceptionPending(cx) {
         return None;
     }
 
-    let error = error_info_from_exception_stack(cx, value)?;
+    let error_info = error_info_from_exception_stack(cx, value)?;
 
-    let error_info = ErrorInfo {
-        message: error.message,
-        filename: error.filename,
-        lineno: error.line,
-        column: error.col,
-    };
-
-    Some((error_info, error.muted_errors))
+    Some(ErrorInfo {
+        message: error_info.message,
+        filename: error_info.filename,
+        lineno: error_info.line,
+        column: error_info.col,
+        muted: error_info.muted_errors,
+    })
 }
 
 pub(crate) fn javascript_error_info_from_error_info(
@@ -412,15 +409,10 @@ pub(crate) fn take_and_report_pending_exception_for_api(
     cx: &mut CurrentRealm,
 ) -> Option<JavaScriptErrorInfo> {
     rooted!(&in(cx) let mut value = UndefinedValue());
-    let (error_info, muted_errors) = error_info_from_pending_exception(cx, value.handle_mut())?;
+    let error_info = error_info_from_pending_exception(cx, value.handle_mut())?;
 
     let return_value = javascript_error_info_from_error_info(cx, &error_info, value.handle());
-    GlobalScope::from_current_realm(cx).report_an_error(
-        cx,
-        error_info,
-        muted_errors,
-        value.handle(),
-    );
+    GlobalScope::from_current_realm(cx).report_an_error(cx, error_info, value.handle());
 
     Some(return_value)
 }

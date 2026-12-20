@@ -2557,7 +2557,7 @@ impl GlobalScope {
         // `omitError` defaults to `false`
 
         // Steps 6-7
-        self.report_an_error(cx, error_info, false, error);
+        self.report_an_error(cx, error_info, error);
     }
 
     /// Steps 6-7 of <https://html.spec.whatwg.org/multipage/#report-an-exception>
@@ -2565,7 +2565,6 @@ impl GlobalScope {
         &self,
         cx: &mut JSContext,
         error_info: ErrorInfo,
-        muted_errors: bool,
         value: HandleValue,
     ) {
         self.send_to_embedder(EmbedderMsg::ShowConsoleApiMessage(
@@ -2596,7 +2595,7 @@ impl GlobalScope {
         // Step 4. If script is a classic script and script's muted errors is true, then set
         // errorInfo[error] to null, errorInfo[message] to "Script error.", errorInfo[filename]
         // to the empty string, errorInfo[lineno] to 0, and errorInfo[colno] to 0.
-        let (error_info, value) = if muted_errors {
+        let (error_info, value) = if error_info.muted {
             (
                 ErrorInfo {
                     message: String::from("Script error."),
