@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+  <meta charset="utf-8">
+  <title>SVG mask and pattern caches invalidate when an iframe moves out of a canvas subtree</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <link rel="match" href="svg-mask-pattern-iframe-moved-out-of-canvas-ref.html">
+  <script src="/common/reftest-wait.js"></script>
+  <style>
+    body {
+      margin: 0;
+    }
+    canvas {
+      display: block;
+    }
+    iframe {
+      display: block;
+      width: 100px;
+      height: 100px;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="10" height="10">
+    <dialog id="dialog" style="padding: 0; border: 0"></dialog>
+  </canvas>
+  <script>
+    function waitForFrames() {
+      return new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    }
+
+    window.onload = async () => {
+      const canvas = document.getElementById("canvas");
+      const dialog = document.getElementById("dialog");
+      dialog.showModal();
+
+      const iframe = document.createElement("iframe");
+      iframe.srcdoc = `<!DOCTYPE html>
+        <body style="margin: 0">
+          <svg width="100" height="100" style="display: block">
+            <defs>
+              <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+                <rect x="0" y="0" width="50" height="50" fill="black"
+                      style="color: white; filter: drop-shadow(50px 0 0 currentColor)"/>
+              </mask>
+              <pattern id="p" patternUnits="userSpaceOnUse" width="100" height="100">
+                <rect x="0" y="50" width="50" height="50" fill="black"
+                      style="color: rgb(0, 255, 0); filter: drop-shadow(50px 0 0 currentColor)"/>
+              </pattern>
+            </defs>
+            <rect width="100" height="100" fill="black"/>
+            <rect x="0" y="0" width="100" height="50" fill="rgb(0, 255, 0)" mask="url(#m)"/>
+            <rect x="0" y="50" width="100" height="50" fill="url(#p)"/>
+          </svg>
+        </body>`;
+
+      await new Promise(resolve => {
+        iframe.onload = resolve;
+        dialog.appendChild(iframe);
+      });
+      await waitForFrames();
+
+      // Move the iframe out of <canvas><dialog> without detaching its layout tree.
+      document.body.moveBefore(iframe, canvas);
+      dialog.close();
+      await waitForFrames();
+      takeScreenshot();
+    };
+  </script>
+</body>
+</html>

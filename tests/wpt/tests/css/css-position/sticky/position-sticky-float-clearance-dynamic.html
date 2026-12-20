@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<title>The sticky offset of a float doesn't affect content placed below it after an incremental layout</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#stickypos-insets">
+<link rel="help" href="https://drafts.csswg.org/css2/#flow-control">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1781297">
+<meta name="assert" content="Content placed below a sticky positioned float is positioned against the float's normal-flow position, also when content after the float is laid out again.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.scroller {
+  position: relative;
+  width: 200px;
+  height: 100px;
+  overflow: auto;
+  font: 10px/1 sans-serif;
+}
+.float {
+  position: sticky;
+  float: left;
+  width: 50px;
+  height: 20px;
+  background: orange;
+}
+.cleared {
+  clear: both;
+  height: 500px;
+  background: gray;
+}
+.tall {
+  height: 500px;
+  background: gray;
+}
+.bfc {
+  display: flow-root;
+  width: 100%;
+  height: 500px;
+  background: gray;
+}
+</style>
+<div class="scroller" id="scrolled">
+  <div class="float" style="top: 0"></div>
+  <div class="cleared"></div>
+</div>
+<div class="scroller" id="offset">
+  <div class="float" style="top: 30px"></div>
+  <div class="cleared"></div>
+</div>
+<div class="scroller" id="br">
+  <div class="float" style="top: 0"></div>
+  <br style="clear: both">
+  <div class="tall"></div>
+  <div class="changed"></div>
+</div>
+<div class="scroller" id="bfc">
+  <div class="float" style="top: 0"></div>
+  <div class="bfc"></div>
+  <div class="changed"></div>
+</div>
+<script>
+function relayoutCleared(scroller) {
+  const cleared = scroller.querySelector(".cleared");
+  cleared.style.height = "600px";
+  return cleared.offsetTop;
+}
+
+test(() => {
+  const scroller = document.getElementById("scrolled");
+  const float = scroller.querySelector(".float");
+  const cleared = scroller.querySelector(".cleared");
+  assert_equals(cleared.offsetTop, 20, "initial position");
+
+  scroller.scrollTop = 200;
+  assert_equals(float.offsetTop, 200, "the float sticks to the scrollport");
+  assert_equals(relayoutCleared(scroller), 20, "position after relayout");
+  assert_equals(scroller.scrollHeight, 620, "scrollable overflow");
+}, "Float that is shifted by scrolling");
+
+test(() => {
+  const scroller = document.getElementById("offset");
+  const float = scroller.querySelector(".float");
+  const cleared = scroller.querySelector(".cleared");
+  assert_equals(cleared.offsetTop, 20, "initial position");
+  assert_equals(float.offsetTop, 30, "the float is shifted by its inset");
+  assert_equals(relayoutCleared(scroller), 20, "position after relayout");
+  assert_equals(scroller.scrollHeight, 620, "scrollable overflow");
+}, "Float that is shifted by its inset without scrolling");
+
+// The float is followed by content that is placed below it, and the style of
+// a later sibling changes.
+function testLaterSiblingChange(id, selector, description) {
+  test(() => {
+    const scroller = document.getElementById(id);
+    const float = scroller.querySelector(".float");
+    const target = scroller.querySelector(selector);
+    assert_equals(target.offsetTop, 20, "initial position");
+    assert_equals(scroller.scrollHeight, 520, "initial scrollable overflow");
+
+    scroller.scrollTop = 200;
+    assert_equals(float.offsetTop, 200, "the float sticks to the scrollport");
+    scroller.querySelector(".changed").style.height = "100px";
+    assert_equals(target.offsetTop, 20, "position after relayout");
+    assert_equals(scroller.scrollHeight, 620, "scrollable overflow");
+  }, description);
+}
+
+testLaterSiblingChange("br", ".tall", "Float that is cleared by a <br>");
+testLaterSiblingChange(
+    "bfc", ".bfc",
+    "Float followed by a block formatting context that doesn't fit beside it");
+</script>

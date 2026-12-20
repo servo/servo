@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>:has with mixed featureless and non-featureless selector works</title>
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/10693">
+<link rel="match" href="/css/reference/ref-filled-green-100px-square-only.html">
+<style>
+#host {
+  width: 100px;
+  height: 100px;
+  background: red;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="host">
+  <template shadowrootmode="open">
+  </template>
+  <div class="child"></div>
+</div>
+<script>
+const sheet = new CSSStyleSheet();
+sheet.insertRule(":is(:host, #host):has(.child) { background: green; }");
+document.adoptedStyleSheets.push(sheet);
+host.shadowRoot.adoptedStyleSheets.push(sheet);
+
+</script>

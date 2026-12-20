@@ -42,23 +42,13 @@ subsetTest(promise_test, async t => {
 }, 'with "strict-origin" referrer policy in rule set overriding "strict-origin-when-cross-origin" of referring page');
 
 subsetTest(promise_test, async t => {
-  const unsubscribe = await subscribePrefetchStatusUpdated();
-  if (unsubscribe) {
-    t.add_cleanup(() => unsubscribe());
-  }
   const agent = await spawnWindow(t);
   const next_url = agent.getExecutorURL({ page: 2 });
-  const statusReached = unsubscribe ? waitForPrefetchStatus(next_url) : null;
-  await agent.execute_script((url) => {
+  await agent.executeScriptAndWaitForPrefetchStatus(next_url, url => {
     const a = addLink(url);
     a.referrerPolicy = 'no-referrer';
     insertDocumentRule(undefined, { referrer_policy: 'strict-origin' });
   }, [next_url]);
-  if (statusReached) {
-    await statusReached;
-  } else {
-    await new Promise(resolve => t.step_timeout(resolve, 2000));
-  }
   await agent.navigate(next_url);
 
   const headers = await agent.getRequestHeaders();
@@ -97,26 +87,16 @@ subsetTest(promise_test, async t => {
 }, 'unrecognized policies invalidate the rule');
 
 subsetTest(promise_test, async t => {
-  const unsubscribe = await subscribePrefetchStatusUpdated();
-  if (unsubscribe) {
-    t.add_cleanup(() => unsubscribe());
-  }
   const agent = await spawnWindow(t);
   await agent.setReferrerPolicy("strict-origin");
   const expectedReferrer = agent.getExecutorURL().origin + "/";
 
   const nextURL = agent.getExecutorURL({ page: 2 });
-  const statusReached = unsubscribe ? waitForPrefetchStatus(nextURL) : null;
-  await agent.execute_script((url) => {
+  await agent.executeScriptAndWaitForPrefetchStatus(nextURL, url => {
     const a = addLink(url);
     a.referrerPolicy = 'no-referrrrrrrer';
     insertDocumentRule();
   }, [nextURL]);
-  if (statusReached) {
-    await statusReached;
-  } else {
-    await new Promise(resolve => t.step_timeout(resolve, 2000));
-  }
   await agent.navigate(nextURL);
 
   const headers = await agent.getRequestHeaders();

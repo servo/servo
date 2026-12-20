@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <link rel=author href="mailto:jarhar@chromium.org">
 <link rel=help href="https://issues.chromium.org/issues/357649033">
+<link rel=help href="https://github.com/whatwg/html/issues/12342">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/resources/testdriver.js"></script>
@@ -43,13 +44,46 @@ select, ::picker(select) {
   </option>
 </select>
 
+<select multiple size=1 id=s3>
+  <button>
+    <selectedcontent></selectedcontent>
+  </button>
+  <option>one</option>
+  <option>two</option>
+</select>
+
+<select multiple size=4 id=s4 style="appearance: auto">
+  <option class=one value=one selected>one</option>
+  <option class=two value=two>two</option>
+  <optgroup>
+    <legend>
+      <selectedcontent></selectedcontent>
+    </legend>
+  </optgroup>
+</select>
+
 <script>
-function expectedHtml(options) {
-  let output = '';
-  for (const option of options) {
-    output += `<div>${option.innerHTML}</div>`;
+// selectedcontent holds a clone of every option in the select, and the clones
+// match :checked when their option is selected.
+function assertClonesMatchOptions(select, selectedcontent, message) {
+  const options = Array.from(select.options);
+  const clones = Array.from(selectedcontent.children);
+  assert_equals(clones.length, options.length,
+    `${message}: there should be one clone per option.`);
+  for (let i = 0; i < options.length; i++) {
+    const option = options[i];
+    const clone = clones[i];
+    assert_true(clone instanceof HTMLOptionElement,
+      `${message}: clone ${i} should be an <option>.`);
+    assert_not_equals(clone, option,
+      `${message}: clone ${i} should not be the option itself.`);
+    assert_equals(clone.innerHTML, option.innerHTML,
+      `${message}: clone ${i} should have the same contents as its option.`);
+    assert_equals(clone.matches(':checked'), option.selected,
+      `${message}: clone ${i} should match :checked when its option is selected.`);
+    assert_equals(getComputedStyle(clone).display == 'none', !option.selected,
+      `${message}: clone ${i} should only be displayed when its option is selected.`);
   }
-  return output;
 }
 
 function click(element) {
@@ -62,47 +96,91 @@ function click(element) {
 
 promise_test(async () => {
   const select = document.getElementById('s1');
-  const optionOne = select.querySelector('option.one');
-  const optionTwo = select.querySelector('option.two');
-  const optionThree = select.querySelector('option.three');
+  const [optionOne, optionTwo, optionThree] = select.options;
   const selectedcontent = select.querySelector('selectedcontent');
 
-  assert_equals(selectedcontent.innerHTML, expectedHtml([optionOne, optionTwo]),
-    'The innerHTML of <selectedcontent> should initially match the innerHTML of the initially selected options.');
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+  assert_equals(select.options.length, 3,
+    'The clones in <selectedcontent> should not be options of the select.');
+  assert_array_equals(Array.from(select.selectedOptions), [optionOne, optionTwo],
+    'The clones in <selectedcontent> should not be selected options of the select.');
 
+  const initialClones = Array.from(selectedcontent.children);
   optionTwo.selected = false;
-  assert_equals(selectedcontent.innerHTML, expectedHtml([optionOne]),
-    'The innerHTML of <selectedcontent> should update after de-selecting option two.');
+  assertClonesMatchOptions(select, selectedcontent, 'After de-selecting option two');
+  assert_array_equals(Array.from(selectedcontent.children), initialClones,
+    'Changing selectedness should not replace the clones.');
 
   optionThree.selected = true;
-  assert_equals(selectedcontent.innerHTML, expectedHtml([optionOne, optionThree]),
-    'The innerHTML of <selectedcontent> should update after selecting option three.');
+  assertClonesMatchOptions(select, selectedcontent, 'After selecting option three');
+  assert_array_equals(Array.from(selectedcontent.children), initialClones,
+    'Changing selectedness should not replace the clones.');
 
   const optionFour = document.createElement('option');
   optionFour.textContent = 'four';
   optionFour.selected = true;
   select.appendChild(optionFour);
-  assert_equals(selectedcontent.innerHTML, expectedHtml([optionOne, optionThree, optionFour]),
-    'The selectedcontent should update after appending a selected option.');
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'After appending a selected option');
+
+  const optionFive = document.createElement('option');
+  optionFive.textContent = 'five';
+  select.appendChild(optionFive);
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'After appending an unselected option');
 
   optionOne.remove();
   await new Promise(queueMicrotask);
-  assert_equals(selectedcontent.innerHTML, expectedHtml([optionThree, optionFour]),
-    'The selectedcontent should update after removing a selected option.');
+  assertClonesMatchOptions(select, selectedcontent, 'After removing a selected option');
+
+  optionFive.remove();
+  await new Promise(queueMicrotask);
+  assertClonesMatchOptions(select, selectedcontent, 'After removing an unselected option');
 }, '<selectedcontent> should support <select multiple>.');
 
 promise_test(async () => {
   const select = document.getElementById('s2');
   const selectedcontent = select.querySelector('selectedcontent');
-  const optionOne = select.querySelector('option.one');
-  const optionTwo = select.querySelector('option.two');
+  const [optionOne, optionTwo] = select.options;
 
-  assert_equals(selectedcontent.innerHTML, expectedHtml([optionOne, optionTwo]),
-    'The innerHTML of <selectedcontent> should initially match the innerHTML of the initially selected options.');
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
 
   await click(select);
   await click(optionOne);
-  assert_equals(selectedcontent.innerHTML, expectedHtml([optionTwo]),
-    'The innerHTML of <selectedcontent> should update after clicking an option.');
+  assert_array_equals(Array.from(select.selectedOptions), [optionTwo]);
+  assertClonesMatchOptions(select, selectedcontent, 'After clicking an option');
 }, '<selectedcontent> should update in response to user interaction.');
+
+promise_test(async () => {
+  const select = document.getElementById('s4');
+  const selectedcontent = select.querySelector('selectedcontent');
+  const [, optionTwo] = select.options;
+
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+
+  const rect = select.getBoundingClientRect();
+  const rowHeight = select.clientHeight / select.size;
+  await (new test_driver.Actions()
+    .pointerMove(Math.round(rect.left + 10),
+                 Math.round(rect.top + select.clientTop + rowHeight * 1.5))
+    .pointerDown()
+    .pointerUp())
+    .send();
+  assert_array_equals(Array.from(select.selectedOptions), [optionTwo]);
+  assertClonesMatchOptions(select, selectedcontent, 'After clicking an option in a listbox');
+}, '<selectedcontent> should update in response to user interaction in a listbox.');
+
+promise_test(async () => {
+  const select = document.getElementById('s3');
+  const selectedcontent = select.querySelector('selectedcontent');
+  assertClonesMatchOptions(select, selectedcontent, 'Initial state');
+
+  const notAnOption = document.createElement('option');
+  notAnOption.selected = true;
+  selectedcontent.appendChild(notAnOption);
+  assert_equals(select.options.length, 2,
+    'An option inserted into <selectedcontent> should not be an option of the select.');
+  assert_array_equals(Array.from(select.selectedOptions), [],
+    'An option inserted into <selectedcontent> should not be a selected option of the select.');
+}, 'Options inside of <selectedcontent> should not be options of the select.');
 </script>

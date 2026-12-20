@@ -1,0 +1,1 @@
+.x { background-image: url("blue.png?pipe=header(Cache-Control,max-age=3600)&unique={{GET[id]}}") }

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>feSpecularLighting: a fully white highlight is opaque</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#feSpecularLightingElement">
+<link rel="match" href="reference/white-100x100-gray-frame.html">
+<meta name="assert" content="With white light straight above a flat surface the result is (1, 1, 1) and its alpha, the largest color component, is 1: a fully white highlight adds opacity. The square is opaque white inside the gray frame and none of the red underneath shows.">
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" style="display: block">
+  <filter id="f" x="0" y="0" width="1" height="1">
+    <feSpecularLighting specularConstant="1" lighting-color="white">
+      <feDistantLight elevation="90"/>
+    </feSpecularLighting>
+  </filter>
+  <rect width="120" height="120" fill="gray"/>
+  <rect x="10" y="10" width="100" height="100" fill="red"/>
+  <rect x="10" y="10" width="100" height="100" fill="black" filter="url(#f)"/>
+</svg>

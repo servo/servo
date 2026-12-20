@@ -64,6 +64,7 @@ const testDestroyTensor = (testName) => {
           `Unable to create tensor for ${variant} variant. ${e}`);
     }
   });
+  add_completion_callback(() => mlContext && mlContext.destroy());
   promise_test(async () => {
     let mlTensor =
         await mlContext.createTensor({dataType: 'int32', shape: [2, 3]});
@@ -88,6 +89,7 @@ const testCreateTensor = (testName, tensorDescriptor) => {
           `Unable to create context for ${variant} variant. ${e}`);
     }
   });
+  add_completion_callback(() => mlContext && mlContext.destroy());
   promise_test(async t => {
     if (!mlContext.opSupportLimits().input.dataTypes.includes(
             tensorDescriptor.dataType)) {
@@ -121,6 +123,7 @@ const testCreateTensorFails = (testName, tensorDescriptor) => {
           `Unable to create context for ${variant} variant. ${e}`);
     }
   });
+  add_completion_callback(() => mlContext && mlContext.destroy());
   promise_test(async t => {
     await promise_rejects_js(
         t, TypeError, mlContext.createTensor(tensorDescriptor));
@@ -158,6 +161,7 @@ const testCreateConstantTensor = (testName, descriptor) => {
       }
     }
   });
+  add_completion_callback(() => mlContext && mlContext.destroy());
 
   promise_test(async t => {
     if (!isConstantTensorSupported) {
@@ -254,6 +258,7 @@ const testCreateConstantTensorFails = (testName, descriptor) => {
       }
     }
   });
+  add_completion_callback(() => mlContext && mlContext.destroy());
 
   promise_test(async t => {
     if (!isConstantTensorSupported) {
@@ -314,6 +319,7 @@ const testWriteTensor = (testName) => {
           `Unable to create tensor for ${variant} variant. ${e}`);
     }
   });
+  add_completion_callback(() => mlContext && mlContext.destroy());
 
   if ('SharedArrayBuffer' in globalThis) {
     promise_test(async () => {
@@ -395,7 +401,7 @@ const testWriteTensor = (testName) => {
             mlTensor, new Uint8Array(sizeOfDescriptor(tensorDescriptor))));
   }, `${testName} / destroy`);
 
-  promise_test(async () => {
+  promise_test(async (t) => {
     const tensorDescriptor = {
       dataType: 'int32',
       shape: [2, 3],
@@ -404,6 +410,7 @@ const testWriteTensor = (testName) => {
     let mlTensor = await mlContext.createTensor(tensorDescriptor);
 
     let anotherMLContext = await navigator.ml.createContext(contextOptions);
+    t.add_cleanup(() => anotherMLContext.destroy());
     let anotherMLTensor = await anotherMLContext.createTensor(tensorDescriptor);
 
     let inputData =
@@ -478,6 +485,7 @@ const testReadTensor = (testName) => {
           `Unable to create tensor for ${variant} variant. ${e}`);
     }
   });
+  add_completion_callback(() => mlContext && mlContext.destroy());
 
   promise_test(async t => {
     let mlTensor = await mlContext.createTensor({
@@ -492,6 +500,29 @@ const testReadTensor = (testName) => {
     await promise_rejects_dom(
         t, 'InvalidStateError', mlContext.readTensor(mlTensor));
   }, `${testName} / read_after_destroy`);
+
+  promise_test(async () => {
+    const mlTensor = await mlContext.createTensor({
+      dataType: 'int32',
+      shape: [2, 2],
+      readable: true,
+      writable: true,
+    });
+    const dataA = new Int32Array([1, 2, 3, 4]);
+    const dataB = new Int32Array([5, 6, 7, 8]);
+
+    // A read observes the tensor as of the readTensor() call, even if a write
+    // is issued before the read completes.
+    mlContext.writeTensor(mlTensor, dataA);
+    const read1 = mlContext.readTensor(mlTensor);
+    const read2 = mlContext.readTensor(mlTensor);
+    mlContext.writeTensor(mlTensor, dataB);
+    const read3 = mlContext.readTensor(mlTensor);
+
+    assert_array_equals(new Int32Array(await read1), dataA, 'read1 sees A');
+    assert_array_equals(new Int32Array(await read2), dataA, 'read2 sees A');
+    assert_array_equals(new Int32Array(await read3), dataB, 'read3 sees B');
+  }, `${testName} / write_read_read_write_ordering`);
 
   promise_test(async t => {
     let mlTensor = await mlContext.createTensor({
@@ -544,6 +575,7 @@ const testReadTensor = (testName) => {
     let mlTensor = await mlContext.createTensor(tensorDescriptor);
 
     let anotherMLContext = await navigator.ml.createContext(contextOptions);
+    t.add_cleanup(() => anotherMLContext.destroy());
     let anotherMLTensor = await anotherMLContext.createTensor(tensorDescriptor);
 
     await promise_rejects_js(
@@ -632,9 +664,14 @@ const testDispatchTensor = (testName) => {
       'output2': await mlContext.createTensor(tensorDescriptor),
     };
   });
+  add_completion_callback(() => {
+    mlGraph && mlGraph.destroy();
+    mlContext && mlContext.destroy();
+  });
 
-  promise_test(async () => {
+  promise_test(async (t) => {
     let anotherMLContext = await navigator.ml.createContext(contextOptions);
+    t.add_cleanup(() => anotherMLContext.destroy());
 
     // Control case, same context.
     mlContext.dispatch(mlGraph, inputs, outputs);
@@ -1071,7 +1108,7 @@ const testDispatchTensor = (testName) => {
         new Float32Array(sizeOfShape(shape)).fill(8));
   }, `${testName} / outputs_as_inputs`);
 
-  promise_test(async () => {
+  promise_test(async (t) => {
     // Construct a simple graph: OUTPUT = LHS - RHS.
     const builder = new MLGraphBuilder(mlContext);
     const operandType = {dataType: 'float32', shape};
@@ -1079,6 +1116,7 @@ const testDispatchTensor = (testName) => {
     const rhsOperand = builder.input('rhs', operandType);
     const graph =
         await builder.build({'output': builder.sub(lhsOperand, rhsOperand)});
+    t.add_cleanup(() => graph.destroy());
 
     const lhsTensor =
         await mlContext.createTensor(getDescriptorFromTensor(inputs['lhs']));
@@ -1259,7 +1297,7 @@ const testDispatchTensor = (testName) => {
         new Float32Array(sizeOfShape(shape)).fill(3));
   }, `${testName} / same name diff outputs tensors destroy`);
 
-  promise_test(async () => {
+  promise_test(async (t) => {
     if (!isConstantTensorSupported) {
       return;
     }
@@ -1277,6 +1315,7 @@ const testDispatchTensor = (testName) => {
     const outputOperand = builder.add(lhsConstantOperand, rhsConstantOperand);
     const graphWithOnlyConstants =
         await builder.build({'output': outputOperand});
+    t.add_cleanup(() => graphWithOnlyConstants.destroy());
 
     const outputTensor = await mlContext.createTensor(
         getDescriptorFromTensor(outputs['output1']));
@@ -1289,7 +1328,7 @@ const testDispatchTensor = (testName) => {
         new Float32Array(sizeOfShape(shape)).fill(6.0));
   }, `${testName} / same constant same graph`);
 
-  promise_test(async () => {
+  promise_test(async (t) => {
     if (!isConstantTensorSupported) {
       return;
     }
@@ -1328,12 +1367,14 @@ const testDispatchTensor = (testName) => {
         {'output': outputTensor});
 
     // Create another graph reusing the same constants.
+    graphWithConstants.destroy();
     {
       const builder = new MLGraphBuilder(mlContext);
       const lhsOperand = builder.input('lhs', lhsInputOperandDesc);
       const rhsConstantOperand = builder.constant(rhsConstantTensor);
       const outputOperand = builder.sub(lhsOperand, rhsConstantOperand);
       graphWithConstants = await builder.build({'output': outputOperand});
+      t.add_cleanup(() => graphWithConstants.destroy());
     }
 
     mlContext.writeTensor(
@@ -1351,12 +1392,13 @@ const testDispatchTensor = (testName) => {
         new Float32Array(sizeOfShape(shape)).fill(1.0));
   }, `${testName} / same constant multiple graphs`);
 
-  promise_test(async () => {
+  promise_test(async (t) => {
     // Construct a simple graph: OUTPUT = IDENTITY(INPUT) to test whether the default
     // tensor is initialized to zero.
     const builder = new MLGraphBuilder(mlContext);
     const inputOperand = builder.input('input', {dataType: 'int32', shape: [1024]});
     const graph = await builder.build({'output': builder.identity(inputOperand)});
+    t.add_cleanup(() => graph.destroy());
 
     const inputTensor = await mlContext.createTensor({
       dataType: inputOperand.dataType,
@@ -1492,6 +1534,10 @@ const testExportToGPU = (testName, dataType, powerPreference) => {
     const rhsOperand = mlBuilder.input('rhs', mlOperandDescriptor);
     mlGraph = await mlBuilder.build(
         {'output': mlBuilder.add(lhsOperand, rhsOperand)});
+  });
+  add_completion_callback(() => {
+    mlGraph && mlGraph.destroy();
+    mlContext && mlContext.destroy();
   });
 
   const dispatchGPU =
@@ -1867,10 +1913,10 @@ const testExportToGPU = (testName, dataType, powerPreference) => {
       return;
     }
 
-    let anotherGPUAdapter = await navigator.gpu.requestAdapter();
-    let anotherGPUDevice = await anotherGPUAdapter.requestDevice(
-        {requiredFeatures: ['shader-f16']});
+    const anotherGPUAdapter = await navigator.gpu.requestAdapter();
+    const anotherGPUDevice = await anotherGPUAdapter.requestDevice();
     let anotherMLContext = await navigator.ml.createContext(contextOptions);
+    t.add_cleanup(() => anotherMLContext.destroy());
 
     let mlTensor = await anotherMLContext.createExportableTensor(
         {dataType, shape, readable: true, writable: true}, anotherGPUDevice);
@@ -1892,10 +1938,10 @@ const testExportToGPU = (testName, dataType, powerPreference) => {
       return;
     }
 
-    let anotherGPUAdapter = await navigator.gpu.requestAdapter();
-    let anotherGPUDevice = await anotherGPUAdapter.requestDevice(
-        {requiredFeatures: ['shader-f16']});
+    const anotherGPUAdapter = await navigator.gpu.requestAdapter();
+    const anotherGPUDevice = await anotherGPUAdapter.requestDevice();
     let anotherMLContext = await navigator.ml.createContext(contextOptions);
+    t.add_cleanup(() => anotherMLContext.destroy());
 
     let mlTensor = await anotherMLContext.createExportableTensor(
         {dataType, shape, readable: true, writable: true}, anotherGPUDevice);

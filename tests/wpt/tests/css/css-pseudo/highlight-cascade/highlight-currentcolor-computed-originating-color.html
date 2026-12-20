@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Pseudo-Elements Test: highlight currentcolor resolves per originating element</title>
+<meta name="assert" content="Checks that getComputedStyle for highlight pseudos with color: currentColor resolves to each originating element's own color even when multiple elements match the same highlight rule.">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo/#highlight-selectors">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .target::selection {
+    color: currentcolor;
+  }
+  .target::target-text {
+    color: currentcolor;
+  }
+  .target::search-text {
+    color: currentcolor;
+  }
+  .target::spelling-error {
+    color: currentcolor;
+  }
+  .target::grammar-error {
+    color: currentcolor;
+  }
+  .target::highlight(foo) {
+    color: currentcolor;
+  }
+</style>
+<div id="div1" class="target" style="color: rgb(1, 2, 3)"></div>
+<div id="div2" class="target" style="color: rgb(9, 8, 7)"></div>
+<a id="link1" class="target" href="unvisited-1" style="color: rgb(10, 20, 30)"></a>
+<a id="link2" class="target" href="unvisited-2" style="color: rgb(40, 50, 60)"></a>
+<a id="visited1" class="target" href="" style="color: rgb(70, 80, 90)"></a>
+<a id="visited2" class="target" href="" style="color: rgb(100, 110, 120)"></a>
+<script>
+  const cases = [
+    [div1, "rgb(1, 2, 3)"],
+    [div2, "rgb(9, 8, 7)"],
+    [link1, "rgb(10, 20, 30)"],
+    [link2, "rgb(40, 50, 60)"],
+    [visited1, "rgb(70, 80, 90)"],
+    [visited2, "rgb(100, 110, 120)"],
+  ];
+
+  for (const pseudo of ["::selection", "::target-text", "::search-text", "::spelling-error", "::grammar-error", "::highlight(foo)"]) {
+    for (const [el, expected] of cases) {
+      test(() => {
+        assert_equals(getComputedStyle(el, pseudo).color, expected);
+      }, `getComputedStyle() for ${pseudo} at #${el.id}`);
+    }
+  }
+</script>

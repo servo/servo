@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Named absolute placement in a row subgrid containing block</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#abspos">
+<link rel="match" href="row-line-names-008-ref.html">
+<meta name="assert" content="A positioned row subgrid resolves absolute placement against local, inherited, and area line names, treating missing or out-of-range names as auto.">
+<style>
+  .root {
+    display: inline-grid-lanes;
+    vertical-align: top;
+    grid-template-rows: [a] 20px [a] 40px [a] 60px [a] 80px [a] 100px [outside];
+    width: 40px;
+    height: 300px;
+    padding: 8px;
+    border: 2px solid black;
+    margin-right: 8px;
+    background: lightgrey;
+  }
+  .subgrid {
+    position: relative;
+    display: grid-lanes;
+    grid-template-rows: subgrid [] [local] [local];
+    grid-row: 2 / 5;
+    box-sizing: border-box;
+    width: 24px;
+    padding: 4px;
+    border: 2px solid purple;
+    background: yellow;
+  }
+  .area { grid-template-areas: "." "target" "target"; }
+  .item {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 10px;
+    background: green;
+  }
+  .local { grid-row: local / local -1; }
+  .inherited { grid-row: a 2 / a -1; }
+  .missing { grid-row: outside / auto; }
+  .outside { grid-row: a 8 / a 9; }
+  .span { grid-row: local / span local; }
+  .area .item { grid-row: target-start / target-end; }
+</style>
+<div class="root"><div class="subgrid"><div class="item local"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item inherited"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item missing"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item outside"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item span"></div></div></div>
+<div class="root"><div class="subgrid area"><div class="item"></div></div></div>

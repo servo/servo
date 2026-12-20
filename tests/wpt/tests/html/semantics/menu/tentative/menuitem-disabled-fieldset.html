@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Menu items respect disabled fieldset ancestors</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics-other.html#concept-element-disabled">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<style>
+  menuitem:disabled, menuitemcheckbox:disabled, menuitemradio:disabled {
+    color: rgb(255, 0, 0);
+  }
+  menuitem:enabled, menuitemcheckbox:enabled, menuitemradio:enabled {
+    color: rgb(0, 128, 0);
+  }
+</style>
+
+<menulist id="list">
+  <menuitem id="before">Before</menuitem>
+  <fieldset id="fs" disabled>
+    <legend id="first_legend">
+      <menuitem id="in_first_legend">In first legend</menuitem>
+    </legend>
+    <legend id="second_legend">
+      <menuitem id="in_second_legend">In second legend</menuitem>
+    </legend>
+    <menuitem id="mi">Menuitem</menuitem>
+    <menuitemcheckbox id="mic">Checkbox</menuitemcheckbox>
+    <menuitemradio id="mir">Radio</menuitemradio>
+  </fieldset>
+  <menuitem id="after">After</menuitem>
+</menulist>
+
+<div id="cmd_target" popover>Command target</div>
+
+<menulist id="invoker_list">
+  <fieldset id="invoker_fs" disabled>
+    <menuitem id="cmd_item" commandfor="cmd_target" command="show-popover">Cmd</menuitem>
+  </fieldset>
+</menulist>
+
+<script>
+const ArrowDown = '\uE015';
+
+test(() => {
+  assert_true(mi.matches(':disabled'), 'menuitem in disabled fieldset matches :disabled');
+  assert_false(mi.matches(':enabled'), 'menuitem in disabled fieldset does not match :enabled');
+  assert_true(mic.matches(':disabled'), 'menuitemcheckbox in disabled fieldset matches :disabled');
+  assert_false(mic.matches(':enabled'), 'menuitemcheckbox in disabled fieldset does not match :enabled');
+  assert_true(mir.matches(':disabled'), 'menuitemradio in disabled fieldset matches :disabled');
+  assert_false(mir.matches(':enabled'), 'menuitemradio in disabled fieldset does not match :enabled');
+
+  assert_false(in_first_legend.matches(':disabled'), 'menuitem in first legend is enabled');
+  assert_true(in_first_legend.matches(':enabled'), 'menuitem in first legend matches :enabled');
+  assert_true(in_second_legend.matches(':disabled'), 'menuitem in second legend is disabled');
+  assert_false(in_second_legend.matches(':enabled'), 'menuitem in second legend does not match :enabled');
+}, 'Menu items respect disabled fieldset ancestors and first-legend exception');
+
+test(t => {
+  list.showPopover();
+  t.add_cleanup(() => {
+    fs.disabled = true;
+    list.hidePopover();
+  });
+
+  assert_equals(getComputedStyle(mi).color, 'rgb(255, 0, 0)', 'initially styled as :disabled');
+  assert_equals(getComputedStyle(mic).color, 'rgb(255, 0, 0)', 'checkbox initially styled as :disabled');
+  assert_equals(getComputedStyle(mir).color, 'rgb(255, 0, 0)', 'radio initially styled as :disabled');
+
+  fs.disabled = false;
+  assert_true(mi.matches(':enabled'), 'menuitem becomes :enabled when fieldset enabled');
+  assert_false(mi.matches(':disabled'), 'menuitem no longer :disabled');
+  assert_equals(getComputedStyle(mi).color, 'rgb(0, 128, 0)', 'style updates to :enabled');
+  assert_equals(getComputedStyle(mic).color, 'rgb(0, 128, 0)', 'checkbox style updates to :enabled');
+  assert_equals(getComputedStyle(mir).color, 'rgb(0, 128, 0)', 'radio style updates to :enabled');
+  assert_true(in_second_legend.matches(':enabled'), 'second legend item becomes :enabled');
+
+  fs.disabled = true;
+  assert_true(mi.matches(':disabled'), 'menuitem becomes :disabled again');
+  assert_equals(getComputedStyle(mi).color, 'rgb(255, 0, 0)', 'style updates back to :disabled');
+  assert_equals(getComputedStyle(mic).color, 'rgb(255, 0, 0)', 'checkbox style updates back to :disabled');
+  assert_equals(getComputedStyle(mir).color, 'rgb(255, 0, 0)', 'radio style updates back to :disabled');
+}, 'Dynamic toggling of fieldset disabled invalidates :enabled/:disabled styles on menu items');
+
+promise_test(async t => {
+  list.showPopover();
+  t.add_cleanup(() => {
+    list.hidePopover();
+  });
+
+  mi.focus();
+  assert_not_equals(document.activeElement, mi, 'menuitem in disabled fieldset cannot be focused');
+
+  before.focus();
+  assert_equals(document.activeElement, before);
+
+  await test_driver.send_keys(before, ArrowDown);
+  assert_equals(document.activeElement, in_first_legend, 'arrow down moves to menuitem in first legend');
+
+  await test_driver.send_keys(in_first_legend, ArrowDown);
+  assert_equals(document.activeElement, after, 'arrow down skips items in disabled fieldset');
+}, 'Focus and arrow key navigation skip menu items in disabled fieldset');
+
+test(t => {
+  invoker_list.showPopover();
+  t.add_cleanup(() => {
+    invoker_fs.disabled = true;
+    cmd_target.hidePopover();
+    invoker_list.hidePopover();
+  });
+
+  cmd_item.click();
+  assert_false(cmd_target.matches(':popover-open'), 'disabled menuitem cannot invoke command');
+
+  invoker_fs.disabled = false;
+  cmd_item.click();
+  assert_true(cmd_target.matches(':popover-open'), 'enabled menuitem can invoke command');
+}, 'Command invocation is blocked when menuitem is in disabled fieldset');
+</script>

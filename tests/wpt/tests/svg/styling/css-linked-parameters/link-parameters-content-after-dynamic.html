@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters on ::after updates the images in its content</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#generated-content">
+<link rel="match" href="link-parameters-content-after-ref.html">
+<meta name="assert" content="Changing link-parameters on ::after after its content images are drawn updates them, whether the content is a single image, several images, or images and text.">
+<style>
+  body { margin: 0; }
+  #single::after { content: url(resources/solid.svg); }
+  #multiple::after { content: url(resources/solid.svg) url(resources/solid.svg); }
+  #text::after { content: url(resources/solid.svg) "Text"; }
+  #single::after,
+  #multiple::after,
+  #text::after {
+    link-parameters: param(--bg: red);
+  }
+  #single.changed::after,
+  #multiple.changed::after,
+  #text.changed::after {
+    link-parameters: param(--bg: #0a5c2e);
+  }
+</style>
+<div id="single"></div>
+<div id="multiple"></div>
+<div id="text"></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        for (const id of ["single", "multiple", "text"])
+            document.getElementById(id).classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

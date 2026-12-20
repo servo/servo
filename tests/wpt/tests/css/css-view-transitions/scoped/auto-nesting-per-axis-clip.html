@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+  <meta charset="utf-8">
+  <title>Scoped view transition auto-nesting per-axis overflow clip</title>
+  <link rel="help" href="https://drafts.csswg.org/css-view-transitions-2/#vt-group-reparent">
+  <link rel="help" href="https://github.com/w3c/csswg-drafts/pull/14995">
+  <link rel="match" href="auto-nesting-per-axis-clip-ref.html">
+  <script src="/common/reftest-wait.js"></script>
+  <style>
+    .scope {
+      position: absolute;
+      top: 20px;
+      width: 100px;
+      height: 100px;
+      background: lightgray;
+    }
+    #x-clip {
+      left: 20px;
+      overflow-x: clip;
+      overflow-y: visible;
+    }
+    #y-clip {
+      left: 200px;
+      overflow-x: visible;
+      overflow-y: clip;
+    }
+    #paint-contain {
+      left: 380px;
+      overflow: visible;
+      contain: paint;
+    }
+    .part {
+      width: 150px;
+      height: 150px;
+      background: green;
+      view-transition-name: part;
+    }
+    ::view-transition-group(*) {
+      animation-play-state: paused;
+    }
+    ::view-transition-old(*) {
+      animation: none;
+      opacity: 0;
+    }
+    ::view-transition-new(*) {
+      animation: none;
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="x-clip" class="scope"><div class="part"></div></div>
+  <div id="y-clip" class="scope"><div class="part"></div></div>
+  <div id="paint-contain" class="scope"><div class="part"></div></div>
+  <script>
+    window.onload = async () => {
+      const transitions = [
+        document.getElementById("x-clip").startViewTransition(),
+        document.getElementById("y-clip").startViewTransition(),
+        document.getElementById("paint-contain").startViewTransition(),
+      ];
+      await Promise.all(transitions.map(vt => vt.ready));
+      requestAnimationFrame(takeScreenshot);
+    };
+  </script>
+</body>
+</html>

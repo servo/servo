@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: hit testing border-shape outside the border box</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<meta name="assert" content="Points inside the border-shape, but outside the border box, hit the element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  body { margin: 0; }
+  #target {
+    position: absolute;
+    left: 150px;
+    top: 150px;
+    box-sizing: content-box;
+    width: 80px;
+    height: 80px;
+    border: 10px solid purple;
+    /* The border box is 150,150 to 250,250. The circle is centered at 200,200, with a radius of 80px plus half the border width. */
+    border-shape: circle(80px at 50% 50%);
+    background: green;
+  }
+</style>
+<div id="target"></div>
+<script>
+  const target = document.getElementById('target');
+  const cx = 200, cy = 200;
+
+  function elementAt(dx, dy) {
+    return document.elementFromPoint(cx + dx, cy + dy);
+  }
+
+  const inside = [
+    ['above the border box', 0, -82],
+    ['below the border box', 0, 82],
+    ['left of the border box', -82, 0],
+    ['right of the border box', 82, 0],
+    ['diagonally beyond the corner of the border box', 55, 55],
+    ['diagonally beyond the top left corner of the border box', -55, -55],
+  ];
+  for (const [description, dx, dy] of inside) {
+    test(() => {
+      assert_equals(elementAt(dx, dy), target);
+    }, `A point ${description}, inside the border-shape, hits the element`);
+  }
+
+  const outside = [
+    ['above the border box', 0, -90],
+    ['below the border box', 0, 90],
+    ['left of the border box', -90, 0],
+    ['right of the border box', 90, 0],
+    ['diagonally beyond the corner of the border box', 65, 65],
+  ];
+  for (const [description, dx, dy] of outside) {
+    test(() => {
+      assert_not_equals(elementAt(dx, dy), target);
+    }, `A point ${description}, outside the border-shape, does not hit the element`);
+  }
+</script>

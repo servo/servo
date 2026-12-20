@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: A popup tracks the tools of its opener</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+for (const [description, origin] of [
+       ['same-origin', self.origin],
+       ['cross-site', HTTPS_NOTSAMESITE_ORIGIN],
+     ]) {
+  promise_test(async t => {
+    const popup = await openPopup(t, toolsFrameUrl(origin));
+    const names = new Promise(resolve => {
+      window.addEventListener('message', function listener(e) {
+        if (e.source === popup && e.data?.action === 'parentTools' &&
+            e.data.names.length) {
+          window.removeEventListener('message', listener);
+          resolve(e.data.names);
+        }
+      });
+    });
+    await sendCommand(popup, {action: 'observeParent', fromOrigins: [self.origin]});
+
+    const controller = new AbortController();
+    t.add_cleanup(() => controller.abort());
+    await window.toolManager.registerTool(
+        {name: 'opener_tool', execute: () => 'r'},
+        {exposedTo: [origin], signal: controller.signal});
+    assert_array_equals(await names, ['opener_tool']);
+  }, `A ${description} popup tracks the tools of its opener`);
+}
+</script>
+</body>

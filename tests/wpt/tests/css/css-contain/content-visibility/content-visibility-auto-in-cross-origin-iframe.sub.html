@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: content-visibility: auto in a cross-origin iframe that is scrolled into view</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<link rel="help" href="https://bugzil.la/2069620">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body {
+  margin: 0;
+}
+iframe {
+  display: block;
+  border: none;
+  width: 300px;
+  height: 700px;
+  margin-top: 100vh;
+  margin-bottom: 100vh;
+}
+</style>
+<iframe></iframe>
+<script>
+function nextMessage(type) {
+  return new Promise(resolve => {
+    window.addEventListener("message", function listener(e) {
+      if (e.data.type == type) {
+        window.removeEventListener("message", listener);
+        resolve(e.data);
+      }
+    });
+  });
+}
+
+function frames(n) {
+  return new Promise(resolve => {
+    (function tick() {
+      if (n-- == 0) {
+        resolve();
+      } else {
+        requestAnimationFrame(tick);
+      }
+    })();
+  });
+}
+
+promise_test(async () => {
+  const iframe = document.querySelector("iframe");
+  const skipped = nextMessage("skipped");
+  let shown = false;
+  nextMessage("shown").then(() => shown = true);
+  iframe.src = "http://{{hosts[alt][]}}:{{ports[http][0]}}/css/css-contain/content-visibility/resources/cross-origin-iframe-auto.html";
+  await skipped;
+
+  // Show only the top of the iframe, which is away from the target.
+  document.scrollingElement.scrollTop = 100;
+  await frames(10);
+  assert_false(shown, "The target is not shown while it is out of view");
+
+  // Scroll the target into view, without changing whether the iframe is visible.
+  const shownAfterScroll = nextMessage("shown");
+  document.scrollingElement.scrollTop = iframe.offsetTop + 400;
+  await shownAfterScroll;
+}, "content-visibility: auto content in a cross-origin iframe stops being skipped when it is scrolled into view");
+</script>

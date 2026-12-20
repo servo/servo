@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: Aborting a ToolSource in the change handler of another one drops its update</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['a']));
+  // Both track the same frame, so `first` updates before `second` (creation
+  // order). Aborting `second` in `first`'s handler drops `second`'s update.
+  const first = new ToolSourceRecorder(t, iframe.contentWindow);
+  const second = new ToolSourceRecorder(t, iframe.contentWindow);
+  first.toolSource.addEventListener('change', () => second.controller.abort());
+
+  await first.nextUpdate();
+  // `second` would get its update in the same task.
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_equals(first.events.length, 1, 'the first ToolSource got an update');
+  assert_equals(second.events.length, 0,
+                'no update for the aborted ToolSource');
+  assert_array_equals(toolNames(first.toolSource.tools), ['a'],
+                      'tools of the first ToolSource');
+  assert_array_equals(second.toolSource.tools, [],
+                      'tools of the aborted ToolSource');
+}, 'Aborting a ToolSource in the change handler of another one drops its ' +
+   'update');
+</script>
+</body>

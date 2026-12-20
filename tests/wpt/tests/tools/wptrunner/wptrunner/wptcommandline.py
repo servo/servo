@@ -338,6 +338,12 @@ scheme host and port.""")
                              help="Run tests without electrolysis preferences")
     gecko_group.add_argument("--disable-fission", action="store_true",
                              help="Disable fission in Gecko.")
+    gecko_group.add_argument("--enable-async-input", action="append",
+                             choices=["mouse", "touch", "wheel", "none"],
+                             help="Input source that dispatches async widget events. Can be "
+                             "specified multiple times, or \"none\" to disable all input "
+                             "sources. Defaults to the product's default, and none for wdspec "
+                             "tests.")
     gecko_group.add_argument("--stackfix-dir",
                              help="Path to directory containing assertion stack fixing scripts")
     gecko_group.add_argument("--specialpowers-path",
@@ -454,7 +460,7 @@ scheme host and port.""")
 
     commandline.add_logging_group(parser)
 
-    for product_name in products.get_all_products():
+    for product_name in product_choices:
         try:
             product = products.Product.from_product_name(product_name)
         except Exception as e:

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>feTurbulence: seeds 1 and 2 draw different noise</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#element-attrdef-feturbulence-seed">
+<link rel="mismatch" href="reference/feturbulence-seed-differs-ref.html">
+<meta name="assert" content="Different seeds after truncation and setup_seed select different noise. Without this, a browser ignoring seed would pass every other seed test.">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <filter id="f0" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="1"/>
+  </filter>
+  <rect width="100" height="100" filter="url(#f0)"/>
+</svg>

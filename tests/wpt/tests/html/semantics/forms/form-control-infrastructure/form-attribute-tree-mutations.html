@@ -169,4 +169,19 @@ test(t => {
 
   assert_equals(controlInternals.form, form);
 }, "Disconnecting an unassociated custom control with a form attribute falls back to its ancestor form without an ID");
+
+test(t => {
+  const container = document.createElement("div");
+  t.add_cleanup(() => container.remove());
+  document.body.append(container);
+  container.innerHTML = '<form><input form="" name="q" value="x"></form>';
+  const form = container.firstElementChild;
+  const input = form.firstElementChild;
+  assert_equals(input.form, null);
+
+  input.removeAttribute("form");
+
+  assert_equals(input.form, form);
+  assert_equals(new FormData(form).get("q"), "x");
+}, "Removing an empty form attribute resets the form owner to the ancestor form");
 </script>

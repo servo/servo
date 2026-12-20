@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="help" href="https://drafts.fxtf.org/filter-effects-2/#BackdropFilterProperty">
+<link rel="match" href="border-shape-backdrop-filter-ref.html">
+<meta name="fuzzy" content="maxDifference=0-40;totalPixels=0-700">
+<style>
+  .target {
+    width: 100px;
+    height: 100px;
+    margin: 20px;
+    background: rgba(0, 128, 0, 0.5);
+    backdrop-filter: brightness(0);
+  }
+  .polygon {
+    border-shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .circle {
+    border-shape: circle(40%);
+  }
+  .protruding {
+    background: transparent;
+    border-shape: polygon(-20px 50%, 50% -20px, 120px 50%, 50% 120px) border-box;
+  }
+</style>
+<div class="target polygon"></div>
+<div class="target circle"></div>
+<div class="target protruding"></div>

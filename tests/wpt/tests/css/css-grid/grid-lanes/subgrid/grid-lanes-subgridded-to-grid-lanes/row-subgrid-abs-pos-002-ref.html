@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .root {
+    display: inline-grid;
+    vertical-align: top;
+    grid-template-rows: 20px 40px 60px 80px 100px;
+    width: 40px;
+    height: 300px;
+    padding: 8px;
+    border: 2px solid black;
+    margin-right: 8px;
+    background: lightgrey;
+  }
+  .subgrid {
+    position: relative;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 2 / 5;
+    box-sizing: border-box;
+    width: 24px;
+    padding: 4px;
+    border: 2px solid purple;
+    background: yellow;
+  }
+  .item {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 10px;
+    background: green;
+  }
+  .both { grid-row: 2 / 3; }
+  .negative { grid-row: 2 / -1; }
+  .auto-end { grid-row: 2 / auto; }
+  .auto-start { grid-row: auto / 2; }
+  .edge { grid-row: auto / 1; }
+  .outside { grid-row: 8 / 9; }
+</style>
+<div class="root"><div class="subgrid"><div class="item both"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item negative"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item auto-end"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item auto-start"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item edge"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item outside"></div></div></div>

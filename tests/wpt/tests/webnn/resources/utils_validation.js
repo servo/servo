@@ -281,6 +281,8 @@ promise_setup(async () => {
   context = await navigator.ml.createContext({deviceType: deviceType});
 }, {explicit_timeout: true});
 
+add_completion_callback(() => context && context.destroy());
+
 function assert_throws_with_label(func, regrexp) {
   try {
     func.call(this);

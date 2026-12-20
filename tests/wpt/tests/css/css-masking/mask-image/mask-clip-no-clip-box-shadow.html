@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>CSS Masking: mask-clip: no-clip keeps the box-shadow outside the border box</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-box-shadow-ref.html">
+<meta name="assert" content="A no-clip mask layer is not clipped to the border box, so it keeps the box-shadow.">
+<style>
+  div {
+    position: absolute;
+    top: 40px;
+    left: 40px;
+    width: 60px;
+    height: 60px;
+    border: 20px solid transparent;
+    background: green border-box;
+    box-shadow: 0 0 0 20px blue;
+    mask-image: image(black), image(black);
+    mask-clip: padding-box, no-clip;
+    mask-composite: exclude;
+  }
+</style>
+<div></div>

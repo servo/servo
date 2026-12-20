@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>CSS Transforms: element with opacity paints when an earlier element has scale: 0</title>
+<link rel="help" href="https://drafts.csswg.org/css-transforms-2/#individual-transforms">
+<link rel="help" href="https://crbug.com/591290416">
+<link rel="match" href="singular-scale-sibling-opacity-ref.html">
+<div style="width: 10px; height: 10px; background: red; scale: 0"></div>
+<div style="overflow: hidden">
+  <div style="width: 100px; height: 100px; background: green; opacity: 0.5">
+    <div style="position: absolute"></div>
+  </div>
+</div>

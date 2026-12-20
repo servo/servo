@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: border-shape outline with a thin rounded inset() with a single shape and a square top-left corner</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="help" href="https://drafts.csswg.org/css-ui/#outline">
+<link rel="match" href="border-shape-outline-with-thin-rounded-inset-ref.html">
+<meta name="fuzzy" content="maxDifference=0-122; totalPixels=0-2150">
+<style>
+body {
+  margin: 0;
+}
+.container {
+  padding: 40px;
+}
+.test1, .test2 {
+  border: 6px solid blue;
+  outline: 120px solid green;
+  /* The single shape defaults to half-border-box, so the centerline radius is the border-radius minus half the border width. The border width is even so that the half-border-box has no fractional edges. */
+  border-shape: inset(0 round 0 1px 1px 1px);
+}
+.test1 {
+  margin-left: 160px;
+  margin-top: 200px;
+  width: 20px;
+  height: 100px;
+}
+.test2 {
+  margin: -110px 549px;
+  width: 2px;
+  height: 100px;
+}
+.double {
+  outline-style: double;
+}
+</style>
+<div class="container">
+  <div class="test1"></div>
+  <div class="test2 double"></div>
+</div>

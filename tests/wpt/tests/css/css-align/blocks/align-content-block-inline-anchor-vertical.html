@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Box Alignment: align-content moves inline boxes used as anchors in vertical writing modes</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#align-justify-content">
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#anchor-pos">
+<link rel="match" href="align-content-block-inline-anchor-vertical-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="An anchored element is positioned against the aligned position of an inline box anchor in vertical writing modes.">
+<style>
+.container {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  margin-bottom: 10px;
+  align-content: center;
+  font: 20px/1 Ahem;
+  color: red;
+}
+.anchored {
+  position: absolute;
+  top: anchor(top);
+  left: anchor(left);
+  width: 20px;
+  height: 20px;
+  background: green;
+}
+</style>
+<p>Test passes if there are two green squares and no red.</p>
+<div class="container" style="writing-mode: vertical-rl"><span style="anchor-name: --rl">X</span><div class="anchored" style="position-anchor: --rl"></div></div>
+<div class="container" style="writing-mode: vertical-lr"><span style="anchor-name: --lr">X</span><div class="anchored" style="position-anchor: --lr"></div></div>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG fragment identifier: img elements ignore fragment directives</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiers">
+<link rel="help" href="https://github.com/w3c/svgwg/issues/1144">
+<link rel="match" href="../../struct/reftests/reference/green-100x100.html">
+<meta name="assert" content="A fragment directive starting with :~: is stripped
+    before percent-decoding and SVG fragment lookup (named view elements and
+    :target) for img elements, preserving separate sizing and painting per
+    container on a shared SVG resource.">
+<style>
+  .row {
+    display: flex;
+  }
+  img {
+    display: block;
+    height: 50px;
+    background: red;
+  }
+</style>
+<div class="row">
+  <img src="support/fragment-directive.svg#square-view:~:param(--x:1)" alt="">
+  <img src="support/fragment-directive.svg#tall-view:~:text=foo" alt="">
+  <img src="support/fragment-directive.svg#tall-with%3A~%3Ain-id:~:text=foo" alt="">
+</div>
+<img src="support/fragment-directive.svg#target-rect:~:text=foo" alt="">

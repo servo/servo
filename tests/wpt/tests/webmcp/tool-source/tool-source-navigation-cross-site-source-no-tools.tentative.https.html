@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: Navigating a cross-site source to another document without tools</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN, HTTPS_OTHER_NOTSAMESITE_ORIGIN} =
+    get_host_info();
+
+// The source's new document is either cross-site to the observer, so the
+// observer keeps its proxy for the frame, or same-origin with the observer, so
+// the frame becomes local to the observer.
+for (const [description, origin] of [
+       ['same-origin', HTTPS_NOTSAMESITE_ORIGIN],
+       ['same-site cross-origin', HTTPS_OTHER_NOTSAMESITE_ORIGIN],
+       ['observer-origin', self.origin],
+     ]) {
+  promise_test(async t => {
+    const iframe = await addFrame(
+        t, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN, ['before'], [self.origin]));
+    const recorder = new ToolSourceRecorder(
+        t, iframe.contentWindow, {fromOrigins: [HTTPS_NOTSAMESITE_ORIGIN]});
+    assert_array_equals(toolNames(await recorder.nextUpdate()), ['before'],
+                        'The first update');
+
+    await navigateFrame(iframe, toolsFrameUrl(origin));
+    assert_array_equals(await recorder.nextUpdate(), [], 'tools');
+    assert_equals(recorder.toolSource.source, iframe.contentWindow, 'source');
+  }, `A ${description} navigation of a cross-site source to a document ` +
+     'without tools fires change with no tools');
+}
+
+promise_test(async t => {
+  const popup = await openPopup(
+      t, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN, ['before'], [self.origin]));
+  const recorder = new ToolSourceRecorder(
+      t, popup, {fromOrigins: [HTTPS_NOTSAMESITE_ORIGIN]});
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['before'],
+                      'The first update');
+
+  await sendCommand(
+      popup,
+      {action: 'navigate', url: toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN)});
+  assert_array_equals(await recorder.nextUpdate(), [], 'tools');
+}, 'A same-origin navigation of a cross-site popup source to a document ' +
+   'without tools fires change with no tools');
+</script>
+</body>

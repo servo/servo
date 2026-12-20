@@ -21,6 +21,12 @@
     test_valid_value("link-parameters", "param(--a: ), param(--b: )", "param(--a: ), param(--b: )");
 
     test_valid_value("link-parameters", "param(--: --)");
+    test_valid_value("link-parameters", "param(color)");
+    test_valid_value("link-parameters", "param(color: blue)");
+    test_valid_value("link-parameters", "param(color: 10px)");
+    test_valid_value("link-parameters", "param(color: blue), param(color: 10px)");
+    test_valid_value("link-parameters", "param(color: )");
+    test_valid_value("link-parameters", "param(color: red blue)");
 </script>
 </body>
 </html>

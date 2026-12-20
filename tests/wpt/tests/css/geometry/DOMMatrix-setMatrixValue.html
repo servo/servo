@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<title>Geometry Interfaces: DOMMatrix setMatrixValue()</title>
+<link rel="help" href="https://drafts.csswg.org/geometry/#dom-dommatrix-setmatrixvalue">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/dommatrix-test-util.js"></script>
+<script>
+
+test(function() {
+  const m = new DOMMatrix().scale(2, 2).setMatrixValue("");
+  checkMatrix(m, new DOMMatrix());
+}, 'setMatrixValue("") should set the DOMMatrix to matrix(1, 0, 0, 1, 0, 0)');
+
+</script>

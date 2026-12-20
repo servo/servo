@@ -1,0 +1,21 @@
+<!-- Inserts externalScript.js from an inline script, which the policy allows
+     by its nonce, either with createElement() or with document.write(). -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript' src="violation_listener.js"></script>
+    <script nonce='forinlinescript'>
+        // Inserts externalScript.js with the method given in the method
+        // parameter: "createElement", which isn't parser-inserted, or
+        // "document.write", which is.
+        if (new URLSearchParams(location.search).get('method') ==
+            'document.write') {
+          document.write('<script src="externalScript.js"><\/script>');
+        } else {
+          const script = document.createElement('script');
+          script.src = 'externalScript.js';
+          document.body.appendChild(script);
+        }
+    </script>
+</body>
+</html>

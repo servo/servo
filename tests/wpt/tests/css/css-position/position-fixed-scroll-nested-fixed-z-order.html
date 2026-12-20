@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>CSS Position: Nested position:fixed in a scrollable position:fixed paints under later positioned content</title>
+<link rel="help" href="https://www.w3.org/TR/css-position-3/#fixed-position">
+<link rel="help" href="https://www.w3.org/TR/CSS2/zindex.html">
+<link rel="match" href="position-fixed-scroll-nested-fixed-z-order-ref.html">
+<meta name="assert" content="The nested position:fixed element is not clipped by the scroller, and a later absolutely positioned element inside the scroller paints over it.">
+<style>
+#scroller { position: fixed; top: 0; left: 0; width: 100px; height: 100px; overflow: auto; scrollbar-width: none; }
+#fixed { position: fixed; top: 0; left: 0; width: 200px; height: 100px; background: green; }
+#absolute { position: absolute; top: 0; left: 0; width: 100px; height: 100px; background: blue; }
+</style>
+<div id="scroller">
+  <div id="fixed"></div>
+  <div id="absolute"></div>
+  <div style="height: 500px"></div>
+</div>

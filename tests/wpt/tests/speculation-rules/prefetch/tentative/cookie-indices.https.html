@@ -28,6 +28,7 @@ setup(() => assertSpeculationRulesIsSupported());
 
 subsetTestByKey("unchanged", promise_test, async t => {
   await test_driver.delete_all_cookies();
+  t.add_cleanup(() => test_driver.delete_all_cookies());
   document.cookie = 'vary1=hello';
 
   let agent = await spawnWindow(t);
@@ -47,6 +48,7 @@ subsetTestByKey("unchanged", promise_test, async t => {
 
 subsetTestByKey("changed", promise_test, async t => {
   await test_driver.delete_all_cookies();
+  t.add_cleanup(() => test_driver.delete_all_cookies());
   document.cookie = 'vary1=hello';
 
   let agent = await spawnWindow(t);
@@ -67,6 +69,7 @@ subsetTestByKey("changed", promise_test, async t => {
 
 subsetTestByKey("unchangedWithRedirect", promise_test, async t => {
   await test_driver.delete_all_cookies();
+  t.add_cleanup(() => test_driver.delete_all_cookies());
 
   document.cookie = 'vary1=hello';
 
@@ -88,6 +91,7 @@ subsetTestByKey("unchangedWithRedirect", promise_test, async t => {
 
 subsetTestByKey("changedWithRedirect", promise_test, async t => {
   await test_driver.delete_all_cookies();
+  t.add_cleanup(() => test_driver.delete_all_cookies());
 
   document.cookie = 'vary1=hello';
 
@@ -110,6 +114,7 @@ subsetTestByKey("changedWithRedirect", promise_test, async t => {
 
 subsetTestByKey("changedWithRedirect2", promise_test, async t => {
   await test_driver.delete_all_cookies();
+  t.add_cleanup(() => test_driver.delete_all_cookies());
 
   document.cookie = 'vary1=hello';
 
@@ -136,6 +141,7 @@ subsetTestByKey("changedWithRedirect2", promise_test, async t => {
 
 subsetTestByKey("changedWithRedirect3", promise_test, async t => {
   await test_driver.delete_all_cookies();
+  t.add_cleanup(() => test_driver.delete_all_cookies());
 
   document.cookie = 'vary1=hello';
 

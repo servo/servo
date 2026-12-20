@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html class="reftest-wait" lang="en">
+<meta charset="UTF-8">
+<title>drawElementImage does not draw grammar markers - ref</title>
+<script src="/common/reftest-wait.js"></script>
+<script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+<style>
+  .box {
+    width: 420px;
+    height: 80px;
+    font: 32px/1.5 sans-serif;
+    color: black;
+    background-color: white;
+  }
+  .grammar-ref {
+    color: blue;
+    background-color: cyan;
+  }
+</style>
+<body>
+<canvas id="canvas" content="drawable" width="420" height="160">
+  <div id="platform" class="box" drawable>You has the right.</div>
+  <div id="styled" class="box" drawable>You has the right.</div>
+</canvas>
+<div class="box">You <span class="grammar-ref">has</span> the right.</div>
+<script>
+  onload = async () => {
+    await waitForCanvasPaint(canvas);
+
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawElementImage(platform, 0, 0);
+    ctx.drawElementImage(styled, 0, 80);
+    takeScreenshot();
+  };
+</script>
+</body>
+</html>

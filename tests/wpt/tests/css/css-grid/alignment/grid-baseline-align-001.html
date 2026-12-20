@@ -32,12 +32,6 @@
   .self > div {
     align-self: baseline;
   }
-  .content > div {
-    align-content: baseline;
-  }
-  div.stretch {
-    align-self: stretch;
-  }
 
   .ref {
     position: relative;
@@ -55,14 +49,6 @@
           top:    24px;
           bottom: 0px;
           width: 10px; }
-
-  .ref.content > div:not(.stripe) {
-    border-color: transparent;
-  }
-  .stripe {
-    width: 80px;
-    height: 76px;
-  }
 </style>
 
 <p>Test passes if each pair of boxes is identical.</p>
@@ -98,43 +84,5 @@
   </div>
   <div class="ref4">
     &nbsp;
-  </div>
-</div>
-
-<br>
-
-<div class="grid content">
-  <div>
-    p<br>
-    p<br>
-    p
-  </div>
-  <div>
-    p
-  </div>
-  <div>
-    p
-  </div>
-  <div class="stretch">
-    &nbsp;
-  </div>
-</div>
-
-<div class="grid content ref">
-  <div class="ref1">
-    p<br>
-    p<br>
-    p
-  </div>
-  <div class="ref2">
-    p
-  </div>
-  <div class="ref3">
-    p
-  </div>
-  <div class="ref4">
-    &nbsp;
-  </div>
-  <div class="stripe">
   </div>
 </div>

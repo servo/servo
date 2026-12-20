@@ -1,0 +1,105 @@
+<!doctype html>
+<title>HTMLMediaElement.removeTextTrack()</title>
+<link rel=help href="https://html.spec.whatwg.org/multipage/media.html#dom-media-removetexttrack">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<div id=log></div>
+<script>
+for (const localName of ['audio', 'video']) {
+  test(() => {
+    const media = document.createElement(localName);
+    const track = media.addTextTrack('captions', 'Captions', 'en');
+    assert_equals(media.textTracks.length, 1);
+    assert_equals(media.removeTextTrack(track), undefined);
+    assert_equals(media.textTracks.length, 0);
+    assert_equals(media.textTracks[0], undefined);
+  }, `removeTextTrack() removes a track added by addTextTrack() from ${localName}`);
+}
+
+test(() => {
+  const video = document.createElement('video');
+  const first = video.addTextTrack('subtitles');
+  const second = video.addTextTrack('captions');
+  const third = video.addTextTrack('metadata');
+  video.removeTextTrack(second);
+  assert_equals(video.textTracks.length, 2);
+  assert_equals(video.textTracks[0], first);
+  assert_equals(video.textTracks[1], third);
+}, 'removeTextTrack() keeps the order of the remaining tracks');
+
+test(() => {
+  const video = document.createElement('video');
+  const track = video.addTextTrack('captions');
+  video.removeTextTrack(track);
+  assert_throws_dom('NotFoundError', () => video.removeTextTrack(track));
+  assert_equals(video.textTracks.length, 0);
+}, 'removeTextTrack() throws for a track that was already removed');
+
+test(() => {
+  const video = document.createElement('video');
+  const trackElement = document.createElement('track');
+  video.appendChild(trackElement);
+  assert_equals(video.textTracks.length, 1);
+  assert_throws_dom('NotFoundError', () => video.removeTextTrack(trackElement.track));
+  assert_equals(video.textTracks.length, 1);
+  assert_equals(video.textTracks[0], trackElement.track);
+  assert_equals(trackElement.parentNode, video);
+}, 'removeTextTrack() throws for the track of a track element child');
+
+test(() => {
+  const video = document.createElement('video');
+  const trackElement = document.createElement('track');
+  assert_throws_dom('NotFoundError', () => video.removeTextTrack(trackElement.track));
+}, 'removeTextTrack() throws for the track of a track element that is not a child');
+
+test(() => {
+  const video = document.createElement('video');
+  const otherVideo = document.createElement('video');
+  const track = otherVideo.addTextTrack('subtitles');
+  assert_throws_dom('NotFoundError', () => video.removeTextTrack(track));
+  assert_equals(otherVideo.textTracks.length, 1);
+  assert_equals(otherVideo.textTracks[0], track);
+}, 'removeTextTrack() throws for a track added to another media element');
+
+test(() => {
+  const video = document.createElement('video');
+  assert_throws_js(TypeError, () => video.removeTextTrack());
+  assert_throws_js(TypeError, () => video.removeTextTrack(null));
+  assert_throws_js(TypeError, () => video.removeTextTrack({}));
+}, 'removeTextTrack() throws for an argument that is not a TextTrack');
+
+promise_test(async () => {
+  const video = document.createElement('video');
+  const track = video.addTextTrack('captions');
+  await new Promise(resolve => video.textTracks.addEventListener('addtrack', resolve, { once: true }));
+
+  let removeEvent = null;
+  const removed = new Promise(resolve => {
+    video.textTracks.addEventListener('removetrack', event => {
+      removeEvent = event;
+      resolve();
+    }, { once: true });
+  });
+  video.removeTextTrack(track);
+  assert_equals(removeEvent, null, 'removetrack is not fired synchronously');
+
+  await removed;
+  assert_true(removeEvent instanceof TrackEvent, 'instanceof TrackEvent');
+  assert_true(removeEvent.isTrusted, 'isTrusted');
+  assert_false(removeEvent.bubbles, 'bubbles');
+  assert_false(removeEvent.cancelable, 'cancelable');
+  assert_equals(removeEvent.target, video.textTracks, 'target');
+  assert_equals(removeEvent.track, track, 'track');
+}, 'removeTextTrack() fires removetrack asynchronously at textTracks');
+
+promise_test(async t => {
+  const video = document.createElement('video');
+  const watcher = new EventWatcher(t, video.textTracks, ['addtrack', 'removetrack']);
+  const track = video.addTextTrack('captions');
+  video.removeTextTrack(track);
+  const addEvent = await watcher.wait_for('addtrack');
+  assert_equals(addEvent.track, track, 'addtrack track');
+  const removeEvent = await watcher.wait_for('removetrack');
+  assert_equals(removeEvent.track, track, 'removetrack track');
+}, 'addtrack and removetrack fire in order when both methods are called in the same task');
+</script>

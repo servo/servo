@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<title>@scope - Shadow host matched by @scope rules of both the document and its shadow root</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scope-atrule">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2101792">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @scope (#outer) {
+    .host {
+      z-index: 2;
+    }
+  }
+</style>
+<div id="outer">
+  <div id="host_in_outer" class="host">
+    <template shadowrootmode="open">
+      <style>
+        @scope (.no-match) {
+          :host {
+            z-index: 1;
+          }
+        }
+      </style>
+    </template>
+  </div>
+</div>
+<div id="host_outside_outer" class="host">
+  <template shadowrootmode="open">
+    <style>
+      @scope (:host) {
+        :scope {
+          z-index: 1;
+        }
+      }
+    </style>
+  </template>
+</div>
+<script>
+  test(() => {
+    assert_equals(getComputedStyle(host_in_outer).zIndex, '2');
+  }, 'Document @scope rule applies to a host whose shadow root @scope rule has no scope root');
+
+  test(() => {
+    assert_equals(getComputedStyle(host_outside_outer).zIndex, '1');
+  }, 'Shadow root @scope rule applies to a host that no document @scope rule is scoped to');
+</script>

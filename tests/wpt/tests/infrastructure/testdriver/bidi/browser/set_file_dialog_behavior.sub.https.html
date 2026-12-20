@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<meta charset="utf-8"/>
+<title>TestDriver bidi.browser.set_file_dialog_behavior method</title>
+<link rel="help" href="https://w3c.github.io/webdriver-bidi/#command-browser-setFileDialogBehavior">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<body>
+<input id="input" type="file">
+<script>
+    const input = document.getElementById("input");
+    const test_file = String.raw`{{fs_path(/infrastructure/testdriver/file_upload_data.txt)}}`;
+
+    function reset_file_dialog_behavior() {
+        return test_driver.bidi.browser.set_file_dialog_behavior({
+            fileDialogBehavior: null
+        });
+    }
+
+    // Opens the file dialog of `input`. Resolves with the type of the event
+    // that `input` fires once the dialog is handled: "change" or "cancel".
+    async function show_file_dialog() {
+        const controller = new AbortController();
+        const handled = new Promise(resolve => {
+            for (const type of ["change", "cancel"]) {
+                input.addEventListener(type, () => {
+                    controller.abort();
+                    resolve(type);
+                }, {signal: controller.signal});
+            }
+        });
+        try {
+            const [event_type] = await Promise.all([
+                handled,
+                test_driver.bless("show a file dialog", () => input.showPicker()),
+            ]);
+            return event_type;
+        } finally {
+            controller.abort();
+        }
+    }
+
+    promise_test(async (t) => {
+        await test_driver.bidi.browser.set_file_dialog_behavior({
+            fileDialogBehavior: {type: "accept", paths: [test_file]}
+        });
+        t.add_cleanup(reset_file_dialog_behavior);
+        t.add_cleanup(() => { input.value = ""; });
+
+        assert_equals(await show_file_dialog(), "change");
+        assert_equals(input.files.length, 1);
+        assert_equals(input.files[0].name, "file_upload_data.txt");
+        assert_equals(await input.files[0].text(), "File to upload\n");
+    }, "Accept the file dialog");
+
+    promise_test(async (t) => {
+        await test_driver.bidi.browser.set_file_dialog_behavior({
+            fileDialogBehavior: {type: "dismiss"}
+        });
+        t.add_cleanup(reset_file_dialog_behavior);
+
+        assert_equals(await show_file_dialog(), "cancel");
+        assert_equals(input.files.length, 0);
+    }, "Dismiss the file dialog");
+
+    promise_test(async () => {
+        await test_driver.bidi.browser.set_file_dialog_behavior({
+            fileDialogBehavior: {type: "dismiss"}
+        });
+        await reset_file_dialog_behavior();
+    }, "Reset the file dialog behavior");
+</script>
+</body>

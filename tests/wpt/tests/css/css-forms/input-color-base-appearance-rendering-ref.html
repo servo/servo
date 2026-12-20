@@ -12,12 +12,12 @@ div {
     box-sizing: border-box;
     background-color: transparent;
 
-    border: 1px solid green;
+    border: 1px solid color-mix(currentColor 50%, transparent);
 
-    border-radius: 0.5em;
+    border-radius: 4px;
 
-    min-block-size: 24px;
-    min-inline-size: 24px;
+    min-block-size: calc-size(auto, max(size, 24px, 1lh));
+    min-inline-size: calc-size(auto, max(size, 24px));
 
     display: inline-flex;
 

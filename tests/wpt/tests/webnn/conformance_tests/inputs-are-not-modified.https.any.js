@@ -18,7 +18,9 @@ promise_setup(async () => {
   mlContext = await navigator.ml.createContext(contextOptions);
 });
 
-promise_test(async () => {
+add_completion_callback(() => mlContext && mlContext.destroy());
+
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand =
       builder.input('input', {dataType: 'float32', shape: [4]});
@@ -37,6 +39,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'float32', shape: [4], readable: true}),
     builder.build({'output': outputOperand})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   const inputData = Float32Array.from([-4, -1, 1, 4]);
   mlContext.writeTensor(inputTensor, inputData);
@@ -51,7 +54,7 @@ promise_test(async () => {
       new Float32Array(await mlContext.readTensor(inputTensor)), inputData);
 }, 'input tensor is not modified: hardSwish');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand =
       builder.input('input', {dataType: 'float32', shape: [4]});
@@ -72,6 +75,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'float32', shape: [4], readable: true}),
     builder.build({'output': outputOperand})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   const inputData = Float32Array.from([1, 2, 3, 4]);
   mlContext.writeTensor(inputTensor, inputData);

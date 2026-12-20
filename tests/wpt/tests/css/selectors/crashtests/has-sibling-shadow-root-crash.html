@@ -1,0 +1,17 @@
+<!doctype html>
+<title>CSS Selectors Test: :has() sibling cache on direct children of ShadowRoot</title>
+<link rel="help" href="https://crbug.com/594844580">
+<div id="host"></div>
+<script>
+  const shadow = host.attachShadow({mode: "open"});
+  shadow.innerHTML = `
+    <style>
+      .a:has(~ .missing1) { color: red; }
+      .a:has(~ .missing2) { color: blue; }
+      .a:has(~ .missing3 div) { color: green; }
+    </style>
+    <div class="a"></div>
+    <div class="b"><span></span></div>
+  `;
+  getComputedStyle(shadow.querySelector(".a")).color;
+</script>

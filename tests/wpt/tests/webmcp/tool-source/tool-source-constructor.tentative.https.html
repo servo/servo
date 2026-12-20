@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: The constructor validates its arguments and its document</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const removedWindow = iframe.contentWindow;
+  iframe.remove();
+  assert_throws_dom('InvalidStateError', () => new ToolSource(removedWindow));
+}, 'The constructor throws InvalidStateError for a window without a browsing ' +
+   'context');
+
+promise_test(async t => {
+  const popup = await openPopup(t, toolsFrameUrl());
+  popup.close();
+  // `close()` discards the browsing context in a task, so the constructor may
+  // not throw right away.
+  await t.step_wait(() => {
+    try {
+      new ToolSource(popup);
+      return false;
+    } catch (e) {
+      assert_equals(e.name, 'InvalidStateError');
+      return true;
+    }
+  }, 'The constructor throws');
+}, 'The constructor throws InvalidStateError for a closed popup once its ' +
+   'browsing context is gone');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const iframeDOMException = iframe.contentWindow.DOMException;
+  const IframeToolSource = iframe.contentWindow.ToolSource;
+  const controller = new AbortController();
+  new IframeToolSource(window, {signal: controller.signal});
+  iframe.remove();
+  assert_throws_dom('InvalidStateError', iframeDOMException,
+                    () => new IframeToolSource(window));
+  // Aborting a ToolSource whose document is detached doesn't throw.
+  controller.abort();
+}, 'The constructor of a detached document throws InvalidStateError');
+
+for (const origin of ['http://example.test', 'not a url']) {
+  test(() => {
+    assert_throws_dom('SecurityError',
+                      () => new ToolSource(window, {fromOrigins: [origin]}));
+  }, `The constructor throws SecurityError for fromOrigins: ['${origin}']`);
+}
+
+test(() => {
+  const controller = new AbortController();
+  new ToolSource(window, {fromOrigins: [], signal: controller.signal});
+  new ToolSource(window, {});
+  new ToolSource(window);
+  new ToolSource(window, {signal: AbortSignal.abort()});
+  controller.abort();
+}, 'The constructor accepts optional fromOrigins and signal');
+</script>
+</body>

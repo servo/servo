@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: self-alignment of a column-direction grid-lanes subgrid in its stacking (row) axis</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-box-alignment">
+<link rel="match" href="column-subgrid-alignment-in-stacking-axis-001-ref.html">
+<style>
+  body {
+    margin: 0;
+    font-size: 0;
+  }
+  .grid {
+    display: inline-grid;
+    grid-template-columns: 40px 40px 20px;
+    grid-template-rows: auto 20px;
+    gap: 10px;
+    background: lightgray;
+    margin: 4px;
+    vertical-align: top;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    grid-column: span 2;
+    row-gap: 10px;
+    background: lightblue;
+  }
+  .sibling { height: 120px; background: slategray; }
+  .sibling-row { grid-column: span 3; background: darkkhaki; }
+  .a { height: 20px; background: coral; }
+  .b { height: 50px; background: teal; }
+  .c { height: 10px; background: gold; }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid" style="align-self: start;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-row"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="align-self: center;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-row"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="align-self: end;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-row"></div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="align-self: stretch;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+    </div>
+    <div class="sibling"></div>
+    <div class="sibling-row"></div>
+  </div>
+</body>

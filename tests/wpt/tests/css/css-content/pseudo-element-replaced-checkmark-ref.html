@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<style>
+input {
+  appearance: base;
+  width: 100px;
+  height: 100px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+input:checked::checkmark {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 20px;
+  background: linear-gradient(green, green);
+}
+</style>
+<input type="checkbox" checked>

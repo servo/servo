@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<title>moveBefore() preserves a nested fullscreen chain when an iframe ancestor moves</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#move">
+<link rel="help" href="https://fullscreen.spec.whatwg.org/#fullscreen-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<section id="old_parent"></section>
+<section id="new_parent"></section>
+<script>
+function nextMessage(type)
+{
+    return new Promise((resolve) => {
+        window.addEventListener("message", function listener(event) {
+            if (event.data?.type !== type)
+                return;
+            window.removeEventListener("message", listener);
+            resolve(event.data);
+        });
+    });
+}
+
+async function appendLoadedFrame(ownerDocument, container, src)
+{
+    const frame = ownerDocument.createElement("iframe");
+    frame.setAttribute("allowfullscreen", "");
+    const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
+    frame.src = src;
+    container.appendChild(frame);
+    await loaded;
+    return frame;
+}
+
+// Builds document -> outerFrame -> innerFrame -> item with the item fullscreen, so
+// that every document in the chain has a fullscreen element.
+async function buildFullscreenChain(t)
+{
+    const outerFrame = await appendLoadedFrame(document, document.getElementById("old_parent"), "/common/blank.html");
+    const middleDocument = outerFrame.contentDocument;
+
+    const middleOldParent = middleDocument.createElement("div");
+    const middleNewParent = middleDocument.createElement("div");
+    middleDocument.body.append(middleOldParent, middleNewParent);
+
+    const ready = nextMessage("ready");
+    const innerFrame = await appendLoadedFrame(middleDocument, middleOldParent, "/dom/nodes/moveBefore/resources/fullscreen-preserve-child.html");
+    await ready;
+    const innerDocument = innerFrame.contentDocument;
+
+    t.add_cleanup(() => outerFrame.remove());
+    t.add_cleanup(() => {
+        if (document.fullscreenElement)
+            return document.exitFullscreen();
+    });
+
+    const entered = nextMessage("entered");
+    innerFrame.contentWindow.postMessage({ type: "enter" }, "*");
+    const enteredState = await entered;
+
+    assert_equals(enteredState.fullscreenId, "item", "the inner document's fullscreenElement is the item");
+    assert_equals(middleDocument.fullscreenElement, innerFrame, "the middle document's fullscreenElement is the inner iframe");
+    assert_equals(document.fullscreenElement, outerFrame, "this document's fullscreenElement is the outer iframe");
+    assert_true(enteredState.filledViewport, "the item fills the inner document's viewport before moveBefore()");
+
+    // Markers tell a preserved document apart from a reloaded one.
+    outerFrame.contentWindow.marker = "middle";
+    const marked = nextMessage("marked");
+    innerFrame.contentWindow.postMessage({ type: "mark", value: "inner" }, "*");
+    await marked;
+
+    return { outerFrame, middleDocument, middleNewParent, innerFrame, innerDocument };
+}
+
+async function assertChainPreserved(chain)
+{
+    const { outerFrame, middleDocument, innerFrame, innerDocument } = chain;
+
+    const report = nextMessage("report");
+    innerFrame.contentWindow.postMessage({ type: "report" }, "*");
+    const state = await report;
+
+    assert_equals(outerFrame.contentWindow.marker, "middle", "the middle document was not reloaded");
+    assert_equals(state.marker, "inner", "the inner document was not reloaded");
+    assert_equals(outerFrame.contentDocument, middleDocument, "the middle Document is preserved");
+    assert_equals(innerFrame.contentDocument, innerDocument, "the inner Document is preserved");
+
+    assert_equals(state.fullscreenId, "item", "the inner document's fullscreenElement is preserved");
+    assert_true(state.matchesFullscreenPseudo, "the item's :fullscreen still matches");
+    assert_true(state.filledViewport, "the item still fills the inner document's viewport after moveBefore()");
+    assert_equals(middleDocument.fullscreenElement, innerFrame, "the middle document's fullscreenElement is preserved");
+    assert_equals(document.fullscreenElement, outerFrame, "this document's fullscreenElement is preserved");
+
+    const exited = nextMessage("exited");
+    innerFrame.contentWindow.postMessage({ type: "exit" }, "*");
+    const exitState = await exited;
+
+    assert_equals(exitState.fullscreenId, null, "the inner document exited fullscreen");
+    assert_equals(exitState.width, 50, "the item is back to its authored width in the inner document");
+    assert_equals(middleDocument.fullscreenElement, null, "the middle document exited fullscreen");
+    assert_equals(document.fullscreenElement, null, "this document exited fullscreen");
+}
+
+promise_test(async (t) => {
+    const chain = await buildFullscreenChain(t);
+    const newParent = document.getElementById("new_parent");
+
+    newParent.moveBefore(chain.outerFrame, null);
+    assert_equals(chain.outerFrame.parentElement, newParent, "the outer iframe moved");
+
+    await assertChainPreserved(chain);
+}, "moveBefore(): a nested fullscreen chain is preserved when the outer iframe moves");
+
+promise_test(async (t) => {
+    const chain = await buildFullscreenChain(t);
+
+    chain.middleNewParent.moveBefore(chain.innerFrame, null);
+    assert_equals(chain.innerFrame.parentElement, chain.middleNewParent, "the inner iframe moved");
+
+    await assertChainPreserved(chain);
+}, "moveBefore(): a nested fullscreen chain is preserved when the inner iframe moves within a document that is itself fullscreen");
+</script>

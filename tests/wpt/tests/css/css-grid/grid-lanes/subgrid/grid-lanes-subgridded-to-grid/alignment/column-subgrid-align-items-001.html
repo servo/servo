@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: align-items and align-self in the stacking axis of a column-direction grid-lanes subgrid</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#alignment">
+<link rel="match" href="column-subgrid-align-items-001-ref.html">
+<style>
+  body {
+    margin: 0;
+    font-size: 0;
+  }
+  .grid {
+    display: inline-grid;
+    grid-template-columns: 40px 40px 40px;
+    grid-template-rows: 120px;
+    column-gap: 10px;
+    background: lightgray;
+    margin: 4px;
+    vertical-align: top;
+  }
+  .subgrid {
+    display: grid-lanes;
+    grid-template-columns: subgrid;
+    grid-column: span 3;
+    row-gap: 10px;
+    background: lightblue;
+  }
+  .a { height: 30px; background: coral; }
+  .b { height: 120px; background: teal; }
+  .c { height: 20px; background: gold; }
+  .d { background: purple; }
+  .e { background: green; }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid" style="align-items: stretch;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+      <div class="d" style="min-height: 20px;"></div>
+      <div class="e"></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="align-items: center;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+      <div class="d" style="height: 30px;"></div>
+      <div class="e" style="height: 20px;"></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="align-items: end;">
+      <div class="a"></div>
+      <div class="b"></div>
+      <div class="c"></div>
+      <div class="d" style="height: 30px; align-self: start;"></div>
+      <div class="e" style="height: 20px;"></div>
+    </div>
+  </div>
+</body>

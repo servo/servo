@@ -136,20 +136,6 @@ const activations = [
   {name: 'Long-pressing', activate: longPressInterestButton, delay: '1000s'},
 ];
 
-const preOpenMethods = [
-  {
-    name: 'hovering the invoker',
-    open: async (invoker, target) => await hoverOver(invoker),
-  },
-  {
-    name: 'showPopover({source: invoker})',
-    open: async (invoker, target) => {
-      target.showPopover({source: invoker});
-      await waitForRender();
-    },
-  },
-];
-
 promise_test(async (t) => {
   const {invoker, target} = await setup(t, '0s 1000s');
   await hoverOver(invoker);
@@ -168,17 +154,79 @@ for (const {name, activate, delay} of activations) {
   }, `${name} the ::interest-button anchors the popover to the ::interest-button`);
 }
 
-// If the popover is already open and anchored to the invoker, activating the
-// ::interest-button should not move it.
+// If the popover was already opened via showPopover({source: invoker}),
+// activating the ::interest-button should not move it.
 for (const {name, activate} of activations) {
-  for (const preOpen of preOpenMethods) {
-    promise_test(async (t) => {
-      const {invoker, target, buttonX, buttonY} = await setup(t, '0s 1000s');
-      await preOpen.open(invoker, target);
-      assertAnchoredToInvoker(invoker, target);
-      await activate(buttonX, buttonY);
-      assertAnchoredToInvoker(invoker, target);
-    }, `${name} the ::interest-button does not re-anchor a popover already opened via ${preOpen.name}`);
-  }
+  promise_test(async (t) => {
+    const {invoker, target, buttonX, buttonY} = await setup(t, '0s 1000s');
+    target.showPopover({source: invoker});
+    await waitForRender();
+    assertAnchoredToInvoker(invoker, target);
+    await activate(buttonX, buttonY);
+    assertAnchoredToInvoker(invoker, target);
+  }, `${name} the ::interest-button does not re-anchor a popover already opened via showPopover({source: invoker})`);
 }
+
+// If the popover was opened via interest on the invoker, long-pressing the
+// ::interest-button (touch, no hover transition) does not re-anchor it.
+promise_test(async (t) => {
+  const {invoker, target, buttonX, buttonY} = await setup(t, '0s 1000s');
+  await hoverOver(invoker);
+  assertAnchoredToInvoker(invoker, target);
+  await longPressInterestButton(buttonX, buttonY);
+  assertAnchoredToInvoker(invoker, target);
+}, 'Long-pressing the ::interest-button does not re-anchor a popover already opened via hovering the invoker');
+
+// Moving hover between the invoker and ::interest-button dynamically
+// re-anchors the popover in both directions, including across repeated
+// transitions.
+promise_test(async (t) => {
+  const {invoker, target, buttonX, buttonY} = await setup(t, '0s 1000s');
+  await hoverOver(invoker);
+  assertAnchoredToInvoker(invoker, target);
+
+  await hoverInterestButton(buttonX, buttonY);
+  assertAnchoredToInterestButton(invoker, target);
+
+  await hoverOver(invoker);
+  assertAnchoredToInvoker(invoker, target);
+
+  await hoverInterestButton(buttonX, buttonY);
+  assertAnchoredToInterestButton(invoker, target);
+}, 'Moving hover from invoker to ::interest-button and back dynamically re-anchors the popover');
+
+promise_test(async (t) => {
+  const {invoker, target, buttonX, buttonY} = await setup(t, '0s 1000s');
+  await hoverInterestButton(buttonX, buttonY);
+  assertAnchoredToInterestButton(invoker, target);
+
+  await hoverOver(invoker);
+  assertAnchoredToInvoker(invoker, target);
+}, 'Moving hover from ::interest-button to invoker dynamically re-anchors the popover');
+
+promise_test(async (t) => {
+  const {invoker, target, buttonX, buttonY} = await setup(t, '0s 1000s');
+  const inner = document.createElement('span');
+  inner.textContent = 'Inner';
+  invoker.replaceChildren(inner);
+  await waitForRender();
+
+  await hoverInterestButton(buttonX, buttonY);
+  assertAnchoredToInterestButton(invoker, target);
+
+  await hoverOver(inner);
+  assertAnchoredToInvoker(invoker, target);
+}, 'Moving hover from ::interest-button to a descendant of invoker re-anchors to invoker');
+
+promise_test(async (t) => {
+  const {invoker, target, buttonX, buttonY} = await setup(t, '0s 1000s');
+  invoker.appendChild(target);
+  await waitForRender();
+
+  await hoverInterestButton(buttonX, buttonY);
+  assertAnchoredToInterestButton(invoker, target);
+
+  await hoverOver(target);
+  assertAnchoredToInterestButton(invoker, target);
+}, 'Moving hover from ::interest-button onto a descendant target popover keeps it anchored to ::interest-button');
 </script>

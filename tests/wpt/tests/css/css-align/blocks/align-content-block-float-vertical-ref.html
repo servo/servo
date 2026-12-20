@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference</title>
+<style>
+.container {
+  box-sizing: border-box;
+  width: 100px;
+  height: 100px;
+  margin-bottom: 20px;
+  font: 20px/20px monospace;
+}
+.float {
+  float: left;
+  width: 20px;
+  height: 20px;
+  background: green;
+}
+</style>
+<div class="container" style="writing-mode: vertical-lr; padding-left: 80px"><div class="float"></div>X</div>
+<div class="container" style="writing-mode: vertical-rl; padding-right: 80px"><div class="float"></div>X</div>
+<div class="container" style="writing-mode: vertical-lr; padding-left: 80px"><div class="float"></div><div>X</div></div>
+<div class="container" style="writing-mode: vertical-rl; padding-right: 80px"><div class="float"></div><div>X</div></div>

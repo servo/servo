@@ -19,6 +19,7 @@
 
   subsetTest(promise_test, async t => {
     await test_driver.delete_all_cookies();
+    t.add_cleanup(() => test_driver.delete_all_cookies());
 
     let executor = 'cookies.py';
     let agent = await spawnWindow(t, { executor });
@@ -46,6 +47,7 @@
   // Regression test for https://crbug.com/1524338
   subsetTest(promise_test, async t => {
     await test_driver.delete_all_cookies();
+    t.add_cleanup(() => test_driver.delete_all_cookies());
 
     let executor = 'cookies.py';
     let agent = await spawnWindow(t, { executor });

@@ -6,7 +6,6 @@
 <link rel="help" href="https://drafts.csswg.org/css-align-3/#propdef-align-content" />
 <link rel="help" href="https://drafts.csswg.org/css-align-3/#typedef-content-position" />
 <link rel="help" href="https://drafts.csswg.org/css-align-3/#typedef-content-distribution" />
-<link rel="help" href="https://drafts.csswg.org/css-align-3/#typedef-baseline-position" />
 <link rel="help" href="https://drafts.csswg.org/css-align-3/#typedef-overflow-position" />
 <link rel="stylesheet" href="../../support/alignment.css" >
 <meta name="assert" content="Check that the computed value is correct; in all cases other than `flex-start` and `flex-end`, the computed value should be equal to the specified value."/>
@@ -16,9 +15,9 @@
 <div id="log"></div>
 <script>
     let classes = Object.assign({"Normal":"normal"}, contentPositionClasses, distributionClasses,
-                                baselineClasses, overflowClasses);
+                                overflowClasses);
     let computedClasses = Object.assign({"Normal":"normal"}, contentPositionComputedClasses, distributionClasses,
-                                baselineClasses, overflowComputedClasses);
+                                overflowComputedClasses);
 
     for (var key in classes) {
         let specifiedValue = classes[key];

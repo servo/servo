@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>CSS Containment Test: contents are painted during a content-visibility transition to hidden</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility-animation">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/8627">
+<link rel="match" href="content-visibility-transition-to-hidden-ref.html">
+<meta name="assert" content="While content-visibility transitions from visible to hidden, the value is visible, so the contents are not skipped.">
+<script src="/common/reftest-wait.js"></script>
+<style>
+.green {
+  width: 100px;
+  height: 100px;
+  background: green;
+}
+.target {
+  transition: content-visibility 1000s allow-discrete;
+}
+.target.hidden {
+  content-visibility: hidden;
+}
+#fixed-size {
+  width: 100px;
+  height: 100px;
+}
+</style>
+<p>Test passes if there are two green squares below.</p>
+<div class="target" id="fixed-size"><div class="green"></div></div>
+<div class="target"><div class="green"></div></div>
+<script>
+onload = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  for (const target of document.querySelectorAll(".target"))
+    target.classList.add("hidden");
+  requestAnimationFrame(() => requestAnimationFrame(takeScreenshot));
+}));
+</script>
+</html>

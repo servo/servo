@@ -1,0 +1,10 @@
+<!-- Same as iframe_parser_inserted.sub.html, but provides the CSP in a meta
+     tag. -->
+<!DOCTYPE html>
+<html>
+  <meta http-equiv="Content-Security-Policy" content="{{GET[policy]}}">
+<body>
+    <script nonce='forinlinescript' src="violation_listener.js"></script>
+    <script src="externalScript.js"></script>
+</body>
+</html>

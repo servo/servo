@@ -28,6 +28,7 @@
     border: none;
   }
   [interestfor]::interest-button {
+    appearance: none;
     width: 60px;
     height: 40px;
     margin: 0;
@@ -46,6 +47,7 @@
 <script>
 test(() => {
   const btn = document.getElementById('btn');
+  assert_equals(getComputedStyle(btn, '::interest-button').display, 'table-cell');
   const btnRect = btn.getBoundingClientRect();
   assert_equals(btnRect.width, 100);
   assert_equals(btnRect.height, 50);
@@ -58,6 +60,7 @@ test(() => {
 
 test(() => {
   const btn2 = document.getElementById('btn2');
+  assert_equals(getComputedStyle(btn2, '::interest-button').display, 'table-caption');
   const btn2Rect = btn2.getBoundingClientRect();
 
   // When ::interest-button has display: table-caption, table fixup wraps it in an anonymous table.

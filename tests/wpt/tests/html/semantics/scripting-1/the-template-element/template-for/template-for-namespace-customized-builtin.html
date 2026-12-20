@@ -80,4 +80,59 @@ test(t => {
     "unregistered 'is' attribute still patches in fragment parsing");
   assert_equals(unknownCircle.namespaceURI, SVG_NS);
 }, "Customized built-in <template for> does not patch, but one with an undefined 'is' value does (fragment parsing)");
+
+test(t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  const win = iframe.contentWindow;
+  const doc = iframe.contentDocument;
+  let constructed = false;
+  class GlobalTemplate extends win.HTMLTemplateElement {
+    constructor() {
+      super();
+      constructed = true;
+    }
+  }
+  win.customElements.define("global-template", GlobalTemplate, { extends: "template" });
+
+  // Inside a declarative shadow root with a null custom element registry,
+  // <template is="global-template" for="..."> has no custom element definition
+  // in its registry, so it must still patch into SVG.
+  doc.open();
+  doc.write(
+    "<!doctype html><body><div id='sr-host'>" +
+    "<template shadowrootmode='open' shadowrootcustomelementregistry>" +
+    "<svg id='sr-svg'><?marker name='sr-slot'></svg>" +
+    "<template id='sr-tpl' is='global-template' for='sr-slot'><circle id='sr-circle'/></template>" +
+    "</template></div></body>"
+  );
+  doc.close();
+
+  assert_false(constructed,
+    "global customized built-in definition must not apply inside null-registry shadow root");
+  const shadow = doc.getElementById("sr-host").shadowRoot;
+  assert_equals(shadow.getElementById("sr-tpl"), null,
+    "<template for> with null registry should patch and be removed");
+  const circle = shadow.getElementById("sr-circle");
+  assert_not_equals(circle, null);
+  assert_equals(circle.namespaceURI, SVG_NS);
+
+  // Same for fragment parsing inside a shadow root with a scoped registry.
+  const scopedHost = doc.createElement("div");
+  doc.body.appendChild(scopedHost);
+  const scopedShadow = scopedHost.attachShadow({
+    mode: "open",
+    customElementRegistry: new win.CustomElementRegistry(),
+  });
+  scopedShadow.innerHTML =
+    "<svg id='scoped-svg'><?marker name='scoped-slot'></svg>" +
+    "<template id='scoped-tpl' is='global-template' for='scoped-slot'><circle id='scoped-circle'/></template>";
+
+  assert_false(constructed);
+  assert_equals(scopedShadow.getElementById("scoped-tpl"), null);
+  const scopedCircle = scopedShadow.getElementById("scoped-circle");
+  assert_not_equals(scopedCircle, null);
+  assert_equals(scopedCircle.namespaceURI, SVG_NS);
+}, "Customized built-in <template for> uses the template's own custom element registry");
 </script>

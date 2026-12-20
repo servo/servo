@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<title>timeline-trigger-name and animation-trigger tree-scoped references</title>
+<link rel="help" href="https://drafts.csswg.org/animation-triggers-1/#trigger-scope">
+<link rel="help" href="https://drafts.csswg.org/css-scoping-1/#shadow-names">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+
+<main id=main></main>
+<script>
+  function inflate(t, template) {
+    t.add_cleanup(() => main.replaceChildren());
+    main.append(template.content.cloneNode(true));
+    main.offsetTop;
+  }
+
+  // A trigger with an `auto` source uses the document timeline and activates right away,
+  // playing the animations using it, while a trigger with a `none` source never activates,
+  // leaving them paused. So the play state of an animation tells which trigger it uses.
+  async function assert_uses_auto_trigger(target) {
+    const animations = target.getAnimations();
+    assert_equals(animations.length, 1, "target has an animation");
+    await waitForAnimationFrames(2);
+    assert_equals(animations[0].playState, "running", "animation uses the trigger with the 'auto' source");
+  }
+
+  async function assert_not_triggered(target) {
+    const animations = target.getAnimations();
+    assert_equals(animations.length, 1, "target has an animation");
+    await waitForAnimationFrames(2);
+    assert_equals(animations[0].playState, "paused", "animation has not been triggered");
+  }
+</script>
+<style>
+  @keyframes anim {
+    from { z-index: 100; }
+    to { z-index: 100; }
+  }
+</style>
+
+<template id=trigger_host>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-trigger: --trigger play;
+    }
+    main > .source {
+      timeline-trigger: --trigger auto;
+    }
+  </style>
+  <div class=source>
+    <div class=host>
+      <template shadowrootmode=open shadowrootclonable>
+        <style>
+          :host {
+            timeline-trigger: --trigger none;
+          }
+        </style>
+        <slot></slot>
+      </template>
+      <div class=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_host);
+    await assert_uses_auto_trigger(main.querySelector('.target'));
+  }, 'Outer animation can not see trigger defined by :host');
+</script>
+
+<template id=trigger_slotted>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-trigger: --trigger play;
+    }
+    .host {
+      timeline-trigger: --trigger auto;
+    }
+  </style>
+  <div class=host>
+    <template shadowrootmode=open shadowrootclonable>
+      <style>
+        ::slotted(.source) {
+          timeline-trigger: --trigger none;
+        }
+      </style>
+      <slot></slot>
+    </template>
+    <div class=source>
+      <div class=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_slotted);
+    await assert_uses_auto_trigger(main.querySelector('.target'));
+  }, 'Outer animation can not see trigger defined by ::slotted');
+</script>
+
+<template id=trigger_part>
+  <style>
+    .host {
+      timeline-trigger: --trigger none;
+    }
+    .host::part(foo) {
+      timeline-trigger: --trigger auto;
+    }
+  </style>
+  <div class=host>
+    <template shadowrootmode=open shadowrootclonable>
+      <style>
+        @keyframes anim2 {
+          from { z-index: 100; }
+          to { z-index: 100; }
+        }
+        .target {
+          animation: anim2 10s linear;
+          animation-trigger: --trigger play;
+        }
+      </style>
+      <div part=foo>
+        <div class=target></div>
+      </div>
+    </template>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_part);
+    await assert_uses_auto_trigger(main.querySelector('.host').shadowRoot.querySelector('.target'));
+  }, 'Inner animation can see trigger defined by ::part');
+</script>
+
+<template id=trigger_part_reference>
+  <style>
+    main > .source {
+      timeline-trigger: --trigger auto;
+    }
+    .host::part(foo) {
+      animation: anim 10s linear;
+      animation-trigger: --trigger play;
+    }
+  </style>
+  <div class=source>
+    <div class=host>
+      <template shadowrootmode=open shadowrootclonable>
+        <style>
+          .inner {
+            timeline-trigger: --trigger none;
+          }
+        </style>
+        <div class=inner>
+          <div part=foo></div>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_part_reference);
+    await assert_uses_auto_trigger(main.querySelector('.host').shadowRoot.querySelector('[part=foo]'));
+  }, 'Animation set by ::part can not see trigger defined in the shadow tree');
+</script>
+
+<template id=trigger_slotted_reference>
+  <style>
+    .host {
+      timeline-trigger: --trigger none;
+    }
+  </style>
+  <div class=host>
+    <template shadowrootmode=open shadowrootclonable>
+      <style>
+        @keyframes anim2 {
+          from { z-index: 100; }
+          to { z-index: 100; }
+        }
+        ::slotted(.target) {
+          animation: anim2 10s linear;
+          animation-trigger: --trigger play;
+        }
+        .inner {
+          timeline-trigger: --trigger auto;
+        }
+      </style>
+      <div class=inner>
+        <slot></slot>
+      </div>
+    </template>
+    <div class=target></div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_slotted_reference);
+    await assert_uses_auto_trigger(main.querySelector('.target'));
+  }, 'Animation set by ::slotted can see trigger defined in the shadow tree');
+</script>
+
+<template id=trigger_scoped_ancestor>
+  <style>
+    .source {
+      timeline-trigger: --trigger auto;
+    }
+  </style>
+  <div class=source>
+    <div id=outer_host>
+      <template shadowrootmode=open shadowrootclonable>
+        <div id=inner_host>
+          <template shadowrootmode=open shadowrootclonable>
+            <style>
+              @keyframes anim2 {
+                from { z-index: 100; }
+                to { z-index: 100; }
+              }
+              .target {
+                animation: anim2 10s linear;
+                animation-trigger: --trigger play;
+              }
+            </style>
+            <div class=target></div>
+          </template>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_scoped_ancestor);
+    const target = main.querySelector('#outer_host').shadowRoot.querySelector('#inner_host').shadowRoot.querySelector('.target');
+    await assert_uses_auto_trigger(target);
+  }, 'Animation inside shadow DOM can see trigger defined by the ancestor DOM');
+</script>
+
+<template id=trigger_moved_into_host>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-trigger: --trigger play;
+    }
+    main > .source {
+      timeline-trigger: --trigger auto;
+    }
+    .host:not(.switched) {
+      timeline-trigger: --trigger none;
+    }
+  </style>
+  <div class=source>
+    <div class=host>
+      <template shadowrootmode=open shadowrootclonable>
+        <style>
+          :host {
+            timeline-trigger: --trigger none;
+          }
+        </style>
+        <slot></slot>
+      </template>
+      <div class=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_moved_into_host);
+    const target = main.querySelector('.target');
+    await assert_not_triggered(target);
+    main.querySelector('.host').classList.add('switched');
+    await assert_uses_auto_trigger(target);
+  }, 'Outer animation stops using a trigger once it is defined by :host');
+</script>
+
+<template id=trigger_moved_out_of_host>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-trigger: --trigger play;
+    }
+    main > .source {
+      timeline-trigger: --trigger none;
+    }
+    .host.switched {
+      timeline-trigger: --trigger auto;
+    }
+  </style>
+  <div class=source>
+    <div class=host>
+      <template shadowrootmode=open shadowrootclonable>
+        <style>
+          :host {
+            timeline-trigger: --trigger auto;
+          }
+        </style>
+        <slot></slot>
+      </template>
+      <div class=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, trigger_moved_out_of_host);
+    const target = main.querySelector('.target');
+    await assert_not_triggered(target);
+    main.querySelector('.host').classList.add('switched');
+    await assert_uses_auto_trigger(target);
+  }, 'Outer animation starts using a trigger once it is no longer defined by :host');
+</script>

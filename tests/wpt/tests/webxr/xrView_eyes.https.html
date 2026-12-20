@@ -7,8 +7,8 @@
 
 <script>
 
-let immersiveTestName = "XRView.eye is correct for immersive sessions";
-let nonImmersiveTestName = "XRView.eye is correct for non-immersive sessions";
+let immersiveTestName = "XRView.eye and XRView.index are correct for immersive sessions";
+let nonImmersiveTestName = "XRView.eye and XRView.index are correct for non-immersive sessions";
 
 let fakeDeviceInitParams = TRACKED_IMMERSIVE_DEVICE;
 
@@ -22,11 +22,14 @@ let testFunction = function(session, fakeDeviceController, t) {
         // An inline session should report a single view with an eye type "none".
         assert_equals(viewer_pose.views.length, 1);
         assert_equals(viewer_pose.views[0].eye, "none");
+        assert_equals(viewer_pose.views[0].index, 0);
       } else {
         // An immersive session should report a two views with a left and right eye.
         assert_equals(viewer_pose.views.length, 2);
         assert_equals(viewer_pose.views[0].eye, "left");
         assert_equals(viewer_pose.views[1].eye, "right");
+        assert_equals(viewer_pose.views[0].index, 0);
+        assert_equals(viewer_pose.views[1].index, 1);
       }
 
       // Finished test.

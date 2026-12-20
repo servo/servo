@@ -135,9 +135,9 @@ def preprocess_stash_action(request, response):
         value = stash.take(key=key, path=path)
         return False
     elif action == b"check-scheme":
+        stash.take(key=key, path=path)
         scheme = urlsplit(request.url).scheme
         if scheme in [u"https", u"wss"]:
-            stash.take(key=key, path=path)
             stash.put(key=key, value=u"upgraded", path=path)
         return False
     elif action == b"take":

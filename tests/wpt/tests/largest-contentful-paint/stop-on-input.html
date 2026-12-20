@@ -1,0 +1,54 @@
+<!DOCTYPE HTML>
+<meta charset=utf-8>
+<title>Largest Contentful Paint: a mouse click stops observation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/largest-contentful-paint-helpers.js"></script>
+<link rel="author" title="Shubham Gupta" href="mailto:shubhamg13.work@gmail.com">
+<body>
+<button type="button" id="target">Click me</button>
+<script>
+setup({"hide_test_state": true});
+
+promise_test(async t => {
+  assert_implements(window.LargestContentfulPaint,
+                    "LargestContentfulPaint is not implemented");
+
+  // Paint a first image and wait for its entry, so the page has an LCP
+  // candidate before the input.
+  const firstUrl = new URL('/images/blue.png', location.href).href;
+  const firstEntryPromise = observeLCP({url: firstUrl});
+  const firstImage = new Image();
+  firstImage.src = firstUrl;
+  firstImage.id = 'first';
+  document.body.appendChild(firstImage);
+  await withTimeout(t, firstEntryPromise,
+      'No LCP entry observed for the first image');
+
+  // A trusted input event sets the "has dispatched input event" flag, which
+  // stops LCP from reporting new candidates.
+  await test_driver.click(document.getElementById('target'));
+  await raf();
+  await raf();
+
+  // A larger image would be a new LCP candidate if observation had not
+  // stopped.
+  const largerUrl = new URL('/images/lcp-256x256.png', location.href).href;
+  const lateEntryPromise = observeLCP({url: largerUrl});
+
+  const largerImage = new Image();
+  largerImage.src = largerUrl;
+  largerImage.id = 'larger';
+  document.body.appendChild(largerImage);
+  await largerImage.decode();
+
+  // Give the browser time to paint the image and report an entry, if any.
+  await promise_rejects_dom(t, 'TimeoutError',
+      withTimeout(t, lateEntryPromise,
+          'No LCP entry should be observed after a mouse click', 500),
+      'No LCP entry should be observed after a mouse click');
+}, 'A trusted mouse click stops LargestContentfulPaint observation.');
+</script>
+</body>

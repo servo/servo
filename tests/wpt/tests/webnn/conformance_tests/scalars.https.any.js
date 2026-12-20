@@ -16,7 +16,9 @@ promise_setup(async () => {
   mlContext = await navigator.ml.createContext(contextOptions);
 });
 
-promise_test(async () => {
+add_completion_callback(() => mlContext && mlContext.destroy());
+
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand = builder.input('input', {dataType: 'int32', shape: []});
   const constantOperand = builder.constant(
@@ -28,6 +30,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'int32', shape: [4], readable: true}),
     builder.build({'output': addOperand})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   mlContext.writeTensor(inputTensor, Int32Array.from([4]));
   mlContext.dispatch(mlGraph, {'input': inputTensor}, {'output': outputTensor});
@@ -36,7 +39,7 @@ promise_test(async () => {
       Int32Array.from([7, 6, 5, 11]));
 }, 'scalar input');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand = builder.input('input', {dataType: 'float32', shape: []});
   const constantOperand = builder.constant(
@@ -48,6 +51,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'float32', shape: [], readable: true}),
     builder.build({'output': addOperand})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   mlContext.writeTensor(inputTensor, Float32Array.from([4]));
 
@@ -58,7 +62,7 @@ promise_test(async () => {
       Float32Array.from([7]));
 }, 'float32 scalar input, constant, and output');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand = builder.input('input', {dataType: 'int32', shape: []});
   const constantOperand =
@@ -70,6 +74,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'int32', shape: [], readable: true}),
     builder.build({'output': addOperand})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   mlContext.writeTensor(inputTensor, Int32Array.from([4]));
   mlContext.dispatch(mlGraph, {'input': inputTensor}, {'output': outputTensor});
@@ -79,7 +84,7 @@ promise_test(async () => {
 }, 'int32 scalar input, constant, and output');
 
 // Tests for constant(type, value)
-promise_test(async () => {
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand = builder.input('input', {dataType: 'float32', shape: []});
   const constantOperand = builder.constant('float32', 3.0);
@@ -90,6 +95,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'float32', shape: [], readable: true}),
     builder.build({'output': addOperand})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   mlContext.writeTensor(inputTensor, Float32Array.from([2.0]));
   mlContext.dispatch(mlGraph, {'input': inputTensor}, {'output': outputTensor});
@@ -98,7 +104,7 @@ promise_test(async () => {
   assert_array_equals(result, Float32Array.from([5.0]));
 }, 'scalar constant created with constant(type, value) - float32');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand = builder.input('input', {dataType: 'int32', shape: []});
   const constantOperand = builder.constant('int32', 42);
@@ -109,6 +115,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'int32', shape: [], readable: true}),
     builder.build({'output': mulOperand})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   mlContext.writeTensor(inputTensor, Int32Array.from([3]));
   mlContext.dispatch(mlGraph, {'input': inputTensor}, {'output': outputTensor});
@@ -117,7 +124,7 @@ promise_test(async () => {
       Int32Array.from([126]));
 }, 'scalar constant created with constant(type, value) - int32');
 
-promise_test(async () => {
+promise_test(async (t) => {
   const builder = new MLGraphBuilder(mlContext);
   const inputOperand = builder.input('input', {dataType: 'float16', shape: [3]});
   const zeroConstant = builder.constant('float16', 2.0);
@@ -132,6 +139,7 @@ promise_test(async () => {
     mlContext.createTensor({dataType: 'float16', shape: [3], readable: true}),
     builder.build({'output': addResult})
   ]);
+  t.add_cleanup(() => mlGraph.destroy());
 
   mlContext.writeTensor(inputTensor, Float16Array.from([1.0, 2.0, 3.0]));
   mlContext.dispatch(mlGraph, {'input': inputTensor}, {'output': outputTensor});

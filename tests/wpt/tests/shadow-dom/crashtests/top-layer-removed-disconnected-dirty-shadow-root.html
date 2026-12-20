@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://crbug.com/591294372">
+
+<div style="content-visibility: auto">locked</div>
+<div id="host">
+  <dialog id="d1" popover="manual"></dialog>
+  <dialog id="d2" popover="manual"></dialog>
+</div>
+<script>
+const host = document.getElementById('host');
+const sr = host.attachShadow({mode: 'open'});
+sr.innerHTML = '<slot></slot>';
+document.getElementById('d1').showPopover();
+document.getElementById('d2').showPopover();
+document.body.offsetTop;
+
+host.appendChild(document.createElement('span'));
+host.remove();
+</script>

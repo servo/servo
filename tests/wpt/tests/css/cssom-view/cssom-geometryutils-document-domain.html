@@ -1,0 +1,28 @@
+<!doctype html>
+<title>GeometryUtils checks origins even after document.domain is set</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#check-the-documents-for-coordinate-conversion">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  const frame = document.createElement("iframe");
+  t.add_cleanup(() => frame.remove());
+  const loaded = new Promise(resolve => frame.onload = resolve);
+  frame.src = get_host_info().HTTP_ORIGIN_WITH_DIFFERENT_PORT +
+    "/common/domain-setter.sub.html?pipe=header(Origin-Agent-Cluster,?0)";
+  document.body.appendChild(frame);
+  await loaded;
+
+  // Setting document.domain on both sides permits DOM access across ports.
+  document.domain = location.hostname;
+  const other = frame.contentWindow.document;
+  assert_not_equals(other.location.origin, location.origin);
+
+  assert_throws_dom("SecurityError", () => document.getBoxQuads({relativeTo: other}));
+  assert_throws_dom("SecurityError", () => document.convertPointFromNode({}, other));
+  assert_throws_dom("SecurityError", () => document.convertRectFromNode(new DOMRect(), other));
+  assert_throws_dom("SecurityError", () => document.convertQuadFromNode(new DOMQuad(), other));
+}, "Relaxing document.domain does not allow cross-origin geometry conversions");
+</script>

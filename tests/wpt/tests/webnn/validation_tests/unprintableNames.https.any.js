@@ -16,7 +16,8 @@ promise_setup(async () => {
   mlContext = await navigator.ml.createContext(contextOptions);
 });
 
-promise_test(async () => {
+promise_test(async (t) => {
+  t.add_cleanup(() => mlContext.destroy());
   const operandDescriptor = {
     dataType: 'float32',
     shape: [1],
@@ -29,6 +30,7 @@ promise_test(async () => {
       builder.constant(operandDescriptor, Float32Array.from([2]));
   const outputOperand = builder.mul(inputOperand, constantOperand);
   const mlGraph = await builder.build({'output\x00tensor': outputOperand});
+  t.add_cleanup(() => mlGraph.destroy());
 
   const [inputTensor, outputTensor] = await Promise.all([
     mlContext.createTensor({dataType: 'float32', shape: [1], writable: true}),

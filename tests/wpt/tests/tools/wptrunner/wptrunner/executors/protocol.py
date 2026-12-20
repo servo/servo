@@ -578,6 +578,29 @@ class BidiBluetoothProtocolPart(ProtocolPart):
         """
         pass
 
+
+class BidiBrowserProtocolPart(ProtocolPart):
+    """Protocol part for browser"""
+    __metaclass__ = ABCMeta
+    name = "bidi_browser"
+
+    @abstractmethod
+    async def set_file_dialog_behavior(
+        self,
+        file_dialog_behavior: Optional[Mapping[str, Any]],
+        user_contexts: Union[List[str], "Undefined"],
+    ) -> None:
+        """
+        Pre-configures how file and directory picker dialogs are handled.
+        :param file_dialog_behavior: The file dialog behavior to set
+        (`{"type": "accept", "paths": [...]}`, `{"type": "dismiss"}`, or
+        `None` to restore the default behavior).
+        :param user_contexts: Optional list of user context IDs to scope the
+        behavior to, or `UNDEFINED` to apply globally.
+        """
+        pass
+
+
 class BidiBrowsingContextProtocolPart(ProtocolPart):
     """Protocol part for managing BiDi events"""
     __metaclass__ = ABCMeta

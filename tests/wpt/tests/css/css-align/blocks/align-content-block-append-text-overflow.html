@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Box Alignment: align-content after appending text that overflows the box</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#distribution-block">
+<link rel="match" href="align-content-block-append-text-overflow-ref.html">
+<meta name="assert" content="Appending text that makes the content of an aligned block container overflow it aligns the content to the start, as safe alignment does.">
+<style>
+.container {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 40px;
+  font: 20px/20px monospace;
+  white-space: pre;
+}
+</style>
+<div class="container" style="align-content: center">X
+X
+X
+X</div>
+<div class="container" style="align-content: end">X
+X
+X
+X</div>
+<script>
+const containers = document.querySelectorAll(".container");
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.appendData("\nX");
+document.body.offsetHeight;
+for (const container of containers)
+  container.firstChild.appendData("\nX");
+</script>

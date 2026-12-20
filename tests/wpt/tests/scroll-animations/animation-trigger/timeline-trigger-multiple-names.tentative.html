@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <link rel="help" href="https://drafts.csswg.org/css-animations-2/#timeline-triggers">
+    <script src="/resources/testharness.js"></script>
+    <script src="/resources/testharnessreport.js"></script>
+    <script src="/web-animations/testcommon.js"></script>
+    <script src="/dom/events/scrolling/scroll_support.js"></script>
+    <script src="support/support.js"></script>
+    <script src="support/trigger-scope-support.js"></script>
+  </head>
+  <body>
+    <style>
+      @keyframes expand {
+        from { transform: scaleX(1) }
+        to { transform: scaleX(2) }
+      }
+      .scroller {
+        overflow-y: scroll;
+        height: 200px;
+        width: 200px;
+        border: solid 1px;
+        display: block;
+      }
+      .long {
+        width: 50%;
+        height: 100%;
+      }
+      .source {
+        height: 100px;
+        width: 100px;
+        background-color: blue;
+      }
+      .target {
+        background-color: red;
+        height: 20px;
+        width: 100px;
+        animation: expand linear 1s both;
+      }
+
+      /* A single element declares several named triggers, using the shorthand. */
+      #source-shorthand {
+        timeline-trigger: --sh-first view() contain, --sh-second view() contain, --sh-third view() contain;
+      }
+      #shorthand-first { animation-trigger: --sh-first play-forwards play-backwards; }
+      #shorthand-second { animation-trigger: --sh-second play-forwards play-backwards; }
+      #shorthand-third { animation-trigger: --sh-third play-forwards play-backwards; }
+
+      /* The same, using the longhands. */
+      #source-longhands {
+        timeline-trigger-name: --lh-first, --lh-second, --lh-third;
+        timeline-trigger-source: view(), view(), view();
+        timeline-trigger-activation-range: contain, contain, contain;
+      }
+      #longhands-first { animation-trigger: --lh-first play-forwards play-backwards; }
+      #longhands-second { animation-trigger: --lh-second play-forwards play-backwards; }
+      #longhands-third { animation-trigger: --lh-third play-forwards play-backwards; }
+    </style>
+
+    <div id="scroller-shorthand" class="scroller">
+      <div class="long"></div>
+      <div id="source-shorthand" class="source">SOURCE</div>
+      <div class="long"></div>
+    </div>
+    <div id="shorthand-first" class="target">First</div>
+    <div id="shorthand-second" class="target">Second</div>
+    <div id="shorthand-third" class="target">Third</div>
+
+    <div id="scroller-longhands" class="scroller">
+      <div class="long"></div>
+      <div id="source-longhands" class="source">SOURCE</div>
+      <div class="long"></div>
+    </div>
+    <div id="longhands-first" class="target">First</div>
+    <div id="longhands-second" class="target">Second</div>
+    <div id="longhands-third" class="target">Third</div>
+
+    <script>
+      const testMultipleNames = async (scroller, source, targets) => {
+        assertAnimationTriggerSupport();
+
+        for (const target of targets)
+          assert_element_animation_state(target, "paused");
+
+        await runAndWaitForTriggerResponse(() => {
+          source.scrollIntoView({block: "center"});
+        });
+        assert_greater_than(scroller.scrollTop, 0, "did scroll");
+
+        // Every named trigger declared on the source must have been created,
+        // not only the first one.
+        for (const target of targets)
+          assert_element_animation_state(target, "running");
+      };
+
+      const byId = (...ids) => ids.map((id) => document.getElementById(id));
+
+      promise_test(async () => {
+        const [scroller, source] = byId("scroller-shorthand", "source-shorthand");
+        await testMultipleNames(scroller, source,
+            byId("shorthand-first", "shorthand-second", "shorthand-third"));
+      }, "Every trigger named in the timeline-trigger shorthand triggers its " +
+         "animations.");
+
+      promise_test(async () => {
+        const [scroller, source] = byId("scroller-longhands", "source-longhands");
+        await testMultipleNames(scroller, source,
+            byId("longhands-first", "longhands-second", "longhands-third"));
+      }, "Every trigger named in the timeline-trigger-name longhand triggers " +
+         "its animations.");
+    </script>
+  </body>
+</html>

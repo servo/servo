@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0;
+    font-size: 0;
+  }
+  .grid {
+    display: inline-grid;
+    grid-template-rows: 40px 40px 40px;
+    grid-template-columns: 120px;
+    row-gap: 10px;
+    background: lightgray;
+    margin: 4px;
+    vertical-align: top;
+  }
+  .subgrid {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    background: lightblue;
+  }
+  .lane {
+    display: flex;
+    gap: 10px;
+  }
+  .center-slot {
+    flex-grow: 1;
+    display: flex;
+    justify-content: center;
+  }
+  .a { width: 30px; background: coral; }
+  .b { width: 120px; background: teal; }
+  .c { width: 20px; background: gold; }
+  .d { background: purple; }
+  .e { background: green; }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid">
+      <div class="lane">
+        <div class="a"></div>
+        <div class="e" style="flex-grow: 1;"></div>
+      </div>
+      <div class="lane">
+        <div class="b"></div>
+      </div>
+      <div class="lane">
+        <div class="c"></div>
+        <div class="d" style="flex-grow: 1;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid">
+      <div class="lane">
+        <div class="a"></div>
+        <div class="center-slot"><div class="e" style="width: 20px;"></div></div>
+      </div>
+      <div class="lane">
+        <div class="b"></div>
+      </div>
+      <div class="lane">
+        <div class="c"></div>
+        <div class="center-slot"><div class="d" style="width: 30px;"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid">
+      <div class="lane">
+        <div class="a"></div>
+        <div class="e" style="width: 20px; margin-left: auto;"></div>
+      </div>
+      <div class="lane">
+        <div class="b"></div>
+      </div>
+      <div class="lane">
+        <div class="c"></div>
+        <div class="d" style="width: 30px;"></div>
+      </div>
+    </div>
+  </div>
+</body>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150" viewBox="0 0 150 150">
+  <defs>
+    <!-- Filter region covers the expanded [-60, 210] box -->
+    <filter id="ref-duplicate" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="15" />
+      <feConvolveMatrix order="3" kernelMatrix="0 0 0 0 1 0 0 0 0"/>
+    </filter>
+    <clipPath id="clip-150">
+      <rect x="0" y="0" width="150" height="150" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#clip-150)" filter="url(#ref-duplicate)">
+    <!-- Left half extended left (-60 to 75), top (-60), and bottom (210) -->
+    <rect x="-60" y="-60" width="135" height="270" fill="#ff3b30" />
+    <!-- Right half extended right (75 to 210), top (-60), and bottom (210) -->
+    <rect x="75" y="-60" width="135" height="270" fill="#007aff" />
+  </g>
+</svg>

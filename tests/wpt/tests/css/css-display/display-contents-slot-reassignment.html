@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<title>CSS Display: re-slotting display:contents and display:inline updates child display</title>
+<link rel="help" href="https://drafts.csswg.org/css-display/#valdef-display-contents">
+<link rel="help" href="https://drafts.csswg.org/css-display/#blockify">
+<link rel="help" href="https://drafts.csswg.org/css-display/#inlinify">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div>
+  <template shadowrootmode="open">
+    <slot name="block"></slot>
+    <div style="display: flex"><slot name="flex"></slot></div>
+    <div style="display: grid"><slot name="grid"></slot></div>
+    <div style="display: ruby"><slot name="ruby"></slot></div>
+  </template>
+  <div id="contents" slot="block" style="display: contents">
+    <span id="inline_child"></span>
+    <div id="block_child"></div>
+  </div>
+  <span id="inline_wrapper" slot="block" style="display: inline">
+    <div id="ruby_child"></div>
+  </span>
+</div>
+<script>
+test(() => {
+  assert_equals(getComputedStyle(inline_child).display, "inline");
+  contents.slot = "flex";
+  assert_equals(getComputedStyle(inline_child).display, "block");
+  contents.slot = "block";
+  assert_equals(getComputedStyle(inline_child).display, "inline");
+  contents.slot = "grid";
+  assert_equals(getComputedStyle(inline_child).display, "block");
+  contents.slot = "block";
+  assert_equals(getComputedStyle(inline_child).display, "inline");
+}, "Re-slotting display:contents between block, flex, and grid updates child blockification");
+
+test(() => {
+  assert_equals(getComputedStyle(block_child).display, "block");
+  assert_equals(getComputedStyle(ruby_child).display, "block");
+  contents.slot = "ruby";
+  inline_wrapper.slot = "ruby";
+  assert_equals(getComputedStyle(block_child).display, "inline-block");
+  assert_equals(getComputedStyle(ruby_child).display, "inline-block");
+  contents.slot = "block";
+  inline_wrapper.slot = "block";
+  assert_equals(getComputedStyle(block_child).display, "block");
+  assert_equals(getComputedStyle(ruby_child).display, "block");
+}, "Re-slotting display:contents and display:inline between block and ruby updates child inlinification");
+</script>

@@ -1,17 +1,25 @@
 <meta charset="utf-8">
-<title>CSS Selectors: class prefix selector always matches case-sensitively, even in quirks mode</title>
+<title>CSS Selectors: class prefix selector matches ASCII case-insensitively in quirks mode, like a class selector</title>
 <link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
 <link rel="help" href="https://drafts.csswg.org/selectors-5/#class-prefix">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14787">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
+<style>
+  .FOO-* { color: rgb(0, 128, 0); }
+</style>
 <div id="log"></div>
 <div id="target1" class="foo-bar"></div>
 <div id="target2" class="FOO-bar"></div>
 <div id="target3" class="FOO"></div>
+<div id="target4" class="Foo--bar"></div>
+<div id="target5" class="foo"></div>
 <script>
 const target1 = document.getElementById('target1');
 const target2 = document.getElementById('target2');
 const target3 = document.getElementById('target3');
+const target4 = document.getElementById('target4');
+const target5 = document.getElementById('target5');
 
 test(() => {
   assert_equals(document.compatMode, 'BackCompat');
@@ -20,17 +28,34 @@ test(() => {
 test(() => {
   assert_true(target3.matches('.FOO'));
   assert_true(target3.matches('.foo'));
-}, 'sanity check: a regular class selector matches case-insensitively in quirks mode, regardless of the case used in the selector or the markup');
+}, 'sanity check: a regular class selector matches case-insensitively in quirks mode');
 
 test(() => {
   assert_true(target1.matches('.foo-*'));
-}, 'class="foo-bar" matches .foo-* in quirks mode');
+  assert_true(target1.matches('.FOO-*'));
+  assert_true(target1.matches('.Foo-*'));
+}, 'class="foo-bar" matches .foo-*, .FOO-* and .Foo-* in quirks mode');
 
 test(() => {
   assert_true(target2.matches('.foo-*'));
-}, 'class="FOO-bar" matches .foo-* in quirks mode (the class attribute value itself is ASCII-lowercased by the quirks mode class-matching quirk)');
+  assert_true(target2.matches('.FOO-*'));
+  assert_true(target2.matches('.Foo-*'));
+}, 'class="FOO-bar" matches .foo-*, .FOO-* and .Foo-* in quirks mode');
 
 test(() => {
-  assert_false(target2.matches('.FOO-*'));
-}, 'class="FOO-bar" does not match .FOO-* in quirks mode: unlike a regular class selector, the class prefix selector itself is never case-folded, so writing it in a different case than the (quirks-mode-lowercased) class attribute never matches');
+  assert_false(target4.matches('.foo-*'));
+  assert_false(target4.matches('.FOO-*'));
+  assert_false(target5.matches('.foo-*'));
+  assert_false(target5.matches('.FOO-*'));
+}, 'case-insensitive matching in quirks mode does not change which class names a class prefix selector matches');
+
+test(() => {
+  assert_array_equals(document.querySelectorAll('.Foo-*'), [target1, target2]);
+}, 'querySelectorAll() with a class prefix selector matches case-insensitively in quirks mode');
+
+test(() => {
+  assert_equals(getComputedStyle(target1).color, 'rgb(0, 128, 0)');
+  assert_equals(getComputedStyle(target2).color, 'rgb(0, 128, 0)');
+  assert_not_equals(getComputedStyle(target5).color, 'rgb(0, 128, 0)');
+}, 'a class prefix selector in a style sheet matches case-insensitively in quirks mode');
 </script>

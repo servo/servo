@@ -6,13 +6,12 @@
     <style type="text/css">
       <![CDATA[
       div {
+        /* Match background image sampling without using round to size the tiles. */
+        background-image: url("support/rectangle-96x60.png");
+        background-repeat: repeat;
+        background-size: 84px 53px;
         height: 212px;
         width: 252px;
-      }
-      div > img {
-        float: left;
-        height: 53px;
-        width: 84px;
       }
       ]]>
     </style>
@@ -21,19 +20,6 @@
     <p><img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/></p>
     <p>Test passes if the above image repeats in the below rectangle 12 times exactly: 3 columns, 4 rows. The top border of the containing rectangle should be orange, the right border yellow, the bottom border green, and the left border blue.</p>
     <p>Test fails if the above image repeats in below rectangle less than 12 times, with partial images lining the right and the bottom.</p>
-    <div>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-      <img src="support/rectangle-96x60.png" alt="Image download support must be enabled"/>
-    </div>
+    <div></div>
   </body>
 </html>

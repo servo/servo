@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<title>Prefetch status wait utility lifecycle</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="/common/utils.js"></script>
+<script src="resources/utils.sub.js"></script>
+<script>
+"use strict";
+
+function mockPrefetchHook(t) {
+  const api = test_driver.bidi.speculation.prefetch_status_updated;
+  const {on, subscribe} = api;
+  let handler = null;
+  const state = {
+    unsubscribed: 0,
+    emit(url, status) {
+      const event = {url: new URL(url, location.href).href, status};
+      if (handler) {
+        handler(event);
+      }
+      return event;
+    },
+    get listening() {
+      return handler !== null;
+    },
+  };
+  api.on = callback => {
+    assert_equals(handler, null);
+    handler = callback;
+    return () => { handler = null; };
+  };
+  api.subscribe = async options => {
+    assert_equals(options.contexts, null);
+    return async () => { ++state.unsubscribed; };
+  };
+  t.add_cleanup(() => {
+    api.on = on;
+    api.subscribe = subscribe;
+  });
+  return state;
+}
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const agent = new PrefetchAgent(token(), t);
+  const url = agent.getExecutorURL({page: 2});
+  let expected;
+  agent.execute_script = () => {
+    assert_true(hook.listening);
+    hook.emit(url, 'pending');
+    expected = hook.emit(url, 'ready');
+    hook.emit(url, 'success');
+    return Promise.resolve();
+  };
+  assert_equals(await agent.forceSinglePrefetchAndWaitForStatus(url), expected);
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "Rapid pending, ready and success events are observed before insertion returns");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const agent = new PrefetchAgent(token(), t);
+  const url = agent.getExecutorURL({page: 2});
+  agent.execute_script = () => {
+    hook.emit(url, 'failure');
+    return new Promise(() => {});
+  };
+  await promise_rejects_js(
+      t, Error, agent.forceSinglePrefetchAndWaitForStatus(url));
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "An early failure rejects even while the insertion response is pending");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  let expire;
+  const agent = new PrefetchAgent(token(), {
+    get_signal: () => t.get_signal(),
+    step_timeout: callback => { expire = callback; },
+  });
+  agent.execute_script = () => {
+    expire();
+    return new Promise(() => {});
+  };
+  await promise_rejects_js(
+      t, Error, agent.forceSinglePrefetchAndWaitForStatus(agent.getExecutorURL()));
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "The trigger deadline rejects even while the insertion response is pending");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const timers = new Map();
+  const agent = new PrefetchAgent(token(), {
+    get_signal: () => t.get_signal(),
+    step_timeout: (callback, delay) => { timers.set(delay, callback); },
+  });
+  let finishInsertion;
+  const insertion = new Promise(resolve => { finishInsertion = resolve; });
+  agent.execute_script = () => insertion;
+  const result = agent.forceSinglePrefetchAndWaitForStatus(agent.getExecutorURL());
+  const rejected = promise_rejects_js(t, Error, result);
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_true(timers.has(PREFETCH_TRIGGER_TIMEOUT_MS));
+  assert_false(timers.has(PREFETCH_STATUS_UPDATE_TIMEOUT_MS));
+  finishInsertion();
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_true(timers.has(PREFETCH_STATUS_UPDATE_TIMEOUT_MS));
+  timers.get(PREFETCH_STATUS_UPDATE_TIMEOUT_MS)();
+  await rejected;
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "The event deadline starts only after the insertion response arrives");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  let expire;
+  const agent = new PrefetchAgent(token(), {
+    get_signal: () => t.get_signal(),
+    step_timeout: callback => { expire = callback; },
+  });
+  const url = agent.getExecutorURL();
+  agent.execute_script = () => {
+    hook.emit(url, 'ready');
+    expire();
+    return new Promise(() => {});
+  };
+  await promise_rejects_js(t, Error, agent.forceSinglePrefetchAndWaitForStatus(url));
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "The trigger deadline still applies after an early ready event");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const timers = new Map();
+  const agent = new PrefetchAgent(token(), {
+    get_signal: () => t.get_signal(),
+    step_timeout: (callback, delay) => { timers.set(delay, callback); },
+  });
+  const url = agent.getExecutorURL();
+  let expected;
+  agent.execute_script = () => {
+    expected = hook.emit(url, 'ready');
+    return Promise.resolve();
+  };
+  assert_equals(await agent.forceSinglePrefetchAndWaitForStatus(url), expected);
+  assert_false(timers.has(PREFETCH_STATUS_UPDATE_TIMEOUT_MS));
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "An early ready event does not leave a late event timer behind");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const agent = new PrefetchAgent(token(), t);
+  const error = new Error("Insertion failed");
+  agent.execute_script = () => Promise.reject(error);
+  await promise_rejects_exactly(
+      t, error,
+      agent.forceSinglePrefetchAndWaitForStatus(agent.getExecutorURL()));
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "Insertion rejection cancels the status listener and unsubscribes");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const agent = new PrefetchAgent(token(), t);
+  const error = new Error("Synchronous insertion failure");
+  agent.execute_script = () => { throw error; };
+  await promise_rejects_exactly(
+      t, error,
+      agent.forceSinglePrefetchAndWaitForStatus(agent.getExecutorURL()));
+  assert_false(hook.listening);
+  assert_equals(hook.unsubscribed, 1);
+}, "A synchronous trigger exception also cancels the status wait");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const agent = new PrefetchAgent(token(), t);
+  const url = agent.getExecutorURL();
+  let finishInsertion;
+  const insertion = new Promise(resolve => { finishInsertion = resolve; });
+  let expected;
+  agent.execute_script = () => {
+    expected = hook.emit(url, 'ready');
+    return insertion;
+  };
+  let completed = false;
+  const result = agent.forceSinglePrefetchAndWaitForStatus(url).then(event => {
+    completed = true;
+    return event;
+  });
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  assert_false(completed);
+  assert_equals(hook.unsubscribed, 0);
+  finishInsertion();
+  assert_equals(await result, expected);
+  assert_equals(hook.unsubscribed, 1);
+}, "A ready event does not let the wrapper finish before insertion completes");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const url = new URL("resources/executor.sub.html?target", location.href);
+  const result = waitForPrefetchStatus(t, url);
+  hook.emit("resources/executor.sub.html?other", 'failure');
+  hook.emit(url, 'pending');
+  assert_true(hook.listening);
+  const expected = hook.emit(url, 'ready');
+  assert_equals(await result, expected);
+  assert_false(hook.listening);
+}, "Only the requested URL and status settle the wait");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const result = waitForPrefetchStatus(t, null, PRELOADING_STATUS.FAILURE);
+  const expected = hook.emit("resources/executor.sub.html", 'failure');
+  assert_equals(await result, expected);
+  assert_false(hook.listening);
+}, "An expected failure resolves the wait");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  let expire;
+  const waitTest = {
+    get_signal: () => t.get_signal(),
+    step_timeout: callback => { expire = callback; },
+  };
+  const result = waitForPrefetchStatus(waitTest, null);
+  expire();
+  await promise_rejects_js(t, Error, result);
+  assert_false(hook.listening);
+}, "A missing event rejects and removes the listener");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const controller = new AbortController();
+  const result = waitForPrefetchStatus(t, null, undefined, controller.signal);
+  controller.abort();
+  await promise_rejects_dom(t, 'AbortError', result);
+  assert_false(hook.listening);
+}, "Aborting a wait removes its listener");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const controller = new AbortController();
+  const triggerController = new AbortController();
+  const waitTest = {
+    get_signal: () => controller.signal,
+    step_timeout: t.step_timeout.bind(t),
+  };
+  const result = waitForPrefetchStatus(
+      waitTest, null, undefined, triggerController.signal);
+  controller.abort("Test cleanup");
+  await promise_rejects_dom(t, 'AbortError', result);
+  assert_false(hook.listening);
+}, "Test cleanup cancels a wait with a separate trigger signal");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const error = new Error("Subscription connection failed");
+  test_driver.bidi.speculation.prefetch_status_updated.subscribe =
+      () => Promise.reject(error);
+  const agent = new PrefetchAgent(token(), t);
+  agent.execute_script = () => { assert_unreached("Must not trigger prefetch"); };
+  await promise_rejects_exactly(
+      t, error,
+      agent.forceSinglePrefetchAndWaitForStatus(agent.getExecutorURL()));
+  assert_false(hook.listening);
+}, "Subscription errors other than the unsupported action are propagated");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  const error = 'error: Action bidi.session.subscribe invalid argument';
+  test_driver.bidi.speculation.prefetch_status_updated.subscribe =
+      () => Promise.reject(error);
+  const agent = new PrefetchAgent(token(), t);
+  agent.execute_script = () => { assert_unreached("Must not trigger prefetch"); };
+  await promise_rejects_exactly(
+      t, error,
+      agent.forceSinglePrefetchAndWaitForStatus(agent.getExecutorURL()));
+  assert_false(hook.listening);
+}, "Invalid subscription arguments do not use the unsupported-action fallback");
+
+promise_test(async t => {
+  const hook = mockPrefetchHook(t);
+  test_driver.bidi.speculation.prefetch_status_updated.subscribe =
+      () => Promise.reject(
+          'error: Action bidi.session.subscribe not implemented');
+  let triggered = false;
+  let waited = false;
+  const agent = new PrefetchAgent(token(), {
+    get_signal: () => t.get_signal(),
+    step_timeout: callback => {
+      waited = true;
+      callback();
+    },
+  });
+  agent.execute_script = async () => { triggered = true; };
+  await agent.forceSinglePrefetchAndWaitForStatus(agent.getExecutorURL());
+  assert_true(triggered);
+  assert_true(waited);
+  assert_false(hook.listening);
+}, "Only unsupported subscriptions use the existing timeout fallback");
+</script>

@@ -50,13 +50,18 @@
 </div>
 
 <script>
+// Height of the horizontal scrollbar (if scrollbars are displayed)
+const scrollerHeight = 200 - scroller.clientHeight;
+
 promise_test(async () => {
   await waitUntilNextAnimationFrame();
   assert_fallback_position(abspos, anchor, 'bottom');
 });
 
 promise_test(async () => {
-  scroller.scrollTop = -116;
+  // Scroll such that if #abspos is positioned at bottom, it'll intersect the edge of #cb.
+  // Hence it'll switch to be positioned on top.
+  scroller.scrollTop = -100 - scrollerHeight - 1;
   await waitUntilNextAnimationFrame();
   await waitUntilNextAnimationFrame();
   await waitUntilNextAnimationFrame();

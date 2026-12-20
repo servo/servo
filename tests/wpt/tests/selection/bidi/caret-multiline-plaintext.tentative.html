@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="timeout" content="long">
+<meta name="variant" content="?same-line">
+<meta name="variant" content="?blank-line">
+<meta name="variant" content="?digit-line">
+<meta name="variant" content="?opposite-script">
 <title>BiDi caret and selection invariants across unicode-bidi: plaintext paragraphs</title>
 <link rel="help" href="https://github.com/w3c/editing/issues/553">
 <script src="/resources/testharness.js"></script>
@@ -58,50 +62,145 @@ promise_test(async () => {
   });
 }, "Wait for document load");
 
-// Same-line mixed-script sweeps exercise the 2-visit affinity rule in visual
-// engines (where a BiDi boundary offset may be visited once per affinity).
-promise_test(async () => {
-  const [p] = setupLines(
-    "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2 abc \u05D3\u05D4\u05D5"]
-  );
-  const text = p.firstChild;
-  const endKey = pointKey(host, text, text.data.length);
-  await assertSweepNoTrap(adapter, {
-    reset: () => collapseTo(text, 0),
-    isAtTarget: s => s.focusKey === endKey,
-    dir: "left",
-    maxSteps: 16,
-    mustVisit: [{
-      label: "embedded LTR run",
-      match: s => s.focusNode === text && s.focusOffset >= 5 && s.focusOffset <= 6,
-    }],
-    label: "Same-line mixed RTL ArrowLeft sweep",
-  });
-}, "Single RTL plaintext line with embedded LTR run: ArrowLeft sweep");
+const variant = location.search.slice(1);
+if (variant === "same-line") {
+  // Same-line mixed-script sweeps exercise the 2-visit affinity rule in visual
+  // engines (where a BiDi boundary offset may be visited once per affinity).
+  promise_test(async () => {
+    const [p] = setupLines(
+      "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2 abc \u05D3\u05D4\u05D5"]
+    );
+    const text = p.firstChild;
+    const endKey = pointKey(host, text, text.data.length);
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(text, 0),
+      isAtTarget: s => s.focusKey === endKey,
+      dir: "left",
+      maxSteps: 16,
+      mustVisit: [{
+        label: "embedded LTR run",
+        match: s => s.focusNode === text && s.focusOffset >= 5 && s.focusOffset <= 6,
+      }],
+      label: "Same-line mixed RTL ArrowLeft sweep",
+    });
+  }, "Single RTL plaintext line with embedded LTR run: ArrowLeft sweep");
 
-promise_test(async () => {
-  const [p] = setupLines(
-    "ltr", "plaintext-all", ["abc \u05D0\u05D1\u05D2 def"]
-  );
-  const text = p.firstChild;
-  const endKey = pointKey(host, text, text.data.length);
-  await assertSweepNoTrap(adapter, {
-    reset: () => collapseTo(text, 0),
-    isAtTarget: s => s.focusKey === endKey,
-    dir: "right",
-    maxSteps: 16,
-    mustVisit: [{
-      label: "embedded RTL run",
-      match: s => s.focusNode === text && s.focusOffset >= 5 && s.focusOffset <= 6,
-    }],
-    label: "Same-line mixed LTR ArrowRight sweep",
-  });
-}, "Single LTR plaintext line with embedded RTL run: ArrowRight sweep");
+  promise_test(async () => {
+    const [p] = setupLines(
+      "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2 abc \u05D3\u05D4\u05D5"]
+    );
+    const text = p.firstChild;
+    const startKey = pointKey(host, text, 0);
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(text, text.data.length),
+      isAtTarget: s => s.focusKey === startKey,
+      dir: "right",
+      maxSteps: 16,
+      mustVisit: [{
+        label: "embedded LTR run",
+        match: s => s.focusNode === text && s.focusOffset >= 5 && s.focusOffset <= 6,
+      }],
+      label: "Same-line mixed RTL ArrowRight sweep",
+    });
+  }, "Single RTL plaintext line with embedded LTR run: ArrowRight sweep");
 
-for (const cls of ["plaintext-nonempty", "plaintext-all"]) {
+  promise_test(async () => {
+    const [p] = setupLines(
+      "ltr", "plaintext-all", ["abc \u05D0\u05D1\u05D2 def"]
+    );
+    const text = p.firstChild;
+    const endKey = pointKey(host, text, text.data.length);
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(text, 0),
+      isAtTarget: s => s.focusKey === endKey,
+      dir: "right",
+      maxSteps: 16,
+      mustVisit: [{
+        label: "embedded RTL run",
+        match: s => s.focusNode === text && s.focusOffset >= 5 && s.focusOffset <= 6,
+      }],
+      label: "Same-line mixed LTR ArrowRight sweep",
+    });
+  }, "Single LTR plaintext line with embedded RTL run: ArrowRight sweep");
+
+  promise_test(async () => {
+    const [p] = setupLines(
+      "ltr", "plaintext-all", ["abc \u05D0\u05D1\u05D2 def"]
+    );
+    const text = p.firstChild;
+    const startKey = pointKey(host, text, 0);
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(text, text.data.length),
+      isAtTarget: s => s.focusKey === startKey,
+      dir: "left",
+      maxSteps: 16,
+      mustVisit: [{
+        label: "embedded RTL run",
+        match: s => s.focusNode === text && s.focusOffset >= 5 && s.focusOffset <= 6,
+      }],
+      label: "Same-line mixed LTR ArrowLeft sweep",
+    });
+  }, "Single LTR plaintext line with embedded RTL run: ArrowLeft sweep");
+} else if (variant === "blank-line") {
+  for (const cls of ["plaintext-nonempty", "plaintext-all"]) {
+    promise_test(async () => {
+      const [firstP, midP, lastP] = setupLines(
+        "rtl", cls, ["\u05D0\u05D1\u05D2", "<br>", "\u05D0\u05D1\u05D2"]
+      );
+      const startText = firstP.firstChild;
+      const endText = lastP.firstChild;
+      const endKey = pointKey(host, endText, endText.data.length);
+
+      await assertSweepNoTrap(adapter, {
+        reset: () => collapseTo(startText, 0),
+        isAtTarget: s => s.focusKey === endKey,
+        dir: "left",
+        maxSteps: 16,
+        mustVisit: [{label: "blank middle paragraph", match: s => midP.contains(s.focusNode)}],
+        label: `RTL blank line (${cls}) ArrowLeft sweep`,
+      });
+    }, `RTL paragraphs separated by blank line (${cls}): plain ArrowLeft sweep`);
+
+    promise_test(async () => {
+      const [firstP, midP, lastP] = setupLines(
+        "rtl", cls, ["\u05D0\u05D1\u05D2", "<br>", "\u05D0\u05D1\u05D2"]
+      );
+      const startText = firstP.firstChild;
+      const endText = lastP.firstChild;
+      const startKey = pointKey(host, startText, 0);
+
+      await assertSweepNoTrap(adapter, {
+        reset: () => collapseTo(endText, endText.data.length),
+        isAtTarget: s => s.focusKey === startKey,
+        dir: "right",
+        maxSteps: 16,
+        mustVisit: [{label: "blank middle paragraph", match: s => midP.contains(s.focusNode)}],
+        label: `RTL blank line (${cls}) ArrowRight sweep`,
+      });
+    }, `RTL paragraphs separated by blank line (${cls}): plain ArrowRight sweep`);
+
+    promise_test(async () => {
+      const [firstP, midP, lastP] = setupLines(
+        "rtl", cls, ["\u05D0\u05D1\u05D2", "<br>", "\u05D0\u05D1\u05D2"]
+      );
+      const startText = firstP.firstChild;
+      const endText = lastP.firstChild;
+      const endKey = pointKey(host, endText, endText.data.length);
+
+      await assertShiftRoundTrip(adapter, {
+        reset: () => collapseTo(startText, 0),
+        isAtTarget: s => s.focusKey === endKey,
+        growDir: "auto",
+        maxGrowSteps: 16,
+        mustVisit: [{label: "blank middle paragraph", match: s => midP.contains(s.focusNode)}],
+        label: `RTL blank line (${cls}) Shift+Arrow round-trip`,
+      });
+    }, `RTL paragraphs separated by blank line (${cls}): Shift+Arrow round-trip`);
+  }
+} else if (variant === "digit-line") {
   promise_test(async () => {
     const [firstP, midP, lastP] = setupLines(
-      "rtl", cls, ["\u05D0\u05D1\u05D2", "<br>", "\u05D0\u05D1\u05D2"]
+      "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2", "123", "\u05D0\u05D1\u05D2"]
     );
     const startText = firstP.firstChild;
     const endText = lastP.firstChild;
@@ -111,15 +210,33 @@ for (const cls of ["plaintext-nonempty", "plaintext-all"]) {
       reset: () => collapseTo(startText, 0),
       isAtTarget: s => s.focusKey === endKey,
       dir: "left",
-      maxSteps: 16,
-      mustVisit: [{label: "blank middle paragraph", match: s => midP.contains(s.focusNode)}],
-      label: `RTL blank line (${cls}) ArrowLeft sweep`,
+      maxSteps: 20,
+      mustVisit: [{label: "digit-only middle paragraph", match: s => midP.contains(s.focusNode)}],
+      label: "RTL digit-only middle line ArrowLeft sweep",
     });
-  }, `RTL paragraphs separated by blank line (${cls}): plain ArrowLeft sweep`);
+  }, "RTL paragraphs separated by digit-only plaintext line: plain ArrowLeft sweep");
 
   promise_test(async () => {
     const [firstP, midP, lastP] = setupLines(
-      "rtl", cls, ["\u05D0\u05D1\u05D2", "<br>", "\u05D0\u05D1\u05D2"]
+      "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2", "123", "\u05D0\u05D1\u05D2"]
+    );
+    const startText = firstP.firstChild;
+    const endText = lastP.firstChild;
+    const startKey = pointKey(host, startText, 0);
+
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(endText, endText.data.length),
+      isAtTarget: s => s.focusKey === startKey,
+      dir: "right",
+      maxSteps: 20,
+      mustVisit: [{label: "digit-only middle paragraph", match: s => midP.contains(s.focusNode)}],
+      label: "RTL digit-only middle line ArrowRight sweep",
+    });
+  }, "RTL paragraphs separated by digit-only plaintext line: plain ArrowRight sweep");
+
+  promise_test(async () => {
+    const [firstP, midP, lastP] = setupLines(
+      "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2", "123", "\u05D0\u05D1\u05D2"]
     );
     const startText = firstP.firstChild;
     const endText = lastP.firstChild;
@@ -129,117 +246,119 @@ for (const cls of ["plaintext-nonempty", "plaintext-all"]) {
       reset: () => collapseTo(startText, 0),
       isAtTarget: s => s.focusKey === endKey,
       growDir: "auto",
-      maxGrowSteps: 16,
-      mustVisit: [{label: "blank middle paragraph", match: s => midP.contains(s.focusNode)}],
-      label: `RTL blank line (${cls}) Shift+Arrow round-trip`,
+      maxGrowSteps: 20,
+      mustVisit: [{label: "digit-only middle paragraph", match: s => midP.contains(s.focusNode)}],
+      label: "RTL digit-only middle line Shift+Arrow round-trip",
     });
-  }, `RTL paragraphs separated by blank line (${cls}): Shift+Arrow round-trip`);
+  }, "RTL paragraphs separated by digit-only plaintext line: Shift+Arrow round-trip");
+} else if (variant === "opposite-script") {
+  promise_test(async () => {
+    const [firstP, midP, lastP] = setupLines(
+      "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
+    );
+    const startText = firstP.firstChild;
+    const endText = lastP.firstChild;
+    const endKey = pointKey(host, endText, endText.data.length);
+
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(startText, 0),
+      isAtTarget: s => s.focusKey === endKey,
+      dir: "right",
+      maxSteps: 20,
+      mustVisit: [{label: "Hebrew middle paragraph", match: s => midP.contains(s.focusNode)}],
+      label: "Opposite-script paragraphs ArrowRight sweep",
+    });
+  }, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowRight sweep");
+
+  promise_test(async () => {
+    const [firstP, midP, lastP] = setupLines(
+      "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
+    );
+    const startText = firstP.firstChild;
+    const endText = lastP.firstChild;
+    const startKey = pointKey(host, startText, 0);
+
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(endText, endText.data.length),
+      isAtTarget: s => s.focusKey === startKey,
+      dir: "left",
+      maxSteps: 20,
+      mustVisit: [{label: "Hebrew middle paragraph", match: s => midP.contains(s.focusNode)}],
+      label: "Opposite-script paragraphs ArrowLeft sweep",
+    });
+  }, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowLeft sweep");
+
+  promise_test(async () => {
+    const [firstP, midP, lastP] = setupLines(
+      "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
+    );
+    const startText = firstP.firstChild;
+    const endText = lastP.firstChild;
+    const endKey = pointKey(host, endText, endText.data.length);
+
+    await assertShiftRoundTrip(adapter, {
+      reset: () => collapseTo(startText, 0),
+      isAtTarget: s => s.focusKey === endKey,
+      growDir: "right",
+      maxGrowSteps: 20,
+      mustVisit: [{label: "Hebrew middle paragraph", match: s => midP.contains(s.focusNode)}],
+      label: "Opposite-script paragraphs Shift+ArrowRight round-trip",
+    });
+  }, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+ArrowRight round-trip");
+
+  promise_test(async () => {
+    const [firstP, , lastP] = setupLines(
+      "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
+    );
+    const startText = firstP.firstChild;
+    const endText = lastP.firstChild;
+    const endKey = pointKey(host, endText, endText.data.length);
+
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(startText, 0),
+      isAtTarget: s => s.focusKey === endKey,
+      dir: "right",
+      word: true,
+      maxSteps: 12,
+      label: "Opposite-script paragraphs word-right sweep",
+    });
+  }, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowRight sweep");
+
+  promise_test(async () => {
+    const [firstP, , lastP] = setupLines(
+      "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
+    );
+    const startText = firstP.firstChild;
+    const endText = lastP.firstChild;
+    const startKey = pointKey(host, startText, 0);
+
+    await assertSweepNoTrap(adapter, {
+      reset: () => collapseTo(endText, endText.data.length),
+      isAtTarget: s => s.focusKey === startKey,
+      dir: "left",
+      word: true,
+      maxSteps: 12,
+      label: "Opposite-script paragraphs word-left sweep",
+    });
+  }, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowLeft sweep");
+
+  promise_test(async () => {
+    const [firstP, , lastP] = setupLines(
+      "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
+    );
+    const startText = firstP.firstChild;
+
+    await assertShiftRoundTrip(adapter, {
+      reset: () => collapseTo(startText, 0),
+      isAtTarget: s => lastP.contains(s.focusNode),
+      growDir: "right",
+      maxGrowSteps: 8,
+      word: true,
+      maxShrinkSteps: 8,
+      label: "Opposite-script paragraphs Shift+word round-trip",
+    });
+  }, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+word grow and shrink");
+} else {
+  throw new Error(`Unknown variant: ${location.search}`);
 }
-
-promise_test(async () => {
-  const [firstP, midP, lastP] = setupLines(
-    "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2", "123", "\u05D0\u05D1\u05D2"]
-  );
-  const startText = firstP.firstChild;
-  const endText = lastP.firstChild;
-  const endKey = pointKey(host, endText, endText.data.length);
-
-  await assertSweepNoTrap(adapter, {
-    reset: () => collapseTo(startText, 0),
-    isAtTarget: s => s.focusKey === endKey,
-    dir: "left",
-    maxSteps: 20,
-    mustVisit: [{label: "digit-only middle paragraph", match: s => midP.contains(s.focusNode)}],
-    label: "RTL digit-only middle line ArrowLeft sweep",
-  });
-}, "RTL paragraphs separated by digit-only plaintext line: plain ArrowLeft sweep");
-
-promise_test(async () => {
-  const [firstP, midP, lastP] = setupLines(
-    "rtl", "plaintext-all", ["\u05D0\u05D1\u05D2", "123", "\u05D0\u05D1\u05D2"]
-  );
-  const startText = firstP.firstChild;
-  const endText = lastP.firstChild;
-  const endKey = pointKey(host, endText, endText.data.length);
-
-  await assertShiftRoundTrip(adapter, {
-    reset: () => collapseTo(startText, 0),
-    isAtTarget: s => s.focusKey === endKey,
-    growDir: "auto",
-    maxGrowSteps: 20,
-    mustVisit: [{label: "digit-only middle paragraph", match: s => midP.contains(s.focusNode)}],
-    label: "RTL digit-only middle line Shift+Arrow round-trip",
-  });
-}, "RTL paragraphs separated by digit-only plaintext line: Shift+Arrow round-trip");
-
-promise_test(async () => {
-  const [firstP, midP, lastP] = setupLines(
-    "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
-  );
-  const startText = firstP.firstChild;
-  const endText = lastP.firstChild;
-  const endKey = pointKey(host, endText, endText.data.length);
-
-  await assertSweepNoTrap(adapter, {
-    reset: () => collapseTo(startText, 0),
-    isAtTarget: s => s.focusKey === endKey,
-    dir: "right",
-    maxSteps: 20,
-    mustVisit: [{label: "Hebrew middle paragraph", match: s => midP.contains(s.focusNode)}],
-    label: "Opposite-script paragraphs ArrowRight sweep",
-  });
-}, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): plain ArrowRight sweep");
-
-promise_test(async () => {
-  const [firstP, midP, lastP] = setupLines(
-    "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
-  );
-  const startText = firstP.firstChild;
-  const endText = lastP.firstChild;
-  const endKey = pointKey(host, endText, endText.data.length);
-
-  await assertShiftRoundTrip(adapter, {
-    reset: () => collapseTo(startText, 0),
-    isAtTarget: s => s.focusKey === endKey,
-    growDir: "right",
-    maxGrowSteps: 20,
-    mustVisit: [{label: "Hebrew middle paragraph", match: s => midP.contains(s.focusNode)}],
-    label: "Opposite-script paragraphs Shift+ArrowRight round-trip",
-  });
-}, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+ArrowRight round-trip");
-
-promise_test(async () => {
-  const [firstP, , lastP] = setupLines(
-    "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
-  );
-  const startText = firstP.firstChild;
-  const endText = lastP.firstChild;
-  const endKey = pointKey(host, endText, endText.data.length);
-
-  await assertSweepNoTrap(adapter, {
-    reset: () => collapseTo(startText, 0),
-    isAtTarget: s => s.focusKey === endKey,
-    dir: "right",
-    word: true,
-    maxSteps: 12,
-    label: "Opposite-script paragraphs word-right sweep",
-  });
-}, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): word ArrowRight sweep");
-
-promise_test(async () => {
-  const [firstP, , lastP] = setupLines(
-    "ltr", "plaintext-all", ["abc", "\u05D0\u05D1\u05D2", "abc"]
-  );
-  const startText = firstP.firstChild;
-
-  await assertShiftRoundTrip(adapter, {
-    reset: () => collapseTo(startText, 0),
-    isAtTarget: s => lastP.contains(s.focusNode),
-    growDir: "right",
-    maxGrowSteps: 8,
-    word: true,
-    maxShrinkSteps: 8,
-    label: "Opposite-script paragraphs Shift+word round-trip",
-  });
-}, "Opposite-script plaintext paragraphs (abc / Hebrew / abc): Shift+word grow and shrink");
 </script>

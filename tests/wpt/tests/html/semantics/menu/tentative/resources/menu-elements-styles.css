@@ -1,11 +1,19 @@
 .menuitem {
   /* <button> resets for <button class=menuitem> */
-  box-sizing: content-box;
   font-size: unset;
   font-family: unset;
   text-align: unset;
   background: unset;
   border: 0;
+
+  box-sizing: border-box;
+  align-content: unsafe center;
+  align-items: unsafe center;
+  white-space: nowrap;
+  overflow-inline: clip;
+  border-radius: 4px;
+  cursor: default;
+  user-select: none;
 }
 
 .menubar > .menuitem {
@@ -16,67 +24,94 @@
   display: flex;
 }
 
+.menubar,
+.menulist {
+  box-sizing: border-box;
+  border: 1px solid;
+  border-color: color-mix(currentColor 50%, transparent);
+  border-radius: 4px;
+  padding: 0.25rem;
+  cursor: default;
+  user-select: none;
+}
+
 .menubar {
   display: inline-flex;
   flex-direction: row;
-  gap: 0.5em;
+  align-items: unsafe center;
+  gap: 0.25rem;
   width: max-content;
-  background-color: transparent;
-  border: 1px solid currentColor;
-  border-radius: 0.25em;
-  padding: 0.25em;
+  background-color: light-dark(transparent, color-mix(in srgb, white 4%, transparent));
 }
 
 .menulist {
   display: block;
   position: fixed;
   position-anchor: auto;
-  margin: 0;
+  margin-block: 4px;
+  margin-inline: 0;
   inset: auto;
-  width: max-content;
+  inline-size: fit-content;
+  max-inline-size: calc(100dvi - 8px);
   max-block-size: stretch;
   overflow: auto;
   color: CanvasText;
   background-color: Canvas;
-  border: 1px solid currentColor;
-  padding: 0.25em;
+  box-shadow:
+    0 4px 6px -1px light-dark(rgba(0, 0, 0, 0.10), rgba(0, 0, 0, 0.35)),
+    0 8px 16px -4px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.25));
 }
 
 .menulist:not(:popover-open) {
   display: none;
 }
 
-.menulist > hr {
+.menulist hr {
   color: inherit;
+  margin-block: 0.25rem;
   margin-inline: 0;
   border: none;
-  border-block-start: 1px solid currentColor;
+  border-block-start: 1px solid;
+  border-block-start-color: color-mix(currentColor 25%, transparent);
 }
 
 /* Menulists whose implicit anchor is a menuitem in a menubar. */
 .menulist-with-menubar-anchor {
   /* Below and span-right, by default. */
   position-area: block-end span-inline-end;
+  position-try-order: most-block-size;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
 }
 
 /* Menulists whose implicit anchor is a menuitem in a menulist. */
 .menulist-with-menulist-anchor {
-  /* To the right, with its top aligned to the implicit anchor's top. */
+  margin-block: 0;
+  /* To the right, with its top aligned to the implicit anchor's top */
   position-area: inline-end span-block-end;
+  position-try-order: normal;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
 }
 
 .menubar, .menulist {
   .menuitem {
-    align-items: center;
-    padding-inline: 0.5em;
-    padding-block: 0;
-    gap: 0.5em;
+    gap: 0.5rem;
     min-inline-size: 24px;
     min-block-size: max(24px, 1lh);
+    font-weight: inherit;
+    padding-block: 0.5rem;
+    padding-inline: 0.7rem;
   }
 }
 
 .expand-icon::after {
-  content: counter(fake-counter-name, disclosure-closed);
+  box-sizing: border-box;
+  font: 100% system-ui;
+  content: counter(fake-counter-name, disclosure-closed) / '';
   margin-inline-start: auto;
 }

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<title>list-item ::scroll-marker inside reversed OL</title>
+<link rel="author" title="Morten Stenshorne" href="mailto:mstensho@chromium.org">
+<link rel="help" href="https://issues.chromium.org/issues/596011746">
+<style>
+  #carousel {
+    overflow: scroll;
+    scroll-marker-group: before;
+  }
+  #carousel > div::scroll-marker {
+    display: list-item;
+    content: "marker";
+  }
+</style>
+<ol reversed>
+  <li>item</li>
+  <div id="carousel">
+    <div>child</div>
+  </div>
+</ol>

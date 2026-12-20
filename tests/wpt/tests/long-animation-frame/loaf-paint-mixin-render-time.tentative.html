@@ -1,0 +1,97 @@
+<!DOCTYPE HTML>
+<meta charset="utf-8">
+<title>Long Animation Frame Timing: PaintTimingMixin renderTime</title>
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/utils.js"></script>
+<body>
+<h1>Long Animation Frame: PaintTimingMixin renderTime</h1>
+<div id="log"></div>
+<script>
+  promise_test(async t => {
+    assert_implements(
+      "paintTime" in window.PerformanceLongAnimationFrameTiming.prototype,
+      "PerformanceLongAnimationFrameTiming doesn't expose `paintTime`"
+    );
+
+    await windowLoaded;
+    document.querySelector("#log").innerText = "Text to force a rendering update";
+    const entry = await generate_long_animation_frame();
+
+    assert_true(
+      "renderTime" in window.PerformanceLongAnimationFrameTiming.prototype,
+      "PerformanceLongAnimationFrameTiming should expose `renderTime` via PaintTimingMixin"
+    );
+    assert_equals(typeof entry.renderTime, "number", "renderTime should be a number");
+    assert_greater_than(entry.paintTime, 0, "Painted LoAF should have positive paintTime");
+
+    const expectedRenderTime =
+      entry.presentationTime !== null ? entry.presentationTime : entry.paintTime;
+    assert_equals(
+      entry.renderTime,
+      expectedRenderTime,
+      "Painted LoAF renderTime should equal presentationTime when non-null, otherwise paintTime"
+    );
+    assert_equals(
+      entry.toJSON().renderTime,
+      entry.renderTime,
+      "toJSON().renderTime should match entry.renderTime"
+    );
+  }, "A painted LoAF entry exposes renderTime via PaintTimingMixin and serializes it in toJSON()");
+
+  promise_test(async t => {
+    assert_implements(
+      "paintTime" in window.PerformanceLongAnimationFrameTiming.prototype,
+      "PerformanceLongAnimationFrameTiming doesn't expose `paintTime`"
+    );
+
+    await windowLoaded;
+    // Let initial rendering settle before triggering a non-painted long task.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    let nonPaintedEntry = null;
+    for (let attempt = 0; attempt < 5 && !nonPaintedEntry; ++attempt) {
+      const entryPromise = new Promise(resolve => {
+        const observer = new PerformanceObserver(list => {
+          const entries = list.getEntries();
+          if (entries.length > 0) {
+            observer.disconnect();
+            resolve(entries[0]);
+          }
+        });
+        t.add_cleanup(() => observer.disconnect());
+        observer.observe({type: "long-animation-frame"});
+      });
+
+      t.step_timeout(() => {
+        busy_wait(70);
+      }, 0);
+
+      const entry = await entryPromise;
+      if (entry.renderStart === 0) {
+        nonPaintedEntry = entry;
+      }
+    }
+
+    assert_not_equals(
+      nonPaintedEntry,
+      null,
+      "Expected to observe a non-painted LoAF entry (renderStart === 0)"
+    );
+    assert_greater_than_equal(nonPaintedEntry.duration, 50, "LoAF duration should be >= 50ms");
+    assert_equals(nonPaintedEntry.paintTime, 0, "Non-painted LoAF paintTime should be 0");
+    assert_equals(
+      nonPaintedEntry.presentationTime,
+      null,
+      "Non-painted LoAF presentationTime should be null"
+    );
+    assert_equals(nonPaintedEntry.renderTime, 0, "Non-painted LoAF renderTime should be 0");
+    assert_equals(
+      nonPaintedEntry.toJSON().renderTime,
+      0,
+      "Non-painted LoAF toJSON().renderTime should be 0"
+    );
+  }, "A non-painted LoAF entry returns null-safe PaintTimingMixin defaults (paintTime=0, presentationTime=null, renderTime=0)");
+</script>
+</body>

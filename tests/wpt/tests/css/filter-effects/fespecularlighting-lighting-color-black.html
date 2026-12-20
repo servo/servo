@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<title>feSpecularLighting: black lighting-color adds no coverage</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#feSpecularLightingElement">
+<link rel="match" href="reference/green-100x100.html">
+<meta name="assert" content="The alpha of the feSpecularLighting result is max(Sr, Sg, Sb). With lighting-color black every color component is 0, so the result is transparent and the green square underneath stays visible.">
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" style="display: block">
+  <filter id="f" x="0" y="0" width="1" height="1">
+    <feSpecularLighting specularConstant="1" lighting-color="black">
+      <feDistantLight elevation="90"/>
+    </feSpecularLighting>
+  </filter>
+  <rect width="100" height="100" fill="green"/>
+  <rect width="100" height="100" fill="black" filter="url(#f)"/>
+</svg>

@@ -1,0 +1,74 @@
+<meta charset="utf-8">
+<title>CSS Selectors: class prefix selector invalidation in quirks mode</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/selectors-5/#class-prefix">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14787">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #lowercase-prefix.foo-* { color: rgb(1, 2, 3); }
+  #uppercase-prefix.FOO-* { color: rgb(4, 5, 6); }
+  #case-change.FOO-* { color: rgb(7, 8, 9); }
+</style>
+<div id="lowercase-prefix"></div>
+<div id="uppercase-prefix"></div>
+<div id="case-change" class="foo-bar"></div>
+<script>
+const black = 'rgb(0, 0, 0)';
+
+function color(element) {
+  return getComputedStyle(element).color;
+}
+
+test(() => {
+  assert_equals(document.compatMode, 'BackCompat');
+}, 'this test runs in quirks mode');
+
+test(() => {
+  const element = document.getElementById('lowercase-prefix');
+  assert_equals(color(element), black);
+
+  element.classList.add('FOO-bar');
+  assert_equals(color(element), 'rgb(1, 2, 3)');
+
+  element.classList.remove('FOO-bar');
+  assert_equals(color(element), black);
+
+  element.classList.add('foo-bar');
+  assert_equals(color(element), 'rgb(1, 2, 3)');
+
+  element.classList.remove('foo-bar');
+  assert_equals(color(element), black);
+}, '.foo-* is invalidated by classes matching it case-insensitively in quirks mode');
+
+test(() => {
+  const element = document.getElementById('uppercase-prefix');
+  assert_equals(color(element), black);
+
+  element.classList.add('foo-bar');
+  assert_equals(color(element), 'rgb(4, 5, 6)');
+
+  element.classList.remove('foo-bar');
+  assert_equals(color(element), black);
+
+  element.classList.add('FOO-bar');
+  assert_equals(color(element), 'rgb(4, 5, 6)');
+
+  element.classList.remove('FOO-bar');
+  assert_equals(color(element), black);
+}, '.FOO-* is invalidated by classes matching it case-insensitively in quirks mode');
+
+test(() => {
+  const element = document.getElementById('case-change');
+  assert_equals(color(element), 'rgb(7, 8, 9)');
+
+  element.className = 'FOO-bar';
+  assert_equals(color(element), 'rgb(7, 8, 9)');
+
+  element.className = 'Foo';
+  assert_equals(color(element), black);
+
+  element.className = 'fOO-Baz';
+  assert_equals(color(element), 'rgb(7, 8, 9)');
+}, 'changing only the case of a class keeps the class prefix selector matching in quirks mode');
+</script>

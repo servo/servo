@@ -339,4 +339,26 @@
     await sender.replaceTrack(track2);
     await detectSignal(t, v, 250);
   }, 'ReplaceTrack null -> new track transmits the new track');
+
+  promise_test(async t => {
+    const pc = new RTCPeerConnection();
+    t.add_cleanup(() => pc.close());
+    const stream1 = await getNoiseStream({audio: true});
+    t.add_cleanup(() => stream1.getTracks().forEach(track => track.stop()));
+    const [track1] = stream1.getTracks();
+    const stream2 = await getNoiseStream({audio: true});
+    t.add_cleanup(() => stream2.getTracks().forEach(track => track.stop()));
+    const [track2] = stream2.getTracks();
+
+    const sender1 = pc.addTrack(track1);
+    const replacePromise = sender1.replaceTrack(null);
+    const sender2 = pc.addTrack(track2);
+    assert_not_equals(sender1, sender2);
+    await replacePromise;
+    assert_equals(sender1.track, null);
+    assert_equals(sender2.track, track2);
+    await pc.setLocalDescription();
+    assert_equals(sender1.track, null);
+    assert_equals(sender2.track, track2);
+  }, 'replaceTrack(null) followed synchronously by addTrack() does not reuse the sender');
 </script>

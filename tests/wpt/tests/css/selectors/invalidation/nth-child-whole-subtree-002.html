@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<title>
+  CSS Selectors Invalidation: :nth-child(... of S) with universal descendant rule
+</title>
+<link rel="help" href="https://crbug.com/591923433">
+<link rel="help" href="https://drafts.csswg.org/selectors-4/#child-index">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .x * {
+    color: red;
+  }
+  .target {
+    --matched: NO;
+  }
+  .target:nth-child(2 of .y, .target) {
+    --matched: YES;
+  }
+</style>
+<div id="test1">
+  <div class="sibling"></div>
+  <div class="target"></div>
+</div>
+<div id="test2">
+  <div class="sibling"></div>
+  <div class="target"></div>
+</div>
+<script>
+  const isMatched = el =>
+    getComputedStyle(el).getPropertyValue('--matched');
+
+  test(() => {
+    const sibling = document.querySelector('#test1 .sibling');
+    const target = document.querySelector('#test1 .target');
+    assert_equals(isMatched(target), 'NO');
+    sibling.className = 'x y';
+    assert_equals(isMatched(target), 'YES');
+  }, ':nth-child(of) invalidated alongside universal descendant rule');
+
+  test(() => {
+    const sibling = document.querySelector('#test2 .sibling');
+    const target = document.querySelector('#test2 .target');
+    assert_equals(isMatched(target), 'NO');
+    sibling.className = 'x';
+    sibling.className = 'x y';
+    assert_equals(isMatched(target), 'YES');
+  }, ':nth-child(of) invalidated after earlier universal descendant rule');
+</script>

@@ -8,6 +8,8 @@ from typing import (Any, Dict, Iterable, List, MutableMapping, Optional, Pattern
 
 T = TypeVar('T')
 
+PatternRules = List[Tuple[Tuple[bool, Pattern[bytes]], List[Tuple[bool, Pattern[bytes]]]]]
+
 end_space = re.compile(r"([^\\]\s)*$")
 
 
@@ -151,6 +153,33 @@ class PathFilter:
         else:
             args = None, extras
         self._read_ignore(*args)
+        self.combined_patterns_file = self._combine_patterns(self.patterns_file)
+        self.combined_patterns_dir = self._combine_patterns(self.patterns_dir)
+
+    @staticmethod
+    def _combine_patterns(
+        patterns: PatternRules
+    ) -> Tuple[Optional[Pattern[bytes]], Optional[Pattern[bytes]], PatternRules]:
+        """Returns one regexp for the name-only patterns without exclude rules, one
+        for the path patterns without exclude rules (None if there are none), and
+        the patterns that have exclude rules."""
+        name_patterns: List[bytes] = []
+        path_patterns: List[bytes] = []
+        with_excludes: PatternRules = []
+        for (component_only, pattern), exclude in patterns:
+            if exclude:
+                with_excludes.append(((component_only, pattern), exclude))
+            elif component_only:
+                name_patterns.append(pattern.pattern)
+            else:
+                path_patterns.append(pattern.pattern)
+
+        def combine(sources: List[bytes]) -> Optional[Pattern[bytes]]:
+            if not sources:
+                return None
+            return re.compile(b"|".join(b"(?:%s)" % source for source in sources))
+
+        return combine(name_patterns), combine(path_patterns), with_excludes
 
     def _read_ignore(self, ignore_path: Optional[bytes], extras: List[bytes]) -> None:
         if ignore_path is not None:
@@ -214,9 +243,10 @@ class PathFilter:
             keep_dirs: List[Tuple[bytes, T]] = []
             keep_files: List[Tuple[bytes, T]] = []
 
-            for iter_items, literals, patterns, target, suffix in [
-                    (dirnames, self.literals_dir, self.patterns_dir, keep_dirs, b"/"),
-                    (filenames, self.literals_file, self.patterns_file, keep_files, b"")]:
+            for iter_items, literals, combined_patterns, target, suffix in [
+                    (dirnames, self.literals_dir, self.combined_patterns_dir, keep_dirs, b"/"),
+                    (filenames, self.literals_file, self.combined_patterns_file, keep_files, b"")]:
+                name_pattern, path_pattern, patterns = combined_patterns
                 for item in iter_items:
                     name = item[0]
                     if dirpath:
@@ -236,6 +266,10 @@ class PathFilter:
                                 self.cache[path] = True
                                 break
                     else:
+                        if ((name_pattern is not None and name_pattern.match(name)) or
+                                (path_pattern is not None and path_pattern.match(path))):
+                            self.cache[path] = True
+                            continue
                         for (component_only, pattern), exclude in patterns:
                             if component_only:
                                 match = pattern.match(name)

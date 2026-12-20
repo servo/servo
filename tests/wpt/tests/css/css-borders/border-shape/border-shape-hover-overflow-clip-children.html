@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: :hover on an element with border-shape and clipped children</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip">
+<meta name="assert" content="With overflow clipping, children are clipped to the border-shape, so :hover only applies while the pointer is inside the border-shape.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  body {
+    margin: 0;
+    padding-top: 300px;
+  }
+  .target {
+    position: absolute;
+    left: 20px;
+    box-sizing: content-box;
+    width: 200px;
+    height: 100px;
+    border: 10px solid purple;
+    background: green;
+    /* The circle covers the left of the 220x120 border box, and the right of the border box is outside of it. */
+    border-shape: circle(50px at 25% 50%);
+  }
+  .target:hover {
+    background: orange;
+  }
+  #clip { top: 20px; overflow: clip; }
+  #hidden { top: 20px; left: 260px; overflow: hidden; }
+  #auto { top: 160px; overflow: auto; }
+  #scroll { top: 160px; left: 260px; overflow: scroll; }
+  .child {
+    width: 100%;
+    height: 100%;
+    background: lightblue;
+  }
+</style>
+<div class="target" id="clip"><div class="child" id="clip-child"></div></div>
+<div class="target" id="hidden"><div class="child" id="hidden-child"></div></div>
+<div class="target" id="auto"><div class="child" id="auto-child"></div></div>
+<div class="target" id="scroll"><div class="child" id="scroll-child"></div></div>
+<script>
+  // Points relative to the border box of each target: one inside the circle, one inside the border box but outside the circle.
+  const insideShape = { x: 60, y: 60 };
+  const outsideShape = { x: 170, y: 60 };
+
+  function pointFor(target, offset) {
+    const rect = target.getBoundingClientRect();
+    return { x: rect.left + offset.x, y: rect.top + offset.y };
+  }
+
+  for (const id of ['clip', 'hidden', 'auto', 'scroll']) {
+    const target = document.getElementById(id);
+    const child = document.getElementById(`${id}-child`);
+    const overflow = getComputedStyle(target).overflow;
+
+    promise_test(async t => {
+      const inside = pointFor(target, insideShape);
+      await new test_driver.Actions().pointerMove(inside.x, inside.y).send();
+      assert_true(target.matches(':hover'), 'hovering inside the border-shape');
+
+      const outside = pointFor(target, outsideShape);
+      await new test_driver.Actions().pointerMove(outside.x, outside.y).send();
+      assert_false(target.matches(':hover'), 'hovering outside the border-shape');
+      assert_false(child.matches(':hover'), 'child hovering outside the border-shape');
+    }, `overflow: ${overflow}: :hover only applies while the pointer is inside the border-shape`);
+  }
+</script>

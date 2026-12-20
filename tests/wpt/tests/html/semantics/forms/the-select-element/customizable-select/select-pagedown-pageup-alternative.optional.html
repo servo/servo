@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Behavior of Page Up/Down when picker is open</title>
+<!--
+  This test represents Gecko's handling of Page Up/Down for
+  customizable select, which is slightly different from Chromium's behavior
+  tested in select-home-end-pagedown-pageup-detailed.optional.html.
+-->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<style>
+select,::picker(select) {
+  appearance: base-select;
+}
+::picker(select) {
+  --option-size: 100px;
+  height: calc(3 * var(--option-size));
+  width: calc(3 * var(--option-size));
+  overflow: auto;
+  box-sizing: content-box;
+}
+option {
+  width: var(--option-size);
+  height: var(--option-size);
+}
+</style>
+
+<select>
+<option>option 0</option>
+<option>option 1</option>
+<option>option 2</option>
+<option>option 3</option>
+<option>option 4</option>
+</select>
+<script>
+"use strict";
+const kPageUp = "\uE00E";
+const kPageDown = "\uE00F";
+const select = document.querySelector("select");
+
+for (const writingMode of ["horizontal-tb", "vertical-lr", "vertical-rl"])  {
+  promise_test(async () => {
+    select.remove();
+    document.body.append(select);
+    select.style.writingMode = writingMode;
+    await test_driver.click(select);
+    function focusedOption() {
+      return document.activeElement.textContent;
+    }
+    await test_driver.send_keys(document.activeElement, kPageDown);
+    assert_equals(focusedOption(), "option 3", "Page down key should go to option one page down.");
+    await test_driver.send_keys(document.activeElement, kPageDown);
+    assert_equals(focusedOption(), "option 4", "Page down key should go to last option if there's less than a page left.");
+    await test_driver.send_keys(document.activeElement, kPageUp);
+    assert_equals(focusedOption(), "option 1", "Page up key should go to option one page up.");
+    await test_driver.send_keys(document.activeElement, kPageUp);
+    assert_equals(focusedOption(), "option 0", "Page up key should go to first option if there's less than a page left.");
+  }, `Test with writing-mode:${writingMode}`);
+}
+</script>

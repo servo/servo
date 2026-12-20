@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<title>CSS Grid: a grid container's first baseline skips grid items that have no baseline set</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#grid-baselines">
+<link rel="match" href="grid-container-baseline-item-without-baseline-001-ref.html">
+<meta name="assert" content="When no grid item in the first row participates in baseline alignment, the grid container's first baseline comes from the first grid item in grid order in that row that has a baseline set. An empty grid item has none, so it is skipped rather than synthesized from.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+.line {
+    font: 20px/1 Ahem;
+    margin-bottom: 10px;
+}
+.inline-block {
+    display: inline-block;
+}
+.inline-flex {
+    display: inline-flex;
+}
+.table {
+    display: table;
+}
+.cell {
+    display: table-cell;
+    vertical-align: baseline;
+}
+.grid {
+    display: grid;
+    grid-template-columns: 40px 40px;
+    border-top: 5px solid gray;
+    padding-bottom: 30px;
+    background: lightgray;
+}
+.empty {
+    height: 40px;
+    background: blue;
+}
+</style>
+<p>Test passes if it has the same rendering as the reference.</p>
+
+<!-- An inline-block whose last in-flow child is a single-row grid. -->
+<div class="line">X<div class="inline-block"><div class="grid">
+    <div class="empty"></div>
+    <div>X</div>
+</div></div>X</div>
+
+<!-- An inline-block with baseline-source: first, whose grid's second row has a different baseline. -->
+<div class="line">X<div class="inline-block" style="baseline-source: first"><div class="grid">
+    <div class="empty"></div>
+    <div>X</div>
+    <div style="grid-column: 1 / 3; padding-top: 5px">X</div>
+</div></div>X</div>
+
+<div class="line table">
+    <div class="cell">X</div>
+    <div class="cell"><div class="grid">
+        <div class="empty"></div>
+        <div>X</div>
+    </div></div>
+</div>
+
+<div class="line">X<div class="inline-flex"><div class="grid">
+    <div class="empty"></div>
+    <div>X</div>
+</div><div style="padding-top: 30px">X</div></div>X</div>
+</html>

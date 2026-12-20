@@ -85,4 +85,57 @@ promise_test(async () => {
   assert_not_equals(menulist.scrollTop, scrollPosition,
     'Second PageUp should scroll.');
 }, 'PageUp and PageDown should scroll and focus menuitems.');
+
+promise_test(async (t) => {
+  const style = document.createElement('style');
+  style.textContent = `
+    #menulist {
+      box-sizing: border-box;
+      border: 1px solid black;
+      padding: 0;
+      height: 151px;
+    }
+    #menulist menuitem {
+      box-sizing: border-box;
+      padding: 0;
+      height: 30px;
+      min-block-size: 0;
+    }
+  `;
+  document.head.appendChild(style);
+  t.add_cleanup(() => {
+    style.remove();
+    menulist.hidePopover();
+  });
+
+  menulist.hidePopover();
+  await click(invoker);
+  menulist.scrollTop = 0;
+  let focusedMenuitem = document.querySelector('menulist menuitem');
+  focusedMenuitem.focus();
+  assert_equals(document.activeElement, focusedMenuitem,
+    'First menuitem should be focusable after opening menulist.');
+
+  let scrollPosition = menulist.scrollTop;
+  await pressKey(pageDown);
+  assert_not_equals(document.activeElement, focusedMenuitem,
+    'First PageDown should move focus.');
+  assert_equals(menulist.scrollTop, scrollPosition,
+    'First PageDown should not scroll when item overlaps bottom border.');
+
+  focusedMenuitem = document.activeElement;
+  await pressKey(pageDown);
+  assert_not_equals(document.activeElement, focusedMenuitem,
+    'Second PageDown should move focus.');
+  assert_not_equals(menulist.scrollTop, scrollPosition,
+    'Second PageDown should scroll.');
+
+  focusedMenuitem = document.activeElement;
+  scrollPosition = menulist.scrollTop;
+  await pressKey(pageUp);
+  assert_not_equals(document.activeElement, focusedMenuitem,
+    'First PageUp should move focus.');
+  assert_equals(menulist.scrollTop, scrollPosition,
+    'First PageUp should not scroll when item overlaps top border.');
+}, 'PageUp and PageDown should account for menulist border.');
 </script>

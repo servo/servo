@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
+<style>
+  body { margin: 0; }
+  ul { margin: 0; padding: 0; list-style-position: inside; }
+  #single::marker { content: url(resources/solid-0a5c2e.svg); }
+  #multiple::marker { content: url(resources/solid-0a5c2e.svg) url(resources/solid-0a5c2e.svg); }
+  #text::marker { content: url(resources/solid-0a5c2e.svg) "Text"; }
+</style>
+<ul>
+  <li id="single"></li>
+  <li id="multiple"></li>
+  <li id="text"></li>
+</ul>

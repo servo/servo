@@ -1,0 +1,44 @@
+<!DOCTYPE HTML>
+<html><head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: orthogonal writing-mode column-direction grid-lanes subgrid in parent row axis with percentage gap</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="match" href="row-subgrid-grid-gap-008-ref.html">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+html,body {
+  color:black; background-color:white; font:24px/1 Ahem; padding:0; margin:0;
+}
+
+.grid {
+  display: inline-grid;
+  grid-template-rows: 100px auto;
+  border: 3px solid;
+  background: grey;
+  width: 300px;
+  height: 500px;
+}
+.subgrid {
+  display: grid-lanes;
+  grid-template-columns: subgrid;
+  column-gap: 10%;
+  grid-row: span 2;
+  justify-content: end;
+  background: lightgrey;
+}
+span { background: cyan; }
+
+.hl { writing-mode: horizontal-tb; direction: ltr; }
+.vlr { writing-mode: vertical-lr; direction: rtl; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="subgrid vlr">
+    <span class="hl">ccc</span>
+    <span class="hl">ddd</span>
+  </div>
+</div>
+</body>
+</html>

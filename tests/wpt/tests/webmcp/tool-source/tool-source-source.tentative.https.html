@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: source keeps returning the WindowProxy of the source browsing context</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+// Navigates the popup `popup` to the test frame at `url`.
+async function navigatePopup(popup, url) {
+  const ready = toolsFrameReady(() => popup);
+  popup.location.href = url;
+  await ready;
+}
+
+// Creates a ToolSource for `source` aborted when `t` completes.
+function createToolSource(t, source) {
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  return [new ToolSource(source, {signal: controller.signal}), controller];
+}
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const source = iframe.contentWindow;
+  const [toolSource] = createToolSource(t, source);
+  assert_equals(toolSource.source, source, 'source');
+  assert_array_equals(toolSource.tools, [], 'tools');
+  assert_true(Object.isFrozen(toolSource.tools), 'tools is frozen');
+
+  await navigateFrame(iframe, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN));
+  assert_equals(toolSource.source, source,
+                'source after a cross-site navigation');
+  await navigateFrame(iframe, toolsFrameUrl());
+  assert_equals(toolSource.source, source,
+                'source after a navigation back to this site');
+}, 'source returns the same WindowProxy across navigations of an iframe');
+
+promise_test(async t => {
+  const popup = await openPopup(t, toolsFrameUrl());
+  const [toolSource] = createToolSource(t, popup);
+  assert_equals(toolSource.source, popup, 'source');
+
+  await navigatePopup(popup, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN));
+  assert_equals(toolSource.source, popup,
+                'source after a cross-site navigation');
+  await navigatePopup(popup, toolsFrameUrl());
+  assert_equals(toolSource.source, popup,
+                'source after a navigation back to this site');
+}, 'source returns the same WindowProxy across navigations of a popup');
+
+for (const [description, origin] of [
+       ['same-origin', self.origin],
+       ['cross-site', HTTPS_NOTSAMESITE_ORIGIN],
+     ]) {
+  promise_test(async t => {
+    const iframe = await addFrame(t, toolsFrameUrl(origin));
+    const source = iframe.contentWindow;
+    const [toolSource] = createToolSource(t, source);
+
+    iframe.remove();
+    assert_true(source.closed, 'source.closed');
+    assert_equals(toolSource.source, source, 'source');
+    assert_array_equals(toolSource.tools, [], 'tools');
+  }, `source returns the WindowProxy of a removed ${description} iframe`);
+}
+
+promise_test(async t => {
+  const popup = await openPopup(t, toolsFrameUrl());
+  const [toolSource] = createToolSource(t, popup);
+
+  popup.close();
+  // `close()` discards the browsing context in a task. Wait until it's gone,
+  // i.e. until the constructor throws.
+  await t.step_wait(() => {
+    try {
+      new ToolSource(popup);
+      return false;
+    } catch (e) {
+      assert_equals(e.name, 'InvalidStateError');
+      return true;
+    }
+  }, 'The browsing context is discarded');
+  assert_true(popup.closed, 'popup.closed');
+  assert_equals(toolSource.source, popup, 'source');
+}, 'source returns the WindowProxy of a closed popup');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const source = iframe.contentWindow;
+  const [toolSource, controller] = createToolSource(t, source);
+  controller.abort();
+  assert_equals(toolSource.source, source, 'source after abort');
+
+  await navigateFrame(iframe, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN));
+  assert_equals(toolSource.source, source,
+                'source after abort and a cross-site navigation');
+  await navigateFrame(iframe, toolsFrameUrl());
+  assert_equals(toolSource.source, source,
+                'source after abort and a navigation back to this site');
+
+  iframe.remove();
+  assert_equals(toolSource.source, source,
+                'source after abort and the removal of the iframe');
+}, 'source keeps returning the WindowProxy after signal is aborted');
+
+promise_test(async t => {
+  // A ToolSource created by another document, which is then destroyed.
+  const creator = await addFrame(t, toolsFrameUrl());
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const source = iframe.contentWindow;
+  const toolSource = new creator.contentWindow.ToolSource(source);
+  creator.remove();
+  assert_equals(toolSource.source, source,
+                'source after the creating document is destroyed');
+
+  await navigateFrame(iframe, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN));
+  assert_equals(toolSource.source, source,
+                'source after a cross-site navigation');
+  await navigateFrame(iframe, toolsFrameUrl());
+  assert_equals(toolSource.source, source,
+                'source after a navigation back to this site');
+
+  iframe.remove();
+  assert_equals(toolSource.source, source,
+                'source after the removal of the iframe');
+  assert_array_equals(toolSource.tools, [], 'tools');
+}, 'source keeps returning the WindowProxy after the document that created ' +
+   'the ToolSource is destroyed');
+</script>
+</body>

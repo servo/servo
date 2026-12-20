@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>drawElementImage does not use feImages inside masks that become cross-origin after first paint</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <script src='/resources/testharness.js'></script>
+  <script src='/resources/testharnessreport.js'></script>
+  <script src='/html/canvas/resources/canvas-tests.js'></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+</head>
+
+<body>
+  <canvas id="canvas" width="100" height="200" content=drawable>
+    <svg width="0" height="0">
+      <defs>
+        <filter id="filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <filter id="filter-changed" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <!-- Starts same-origin; switched to cross-origin by the test. -->
+          <feImage id="changed-image" href="https://{{location[host]}}/images/green-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <mask id="mask-same" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-same)">x</text>
+        </mask>
+        <mask id="mask-changed" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-changed)">x</text>
+        </mask>
+      </defs>
+    </svg>
+    <svg drawable id="child" width="100" height="200">
+      <svg x="0" y="0" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(30, 130, 230)" mask="url(#mask-same)"/>
+      </svg>
+      <svg x="0" y="100" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(40, 140, 240)" mask="url(#mask-changed)"/>
+      </svg>
+    </svg>
+  </canvas>
+
+  <script>
+    const CROSS_ORIGIN_IMAGE =
+        'https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png';
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function draw() {
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'blue';
+      ctx.fillRect(0, 0, 100, 200);
+      ctx.drawElementImage(document.getElementById('child'), 0, 0);
+      // Fetch all pixel data once to avoid multiple slow readbacks.
+      return ctx.getImageData(0, 0, canvas.width, canvas.height);
+    }
+
+    window.onload = () => {
+      promise_test(async function(t) {
+        await waitForCanvasPaint(canvas);
+        let imgData = draw();
+        let pixel = _getPixelFromImageData(imgData, 50, 150);
+        assert_array_equals(pixel, [40, 140, 240, 255],
+            "Same origin filter image in internal mask should be drawn before the change");
+
+        // Make the second filter's feImage cross-origin after first paint.
+        await loadImage(CROSS_ORIGIN_IMAGE);
+        document.getElementById('changed-image')
+            .setAttribute('href', CROSS_ORIGIN_IMAGE);
+        await waitForCanvasPaint(canvas);
+
+        imgData = draw();
+        pixel = _getPixelFromImageData(imgData, 50, 50);
+        assert_array_equals(pixel, [30, 130, 230, 255],
+            "Same origin filter image in internal mask should be drawn");
+
+        pixel = _getPixelFromImageData(imgData, 50, 150);
+        assert_array_equals(pixel, [0, 0, 255, 255],
+            "Filter image that became cross origin should not be drawn");
+      });
+    }
+  </script>
+</body>
+</html>

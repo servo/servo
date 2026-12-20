@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<link rel="help" href="https://crbug.com/595873331">
+<style>
+  #anchor {
+    anchor-name: --a;
+    width: 10px;
+    height: 10px;
+    background: teal;
+  }
+  #container {
+    position: absolute;
+    position-anchor: --a;
+    position-area: left center;
+    width: 100px;
+    height: 10px;
+    container-type: anchored;
+    overflow: scroll;
+    background: orange;
+    position-try-fallbacks: flip-inline;
+  }
+  @container anchored(fallback) {
+    #container::scroll-button(left) {
+      content: open-quote;
+    }
+  }
+</style>
+<p>Pass if no crash.</p>
+<div id="anchor"></div>
+<div id="container"></div>

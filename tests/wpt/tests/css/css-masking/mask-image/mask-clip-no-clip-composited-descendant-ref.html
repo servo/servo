@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<title>CSS Masking: reference</title>
+<style>
+  #target {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    width: 60px;
+    height: 60px;
+    border: 5px solid blue;
+    border-radius: 15px;
+    background: green;
+    box-shadow: 10px 10px 8px 5px gray;
+    outline: 4px solid orange;
+    outline-offset: 6px;
+    isolation: isolate;
+  }
+  #abs {
+    position: absolute;
+    top: 50px;
+    left: -50px;
+    width: 30px;
+    height: 30px;
+    background: purple;
+    will-change: transform;
+  }
+  #transformed {
+    width: 20px;
+    height: 20px;
+    background: navy;
+    transform: translate(-30px, -60px);
+  }
+</style>
+<div id="target"><div id="transformed"></div><div id="abs"></div></div>

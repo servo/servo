@@ -40,6 +40,7 @@ from .protocol import (BaseProtocolPart,
                        DigitalCredentialsProtocolPart,
                        VirtualSensorProtocolPart,
                        BidiBluetoothProtocolPart,
+                       BidiBrowserProtocolPart,
                        BidiBrowsingContextProtocolPart,
                        BidiEmulationProtocolPart,
                        BidiUserAgentClientHintsProtocolPart,
@@ -279,6 +280,25 @@ class WebDriverBidiBluetoothProtocolPart(BidiBluetoothProtocolPart):
             type=type,
             code=code,
             data=data)
+
+
+class WebDriverBidiBrowserProtocolPart(BidiBrowserProtocolPart):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.webdriver = None
+
+    def setup(self):
+        self.webdriver = self.parent.webdriver
+
+    async def set_file_dialog_behavior(
+        self,
+        file_dialog_behavior: Optional[Mapping[str, Any]],
+        user_contexts: Union[List[str], "Undefined"],
+    ) -> None:
+        await self.webdriver.bidi_session.browser.set_file_dialog_behavior(
+            file_dialog_behavior=file_dialog_behavior,
+            user_contexts=user_contexts)
+
 
 class WebDriverBidiBrowsingContextProtocolPart(BidiBrowsingContextProtocolPart):
     def __init__(self, parent):
@@ -1220,6 +1240,7 @@ class WebDriverProtocol(Protocol):
 class WebDriverBidiProtocol(WebDriverProtocol):
     enable_bidi = True
     implements = [WebDriverBidiBluetoothProtocolPart,
+                  WebDriverBidiBrowserProtocolPart,
                   WebDriverBidiBrowsingContextProtocolPart,
                   WebDriverBidiEmulationProtocolPart,
                   WebDriverBidiEventsProtocolPart,

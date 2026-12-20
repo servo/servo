@@ -12,18 +12,12 @@ async def is_text_autosizing_enabled(bidi_session):
     async def _is_text_autosizing_enabled(context):
         result = await bidi_session.script.call_function(
             function_declaration="""() => {
-                // Use a unique z-index per call so repeated checks on the same
-                // document do not hit cached matched properties.
-                window.__textLayoutCheckCount =
-                    (window.__textLayoutCheckCount || 0) + 1;
                 const unadjusted = document.createElement('div');
                 unadjusted.style.fontSize = '16px';
                 unadjusted.style.textSizeAdjust = 'none';
-                unadjusted.style.zIndex = String(window.__textLayoutCheckCount);
                 const adjusted = document.createElement('div');
                 adjusted.style.fontSize = '16px';
                 adjusted.style.textSizeAdjust = '200%';
-                adjusted.style.zIndex = String(window.__textLayoutCheckCount);
                 document.body.append(unadjusted, adjusted);
                 const unadjustedSize = parseFloat(
                     getComputedStyle(unadjusted).fontSize

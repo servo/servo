@@ -9,8 +9,13 @@
  * - `postTest()`: An optional, async function run after a test is done
  * - `structuredClone(obj, transferList)`: Required function that somehow
  *                                         structurally clones an object.
- *                                         Must return a promise.
- * - `hasDocument`: When true, disables tests that require a document. True by default.
+ *                                         Must return a promise, which rejects with
+ *                                         an Error whose message is "Relayed
+ *                                         messageerror." when a messageerror event
+ *                                         fires at the destination.
+ * - `hasDocument`: When false, disables tests that require a document. True by default.
+ * - `usesSingleAgentCluster`: When false, `structuredClone()` clones into another agent
+ *                             cluster. True by default.
  */
 
 function runStructuredCloneBatteryOfTests(runner) {
@@ -19,7 +24,8 @@ function runStructuredCloneBatteryOfTests(runner) {
     preTest() {},
     postTest() {},
     teardown() {},
-    hasDocument: true
+    hasDocument: true,
+    usesSingleAgentCluster: true
   };
   runner = Object.assign({}, defaultRunner, runner);
 

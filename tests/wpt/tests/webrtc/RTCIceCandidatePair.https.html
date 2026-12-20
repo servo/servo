@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>RTCIceCandidatePair interface</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="RTCPeerConnection-helper.js"></script>
+<script>
+'use strict';
+
+async function connectAndGetIceTransport(t) {
+  const [pc1, pc2] = createPeerConnectionPairWithCleanup(t, ['audio']);
+  exchangeIceCandidates(pc1, pc2);
+  await exchangeOfferAnswer(pc1, pc2);
+  await Promise.all([listenToIceConnected(pc1), listenToIceConnected(pc2)]);
+  return {pc1, pc2, iceTransport: pc1.getSenders()[0].transport.iceTransport};
+}
+
+test(() => {
+  assert_true('RTCIceCandidatePair' in window,
+    'RTCIceCandidatePair is exposed on Window');
+  assert_equals(typeof RTCIceCandidatePair, 'function',
+    'RTCIceCandidatePair is an interface object');
+  assert_throws_js(TypeError, () => new RTCIceCandidatePair(),
+    'RTCIceCandidatePair has no constructor');
+
+  for (const attr of ['local', 'remote']) {
+    const desc = Object.getOwnPropertyDescriptor(
+      RTCIceCandidatePair.prototype, attr);
+    assert_not_equals(desc, undefined, `${attr} exists on prototype`);
+    assert_equals(typeof desc.get, 'function', `${attr} has a getter`);
+    assert_equals(desc.set, undefined, `${attr} is readonly`);
+  }
+
+  assert_equals(typeof RTCIceTransport.prototype.getSelectedCandidatePair,
+    'function', 'RTCIceTransport has getSelectedCandidatePair()');
+}, 'RTCIceCandidatePair interface and readonly attributes are exposed on Window');
+
+promise_test(async t => {
+  const [pc1, pc2] = createPeerConnectionPairWithCleanup(t, ['audio']);
+  const exchange = exchangeIceCandidates(pc1, pc2);
+  exchange.from(pc1).hold();
+  await pc1.setLocalDescription();
+  const {iceTransport} = pc1.getSenders()[0].transport;
+
+  assert_equals(iceTransport.state, 'new');
+  assert_equals(iceTransport.getSelectedCandidatePair(), null,
+    'getSelectedCandidatePair() returns null when state is "new"');
+
+  await pc2.setRemoteDescription(pc1.localDescription);
+  exchange.from(pc1).release();
+  await exchangeAnswer(pc1, pc2);
+  await Promise.all([listenToIceConnected(pc1), listenToIceConnected(pc2)]);
+
+  assert_not_equals(iceTransport.getSelectedCandidatePair(), null,
+    'getSelectedCandidatePair() is non-null once connected');
+
+  pc1.close();
+  assert_equals(iceTransport.state, 'closed');
+  assert_equals(iceTransport.getSelectedCandidatePair(), null,
+    'getSelectedCandidatePair() returns null when state is "closed"');
+}, 'getSelectedCandidatePair() returns null in "new" and "closed" states');
+
+promise_test(async t => {
+  const {iceTransport} = await connectAndGetIceTransport(t);
+
+  const pair1 = iceTransport.getSelectedCandidatePair();
+  const pair2 = iceTransport.getSelectedCandidatePair();
+
+  assert_not_equals(pair1, null);
+  assert_true(pair1 instanceof RTCIceCandidatePair,
+    'getSelectedCandidatePair() returns an RTCIceCandidatePair');
+  assert_equals(pair1, pair2,
+    'repeated getSelectedCandidatePair() calls return the same object');
+
+  assert_true(pair1.local instanceof RTCIceCandidate,
+    'local is an RTCIceCandidate');
+  assert_true(pair1.remote instanceof RTCIceCandidate,
+    'remote is an RTCIceCandidate');
+  assert_equals(pair1.local, pair1.local,
+    'local attribute returns the same RTCIceCandidate instance ([SameObject])');
+  assert_equals(pair1.remote, pair1.remote,
+    'remote attribute returns the same RTCIceCandidate instance ([SameObject])');
+
+  assert_false(Object.hasOwn(pair1, 'local'),
+    'local is inherited from the prototype, not an own property');
+  assert_false(Object.hasOwn(pair1, 'remote'),
+    'remote is inherited from the prototype, not an own property');
+  assert_array_equals(Object.keys(pair1), [],
+    'Object.keys() is empty on an RTCIceCandidatePair interface object');
+  assert_equals(JSON.stringify(pair1), '{}',
+    'JSON.stringify() returns "{}" on an RTCIceCandidatePair without a serializer');
+}, 'getSelectedCandidatePair() preserves object identity and [SameObject] attributes');
+
+promise_test(async t => {
+  const {pc1, pc2, iceTransport} = await connectAndGetIceTransport(t);
+  await Promise.all([
+    waitForIceGatheringState(pc1, ['complete']),
+    waitForIceGatheringState(pc2, ['complete']),
+  ]);
+
+  const initialPair = iceTransport.getSelectedCandidatePair();
+  assert_not_equals(initialPair, null);
+  assert_true(initialPair instanceof RTCIceCandidatePair);
+
+  const pairChanged = waitUntilEvent(iceTransport, 'selectedcandidatepairchange');
+  pc1.restartIce();
+  await exchangeOfferAnswer(pc1, pc2);
+  await pairChanged;
+
+  const updatedPair = iceTransport.getSelectedCandidatePair();
+  assert_not_equals(updatedPair, null);
+  assert_true(updatedPair instanceof RTCIceCandidatePair);
+  assert_not_equals(updatedPair, initialPair,
+    'a new RTCIceCandidatePair instance is created when the selected pair changes');
+  assert_equals(updatedPair, iceTransport.getSelectedCandidatePair(),
+    'the updated RTCIceCandidatePair instance is cached across calls');
+}, 'selectedcandidatepairchange invalidates and replaces the cached RTCIceCandidatePair');
+</script>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference for fragmented row subgrid with expanded row</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<style>
+  .container {
+    display: flex;
+    width: 100px;
+    height: 100px;
+  }
+  .col {
+    display: flex;
+    width: 50px;
+    height: 100px;
+  }
+  .half { width: 25px; height: 100px; }
+  .orange40 { height: 40px; background: orange; }
+  .green100 { height: 100px; background: green; }
+  .teal40 { height: 40px; background: teal; }
+</style>
+<div class="container">
+  <div class="col">
+    <div class="half"><div class="orange40"></div></div>
+    <div class="half"><div class="green100"></div></div>
+  </div>
+  <div class="col">
+    <div class="half"></div>
+    <div class="half"><div class="teal40"></div></div>
+  </div>
+</div>

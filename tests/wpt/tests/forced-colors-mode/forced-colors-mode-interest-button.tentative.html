@@ -54,7 +54,7 @@ for (const id of ['default-btn', 'styled']) {
 }
 
 promise_test(async (t) => {
-  const btn = document.getElementById('default-btn');
+  const btn = document.getElementById('styled');
   const unrelated = document.getElementById('unrelated');
   t.add_cleanup(async () => {
     await new test_driver.Actions()

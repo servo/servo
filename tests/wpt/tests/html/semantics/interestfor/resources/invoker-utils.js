@@ -15,7 +15,7 @@ async function clickOn(element) {
   await waitForRender();
 }
 async function focusOn(element) {
-  element.focus();
+  element.focus({focusVisible: true});
   await waitForRender();
   assert_equals(document.activeElement,element,'focus should be on element');
 }
@@ -56,7 +56,7 @@ function mouseOverAndRecord(t,element) {
 }
 function focusAndRecord(t,element) {
   let timingInfo = {element, started: performance.now()};
-  element.focus();
+  element.focus({focusVisible: true});
   return timingInfo;
 }
 async function hoverOrFocus(invokerMethod,element) {
@@ -64,7 +64,7 @@ async function hoverOrFocus(invokerMethod,element) {
     await hoverOver(element);
   } else {
     assert_equals(invokerMethod,'focus');
-    element.focus();
+    element.focus({focusVisible: true});
     await waitForRender();
   }
 }

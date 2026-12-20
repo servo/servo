@@ -1,7 +1,6 @@
 <!doctype html>
 <title>SVGPathElement.setPathData() fires MutationObserver on the d attribute</title>
 <link rel="help" href="https://w3c.github.io/svgwg/specs/paths/#__svg__SVGPathData__setPathData">
-<link rel="author" title="Virali Purbey" href="mailto:viralipurbey@microsoft.com">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="support/getPathData-helpers.js"></script>
@@ -54,4 +53,39 @@ promise_test(async () => {
   assert_equals(count, 1, "empty input still fires one record");
   assert_equals(path.getAttribute("d"), null);
 }, "setPathData([]) fires a MutationObserver record");
+
+promise_test(async () => {
+  const path = createPath("M 0 0 L 5 5");
+  let count = 0;
+  const observer = new MutationObserver(mutations => { count += mutations.length; });
+  observer.observe(path, { attributes: true, attributeFilter: ["d"] });
+
+  // No valid segment is left, so `d` is removed.
+  path.setPathData([{ type: "L", values: [10, 10] }]);
+
+  await Promise.resolve();
+  observer.disconnect();
+  assert_equals(count, 1, "one record for the removal");
+  assert_equals(path.getAttribute("d"), null);
+}, "setPathData() with only invalid segments fires a MutationObserver record");
+
+for (const [description, input] of [
+  ["an empty sequence", []],
+  ["only invalid segments", [{ type: "L", values: [10, 10] }]]
+]) {
+  promise_test(async () => {
+    const path = createPath();
+    let count = 0;
+    const observer = new MutationObserver(mutations => { count += mutations.length; });
+    observer.observe(path, { attributes: true });
+
+    // Removing an attribute that is not there does nothing.
+    path.setPathData(input);
+
+    await Promise.resolve();
+    observer.disconnect();
+    assert_equals(count, 0, "no records");
+    assert_equals(path.getAttribute("d"), null);
+  }, `setPathData() with ${description} on a path without d fires no record`);
+}
 </script>

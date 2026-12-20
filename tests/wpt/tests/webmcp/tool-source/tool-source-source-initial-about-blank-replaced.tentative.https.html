@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: The tools of a source's initial empty document go away when it's replaced</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+// The source is an iframe's initial empty document, which registers a tool.
+// Its first navigation replaces that document (in the same frame, and the
+// same window since it's same-origin), so the ToolSource must drop the tool,
+// and then track the new document's tools.
+promise_test(async t => {
+  // Hold the iframe's navigation so that the initial empty document stays
+  // long enough to register a tool and be observed.
+  const key = crypto.randomUUID();
+  const redirectUrl = `resources/controlled-redirect.py?key=${key}`;
+  t.add_cleanup(() => fetch(`${redirectUrl}&action=release`));
+
+  const iframe = document.createElement('iframe');
+  iframe.allow = 'tools *';
+  iframe.src = `${redirectUrl}&location=${encodeURIComponent(toolsFrameUrl(self.origin, []))}`;
+  const ready = toolsFrameReady(() => iframe.contentWindow);
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const source = iframe.contentWindow;
+  const initialDocument = iframe.contentDocument;
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await source.toolManager.registerTool({
+    name: 'initial',
+    execute: () => 'result',
+    naturalLanguageProperties: {
+      description: 'A tool of the initial empty document',
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
+  }, {signal: controller.signal});
+  assert_equals(iframe.contentDocument, initialDocument,
+                'The iframe is still on its initial empty document');
+
+  const recorder = new ToolSourceRecorder(t, source);
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['initial'],
+                      'The initial empty document\'s tool');
+
+  await fetch(`${redirectUrl}&action=release`);
+  await ready;
+  assert_equals(iframe.contentWindow, source,
+                'The window is reused for the new document');
+  assert_not_equals(iframe.contentDocument, initialDocument,
+                    'The document is replaced');
+  assert_array_equals(toolNames(await recorder.nextUpdate()), [],
+                      'The replaced document\'s tool goes away');
+
+  await sendCommand(source, {action: 'register', name: 'new'});
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['new'],
+                      'The new document\'s tools are tracked');
+}, 'The tools of a source\'s initial empty document go away when its first ' +
+   'navigation replaces it, and the new document\'s tools are tracked');
+</script>
+</body>

@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: removing a top-layer element during container query layout preserves ancestor layout</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  #outer {
+    display: flow-root;
+    width: 300px;
+  }
+  #locked {
+    content-visibility: hidden;
+  }
+  #pop {
+    display: block;
+    position: static;
+    width: 20px;
+    height: 20px;
+  }
+  #sibling {
+    width: 20px;
+    height: 20px;
+  }
+  #container {
+    container-type: inline-size;
+  }
+  select, select::picker(select) {
+    appearance: base-select;
+  }
+  @container (width < 250px) {
+    #select {
+      appearance: auto;
+    }
+  }
+</style>
+<div id="outer">
+  <div id="wrapper">
+    <div id="locked">
+      <div id="probe"></div>
+      <div id="pop" popover="manual">x</div>
+    </div>
+    <div id="sibling"></div>
+  </div>
+  <div id="container">
+    <select id="select"><option>a</option></select>
+  </div>
+</div>
+<script>
+promise_test(async () => {
+  await test_driver.bless('open select picker');
+  select.showPicker();
+  assert_true(select.matches(':open'));
+
+  pop.showPopover();
+  document.body.offsetTop;
+
+  // Leave #pop pending top-layer removal, then shrink #outer while forcing
+  // #locked. Laying out #container closes #select's picker mid-layout, which
+  // must not detach #pop and leave the already-laid-out #wrapper dirty beneath
+  // a clean #outer.
+  pop.hidePopover();
+  outer.style.width = '200px';
+  probe.offsetWidth;
+  assert_false(select.matches(':open'));
+
+  sibling.style.width = '50px';
+  assert_equals(sibling.offsetWidth, 50);
+
+  await new Promise(resolve => requestAnimationFrame(resolve));
+}, 'Closing a select picker in a container query preserves layout outside the container');
+</script>

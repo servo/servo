@@ -175,6 +175,42 @@ test(() => {
 
 test(() => {
   const baseFrame = makeFrame(90);
+  const frame = new VideoFrame(baseFrame, {displayWidth: 20, displayHeight: 10});
+  assert_equals(frame.rotation, 90, 'rotation');
+  assert_equals(frame.displayWidth, 20, 'displayWidth');
+  assert_equals(frame.displayHeight, 10, 'displayHeight');
+  frame.close();
+  baseFrame.close();
+}, 'An explicit display size is not swapped by the rotation of the base frame');
+
+test(() => {
+  const frame = new VideoFrame(makeData(), {
+    format: 'RGBA',
+    codedWidth: kWidth,
+    codedHeight: kHeight,
+    timestamp: 1234,
+    rotation: 90,
+    displayWidth: 20,
+    displayHeight: 10,
+  });
+  assert_equals(frame.rotation, 90, 'rotation');
+  assert_equals(frame.displayWidth, 20, 'displayWidth');
+  assert_equals(frame.displayHeight, 10, 'displayHeight');
+  frame.close();
+}, 'An explicit display size is not swapped by the rotation of a VideoFrame created from data');
+
+test(() => {
+  const canvas = new OffscreenCanvas(kWidth, kHeight);
+  canvas.getContext('2d').fillRect(0, 0, kWidth, kHeight);
+  const frame = new VideoFrame(canvas, {timestamp: 1234, rotation: 90, displayWidth: 20, displayHeight: 10});
+  assert_equals(frame.rotation, 90, 'rotation');
+  assert_equals(frame.displayWidth, 20, 'displayWidth');
+  assert_equals(frame.displayHeight, 10, 'displayHeight');
+  frame.close();
+}, 'An explicit display size is not swapped by the rotation of a VideoFrame created from a canvas');
+
+test(() => {
+  const baseFrame = makeFrame(90);
   const frame = new VideoFrame(baseFrame, {rotation: 90, visibleRect: {x: 0, y: 0, width: 2, height: 2}});
   assert_equals(frame.rotation, 180, 'rotation');
   assert_equals(frame.visibleRect.width, 2, 'visibleRect.width');

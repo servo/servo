@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="help" href="https://drafts.csswg.org/animation-triggers-1/#animation-trigger-shorthand">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/web-animations/testcommon.js"></script>
+</head>
+<body>
+  <style>
+    @keyframes anim {
+      from { width: 100px; }
+      to { width: 200px; }
+    }
+    .target {
+      width: 100px;
+      height: 50px;
+      animation: anim 100s linear;
+    }
+  </style>
+  <script>
+    // Trigger names are global, so each test uses its own.
+    function createTriggeredTarget(test, triggerName) {
+      const target = document.createElement("div");
+      target.className = "target";
+      // A trigger without a source never activates.
+      target.style.timelineTrigger = `${triggerName} none`;
+      target.style.animationTrigger = `${triggerName} play`;
+      document.body.appendChild(target);
+      test.add_cleanup(() => target.remove());
+      return target;
+    }
+
+    promise_test(async (test) => {
+      const target = createTriggeredTarget(test, "--trigger-running");
+      const animation = target.getAnimations()[0];
+      await waitForAnimationFrames(2);
+      assert_equals(animation.playState, "paused",
+                    "animation is paused while awaiting its trigger");
+      assert_equals(animation.currentTime, 0,
+                    "animation is held at its start while awaiting its trigger");
+
+      target.style.animationTrigger = "none";
+      assert_equals(animation.playState, "running",
+                    "animation runs once it is no longer a triggered animation");
+      await animation.ready;
+      await waitForAnimationFrames(2);
+      assert_greater_than(animation.currentTime, 0,
+                          "animation progresses once it is no longer a triggered animation");
+    }, "Setting animation-trigger to none plays an animation awaiting its trigger");
+
+    promise_test(async (test) => {
+      const target = createTriggeredTarget(test, "--trigger-paused");
+      target.style.animationPlayState = "paused";
+      const animation = target.getAnimations()[0];
+      await waitForAnimationFrames(2);
+      assert_equals(animation.playState, "paused",
+                    "animation is paused while awaiting its trigger");
+
+      target.style.animationTrigger = "none";
+      assert_equals(animation.playState, "paused",
+                    "animation remains paused per animation-play-state");
+    }, "Setting animation-trigger to none leaves an animation with " +
+       "animation-play-state: paused paused");
+  </script>
+</body>
+</html>

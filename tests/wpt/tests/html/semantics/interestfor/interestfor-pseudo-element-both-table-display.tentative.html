@@ -26,6 +26,7 @@
     border: none;
   }
   [interestfor]::interest-button {
+    appearance: none;
     height: 50px;
     margin: 0;
     padding: 0;
@@ -48,6 +49,7 @@
 <script>
 test(() => {
   const btn = document.getElementById('btn');
+  assert_equals(getComputedStyle(btn, '::interest-button').display, 'table-cell');
   const btnRect = btn.getBoundingClientRect();
   assert_equals(btnRect.width, 100);
   assert_equals(btnRect.height, 50);
@@ -66,6 +68,7 @@ test(() => {
   const btn2 = document.getElementById('btn2');
   const container2 = document.getElementById('container2');
   assert_equals(getComputedStyle(btn2).display, 'table-row');
+  assert_equals(getComputedStyle(btn2, '::interest-button').display, 'table-row');
   // Dynamic layout check: both table-rows get box-tree fixup under #container2.
   assert_greater_than_equal(container2.offsetHeight, 50);
 }, "Both originating button and ::interest-button have display: table-row");

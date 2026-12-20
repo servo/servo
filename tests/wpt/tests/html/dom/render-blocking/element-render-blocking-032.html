@@ -4,13 +4,13 @@
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="support/utils.js"></script>
-<title>&lt;a name&gt; should only unblock when finished parsing children</title>
+<title>An element with an id should only unblock when finished parsing children</title>
 
 <link rel=expect href="#fold" blocking="render">
 <script>
 async_test((t) => {
   requestAnimationFrame(() => {
-    t.step(() => assert_true(!!document.getElementsByName("second")));
+    t.step(() => assert_true(!!document.getElementById("second")));
     t.step(() => assert_false(!!document.getElementById("last")), "the second element should already unblock rendering");
     t.done();
   });
@@ -27,7 +27,7 @@ async_test((t) => {
   <script>
     generateParserDelay();
   </script>
-  <a name="fold">
+  <div id="fold">
     Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vestibulum augue
     nibh, venenatis a ligula in, tempus pharetra urna. Fusce semper, velit
     tincidunt lobortis sollicitudin, sapien velit fermentum odio, ultricies
@@ -41,7 +41,7 @@ async_test((t) => {
       tincidunt lobortis sollicitudin, sapien velit fermentum odio, ultricies
       tempor mi est eget ipsum egestas.
     </div>
-  </a>
+  </div>
   <script>
     generateParserDelay();
   </script>

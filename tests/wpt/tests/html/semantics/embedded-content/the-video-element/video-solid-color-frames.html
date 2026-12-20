@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>Solid color video frames render with the right colors</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#the-video-element">
+<link rel="match" href="video-solid-color-frames-ref.html">
+<meta name="fuzzy" content="maxDifference=0-2;totalPixels=0-86400">
+<style>
+  body { margin: 0; }
+  video { position: absolute; width: 160px; height: 90px; }
+</style>
+<video src="resources/solid-red.mp4" style="left: 0; top: 0" preload="auto" muted></video>
+<video src="resources/solid-green.mp4" style="left: 160px; top: 0" preload="auto" muted></video>
+<video src="resources/solid-blue.mp4" style="left: 320px; top: 0" preload="auto" muted></video>
+<video src="resources/solid-yellow.mp4" style="left: 0; top: 90px" preload="auto" muted></video>
+<video src="resources/solid-cyan.mp4" style="left: 160px; top: 90px" preload="auto" muted></video>
+<video src="resources/solid-magenta.mp4" style="left: 320px; top: 90px" preload="auto" muted></video>
+<script>
+  const loaded = [...document.querySelectorAll("video")].map(video =>
+    new Promise(resolve => {
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        resolve();
+      } else {
+        video.addEventListener("loadeddata", resolve, { once: true });
+      }
+    }));
+  Promise.all(loaded).then(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove("reftest-wait");
+    }));
+  });
+</script>
+</html>

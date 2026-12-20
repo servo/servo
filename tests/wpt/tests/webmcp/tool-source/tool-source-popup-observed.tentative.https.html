@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: ToolSource: A popup can be a source</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const popup = await openPopup(t, toolsFrameUrl());
+  const recorder = new ToolSourceRecorder(t, popup);
+
+  await sendCommand(popup, {action: 'register', name: 'x'});
+  const tools = await recorder.nextUpdate();
+  assert_array_equals(toolNames(tools), ['x']);
+  assert_equals(tools[0].source, popup, 'tool source');
+}, 'A popup can be a source');
+</script>
+</body>

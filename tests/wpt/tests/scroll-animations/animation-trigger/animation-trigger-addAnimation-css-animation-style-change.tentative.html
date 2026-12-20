@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <link rel="help" href="https://drafts.csswg.org/css-animations-2/#animation-trigger">
+    <script src="/resources/testharness.js"></script>
+    <script src="/resources/testharnessreport.js"></script>
+    <script src="/web-animations/testcommon.js"></script>
+  </head>
+  <body>
+    <style>
+      @keyframes anim {
+        from { margin-left: 0px; }
+        to { margin-left: 100px; }
+      }
+      .target {
+        animation: anim 100s linear;
+      }
+    </style>
+    <script>
+      function createTarget(test) {
+        const target = createDiv(test);
+        target.className = "target";
+        return target;
+      }
+
+      async function flushStyleAndWaitForNextFrame(target) {
+        getComputedStyle(target).marginLeft;
+        await waitForNextFrame();
+      }
+
+      promise_test(async (test) => {
+        const target = createTarget(test);
+        const animation = target.getAnimations()[0];
+
+        const trigger = new TimelineTrigger([{}]);
+        trigger.addAnimation(animation, "play");
+        assert_array_equals(trigger.getAnimations(), [animation],
+          "The animation is attached to the trigger.");
+
+        target.style.animationDuration = "200s";
+        await flushStyleAndWaitForNextFrame(target);
+
+        assert_equals(animation.effect.getTiming().duration, 200000,
+          "The animation duration was updated by style.");
+        assert_array_equals(trigger.getAnimations(), [animation],
+          "The animation remains attached to the trigger.");
+      }, "Changing the style of a CSS animation attached to a trigger using " +
+         "addAnimation() does not detach it from that trigger.");
+
+      promise_test(async (test) => {
+        const target = createTarget(test);
+        target.style.setProperty("timeline-trigger", "--trigger auto");
+        const animation = target.getAnimations()[0];
+
+        const trigger = new TimelineTrigger([{}]);
+        trigger.addAnimation(animation, "play");
+        assert_array_equals(trigger.getAnimations(), [animation],
+          "The animation is attached to the trigger.");
+
+        target.style.setProperty("animation-trigger", "--trigger play");
+        await flushStyleAndWaitForNextFrame(target);
+
+        assert_equals(getComputedStyle(target).getPropertyValue("animation-trigger"),
+          "--trigger play", "The animation-trigger property was set.");
+        assert_array_equals(trigger.getAnimations(), [animation],
+          "The animation remains attached to the trigger.");
+      }, "Setting animation-trigger on a CSS animation attached to a trigger " +
+         "using addAnimation() does not attach it to the trigger declared in style.");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>If select is focused, arrow keys should change option without opening the picker.</title>
+<!-- (This is Gecko's behavior, but it's not required by any standard.) -->
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<style>
+select,::picker(select) {
+  appearance: base-select;
+}
+</style>
+
+<select>
+  <option id="option1">option 1</option>
+  <option id="option2" selected>option 2</option>
+  <option id="option3">option 3</option>
+</select>
+
+<script>
+"use strict";
+
+const arrowKeys = {
+  Left: "\uE012",
+  Up: "\uE013",
+  Right: "\uE014",
+  Down: "\uE015",
+};
+const kHome = "\uE011";
+const kEnd = "\uE010";
+const kAlt = "\uE00A";
+
+const select = document.querySelector("select");
+select.focus();
+
+function reset() {
+  select.remove();
+  document.body.append(select);
+  document.getElementById("option2").selected = true;
+  select.style.writingMode = "";
+  select.focus();
+}
+
+promise_test(async t => {
+    t.add_cleanup(reset);
+    select.focus();
+    await test_driver.send_keys(select, kEnd);
+    assert_equals(select.value, "option 3", "Last option should be selected when end key is pressed.");
+    await test_driver.send_keys(select, kHome);
+    assert_equals(select.value, "option 1", "First option should be selected when home key is pressed.");
+}, "Home/End keys select first/last option without opening the picker.");
+
+for (const writingMode of ["horizontal-tb", "vertical-lr", "vertical-rl"]) {
+  const nextKey = {
+    "horizontal-tb": "Down",
+    "vertical-lr": "Right",
+    "vertical-rl": "Left",
+  }[writingMode];
+  const prevKey = {
+    "horizontal-tb": "Up",
+    "vertical-lr": "Left",
+    "vertical-rl": "Right",
+  }[writingMode];
+  promise_test(async t => {
+    t.add_cleanup(reset);
+    function sendKey(key) {
+      return test_driver.send_keys(select, arrowKeys[key]);
+    }
+    select.focus();
+    document.getElementById("option1").selected = true;
+    select.style.writingMode = writingMode;
+    await sendKey(nextKey);
+    assert_false(select.matches(":open"), `${nextKey} should not open picker.`);
+    assert_equals(select.value, "option 2", `${nextKey} should select the next option.`);
+    await sendKey(nextKey);
+    assert_equals(select.value, "option 3", `${nextKey} should select the next option again.`);
+    await sendKey(nextKey);
+    assert_equals(select.value, "option 3", `${nextKey} should keep the selected option if it's the last one.`);
+
+    await sendKey(prevKey);
+    assert_false(select.matches(":open"), `${prevKey} should not open picker.`);
+    assert_equals(select.value, "option 2", `${prevKey} should select the previous option.`);
+    await sendKey(prevKey);
+    assert_equals(select.value, "option 1", `${prevKey} should select the previous option again.`);
+    await sendKey(prevKey);
+    assert_equals(select.value, "option 1", `${prevKey} should keep the selected option if it's the first one.`);
+  }, `writing-mode:${writingMode} - Arrow keys change the selected option without opening the picker.`);
+}
+
+promise_test(async t => {
+  t.add_cleanup(reset);
+  await new test_driver.Actions()
+    .keyDown(kAlt)
+    .keyDown(arrowKeys.Up)
+    .keyUp(arrowKeys.Up)
+    .keyUp(kAlt)
+    .send();
+  assert_equals(select.value, "option 2", "Selected option shouldn't change when Alt+Up is pressed.");
+  assert_true(select.matches(":open"), "select should open when Alt+Up is pressed.");
+
+  reset();
+  await new test_driver.Actions()
+    .keyDown(kAlt)
+    .keyDown(arrowKeys.Down)
+    .keyUp(arrowKeys.Down)
+    .keyUp(kAlt)
+    .send();
+  assert_equals(select.value, "option 2", "Selected option shouldn't change when Alt+Down is pressed.");
+  assert_true(select.matches(":open"), "select should open when Alt+Down is pressed.");
+}, "Alt+Up/Down should open the picker without changing the selected option.");
+
+</script>

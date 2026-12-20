@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<link rel="help" href="https://crbug.com/591913143">
+<style>
+  #hidden-body { display: none; }
+  #inline-body { display: inline; direction: rtl; }
+  #wrapper { position: relative; width: 200px; height: 40px; }
+  #positioned-body { position: absolute; position-try-fallbacks: flip-block; }
+</style>
+<body id="inline-body">
+  <div id="wrapper"></div>
+</body>
+<script>
+  const hiddenBody = document.createElement('body');
+  hiddenBody.id = 'hidden-body';
+  document.body.before(hiddenBody);
+
+  const positionedBody = document.createElement('body');
+  positionedBody.id = 'positioned-body';
+  wrapper.append(positionedBody);
+
+  document.documentElement.offsetTop;
+
+  hiddenBody.remove();
+  wrapper.style.width = '100px';
+  document.documentElement.offsetTop;
+</script>

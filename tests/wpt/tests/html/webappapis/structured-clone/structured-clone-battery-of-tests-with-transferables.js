@@ -37,6 +37,11 @@ structuredCloneBatteryOfTests.push({
   description: 'OffscreenCanvas',
   async f(runner) {
     const canvas = new OffscreenCanvas(10, 10);
+    if (!runner.usesSingleAgentCluster) {
+      const error = await runner.structuredClone(canvas, [canvas]).catch(e => e);
+      assert_equals(error.message, "Relayed messageerror.");
+      return;
+    }
     const copy = await runner.structuredClone(canvas, [canvas]);
     assert_equals(copy.width, 10);
     assert_equals(copy.height, 10);

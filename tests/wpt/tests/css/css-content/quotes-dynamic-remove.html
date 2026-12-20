@@ -1,0 +1,22 @@
+<!doctype html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Content: removing a quote element updates subsequent quote depth</title>
+<link rel="help" href="https://drafts.csswg.org/css-content/#quotes">
+<link rel="match" href="/css/reference/pass_if_pass_below.html">
+<script src="/common/reftest-wait.js"></script>
+<style>
+  :root { quotes: 'PASS' 'close' 'FAIL' 'close'; }
+  .o::before { content: open-quote; }
+</style>
+<p>Test passes if there is the word "PASS" below.</p>
+<div><div id="to_remove" class="o"></div></div>
+<div class="o"></div>
+<script>
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      to_remove.remove();
+      takeScreenshot();
+    });
+  });
+</script>

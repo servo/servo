@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>execCommand("insertHTML") in &lt;textarea&gt;</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<textarea id="ta"></textarea>
+<script>
+test(() => {
+  const ta = document.getElementById('ta');
+  ta.value = '';
+  ta.focus();
+
+  document.execCommand(
+      'insertHTML', false,
+      '<span>hello  world</span><span style="display:none">omitted</span>');
+  assert_equals(ta.value, 'hello  world');
+}, 'insertHTML in <textarea> preserves spaces and omits display:none content');
+
+test(() => {
+  const ta = document.getElementById('ta');
+  ta.value = '';
+  ta.focus();
+
+  document.execCommand(
+      'insertHTML', false, '<div>first</div><div>second<br>third</div>');
+  assert_equals(ta.value, 'first\nsecond\nthird');
+}, 'insertHTML in <textarea> preserves block and <br> line breaks');
+
+test(() => {
+  const ta = document.getElementById('ta');
+  ta.value = '';
+  ta.focus();
+
+  document.execCommand(
+      'insertHTML', false, '<span contenteditable="true">hello</span>');
+  assert_equals(ta.value, 'hello');
+}, 'insertHTML in <textarea> preserves contenteditable="true" fragment text');
+
+test(() => {
+  const ta = document.getElementById('ta');
+  ta.value = '';
+  ta.focus();
+
+  document.execCommand(
+      'insertHTML', false, '<span contenteditable="false">world</span>');
+  assert_equals(ta.value, 'world');
+}, 'insertHTML in <textarea> preserves contenteditable="false" fragment text');
+
+test(() => {
+  const ta = document.getElementById('ta');
+  ta.style.whiteSpace = 'pre-line';
+  ta.value = '';
+  ta.focus();
+  try {
+    document.execCommand('insertHTML', false, '<span>\n\n\n</span>');
+    assert_equals(ta.value, '\n\n');
+  } finally {
+    ta.style.whiteSpace = '';
+  }
+}, 'insertHTML in pre-line <textarea> preserves newline-only text');
+
+test(() => {
+  const ta = document.getElementById('ta');
+  ta.value = '';
+  ta.focus();
+
+  window.leakedScriptRoot = null;
+  let probeScript = null;
+  window.onFragmentSvgLoad = svg => {
+    probeScript = document.createElement('script');
+    window.probeScript = probeScript;
+    probeScript.text = 'window.leakedScriptRoot = window.probeScript.getRootNode()';
+    svg.parentNode.after(probeScript);
+  };
+  try {
+    document.execCommand(
+        'insertHTML', false,
+        '<svg><svg onload="onFragmentSvgLoad(this)"></svg></svg>hello');
+    assert_equals(window.leakedScriptRoot, null);
+    assert_equals(ta.value, 'hello');
+  } finally {
+    delete window.onFragmentSvgLoad;
+    delete window.probeScript;
+    delete window.leakedScriptRoot;
+  }
+}, 'insertHTML in <textarea> does not connect HTML fragment nodes into UA shadow root');
+
+test(() => {
+  const ta = document.getElementById('ta');
+  ta.value = '';
+  ta.focus();
+
+  let retainedText = null;
+  window.onFragmentSvgLoad = svg => {
+    const outer = svg.parentNode;
+    retainedText = new Text('x');
+    outer.after(retainedText, new Text('y'));
+    outer.remove();
+  };
+  try {
+    document.execCommand(
+        'insertHTML', false,
+        '<svg><svg onload="onFragmentSvgLoad(this)"></svg></svg>');
+  } finally {
+    delete window.onFragmentSvgLoad;
+  }
+
+  if (retainedText) {
+    assert_false(retainedText.isConnected);
+    assert_false(retainedText.getRootNode() instanceof ShadowRoot);
+    assert_equals(ta.value, 'xy');
+  }
+}, 'insertHTML in <textarea> does not insert fragment Text nodes into UA shadow root');
+</script>

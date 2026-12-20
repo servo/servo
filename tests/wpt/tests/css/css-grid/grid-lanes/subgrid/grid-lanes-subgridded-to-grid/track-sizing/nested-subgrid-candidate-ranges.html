@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Nested subgrid contributions follow all candidate placements</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#track-sizing">
+<link rel="match" href="nested-subgrid-candidate-ranges-ref.html">
+<meta name="assert" content="A descendant at a fixed offset within an auto-placed subgrid contributes at that offset in every candidate placement, not only the temporary sizing position.">
+<style>
+  .root {
+    display: inline-grid;
+    margin: 4px;
+    border: 2px solid black;
+    vertical-align: top;
+    background: lightgray;
+  }
+  .cols {
+    grid-template-columns: 20px repeat(3, minmax(10px, max-content)) 20px;
+  }
+  .lanes {
+    display: grid-lanes;
+  }
+  .grid {
+    display: grid;
+  }
+  .rtl {
+    direction: rtl;
+  }
+  .leaf-col {
+    width: 60px;
+    height: 20px;
+    background: teal;
+  }
+  .marker-col {
+    grid-row: 2;
+    height: 20px;
+  }
+  .t1 { background: red; }
+  .t2 { background: orange; }
+  .t3 { background: green; }
+  .t4 { background: blue; }
+  .t5 { background: purple; }
+</style>
+
+<!-- columns, nested grid, parallel direction -->
+<div class="root cols">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf-col" style="grid-column: 2"></div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+  <div class="marker-col t4" style="grid-column: 4"></div>
+  <div class="marker-col t5" style="grid-column: 5"></div>
+</div>
+
+<!-- columns, nested grid, opposite direction (rtl) -->
+<div class="root cols">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid rtl" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="leaf-col" style="grid-column: 2"></div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+  <div class="marker-col t4" style="grid-column: 4"></div>
+  <div class="marker-col t5" style="grid-column: 5"></div>
+</div>
+
+<!-- columns, nested grid-lanes and grid, parallel direction -->
+<div class="root cols">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="lanes" style="grid-template-columns: subgrid; grid-column: span 2">
+      <div class="grid" style="grid-template-columns: subgrid; grid-column: 2">
+        <div class="leaf-col" style="grid-column: 1"></div>
+      </div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+  <div class="marker-col t4" style="grid-column: 4"></div>
+  <div class="marker-col t5" style="grid-column: 5"></div>
+</div>

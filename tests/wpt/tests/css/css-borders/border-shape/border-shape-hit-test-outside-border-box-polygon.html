@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: hit testing a polygon border-shape outside the border box</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<meta name="assert" content="Points inside a polygon border-shape, but outside the border box, hit the element, and points inside the border box but outside the polygon do not.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  /* The target is absolutely positioned, so leave room for it above the test results. */
+  body {
+    margin: 0;
+    padding-top: 210px;
+  }
+  #target {
+    position: absolute;
+    left: 100px;
+    top: 100px;
+    width: 100px;
+    height: 100px;
+    border: 0;
+    /* A triangle which points right, extending 100px past the right edge of the border box, with its base on the left edge. */
+    border-shape: polygon(0 0, 200px 50px, 0 100px);
+    background: green;
+  }
+</style>
+<div id="target"></div>
+<script>
+  const target = document.getElementById('target');
+
+  function elementAt(x, y) {
+    return document.elementFromPoint(x, y);
+  }
+
+  test(() => {
+    assert_equals(elementAt(250, 150), target);
+  }, 'A point in the tip of the polygon, outside the border box, hits the element');
+
+  test(() => {
+    assert_equals(elementAt(220, 150), target);
+  }, 'A point on the polygon axis, outside the border box, hits the element');
+
+  test(() => {
+    assert_not_equals(elementAt(250, 110), target);
+  }, 'A point beside the tip of the polygon, outside the border box, does not hit the element');
+
+  test(() => {
+    assert_not_equals(elementAt(310, 150), target);
+  }, 'A point beyond the tip of the polygon does not hit the element');
+
+  test(() => {
+    assert_equals(elementAt(110, 150), target);
+  }, 'A point inside the polygon and the border box hits the element');
+
+  test(() => {
+    assert_not_equals(elementAt(190, 105), target);
+  }, 'A point inside the border box, but outside the polygon, does not hit the element');
+</script>

@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>crossOriginIsolated first read after an iframe is detached</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const COEP_URL = "/common/blank.html?pipe=header(Cross-Origin-Embedder-Policy,require-corp)";
+
+async function addIframe(t, { src, allow } = {}) {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  if (allow) {
+    iframe.allow = allow;
+  }
+  if (!src) {
+    document.body.appendChild(iframe);
+    return iframe;
+  }
+  iframe.src = src;
+  const loaded = new Promise(resolve => iframe.addEventListener("load", resolve, { once: true }));
+  document.body.appendChild(iframe);
+  await loaded;
+  return iframe;
+}
+
+// Nothing here reads crossOriginIsolated or uses SharedArrayBuffer while the iframe is attached.
+function capture(win) {
+  return {
+    crossOriginIsolated: win.Function("return crossOriginIsolated;"),
+    originAgentCluster: win.Function("return originAgentCluster;"),
+    structuredClone: win.Function("value", "return structuredClone(value);"),
+    DOMException: win.DOMException,
+  };
+}
+
+function assertIsolated(realm, expected) {
+  assert_equals(realm.crossOriginIsolated(), expected, "crossOriginIsolated");
+  const clone = () => realm.structuredClone(new SharedArrayBuffer(8));
+  if (expected) {
+    clone();
+  } else {
+    assert_throws_dom("DataCloneError", realm.DOMException, clone, "SharedArrayBuffer serialization");
+  }
+}
+
+for (const [description, options, expected] of [
+  ["an initial about:blank iframe", {}, true],
+  ["an initial about:blank iframe with cross-origin-isolated 'none'", { allow: "cross-origin-isolated 'none'" }, false],
+  ["a same-origin iframe", { src: COEP_URL }, true],
+  ["a same-origin iframe with cross-origin-isolated 'none'", { src: COEP_URL, allow: "cross-origin-isolated 'none'" }, false],
+]) {
+  promise_test(async t => {
+    assert_true(self.crossOriginIsolated, "top-level window must be crossOriginIsolated");
+
+    const iframe = await addIframe(t, options);
+    const realm = capture(iframe.contentWindow);
+    iframe.remove();
+    assertIsolated(realm, expected);
+  }, `crossOriginIsolated is ${expected} when first read after detaching ${description}`);
+}
+
+promise_test(async t => {
+  assert_true(self.originAgentCluster, "top-level window must be origin-keyed");
+
+  const iframe = await addIframe(t, { src: COEP_URL });
+  const realm = capture(iframe.contentWindow);
+  iframe.remove();
+  assert_true(realm.originAgentCluster(), "originAgentCluster");
+}, "originAgentCluster remains true after detaching a same-origin iframe");
+</script>
+</body>

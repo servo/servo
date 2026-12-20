@@ -1,0 +1,35 @@
+<!DOCTYPE HTML>
+<head>
+<meta charset=utf-8>
+<title>Container Timing: observe the background image of a pseudo-element of a body with containertiming</title>
+<style>
+body {
+  margin: 0;
+}
+body::before {
+  content: '';
+  display: block;
+  width: 120px;
+  height: 120px;
+  background: url('/container-timing/resources/square100.png');
+}
+</style>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/container-timing/resources/container-timing-helpers.js"></script>
+<script>
+  promise_test(async t => {
+    assert_implements(window.PerformanceContainerTiming, "PerformanceContainerTiming is not implemented");
+    const beforeRender = performance.now();
+
+    const entries = await getContainerEntries(t);
+    assert_equals(entries.length, 1);
+    const entry = entries[0];
+    checkContainerEntry(entry, 'body_ct', 'body_id', beforeRender);
+    checkContainerIntersectionRect(entry, [0, 120, 0, 120]);
+    checkContainerSize(entry, 14400);
+  }, 'The background image of a pseudo-element of a body with containertiming is observed.');
+</script>
+</head>
+<body id="body_id" containertiming="body_ct">
+</body>

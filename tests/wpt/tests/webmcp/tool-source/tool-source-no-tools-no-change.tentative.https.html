@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: A source without tools fires no change until it has tools</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const recorder = new ToolSourceRecorder(t, iframe.contentWindow);
+
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'x'});
+  assert_array_equals(toolNames(await recorder.nextUpdate()), ['x'],
+                      'The first change is for the registration');
+  assert_equals(recorder.events.length, 1, 'number of change events');
+}, 'A source without tools fires no change until it has tools');
+</script>
+</body>

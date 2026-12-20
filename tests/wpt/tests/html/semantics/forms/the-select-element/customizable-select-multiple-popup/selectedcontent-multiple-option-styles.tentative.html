@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<link rel=author href="mailto:jarhar@chromium.org">
+<link rel=help href="https://github.com/whatwg/html/issues/12342">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+select, ::picker(select) {
+  appearance: base-select;
+}
+</style>
+
+<select multiple size=1>
+  <button>
+    <selectedcontent></selectedcontent>
+  </button>
+  <option selected>one</option>
+  <option disabled selected>two</option>
+  <option>three</option>
+</select>
+
+<script>
+test(() => {
+  const select = document.querySelector('select');
+  const [optionOne, optionTwo] = select.options;
+  const [cloneOne, cloneTwo, cloneThree] =
+    select.querySelector('selectedcontent').children;
+
+  const optionStyle = getComputedStyle(optionOne);
+  assert_equals(optionStyle.display, 'flex',
+    'Options of the select should be flex containers in base appearance.');
+  assert_not_equals(optionStyle.paddingInlineStart, '0px',
+    'Options of the select should have padding in base appearance.');
+  assert_equals(optionStyle.minInlineSize, '24px',
+    'Options of the select should have a minimum size in base appearance.');
+
+  for (const clone of [cloneOne, cloneTwo]) {
+    const cloneStyle = getComputedStyle(clone);
+    assert_equals(cloneStyle.display, 'block',
+      'Selected clones should be display:block.');
+    assert_equals(cloneStyle.paddingInlineStart, '0px',
+      'Clones should not have the padding-inline-start of options.');
+    assert_equals(cloneStyle.paddingInlineEnd, '0px',
+      'Clones should not have the padding-inline-end of options.');
+    assert_not_equals(cloneStyle.minInlineSize, '24px',
+      'Clones should not have the min-inline-size of options.');
+    assert_equals(cloneStyle.gap, 'normal',
+      'Clones should not have the gap of options.');
+    assert_equals(cloneStyle.alignItems, 'normal',
+      'Clones should not have the align-items of options.');
+  }
+
+  assert_not_equals(getComputedStyle(optionTwo).color, getComputedStyle(optionOne).color,
+    'Disabled options of the select should have a different color.');
+  assert_equals(getComputedStyle(cloneTwo).color, getComputedStyle(cloneOne).color,
+    'Clones of disabled options should not have the color of disabled options.');
+
+  assert_equals(getComputedStyle(cloneThree).display, 'none',
+    'Clones which are not selected should be display:none.');
+}, 'UA styles for options do not apply to the options cloned into <selectedcontent>.');
+</script>

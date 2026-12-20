@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters on ::checkmark updates the images in its content</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="help" href="https://drafts.csswg.org/css-forms-1/#checkmark">
+<link rel="match" href="link-parameters-content-checkmark-ref.html">
+<meta name="assert" content="Changing link-parameters on ::checkmark after its content images are drawn updates them, whether the content is a single image, several images, or images and text.">
+<style>
+  body { margin: 0; }
+  input { appearance: base; display: block; width: 250px; height: 120px; margin: 0; border: 0; padding: 0; }
+  #single:checked::checkmark { content: url(resources/solid.svg); }
+  #multiple:checked::checkmark { content: url(resources/solid.svg) url(resources/solid.svg); }
+  #text:checked::checkmark { content: url(resources/solid.svg) "Text"; }
+  #single:checked::checkmark,
+  #multiple:checked::checkmark,
+  #text:checked::checkmark {
+    link-parameters: param(--bg: red);
+  }
+  #single.changed:checked::checkmark,
+  #multiple.changed:checked::checkmark,
+  #text.changed:checked::checkmark {
+    link-parameters: param(--bg: #0a5c2e);
+  }
+</style>
+<input type="checkbox" id="single" checked>
+<input type="checkbox" id="multiple" checked>
+<input type="checkbox" id="text" checked>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        for (const id of ["single", "multiple", "text"])
+            document.getElementById(id).classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

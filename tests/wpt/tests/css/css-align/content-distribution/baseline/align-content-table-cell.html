@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<!-- Extracted from blocks/align-content-table-cell.html -->
+<link rel="help" href="https://drafts.csswg.org/css-align/#distribution-block">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+@import "/fonts/ahem.css";
+#target, #ref {
+  font: 10px/1 Ahem;
+}
+
+td {
+  padding: 0;
+  height: 50px;
+}
+
+td:nth-child(2) {
+  font-size: 20px;
+}
+
+.valign-baseline td {
+  vertical-align: baseline;
+}
+
+.alignc-baseline td {
+  align-content: baseline;
+}
+</style>
+
+<table border="0" id="ref" class="valign-baseline">
+<tr>
+<td><div class="content1">first<br>second</div></td>
+<td><div class="content2">first<br>second</div></td>
+<td><div class="content3">first<br>second<br>third</div></td>
+</tr>
+</table>
+
+<table border="0" id="target" class="alignc-baseline">
+<tr>
+<td><div class="content1">first<br>second</div></td>
+<td><div class="content2">first<br>second</div></td>
+<td><div class="content3">first<br>second<br>third</div></td>
+</tr>
+</table>
+
+<script>
+function testEquivalence(target, ref) {
+  assert_equals(target.querySelector('.content1').offsetTop,
+      ref.querySelector('.content1').offsetTop, 'The first cell content top');
+  assert_equals(target.querySelector('.content2').offsetTop,
+      ref.querySelector('.content2').offsetTop, 'The second cell content top');
+  assert_equals(target.querySelector('.content3').offsetTop,
+      ref.querySelector('.content3').offsetTop, 'The third cell conten topt');
+}
+
+const ref = document.querySelector('#ref');
+const target = document.querySelector('#target');
+const TALL = 50;
+// *-short specifies `height: 10px`, but cells ignore it, and the actual height
+// is the maximum content height in the row.
+const SHORT = 40;
+const C1HEIGHT = 10 * 2;
+
+promise_setup(() => document.fonts.ready);
+
+promise_test(async () => {
+  ref.className = 'valign-baseline';
+  target.className = 'alignc-baseline';
+  testEquivalence(target, ref);
+}, 'vertical-align:baseline and align-content:baseline are equivalent');
+</script>

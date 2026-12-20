@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .root {
+    display: inline-grid;
+    margin: 4px;
+    border: 2px solid black;
+    vertical-align: top;
+    background: lightgray;
+  }
+  .cols-auto {
+    grid-template-columns: 20px max-content 60px 10px 20px;
+  }
+  .cols-clamped {
+    grid-template-columns: 20px 40px 40px 40px 20px;
+  }
+  .cols-mixed {
+    grid-template-columns: 20px max-content 50px 80px 20px;
+  }
+  .grid {
+    display: grid;
+  }
+  .leaf {
+    height: 20px;
+    background: teal;
+  }
+  .leaf-alt {
+    height: 20px;
+    background: navy;
+  }
+  .marker {
+    grid-row: 2;
+    height: 20px;
+  }
+  .t1 { background: red; }
+  .t2 { background: orange; }
+  .t3 { background: green; }
+  .t4 { background: blue; }
+  .t5 { background: purple; }
+</style>
+
+<!-- Auto-placed leaf in nested grid subgrid contributes to cols 2 and 3 -->
+<div class="root cols-auto">
+  <div class="grid" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: 1 / span 2">
+      <div class="leaf" style="width: 60px"></div>
+    </div>
+  </div>
+  <div class="marker t1" style="grid-column: 1"></div>
+  <div class="marker t2" style="grid-column: 2"></div>
+  <div class="marker t3" style="grid-column: 3"></div>
+  <div class="marker t4" style="grid-column: 4"></div>
+  <div class="marker t5" style="grid-column: 5"></div>
+</div>
+
+<!-- Clamped span-2 leaf (80px) distributes 40px to each of cols 2, 3, and 4 -->
+<div class="root cols-clamped">
+  <div class="grid" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: 1 / span 2">
+      <div class="leaf" style="grid-column: 1 / span 2; width: 80px"></div>
+    </div>
+  </div>
+  <div class="marker t1" style="grid-column: 1"></div>
+  <div class="marker t2" style="grid-column: 2"></div>
+  <div class="marker t3" style="grid-column: 3"></div>
+  <div class="marker t4" style="grid-column: 4"></div>
+  <div class="marker t5" style="grid-column: 5"></div>
+</div>
+
+<!-- Explicit nested subgrid sizes only col 4 (80px); auto sibling sizes cols 2-3 (50px) -->
+<div class="root cols-mixed">
+  <div class="grid" style="grid-template-columns: subgrid; grid-column: 2 / span 3; grid-row: 1">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: 3 / span 1; grid-row: 1">
+      <div class="leaf-alt" style="grid-column: 1; width: 80px"></div>
+    </div>
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: 1 / span 2; grid-row: 1">
+      <div class="leaf" style="grid-column: 1; width: 50px"></div>
+    </div>
+  </div>
+  <div class="marker t1" style="grid-column: 1"></div>
+  <div class="marker t2" style="grid-column: 2"></div>
+  <div class="marker t3" style="grid-column: 3"></div>
+  <div class="marker t4" style="grid-column: 4"></div>
+  <div class="marker t5" style="grid-column: 5"></div>
+</div>

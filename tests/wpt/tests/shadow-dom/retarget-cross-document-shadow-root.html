@@ -1,0 +1,194 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Retargeting across documents when target is inside a shadow root</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#retarget">
+<link rel="help" href="https://crbug.com/597858154">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="target"></div>
+<div id="main-host">
+  <template shadowrootmode="open">
+    <div id="main-inner"></div>
+  </template>
+</div>
+
+<script>
+function createDocWithOpenShadow(doc) {
+  doc.body.setHTMLUnsafe(`
+    <div id="outer-host">
+      <template shadowrootmode="open">
+        <span id="inner"></span>
+      </template>
+    </div>
+  `);
+  const outerHost = doc.getElementById("outer-host");
+  const outerShadow = outerHost.shadowRoot;
+  const inner = outerShadow.getElementById("inner");
+  return { outerHost, outerShadow, inner };
+}
+
+test(t => {
+  const target = document.getElementById("target");
+  const otherDoc = document.implementation.createHTMLDocument("");
+  const { outerHost, inner } = createDocWithOpenShadow(otherDoc);
+
+  let sourceDuringDispatch = null;
+  target.addEventListener("command", e => {
+    sourceDuringDispatch = e.source;
+  }, { once: true });
+
+  const shadowEvent = new CommandEvent("command", { source: inner, command: "--x" });
+  target.dispatchEvent(shadowEvent);
+
+  assert_equals(sourceDuringDispatch, outerHost,
+      "CommandEvent.source during dispatch should retarget to outermost host in other document");
+  assert_equals(shadowEvent.source, outerHost,
+      "CommandEvent.source after dispatch should retarget to outermost host in other document");
+
+  sourceDuringDispatch = null;
+  target.addEventListener("command", e => {
+    sourceDuringDispatch = e.source;
+  }, { once: true });
+
+  const lightEvent = new CommandEvent("command", { source: outerHost, command: "--x" });
+  target.dispatchEvent(lightEvent);
+
+  assert_equals(sourceDuringDispatch, outerHost,
+      "CommandEvent.source in another document's light DOM should retarget to itself");
+}, "CommandEvent with source in another document's open shadow root and light DOM");
+
+test(t => {
+  const mainInner = document.getElementById("main-host")
+      .shadowRoot.getElementById("main-inner");
+  const otherDoc = document.implementation.createHTMLDocument("");
+  otherDoc.body.innerHTML = `<div id="outer-host"></div>`;
+  const outerHost = otherDoc.getElementById("outer-host");
+  const outerShadow = outerHost.attachShadow({ mode: "closed" });
+  outerShadow.innerHTML = `<div id="inner-host"></div>`;
+  const innerHost = outerShadow.getElementById("inner-host");
+  const innerShadow = innerHost.attachShadow({ mode: "closed" });
+  innerShadow.innerHTML = `<span id="inner"></span>`;
+  const inner = innerShadow.getElementById("inner");
+
+  let sourceDuringDispatch = null;
+  mainInner.addEventListener("command", e => {
+    sourceDuringDispatch = e.source;
+  }, { once: true });
+
+  const event = new CommandEvent("command", { source: inner, command: "--x" });
+  mainInner.dispatchEvent(event);
+
+  assert_equals(sourceDuringDispatch, outerHost,
+      "CommandEvent.source should unwind nested closed shadow roots to outermost host");
+  assert_equals(event.source, outerHost);
+}, "CommandEvent from main document shadow root with source in another document's nested closed shadow root");
+
+test(t => {
+  const target = document.getElementById("target");
+  const otherDoc = document.implementation.createHTMLDocument("");
+  const wrapper = otherDoc.createElement("div");
+  wrapper.setHTMLUnsafe(`
+    <div id="outer-host">
+      <template shadowrootmode="open">
+        <div id="inner-host">
+          <template shadowrootmode="open">
+            <span id="inner"></span>
+          </template>
+        </div>
+      </template>
+    </div>
+  `);
+  const outerHost = wrapper.querySelector("#outer-host");
+  outerHost.remove();
+  const inner = outerHost.shadowRoot.getElementById("inner-host")
+      .shadowRoot.getElementById("inner");
+
+  let sourceDuringDispatch = null;
+  target.addEventListener("command", e => {
+    sourceDuringDispatch = e.source;
+  }, { once: true });
+
+  const event = new CommandEvent("command", { source: inner, command: "--x" });
+  target.dispatchEvent(event);
+
+  assert_equals(sourceDuringDispatch, outerHost,
+      "CommandEvent.source should retarget to disconnected outermost host in other document");
+  assert_equals(event.source, outerHost);
+}, "CommandEvent with source in another document's disconnected shadow tree");
+
+test(t => {
+  const target = document.getElementById("target");
+  const otherDoc = document.implementation.createHTMLDocument("");
+  const { outerHost, inner } = createDocWithOpenShadow(otherDoc);
+
+  let toggleSource = null;
+  target.addEventListener("toggle", e => {
+    toggleSource = e.source;
+  }, { once: true });
+
+  const toggleEvent = new ToggleEvent("toggle", { source: inner });
+  target.dispatchEvent(toggleEvent);
+
+  assert_equals(toggleSource, outerHost);
+  assert_equals(toggleEvent.source, outerHost);
+
+  let submitFired = false;
+  target.addEventListener("submit", () => {
+    submitFired = true;
+  }, { once: true });
+
+  target.dispatchEvent(new SubmitEvent("submit", { submitter: inner }));
+  assert_true(submitFired, "SubmitEvent should dispatch without crashing");
+}, "ToggleEvent and SubmitEvent with source/submitter in another document's shadow root");
+
+test(t => {
+  const target = document.getElementById("target");
+  const otherDoc = document.implementation.createHTMLDocument("");
+  const { outerShadow, inner } = createDocWithOpenShadow(otherDoc);
+
+  let rangesDuringDispatch = null;
+  target.addEventListener("beforeinput", e => {
+    rangesDuringDispatch = e.getTargetRanges();
+  }, { once: true });
+
+  const innerRange = new StaticRange({
+    startContainer: inner,
+    startOffset: 0,
+    endContainer: inner,
+    endOffset: 0,
+  });
+  const shadowRootRange = new StaticRange({
+    startContainer: outerShadow,
+    startOffset: 0,
+    endContainer: outerShadow,
+    endOffset: 0,
+  });
+  const event = new InputEvent("beforeinput", {
+    targetRanges: [innerRange, shadowRootRange],
+  });
+  target.dispatchEvent(event);
+
+  assert_array_equals(rangesDuringDispatch, [],
+      "Target ranges inside another document's shadow root should be filtered out");
+}, "InputEvent.getTargetRanges() with range in another document's shadow root");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+
+  const { outerHost, inner } = createDocWithOpenShadow(iframe.contentDocument);
+  const target = document.getElementById("target");
+
+  let sourceDuringDispatch = null;
+  target.addEventListener("command", e => {
+    sourceDuringDispatch = e.source;
+  }, { once: true });
+
+  const event = new CommandEvent("command", { source: inner, command: "--x" });
+  target.dispatchEvent(event);
+
+  assert_equals(sourceDuringDispatch, outerHost);
+}, "CommandEvent with source in a same-origin iframe's shadow root");
+</script>

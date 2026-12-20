@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+  }
+  .item {
+    width: 100%;
+    height: 60px;
+    background-color: rgb(255, 255, 255);
+  }
+  .item:hover {
+    background-color: rgb(255, 0, 0);
+  }
+  #popover {
+    inset: auto 0 0 auto;
+    margin: 0;
+    padding: 4px;
+  }
+</style>
+<div id="child-a" class="item">A</div>
+<div id="child-b" class="item">B</div>
+<div id="popover" popover="manual">Submenu</div>
+<script>
+"use strict";
+
+const childA = document.getElementById("child-a");
+const childB = document.getElementById("child-b");
+const popover = document.getElementById("popover");
+
+let postClickEvents = [];
+let clickSeen = false;
+
+for (const [el, name] of [[childA, "child-a"], [childB, "child-b"]]) {
+  for (const type of ["mouseover", "mouseenter", "mouseout", "mouseleave"]) {
+    el.addEventListener(type, () => {
+      if (clickSeen) {
+        postClickEvents.push(`${type}:${name}`);
+      }
+    });
+  }
+}
+
+childB.addEventListener("click", () => {
+  clickSeen = true;
+  // Mutate layout and show a popover to mark hover state dirty.
+  childB.style.height = "80px";
+  popover.showPopover();
+  // Force layout synchronously so PerformPostLayoutTasks runs on this frame.
+  void childB.offsetHeight;
+  parent.postMessage({
+    source: "hover-after-tap-child",
+    type: "clicked",
+  }, "*");
+});
+
+function reportState() {
+  parent.postMessage({
+    source: "hover-after-tap-child",
+    type: "state",
+    aHovered: childA.matches(":hover"),
+    bHovered: childB.matches(":hover"),
+    bBg: getComputedStyle(childB).backgroundColor,
+    popoverOpen: popover.matches(":popover-open"),
+    postClickEvents: postClickEvents.slice(),
+  }, "*");
+}
+
+window.addEventListener("message", e => {
+  if (!e.data || e.data.source !== "hover-after-tap-parent") {
+    return;
+  }
+  if (e.data.command === "wait-frames-and-report") {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(reportState);
+    });
+  }
+});
+
+window.addEventListener("load", () => {
+  // Wait for compositor frames so cross-origin hit-test data is ready.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      parent.postMessage({
+        source: "hover-after-tap-child",
+        type: "ready",
+      }, "*");
+    });
+  });
+});
+</script>

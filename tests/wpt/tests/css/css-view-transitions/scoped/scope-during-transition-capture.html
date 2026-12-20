@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Active view transition enforces view transition scoping during capture</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-2/#view-transition-scope-prop">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #a { view-transition-name: a; }
+  #b { view-transition-name: b; view-transition-scope: none !important; }
+  #c { view-transition-name: c; }
+  #d { view-transition-name: d; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation-play-state: paused; }
+</style>
+<div id="a">
+  <div id="b"><div id="c"></div></div>
+  <div id="d"></div>
+</div>
+<script>
+  function capturedNames(scope, pseudo) {
+    const prefix = `::view-transition-${pseudo}(`;
+    const names = document.getAnimations()
+        .filter(a => a.effect.target === scope &&
+                     a.effect.pseudoElement?.startsWith(prefix))
+        .map(a => a.effect.pseudoElement.slice(prefix.length, -1));
+    return [...new Set(names)].sort();
+  }
+
+  promise_test(async t => {
+    const vtB = b.startViewTransition();
+    t.add_cleanup(() => vtB.skipTransition());
+    await vtB.ready;
+    assert_equals(getComputedStyle(b).viewTransitionScope, 'none');
+    assert_array_equals(capturedNames(b, 'old'), ['b', 'c']);
+
+    const vtA = a.startViewTransition();
+    t.add_cleanup(() => vtA.skipTransition());
+    await vtA.ready;
+    assert_array_equals(capturedNames(a, 'old'), ['a', 'd']);
+    assert_array_equals(capturedNames(a, 'new'), ['a', 'd']);
+
+    vtA.skipTransition();
+    vtB.skipTransition();
+    await Promise.all([vtA.finished, vtB.finished]);
+
+    const vtA2 = a.startViewTransition();
+    t.add_cleanup(() => vtA2.skipTransition());
+    await vtA2.ready;
+    assert_array_equals(capturedNames(a, 'old'), ['a', 'b', 'c', 'd']);
+  }, 'Active transition scopes outer capture regardless of view-transition-scope: none');
+
+  promise_test(async t => {
+    let vtB;
+    const vtA = a.startViewTransition(() => {
+      vtB = b.startViewTransition();
+      vtB.ready.catch(() => {});
+      t.add_cleanup(() => vtB.skipTransition());
+    });
+    t.add_cleanup(() => vtA.skipTransition());
+    await vtA.ready;
+
+    assert_array_equals(capturedNames(a, 'old'), ['a', 'b', 'c', 'd']);
+    assert_array_equals(capturedNames(a, 'new'), ['a', 'd']);
+  }, 'Starting an inner transition in the update callback scopes new-state capture');
+
+  promise_test(async t => {
+    const vtB = b.startViewTransition();
+    t.add_cleanup(() => vtB.skipTransition());
+    await vtB.ready;
+
+    const vtA = a.startViewTransition(() => {
+      vtB.skipTransition();
+    });
+    t.add_cleanup(() => vtA.skipTransition());
+    await vtA.ready;
+
+    assert_array_equals(capturedNames(a, 'old'), ['a', 'd']);
+    assert_array_equals(capturedNames(a, 'new'), ['a', 'b', 'c', 'd']);
+  }, 'Skipping an inner transition in the update callback allows new-state capture');
+</script>

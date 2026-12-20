@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Focusgroup IDL attributes reflect their V2 content attributes</title>
+<link rel="author" title="Microsoft" href="http://www.microsoft.com/">
+<link rel="help" href="https://open-ui.org/components/scoped-focusgroup.explainer/">
+<link rel="help" href="https://open-ui.org/components/focusgroup-v2.explainer/#manual-row-enrollment">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interaction.html#the-focusgroup-attribute">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="fgr-absent"></div>
+<script>
+test(() => {
+  assert_false(document.getElementById("fgr-absent").focusGroupRow);
+}, "focusGroupRow IDL attribute on an element without the focusgrouprow content attribute is false");
+</script>
+
+<div id="fgr-present" focusgrouprow></div>
+<script>
+test(() => {
+  assert_true(document.getElementById("fgr-present").focusGroupRow);
+}, "focusGroupRow IDL attribute reflects presence of the focusgrouprow content attribute as true");
+</script>
+
+<script>
+test(() => {
+  const el = document.createElement("div");
+  el.focusGroupRow = true;
+  assert_true(el.hasAttribute("focusgrouprow"));
+}, "Setting focusGroupRow IDL attribute to true adds the focusgrouprow content attribute");
+
+test(() => {
+  const el = document.createElement("div");
+  el.setAttribute("focusgrouprow", "");
+  el.focusGroupRow = false;
+  assert_false(el.hasAttribute("focusgrouprow"));
+}, "Setting focusGroupRow IDL attribute to false removes the focusgrouprow content attribute");
+</script>
+
+<script>
+test(() => {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  assert_false("focusGroupRow" in el);
+}, "focusGroupRow is not exposed on SVGElement");
+
+test(() => {
+  const el = document.createElementNS("http://www.w3.org/1998/Math/MathML", "math");
+  assert_false("focusGroupRow" in el);
+}, "focusGroupRow is not exposed on MathMLElement");
+</script>

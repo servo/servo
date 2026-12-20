@@ -11,7 +11,12 @@
 
 <div id="interestee"></div>
 <menulist id="menu">
-  <menuitem id="interestmenuitem" interestfor="interestee">menuitem</menuitem>
+  <fieldset id="menu_fieldset">
+    <menuitem id="interestmenuitem" interestfor="interestee">menuitem</menuitem>
+    <menuitemcheckbox id="interestcheckbox" interestfor="interestee">menuitemcheckbox</menuitemcheckbox>
+    <menuitemradio id="interestradio" interestfor="interestee">menuitemradio</menuitemradio>
+  </fieldset>
+  <menuitem id="enabled_control" interestfor="interestee">enabled control</menuitem>
 </menulist>
 <button id="otherbutton">Other Button</button>
 
@@ -19,49 +24,90 @@
   [interestfor] {
     interest-delay: 0s;
   }
+  #otherbutton {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+  }
 </style>
 
 <script>
-  promise_test(async function (t) {
-    const interestmenuitem = document.getElementById('interestmenuitem');
-    const menu = document.getElementById('menu');
-    menu.showPopover(); // So the menuitem is visible for hovering.
-    t.add_cleanup(() => {
-      menu.hidePopover();
-    });
+  for (const id of ['interestmenuitem', 'interestcheckbox', 'interestradio']) {
+    promise_test(async function (t) {
+      const item = document.getElementById(id);
+      const menu = document.getElementById('menu');
+      menu.showPopover(); // So the menuitem is visible for hovering.
+      t.add_cleanup(async () => {
+        await hoverOver(otherbutton);
+        menu.hidePopover();
+      });
 
-    let event = null;
-    interestee.addEventListener("interest", (e) => (event = e));
-    await hoverOver(interestmenuitem);
-    assert_true(!!event, "InterestEvent is fired");
-    assert_true(event instanceof InterestEvent, "event is InterestEvent");
-    assert_equals(event.type, "interest", "type");
-    assert_false(event.bubbles, "bubbles");
-    assert_true(event.composed, "composed");
-    assert_true(event.isTrusted, "isTrusted");
-    assert_equals(event.target, interestee, "target");
-    assert_equals(event.source, interestmenuitem, "source");
-  }, "InterestEvent dispatches on menuitem hover");
+      let event = null;
+      const listener = (e) => (event = e);
+      interestee.addEventListener("interest", listener);
+      t.add_cleanup(() => interestee.removeEventListener("interest", listener));
 
-  promise_test(async function (t) {
-    const interestmenuitem = document.getElementById('interestmenuitem');
-    const menu = document.getElementById('menu');
-    menu.showPopover();
+      await hoverOver(item);
+      assert_true(!!event, "InterestEvent is fired");
+      assert_true(event instanceof InterestEvent, "event is InterestEvent");
+      assert_equals(event.type, "interest", "type");
+      assert_false(event.bubbles, "bubbles");
+      assert_true(event.composed, "composed");
+      assert_true(event.isTrusted, "isTrusted");
+      assert_equals(event.target, interestee, "target");
+      assert_equals(event.source, item, "source");
+    }, `InterestEvent dispatches on ${id} hover`);
 
-    t.add_cleanup(async () => {
-      interestmenuitem.removeAttribute('disabled');
+    promise_test(async function (t) {
+      const item = document.getElementById(id);
+      const menu = document.getElementById('menu');
+      menu.showPopover();
+
+      t.add_cleanup(async () => {
+        item.removeAttribute('disabled');
+        await hoverOver(otherbutton);
+        menu.hidePopover();
+      });
+
+      let called = false;
+      const listener = () => { called = true; };
+      interestee.addEventListener("interest", listener);
+      t.add_cleanup(() => interestee.removeEventListener("interest", listener));
+
+      item.setAttribute("disabled", "");
+      await hoverOver(item);
+      assert_false(called, "event was not called");
+      await hoverOver(enabled_control);
+      assert_true(called, "enabled control gets interest immediately");
+    }, `event does not dispatch if invoker ${id} is disabled`);
+
+    promise_test(async function (t) {
+      const item = document.getElementById(id);
+      const menu = document.getElementById('menu');
+      const fieldset = document.getElementById('menu_fieldset');
+      menu.showPopover();
+
+      t.add_cleanup(async () => {
+        fieldset.disabled = false;
+        await hoverOver(otherbutton);
+        menu.hidePopover();
+      });
+
+      let interestCount = 0;
+      const listener = () => { interestCount++; };
+      interestee.addEventListener("interest", listener);
+      t.add_cleanup(() => interestee.removeEventListener("interest", listener));
+
+      fieldset.disabled = true;
+      await hoverOver(item);
+      assert_equals(interestCount, 0, `${id} in disabled fieldset should not fire interest`);
+      await hoverOver(enabled_control);
+      assert_equals(interestCount, 1, "enabled control outside disabled fieldset should fire interest immediately");
       await hoverOver(otherbutton);
-      menu.hidePopover();
-    });
 
-    let called = false;
-    const listener = () => { called = true; };
-    interestee.addEventListener("interest", listener);
-    t.add_cleanup(() => interestee.removeEventListener("interest", listener));
-
-
-    interestmenuitem.setAttribute("disabled", "");
-    await hoverOver(interestmenuitem);
-    assert_false(called, "event was not called");
-  }, "event does not dispatch if invoker menuitem is disabled");
+      fieldset.disabled = false;
+      await hoverOver(item);
+      assert_equals(interestCount, 2, `${id} in enabled fieldset should fire interest`);
+    }, `event does not dispatch if invoker ${id} is in a disabled fieldset`);
+  }
 </script>

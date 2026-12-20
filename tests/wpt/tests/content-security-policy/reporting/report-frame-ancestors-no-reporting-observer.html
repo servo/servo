@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CSP frame-ancestors violation reports are not delivered to the embedding document's ReportingObserver</title>
+  <link rel="help" href="https://w3c.github.io/webappsec-csp/#should-block-navigation-response">
+  <link rel="help" href="https://w3c.github.io/reporting/#observers">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/common/get-host-info.sub.js"></script>
+  <script src="/common/utils.js"></script>
+</head>
+<body>
+<script>
+  const { REMOTE_ORIGIN } = get_host_info();
+
+  async function retrieveReport(reportID) {
+    const response = await fetch(
+      `/reporting/resources/report.py?op=retrieve_report&timeout=5&reportID=${reportID}`);
+    return response.json();
+  }
+
+  async function runFrameAncestorsReportingObserverTest(t, iframeSrc, reportID) {
+    const observedReports = [];
+    const liveObserver = new ReportingObserver(
+      reports => observedReports.push(...reports),
+      { types: ['csp-violation'] });
+    liveObserver.observe();
+    t.add_cleanup(() => liveObserver.disconnect());
+
+    const iframe = document.createElement('iframe');
+    iframe.src = iframeSrc;
+    document.body.appendChild(iframe);
+    t.add_cleanup(() => iframe.remove());
+
+    const reports = await retrieveReport(reportID);
+    assert_equals(reports.length, 1, 'CSP frame-ancestors violation report should be sent');
+    assert_equals(reports[0]['csp-report']['effective-directive'], 'frame-ancestors');
+
+    // Allow time for any erroneously queued ReportingObserver callback to run.
+    await new Promise(resolve => t.step_timeout(resolve, 200));
+    observedReports.push(...liveObserver.takeRecords());
+    assert_equals(
+      observedReports.length,
+      0,
+      'live ReportingObserver must not observe frame-ancestors csp-violation report');
+
+    const bufferedObserver = new ReportingObserver(
+      () => {},
+      { types: ['csp-violation'], buffered: true });
+    bufferedObserver.observe();
+    t.add_cleanup(() => bufferedObserver.disconnect());
+    assert_equals(
+      bufferedObserver.takeRecords().length,
+      0,
+      'buffered ReportingObserver must not observe frame-ancestors csp-violation report');
+  }
+
+  promise_test(async t => {
+    const reportID = token();
+    const iframeSrc =
+      `${REMOTE_ORIGIN}/content-security-policy/reporting/support/not-embeddable-frame.py?reportID=${reportID}`;
+    await runFrameAncestorsReportingObserverTest(t, iframeSrc, reportID);
+  }, 'Enforced cross-origin frame-ancestors violation report is hidden from ReportingObserver');
+
+  promise_test(async t => {
+    const reportID = token();
+    const iframeSrc =
+      `${REMOTE_ORIGIN}/content-security-policy/reporting/support/not-embeddable-frame.py?reportOnly=true&reportID=${reportID}`;
+    await runFrameAncestorsReportingObserverTest(t, iframeSrc, reportID);
+  }, 'Report-only cross-origin frame-ancestors violation report is hidden from ReportingObserver');
+</script>
+</body>
+</html>

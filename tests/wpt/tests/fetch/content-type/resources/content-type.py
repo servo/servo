@@ -6,7 +6,7 @@ def main(request, response):
     output = b"HTTP/1.1 200 OK\r\n"
     output += b"X-Content-Type-Options: nosniff\r\n"
     if b"single_header" in request.GET:
-        output += b"Content-Type: " + b",".join(values) + b"\r\n"
+        output += b"Content-Type: " + b", ".join(values) + b"\r\n"
     else:
         for value in values:
             output += b"Content-Type: " + value + b"\r\n"

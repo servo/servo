@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Masking: clip-path basic shape covering a box at a fractional position</title>
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-clip-path">
+<link rel="match" href="clip-path-fractional-position-ref.html">
+<meta name="assert" content="A clip-path that covers the whole box doesn't cut off the right or bottom edge of the box's background when the box has a fractional position and size.">
+<style>
+body { margin: 0; }
+.column { position: absolute; top: 0; }
+.column + .column { left: 200px; }
+.column > div { background: black; }
+.a { margin: 10.25px 0 0 8.25px; width: 120.28px; height: 20.28px; }
+.b { margin: 10.4px 0 0 8.4px; width: 120.4px; height: 20.4px; }
+.c { margin: 10.2px 0 0 8.2px; width: 120.15px; height: 20.15px; }
+.composited { will-change: transform; }
+.inset { clip-path: inset(0); }
+.xywh { clip-path: xywh(0 0 100% 100%); }
+.polygon { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+.inset-round { clip-path: inset(0 round 0); }
+</style>
+<div class="column">
+  <div class="a inset"></div>
+  <div class="b inset"></div>
+  <div class="c inset"></div>
+  <div class="a xywh"></div>
+  <div class="b xywh"></div>
+  <div class="c xywh"></div>
+  <div class="a polygon"></div>
+  <div class="b polygon"></div>
+  <div class="c polygon"></div>
+  <div class="a inset-round"></div>
+  <div class="b inset-round"></div>
+  <div class="c inset-round"></div>
+</div>
+<div class="column">
+  <div class="a inset composited"></div>
+  <div class="b inset composited"></div>
+  <div class="c inset composited"></div>
+  <div class="a xywh composited"></div>
+  <div class="b xywh composited"></div>
+  <div class="c xywh composited"></div>
+  <div class="a polygon composited"></div>
+  <div class="b polygon composited"></div>
+  <div class="c polygon composited"></div>
+  <div class="a inset-round composited"></div>
+  <div class="b inset-round composited"></div>
+  <div class="c inset-round composited"></div>
+</div>

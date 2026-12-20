@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: Tool.execute()</title>
+<link rel="help" href="https://webmachinelearning.github.io/webmcp/#dom-tool-execute">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+// Resolves with the Tool called `name` that `target`'s document exposes to
+// this one, among the tools from `fromOrigins` (all origins if empty).
+//
+// TODO(crbug.com/581478899): Get the Tool from a ToolSource of `target`
+// instead, once ToolSource's `tools` are populated.
+async function getTool(t, target, name, fromOrigins = []) {
+  const tools = await document.modelContext.getTools({fromOrigins});
+  const tool = tools.find(tool => tool.name === name);
+  assert_true(!!tool, `The ${name} tool is exposed to this document`);
+  assert_true(tool instanceof Tool, 'The tool is a Tool');
+  assert_equals(tool.source, target, 'The tool\'s source is the target');
+  return tool;
+}
+
+promise_test(async t => {
+  const iframe =
+      await addFrame(t, toolsFrameUrl(self.origin, ['echo'], [self.origin]));
+  const tool = await getTool(t, iframe.contentWindow, 'echo');
+  assert_equals(typeof tool.execute, 'function');
+  assert_equals(tool.execute.length, 0);
+  const promise = tool.execute();
+  assert_true(promise instanceof Promise, 'execute() returns a promise');
+  await promise;
+}, 'Tool has an execute() method');
+
+for (const [description, origin] of [
+       ['same-origin', self.origin],
+       ['cross-site', HTTPS_NOTSAMESITE_ORIGIN],
+     ]) {
+  promise_test(async t => {
+    const iframe =
+        await addFrame(t, toolsFrameUrl(origin, ['echo'], [self.origin]));
+    const target = iframe.contentWindow;
+    const tool = await getTool(t, target, 'echo', [origin]);
+
+    const callerEvents = [];
+    window.toolManager.addEventListener(
+        'toolactivated', e => callerEvents.push(e));
+    const activated = nextToolEvent(target, 'toolactivated');
+    assert_equals(await tool.execute({value: 1}), 'echo: {"value":1}');
+    const event = await activated;
+    assert_equals(event.toolName, 'echo');
+    assert_true(event.isTrusted, 'The event is trusted');
+    assert_true(event.targetIsToolManager,
+                'The event is fired at the target\'s window.toolManager');
+    assert_array_equals(callerEvents, [],
+                        'No event is fired at the caller\'s toolManager');
+  }, `execute() runs a ${description} frame's tool`);
+
+  promise_test(async t => {
+    const iframe =
+        await addFrame(t, toolsFrameUrl(origin, ['echo'], [self.origin]));
+    const tool = await getTool(t, iframe.contentWindow, 'echo', [origin]);
+    assert_equals(await tool.execute(), 'echo: {}');
+    assert_equals(await tool.execute(undefined), 'echo: {}');
+  }, `execute() without input passes an empty object to a ${description} ` +
+     'frame\'s tool');
+
+  promise_test(async t => {
+    const iframe =
+        await addFrame(t, toolsFrameUrl(origin, ['return'], [self.origin]));
+    const tool = await getTool(t, iframe.contentWindow, 'return', [origin]);
+    const object = {number: 1, nested: {array: [true, null, 'a']}};
+    assert_equals(await tool.execute({value: object}), JSON.stringify(object));
+    assert_equals(await tool.execute({value: [1, 'b']}), '[1,"b"]');
+    assert_equals(await tool.execute({value: 42}), '42');
+    assert_equals(await tool.execute({value: false}), 'false');
+    assert_equals(await tool.execute({value: null}), 'null');
+    assert_equals(await tool.execute({value: 'text'}), 'text');
+  }, `execute() resolves with the stringified value that a ${description} ` +
+     'frame\'s tool returns, like executeTool()');
+
+  promise_test(async t => {
+    const iframe =
+        await addFrame(t, toolsFrameUrl(origin, ['echo'], [self.origin]));
+    const tool = await getTool(t, iframe.contentWindow, 'echo', [origin]);
+    const cyclic = {};
+    cyclic.self = cyclic;
+    await promise_rejects_js(t, TypeError, tool.execute(cyclic));
+    await promise_rejects_js(t, TypeError, tool.execute({value: 1n}));
+    await promise_rejects_js(
+        t, TypeError, tool.execute({toJSON: () => undefined}));
+  }, `execute() rejects with a TypeError for an input that can't be ` +
+     `serialized (${description} frame)`);
+
+  promise_test(async t => {
+    const iframe =
+        await addFrame(t, toolsFrameUrl(origin, ['pending'], [self.origin]));
+    const target = iframe.contentWindow;
+    const tool = await getTool(t, target, 'pending', [origin]);
+
+    const activated = nextToolEvent(target, 'toolactivated');
+    const cancelled = nextToolEvent(target, 'toolcancel');
+    const controller = new AbortController();
+    const result = tool.execute({}, {signal: controller.signal});
+    await activated;
+    controller.abort();
+    await promise_rejects_dom(t, 'AbortError', result);
+    const event = await cancelled;
+    assert_equals(event.toolName, 'pending');
+    assert_true(event.targetIsToolManager,
+                'The event is fired at the target\'s window.toolManager');
+  }, `Aborting execute() cancels a ${description} frame's tool`);
+
+  promise_test(async t => {
+    const iframe = await addFrame(
+        t, toolsFrameUrl(origin, ['echo', 'other'], [self.origin]));
+    const target = iframe.contentWindow;
+    const tool = await getTool(t, target, 'echo', [origin]);
+
+    const changed = new Promise(resolve => {
+      document.modelContext.addEventListener(
+          'toolchange', resolve, {once: true});
+    });
+    await sendCommand(target, {action: 'unregister', name: 'echo'});
+    await changed;
+    await promise_rejects_dom(t, 'NotFoundError', tool.execute());
+  }, `execute() rejects for a tool that a ${description} frame unregistered`);
+}
+
+promise_test(async t => {
+  const iframe =
+      await addFrame(t, toolsFrameUrl(self.origin, ['echo'], [self.origin]));
+  const tool = await getTool(t, iframe.contentWindow, 'echo');
+  const controller = new AbortController();
+  const reason = new Error('reason');
+  controller.abort(reason);
+  await promise_rejects_exactly(
+      t, reason, tool.execute({}, {signal: controller.signal}));
+}, 'execute() with an aborted signal rejects with the signal\'s reason');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['echo']));
+  const target = iframe.contentWindow;
+  const tool = await getTool(t, target, 'echo');
+
+  await navigateFrame(iframe, toolsFrameUrl(self.origin, ['echo']));
+  // The tool's window is no longer the frame's current window.
+  assert_equals(tool.source, null);
+  await promise_rejects_dom(t, 'InvalidStateError', tool.execute());
+}, 'execute() rejects after a same-origin target navigates');
+
+promise_test(async t => {
+  const iframe = await addFrame(
+      t, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN, ['echo'], [self.origin]));
+  const target = iframe.contentWindow;
+  const tool = await getTool(t, target, 'echo', [HTTPS_NOTSAMESITE_ORIGIN]);
+
+  // Navigate to a new document on the same origin, which registers a tool
+  // with the same name.
+  await navigateFrame(
+      iframe, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN, ['echo'], [self.origin]));
+  const newTool = await getTool(
+      t, iframe.contentWindow, 'echo', [HTTPS_NOTSAMESITE_ORIGIN]);
+  assert_not_equals(newTool, tool, 'The new document\'s tool is a new Tool');
+  // Whether the old document's window survives the navigation depends on the
+  // process model, so either error is acceptable here.
+  const error = await tool.execute().then(
+      () => assert_unreached('execute() should reject'), e => e);
+  assert_true(error instanceof DOMException, 'rejects with a DOMException');
+  assert_in_array(error.name, ['InvalidStateError', 'NotFoundError']);
+  assert_equals(await newTool.execute(), 'echo: {}');
+}, 'execute() rejects for a tool of a cross-site target\'s previous document');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN));
+  await sendCommand(iframe.contentWindow, {
+    action: 'getParentTool',
+    name: 'parent-tool',
+    fromOrigins: [self.origin],
+  });
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await window.toolManager.registerTool({
+    name: 'parent-tool',
+    execute: input => `parent: ${JSON.stringify(input)}`,
+    naturalLanguageProperties: {
+      description: 'The parent\'s tool',
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
+  }, {exposedTo: [HTTPS_NOTSAMESITE_ORIGIN], signal: controller.signal});
+
+  const result = await sendCommand(iframe.contentWindow, {
+    action: 'executeParentTool',
+    input: {value: 2},
+  });
+  assert_equals(result, 'parent: {"value":2}');
+}, 'A cross-site frame can execute its parent\'s tool');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin));
+  const iframeWindow = iframe.contentWindow;
+  const iframeDOMException = iframeWindow.DOMException;
+  // The iframe's getTools() hands out Tools from the iframe's realm.
+  const toolPromise = iframeWindow.getParentTool('parent-tool', []);
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await window.toolManager.registerTool({
+    name: 'parent-tool',
+    execute: input => ({received: input}),
+    naturalLanguageProperties: {
+      description: 'The parent\'s tool',
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
+  }, {signal: controller.signal});
+  const tool = await toolPromise;
+  assert_true(tool instanceof iframeWindow.Tool, 'The Tool is from the iframe');
+  assert_equals(await tool.execute({value: 3}), '{"received":{"value":3}}');
+
+  // The caller is the document of the Tool's realm, so the call fails once
+  // that document is detached, even though the tool's document is alive.
+  iframe.remove();
+  await promise_rejects_dom(
+      t, 'InvalidStateError', iframeDOMException, tool.execute());
+}, 'execute() runs on behalf of the document of the Tool\'s realm');
+</script>

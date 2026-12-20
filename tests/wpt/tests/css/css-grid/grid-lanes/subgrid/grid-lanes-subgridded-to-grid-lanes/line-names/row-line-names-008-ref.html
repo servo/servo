@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  .root {
+    display: inline-grid;
+    vertical-align: top;
+    grid-template-rows: [a] 20px [a] 40px [a] 60px [a] 80px [a] 100px [outside];
+    width: 40px;
+    height: 300px;
+    padding: 8px;
+    border: 2px solid black;
+    margin-right: 8px;
+    background: lightgrey;
+  }
+  .subgrid {
+    position: relative;
+    display: grid;
+    grid-template-rows: subgrid [] [local] [local];
+    grid-row: 2 / 5;
+    box-sizing: border-box;
+    width: 24px;
+    padding: 4px;
+    border: 2px solid purple;
+    background: yellow;
+  }
+  .area { grid-template-areas: "." "target" "target"; }
+  .item {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 10px;
+    background: green;
+  }
+  .local { grid-row: local / local -1; }
+  .inherited { grid-row: a 2 / a -1; }
+  .missing { grid-row: outside / auto; }
+  .outside { grid-row: a 8 / a 9; }
+  .span { grid-row: local / span local; }
+  .area .item { grid-row: target-start / target-end; }
+</style>
+<div class="root"><div class="subgrid"><div class="item local"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item inherited"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item missing"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item outside"></div></div></div>
+<div class="root"><div class="subgrid"><div class="item span"></div></div></div>
+<div class="root"><div class="subgrid area"><div class="item"></div></div></div>

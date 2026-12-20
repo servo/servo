@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: hit testing border-shape outside the border box in a scroll container</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<meta name="assert" content="Points inside the border-shape, but outside the border box, hit the element only when they are within the scroll container's clip.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  /* The scroller is absolutely positioned, so leave room for it above the test results. */
+  body {
+    margin: 0;
+    padding-top: 260px;
+  }
+  #scroller {
+    position: absolute;
+    left: 50px;
+    top: 50px;
+    width: 200px;
+    height: 200px;
+    overflow: hidden;
+    background: lightgray;
+  }
+  #target {
+    box-sizing: content-box;
+    width: 80px;
+    height: 80px;
+    /* The border box is 100,100 to 200,200 in the scroller. The circle is centered at 150,150, and extends to 235. */
+    margin: 100px 0 0 100px;
+    border: 10px solid purple;
+    border-shape: circle(80px at 50% 50%);
+    background: green;
+  }
+</style>
+<div id="scroller"><div id="target"></div></div>
+<script>
+  const scroller = document.getElementById('scroller');
+  const target = document.getElementById('target');
+
+  // Scroller-relative coordinates to viewport coordinates, ignoring scroll offset.
+  function elementAtInScroller(x, y) {
+    return document.elementFromPoint(50 + x - scroller.scrollLeft, 50 + y - scroller.scrollTop);
+  }
+
+  test(() => {
+    scroller.scrollLeft = 0;
+    scroller.scrollTop = 0;
+    // 32px above the border box, inside the circle, and inside the scroller's clip.
+    assert_equals(elementAtInScroller(150, 68), target);
+  }, 'A point above the border box, inside the border-shape and the scroller clip, hits the element');
+
+  test(() => {
+    scroller.scrollLeft = 0;
+    scroller.scrollTop = 0;
+    // 30px to the right of the border box and the scroller's clip, but inside the circle.
+    const hit = elementAtInScroller(230, 150);
+    assert_not_equals(hit, target);
+  }, 'A point inside the border-shape which is clipped by the scroller does not hit the element');
+
+  test(() => {
+    scroller.scrollLeft = 35;
+    scroller.scrollTop = 0;
+    assert_equals(scroller.scrollLeft, 35, 'scrollLeft');
+    assert_equals(elementAtInScroller(230, 150), target);
+  }, 'A point inside the border-shape, outside the border box, hits the element after scrolling it into view');
+
+  test(() => {
+    scroller.scrollLeft = 35;
+    scroller.scrollTop = 35;
+    assert_equals(scroller.scrollTop, 35, 'scrollTop');
+    assert_equals(elementAtInScroller(150, 230), target);
+    assert_equals(elementAtInScroller(205, 205), target);
+  }, 'Points inside the border-shape, outside the border box, hit the element after scrolling in both directions');
+
+  test(() => {
+    scroller.scrollLeft = 35;
+    scroller.scrollTop = 35;
+    // This is ~106px from the circle's center, outside the circle, and it is inside the scroller, at 240,240 in the viewport.
+    assert_equals(elementAtInScroller(225, 225), scroller);
+  }, 'A point beyond the border-shape does not hit the element after scrolling');
+</script>

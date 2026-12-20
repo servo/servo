@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<title>Fullscreen state reporter for moveBefore() iframe ancestor tests</title>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<script src="/fullscreen/trusted-click.js"></script>
+<style>
+html, body { margin: 0; }
+#item { width: 50px; height: 50px; }
+</style>
+<div id="item"></div>
+<script>
+const item = document.getElementById("item");
+
+function report(type)
+{
+    const rect = item.getBoundingClientRect();
+    window.top.postMessage({
+        type,
+        marker: window.marker ?? null,
+        fullscreenId: document.fullscreenElement ? document.fullscreenElement.id : null,
+        matchesFullscreenPseudo: item.matches(":fullscreen"),
+        filledViewport: rect.width === window.innerWidth && rect.height === window.innerHeight,
+        width: rect.width,
+    }, "*");
+}
+
+addEventListener("message", async (event) => {
+    switch (event.data?.type) {
+    case "enter":
+        await trusted_request(item);
+        await waitForAtLeastOneFrame();
+        report("entered");
+        break;
+    case "mark":
+        window.marker = event.data.value;
+        report("marked");
+        break;
+    case "report":
+        await waitForAtLeastOneFrame();
+        report("report");
+        break;
+    case "exit": {
+        const change = fullScreenChange();
+        await document.exitFullscreen();
+        await change;
+        await waitForAtLeastOneFrame();
+        report("exited");
+        break;
+    }
+    }
+});
+
+addEventListener("load", () => report("ready"));
+</script>

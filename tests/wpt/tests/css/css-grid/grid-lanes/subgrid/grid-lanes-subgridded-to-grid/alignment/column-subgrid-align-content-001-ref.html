@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0;
+    font-size: 0;
+  }
+  .grid {
+    display: inline-grid;
+    grid-template-columns: 40px 40px;
+    grid-template-rows: 120px;
+    column-gap: 10px;
+    background: lightgray;
+    margin: 4px;
+    vertical-align: top;
+  }
+  .grid.short {
+    grid-template-rows: 30px;
+  }
+  .subgrid {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: span 2;
+    background: lightblue;
+  }
+  .lane {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .a { height: 20px; background: coral; }
+  .b { height: 50px; background: teal; }
+  .c { height: 10px; background: gold; }
+</style>
+<body>
+  <div class="grid">
+    <div class="subgrid" style="align-content: start;">
+      <div class="lane"><div class="a"></div><div class="c"></div></div>
+      <div class="lane"><div class="b"></div></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="align-content: center;">
+      <div class="lane"><div class="a"></div><div class="c"></div></div>
+      <div class="lane"><div class="b"></div></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="subgrid" style="align-content: end;">
+      <div class="lane"><div class="a"></div><div class="c"></div></div>
+      <div class="lane"><div class="b"></div></div>
+    </div>
+  </div>
+  <div class="grid short">
+    <div class="subgrid" style="align-content: safe end;">
+      <div class="lane"><div class="a"></div><div class="c"></div></div>
+      <div class="lane"><div class="b"></div></div>
+    </div>
+  </div>
+</body>

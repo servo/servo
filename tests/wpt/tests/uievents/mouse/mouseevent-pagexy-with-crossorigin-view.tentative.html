@@ -16,7 +16,8 @@
     margin: 0;
     padding: 0;
   }
-  #parent-spacer {
+  body {
+    /* Keep the parent scrollable while the iframes stay in the viewport. */
     width: 3000px;
     height: 3000px;
   }
@@ -26,7 +27,6 @@
   }
 </style>
 <body>
-<div id="parent-spacer"></div>
 <script>
 'use strict';
 
@@ -171,7 +171,7 @@ for (const { name, origin, frameId, sandbox } of OTHER_CROSS_ORIGIN_CASES) {
 }
 
 promise_test(async t => {
-  window.scrollTo(150, 250);
+  window.scrollTo(20, 20);
   t.add_cleanup(() => window.scrollTo(0, 0));
   assert_greater_than(window.scrollX, 0, 'parent should be scrolled horizontally');
   assert_greater_than(window.scrollY, 0, 'parent should be scrolled vertically');
@@ -215,5 +215,36 @@ promise_test(async t => {
   assert_equals(dblclickEvent, null,
                 'dblclick must not fire after mutating click via initUIEvent');
 }, 'Mutating click via initUIEvent during input does not fire dblclick or leak cross-origin scroll offset');
+
+promise_test(async t => {
+  const { iframe, data } = await loadScrolledIframe(
+      t, hostInfo.HTTP_ORIGIN_WITH_DIFFERENT_PORT, 'pointercapture-inituievent');
+  assert_greater_than(data.scrollX, 0, 'subframe should be scrolled horizontally');
+  assert_greater_than(data.scrollY, 0, 'subframe should be scrolled vertically');
+
+  const target = document.createElement('button');
+  target.textContent = 'click';
+  document.body.prepend(target);
+  t.add_cleanup(() => target.remove());
+
+  let savedPointerUp = null;
+  let lostCaptureEvent = null;
+  target.addEventListener('pointerdown', e => {
+    target.setPointerCapture(e.pointerId);
+  });
+  target.addEventListener('pointerup', e => { savedPointerUp = e; });
+  target.addEventListener('mouseup', () => {
+    savedPointerUp.initUIEvent('pointerup', true, true, iframe.contentWindow, 0);
+  });
+  target.addEventListener('lostpointercapture', e => { lostCaptureEvent = e; });
+
+  await test_driver.click(target);
+
+  assert_not_equals(lostCaptureEvent, null, 'lostpointercapture should fire');
+  assert_equals(lostCaptureEvent.pageX, lostCaptureEvent.clientX,
+                'lostpointercapture.pageX must not include cross-origin scrollX');
+  assert_equals(lostCaptureEvent.pageY, lostCaptureEvent.clientY,
+                'lostpointercapture.pageY must not include cross-origin scrollY');
+}, 'Mutating pointerup via initUIEvent during mouseup does not leak cross-origin scroll offset in lostpointercapture');
 </script>
 </body>

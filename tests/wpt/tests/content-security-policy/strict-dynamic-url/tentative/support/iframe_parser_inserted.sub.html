@@ -1,0 +1,10 @@
+<!-- Loads externalScript.js with a parser-inserted <script> element. The
+     violation listener has a nonce, so that a policy can allow it either by
+     its nonce or by the source tested. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script nonce='forinlinescript' src="violation_listener.js"></script>
+    <script src="externalScript.js"></script>
+</body>
+</html>

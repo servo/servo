@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>feTurbulence: a negative seed is mapped by setup_seed</title>
+<link rel="help" href="https://drafts.csswg.org/filter-effects-1/#element-attrdef-feturbulence-seed">
+<link rel="match" href="reference/feturbulence-seed-negative-ref.html">
+<meta name="assert" content="setup_seed maps a seed of 0 or below to -(seed % (RAND_m - 1)) + 1, so seed -1 draws the same noise as seed 2 and seed -2 the same as seed 3.">
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="100" style="display: block">
+  <filter id="f0" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="-1"/>
+  </filter>
+  <filter id="f1" x="0" y="0" width="1" height="1">
+    <feTurbulence baseFrequency="0.05" numOctaves="2" seed="-2"/>
+  </filter>
+  <rect width="100" height="100" filter="url(#f0)"/>
+  <rect x="110" width="100" height="100" filter="url(#f1)"/>
+</svg>

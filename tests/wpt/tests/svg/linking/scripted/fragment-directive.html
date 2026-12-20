@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG fragment identifier: directive-only fragment does not match element id</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiers">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/linking.html#SVGFragmentIdentifiersDefinitions">
+<link rel="help" href="https://github.com/w3c/svgwg/issues/1144">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #directive-only-img {
+    height: 100px;
+  }
+</style>
+<img id="directive-only-img" src="../reftests/support/fragment-directive.svg#:~:directive-only" alt="">
+<script>
+promise_setup(() => new Promise(resolve => window.addEventListener("load", resolve)));
+
+promise_test(async () => {
+  assert_equals(
+      document.getElementById("directive-only-img").getBoundingClientRect().width,
+      200);
+}, "Directive-only fragment does not match an element id starting with :~:");
+</script>

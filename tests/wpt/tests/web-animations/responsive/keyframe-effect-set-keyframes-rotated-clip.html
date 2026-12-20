@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+  <meta charset="utf-8">
+  <title>Rotated overflow: hidden clip updates after KeyframeEffect.setKeyframes()</title>
+  <link rel="help" href="https://drafts.csswg.org/web-animations-1/#dom-keyframeeffect-setkeyframes">
+  <link rel="help" href="https://drafts.csswg.org/css-transforms-1/#transform-rendering">
+  <link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-hidden">
+  <link rel="match" href="keyframe-effect-set-keyframes-rotated-clip-ref.html">
+  <meta name="fuzzy" content="maxDifference=0-2;totalPixels=0-400">
+  <script src="/common/reftest-wait.js"></script>
+  <script src="/web-animations/testcommon.js"></script>
+  <style>
+    #rotator {
+      margin: 120px;
+      width: 200px;
+      height: 40px;
+    }
+    #clip {
+      width: 200px;
+      height: 40px;
+      overflow: hidden;
+    }
+    #child {
+      position: relative;
+      left: -100px;
+      top: -100px;
+      width: 400px;
+      height: 240px;
+      background: red;
+      will-change: transform;
+    }
+    #safe {
+      position: relative;
+      left: 96px;
+      top: 96px;
+      width: 208px;
+      height: 48px;
+      background: green;
+    }
+  </style>
+</head>
+<body>
+  <div id="rotator">
+    <div id="clip">
+      <div id="child">
+        <div id="safe"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    window.onload = async () => {
+      const rotator = document.getElementById('rotator');
+      const anim = rotator.animate(
+        [{ transform: 'translateX(0px)' }, { transform: 'translateX(20px)' }],
+        { duration: 1000000 });
+      await anim.ready;
+      await waitForAnimationFrames(2);
+      // Replace with a rotating curve whose initial plateau is still
+      // axis-aligned (rotate(0deg)) at the swap frame, then seek into the
+      // rotate(45deg) plateau once the replacement animation is running on the
+      // compositor.
+      anim.effect.setKeyframes([
+        { transform: 'rotate(0deg)', offset: 0 },
+        { transform: 'rotate(0deg)', offset: 0.25 },
+        { transform: 'rotate(45deg)', offset: 0.5 },
+        { transform: 'rotate(45deg)', offset: 1 },
+      ]);
+      await waitForAnimationFrames(2);
+      anim.currentTime = 750000;
+      await waitForAnimationFrames(2);
+      takeScreenshot();
+    };
+  </script>
+</body>
+</html>

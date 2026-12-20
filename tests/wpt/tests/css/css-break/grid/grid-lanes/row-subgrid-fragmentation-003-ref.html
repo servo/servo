@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Reference for fragmented row subgrid starting at row 2</title>
+<link rel="author" title="Kurt Catti-Schmidt" href="mailto:kschmi@microsoft.com">
+<style>
+  .container {
+    display: flex;
+    width: 100px;
+    height: 100px;
+  }
+  .col1 {
+    width: 50px;
+    height: 100px;
+  }
+  .blue20 { height: 20px; background: blue; }
+  .col1-lower {
+    display: flex;
+    height: 80px;
+  }
+  .col2 {
+    display: flex;
+    width: 50px;
+    height: 100px;
+  }
+  .half { width: 25px; }
+  .orange30 { height: 30px; background: orange; }
+  .green80 { height: 80px; background: green; }
+  .teal40 { height: 40px; background: teal; }
+</style>
+<div class="container">
+  <div class="col1">
+    <div class="blue20"></div>
+    <div class="col1-lower">
+      <div class="half"><div class="orange30"></div></div>
+      <div class="half"><div class="green80"></div></div>
+    </div>
+  </div>
+  <div class="col2">
+    <div class="half"><div class="teal40"></div></div>
+    <div class="half"><div class="teal40"></div></div>
+  </div>
+</div>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<title>Changing the relative offset of a float doesn't affect clearance</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#relpos-insets">
+<link rel="help" href="https://drafts.csswg.org/css2/#flow-control">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1781297">
+<meta name="assert" content="Clearance is computed against the position that a relatively positioned float has in normal flow, also when its inset changed before the cleared content is laid out again.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#container {
+  position: relative;
+  width: 200px;
+}
+#float {
+  position: relative;
+  top: 0;
+  float: left;
+  width: 50px;
+  height: 20px;
+  background: orange;
+}
+#cleared {
+  clear: both;
+  height: 100px;
+  background: gray;
+}
+</style>
+<div id="container">
+  <div id="float"></div>
+  <div id="cleared"></div>
+</div>
+<script>
+test(() => {
+  const float = document.getElementById("float");
+  const cleared = document.getElementById("cleared");
+  assert_equals(cleared.offsetTop, 20, "initial position");
+
+  float.style.top = "50px";
+  assert_equals(float.offsetTop, 50, "the float is shifted by its inset");
+  assert_equals(cleared.offsetTop, 20, "position after the inset change");
+
+  cleared.style.height = "200px";
+  assert_equals(cleared.offsetTop, 20, "position after relayout");
+}, "Cleared block after a relatively positioned float whose inset changes");
+</script>

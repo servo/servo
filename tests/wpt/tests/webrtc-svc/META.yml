@@ -1,1 +1,7 @@
 spec: https://w3c.github.io/webrtc-svc/
+suggested_reviewers:
+  - guidou
+  - henbos
+  - youennf
+  - jan-ivar
+  - na-g

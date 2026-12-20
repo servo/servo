@@ -1,0 +1,59 @@
+<!doctype html>
+<title>Reading MediaQueryList.matches doesn't change which change events fire</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#evaluate-media-queries-and-report-changes">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/matchMedia.js"></script>
+<body>
+<script>
+  // Returns an MQL in an <iframe> whose style depends on the same media query,
+  // so the <iframe> needs a style update when the query changes, and a second
+  // MQL for the same query.
+  async function createMQLs(t) {
+    const mql = await createMQL(t);
+    const win = getWindow(mql);
+    const style = win.document.createElement("style");
+    style.textContent = `@media ${mql.media} { body { color: green } }`;
+    win.document.head.appendChild(style);
+    win.document.body.offsetWidth;  // Update style.
+    return [mql, win.matchMedia(mql.media)];
+  }
+
+  function recordChangeEvents(mql) {
+    const events = [];
+    mql.addEventListener("change", e => events.push(e.matches));
+    return events;
+  }
+
+  promise_test(async t => {
+    const [mql, unread_mql] = await createMQLs(t);
+    const events = recordChangeEvents(mql);
+    const unread_events = recordChangeEvents(unread_mql);
+
+    triggerMQLEvent(mql);
+    assert_false(mql.matches);
+    await waitForChangesReported();
+    triggerMQLEvent(mql);
+    assert_true(mql.matches);
+    await waitForChangesReported();
+
+    assert_array_equals(events, [false, true], "MQL whose matches was read");
+    assert_array_equals(unread_events, [false, true],
+                        "MQL whose matches wasn't read");
+  }, "Reading matches before a change is reported doesn't hide the change");
+
+  promise_test(async t => {
+    const [mql, unread_mql] = await createMQLs(t);
+    const events = recordChangeEvents(mql);
+    const unread_events = recordChangeEvents(unread_mql);
+
+    triggerMQLEvent(mql);
+    assert_false(mql.matches);
+    triggerMQLEvent(mql);
+    await waitForChangesReported();
+
+    assert_array_equals(events, [], "MQL whose matches was read");
+    assert_array_equals(unread_events, [], "MQL whose matches wasn't read");
+    assert_true(mql.matches);
+  }, "No change event if the value changes back before it's reported");
+</script>

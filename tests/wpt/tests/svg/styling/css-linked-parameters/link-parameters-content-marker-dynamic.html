@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters on ::marker updates the images in its content</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#content-property">
+<link rel="match" href="link-parameters-content-marker-ref.html">
+<meta name="assert" content="Changing link-parameters on ::marker after its content images are drawn updates them, whether the content is a single image, several images, or images and text.">
+<style>
+  body { margin: 0; }
+  ul { margin: 0; padding: 0; list-style-position: inside; }
+  #single::marker { content: url(resources/solid.svg); }
+  #multiple::marker { content: url(resources/solid.svg) url(resources/solid.svg); }
+  #text::marker { content: url(resources/solid.svg) "Text"; }
+  #single::marker,
+  #multiple::marker,
+  #text::marker {
+    link-parameters: param(--bg: red);
+  }
+  #single.changed::marker,
+  #multiple.changed::marker,
+  #text.changed::marker {
+    link-parameters: param(--bg: #0a5c2e);
+  }
+</style>
+<ul>
+  <li id="single"></li>
+  <li id="multiple"></li>
+  <li id="text"></li>
+</ul>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        for (const id of ["single", "multiple", "text"])
+            document.getElementById(id).classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

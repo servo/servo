@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Filter Effects Module Level 1: invalid filter() values</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/filter-effects/#funcdef-filter">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14833">
+<meta name="assert" content="filter() supports only the grammar 'filter( <image>, <filter-value-list> )'.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/support/parsing-testcommon.js"></script>
+<div id="target"></div>
+<script>
+// The first argument is an <image>, not a <string>.
+test_invalid_value("background-image", 'filter("image.png", blur(3px))');
+test_invalid_value("background-image", "filter('image.png', blur(3px))");
+test_invalid_value("background-image", 'filter("", blur(3px))');
+test_invalid_value("background-image", "filter(image.png, blur(3px))");
+
+// none is not valid for either argument.
+test_invalid_value("background-image", "filter(none, blur(3px))");
+test_invalid_value("background-image", 'filter(url("image.png"), none)');
+test_invalid_value("background-image", "filter(none, none)");
+
+// Both arguments are required, and there are no others.
+test_invalid_value("background-image", "filter()");
+test_invalid_value("background-image", 'filter(url("image.png"))');
+test_invalid_value("background-image", 'filter(url("image.png"),)');
+test_invalid_value("background-image", "filter(blur(3px))");
+test_invalid_value("background-image", "filter(blur(3px),)");
+test_invalid_value("background-image", 'filter(url("image.png") blur(3px))');
+test_invalid_value("background-image", 'filter(blur(3px) url("image.png"))');
+test_invalid_value("background-image", 'filter(blur(3px), url("image.png"))');
+test_invalid_value("background-image", 'filter(url("image.png") url("#a"))');
+test_invalid_value("background-image", 'filter(url("image.png"), blur(3px), blur(3px))');
+test_invalid_value("background-image", 'filter(url("image.png") url("image2.png"), blur(3px))');
+test_invalid_value("background-image", 'filter(url("image.png"), url("image2.png"), blur(3px))');
+
+// cross-fade() as the input image.
+test_invalid_value("background-image", 'filter(cross-fade(url("a.png"), url("b.png")))');
+test_invalid_value("background-image", 'filter(cross-fade(url("a.png"), url("b.png")), none)');
+test_invalid_value("background-image", "filter(cross-fade(), blur(3px))");
+test_invalid_value("background-image", 'filter(cross-fade(url("a.png") 150%, url("b.png")), blur(3px))');
+test_invalid_value("background-image", 'filter(cross-fade("a.png", url("b.png")), blur(3px))');
+test_invalid_value("background-image", 'cross-fade(filter(url("a.png")), url("b.png"))');
+test_invalid_value("background-image", 'cross-fade(filter(none, blur(3px)), url("b.png"))');
+
+// Invalid <filter-value-list>.
+test_invalid_value("background-image", 'filter(url("image.png"), brightness(-1.1))');
+test_invalid_value("background-image", 'filter(url("image.png"), blur(3px), )');
+</script>

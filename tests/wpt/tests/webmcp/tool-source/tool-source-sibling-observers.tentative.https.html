@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: Several documents observe the same source</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+
+// Resolves with the next non-empty list of the parent's tool names that the
+// test frame `win` reports.
+function nextParentTools(win) {
+  return new Promise(resolve => {
+    window.addEventListener('message', function listener(e) {
+      if (e.source === win && e.data?.action === 'parentTools') {
+        window.removeEventListener('message', listener);
+        resolve(e.data.names);
+      }
+    });
+  });
+}
+
+// Two iframes, in different documents (and for the cross-site one, another
+// process), each observe this window. A tool registered here must reach both.
+for (const [description, origin] of [
+       ['same-origin', self.origin],
+       ['cross-site', HTTPS_NOTSAMESITE_ORIGIN],
+     ]) {
+  promise_test(async t => {
+    const first = await addFrame(t, toolsFrameUrl());
+    const second = await addFrame(t, toolsFrameUrl(origin));
+    // A cross-site observer only sees this window's tools if it asks for them.
+    const fromOrigins = origin === self.origin ? [] : [self.origin];
+    await sendCommand(first.contentWindow, {action: 'observeParent'});
+    await sendCommand(second.contentWindow, {action: 'observeParent', fromOrigins});
+
+    const names = [nextParentTools(first.contentWindow),
+                   nextParentTools(second.contentWindow)];
+    const controller = new AbortController();
+    t.add_cleanup(() => controller.abort());
+    await window.toolManager.registerTool({
+      name: 'shared',
+      execute: () => 'result',
+      naturalLanguageProperties: {
+        description: 'A tool observed by two documents',
+        inputSchema: {type: 'object'},
+        outputSchema: {type: 'object'},
+      },
+    }, {exposedTo: origin === self.origin ? [] : [origin],
+        signal: controller.signal});
+    for (const [i, frameNames] of (await Promise.all(names)).entries()) {
+      assert_array_equals(frameNames, ['shared'], `frame ${i}`);
+    }
+
+    const gone = [nextParentTools(first.contentWindow),
+                  nextParentTools(second.contentWindow)];
+    controller.abort();
+    for (const [i, frameNames] of (await Promise.all(gone)).entries()) {
+      assert_array_equals(frameNames, [], `frame ${i} after unregistering`);
+    }
+  }, `A tool change reaches a same-origin and a ${description} observer of ` +
+     'the same source');
+}
+</script>
+</body>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<title>Clamping a negative-sized inset-modified containing block keeps the static position set by a parent with the opposite direction</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#resolving-inset-overconstraint">
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#staticpos-rect">
+<link rel="match" href="position-absolute-negative-sized-imcb-static-position-opposite-direction-ref.html">
+<meta name="assert" content="When the static position comes from a parent whose direction is opposite to the containing block, the inset set by the static position is not reduced.">
+<style>
+.container { position: relative; width: 100px; height: 20px; margin-left: 300px; }
+.parent { direction: rtl; margin-left: -200px; width: 50px; }
+.abspos { position: absolute; width: 20px; height: 20px; background: green; }
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div class="container">
+  <div class="parent">
+    <div class="abspos"></div>
+  </div>
+</div>

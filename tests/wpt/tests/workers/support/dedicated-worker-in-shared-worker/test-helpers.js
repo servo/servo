@@ -20,48 +20,49 @@ function createIframe(t, src = '/common/blank.html') {
   });
 }
 
-function sendCommand(sw, cmd) {
+function sendCommand(sw, cmd, transfer = [], options = {}) {
+  const externalSignal = options.signal;
   return new Promise((resolve, reject) => {
     const {port1, port2} = new MessageChannel();
+    const cleanupController = new AbortController();
+    const cleanupSignal = cleanupController.signal;
     let settled = false;
-    const cleanup = () => {
-      port1.onmessage = null;
-      port1.onmessageerror = null;
+    const finish = (fn, arg) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanupController.abort();
       port1.close();
-      sw.removeEventListener('error', onError);
+      fn(arg);
     };
-    const onError = e => {
-      if (settled) {
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        port2.close();
+        finish(reject, externalSignal.reason);
         return;
       }
-      settled = true;
-      cleanup();
-      reject(new Error(e.message || 'SharedWorker error'));
-    };
-    port1.onmessage = e => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      cleanup();
-      resolve(e.data);
-    };
-    port1.onmessageerror = () => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      cleanup();
-      reject(new Error('SharedWorker reply deserialization error'));
-    };
-    sw.addEventListener('error', onError);
+      externalSignal.addEventListener(
+          'abort', () => finish(reject, externalSignal.reason),
+          {signal: cleanupSignal});
+    }
+    port1.addEventListener('message', e => finish(resolve, e.data),
+                           {signal: cleanupSignal});
+    port1.addEventListener(
+        'messageerror',
+        () => finish(reject,
+                     new Error('SharedWorker reply deserialization error')),
+        {signal: cleanupSignal});
+    port1.start();
+    sw.addEventListener(
+        'error',
+        e => finish(reject, new Error(e.message || 'SharedWorker error')),
+        {signal: cleanupSignal});
     try {
-      sw.port.postMessage({...cmd, useReplyPort: true}, [port2]);
+      sw.port.postMessage({...cmd, useReplyPort: true}, [port2, ...transfer]);
     } catch (e) {
-      settled = true;
-      cleanup();
       port2.close();
-      reject(e);
+      finish(reject, e);
     }
   });
 }
@@ -71,6 +72,24 @@ function connectSharedWorker(t, win, name, extraOptions = {},
   const options = {name, ...extraOptions};
   const sw = new win.SharedWorker(url, options);
   t.add_cleanup(() => sw.port.close());
+  return sw;
+}
+
+function connectAutoCloseSharedWorker(t, name = token(), extraOptions = {}) {
+  const options = {name, ...extraOptions};
+  const sw = new SharedWorker(SHARED_WORKER_HELPER_URL, options);
+  t.add_cleanup(async () => {
+    const timeoutController = new AbortController();
+    const timerId = step_timeout(() => timeoutController.abort(), 1000);
+    try {
+      await sendCommand(sw, {cmd: 'close-self'}, [],
+                        {signal: timeoutController.signal});
+    } catch (_) {
+    } finally {
+      clearTimeout(timerId);
+      sw.port.close();
+    }
+  });
   return sw;
 }
 
@@ -92,6 +111,19 @@ async function assertLockNotHeld(lockName) {
       });
   assert_true(available,
               `Exclusive lock ${lockName} should be immediately available`);
+}
+
+async function holdWindowLock(win, lockName) {
+  await new Promise((resolve, reject) => {
+    win.navigator.locks
+        .request(lockName, {mode: 'shared'},
+                 () => {
+                   resolve();
+                   return new win.Promise(() => {});
+                 })
+        .catch(reject);
+  });
+  await assertLockHeld(lockName);
 }
 
 async function acquireExclusiveLock(lockName) {

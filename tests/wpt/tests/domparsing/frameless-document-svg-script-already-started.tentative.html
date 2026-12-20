@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Implicitly-closed SVG scripts parsed in frameless HTML documents are already started</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#already-started">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<div id="host"></div>
+<script>
+"use strict";
+
+const host = document.getElementById("host");
+
+const syncParsers = [
+  {
+    name: "DOMParser",
+    parse(markup) {
+      return new DOMParser().parseFromString(markup, "text/html");
+    },
+  },
+  {
+    name: "Document.parseHTMLUnsafe",
+    parse(markup) {
+      return Document.parseHTMLUnsafe(markup);
+    },
+  },
+  {
+    name: "createHTMLDocument + document.write",
+    parse(markup) {
+      const doc = document.implementation.createHTMLDocument();
+      doc.open();
+      doc.write(markup);
+      doc.close();
+      return doc;
+    },
+  },
+];
+
+function parseWithXHR(markup) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.responseType = "document";
+    xhr.onload = () => resolve(xhr.responseXML);
+    xhr.onerror = () => reject(new Error("XHR failed"));
+    xhr.open("GET", "data:text/html;charset=utf-8," + encodeURIComponent(markup));
+    xhr.send();
+  });
+}
+
+const transferMethods = [
+  {
+    name: "importNode",
+    transfer(node) {
+      return document.importNode(node, true);
+    },
+  },
+  {
+    name: "cloneNode",
+    transfer(node) {
+      return node.cloneNode(true);
+    },
+  },
+  {
+    name: "adoptNode",
+    transfer(node) {
+      return document.adoptNode(node);
+    },
+  },
+];
+
+const inlineMarkups = [
+  {
+    name: "<svg><script> closed by </svg>",
+    markup: "<svg><script>window.__ran = true;</svg>",
+  },
+  {
+    name: "<svg><script> closed by breakout start tag <p>",
+    markup: "<svg><script>window.__ran = true;<p>after</p></svg>",
+  },
+  {
+    name: "<svg><script> closed by breakout end tag </p>",
+    markup: "<svg><script>window.__ran = true;</p></svg>",
+  },
+  {
+    name: "<svg><script> unclosed at EOF",
+    markup: "<svg><script>window.__ran = true;",
+  },
+];
+
+for (const parser of syncParsers) {
+  for (const transferMethod of transferMethods) {
+    for (const { name, markup } of inlineMarkups) {
+      test((t) => {
+        window.__ran = false;
+        t.add_cleanup(() => {
+          delete window.__ran;
+          host.replaceChildren();
+        });
+
+        const doc = parser.parse(markup);
+        const nodes = [...doc.head.childNodes, ...doc.body.childNodes];
+        for (const node of nodes) {
+          host.appendChild(transferMethod.transfer(node));
+        }
+
+        assert_false(
+          window.__ran,
+          `${parser.name} + ${transferMethod.name} (${name}) must not execute script`
+        );
+      }, `${parser.name} + ${transferMethod.name}: ${name} stays inert`);
+    }
+  }
+}
+
+for (const transferMethod of transferMethods) {
+  for (const { name, markup } of inlineMarkups) {
+    promise_test(async (t) => {
+      window.__ran = false;
+      t.add_cleanup(() => {
+        delete window.__ran;
+        host.replaceChildren();
+      });
+
+      const doc = await parseWithXHR(markup);
+      const nodes = [...doc.head.childNodes, ...doc.body.childNodes];
+      for (const node of nodes) {
+        host.appendChild(transferMethod.transfer(node));
+      }
+
+      assert_false(
+        window.__ran,
+        `XHR + ${transferMethod.name} (${name}) must not execute script`
+      );
+    }, `XHR + ${transferMethod.name}: ${name} stays inert`);
+  }
+}
+
+const externalMarkups = [
+  {
+    name: "unclosed <svg><script href> at EOF",
+    markup: '<svg><script href="data:text/javascript,window.__extRan=true">',
+  },
+  {
+    name: "unclosed <svg><script xlink:href> at EOF",
+    markup: '<svg><script xlink:href="data:text/javascript,window.__extRan=true">',
+  },
+];
+
+for (const parser of syncParsers) {
+  for (const transferMethod of transferMethods) {
+    for (const { name, markup } of externalMarkups) {
+      promise_test(async (t) => {
+        window.__extRan = false;
+        t.add_cleanup(() => {
+          delete window.__extRan;
+          host.replaceChildren();
+        });
+
+        const doc = parser.parse(markup);
+        const nodes = [...doc.head.childNodes, ...doc.body.childNodes];
+        for (const node of nodes) {
+          host.appendChild(transferMethod.transfer(node));
+        }
+
+        // Append a real external data: script and await its load event to give
+        // any erroneously-triggered external script a chance to fetch and run.
+        await new Promise((resolve, reject) => {
+          const sentinel = document.createElement("script");
+          sentinel.src = "data:text/javascript,/*sentinel*/";
+          sentinel.onload = resolve;
+          sentinel.onerror = reject;
+          host.appendChild(sentinel);
+        });
+
+        assert_false(
+          window.__extRan,
+          `${parser.name} + ${transferMethod.name} (${name}) must not execute external script`
+        );
+      }, `${parser.name} + ${transferMethod.name}: ${name} stays inert`);
+    }
+  }
+}
+</script>
+</body>

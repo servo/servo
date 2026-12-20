@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+  <head>
+    <link rel="help" href="https://drafts.csswg.org/animation-triggers-1/#propdef-animation-trigger">
+    <link rel="match" href="animation-trigger-finished-rotate-clip-ref.html">
+    <meta name="fuzzy" content="maxDifference=0-1; totalPixels=0-400">
+    <script src="/common/reftest-wait.js"></script>
+    <script src="/web-animations/testcommon.js"></script>
+    <style>
+      @keyframes rot {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(45deg); }
+      }
+      #rotator {
+        position: fixed;
+        top: 100px;
+        left: 100px;
+        width: 200px;
+        height: 200px;
+        animation: rot 100s steps(1, start);
+        animation-trigger: --trig replay;
+      }
+      #clip {
+        width: 200px;
+        height: 200px;
+        overflow: hidden;
+      }
+      #child {
+        position: relative;
+        left: -200px;
+        top: -200px;
+        width: 600px;
+        height: 600px;
+        background: green;
+        will-change: transform;
+      }
+      #scroller {
+        position: fixed;
+        top: 400px;
+        left: 100px;
+        width: 100px;
+        height: 100px;
+        overflow-y: scroll;
+        scrollbar-width: none;
+      }
+      .spacer {
+        height: 300px;
+      }
+      #subject {
+        height: 50px;
+        timeline-trigger: --trig view() contain;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="rotator">
+      <div id="clip">
+        <div id="child"></div>
+      </div>
+    </div>
+    <div id="scroller">
+      <div class="spacer"></div>
+      <div id="subject"></div>
+      <div class="spacer"></div>
+    </div>
+    <script>
+      const anim = rotator.getAnimations()[0];
+      anim.finish();
+
+      async function run() {
+        await waitForCompositorReady();
+        scroller.scrollTop = 275;
+        while (anim.playState !== 'running') {
+          await waitForAnimationFrames(1);
+        }
+        await anim.ready;
+        await waitForAnimationFrames(2);
+        takeScreenshot();
+      }
+      run();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: param(color) passes the embedding element's color</title>
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#param">
+<link rel="match" href="link-parameters-color-ref.html">
+<style>
+  body { margin: 0; }
+  .image {
+    display: block;
+    width: 100px;
+    height: 100px;
+    link-parameters: param(color);
+  }
+  #target, #background, #parent, #color-mix {
+    color: #a01010;
+  }
+  #background {
+    background-image: url(resources/solid-currentcolor.svg);
+    link-parameters: param(color: currentcolor);
+  }
+  #color-mix {
+    link-parameters: param(color: color-mix(in srgb, currentcolor 50%, rgb(0, 0, 0)));
+  }
+</style>
+<img id="target" class="image" src="resources/solid-currentcolor.svg">
+<div id="background" class="image"></div>
+<div id="parent">
+  <img id="inherited" class="image" src="resources/solid-currentcolor.svg">
+</div>
+<img id="color-mix" class="image" src="resources/solid-currentcolor.svg">
+<script>
+window.onload = function() {
+    requestAnimationFrame(function() {
+        requestAnimationFrame(function() {
+            document.getElementById("target").style.color = "#0a5c2e";
+            document.getElementById("background").style.color = "#1d4f8c";
+            document.getElementById("parent").style.color = "#6b2d8b";
+            document.getElementById("color-mix").style.color = "rgb(0, 200, 0)";
+            requestAnimationFrame(function() {
+                document.documentElement.classList.remove("reftest-wait");
+            });
+        });
+    });
+};
+</script>
+</html>

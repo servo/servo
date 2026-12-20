@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<title>view-timeline-name tree scope changing through style changes</title>
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#view-timelines-named">
+<link rel="help" href="https://drafts.csswg.org/css-shadow-1/#tree-scoped-name-loosely-matched">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/13974">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+
+<main id=main></main>
+<script>
+  function inflate(t, template) {
+    t.add_cleanup(() => main.replaceChildren());
+    main.append(template.content.cloneNode(true));
+    main.offsetTop;
+  }
+
+  // In each test, the element declaring the timeline keeps declaring a timeline with the same
+  // name, and only the tree scope of the rule that declares it changes. That timeline has a
+  // different axis than the timeline declared by its ancestor, if any, so the axis of the
+  // timeline used by the animation tells which of the two timelines it resolves.
+  const ancestorAxis = 'x';
+  const elementAxis = 'y';
+
+  async function assert_timeline_axis(animation, axis, description) {
+    await waitForAnimationFrames(2);
+    assert_not_equals(animation.timeline, null, `${description}: animation has a timeline`);
+    assert_equals(animation.timeline.axis, axis, description);
+  }
+</script>
+<style>
+  @keyframes anim {
+    from { z-index: 100; }
+    to { z-index: 100; }
+  }
+</style>
+
+<template id=view_timeline_moved_into_host>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-timeline: --timeline;
+    }
+    main > .scroller {
+      view-timeline: --timeline x;
+    }
+    .host:not(.switched) {
+      view-timeline: --timeline y;
+    }
+  </style>
+  <div class=scroller>
+    <div class=host>
+      <template shadowrootmode=open shadowrootclonable>
+        <style>
+          :host {
+            view-timeline: --timeline y;
+          }
+        </style>
+        <slot></slot>
+      </template>
+      <div class=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, view_timeline_moved_into_host);
+    const target = main.querySelector('.target');
+    assert_equals(target.getAnimations().length, 1);
+    const animation = target.getAnimations()[0];
+    await assert_timeline_axis(animation, elementAxis, 'before the style change');
+
+    main.querySelector('.host').classList.add('switched');
+    await assert_timeline_axis(animation, ancestorAxis, 'after the style change');
+  }, 'Outer animation stops using a view timeline once it is defined by :host');
+</script>
+
+<template id=view_timeline_moved_out_of_host>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-timeline: --timeline;
+    }
+    main > .scroller {
+      view-timeline: --timeline x;
+    }
+    .host.switched {
+      view-timeline: --timeline y;
+    }
+  </style>
+  <div class=scroller>
+    <div class=host>
+      <template shadowrootmode=open shadowrootclonable>
+        <style>
+          :host {
+            view-timeline: --timeline y;
+          }
+        </style>
+        <slot></slot>
+      </template>
+      <div class=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, view_timeline_moved_out_of_host);
+    const target = main.querySelector('.target');
+    assert_equals(target.getAnimations().length, 1);
+    const animation = target.getAnimations()[0];
+    await assert_timeline_axis(animation, ancestorAxis, 'before the style change');
+
+    main.querySelector('.host').classList.add('switched');
+    await assert_timeline_axis(animation, elementAxis, 'after the style change');
+  }, 'Outer animation starts using a view timeline once it is no longer defined by :host');
+</script>
+
+<template id=view_timeline_moved_into_slotted>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-timeline: --timeline;
+    }
+    main > .scroller {
+      view-timeline: --timeline x;
+    }
+    .source:not(.switched) {
+      view-timeline: --timeline y;
+    }
+  </style>
+  <div class=scroller>
+    <div class=host>
+      <template shadowrootmode=open shadowrootclonable>
+        <style>
+          ::slotted(.source) {
+            view-timeline: --timeline y;
+          }
+        </style>
+        <slot></slot>
+      </template>
+      <div class=source>
+        <div class=target></div>
+      </div>
+    </div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, view_timeline_moved_into_slotted);
+    const target = main.querySelector('.target');
+    assert_equals(target.getAnimations().length, 1);
+    const animation = target.getAnimations()[0];
+    await assert_timeline_axis(animation, elementAxis, 'before the style change');
+
+    main.querySelector('.source').classList.add('switched');
+    await assert_timeline_axis(animation, ancestorAxis, 'after the style change');
+  }, 'Outer animation stops using a view timeline once it is defined by ::slotted');
+</script>
+
+<template id=view_timeline_moved_into_host_without_fallback>
+  <style>
+    .target {
+      animation: anim 10s linear;
+      animation-timeline: --timeline;
+    }
+    .host:not(.switched) {
+      view-timeline: --timeline y;
+    }
+  </style>
+  <div class=host>
+    <template shadowrootmode=open shadowrootclonable>
+      <style>
+        :host {
+          view-timeline: --timeline y;
+        }
+      </style>
+      <slot></slot>
+    </template>
+    <div class=target></div>
+  </div>
+</template>
+<script>
+  promise_test(async (t) => {
+    inflate(t, view_timeline_moved_into_host_without_fallback);
+    const target = main.querySelector('.target');
+    assert_equals(target.getAnimations().length, 1);
+    const animation = target.getAnimations()[0];
+    await assert_timeline_axis(animation, elementAxis, 'before the style change');
+
+    main.querySelector('.host').classList.add('switched');
+    await waitForAnimationFrames(2);
+    assert_equals(animation.timeline, null, 'after the style change');
+  }, 'Outer animation is no longer associated with a view timeline once it is only defined by :host');
+</script>

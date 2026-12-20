@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>border-shape: the background fills the shaped border, padding or content edge, even where it protrudes from the border box</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="match" href="border-shape-background-extents-ref.html">
+<meta name="fuzzy" content="maxDifference=0-120;totalPixels=0-8000">
+<style>
+  html { overflow: hidden; }
+  body { margin: 0; }
+  .test {
+    position: absolute;
+    top: 100px;
+    box-sizing: border-box;
+    width: 240px;
+    height: 240px;
+    border: 20px solid rgba(128, 0, 128, 0.5);
+    padding: 30px;
+    background: green;
+    /* The outer circle has a radius of 120px and is centered at 25% 50% of the border box, so it extends 60px beyond the left edge. The inner circle is 20px smaller. */
+    border-shape: circle(50% at 25% 50%) circle(100px at 25% 50%) border-box;
+  }
+  .border-clip { left: 80px; }
+  .padding-clip { left: 340px; background-clip: padding-box; }
+  .content-clip { left: 600px; background-clip: content-box; }
+</style>
+<div class="test border-clip"></div>
+<div class="test padding-clip"></div>
+<div class="test content-clip"></div>

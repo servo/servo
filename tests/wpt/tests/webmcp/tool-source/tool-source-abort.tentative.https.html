@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: aborting signal stops the updates, and clears tools</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['a']));
+  const recorder = new ToolSourceRecorder(t, iframe.contentWindow);
+  // `sentinel` keeps tracking the frame. When it gets an update, `recorder`
+  // would have gotten one too, since it was created first.
+  const sentinel = new ToolSourceRecorder(t, iframe.contentWindow);
+  const tools = await recorder.nextUpdate();
+  assert_array_equals(toolNames(tools), ['a'], 'The first update');
+  assert_array_equals(toolNames(await sentinel.nextUpdate()), ['a'],
+                      'The first update of the sentinel');
+
+  recorder.controller.abort();
+  assert_array_equals(recorder.toolSource.tools, [], 'tools after abort');
+  // `tools` is emptied synchronously, but `change` is queued.
+  assert_array_equals(await recorder.nextUpdate(), [],
+                      'empty update from abort');
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'b'});
+  assert_array_equals(toolNames(await sentinel.nextUpdate()), ['a', 'b']);
+  assert_equals(recorder.updates.length, 0, 'No update after abort');
+  assert_array_equals(recorder.toolSource.tools, [], 'tools stays empty');
+
+  // Aborting again does nothing.
+  recorder.controller.abort();
+  assert_equals(recorder.updates.length, 0,
+                'No change event from second abort');
+}, 'Aborting signal stops the updates, and clears tools');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl());
+  const recorder = new ToolSourceRecorder(t, iframe.contentWindow);
+  const sentinel = new ToolSourceRecorder(t, iframe.contentWindow);
+  recorder.controller.abort();
+  assert_equals(recorder.updates.length, 0, 'No change when already empty');
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'x'});
+  assert_array_equals(toolNames(await sentinel.nextUpdate()), ['x']);
+  assert_equals(recorder.updates.length, 0, 'No update after abort');
+  assert_array_equals(recorder.toolSource.tools, [], 'tools');
+}, 'Aborting signal before the first update stops the updates');
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['a']));
+  const sentinel = new ToolSourceRecorder(t, iframe.contentWindow);
+  assert_array_equals(toolNames(await sentinel.nextUpdate()), ['a'],
+                      'sentinel got initial tools');
+
+  const recorder = new ToolSourceRecorder(t, iframe.contentWindow,
+                                          {signal: AbortSignal.abort()});
+  assert_array_equals(recorder.toolSource.tools, [],
+                      'tools starts empty with already-aborted signal');
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'b'});
+  assert_array_equals(toolNames(await sentinel.nextUpdate()), ['a', 'b']);
+  assert_equals(recorder.updates.length, 0,
+                'No update for already-aborted signal');
+  assert_array_equals(recorder.toolSource.tools, [], 'tools stays empty');
+}, 'Already-aborted signal never observes or seeds tools');
+</script>
+</body>

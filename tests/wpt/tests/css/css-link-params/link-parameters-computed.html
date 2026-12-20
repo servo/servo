@@ -10,6 +10,7 @@
 <style>
 :root {
   --custom: 1;
+  --color: blue;
   --one: var(--two);
   --two: var(--one);
 }
@@ -26,10 +27,22 @@
 
     test_computed_value("link-parameters", "param(--a: )");
     test_computed_value("link-parameters", "param(--a: ), param(--b: )");
+    test_computed_value("link-parameters", "param(color)");
+    test_computed_value("link-parameters", "param(color: blue)");
+    test_computed_value("link-parameters", "param(color: currentcolor)");
+    test_computed_value("link-parameters", "param(color: 10px)");
+    test_computed_value("link-parameters", "param(color: blue), param(color: 10px)");
+    test_computed_value("link-parameters", "param(color: )");
+    test_computed_value("link-parameters", "param(color: red blue)");
+    test_computed_value("link-parameters",
+        "param(--a: 1), param(color), param(--a: 2), param(color: currentcolor)");
 
     test_computed_value("link-parameters", "param(--a: var(--custom))", "param(--a: 1)");
     test_computed_value("link-parameters", "param(--a: var(--missing))", "none");
     test_computed_value("link-parameters", "param(--a: var(--missing, blue))", "param(--a: blue)");
     test_computed_value("link-parameters", "param(--a: var(--one))", "none");
     test_computed_value("link-parameters", "param(var(--one): orange)", "none");
+    test_computed_value("link-parameters", "param(color: var(--color))", "param(color: blue)");
+    test_computed_value("link-parameters", "param(color: var(--missing))", "none");
+    test_computed_value("link-parameters", "param(color: var(--missing, blue))", "param(color: blue)");
 </script>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Masking: clip-path covering a zoomed box at a fractional position</title>
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-clip-path">
+<link rel="help" href="https://drafts.csswg.org/css-viewport/#zoom-property">
+<link rel="match" href="clip-path-fractional-position-zoom-ref.html">
+<meta name="assert" content="A clip-path that covers the whole box doesn't cut off the right or bottom edge of the box's background when the box has a fractional position and size.">
+<style>
+body { margin: 0; }
+.column { position: absolute; top: 0; }
+.column + .column { left: 200px; }
+.column > div { background: black; zoom: 1.25; }
+.a { margin: 8.2px 0 0 6.6px; width: 96.224px; height: 16.224px; }
+.b { margin: 8.32px 0 0 6.72px; width: 96.32px; height: 16.32px; }
+.c { margin: 8.16px 0 0 6.56px; width: 96.12px; height: 16.12px; }
+.composited { will-change: transform; }
+.inset { clip-path: inset(0); }
+.polygon { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+.border-box { clip-path: border-box; }
+.corner-shape { border-radius: 10px; corner-shape: square; clip-path: border-box; }
+</style>
+<div class="column">
+  <div class="a inset"></div>
+  <div class="b inset"></div>
+  <div class="c inset"></div>
+  <div class="a polygon"></div>
+  <div class="b polygon"></div>
+  <div class="c polygon"></div>
+  <div class="a border-box"></div>
+  <div class="b border-box"></div>
+  <div class="c border-box"></div>
+  <div class="a corner-shape"></div>
+  <div class="b corner-shape"></div>
+  <div class="c corner-shape"></div>
+</div>
+<div class="column">
+  <div class="a inset composited"></div>
+  <div class="b inset composited"></div>
+  <div class="c inset composited"></div>
+  <div class="a polygon composited"></div>
+  <div class="b polygon composited"></div>
+  <div class="c polygon composited"></div>
+  <div class="a border-box composited"></div>
+  <div class="b border-box composited"></div>
+  <div class="c border-box composited"></div>
+  <div class="a corner-shape composited"></div>
+  <div class="b corner-shape composited"></div>
+  <div class="c corner-shape composited"></div>
+</div>

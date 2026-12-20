@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Showing a dialog when a popover beforetoggle handler removes the dialog</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interactive-elements.html#show-a-modal-dialog">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-show">
+<link rel="help" href="https://github.com/whatwg/html/issues/13360">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="popover" popover>Popover</div>
+
+<script>
+const popover = document.getElementById("popover");
+
+function removeOnPopoverClosing(t, element) {
+  const listener = (event) => {
+    if (event.newState === "closed")
+      element.remove();
+  };
+  popover.addEventListener("beforetoggle", listener);
+  t.add_cleanup(() => {
+    popover.removeEventListener("beforetoggle", listener);
+    if (popover.matches(":popover-open"))
+      popover.hidePopover();
+    element.remove();
+  });
+}
+
+test(t => {
+  const dialog = document.body.appendChild(document.createElement("dialog"));
+  removeOnPopoverClosing(t, dialog);
+  popover.showPopover();
+
+  dialog.showModal();
+  assert_false(popover.matches(":popover-open"), "the popover is closed");
+  assert_false(dialog.isConnected, "the dialog was removed");
+  assert_false(dialog.matches(":modal"), "the dialog is not modal");
+}, "showModal() when a popover beforetoggle handler removes the dialog");
+
+test(t => {
+  const dialog = document.body.appendChild(document.createElement("dialog"));
+  removeOnPopoverClosing(t, dialog);
+  popover.showPopover();
+
+  dialog.show();
+  assert_false(popover.matches(":popover-open"), "the popover is closed");
+  assert_false(dialog.isConnected, "the dialog was removed");
+}, "show() when a popover beforetoggle handler removes the dialog");
+</script>

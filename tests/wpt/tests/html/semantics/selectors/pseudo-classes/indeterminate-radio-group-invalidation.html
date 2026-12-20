@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<title>
+  :indeterminate invalidation when radio buttons join or leave a group
+</title>
+<link rel="help" href="https://crbug.com/591923433">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/semantics-other.html#selector-indeterminate">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  input {
+    --indeterminate: NO;
+  }
+  input:indeterminate {
+    --indeterminate: YES;
+  }
+</style>
+<div id="test1">
+  <input type="radio" name="g1" class="a" checked>
+  <input type="radio" name="g1" class="b">
+</div>
+<div id="test2">
+  <input type="radio" name="other" class="a" checked>
+  <input type="radio" name="g2" class="b">
+  <input type="radio" name="other2" class="c">
+</div>
+<script>
+  const isIndeterminate = el =>
+    getComputedStyle(el).getPropertyValue('--indeterminate');
+
+  test(() => {
+    const a = document.querySelector('#test1 .a');
+    const b = document.querySelector('#test1 .b');
+    assert_equals(isIndeterminate(a), 'NO');
+    assert_equals(isIndeterminate(b), 'NO');
+
+    a.name = 'other1';
+    assert_equals(isIndeterminate(a), 'NO');
+    assert_equals(isIndeterminate(b), 'YES');
+  }, 'Removing checked radio button invalidates :indeterminate on group');
+
+  test(() => {
+    const a = document.querySelector('#test2 .a');
+    const b = document.querySelector('#test2 .b');
+    const c = document.querySelector('#test2 .c');
+    assert_equals(isIndeterminate(a), 'NO');
+    assert_equals(isIndeterminate(b), 'YES');
+    assert_equals(isIndeterminate(c), 'YES');
+
+    a.name = 'g2';
+    assert_equals(isIndeterminate(a), 'NO');
+    assert_equals(isIndeterminate(b), 'NO');
+    assert_equals(isIndeterminate(c), 'YES');
+
+    c.name = 'g2';
+    assert_equals(isIndeterminate(a), 'NO');
+    assert_equals(isIndeterminate(b), 'NO');
+    assert_equals(isIndeterminate(c), 'NO');
+  }, 'Adding checked or unchecked radio button invalidates :indeterminate');
+</script>

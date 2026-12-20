@@ -5,14 +5,14 @@
     <title>Custom highlight pseudo elements across elements.</title>
     <link rel="help" href="https://drafts.csswg.org/css-highlight-api-1/#painting">
     <link rel="match" href="highlight-text-across-elements-ref.html">
+    <link rel="stylesheet" href="/fonts/ahem.css">
     <meta name="assert" content="Highlights should be able to be specified across elements.">
     <style>
         :root {
-            /* This reduces the likelihood that a highlight background-area
-               will overlap with the previous glyph.  That overlap is worth
-               avoiding, because the previous glyph's overlapping part will get
-               clipped in the reference case, but might not in the testcase. */
-            font-family: monospace;
+            /* Use Ahem with integer metrics and zero leading so glyphs do not
+               overhang their advance boxes and wrapped lines do not introduce
+               inter-line highlight background gaps between test and reference. */
+            font: 10px/1 Ahem;
         }
         ::highlight(example-highlight1) {
             background-color: yellow;

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<meta charset="utf-8">
+<style>::first-line { }</style>
+<link rel="author" title="Ting-Yu Lin" href="mailto:tlin@mozilla.com">
+<link rel="author" title="Mozilla" href="https://www.mozilla.org/">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2105616">
+<script>
+window.addEventListener("load", () => {
+  document.querySelector("sup").append("bqz\ncod");
+  document.documentElement.getBoundingClientRect();
+  document.querySelector("pre").style.width = "100px";
+  document.documentElement.offsetHeight; // flush layout
+});
+</script>
+<pre>
+<q>
+&times;&oelig;&times;&curren;&times;&mdash;
+<sup dir="rtl"></sup>
+</q></pre>

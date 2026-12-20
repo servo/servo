@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Text Test: bidi reordering after reflow of a wrapped inline containing a preserved newline</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#bidi-linebox">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2104849">
+<link rel="match" href="reference/bidi-preserved-newline-dynamic-001-ref.html">
+<meta name="assert" content="Right-to-left text that follows a preserved newline inside an inline element is still reordered correctly after its lines are re-broken at a new width.">
+<style>
+div {
+  font-size: 20px;
+  line-height: 1.5;
+  width: 400px;
+  white-space: pre-wrap;
+}
+</style>
+<div id="t"><span>abc
+שלום עולם זהו מבחן של טקסט עברי ארוך מספיק כדי לגלוש למספר שורות בתוך התיבה</span>.</div>
+<script>
+document.body.offsetWidth;
+document.getElementById("t").style.width = "250px";
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait"));
+});
+</script>
+</html>

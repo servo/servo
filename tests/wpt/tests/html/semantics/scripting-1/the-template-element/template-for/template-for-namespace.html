@@ -144,8 +144,11 @@ test(() => {
   assert_equals(mathCdataHost.firstChild.nodeType, Node.TEXT_NODE);
 
   const htmlCdataHost = document.getElementById("html-cdata-host");
-  assert_equals(htmlCdataHost.childNodes.length, 1);
+  assert_equals(htmlCdataHost.childNodes.length, 2);
   assert_equals(htmlCdataHost.firstChild.nodeType, Node.COMMENT_NODE);
+  assert_equals(htmlCdataHost.firstChild.data, "[CDATA[<not-cdata");
+  assert_equals(htmlCdataHost.lastChild.nodeType, Node.TEXT_NODE);
+  assert_equals(htmlCdataHost.lastChild.data, "]]>");
 }, "Direct-child CDATA sections inside <template for> follow target parser namespace");
 
 test(() => {

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>Pattern and mask content that loads after the first paint is painted</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#PatternElement">
+<link rel="help" href="https://drafts.fxtf.org/css-masking/#MaskElement">
+<link rel="match" href="pattern-and-mask-content-image-late-load-ref.html">
+<script src="/common/reftest-wait.js"></script>
+<p>All three squares should be green.</p>
+<svg width="340" height="100">
+    <pattern id="pattern" patternUnits="userSpaceOnUse" width="100" height="100">
+        <image id="patternImage" width="100" height="100" preserveAspectRatio="none"/>
+    </pattern>
+    <rect width="100" height="100" fill="url(#pattern)"/>
+
+    <filter id="filter" filterUnits="userSpaceOnUse" x="120" y="0" width="100" height="100">
+        <feImage id="filterImage" x="120" width="100" height="100" preserveAspectRatio="none"/>
+        <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+        </feComponentTransfer>
+    </filter>
+    <mask id="mask" maskUnits="userSpaceOnUse" x="120" y="0" width="100" height="100">
+        <rect x="120" width="100" height="100" filter="url(#filter)"/>
+    </mask>
+    <rect x="120" width="100" height="100" fill="green" mask="url(#mask)"/>
+
+    <mask id="imageMask" maskUnits="userSpaceOnUse" x="240" y="0" width="100" height="100" style="mask-type: alpha">
+        <image id="maskImage" x="240" width="100" height="100" preserveAspectRatio="none"/>
+    </mask>
+    <rect x="240" width="100" height="100" fill="green" mask="url(#imageMask)"/>
+</svg>
+<script>
+const imageURL = "/images/green-100x100.png";
+
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    const image = new Image();
+    image.onload = () => {
+        document.getElementById("patternImage").setAttribute("href", imageURL);
+        document.getElementById("filterImage").setAttribute("href", imageURL);
+        document.getElementById("maskImage").setAttribute("href", imageURL);
+        requestAnimationFrame(() => requestAnimationFrame(takeScreenshot));
+    };
+    image.src = imageURL;
+}));
+</script>
+</html>

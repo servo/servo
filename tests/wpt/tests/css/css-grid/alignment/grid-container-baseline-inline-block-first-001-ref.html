@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<title>CSS Grid Reference: the first baseline of an inline-block with baseline-source: first</title>
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+.line {
+    font: 20px/1 Ahem;
+}
+.inline-block {
+    display: inline-block;
+    baseline-source: first;
+}
+.block {
+    position: relative;
+    width: 80px;
+    height: 65px;
+    border-top: 5px solid gray;
+    padding-bottom: 30px;
+    background: lightgray;
+}
+.abs {
+    position: absolute;
+}
+</style>
+<p>Test passes if it has the same rendering as the reference.</p>
+<div class="line">X<div class="inline-block"><div class="block">
+    <div class="abs" style="left: 40px; top: 20px">X</div>
+    <div class="abs" style="left: 0; top: 45px">X</div>
+    <div style="padding-top: 10px">X</div>
+</div></div>X</div>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>execCommand("createLink") must not insert links into input or textarea after container-query layout update</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@counter-style rows { system: additive; additive-symbols: 1 "x\A", 0 ""; }
+#f { display: flex; width: 1000px; font: 10px/10px monospace; }
+#d { flex: 1; min-width: 0; container: d / inline-size; }
+#e { writing-mode: vertical-lr; container: e / inline-size; }
+#d > div { counter-reset: n; }
+#e > div { counter-reset: m; }
+#d p, #e p { margin: 0; white-space: pre; }
+#d p::before { content: counter(n, rows); }
+#e p::before { content: counter(m, rows); }
+#ed, #sc, #g, #own { position: absolute; top: 400px; left: 0; width: 200px; }
+#sc { top: 430px; height: 20px; overflow: scroll; overflow-anchor: none; }
+#pad { height: 200px; }
+#g { top: 470px; display: block; margin: 0; }
+#own { top: 560px; }
+</style>
+<style id="on"></style>
+<div id="f"><div id="d"></div><div id="e"></div></div>
+<dialog id="g"></dialog><button id="own">own</button>
+<script>
+"use strict";
+
+const d = document.getElementById("d");
+const e = document.getElementById("e");
+const on = document.getElementById("on");
+const g = document.getElementById("g");
+const own = document.getElementById("own");
+
+d.innerHTML = e.innerHTML = "<div>" + "<b></b>".repeat(40) + "<p></p></div>";
+d.insertAdjacentHTML(
+    "beforeend",
+    '<section id="ed" contenteditable></section><section id="sc"><section id="pad"></section></section>');
+const ed = document.getElementById("ed");
+const sc = document.getElementById("sc");
+
+let css = "";
+for (let k = 1; k <= 40; k++) {
+  css += `@container d (max-width: ${1000 - 10 * k}px) { #d b:nth-child(${k}) { counter-increment: n; } }
+          @container e (min-height: ${10 * (k - 1)}px) { #e b:nth-child(${k}) { counter-increment: m; } }`;
+}
+
+const wide = () => d.getBoundingClientRect().width;
+const reset = () => {
+  on.textContent = "";
+  wide();
+  wide();
+  wide();
+};
+
+function runCreateLinkAfterLayoutChange(markup) {
+  reset();
+  on.textContent = css;
+  const w = [wide(), wide(), wide(), wide(), wide(), wide()];
+  const at = w[4] < w[3] ? 4 : 5;
+  reset();
+
+  ed.textContent = "one two";
+  g.innerHTML = markup;
+  const field = g.firstChild;
+  sc.scrollTop = 100;
+  field.focus();
+  field.setSelectionRange(0, 0);
+  getSelection().getRangeAt(0).setStart(ed.firstChild, 7);
+  on.textContent =
+      css + `@container d (max-width: ${w[at]}px) { #ed { visibility: hidden; } #pad { height: 0; } }`;
+  wide();
+
+  const applied = document.execCommand("createLink", false, "x");
+  assert_false(applied, "execCommand('createLink') must return false in a text control");
+  assert_equals(field.value, "abc", "text control value must not be modified by createLink");
+
+  on.textContent = "";
+  getSelection().toString();
+
+  field.blur();
+  field.disabled = true;
+  g.show();
+  field.disabled = false;
+  let related = null;
+  const onBlur = () => {
+    document.execCommand("undo");
+    field.blur();
+  };
+  addEventListener("blur", onBlur, {capture: true, once: true});
+  own.addEventListener("focus", ev => { related = ev.relatedTarget; }, {once: true});
+  own.focus();
+  removeEventListener("blur", onBlur, {capture: true});
+  document.execCommand("redo");
+  own.focus();
+  g.close();
+  getSelection().removeAllRanges();
+
+  assert_not_equals(
+      related?.getRootNode()?.host,
+      field,
+      "user-agent shadow root of text control must not be exposed");
+  g.innerHTML = "";
+}
+
+test(() => {
+  runCreateLinkAfterLayoutChange("<input value=abc>");
+}, "createLink must not insert an anchor or expose UA shadow root in <input>");
+
+test(() => {
+  runCreateLinkAfterLayoutChange("<textarea>abc</textarea>");
+}, "createLink must not insert an anchor or expose UA shadow root in <textarea>");
+</script>

@@ -1,0 +1,11 @@
+<!-- Runs an inline script without a nonce or hash, which only 'unsafe-inline'
+     can allow. -->
+<!DOCTYPE html>
+<html>
+<body>
+    <script src="violation_listener.js"></script>
+    <script>
+        top.postMessage('SCRIPT_RAN', '*');
+    </script>
+</body>
+</html>

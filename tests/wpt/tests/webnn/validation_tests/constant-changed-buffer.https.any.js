@@ -25,6 +25,7 @@ promise_test(async t => {
     context.createTensor({dataType: 'float32', shape: [2], writable: true}),
     context.createTensor({dataType: 'float32', shape: [2], readable: true})
   ]);
+  t.add_cleanup(() => graph.destroy());
 
   context.writeTensor(bTensor, new Float32Array([5, 7]));
 
@@ -51,6 +52,7 @@ promise_test(async t => {
     context.createTensor({dataType: 'float32', shape: [2], writable: true}),
     context.createTensor({dataType: 'float32', shape: [2], readable: true})
   ]);
+  t.add_cleanup(() => graph.destroy());
 
   context.writeTensor(bTensor, new Float32Array([5, 7]));
 

@@ -1,17 +1,23 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta name="timeout" content="long">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="/common/get-host-info.sub.js"></script>
 <script src="/common/utils.js"></script>
 <script src="/common/dispatcher/dispatcher.js"></script>
 <script src="/reporting/resources/report-helper.js"></script>
+<script src="/reporting/resources/report-disclosure-helper.js"></script>
 <script src="/speculation-rules/prefetch/resources/utils.sub.js"></script>
 </head>
 <body>
 <script>
-const { HTTPS_REMOTE_ORIGIN } = get_host_info();
+const {
+  HTTPS_PORT_ELIDED,
+  HTTPS_REMOTE_ORIGIN,
+  HTTPS_OTHER_NOTSAMESITE_ORIGIN,
+} = get_host_info();
 const endpoint = "/reporting/resources/report.py";
 const reportID = '0a9c8b32-3bf9-45ad-8c12-b08880629a43';
 const url = `${HTTPS_REMOTE_ORIGIN}/common/blank.html`;
@@ -27,6 +33,44 @@ promise_test(async t => {
   assert_true(!!report, `A report for ${url} should be present.`);
   assert_equals(report.body.disposition, 'enforce');
 }, 'Connection-Allowlist report is delivered to the reporting endpoint for a blocked speculation rules prefetch.');
+
+promise_test(async t => {
+  const prefetchUrl = getPrefetchUrl();
+  const uuid = prefetchUrl.searchParams.get('uuid');
+  const blockedUrl = new URL(
+      prefetchUrl.pathname + prefetchUrl.search,
+      `https://${CROSS_ORIGIN_HOST_THAT_WORKS_WITH_ACIWCO}${HTTPS_PORT_ELIDED}`)
+      .href;
+  insertSpeculationRules({
+    prefetch: [{
+      source: 'list',
+      urls: [blockedUrl],
+      requires: ['anonymous-client-ip-when-cross-origin'],
+      eagerness: 'immediate',
+    }]
+  });
+  const count = await waitUntilPrefetched(t, prefetchUrl, 3000);
+  const sentinelUrl =
+      `${HTTPS_OTHER_NOTSAMESITE_ORIGIN}/common/blank.html?sentinel=${token()}`;
+  const reports = await collectReportsUntilSentinel(
+      t, {reportID},
+      () => fetch(sentinelUrl, {mode: 'no-cors'}).catch(() => {}),
+      r => r.body && r.body.connection === sentinelUrl);
+
+  const matchingReports = reports.filter(
+      r => r.type === 'connection-allowlist' && r.body &&
+          typeof r.body.connection === 'string' &&
+          r.body.connection.includes(uuid));
+  assert_array_equals(
+      matchingReports.map(r => redactTokens(r.body.connection)).sort(),
+      [redactTokens(blockedUrl)],
+      'The prefetch should be reported once.');
+  for (const report of matchingReports) {
+    assert_equals(report.body.disposition, 'enforce',
+                  'Reported disposition should be enforce.');
+  }
+  assert_equals(count, 0, 'No request should be sent.');
+}, 'Prefetch requiring anonymous-client-ip-when-cross-origin to a URL not in the allowlist is blocked.');
 </script>
 </body>
 </html>

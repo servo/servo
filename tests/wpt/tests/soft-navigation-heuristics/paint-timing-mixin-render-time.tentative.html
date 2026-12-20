@@ -1,0 +1,64 @@
+<!DOCTYPE HTML>
+<meta charset="utf-8">
+<title>Soft Navigation Heuristics: PaintTimingMixin renderTime</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/soft-navigation-helper.js"></script>
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css" />
+<body>
+<main id="main">
+  <a id="link">Click me!</a>
+</main>
+<script>
+  function assertPaintTimingMixinRenderTime(entry, label) {
+    assert_true(
+      "renderTime" in entry,
+      `${label} should expose renderTime via PaintTimingMixin`
+    );
+    assert_equals(typeof entry.renderTime, "number", `${label}.renderTime should be a number`);
+    assert_greater_than(entry.paintTime, 0, `${label}.paintTime should be positive`);
+
+    const expectedRenderTime =
+      entry.presentationTime !== null ? entry.presentationTime : entry.paintTime;
+    assert_equals(
+      entry.renderTime,
+      expectedRenderTime,
+      `${label}.renderTime should equal presentationTime when non-null, otherwise paintTime`
+    );
+    assert_equals(
+      entry.toJSON().renderTime,
+      entry.renderTime,
+      `${label}.toJSON().renderTime should match entry.renderTime`
+    );
+  }
+
+  promise_test(async t => {
+    assert_implements(
+      PerformanceObserver.supportedEntryTypes.includes("soft-navigation"),
+      "soft-navigation entry type is not supported"
+    );
+    assert_implements(
+      PerformanceObserver.supportedEntryTypes.includes("interaction-contentful-paint"),
+      "interaction-contentful-paint entry type is not supported"
+    );
+
+    const softNavPromise = getNextEntry("soft-navigation");
+    const icpPromise = getNextEntry("interaction-contentful-paint");
+    const clickTarget = document.getElementById("link");
+
+    clickTarget.addEventListener("click", async () => {
+      await new Promise(r => t.step_timeout(r, 0));
+      addTextParagraphToMain("Soft navigation content for PaintTimingMixin renderTime test");
+      history.pushState({}, "", `foobar.html?${counter++}`);
+    }, {once: true});
+
+    await test_driver.click(clickTarget);
+    const [softNavEntry, icpEntry] = await Promise.all([softNavPromise, icpPromise]);
+
+    assertPaintTimingMixinRenderTime(softNavEntry, "PerformanceSoftNavigation");
+    assertPaintTimingMixinRenderTime(icpEntry, "InteractionContentfulPaint");
+  }, "PerformanceSoftNavigation and InteractionContentfulPaint expose renderTime via PaintTimingMixin");
+</script>
+</body>

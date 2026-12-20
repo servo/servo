@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html class="reftest-wait" lang="en">
+<meta charset="UTF-8">
+<title>drawElementImage does not draw spelling markers - ref</title>
+<script src="/common/reftest-wait.js"></script>
+<script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+<style>
+  .box {
+    width: 240px;
+    height: 80px;
+    font: 32px/1.5 sans-serif;
+    color: black;
+    background-color: white;
+  }
+  .spelling-ref {
+    color: green;
+    background-color: lime;
+  }
+</style>
+<body>
+<canvas id="canvas" content="drawable" width="240" height="160">
+  <div id="platform" class="box" drawable>quikc</div>
+  <div id="styled" class="box" drawable>quikc</div>
+</canvas>
+<div class="box"><span class="spelling-ref">quikc</span></div>
+<script>
+  onload = async () => {
+    await waitForCanvasPaint(canvas);
+
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawElementImage(platform, 0, 0);
+    ctx.drawElementImage(styled, 0, 80);
+    takeScreenshot();
+  };
+</script>
+</body>
+</html>

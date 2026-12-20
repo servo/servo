@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Finished animations are silently cancelled when display computes to none</title>
+<link rel="help" href="https://drafts.csswg.org/css-animations-2/#owning-element-section">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/6429">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/css/css-animations/support/testcommon.js"></script>
+<style>
+@keyframes fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes recolor {
+  from { color: red; }
+  to { color: blue; }
+}
+#target {
+  animation: fade 100ms forwards, recolor 100s;
+}
+#target.hide {
+  display: none;
+}
+</style>
+
+<div id="target">hello</div>
+
+<script>
+'use strict';
+
+promise_test(async t => {
+  t.add_cleanup(() => target.classList.remove('hide'));
+
+  const animations = target.getAnimations();
+  const fade = animations.find(a => a.animationName == 'fade');
+  const recolor = animations.find(a => a.animationName == 'recolor');
+  await fade.finished;
+  assert_equals(fade.playState, 'finished');
+  assert_equals(recolor.playState, 'running');
+
+  const cancelled = [];
+  target.addEventListener('animationcancel', e => {
+    cancelled.push(e.animationName);
+  });
+
+  target.classList.add('hide');
+  assert_equals(getComputedStyle(target).display, 'none');
+
+  assert_equals(recolor.playState, 'idle',
+    'the in-progress animation is cancelled');
+  assert_equals(fade.playState, 'idle',
+    'the finished animation is cancelled');
+
+  await waitForAnimationFrames(2);
+  assert_array_equals(cancelled, ['recolor'],
+    'animationcancel only fires for the in-progress animation');
+}, 'A finished CSS Animation is cancelled without an event when its element becomes display:none');
+</script>

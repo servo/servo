@@ -17,10 +17,16 @@
 
 <div id=style-examples>
   <span id=ref-default>i</span>
-  <span id=ref-hover>i</span>
-  <span id=ref-active>i</span>
+  <span id=ref-base-hover>i</span>
+  <span id=ref-base-active>i</span>
   <button id=ua-state-btn interestfor=target>UA state</button>
+  <button id=ua-base-state-btn style="appearance: base" interestfor=target>UA base state</button>
   <button id=author-override-btn interestfor=target>Author override</button>
+</div>
+
+<div id=focus-examples>
+  <button id=focus-btn interestfor=focus-target>Focus invoker</button>
+  <div id=focus-target popover>Target <button id=focus-inside>Inside</button></div>
 </div>
 
 <div id=target popover>Target</div>
@@ -29,6 +35,12 @@
 <style>
   [interestfor] {
     interest-delay: 1000s;
+  }
+  #focus-btn {
+    interest-delay: 0s;
+  }
+  #focus-btn::interest-button {
+    content: "i";
   }
   #examples ::interest-button {
     content:"pseudo";
@@ -48,11 +60,11 @@
     color: ButtonText;
     background-color: ButtonFace;
   }
-  #ref-hover {
+  #ref-base-hover {
     color: ButtonText;
     border: 1px solid color-mix(currentColor 80%, transparent);
   }
-  #ref-active {
+  #ref-base-active {
     color: ButtonText;
     background-color: color-mix(currentColor 8%, ButtonFace);
   }
@@ -162,79 +174,182 @@ test(() => {
   );
 }, 'Author stylesheets can parse user-action pseudo-classes after ::interest-button');
 
+function interestButtonPoint(btn) {
+  const rect = btn.getBoundingClientRect();
+  return {
+    x: Math.round(rect.right + 10),
+    y: Math.round(rect.top + rect.height / 2),
+  };
+}
+
 promise_test(async (t) => {
   const btn = document.getElementById('ua-state-btn');
   const refDefault = getComputedStyle(document.getElementById('ref-default'));
-  const refHover = getComputedStyle(document.getElementById('ref-hover'));
-  const refActive = getComputedStyle(document.getElementById('ref-active'));
-  t.add_cleanup(async () => {
-    await hoverOver(unrelated);
-  });
+  t.add_cleanup(() => hoverOver(unrelated));
 
-  const rect = btn.getBoundingClientRect();
-  const x = Math.round(rect.right + 12);
-  const y = Math.round(rect.top + rect.height / 2);
-
-  await new test_driver.Actions()
-    .pointerMove(x, y, {})
-    .send();
-  assert_equals(
-    getComputedStyle(btn, '::interest-button').borderTopColor,
-    refHover.borderTopColor,
-    'UA :hover border-color should mix 80% currentColor with transparent'
-  );
+  const {x, y} = interestButtonPoint(btn);
+  await new test_driver.Actions().pointerMove(x, y, {}).send();
   assert_equals(
     getComputedStyle(btn, '::interest-button').backgroundColor,
     refDefault.backgroundColor,
-    'UA :hover should keep ButtonFace background-color'
+    'UA appearance: auto :hover should keep ButtonFace background-color'
+  );
+  assert_equals(
+    getComputedStyle(btn, '::interest-button').borderTopStyle,
+    'outset',
+    'UA appearance: auto :hover should keep outset border-style'
   );
 
-  await new test_driver.Actions()
-    .pointerMove(x, y, {})
-    .pointerDown()
-    .send();
+  await new test_driver.Actions().pointerMove(x, y, {}).pointerDown().send();
+  assert_equals(
+    getComputedStyle(btn, '::interest-button').borderTopStyle,
+    'inset',
+    'UA appearance: auto :active should use inset border-style'
+  );
+
+  await new test_driver.Actions().pointerUp().send();
+}, 'UA :hover and :active styles on ::interest-button (appearance: auto)');
+
+promise_test(async (t) => {
+  const btn = document.getElementById('ua-base-state-btn');
+  const refHover = getComputedStyle(document.getElementById('ref-base-hover'));
+  const refActive = getComputedStyle(document.getElementById('ref-base-active'));
+  t.add_cleanup(() => hoverOver(unrelated));
+
+  assert_equals(
+    getComputedStyle(btn, '::interest-button').appearance,
+    'base',
+    '::interest-button inherits appearance: base from originating button'
+  );
+  const ungenerated = document.createElement('button');
+  ungenerated.style.appearance = 'base';
+  ungenerated.interestForElement = target;
+  document.body.append(ungenerated);
+  t.add_cleanup(() => ungenerated.remove());
+  assert_equals(
+    getComputedStyle(ungenerated, '::interest-button').appearance,
+    'base',
+    'getComputedStyle reports appearance: base even without generated ::interest-button'
+  );
+
+  const {x, y} = interestButtonPoint(btn);
+  await new test_driver.Actions().pointerMove(x, y, {}).send();
+  assert_equals(
+    getComputedStyle(btn, '::interest-button').borderTopColor,
+    refHover.borderTopColor,
+    'UA appearance: base :hover border-color should mix 80% currentColor with transparent'
+  );
+
+  await new test_driver.Actions().pointerMove(x, y, {}).pointerDown().send();
+  assert_equals(
+    getComputedStyle(btn, '::interest-button').borderTopStyle,
+    'solid',
+    'UA appearance: base :active border-style should remain solid'
+  );
   assert_equals(
     getComputedStyle(btn, '::interest-button').backgroundColor,
     refActive.backgroundColor,
-    'UA :active background-color should mix 8% currentColor with ButtonFace'
+    'UA appearance: base :active background-color should mix 8% currentColor with ButtonFace'
   );
 
-  await new test_driver.Actions()
-    .pointerUp()
-    .send();
-}, 'UA :hover and :active styles on ::interest-button');
+  await new test_driver.Actions().pointerUp().send();
+}, 'UA :hover and :active styles on ::interest-button (appearance: base)');
 
 promise_test(async (t) => {
   const btn = document.getElementById('author-override-btn');
-  t.add_cleanup(async () => {
-    await hoverOver(unrelated);
-  });
+  t.add_cleanup(() => hoverOver(unrelated));
 
-  const rect = btn.getBoundingClientRect();
-  const x = Math.round(rect.right + 12);
-  const y = Math.round(rect.top + rect.height / 2);
-
-  await new test_driver.Actions()
-    .pointerMove(x, y, {})
-    .send();
+  const {x, y} = interestButtonPoint(btn);
+  await new test_driver.Actions().pointerMove(x, y, {}).send();
   assert_equals(
     getComputedStyle(btn, '::interest-button').borderTopColor,
     'rgb(0, 128, 0)',
     'Author ::interest-button:hover should override UA border-color'
   );
 
-  await new test_driver.Actions()
-    .pointerMove(x, y, {})
-    .pointerDown()
-    .send();
+  await new test_driver.Actions().pointerMove(x, y, {}).pointerDown().send();
   assert_equals(
     getComputedStyle(btn, '::interest-button').backgroundColor,
     'rgb(0, 0, 255)',
     'Author ::interest-button:active should override UA background-color'
   );
 
-  await new test_driver.Actions()
-    .pointerUp()
-    .send();
+  await new test_driver.Actions().pointerUp().send();
 }, 'Author ::interest-button:hover and :active override UA styles');
+
+promise_test(async (t) => {
+  const btn = document.getElementById('focus-btn');
+  const focusTarget = document.getElementById('focus-target');
+  const focusInside = document.getElementById('focus-inside');
+  t.add_cleanup(async () => {
+    await focusOn(unrelated);
+    await hoverOver(unrelated);
+    focusTarget.hidePopover();
+  });
+
+  await focusOn(btn);
+  assert_true(focusTarget.matches(':popover-open'), 'Focusing invoker should open popover');
+  assert_true(btn.matches(':interest-source'), 'Invoker should have interest');
+
+  const {x, y} = interestButtonPoint(btn);
+
+  // Hover then un-hover ::interest-button while invoker remains focused.
+  await new test_driver.Actions().pointerMove(x, y, {}).send();
+  await waitForRender();
+  assert_true(focusTarget.matches(':popover-open'), 'Hovering ::interest-button keeps popover open');
+
+  await hoverOver(unrelated);
+  assert_true(focusTarget.matches(':popover-open'), 'Un-hovering ::interest-button must not close focus-triggered popover');
+  assert_true(btn.matches(':interest-source'), 'Invoker should keep interest while focused');
+
+  // Hover then un-hover the popover itself while invoker remains focused.
+  await hoverOver(focusTarget);
+  await hoverOver(unrelated);
+  assert_true(focusTarget.matches(':popover-open'), 'Un-hovering popover must not close focus-triggered popover');
+
+  // Focus inside the popover, then hover and un-hover ::interest-button.
+  await focusOn(focusInside);
+  assert_true(focusTarget.matches(':popover-open'), 'Focusing inside popover keeps it open');
+  await new test_driver.Actions().pointerMove(x, y, {}).send();
+  await waitForRender();
+  await hoverOver(unrelated);
+  assert_true(focusTarget.matches(':popover-open'), 'Un-hovering ::interest-button must not close popover when focus is inside popover');
+
+  // Blurring finally closes the popover.
+  await focusOn(unrelated);
+  assert_false(focusTarget.matches(':popover-open'), 'Blurring should close the popover');
+  assert_false(btn.matches(':interest-source'), 'Invoker should lose interest on blur');
+}, 'Hovering and un-hovering ::interest-button does not dismiss a focus-triggered popover');
+
+promise_test(async (t) => {
+  const btn = document.getElementById('focus-btn');
+  const focusTarget = document.getElementById('focus-target');
+  t.add_cleanup(async () => {
+    await focusOn(unrelated);
+    await hoverOver(unrelated);
+    focusTarget.hidePopover();
+  });
+
+  assert_false(focusTarget.matches(':popover-open'), 'precondition');
+
+  const {x, y} = interestButtonPoint(btn);
+
+  // Clicking ::interest-button latches the popover open on un-hover.
+  const actions = new test_driver.Actions();
+  await actions
+    .pointerMove(x, y, {})
+    .pointerDown({button: actions.ButtonType.LEFT})
+    .pointerUp({button: actions.ButtonType.LEFT})
+    .send();
+  await waitForRender();
+  assert_true(focusTarget.matches(':popover-open'), 'Clicking ::interest-button opens popover');
+
+  await hoverOver(unrelated);
+  assert_true(focusTarget.matches(':popover-open'), 'Un-hovering ::interest-button preserves click-to-latch popover');
+
+  // Hovering and un-hovering the popover itself also preserves click-to-latch.
+  await hoverOver(focusTarget);
+  await hoverOver(unrelated);
+  assert_true(focusTarget.matches(':popover-open'), 'Un-hovering popover preserves click-to-latch popover');
+}, 'Clicking ::interest-button preserves click-to-latch behavior on un-hover');
 </script>

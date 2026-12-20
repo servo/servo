@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<link rel="author" title="David Shin" href="mailto:dshin@mozilla.com">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2104201">
+<script>
+customElements.define("cs-elem", class extends HTMLElement {
+  constructor() {
+    super();
+    this.custom = this.attachInternals();
+  }
+});
+</script>
+<style>
+div:has(:state(foo)) {
+  color: red;
+}
+</style>
+<div><cs-elem></cs-elem></div>
+<script>
+document.querySelector("cs-elem").custom.states.delete("foo");
+</script>

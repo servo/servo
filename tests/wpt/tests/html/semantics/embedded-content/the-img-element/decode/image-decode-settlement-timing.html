@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>HTMLImageElement.prototype.decode(), settlement timing.</title>
+<link rel=help href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-decode">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+
+<script>
+"use strict";
+
+// Per the decode() steps, once the decode microtask has started waiting
+// in parallel, the promise is settled by queueing a global task on the DOM
+// manipulation task source. So such a settlement must not happen within the
+// microtask checkpoint in which it was triggered. Only the initial check
+// (the node document is not fully active, or the current request is broken
+// when the decode microtask runs) settles the promise within the microtask.
+
+// Returns a promise that resolves to whether `promise` settled before the
+// current microtask checkpoint completes. The checks are chained via
+// microtasks only, so no task can run in between.
+function settlesInCurrentMicrotaskCheckpoint(promise) {
+  let settled = false;
+  promise.then(() => { settled = true; }, () => { settled = true; });
+  return new Promise(resolve => {
+    let remaining = 100;
+    const check = () => {
+      if (settled || --remaining === 0) {
+        resolve(settled);
+        return;
+      }
+      queueMicrotask(check);
+    };
+    queueMicrotask(check);
+  });
+}
+
+function loadImage(img, src) {
+  return new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.src = src;
+  });
+}
+
+function errorImage(img, src) {
+  return new Promise((resolve, reject) => {
+    img.onload = () => reject(new Error(`Unexpectedly loaded ${src}`));
+    img.onerror = resolve;
+    img.src = src;
+  });
+}
+
+// A URL that is not cached and does not finish loading within the current
+// task.
+function slowImageURL() {
+  return `/images/green.png?pipe=trickle(d1)&${token()}`;
+}
+
+promise_test(async t => {
+  const img = new Image();
+  await errorImage(img, `/images/broken.png?${token()}`);
+  const promise = img.decode();
+  assert_true(await settlesInCurrentMicrotaskCheckpoint(promise),
+              "decode() should be rejected within the decode microtask");
+  await promise_rejects_dom(t, "EncodingError", promise);
+}, document.title + " Broken image rejects within the decode microtask.");
+
+promise_test(async t => {
+  const img = new Image();
+  await loadImage(img, `/images/green.png?${token()}`);
+  const promise = img.decode();
+  assert_false(await settlesInCurrentMicrotaskCheckpoint(promise),
+               "decode() should be resolved in a task");
+  assert_equals(await promise, undefined);
+}, document.title + " Loaded PNG image resolves in a task.");
+
+promise_test(async t => {
+  const img = new Image();
+  await loadImage(img, `/images/green.svg?${token()}`);
+  const promise = img.decode();
+  assert_false(await settlesInCurrentMicrotaskCheckpoint(promise),
+               "decode() should be resolved in a task");
+  assert_equals(await promise, undefined);
+}, document.title + " Loaded SVG image resolves in a task.");
+
+promise_test(async t => {
+  const img = new Image();
+  img.src = slowImageURL();
+  const promise = img.decode();
+  // Let the decode microtask run so that it waits in parallel.
+  await Promise.resolve();
+  img.src = `/images/green.svg?${token()}`;
+  assert_false(await settlesInCurrentMicrotaskCheckpoint(promise),
+               "decode() should be rejected in a task");
+  await promise_rejects_dom(t, "EncodingError", promise);
+}, document.title + " Changing src rejects in a task.");
+
+promise_test(async t => {
+  const cachedURL = `/images/green.svg?${token()}`;
+  const preloaded = new Image();
+  await loadImage(preloaded, cachedURL);
+  const img = new Image();
+  img.src = slowImageURL();
+  const promise = img.decode();
+  // Let the decode microtask run so that it waits in parallel.
+  await Promise.resolve();
+  img.src = cachedURL;
+  assert_false(await settlesInCurrentMicrotaskCheckpoint(promise),
+               "decode() should be rejected in a task");
+  await promise_rejects_dom(t, "EncodingError", promise);
+}, document.title + " Changing src to a cached image rejects in a task.");
+
+promise_test(async t => {
+  const inactiveDoc = document.implementation.createHTMLDocument();
+  const img = inactiveDoc.createElement("img");
+  const promise = img.decode();
+  assert_true(await settlesInCurrentMicrotaskCheckpoint(promise),
+              "decode() should be rejected within the decode microtask");
+  await promise_rejects_dom(t, "EncodingError", promise);
+}, document.title + " Inactive document rejects within the decode microtask.");
+</script>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Selectors Invalidation: :in-range/:out-of-range when disabled changes</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#range-pseudos">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#selector-in-range">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#selector-out-of-range">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  input,
+  .sibling,
+  .ancestor {
+    background-color: rgb(0, 0, 0);
+  }
+</style>
+
+<script>
+  const BLACK = 'rgb(0, 0, 0)';
+  const GREEN = 'rgb(0, 128, 0)';
+  const BLUE = 'rgb(0, 0, 255)';
+
+  function assert_background_color(elements, expected) {
+    for (const el of elements) {
+      assert_equals(getComputedStyle(el).backgroundColor, expected);
+    }
+  }
+</script>
+
+<!-- :in-range -->
+
+<style>
+  input:in-range,
+  input:in-range + .sibling,
+  .ancestor:has(input:in-range) {
+    background-color: rgb(0, 128, 0);
+  }
+</style>
+
+<fieldset id="fs_inrange">
+  <div id="ancestor_inrange" class="ancestor">
+    <input id="input_inrange" type="number" min="1" max="10" value="5">
+    <div id="sibling_inrange" class="sibling"></div>
+  </div>
+</fieldset>
+
+<script>
+  test(function() {
+    this.add_cleanup(() => { input_inrange.disabled = false; });
+
+    const elements = [input_inrange, sibling_inrange, ancestor_inrange];
+    assert_background_color(elements, GREEN);
+
+    input_inrange.disabled = true;
+    assert_background_color(elements, BLACK);
+
+    input_inrange.disabled = false;
+    assert_background_color(elements, GREEN);
+  }, ':in-range invalidation when input.disabled changes');
+
+  test(function() {
+    this.add_cleanup(() => { fs_inrange.disabled = false; });
+
+    const elements = [input_inrange, sibling_inrange, ancestor_inrange];
+    assert_background_color(elements, GREEN);
+
+    fs_inrange.disabled = true;
+    assert_background_color(elements, BLACK);
+
+    fs_inrange.disabled = false;
+    assert_background_color(elements, GREEN);
+  }, ':in-range invalidation when ancestor fieldset.disabled changes');
+</script>
+
+
+<!-- :out-of-range -->
+
+<style>
+  input:out-of-range,
+  input:out-of-range + .sibling,
+  .ancestor:has(input:out-of-range) {
+    background-color: rgb(0, 0, 255);
+  }
+</style>
+
+<fieldset id="fs_outofrange">
+  <div id="ancestor_outofrange" class="ancestor">
+    <input id="input_outofrange" type="number" min="1" max="10" value="12">
+    <div id="sibling_outofrange" class="sibling"></div>
+  </div>
+</fieldset>
+
+<script>
+  test(function() {
+    this.add_cleanup(() => { input_outofrange.disabled = false; });
+
+    const elements = [input_outofrange, sibling_outofrange, ancestor_outofrange];
+    assert_background_color(elements, BLUE);
+
+    input_outofrange.disabled = true;
+    assert_background_color(elements, BLACK);
+
+    input_outofrange.disabled = false;
+    assert_background_color(elements, BLUE);
+  }, ':out-of-range invalidation when input.disabled changes');
+
+  test(function() {
+    this.add_cleanup(() => { fs_outofrange.disabled = false; });
+
+    const elements = [input_outofrange, sibling_outofrange, ancestor_outofrange];
+    assert_background_color(elements, BLUE);
+
+    fs_outofrange.disabled = true;
+    assert_background_color(elements, BLACK);
+
+    fs_outofrange.disabled = false;
+    assert_background_color(elements, BLUE);
+  }, ':out-of-range invalidation when ancestor fieldset.disabled changes');
+</script>

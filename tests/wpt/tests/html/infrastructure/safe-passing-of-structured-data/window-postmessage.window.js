@@ -5,11 +5,16 @@
 
 runStructuredCloneBatteryOfTests({
   structuredClone(data, transfer) {
-    return new Promise(resolve => {
-      window.addEventListener('message', function f(ev) {
-        window.removeEventListener('message', f);
+    return new Promise((resolve, reject) => {
+      const controller = new AbortController();
+      window.addEventListener('message', ev => {
+        controller.abort();
         resolve(ev.data.data);
-      });
+      }, {signal: controller.signal});
+      window.addEventListener('messageerror', () => {
+        controller.abort();
+        reject(new Error("Relayed messageerror."));
+      }, {signal: controller.signal});
       window.postMessage({data, transfer}, "/", transfer);
     });
   }

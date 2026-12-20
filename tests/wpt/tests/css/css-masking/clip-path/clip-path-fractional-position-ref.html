@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Masking: reference</title>
+<style>
+body { margin: 0; }
+.column { position: absolute; top: 0; }
+.column + .column { left: 200px; }
+.column > div { background: black; }
+.a { margin: 10.25px 0 0 8.25px; width: 120.28px; height: 20.28px; }
+.b { margin: 10.4px 0 0 8.4px; width: 120.4px; height: 20.4px; }
+.c { margin: 10.2px 0 0 8.2px; width: 120.15px; height: 20.15px; }
+.composited { will-change: transform; }
+</style>
+<div class="column">
+  <div class="a"></div>
+  <div class="b"></div>
+  <div class="c"></div>
+  <div class="a"></div>
+  <div class="b"></div>
+  <div class="c"></div>
+  <div class="a"></div>
+  <div class="b"></div>
+  <div class="c"></div>
+  <div class="a"></div>
+  <div class="b"></div>
+  <div class="c"></div>
+</div>
+<div class="column">
+  <div class="a composited"></div>
+  <div class="b composited"></div>
+  <div class="c composited"></div>
+  <div class="a composited"></div>
+  <div class="b composited"></div>
+  <div class="c composited"></div>
+  <div class="a composited"></div>
+  <div class="b composited"></div>
+  <div class="c composited"></div>
+  <div class="a composited"></div>
+  <div class="b composited"></div>
+  <div class="c composited"></div>
+</div>

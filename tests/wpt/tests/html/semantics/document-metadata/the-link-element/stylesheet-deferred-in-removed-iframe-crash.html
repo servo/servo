@@ -1,0 +1,46 @@
+<!doctype html>
+<html class="test-wait">
+<title>Removing an iframe with a deferred stylesheet load waiting on a shared in-flight load shouldn't crash</title>
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2104985">
+<script src="/common/gc.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+const id = token();
+const slow = `/common/slow.py?delay=3000&${id}`;
+const deferred = `stylesheet.css?${id}`;
+
+function addLink(doc, href, media) {
+  const link = doc.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  if (media) {
+    link.media = media;
+  }
+  doc.head.appendChild(link);
+}
+
+function startLoads(iframe) {
+  const doc = iframe.contentDocument;
+  addLink(doc, slow);
+  addLink(doc, deferred, "print");
+}
+
+(async function() {
+  const keepAlive = document.createElement("iframe");
+  const victim = document.createElement("iframe");
+  document.body.append(keepAlive, victim);
+
+  addLink(keepAlive.contentDocument, slow);
+  startLoads(victim);
+
+  victim.remove();
+  for (let i = 0; i < 3; i++) {
+    await garbageCollect();
+    await new Promise(requestAnimationFrame);
+  }
+  document.documentElement.classList.remove("test-wait");
+})();
+</script>
+</body>
+</html>

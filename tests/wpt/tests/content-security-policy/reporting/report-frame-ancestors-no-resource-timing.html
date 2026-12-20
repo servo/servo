@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>CSP frame-ancestors violation reports do not generate Resource Timing entries</title>
+  <link rel="help" href="https://w3c.github.io/webappsec-csp/#should-block-navigation-response">
+  <link rel="help" href="https://w3c.github.io/resource-timing/#resources-included-in-the-performanceresourcetiming-interface">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/common/get-host-info.sub.js"></script>
+  <script src="/common/utils.js"></script>
+</head>
+<body>
+<script>
+  const { REMOTE_ORIGIN } = get_host_info();
+
+  async function retrieveReport(reportID) {
+    const response = await fetch(
+      `/reporting/resources/report.py?op=retrieve_report&timeout=5&reportID=${reportID}`);
+    return response.json();
+  }
+
+  async function runFrameAncestorsResourceTimingTest(t, iframeSrc, reportID, expectedReportUrl) {
+    const observedEntries = [];
+    const observer = new PerformanceObserver(list => {
+      observedEntries.push(...list.getEntries());
+    });
+    observer.observe({ type: 'resource' });
+    t.add_cleanup(() => observer.disconnect());
+
+    const iframe = document.createElement('iframe');
+    iframe.src = iframeSrc;
+    document.body.appendChild(iframe);
+    t.add_cleanup(() => iframe.remove());
+
+    const reports = await retrieveReport(reportID);
+    assert_equals(reports.length, 1, 'CSP frame-ancestors violation report should be sent');
+    assert_equals(reports[0]['csp-report']['effective-directive'], 'frame-ancestors');
+
+    // Allow time for the report HTTP response to arrive and any Resource Timing
+    // entry to be queued if the browser erroneously exposes it.
+    await new Promise(resolve => t.step_timeout(resolve, 200));
+
+    const timelineEntries = performance.getEntriesByType('resource');
+    assert_equals(
+      timelineEntries.filter(e => e.name === expectedReportUrl).length,
+      0,
+      'report-uri must not appear in PerformanceResourceTiming');
+    assert_equals(
+      observedEntries.filter(e => e.name === expectedReportUrl).length,
+      0,
+      'report-uri must not be observed by PerformanceObserver');
+    assert_equals(
+      timelineEntries.filter(e => e.initiatorType === 'violationreport').length,
+      0,
+      'no violationreport initiatorType entry should appear in PerformanceResourceTiming');
+  }
+
+  promise_test(async t => {
+    const reportID = token();
+    const iframeSrc =
+      `${REMOTE_ORIGIN}/content-security-policy/reporting/support/not-embeddable-frame.py?reportID=${reportID}`;
+    const expectedReportUrl =
+      `${REMOTE_ORIGIN}/reporting/resources/report.py?op=put&reportID=${reportID}`;
+    await runFrameAncestorsResourceTimingTest(t, iframeSrc, reportID, expectedReportUrl);
+  }, 'Enforced cross-origin frame-ancestors violation report does not generate a Resource Timing entry');
+
+  promise_test(async t => {
+    const reportID = token();
+    const iframeSrc =
+      `${REMOTE_ORIGIN}/content-security-policy/reporting/support/not-embeddable-frame.py?reportOnly=true&reportID=${reportID}`;
+    const expectedReportUrl =
+      `${REMOTE_ORIGIN}/reporting/resources/report.py?op=put&reportID=${reportID}`;
+    await runFrameAncestorsResourceTimingTest(t, iframeSrc, reportID, expectedReportUrl);
+  }, 'Report-only cross-origin frame-ancestors violation report does not generate a Resource Timing entry');
+
+  promise_test(async t => {
+    const reportID = token();
+    const targetUrl =
+      `${REMOTE_ORIGIN}/content-security-policy/reporting/support/not-embeddable-frame.py?reportID=${reportID}`;
+    const iframeSrc =
+      `/common/redirect.py?location=${encodeURIComponent(targetUrl)}`;
+    const expectedReportUrl =
+      `${REMOTE_ORIGIN}/reporting/resources/report.py?op=put&reportID=${reportID}`;
+    await runFrameAncestorsResourceTimingTest(t, iframeSrc, reportID, expectedReportUrl);
+
+    const leakedRedirectOriginEntries = performance
+      .getEntriesByType('resource')
+      .filter(e => e.name === expectedReportUrl ||
+                   (new URL(e.name).origin === REMOTE_ORIGIN && e.name.includes(reportID)));
+    assert_equals(
+      leakedRedirectOriginEntries.length,
+      0,
+      'redirect target origin must not be leaked via relative report-uri Resource Timing entry');
+  }, 'Cross-origin redirect to frame-ancestors with relative report-uri does not leak via Resource Timing');
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="help" href="https://drafts.csswg.org/animation-triggers-1/#triggered-animations-concept">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/web-animations/testcommon.js"></script>
+</head>
+<body>
+  <style>
+    @keyframes anim {
+      from { width: 100px; }
+      to { width: 200px; }
+    }
+    .target {
+      width: 100px;
+      height: 50px;
+      animation: anim 100s linear;
+    }
+  </style>
+  <script>
+    // An animation held at its start by its trigger, while awaiting it or
+    // after a reset action, dispatches events as if it were in its before
+    // phase. These tests check that it only does so while it is held there.
+    // Trigger names are global, so each test uses its own.
+
+    function createTarget(test, style = {}) {
+      const target = document.createElement("div");
+      target.className = "target";
+      Object.assign(target.style, style);
+      const events = [];
+      for (const type of ["animationstart", "animationiteration", "animationend", "animationcancel"])
+        target.addEventListener(type, (event) => events.push(event.type));
+      document.body.appendChild(target);
+      test.add_cleanup(() => target.remove());
+      return { target, events };
+    }
+
+    async function takeEvents(events) {
+      await waitForAnimationFrames(3);
+      return events.splice(0);
+    }
+
+    promise_test(async (test) => {
+      const { target, events } = createTarget(test);
+      const animation = target.getAnimations()[0];
+      await animation.ready;
+      assert_array_equals(await takeEvents(events), ["animationstart"],
+                          "running animation dispatches animationstart");
+
+      // A trigger without a source never activates.
+      target.style.timelineTrigger = "--running-trigger none";
+      target.style.animationTrigger = "--running-trigger play";
+      assert_array_equals(await takeEvents(events), [],
+                          "no event is dispatched when the animation gains a trigger");
+      assert_equals(animation.playState, "running",
+                    "animation is still running after gaining a trigger");
+
+      target.style.timelineTriggerSource = "auto";
+      assert_array_equals(await takeEvents(events), [],
+                          "no event is dispatched when the trigger activates");
+      assert_equals(animation.playState, "running",
+                    "animation is still running after its trigger activates");
+    }, "A running animation that gains a trigger is not held at its start");
+
+    promise_test(async (test) => {
+      const { target, events } = createTarget(test);
+      const animation = target.getAnimations()[0];
+      await animation.ready;
+      await waitForAnimationFrames(2);
+      target.style.animationPlayState = "paused";
+      assert_array_equals(await takeEvents(events), ["animationstart"],
+                          "animation dispatches animationstart before being paused");
+      assert_greater_than(animation.currentTime, 0,
+                          "animation made progress before being paused");
+
+      target.style.timelineTrigger = "--paused-trigger none";
+      target.style.animationTrigger = "--paused-trigger play";
+      assert_array_equals(await takeEvents(events), [],
+                          "no event is dispatched when the animation gains a trigger");
+    }, "A paused animation that gains a trigger is not held at its start");
+
+    promise_test(async (test) => {
+      // A trigger with an auto source activates right away.
+      const { target, events } = createTarget(test, {
+        timelineTrigger: "--none-action-trigger auto",
+        animationTrigger: "--none-action-trigger none"
+      });
+      const animation = target.getAnimations()[0];
+      assert_array_equals(await takeEvents(events), [],
+                          "no event is dispatched when the trigger activates");
+      assert_equals(animation.playState, "paused",
+                    "animation is still paused after its trigger activates");
+    }, "An animation whose trigger activates with a none action remains held " +
+       "at its start");
+
+    promise_test(async (test) => {
+      const { target, events } = createTarget(test, {
+        timelineTrigger: "--seek-trigger none",
+        animationTrigger: "--seek-trigger play"
+      });
+      const animation = target.getAnimations()[0];
+      assert_array_equals(await takeEvents(events), [],
+                          "no event is dispatched while awaiting the trigger");
+
+      animation.currentTime = 50 * 1000;
+      assert_array_equals(await takeEvents(events), ["animationstart"],
+                          "animationstart is dispatched after seeking");
+    }, "Seeking an animation awaiting its trigger releases it from its start");
+
+    promise_test(async (test) => {
+      const { target, events } = createTarget(test, {
+        timelineTrigger: "--reset-trigger none",
+        animationTrigger: "--reset-trigger reset"
+      });
+      const animation = target.getAnimations()[0];
+      animation.currentTime = 50 * 1000;
+      await takeEvents(events);
+
+      target.style.timelineTriggerSource = "auto";
+      await waitForAnimationFrames(3);
+      assert_equals(animation.currentTime, 0,
+                    "the reset action rewinds the animation");
+      assert_equals(animation.playState, "paused",
+                    "the reset action pauses the animation");
+      events.splice(0);
+
+      animation.currentTime = 50 * 1000;
+      assert_array_equals(await takeEvents(events), ["animationstart"],
+                          "animationstart is dispatched after seeking");
+    }, "Seeking an animation reset by its trigger releases it from its start");
+  </script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<title>SVGPointList simple API test</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg id="svg" xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+  <polyline id="poly1" stroke="green" points="0 0 100 0 100 100 0 100"/>
+</svg>
+<script type="text/javascript">
+  function assert_point_equals(actual, expected) {
+    assert_equals(actual.x, expected.x, `x`);
+    assert_equals(actual.y, expected.y, `y`);
+  }
+  function assert_point_list_equals(actual, expected) {
+    assert_equals(actual.length, expected.length, 'point list length');
+    for (let i = 0; i < expected.length; ++i) {
+      const [x, y] = expected[i];
+      assert_point_equals(actual[i], {x, y});
+    }
+  }
+  function assert_points(element, expected) {
+    assert_point_list_equals(element.points, expected);
+    const actual_string = element.getAttribute('points').replace(/,/g, ' ');  // Remove Firefox commas
+    const expected_string = expected.map(v => v.join(' ')).join(' ');
+    assert_equals(actual_string, expected_string);
+  }
+
+  test(() => {
+    const svg = document.getElementById('svg');
+    const poly1 = document.getElementById('poly1');
+    assert_points(poly1, [[0, 0], [100, 0], [100, 100], [0, 100]]);
+
+    const point = svg.createSVGPoint();
+    point.x = 200;
+    point.y = 100;
+    assert_point_equals(point, {x: 200, y: 100});
+
+    // Test uncommon arguments for initialize()
+    assert_point_equals(poly1.points.initialize(point), point);
+    assert_points(poly1, [[200, 100]]);
+    assert_throws_js(TypeError, () => poly1.points.initialize(poly1));
+    assert_throws_js(TypeError, () => poly1.points.initialize(0));
+    assert_throws_js(TypeError, () => poly1.points.initialize('aString'));
+
+    // Reset points attribute to 0 0 100 0 100 100 0 100
+    poly1.setAttribute('points', '0 0 100 0 100 100 0 100');
+    assert_points(poly1, [[0, 0], [100, 0], [100, 100], [0, 100]]);
+
+    // Test uncommon arguments for getItem()
+    assert_throws_dom('IndexSizeError', () => poly1.points.getItem(30));
+    assert_point_equals(poly1.points.getItem('aString'), poly1.points.getItem(0));
+    assert_point_equals(poly1.points.getItem(poly1), poly1.points.getItem(0));
+    assert_point_equals(poly1.points.getItem(null), poly1.points.getItem(0));
+
+    // Test uncommon arguments for insertItemBefore()
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore(30));
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore('aString'));
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore(poly1));
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore(null));
+
+    assert_point_equals(poly1.points.insertItemBefore(poly1.points.getItem(1), 'aString'), {x: 100, y: 0});
+    assert_points(poly1, [[100, 0], [0, 0], [100, 0], [100, 100], [0, 100]]);
+
+    assert_point_equals(poly1.points.insertItemBefore(poly1.points.getItem(1), poly1), {x: 0, y: 0});
+    assert_points(poly1, [[0, 0], [100, 0], [0, 0], [100, 0], [100, 100], [0, 100]]);
+
+    assert_point_equals(poly1.points.insertItemBefore(poly1.points.getItem(1), null), {x: 100, y: 0});
+    assert_points(poly1, [[100, 0], [0, 0], [100, 0], [0, 0], [100, 0], [100, 100], [0, 100]]);
+
+    assert_point_equals(poly1.points.insertItemBefore(poly1.points.getItem(1), 0), {x: 0, y: 0});
+    assert_points(poly1, [[0, 0], [100, 0], [0, 0], [100, 0], [0, 0], [100, 0], [100, 100], [0, 100]]);
+
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore(30, 0));
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore('aString', 0));
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore(poly1, 0));
+    assert_throws_js(TypeError, () => poly1.points.insertItemBefore(null, 0));
+
+    // Test uncommon arguments for replaceItem()
+    assert_throws_js(TypeError, () => poly1.points.replaceItem(30));
+    assert_throws_js(TypeError, () => poly1.points.replaceItem('aString'));
+    assert_throws_js(TypeError, () => poly1.points.replaceItem(poly1));
+    assert_throws_js(TypeError, () => poly1.points.replaceItem(null, 0));
+    assert_throws_js(TypeError, () => poly1.points.replaceItem('aString', 0));
+    assert_throws_js(TypeError, () => poly1.points.replaceItem(poly1, 0));
+    assert_throws_js(TypeError, () => poly1.points.replaceItem(1, 0));
+
+    // Test uncommon values for indexed setter
+    assert_throws_js(TypeError, () => { poly1.points[0] = 30; });
+    assert_throws_js(TypeError, () => { poly1.points[0] = 'aString'; });
+    assert_throws_js(TypeError, () => { poly1.points[0] = poly1; });
+    assert_throws_js(TypeError, () => { poly1.points[0] = null; });
+
+    // Test uncommon arguments for replaceItem() and xml-dom synchronization
+    const expected_point_list = [[0, 0], [100, 0], [0, 0], [100, 0], [0, 0], [100, 0], [100, 100], [0, 100]];
+    assert_points(poly1, expected_point_list);
+
+    assert_point_equals(poly1.points.replaceItem(poly1.points.getItem(0), 0), {x: 0, y: 0});
+    assert_points(poly1, expected_point_list);
+
+    assert_point_equals(poly1.points.replaceItem(poly1.points.getItem(0), 'aString'), {x: 0, y: 0});
+    assert_points(poly1, expected_point_list);
+
+    assert_point_equals(poly1.points.replaceItem(poly1.points.getItem(0), poly1), {x: 0, y: 0});
+    assert_points(poly1, expected_point_list);
+
+    assert_point_equals(poly1.points.replaceItem(poly1.points.getItem(0), null), {x: 0, y: 0});
+    assert_points(poly1, expected_point_list);
+
+    // Reset points attribute to '0 0 100 0 100 100 0 100'
+    poly1.setAttribute('points', '0 0 100 0 100 100 0 100');
+
+    // Test uncommon arguments for removeItem()
+    assert_throws_dom('IndexSizeError', () => poly1.points.removeItem(30));
+
+    assert_point_equals(poly1.points.removeItem('aString'), {x: 0, y: 0});
+    assert_points(poly1, [[100, 0], [100, 100], [0, 100]]);
+
+    assert_point_equals(poly1.points.removeItem(poly1), {x: 100, y: 0});
+    assert_points(poly1, [[100, 100], [0, 100]]);
+
+    assert_point_equals(poly1.points.removeItem(null), {x: 100, y: 100});
+    assert_points(poly1, [[0, 100]]);
+
+    // Test uncommon arguments for appendItem()
+    const point2 = svg.createSVGPoint();
+    point2.x = 200;
+    point2.y = 100;
+    assert_point_equals(point2, {x: 200, y: 100});
+    assert_point_equals(poly1.points.appendItem(point2), point2);
+    assert_points(poly1, [[0, 100], [200, 100]]);
+  });
+</script>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: Nested subgrid descendants reserve outer extra margins for every candidate placement</title>
+<link rel="author" title="Yanling Wang" href="mailto:yanlingwang@microsoft.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#subgrids">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#subgrid-size-contribution">
+<link rel="match" href="nested-subgrid-extra-margins-ref.html">
+<meta name="assert" content="A descendant of a subgrid auto-placed in a grid-lanes subgrid includes the outer subgrid's edge margin, border, and padding in its contribution, even though the subgrid is temporarily sized at its first candidate placement.">
+<style>
+  .root {
+    display: inline-grid;
+    margin: 4px;
+    border: 2px solid black;
+    vertical-align: top;
+    background: lightgray;
+  }
+  .cols {
+    grid-template-columns: repeat(3, max-content);
+  }
+  .rows {
+    grid-template-rows: repeat(3, max-content);
+  }
+  .lanes {
+    display: grid-lanes;
+  }
+  .grid {
+    display: grid;
+  }
+  .leaf-col {
+    width: 10px;
+    height: 20px;
+    background: teal;
+  }
+  .leaf-row {
+    width: 20px;
+    height: 10px;
+    background: teal;
+  }
+  .marker-col {
+    grid-row: 2;
+    height: 20px;
+  }
+  .marker-row {
+    grid-column: 2;
+    width: 20px;
+  }
+  .t1 { background: red; }
+  .t2 { background: orange; }
+  .t3 { background: green; }
+</style>
+
+<div class="root cols">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 1 / span 3; grid-row: 1; padding-right: 30px">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 1">
+      <div class="leaf-col" style="grid-column: 1"></div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+</div>
+
+<div class="root cols">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 1 / span 3; grid-row: 1; margin-right: 30px">
+    <div class="lanes" style="grid-template-columns: subgrid; grid-column: span 1">
+      <div class="leaf-col" style="grid-column: 1"></div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+</div>
+
+<div class="root cols">
+  <div class="lanes" style="grid-template-columns: subgrid; grid-column: 1 / span 3; grid-row: 1; margin-left: 10px; border-left: 10px solid transparent; padding-left: 10px">
+    <div class="grid" style="grid-template-columns: subgrid; grid-column: span 1">
+      <div class="leaf-col" style="grid-column: 1"></div>
+    </div>
+  </div>
+  <div class="marker-col t1" style="grid-column: 1"></div>
+  <div class="marker-col t2" style="grid-column: 2"></div>
+  <div class="marker-col t3" style="grid-column: 3"></div>
+</div>
+
+<div class="root rows">
+  <div class="lanes" style="grid-template-rows: subgrid; grid-row: 1 / span 3; grid-column: 1; border-bottom: 30px solid transparent">
+    <div class="grid" style="grid-template-rows: subgrid; grid-row: span 1">
+      <div class="leaf-row" style="grid-row: 1"></div>
+    </div>
+  </div>
+  <div class="marker-row t1" style="grid-row: 1"></div>
+  <div class="marker-row t2" style="grid-row: 2"></div>
+  <div class="marker-row t3" style="grid-row: 3"></div>
+</div>

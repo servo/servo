@@ -1,3 +1,6 @@
 setup({ single_test: true });
-setTimeout(done, -100);
-setTimeout(assert_unreached, 10);
+setTimeout(() => {
+  clearTimeout(failureTimer);
+  done();
+}, -100);
+const failureTimer = setTimeout(assert_unreached, 10);

@@ -1,7 +1,8 @@
 import pytest
-from webdriver.bidi.modules.script import ContextTarget, RealmTarget
+from webdriver.bidi.modules.script import ContextTarget, RealmTarget, ScriptEvaluateResultException
 
 from ... import recursive_compare
+from .. import specific_error_response
 
 pytestmark = pytest.mark.asyncio
 
@@ -91,3 +92,58 @@ async def test_different_target_realm(bidi_session):
     recursive_compare(
         {"realm": second_tab_default_realm, "result": {"type": "number", "value": 5}}, new_context_result
     )
+
+
+async def test_page_replaced_eval(bidi_session, new_tab):
+    await bidi_session.script.evaluate(
+        expression="window.eval = () => 'replaced'",
+        target=ContextTarget(new_tab["context"]),
+        await_promise=False)
+
+    result = await bidi_session.script.evaluate(
+        expression="1 + 2",
+        target=ContextTarget(new_tab["context"]),
+        await_promise=False)
+
+    assert result == {"type": "number", "value": 3}
+
+
+async def test_top_level_lexical_declarations(bidi_session, new_tab):
+    await bidi_session.script.evaluate(
+        expression="let foo = 1; const bar = 2; class Baz {}",
+        target=ContextTarget(new_tab["context"]),
+        await_promise=False)
+
+    result = await bidi_session.script.evaluate(
+        expression="[foo, bar, typeof Baz]",
+        target=ContextTarget(new_tab["context"]),
+        await_promise=False)
+
+    assert result == {
+        "type": "array",
+        "value": [
+            {"type": "number", "value": 1},
+            {"type": "number", "value": 2},
+            {"type": "string", "value": "function"},
+        ]}
+
+    with pytest.raises(ScriptEvaluateResultException) as exception:
+        await bidi_session.script.evaluate(
+            expression="let foo = 3",
+            target=ContextTarget(new_tab["context"]),
+            await_promise=False)
+    recursive_compare(specific_error_response({"type": "error"}), exception.value.result)
+
+
+async def test_top_level_var_declaration(bidi_session, new_tab):
+    await bidi_session.script.evaluate(
+        expression="var foo = 1",
+        target=ContextTarget(new_tab["context"]),
+        await_promise=False)
+
+    result = await bidi_session.script.evaluate(
+        expression="Object.getOwnPropertyDescriptor(window, 'foo').configurable",
+        target=ContextTarget(new_tab["context"]),
+        await_promise=False)
+
+    assert result == {"type": "boolean", "value": False}

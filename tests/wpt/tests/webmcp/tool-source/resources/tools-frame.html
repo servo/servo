@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<title>WebMCP ToolSource test frame</title>
+<script>
+// Registers the comma-separated tools in the `tools` query parameter, exposed
+// to the origins in `exposedTo`, tells the parent (or opener) when they're
+// registered, and then follows the commands that it posts. Replies to each
+// command with its `id` and, for some commands, a `result`. Also tells the
+// parent about the `toolactivated` and `toolcancel` events fired at
+// `window.toolManager`.
+//
+// A tool returns its name and the JSON of its input, except that tools whose
+// name starts with "pending" never settle, and tools whose name starts with
+// "return" return their input's `value`.
+const controllers = new Map();
+
+async function registerTool(name, exposedTo) {
+  const controller = new AbortController();
+  controllers.set(name, controller);
+  await window.toolManager.registerTool({
+    name,
+    execute: input => {
+      if (name.startsWith('pending')) {
+        return new Promise(() => {});
+      }
+      if (name.startsWith('return')) {
+        return input.value;
+      }
+      return `${name}: ${JSON.stringify(input)}`;
+    },
+    naturalLanguageProperties: {
+      description: `The ${name} tool`,
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
+  }, {exposedTo, signal: controller.signal});
+}
+
+for (const type of ['toolactivated', 'toolcancel']) {
+  window.toolManager.addEventListener(type, e => {
+    parent.postMessage({
+      action: 'toolEvent',
+      type: e.type,
+      toolName: e.toolName,
+      isTrusted: e.isTrusted,
+      targetIsToolManager: e.target === window.toolManager,
+    }, '*');
+  });
+}
+
+// Resolves with the parent's tool called `name`, once `getTools()` lists it.
+//
+// TODO(crbug.com/581478899): Get the tool from a ToolSource of the parent
+// instead, once ToolSource's `tools` are populated.
+async function getParentTool(name, fromOrigins) {
+  while (true) {
+    const tools = await document.modelContext.getTools({fromOrigins});
+    const tool = tools.find(tool => tool.name === name);
+    if (tool) {
+      return tool;
+    }
+    await new Promise(resolve => {
+      document.modelContext.addEventListener(
+          'toolchange', resolve, {once: true});
+    });
+  }
+}
+
+// The parent's tool requested by the last `getParentTool` command.
+let parentTool;
+
+window.onmessage = async e => {
+  const {id, action} = e.data;
+  let result;
+  try {
+    if (action === 'register') {
+      await registerTool(e.data.name, e.data.exposedTo ?? []);
+    } else if (action === 'unregister') {
+      controllers.get(e.data.name).abort();
+      controllers.delete(e.data.name);
+    } else if (action === 'observeParent') {
+      // Report the names of the parent's (or opener's) tools after each
+      // change.
+      const creator = opener ?? parent;
+      const toolSource =
+          new ToolSource(creator, {fromOrigins: e.data.fromOrigins});
+      toolSource.onchange = () => {
+        creator.postMessage({
+          action: 'parentTools',
+          names: toolSource.tools.map(tool => tool.name),
+        }, '*');
+      };
+    } else if (action === 'navigate') {
+      location.href = e.data.url;
+    } else if (action === 'getParentTool') {
+      parentTool = getParentTool(e.data.name, e.data.fromOrigins);
+    } else if (action === 'executeParentTool') {
+      result = await (await parentTool).execute(e.data.input);
+    }
+    e.source.postMessage({id, result}, '*');
+  } catch (error) {
+    e.source.postMessage({id, error: String(error)}, '*');
+  }
+};
+
+const params = new URLSearchParams(location.search);
+const exposedTo = params.getAll('exposedTo');
+Promise.all((params.get('tools') ?? '').split(',').filter(n => n).map(
+    name => registerTool(name, exposedTo))).then(() => {
+  // Tell the parent (or opener) that the tools are registered.
+  (opener ?? parent).postMessage({action: 'toolsFrameReady'}, '*');
+});
+</script>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Moving a contain:style scope via moveBefore updates quote depth</title>
+<link rel="author" href="mailto:masonf@chromium.org">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#containment-style">
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<link rel="help" href="https://crbug.com/591294372">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+  body { font-family: monospace; quotes: "WWWWWWWWWW" "WWWWWWWWWW" "i" "i"; }
+  .q::before { content: open-quote; }
+  .c { contain: style; }
+</style>
+<div id="p1" class="c">
+  <span class="q"></span>
+  <div id="scoped" class="c"><span id="inner" class="q"></span></div>
+</div>
+<div id="p2" class="c"></div>
+<script>
+test(() => {
+  const before = inner.offsetWidth;
+  p2.moveBefore(scoped, null);
+  const after = inner.offsetWidth;
+  assert_greater_than(after, before * 2,
+      'Moving a contain:style scope via moveBefore should reset quote depth');
+}, 'Moving a contain:style scope via moveBefore updates quote depth');
+</script>

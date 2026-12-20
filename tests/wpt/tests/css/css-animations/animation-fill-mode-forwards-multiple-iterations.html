@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Animations Test: animation-fill-mode: forwards applies the end value of the last of multiple iterations</title>
+<link rel="help" href="https://drafts.csswg.org/css-animations-1/#animation-fill-mode">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-the-simple-iteration-progress">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/testcommon.js"></script>
+<style>
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+</style>
+<div id="log"></div>
+<script>
+'use strict';
+
+for (const animation of ['fade-in 100ms 3 forwards', 'fade-in 200ms 6 forwards', 'fade-in 0.4s 3 forwards', 'fade-in 0.8s 6 forwards']) {
+  test(t => {
+    const div = addDiv(t, { style: `animation: ${animation}` });
+    div.getAnimations()[0].finish();
+    assert_equals(getComputedStyle(div).opacity, '1');
+  }, `A finished '${animation}' animation applies its end value`);
+}
+
+promise_test(async t => {
+  const div = addDiv(t, { style: 'animation: fade-in 100ms 3 forwards' });
+  await new Promise(resolve => div.addEventListener('animationend', resolve));
+  assert_equals(getComputedStyle(div).opacity, '1');
+}, `A 'fade-in 100ms 3 forwards' animation applies its end value once it has ended`);
+
+</script>

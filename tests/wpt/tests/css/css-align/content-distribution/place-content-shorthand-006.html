@@ -9,8 +9,8 @@
 <div id="log"></div>
 <div id="test"></div>
 <script>
-    let classes = Object.assign({"Normal":"normal"}, contentPositionClasses, distributionClasses, baselineClasses);
-    let computedClasses = Object.assign({"Normal":"normal"}, contentPositionComputedClasses, distributionClasses, baselineClasses);
+    let classes = Object.assign({"Normal":"normal"}, contentPositionClasses, distributionClasses);
+    let computedClasses = Object.assign({"Normal":"normal"}, contentPositionComputedClasses, distributionClasses);
     for (var key1 in classes) {
         let alignValue = classes[key1];
         let expectedAlignValue = computedClasses[key1];

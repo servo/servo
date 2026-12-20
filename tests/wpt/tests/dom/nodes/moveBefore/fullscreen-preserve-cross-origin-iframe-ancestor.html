@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<title>moveBefore() preserves fullscreen when a cross-origin iframe ancestor moves</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#move">
+<link rel="help" href="https://fullscreen.spec.whatwg.org/#fullscreen-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<section id="old_parent"></section>
+<section id="new_parent"></section>
+<script>
+function nextMessage(type)
+{
+    return new Promise((resolve) => {
+        window.addEventListener("message", function listener(event) {
+            if (event.data?.type !== type)
+                return;
+            window.removeEventListener("message", listener);
+            resolve(event.data);
+        });
+    });
+}
+
+promise_test(async (t) => {
+    const oldParent = document.getElementById("old_parent");
+    const newParent = document.getElementById("new_parent");
+
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("allowfullscreen", "");
+    iframe.src = new URL("resources/fullscreen-preserve-child.html",
+        location.href.replace(self.origin, get_host_info().HTTP_REMOTE_ORIGIN));
+
+    const ready = nextMessage("ready");
+    oldParent.appendChild(iframe);
+    await ready;
+
+    // Guard against the test passing vacuously if the remote origin ever resolves
+    // to this one: a genuinely cross-origin document is not reachable from here.
+    assert_equals(iframe.contentDocument, null, "the child document is cross-origin");
+
+    t.add_cleanup(() => iframe.remove());
+    t.add_cleanup(() => {
+        if (document.fullscreenElement)
+            return document.exitFullscreen();
+    });
+
+    const entered = nextMessage("entered");
+    iframe.contentWindow.postMessage({ type: "enter" }, "*");
+    const enteredState = await entered;
+
+    assert_equals(enteredState.fullscreenId, "item", "the child document's fullscreenElement is the item");
+    assert_equals(document.fullscreenElement, iframe, "this document's fullscreenElement is the iframe");
+    assert_true(enteredState.filledViewport, "the item fills the child's viewport before moveBefore()");
+
+    // A marker tells a preserved document apart from a reloaded one.
+    const marked = nextMessage("marked");
+    iframe.contentWindow.postMessage({ type: "mark", value: "survived" }, "*");
+    await marked;
+
+    newParent.moveBefore(iframe, null);
+
+    assert_equals(iframe.parentElement, newParent, "the iframe moved");
+
+    const report = nextMessage("report");
+    iframe.contentWindow.postMessage({ type: "report" }, "*");
+    const state = await report;
+
+    assert_equals(state.marker, "survived", "the child document was not reloaded");
+    assert_equals(state.fullscreenId, "item", "the child document's fullscreenElement is preserved");
+    assert_true(state.matchesFullscreenPseudo, "the item's :fullscreen still matches");
+    assert_true(state.filledViewport, "the item still fills the child's viewport after moveBefore()");
+    assert_equals(document.fullscreenElement, iframe, "this document's fullscreenElement is preserved");
+
+    const exited = nextMessage("exited");
+    iframe.contentWindow.postMessage({ type: "exit" }, "*");
+    const exitState = await exited;
+
+    assert_equals(exitState.fullscreenId, null, "the child document exited fullscreen");
+    assert_equals(exitState.width, 50, "the item is back to its authored width in the child");
+    assert_equals(document.fullscreenElement, null, "this document exited fullscreen");
+}, "moveBefore(): fullscreen is preserved when a cross-origin iframe ancestor of the fullscreen element moves");
+</script>

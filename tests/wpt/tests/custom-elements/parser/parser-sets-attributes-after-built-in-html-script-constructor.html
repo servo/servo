@@ -130,4 +130,106 @@
     );
     iframe.remove();
   }, "<script is=...> sets attributes observably after synchronous custom element constructor");
+
+  for (const [label, constructorEnd] of [
+    ["throws", 'throw new Error("constructor failure");'],
+    ["returns a different object", "return {};"],
+  ]) {
+    test((t) => {
+      const iframe = document.createElement("iframe");
+      document.body.appendChild(iframe);
+      t.add_cleanup(() => iframe.remove());
+      const doc = iframe.contentDocument;
+      const win = iframe.contentWindow;
+
+      const host = document.createElement("div");
+      const shadow = host.attachShadow({ mode: "open" });
+      const slot = document.createElement("slot");
+      slot.name = "n";
+      shadow.appendChild(slot);
+      document.body.appendChild(host);
+      t.add_cleanup(() => host.remove());
+
+      win.__host = host;
+      win.__slot = slot;
+      win.eval(`
+        customElements.define(
+          "custom-html-fail",
+          class extends HTMLHtmlElement {
+            constructor() {
+              super();
+              window.__created = this;
+              this.setAttribute("slot", "n");
+              window.__host.appendChild(this);
+              const child = document.createElement("div");
+              this.appendChild(child);
+              child.appendChild(window.__slot);
+              ${constructorEnd}
+            }
+          },
+          { extends: "html" },
+        );
+      `);
+
+      let errorCount = 0;
+      doc.open();
+      win.addEventListener("error", (e) => {
+        errorCount++;
+        e.preventDefault();
+      });
+      doc.write('<html is="custom-html-fail" data-a="1"><body>hello</body></html>');
+      doc.close();
+
+      const created = win.__created;
+      assert_not_equals(created, undefined);
+      assert_equals(errorCount, 1);
+      assert_equals(doc.documentElement, created);
+      assert_equals(created.getAttribute("slot"), "n");
+      assert_equals(created.getAttribute("data-a"), "1");
+      assert_equals(created.getAttribute("is"), "custom-html-fail");
+      assert_equals(created.assignedSlot, null);
+      assert_false(created.matches(":defined"));
+    }, `<html is=...> preserves constructor-set attributes and sets token attributes when constructor ${label}`);
+
+    test((t) => {
+      const iframe = document.createElement("iframe");
+      document.body.appendChild(iframe);
+      t.add_cleanup(() => iframe.remove());
+      const doc = iframe.contentDocument;
+      const win = iframe.contentWindow;
+
+      win.eval(`
+        customElements.define(
+          "custom-script-fail",
+          class extends HTMLScriptElement {
+            constructor() {
+              super();
+              window.__created = this;
+              this.setAttribute("slot", "n");
+              ${constructorEnd}
+            }
+          },
+          { extends: "script" },
+        );
+      `);
+
+      let errorCount = 0;
+      doc.open();
+      win.addEventListener("error", (e) => {
+        errorCount++;
+        e.preventDefault();
+      });
+      doc.write('<script is="custom-script-fail" type="text/plain" data-b="2"><\/script>');
+      doc.close();
+
+      const created = win.__created;
+      assert_not_equals(created, undefined);
+      assert_equals(errorCount, 1);
+      assert_equals(created.getAttribute("slot"), "n");
+      assert_equals(created.getAttribute("type"), "text/plain");
+      assert_equals(created.getAttribute("data-b"), "2");
+      assert_equals(created.getAttribute("is"), "custom-script-fail");
+      assert_false(created.matches(":defined"));
+    }, `<script is=...> preserves constructor-set attributes and sets token attributes when constructor ${label}`);
+  }
 </script>

@@ -24,6 +24,13 @@ assert.throws(
   "Missing month throws TypeError before out-of-range day throws RangeError"
 );
 
+// Missing required property (month/monthCode) should throw TypeError even with out-of-range year
+assert.throws(
+  TypeError,
+  () => Temporal.PlainDate.from({ year: 1000000000, day: 1 }),
+  "Missing month throws TypeError before out-of-range year throws RangeError"
+);
+
 // Missing required property (day) should throw TypeError even with invalid monthCode
 assert.throws(
   TypeError,

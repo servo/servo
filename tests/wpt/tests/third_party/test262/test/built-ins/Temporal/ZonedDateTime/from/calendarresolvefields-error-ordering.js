@@ -24,11 +24,25 @@ assert.throws(
   "Missing month throws TypeError before out-of-range day throws RangeError"
 );
 
+// Missing required property (month/monthCode) should throw TypeError even with out-of-range year
+assert.throws(
+  TypeError,
+  () => Temporal.ZonedDateTime.from({ year: 1000000000, day: 1, timeZone: "UTC" }),
+  "Missing month throws TypeError before out-of-range year throws RangeError"
+);
+
 // Missing required property (day) should throw TypeError even with invalid monthCode
 assert.throws(
   TypeError,
   () => Temporal.ZonedDateTime.from({ year: 2021, monthCode: "M99L", timeZone: "UTC" }),
   "Missing day throws TypeError before invalid monthCode throws RangeError"
+);
+
+// Missing required property (day) should throw TypeError even with invalid hour
+assert.throws(
+  TypeError,
+  () => Temporal.ZonedDateTime.from({ year: 2021, month: 1, hour: 25, timeZone: "UTC" }, { overflow: "reject" }),
+  "Missing day throws TypeError before invalid hour throws RangeError"
 );
 
 // After type validation passes, range validation should throw RangeError

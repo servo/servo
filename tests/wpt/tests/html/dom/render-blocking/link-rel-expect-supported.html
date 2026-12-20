@@ -7,4 +7,15 @@
 test(() => {
   assert_true(document.createElement('link').relList.supports('expect'));
 }, 'link.relList.supports("expect") is true');
+
+test(() => {
+  assert_true(document.createElement('link').relList.supports('EXPECT'));
+  assert_true(document.createElement('link').relList.supports('Expect'));
+}, 'link.relList.supports("expect") is ASCII case-insensitive');
+
+for (const tag of ['a', 'area', 'form']) {
+  test(() => {
+    assert_false(document.createElement(tag).relList.supports('expect'));
+  }, `${tag}.relList.supports("expect") is false`);
+}
 </script>

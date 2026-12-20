@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: Characters are removed instead of breaking at a hyphenation opportunity whose hyphen does not fit</title>
+<link rel="author" title="Christian Biesinger" href="mailto:cbiesinger@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
+<link rel="match" href="/css/reference/ref-filled-green-100px-square.xht">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<meta name="assert" content="When the hyphen inserted at a hyphenation opportunity leaves no room for the block ellipsis, characters are removed off the end of the line as with overflow-wrap: anywhere, which breaks without inserting a hyphen. The ellipsis goes right after the content before the hyphenation opportunity.">
+<style>
+.rel {
+    position: relative;
+    font-family: Ahem;
+    line-height: 1;
+    font-size: 25px;
+}
+.bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100px;
+    height: 100px;
+    background-color: red;
+}
+.test {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100px;
+    line-clamp: 4;
+    color: green;
+}
+.red { color: red; }
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.
+
+<div class="rel">
+    <div class="bg"></div>
+
+    <div class="test">XXXX<br>XXXX<br>XXXX<br>XXX&shy;<span class="red">XXXX<br>XXXX</span></div>
+
+</div>

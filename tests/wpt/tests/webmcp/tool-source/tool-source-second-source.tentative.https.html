@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: A ToolSource of a window whose tools are known starts with them</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(t, toolsFrameUrl(self.origin, ['a']));
+  const first = new ToolSourceRecorder(t, iframe.contentWindow);
+  assert_array_equals(toolNames(await first.nextUpdate()), ['a']);
+
+  // The tools of the frame are already known in this document, but `second`
+  // still starts empty, and gets them from a task, with a change event.
+  const second = new ToolSourceRecorder(t, iframe.contentWindow);
+  assert_array_equals(second.toolSource.tools, [], 'tools starts empty');
+  assert_array_equals(toolNames(await second.nextUpdate()), ['a'],
+                      'initial tools');
+  assert_true(Object.isFrozen(second.toolSource.tools),
+              'the initial tools is frozen');
+
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'b'});
+  assert_array_equals(toolNames(await second.nextUpdate()), ['a', 'b']);
+  assert_equals(second.events.length, 2,
+                'one change event for the initial tools, one for the update');
+  assert_array_equals(toolNames(await first.nextUpdate()), ['a', 'b']);
+}, 'A ToolSource of a window whose tools are known starts empty, and gets ' +
+   'them with a change event');
+</script>
+</body>

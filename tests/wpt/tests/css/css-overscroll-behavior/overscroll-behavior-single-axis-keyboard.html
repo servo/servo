@@ -63,19 +63,26 @@
     await scrollElementByKeyboard(key);
   }
 
-  promise_test(async () => {
+  // The tests wait for scrollend rather than scroll: keyboard scrolling can be smooth, and the scroll events of an earlier
+  // test's scroll could otherwise resolve a later test's wait. They use the version without a timeout because the wait
+  // starts before the click and the key presses, which can take a while to send; a missing scrollend times out the test.
+  // Each test first scrolls #parent back to the start, so that the scroller it clicks is in view however far the
+  // previous test scrolled.
+  promise_test(async (t) => {
+    await waitForScrollReset(t, parent);
     await waitForCompositorCommit();
     assert_equals(parent.scrollTop, 0);
-    const scrolled = waitForScrollEvent(parent);
+    const scrolled = waitForScrollendEventNoTimeout(parent);
     await focusAndPress(document.getElementById('scroller-x'), 'ArrowDown');
     await scrolled;
     assert_greater_than(parent.scrollTop, 0, "vertical key chains to parent");
   }, "Keyboard: overscroll-behavior-y:contain on an x-only scroller does not block vertical chaining");
 
-  promise_test(async () => {
+  promise_test(async (t) => {
+    await waitForScrollReset(t, parent);
     await waitForCompositorCommit();
     assert_equals(parent.scrollLeft, 0);
-    const scrolled = waitForScrollEvent(parent);
+    const scrolled = waitForScrollendEventNoTimeout(parent);
     await focusAndPress(document.getElementById('scroller-y'), 'ArrowRight');
     await scrolled;
     assert_greater_than(parent.scrollLeft, 0, "horizontal key chains to parent");

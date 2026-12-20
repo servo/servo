@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Box Alignment: align-content moves floats with the rest of the content in vertical writing modes</title>
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#distribution-block">
+<link rel="match" href="align-content-block-float-vertical-ref.html">
+<meta name="assert" content="In vertical writing modes, align-content moves a float in the block direction together with the rest of the content.">
+<style>
+.container {
+  width: 100px;
+  height: 100px;
+  margin-bottom: 20px;
+  font: 20px/20px monospace;
+  align-content: end;
+}
+.float {
+  float: left;
+  width: 20px;
+  height: 20px;
+  background: green;
+}
+</style>
+<div class="container" style="writing-mode: vertical-lr"><div class="float"></div>X</div>
+<div class="container" style="writing-mode: vertical-rl"><div class="float"></div>X</div>
+<div class="container" style="writing-mode: vertical-lr"><div class="float"></div><div>X</div></div>
+<div class="container" style="writing-mode: vertical-rl"><div class="float"></div><div>X</div></div>

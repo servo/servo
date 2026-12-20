@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Flex container properties do not affect a select</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#the-select-element-2">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#flex-containers">
+<link rel="match" href="select-flex-properties-ref.html">
+<meta name="assert" content="A select is not a flex container, so flex container properties do not change how it renders, whatever its display.">
+<style>
+body > * {
+  width: 150px;
+  height: 80px;
+  margin: 4px;
+  vertical-align: top;
+}
+</style>
+<select style="flex-direction: column"><option>X</option></select>
+<select style="flex-direction: column-reverse"><option>X</option></select>
+<select style="flex-direction: row-reverse"><option>X</option></select>
+<select style="align-items: end"><option>X</option></select>
+<select style="justify-content: end"><option>X</option></select>
+<select style="display: inline-flex; flex-direction: column"><option>X</option></select>
+<select style="display: inline-grid; align-items: end"><option>X</option></select>
+<select style="display: flex; flex-direction: column; align-items: end"><option>X</option></select>
+<select style="display: grid; justify-content: end"><option>X</option></select>

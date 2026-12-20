@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>drawElementImage ignores SVG clipPaths outside the canvas subtree and filters inside clipPaths</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/html/canvas/resources/canvas-tests.js"></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+  <style>
+    a:link feFlood {
+      flood-color: rgb(0, 255, 0);
+    }
+    a:visited feFlood {
+      flood-color: rgb(255, 0, 0);
+    }
+  </style>
+</head>
+<body>
+  <a href="">
+    <svg width="0" height="0">
+      <defs>
+        <filter id="filter-visited" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feFlood/>
+          <!-- Copy Red channel (1 if visited, 0 if unvisited) into Alpha. -->
+          <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0"/>
+        </filter>
+      </defs>
+    </svg>
+  </a>
+
+  <svg id="external-svg" width="0" height="0">
+    <defs>
+      <filter id="filter-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+      </filter>
+      <clipPath id="clip-external-path" clipPathUnits="userSpaceOnUse">
+        <rect x="0" y="0" width="10" height="10"/>
+      </clipPath>
+      <!-- Two corner rects make ResourceBoundingBox 100x100 while leaving (50,50) unclipped unless the filter paints it. -->
+      <clipPath id="clip-external-cross" clipPathUnits="userSpaceOnUse">
+        <rect x="0" y="0" width="10" height="10" style="filter: url(#filter-cross); will-change: filter; transform: translateZ(1px);"/>
+        <rect x="90" y="90" width="10" height="10"/>
+      </clipPath>
+      <clipPath id="clip-external-visited" clipPathUnits="userSpaceOnUse">
+        <rect x="0" y="0" width="10" height="10" style="filter: url(#filter-visited); will-change: filter; transform: translateZ(1px);"/>
+        <rect x="90" y="90" width="10" height="10"/>
+      </clipPath>
+    </defs>
+  </svg>
+
+  <canvas id="canvas" width="100" height="500" content="drawable">
+    <svg id="internal-svg" width="0" height="0">
+      <defs>
+        <filter id="filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+        </filter>
+        <clipPath id="clip-internal" clipPathUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="10" height="10"/>
+        </clipPath>
+        <clipPath id="clip-internal-filtered" clipPathUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="10" height="10" style="filter: url(#filter-same); will-change: filter; transform: translateZ(1px);"/>
+          <rect x="90" y="90" width="10" height="10"/>
+        </clipPath>
+      </defs>
+    </svg>
+    <svg id="child" drawable width="100" height="500">
+      <svg x="0" y="0" width="100" height="100">
+        <rect id="rect-external-path" width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-external-path)"/>
+      </svg>
+      <svg x="0" y="100" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-external-cross)"/>
+      </svg>
+      <svg x="0" y="200" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-external-visited)"/>
+      </svg>
+      <svg x="0" y="300" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-internal)"/>
+      </svg>
+      <svg x="0" y="400" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(0, 255, 0)" clip-path="url(#clip-internal-filtered)"/>
+      </svg>
+    </svg>
+  </canvas>
+
+  <script>
+    window.onload = () => {
+      promise_test(async () => {
+        await waitForCanvasPaint(canvas);
+        const ctx = canvas.getContext("2d");
+        const child = document.getElementById("child");
+        ctx.fillStyle = "blue";
+        ctx.fillRect(0, 0, 100, 500);
+        ctx.drawElementImage(child, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+        // External clipPath should be ignored, so the green rect is not clipped.
+        assert_array_equals(_getPixelFromImageData(imgData, 50, 50), [0, 255, 0, 255],
+            "External path-based clipPath should be ignored");
+        const smallRect = child.createSVGRect();
+        smallRect.x = 0;
+        smallRect.y = 0;
+        smallRect.width = 20;
+        smallRect.height = 20;
+        const rectExternalPath = document.getElementById("rect-external-path");
+        assert_false(child.checkEnclosure(rectExternalPath, smallRect),
+            "External clipPath should not clip visual rect used by checkEnclosure");
+        assert_array_equals(_getPixelFromImageData(imgData, 50, 150), [0, 255, 0, 255],
+            "External clipPath with cross-origin feImage should be ignored");
+        assert_array_equals(_getPixelFromImageData(imgData, 50, 250), [0, 255, 0, 255],
+            "External clipPath with visited feFlood should be ignored");
+
+        // Internal clipPath should clip (50, 350) out, leaving blue background.
+        assert_array_equals(_getPixelFromImageData(imgData, 50, 350), [0, 0, 255, 255],
+            "Internal clipPath should clip");
+        // Filter inside internal clipPath with will-change: filter should not apply.
+        assert_array_equals(_getPixelFromImageData(imgData, 50, 450), [0, 0, 255, 255],
+            "Filter inside internal clipPath with will-change: filter should not apply");
+
+        // Move #internal-svg outside canvas and #external-svg inside canvas.
+        document.body.moveBefore(document.getElementById("internal-svg"), canvas);
+        canvas.moveBefore(document.getElementById("external-svg"), child);
+        await waitForCanvasPaint(canvas);
+
+        ctx.fillStyle = "blue";
+        ctx.fillRect(0, 0, 100, 500);
+        ctx.drawElementImage(child, 0, 0);
+        const imgDataAfterMove = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+        assert_array_equals(_getPixelFromImageData(imgDataAfterMove, 50, 50), [0, 0, 255, 255],
+            "ClipPath moved into canvas subtree should clip");
+        assert_true(child.checkEnclosure(rectExternalPath, smallRect),
+            "ClipPath moved into canvas subtree should clip visual rect used by checkEnclosure");
+        assert_array_equals(_getPixelFromImageData(imgDataAfterMove, 50, 150), [0, 0, 255, 255],
+            "ClipPath with cross-origin feImage moved into canvas subtree should clip without applying filter");
+        assert_array_equals(_getPixelFromImageData(imgDataAfterMove, 50, 250), [0, 0, 255, 255],
+            "ClipPath with visited feFlood moved into canvas subtree should clip without applying filter");
+        assert_array_equals(_getPixelFromImageData(imgDataAfterMove, 50, 350), [0, 255, 0, 255],
+            "ClipPath moved outside canvas subtree should be ignored");
+        assert_array_equals(_getPixelFromImageData(imgDataAfterMove, 50, 450), [0, 255, 0, 255],
+            "Filtered clipPath moved outside canvas subtree should be ignored");
+      });
+    };
+  </script>
+</body>
+</html>

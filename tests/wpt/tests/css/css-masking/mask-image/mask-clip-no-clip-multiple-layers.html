@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>CSS Masking: mask-clip: no-clip on one of several mask layers</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#the-mask-clip">
+<link rel="match" href="mask-clip-no-clip-multiple-layers-ref.html">
+<meta name="assert" content="Only the no-clip mask layer extends outside the border box; the border-box layer stays clipped.">
+<style>
+  #target {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    width: 40px;
+    height: 40px;
+    mask-image: image(black), image(black);
+    mask-size: 20px 20px, 20px 20px;
+    mask-position: 30px 30px, -20px -20px;
+    mask-repeat: repeat, no-repeat;
+    mask-clip: border-box, no-clip;
+  }
+  #child {
+    position: absolute;
+    top: -40px;
+    left: -40px;
+    width: 120px;
+    height: 120px;
+    background: green;
+  }
+</style>
+<div id="target"><div id="child"></div></div>

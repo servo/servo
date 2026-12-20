@@ -480,6 +480,28 @@ class BidiSessionUnsubscribeAction:
             subscriptions=subscriptions)
 
 
+class BidiBrowserSetFileDialogBehaviorAction:
+    name = "bidi.browser.set_file_dialog_behavior"
+
+    def __init__(self, logger, protocol):
+        do_delayed_imports()
+        self.logger = logger
+        self.protocol = protocol
+
+    async def __call__(self, payload):
+        if not isinstance(payload, Mapping) or "fileDialogBehavior" not in payload:
+            raise ValueError("Missing required parameter: fileDialogBehavior")
+
+        file_dialog_behavior = payload["fileDialogBehavior"]
+        user_contexts = (
+            payload["userContexts"]
+            if "userContexts" in payload
+            else webdriver.bidi.undefined.UNDEFINED
+        )
+        return await self.protocol.bidi_browser.set_file_dialog_behavior(
+            file_dialog_behavior, user_contexts)
+
+
 class BidiPermissionsSetPermissionAction:
     name = "bidi.permissions.set_permission"
 
@@ -532,6 +554,7 @@ async_actions = [
     BidiBluetoothSimulateCharacteristicResponseAction,
     BidiBluetoothSimulateDescriptorAction,
     BidiBluetoothSimulateDescriptorResponseAction,
+    BidiBrowserSetFileDialogBehaviorAction,
     BidiBrowsingContextSetViewportAction,
     BidiEmulationSetGeolocationOverrideAction,
     BidiEmulationSetLocaleOverrideAction,

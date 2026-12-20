@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>Block-end margin collapsing through an empty block at a page break</title>
+<link rel="help" href="https://issues.chromium.org/issues/597046407">
+<link rel="help" href="https://www.w3.org/TR/css-break-3/#break-margins">
+<link rel="match" href="trailing-margin-before-empty-block-001-print-ref.html">
+<style>
+  @page { size:5in 3in; margin:0.5in; }
+  :root { print-color-adjust:exact; }
+  body { margin:0; }
+</style>
+<div style="height:1.5in; margin-bottom:3in; background:green;"></div>
+<!-- The margin above collapses through this empty block, and gets truncated
+     at the page break, so the next block should start at the top of the
+     second page, and there should be no additional pages. -->
+<div></div>
+<div style="height:1in; background:green;"></div>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<link rel="help" href="https://crbug.com/591946349">
+<div>
+  <template shadowrootmode="open">
+    <slot name="a"></slot>
+    <canvas content="drawable"><slot name="b"></slot></canvas>
+  </template>
+  <div id="w" slot="a" style="display: contents">
+    <div style="position: absolute"></div>
+  </div>
+</div>
+<script>
+document.body.offsetTop;
+w.slot = "b";
+</script>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>textPath referencing a path with a running transform animation</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement">
+<link rel="help" href="https://www.w3.org/TR/css-transforms-1/#transform-property">
+<link rel="match" href="text-path-transformed-accelerated-animation-ref.html">
+<meta name="assert" content="When the text is laid out again while a transform animation on the referenced path is running, the text follows the path with the current animated transform.">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+/* The animated value jumps to rotate(20deg) after 50ms and then stays there. translateZ(0) lets the animation run accelerated. */
+@keyframes rotate {
+  0% { transform: translateZ(0) rotate(0deg); }
+  0.005%, 100% { transform: translateZ(0) rotate(20deg); }
+}
+#p { transform-box: fill-box; transform-origin: center; animation: rotate 1000s linear; }
+</style>
+<svg width="400" height="300">
+  <path id="p" d="M 50 150 H 350" fill="none"/>
+  <text font-size="30"><textPath id="tp" href="#p">XXXXXX</textPath></text>
+</svg>
+<script>
+// Wait until the animation is well past the jump.
+function waitForAnimationTime(animation, time) {
+  return new Promise(resolve => {
+    const check = () => animation.currentTime >= time ? resolve() : requestAnimationFrame(check);
+    check();
+  });
+}
+
+const animation = document.getAnimations()[0];
+animation.ready.then(() => waitForAnimationTime(animation, 150)).then(() => {
+  // Lay out the text again, without changing the style of the path.
+  document.getElementById("tp").setAttribute("startOffset", "0");
+  return waitForAtLeastOneFrame();
+}).then(takeScreenshot);
+</script>
+</html>

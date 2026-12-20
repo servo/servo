@@ -1,7 +1,9 @@
 def main(request, response):
   response.headers.set(b"Content-Type", b"text/event-stream")
 
-  last_event_id = request.headers.get(b"Last-Event-ID", b"")
+  last_event_id = request.headers.get(b"Last-Event-ID")
+  if b"reset" in request.GET and last_event_id is not None:
+    return b"id:\ndata: " + last_event_id + b"\n\n"
   if last_event_id:
     return b"data: " + last_event_id + b"\n\n"
   else:

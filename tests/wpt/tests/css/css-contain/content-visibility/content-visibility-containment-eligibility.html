@@ -1,0 +1,251 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Content Visibility: containment eligibility determined by generated box</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @keyframes fade {
+    from { opacity: 0.2; }
+    to { opacity: 0.8; }
+  }
+  .child {
+    display: inline-block;
+    width: 40px;
+    height: 40px;
+  }
+  .toggle-span {
+    content-visibility: hidden;
+    contain-intrinsic-size: 80px 60px;
+  }
+  .base-ruby-select {
+    appearance: base-select;
+    display: ruby;
+    content-visibility: hidden;
+  }
+  #cq {
+    container-type: inline-size;
+    width: 200px;
+  }
+  @container (width > 100px) {
+    .cq-replaced-span {
+      content: linear-gradient(red, blue);
+      content-visibility: hidden;
+      contain-intrinsic-size: 80px 60px;
+    }
+  }
+  #anchor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    anchor-name: --a;
+    width: 50px;
+    height: 50px;
+  }
+  @position-try --below {
+    top: anchor(bottom);
+    bottom: auto;
+  }
+  #oof {
+    position: fixed;
+    position-anchor: --a;
+    container-type: anchored;
+    bottom: anchor(top);
+    height: 100px;
+    width: 100px;
+    position-try-fallbacks: --below;
+  }
+  @container anchored(fallback: --below) {
+    .oof-replaced-span {
+      content: linear-gradient(red, blue);
+      content-visibility: hidden;
+      contain-intrinsic-size: 80px 60px;
+    }
+  }
+  #anim_span {
+    content: linear-gradient(red, blue);
+    content-visibility: hidden;
+    contain-intrinsic-size: 80px 60px;
+    animation: fade 10s linear;
+  }
+  #trans_span {
+    opacity: 1;
+    transition: opacity 10s linear;
+    content-visibility: hidden;
+    contain-intrinsic-size: 80px 60px;
+  }
+  #trans_span.replaced {
+    content: linear-gradient(red, blue);
+    opacity: 0;
+  }
+  #scroller {
+    width: 200px;
+    height: 50px;
+    overflow: auto;
+    scroll-marker-group: after;
+  }
+  #scroller::scroll-marker-group {
+    position: absolute;
+    display: block;
+  }
+  #scroller.flex-group::scroll-marker-group {
+    display: flex;
+    align-items: flex-start;
+  }
+  #scroll_item {
+    height: 200px;
+  }
+  #scroll_item::scroll-marker {
+    content: "SHOULD BE SKIPPED";
+    display: block;
+    line-height: 200px;
+    content-visibility: hidden;
+    contain-intrinsic-size: 10px 10px;
+  }
+  #scroll_item.inline-marker::scroll-marker {
+    display: inline;
+  }
+</style>
+
+<span id="toggle_span" class="toggle-span"><span id="toggle_child" class="child"></span></span>
+
+<table>
+  <tr>
+    <td style="content-visibility: hidden">
+      <div id="td_child" class="child"></div>
+    </td>
+  </tr>
+</table>
+
+<select id="ruby_select" class="base-ruby-select">
+  <button id="select_btn" class="child">x</button>
+</select>
+
+<svg width="100" height="100">
+  <g style="content-visibility: hidden">
+    <rect id="svg_g_rect" width="30" height="30"></rect>
+  </g>
+  <foreignObject width="50" height="50" style="content-visibility: hidden">
+    <div id="svg_fo_div" style="width: 30px; height: 30px"></div>
+  </foreignObject>
+</svg>
+
+<svg id="outer_svg" width="50" height="50" style="content-visibility: hidden">
+  <rect id="outer_svg_rect" width="30" height="30"></rect>
+</svg>
+
+<div id="cq">
+  <span id="cq_span_1" class="cq-replaced-span"></span>
+  <span id="cq_span_2" class="cq-replaced-span"></span>
+</div>
+
+<div id="anchor"></div>
+<div id="oof">
+  <span id="oof_span" class="oof-replaced-span"></span>
+</div>
+
+<span id="anim_span"></span>
+<span id="trans_span"></span>
+
+<div id="scroller">
+  <div id="scroll_item"></div>
+</div>
+
+<script>
+test(() => {
+  assert_true(toggle_child.checkVisibility(),
+      "Child of non-atomic inline <span> must not be skipped");
+
+  // Switching content to a single image makes <span> replaced, so
+  // content-visibility: hidden applies size containment.
+  toggle_span.style.content = "linear-gradient(red, blue)";
+  const rect = toggle_span.getBoundingClientRect();
+  assert_equals(rect.width, 80);
+  assert_equals(rect.height, 60);
+
+  // Reverting content restores the non-atomic inline box and unlocks contents.
+  toggle_span.style.content = "";
+  assert_true(toggle_child.checkVisibility(),
+      "Child is visible again after <span> reverts to non-atomic inline");
+}, "content-visibility: hidden tracks <span> toggling between inline and replaced");
+
+test(() => {
+  assert_true(td_child.checkVisibility(),
+      "Child of table-cell must not be skipped");
+}, "content-visibility: hidden does not skip contents of display: table-cell");
+
+test(() => {
+  assert_implements_optional(CSS.supports("appearance", "base-select"),
+      "appearance: base-select is not supported");
+  assert_true(select_btn.checkVisibility(),
+      "Child of display: ruby base-select must not be skipped");
+}, "content-visibility: hidden does not skip contents of display: ruby base-select");
+
+test(() => {
+  assert_true(svg_g_rect.checkVisibility(),
+      "Child of SVG <g> must not be skipped");
+  assert_true(svg_fo_div.checkVisibility(),
+      "Child of SVG <foreignObject> must not be skipped");
+  assert_false(outer_svg_rect.checkVisibility(),
+      "Child of outermost <svg> must be skipped");
+}, "content-visibility: hidden applies only to outermost <svg>, not SVG sub-elements");
+
+test(() => {
+  for (const span of [cq_span_1, cq_span_2]) {
+    const rect = span.getBoundingClientRect();
+    assert_equals(rect.width, 80);
+    assert_equals(rect.height, 60);
+  }
+}, "content-visibility: hidden inside size container applies to replaced <span> siblings");
+
+test(() => {
+  assert_implements_optional(
+      CSS.supports("container-type", "anchored") &&
+      CSS.supports("position-try-fallbacks", "--below"),
+      "anchored container queries are not supported");
+  const rect = oof_span.getBoundingClientRect();
+  assert_equals(rect.width, 80);
+  assert_equals(rect.height, 60);
+}, "content-visibility: hidden inside anchored fallback container applies to replaced <span>");
+
+test(() => {
+  const rect = anim_span.getBoundingClientRect();
+  assert_equals(rect.width, 80);
+  assert_equals(rect.height, 60);
+  assert_equals(anim_span.getAnimations().length, 1,
+      "CSS animation must be preserved when containment validation retries style");
+}, "content-visibility: hidden preserves CSS animations across box-based validation");
+
+test(() => {
+  assert_equals(getComputedStyle(trans_span).opacity, "1");
+  trans_span.classList.add("replaced");
+  const rect = trans_span.getBoundingClientRect();
+  assert_equals(rect.width, 80);
+  assert_equals(rect.height, 60);
+  assert_equals(trans_span.getAnimations().length, 1,
+      "CSS transition must be preserved when containment validation retries style");
+}, "content-visibility: hidden preserves CSS transitions across box-based validation");
+
+test(() => {
+  assert_implements_optional(CSS.supports("selector(::scroll-marker)"),
+      "::scroll-marker is not supported");
+  scroller.getBoundingClientRect();
+  assert_equals(getComputedStyle(scroll_item, "::scroll-marker").height, "10px",
+      "Block ::scroll-marker must apply size containment on initial layout");
+
+  // An inline ::scroll-marker inside a flex ::scroll-marker-group is blockified
+  // during layout and must apply size containment immediately.
+  scroller.classList.add("flex-group");
+  scroll_item.classList.add("inline-marker");
+  scroller.getBoundingClientRect();
+  assert_equals(getComputedStyle(scroll_item, "::scroll-marker").height, "10px",
+      "Flex-blockified ::scroll-marker must apply size containment");
+
+  // Switching ::scroll-marker-group back to block makes the inline marker
+  // non-atomic inline, so it must unlock immediately and expand the group.
+  scroller.classList.remove("flex-group");
+  scroller.getBoundingClientRect();
+  assert_equals(getComputedStyle(scroller, "::scroll-marker-group").height, "200px",
+      "Inline ::scroll-marker inside block group must not skip its contents");
+}, "content-visibility: hidden tracks ::scroll-marker box eligibility on layout");
+</script>

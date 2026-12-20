@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A current backdrop-filter animation creates a containing block and an effect node</title>
+<link rel="author" title="Helmut Januschka" href="mailto:helmut@januschka.com">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#side-effects-section">
+<link rel="help" href="https://drafts.fxtf.org/filter-effects-2/#backdrop-filter-operation">
+<link rel="match" href="side-effects-of-animations-fixedpos-cb-backdrop-filter-ref.html">
+<meta name="assert" content="A backdrop-filter animation that is current (here, still in its start delay) acts as if will-change: backdrop-filter is set and thus generates a containing block for fixed- and absolute-positioned descendants and an effect node.">
+<style>
+html, body { margin: 0; padding: 0; background: black }
+div { width: 100px; height: 100px }
+@keyframes bfilt { from { backdrop-filter: blur(2px) } to { backdrop-filter: blur(6px) } }
+.current { animation: bfilt 1s 1s paused }
+#containing-block { margin: 100px 0 0 100px; background: red }
+.child { top: 0; left: 0; width: 50px; background: green }
+#fixpos { position: fixed }
+#abspos { position: absolute; left: 50px }
+#effect-node { position: absolute; top: 0; left: 200px }
+#effect-node > div { backdrop-filter: invert(1) }
+</style>
+<body>
+  <div class="current" id="containing-block">
+    <div class="child" id="fixpos"></div>
+    <div class="child" id="abspos"></div>
+  </div>
+  <div class="current" id="effect-node">
+    <div></div>
+  </div>
+</body>

@@ -185,6 +185,25 @@
     }, testAssertion);
   }
 
+  function testRejectedUpdate(testAssertion, rejectionReason) {
+    promise_test(async (t) => {
+      const request = new PaymentRequest(
+        validMethods,
+        validDetails,
+        validOptions
+      );
+      await test_driver.bless("Payment request");
+      const detailsPromise = Promise.reject(rejectionReason);
+      const acceptPromise = request.show(detailsPromise);
+      await promise_rejects_dom(
+        t,
+        "AbortError",
+        acceptPromise,
+        "badDetails must cause acceptPromise to reject with expectedError"
+      );
+    }, testAssertion);
+  }
+
   const rejectedPromise = Promise.reject(new SyntaxError("test"));
   testBadUpdate(
     "Rejection of detailsPromise must abort the update with an 'AbortError' DOMException.",
@@ -249,5 +268,24 @@
     "Must throw as Modifier has a recursive dictionary.",
     { ...validDetails, modifiers: [modifierWithRecursiveData, validModifier] },
     TypeError
+  );
+
+  testRejectedUpdate(
+    "Rejection of detailsPromise with a Symbol must abort the update with an 'AbortError' DOMException.",
+    Symbol("test")
+  );
+
+  testRejectedUpdate(
+    "Rejection of detailsPromise with a null-prototype object must abort the update with an 'AbortError' DOMException.",
+    Object.create(null)
+  );
+
+  testRejectedUpdate(
+    "Rejection of detailsPromise with an object whose toString() throws must abort the update with an 'AbortError' DOMException.",
+    {
+      toString() {
+        throw new Error("exception");
+      },
+    }
   );
 </script>

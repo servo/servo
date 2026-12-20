@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>select::picker(select), select::picker-icon { transition-duration: 0s !important; }</style>
+<meta charset="utf-8">
+<title>::picker-icon with content: &lt;image&gt; is a replaced element</title>
+<link rel="help" href="https://drafts.csswg.org/css-forms/#picker-icon">
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="select-picker-icon-content-image-ref.html">
+<meta name="assert" content="A ::picker-icon whose content is a single image is itself a replaced flex item of the select, so its width and height size the image, and it does not contain an image that is sized independently.">
+<style>
+select {
+  appearance: base-select;
+}
+select::picker-icon {
+  content: linear-gradient(green, green);
+  width: 30px;
+  height: 10px;
+  align-self: center;
+}
+</style>
+
+<select>
+  <option>option</option>
+</select>

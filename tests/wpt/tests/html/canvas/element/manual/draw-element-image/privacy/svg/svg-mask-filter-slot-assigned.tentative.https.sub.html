@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>drawElementImage does not use cross-origin feImages inside masks slotted into and out of the canvas subtree</title>
+  <link rel="help" href="https://github.com/WICG/html-in-canvas">
+  <script src='/resources/testharness.js'></script>
+  <script src='/resources/testharnessreport.js'></script>
+  <script src='/html/canvas/resources/canvas-tests.js'></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+</head>
+
+<body>
+  <div id="host">
+    <!-- The drawn content, slotted into a drawable element in the canvas. -->
+    <svg id="content" width="100" height="200">
+      <svg x="0" y="0" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(30, 130, 230)" mask="url(#mask-same)"/>
+      </svg>
+      <svg x="0" y="100" width="100" height="100">
+        <rect width="100" height="100" fill="rgb(40, 140, 240)" mask="url(#mask-cross)"/>
+      </svg>
+    </svg>
+    <!-- The mask resources, slotted either outside or inside the canvas. -->
+    <svg id="resources" width="0" height="0">
+      <defs>
+        <filter id="filter-same" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{location[host]}}/images/green-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <filter id="filter-cross" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <feImage href="https://{{hosts[alt][www]}}:{{ports[https][0]}}/images/red-100x100.png"/>
+          <feComponentTransfer>
+            <feFuncR type="linear" slope="0" intercept="1"/>
+            <feFuncG type="linear" slope="0" intercept="1"/>
+            <feFuncB type="linear" slope="0" intercept="1"/>
+          </feComponentTransfer>
+        </filter>
+        <mask id="mask-same" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-same)">x</text>
+        </mask>
+        <mask id="mask-cross" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+          <text x="0" y="50" filter="url(#filter-cross)">x</text>
+        </mask>
+      </defs>
+    </svg>
+  </div>
+
+  <script>
+    const host = document.getElementById('host');
+    const shadow = host.attachShadow({mode: 'open', slotAssignment: 'manual'});
+    shadow.innerHTML = `
+      <slot id="outside-slot"></slot>
+      <canvas id="canvas" width="100" height="200" content="drawable">
+        <slot id="inside-slot"></slot>
+        <div drawable id="drawable" style="width: 100px; height: 200px">
+          <slot id="content-slot"></slot>
+        </div>
+      </canvas>`;
+    const canvas = shadow.getElementById('canvas');
+    const drawable = shadow.getElementById('drawable');
+    const outsideSlot = shadow.getElementById('outside-slot');
+    const insideSlot = shadow.getElementById('inside-slot');
+    const resources = document.getElementById('resources');
+    shadow.getElementById('content-slot').assign(
+        document.getElementById('content'));
+    outsideSlot.assign(resources);
+
+    function draw() {
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'blue';
+      ctx.fillRect(0, 0, 100, 200);
+      ctx.drawElementImage(drawable, 0, 0);
+      // Fetch all pixel data once to avoid multiple slow readbacks.
+      return ctx.getImageData(0, 0, canvas.width, canvas.height);
+    }
+
+    // The contents of masks outside the canvas subtree are not painted, so the
+    // masked content is not drawn.
+    function checkMasksNotUsed(imgData, description) {
+      let pixel = _getPixelFromImageData(imgData, 50, 50);
+      assert_array_equals(pixel, [0, 0, 255, 255],
+          `${description}: same origin mask outside the canvas subtree should not be used`);
+      pixel = _getPixelFromImageData(imgData, 50, 150);
+      assert_array_equals(pixel, [0, 0, 255, 255],
+          `${description}: cross origin mask outside the canvas subtree should not be used`);
+    }
+
+    function checkMasksUsed(imgData, description) {
+      let pixel = _getPixelFromImageData(imgData, 50, 50);
+      assert_array_equals(pixel, [30, 130, 230, 255],
+          `${description}: same origin filter image in internal mask should be drawn`);
+      pixel = _getPixelFromImageData(imgData, 50, 150);
+      assert_array_equals(pixel, [0, 0, 255, 255],
+          `${description}: cross origin filter image in internal mask should not be drawn`);
+    }
+
+    window.onload = () => {
+      promise_test(async function(t) {
+        await waitForCanvasPaint(canvas);
+        checkMasksNotUsed(draw(), 'slotted outside the canvas');
+
+        insideSlot.assign(resources);
+        await waitForCanvasPaint(canvas);
+        checkMasksUsed(draw(), 'slotted into the canvas');
+
+        outsideSlot.assign(resources);
+        await waitForCanvasPaint(canvas);
+        checkMasksNotUsed(draw(), 'slotted back outside the canvas');
+
+        insideSlot.assign(resources);
+        await waitForCanvasPaint(canvas);
+        checkMasksUsed(draw(), 'slotted into the canvas again');
+      });
+    }
+  </script>
+</body>
+</html>

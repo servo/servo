@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; }
+  div {
+    position: absolute;
+    box-sizing: border-box;
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    border: 20px solid rgba(128, 0, 128, 0.5);
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60'><rect fill='green' width='60' height='60'/></svg>");
+    background-size: 60px 60px;
+    background-repeat: no-repeat;
+    background-color: lightblue;
+  }
+  /* The positions are relative to the padding box of each div, which is inset 20px by the border, except where the origin is the border box. */
+  .padding-origin { left: 20px; top: 20px; background-position: 60px 60px; }
+  .border-origin { left: 280px; top: 20px; background-origin: border-box; background-position: 60px 60px; }
+  .content-origin { left: 20px; top: 280px; background-position: 90px 90px; }
+  .position-offset { left: 280px; top: 280px; background-position: 90px 110px; }
+</style>
+<div class="padding-origin"></div>
+<div class="border-origin"></div>
+<div class="content-origin"></div>
+<div class="position-offset"></div>

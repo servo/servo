@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<title>Sec-Purpose and Sec-Speculation-Tags headers across a redirected initial prerender navigation</title>
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/common/dispatcher/dispatcher.js"></script>
+<script src="/html/browsers/browsing-the-web/remote-context-helper/resources/remote-context-helper.js"></script>
+<script src="../resources/utils.js"></script>
+<script src="resources/utils.js"></script>
+
+<body>
+<script>
+setup(() => assertSpeculationRulesIsSupported('prerender'));
+
+// https://wicg.github.io/nav-speculation/prerendering.html requires the
+// speculative navigation request's headers on every hop, so a same-origin
+// redirect on the initial prerender navigation must carry them both on the
+// redirecting request and on the request for the redirected-to document.
+promise_test(async () => {
+  const rcHelper = new PrerenderingRemoteContextHelper();
+  const referrerRC = await rcHelper.addWindow(undefined, { features: 'noopener' });
+
+  const key = token();
+  const redirectorPrefix = new URL(
+      'resources/record-headers-and-redirect.py', location.href).href;
+
+  // Like `addPrerender()`, but routes the speculated URL through the
+  // header-recording redirector.
+  const prerenderedRC = await referrerRC.helper.createContext({
+    executorCreator(url) {
+      return referrerRC.executeScript((url, redirectorPrefix, key) => {
+        const redirectUrl =
+            `${redirectorPrefix}?key=${key}&location=${encodeURIComponent(url)}`;
+        const script = document.createElement('script');
+        script.type = 'speculationrules';
+        script.textContent = JSON.stringify({
+          prerender: [{ source: 'list', urls: [redirectUrl] }]
+        });
+        document.head.append(script);
+      }, [url, redirectorPrefix, key]);
+    }
+  });
+
+  // The redirected-to document's request headers.
+  const finalHopHeaders = await prerenderedRC.getRequestHeaders();
+  assertHeaders(finalHopHeaders, 'redirected-to request');
+
+  // The redirecting request's headers, recorded server-side.
+  const response = await fetch(`${redirectorPrefix}?retrieve&key=${key}`);
+  assert_equals(response.status, 200, 'recorded headers should be available');
+  const firstHopHeaders = new Headers(Object.entries(await response.json()));
+  assertHeaders(firstHopHeaders, 'redirecting request');
+}, 'Prerender request headers are sent on both hops of a redirect');
+
+function assertHeaders(headers, label) {
+  assert_equals(
+    headers.get('Sec-Purpose'),
+    'prefetch;prerender',
+    `${label} Sec-Purpose`
+  );
+  assert_equals(
+    headers.get('Sec-Speculation-Tags'),
+    'null',
+    `${label} Sec-Speculation-Tags`
+  );
+}
+</script>

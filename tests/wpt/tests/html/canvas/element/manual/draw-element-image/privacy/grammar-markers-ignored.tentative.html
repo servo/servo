@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html class="reftest-wait" lang="en">
+<meta charset="UTF-8">
+<title>drawElementImage does not draw grammar markers</title>
+<link rel="help" href="https://github.com/WICG/html-in-canvas">
+<link rel="match" href="grammar-markers-ignored-ref.html">
+<meta name="assert" content="Grammar markers (both platform default and ::grammar-error styling) are not drawn by drawElementImage.">
+<script src="/common/reftest-wait.js"></script>
+<script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+<style>
+  :focus {
+    outline: none;
+  }
+  .box {
+    width: 420px;
+    height: 80px;
+    font: 32px/1.5 sans-serif;
+    color: black;
+    background-color: white;
+  }
+  .styled::grammar-error {
+    color: blue;
+    background-color: cyan;
+    text-decoration: none;
+  }
+</style>
+<body>
+<canvas id="canvas" content="drawable" width="420" height="160">
+  <div id="platform" class="box" drawable contenteditable="true" spellcheck="true" lang="en">You has the right.</div>
+  <div id="styled" class="box styled" drawable contenteditable="true" spellcheck="true" lang="en">You has the right.</div>
+</canvas>
+<div id="outside" class="box styled" contenteditable="true" spellcheck="true" lang="en">You has the right.</div>
+<script>
+  async function waitFrames(count) {
+    for (let i = 0; i < count; i++)
+      await new Promise(requestAnimationFrame);
+  }
+
+  async function waitDuration(ms) {
+    const start = performance.now();
+    while (performance.now() - start < ms)
+      await new Promise(requestAnimationFrame);
+  }
+
+  async function triggerGrammarCheck(element) {
+    element.focus();
+    await waitFrames(2);
+    element.blur();
+    getSelection().removeAllRanges();
+    await waitFrames(2);
+  }
+
+  onload = async () => {
+    await triggerGrammarCheck(outside);
+    await waitDuration(350);
+
+    await triggerGrammarCheck(platform);
+    await triggerGrammarCheck(styled);
+    await triggerGrammarCheck(outside);
+    await waitDuration(250);
+
+    await waitForCanvasPaint(canvas);
+
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawElementImage(platform, 0, 0);
+    ctx.drawElementImage(styled, 0, 80);
+    takeScreenshot();
+  };
+</script>
+</body>
+</html>

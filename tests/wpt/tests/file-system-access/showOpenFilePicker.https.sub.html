@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>showOpenFilePicker() tests</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/test-helpers.js"></script>
+
+<body>
+<script>
+'use strict';
+
+const testFile1 = String.raw`{{fs_path(resources/data/testfile.txt)}}`;
+const testFile2 = String.raw`{{fs_path(resources/data/testfile2.txt)}}`;
+
+promise_test(async t => {
+  await setFileDialogBehavior(t, {type: 'accept', paths: [testFile1]});
+
+  const files = await test_driver.bless(
+      'show a file picker', () => self.showOpenFilePicker());
+  assert_true(Array.isArray(files));
+  assert_equals(files.length, 1);
+  assert_true(files[0] instanceof FileSystemHandle);
+  assert_true(files[0] instanceof FileSystemFileHandle);
+  assert_equals(files[0].kind, 'file');
+  assert_equals(files[0].name, 'testfile.txt');
+
+  const file = await files[0].getFile();
+  assert_equals(file.name, 'testfile.txt');
+  assert_equals(file.size, 13);
+  assert_equals(file.type, 'text/plain');
+  assert_equals(await file.text(), 'Hello World!\n');
+  assert_equals(await files[0].queryPermission(), 'granted');
+}, 'showOpenFilePicker() selects a single file with default options.');
+
+promise_test(async t => {
+  await setFileDialogBehavior(t, {type: 'accept', paths: [testFile1]});
+
+  const files = await test_driver.bless(
+      'show a file picker',
+      () => self.showOpenFilePicker({
+        multiple: false,
+        // Leading/trailing whitespace around MIME types is trimmed per spec.
+        types: [
+          {description: 'Text files', accept: {' text/plain ': ['.txt']}},
+          {
+            description: 'Images',
+            accept: {'  image/*  ': ['.jpg', '.jpeg', '.png']},
+          },
+        ],
+      }));
+  assert_true(Array.isArray(files));
+  assert_equals(files.length, 1);
+  assert_equals(files[0].name, 'testfile.txt');
+  assert_equals(await files[0].queryPermission(), 'granted');
+}, 'showOpenFilePicker() accepts explicit options and types.');
+
+promise_test(async t => {
+  await setFileDialogBehavior(
+      t, {type: 'accept', paths: [testFile1, testFile2]});
+
+  const files = await test_driver.bless(
+      'show a file picker', () => self.showOpenFilePicker({multiple: true}));
+  assert_true(Array.isArray(files));
+  assert_equals(files.length, 2);
+
+  const sorted = files.slice().sort(
+      (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  assert_true(sorted[0] instanceof FileSystemFileHandle);
+  assert_equals(sorted[0].name, 'testfile.txt');
+  const file1 = await sorted[0].getFile();
+  assert_equals(await file1.text(), 'Hello World!\n');
+  assert_equals(await sorted[0].queryPermission(), 'granted');
+
+  assert_true(sorted[1] instanceof FileSystemFileHandle);
+  assert_equals(sorted[1].name, 'testfile2.txt');
+  const file2 = await sorted[1].getFile();
+  assert_equals(await file2.text(), 'File to upload\n');
+  assert_equals(await sorted[1].queryPermission(), 'granted');
+}, 'showOpenFilePicker() selects multiple files when multiple is true.');
+
+promise_test(async t => {
+  // Verify accept succeeds first so switching to dismiss is non-vacuous even
+  // when the runner cancels file dialogs by default.
+  await setFileDialogBehavior(t, {type: 'accept', paths: [testFile1]});
+  const accepted = await test_driver.bless(
+      'show a file picker', () => self.showOpenFilePicker());
+  assert_equals(accepted.length, 1);
+
+  await setFileDialogBehavior(t, {type: 'dismiss'});
+  await promise_rejects_dom(
+      t, 'AbortError',
+      test_driver.bless('show a file picker', () => self.showOpenFilePicker()));
+}, 'showOpenFilePicker() rejects with AbortError when dismissed.');
+</script>
+</body>

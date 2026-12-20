@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<title>CSS Containment Test: checkVisibility() during a content-visibility transition to hidden</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-contain-2/#content-visibility-animation">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/8627">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#target {
+  transition: content-visibility 1000s allow-discrete;
+}
+#target.hidden {
+  content-visibility: hidden;
+}
+</style>
+<div id="target"><div id="child">Text</div></div>
+<script>
+test(() => {
+  const target = document.getElementById("target");
+  const child = document.getElementById("child");
+  assert_true(child.checkVisibility(), "child is visible before the transition");
+  target.classList.add("hidden");
+  assert_equals(getComputedStyle(target).contentVisibility, "visible", "content-visibility is visible while transitioning to hidden");
+  assert_true(child.checkVisibility(), "child is visible while transitioning to hidden");
+  target.getAnimations()[0].finish();
+  assert_equals(getComputedStyle(target).contentVisibility, "hidden", "content-visibility is hidden after the transition");
+  assert_false(child.checkVisibility(), "child is hidden after the transition");
+}, "Contents of an element transitioning content-visibility to hidden are visible until the transition ends");
+</script>

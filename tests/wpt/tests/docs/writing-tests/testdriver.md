@@ -362,3 +362,11 @@ Emulation of browser APIs via [WebDriver BiDi Emulation](https://www.w3.org/TR/w
 .. js:autofunction:: test_driver.bidi.emulation.set_touch_override
 .. js:autofunction:: test_driver.bidi.emulation.set_viewport_meta_override
 ```
+
+### Browser ###
+
+Browser-level controls via [WebDriver BiDi Browser](https://www.w3.org/TR/webdriver-bidi/#module-browser).
+
+```eval_rst
+.. js:autofunction:: test_driver.bidi.browser.set_file_dialog_behavior
+```

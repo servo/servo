@@ -173,5 +173,91 @@ promise_test(async (t) => {
   assert_not_equals(observedSource, window);
   assert_not_equals(observedSource, targetWin);
 }, "Detached subscribing incumbent does not fall back to dispatching or target frame");
+
+promise_test(async (t) => {
+  const dataHtml = `<!DOCTYPE html><script>
+    const asyncIterable = {
+      [Symbol.asyncIterator]() {
+        const iterator = { next: () => new Promise(() => {}) };
+        Object.defineProperty(iterator, "return", {
+          get() {
+            Promise.resolve().then(
+              parent.postMessage.bind(parent, "takeuntil-microtask", "*")
+            );
+          },
+        });
+        return iterator;
+      },
+    };
+    Observable.from(asyncIterable).takeUntil(window.when("pagehide")).subscribe({});
+  <\/script>`;
+
+  const dataFrame = await loadIframe(
+    t,
+    "data:text/html;charset=utf-8," + encodeURIComponent(dataHtml)
+  );
+
+  const received = [];
+  let microtaskEvent = null;
+  const donePromise = new Promise((resolve) => {
+    function onMessage(event) {
+      if (
+        event.data === "takeuntil-microtask" ||
+        event.data === "after-remove"
+      ) {
+        if (event.data === "takeuntil-microtask") {
+          microtaskEvent = event;
+        }
+        received.push(event.data);
+        if (received.length === 2) {
+          window.removeEventListener("message", onMessage);
+          resolve();
+        }
+      }
+    }
+    window.addEventListener("message", onMessage);
+    t.add_cleanup(() => window.removeEventListener("message", onMessage));
+  });
+
+  // Removing the data: iframe synchronously dispatches `pagehide` in its own
+  // agent while this parent frame is on the JS stack. A microtask checkpoint
+  // must run for the iframe's agent before `remove()` returns, and a bound
+  // built-in promise reaction running in that checkpoint must not inherit this
+  // parent frame as its incumbent settings object.
+  dataFrame.remove();
+  window.postMessage("after-remove", "*");
+
+  await donePromise;
+  assert_array_equals(received, ["takeuntil-microtask", "after-remove"]);
+  assert_equals(microtaskEvent.origin, "null");
+  assert_not_equals(microtaskEvent.source, window);
+}, "Cross-agent EventTarget.when() performs a microtask checkpoint after dispatch without leaking outer incumbent");
+
+promise_test(async (t) => {
+  const dataHtml = `<!DOCTYPE html><script>
+    window.when("pagehide").first().then(
+      parent.postMessage.bind(parent, "data-pagehide-reaction", "*", [])
+    );
+  <\/script>`;
+
+  const dataFrame = await loadIframe(
+    t,
+    "data:text/html;charset=utf-8," + encodeURIComponent(dataHtml)
+  );
+
+  const messagePromise = waitForMessage(
+    t,
+    (e) => e.data === "data-pagehide-reaction"
+  );
+  // Removing the data: iframe synchronously dispatches `pagehide` and runs the
+  // iframe agent's microtask checkpoint while this parent frame is still on the
+  // JS stack. The bound built-in promise reaction must not inherit this parent
+  // frame as its incumbent settings object.
+  dataFrame.remove();
+
+  const event = await messagePromise;
+  assert_equals(event.origin, "null");
+  assert_not_equals(event.source, window);
+}, "Removing a data: iframe does not leak parent incumbent into EventTarget.when().first() promise reaction");
 </script>
 </body>
