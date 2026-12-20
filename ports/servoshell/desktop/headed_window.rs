@@ -18,6 +18,7 @@ use euclid::{Angle, Length, Point2D, Rect, Rotation3D, Scale, Size2D, UnknownUni
 use keyboard_types::ShortcutMatcher;
 use log::{debug, error, info};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawWindowHandle};
+use servo::webxr::Quitter;
 use servo::{
     AuthenticationRequest, BluetoothDeviceSelectionRequest, Cursor, CursorId,
     DeviceIndependentIntRect, DeviceIndependentPixel, DeviceIntPoint, DeviceIntRect, DeviceIntSize,
@@ -145,6 +146,7 @@ pub struct HeadedWindow {
     fullscreen: Cell<bool>,
     fullscreen_from_document: Cell<bool>,
     device_pixel_ratio_override: Option<f32>,
+    xr_window: RefCell<Option<Rc<XRWindow>>>,
     xr_window_poses: RefCell<Vec<Rc<XRWindowPose>>>,
     modifiers_state: Cell<ModifiersState>,
     /// The `RenderingContext` of Servo itself. This is used to render Servo results
@@ -290,6 +292,7 @@ impl HeadedWindow {
             inner_size: Cell::new(inner_size),
             screen_size,
             device_pixel_ratio_override: servoshell_preferences.device_pixel_ratio_override,
+            xr_window: RefCell::new(None),
             xr_window_poses: RefCell::new(vec![]),
             modifiers_state: Cell::new(ModifiersState::empty()),
             window_rendering_context,
@@ -983,6 +986,28 @@ impl HeadedWindow {
     pub(crate) fn is_fullscreen_from_document(&self) -> bool {
         self.fullscreen_from_document.get()
     }
+
+    pub(crate) fn handle_xr_window_event(
+        &self,
+        window_id: winit::window::WindowId,
+        event: &WindowEvent,
+    ) -> bool {
+        let Some(xr_window) = &*self.xr_window.borrow() else {
+            return false;
+        };
+        if xr_window.winit_window.id() != window_id {
+            return false;
+        }
+        match event {
+            WindowEvent::CloseRequested | WindowEvent::Destroyed => {
+                xr_window.close();
+                true
+            },
+            // This could be extended to support basic input while in a GlWindow WebXR session,
+            // see <https://github.com/servo/servo/issues/24774>
+            _ => false,
+        }
+    }
 }
 
 impl PlatformWindow for HeadedWindow {
@@ -1175,7 +1200,14 @@ impl PlatformWindow for HeadedWindow {
             xr_translation: Cell::new(Vector3D::zero()),
         });
         self.xr_window_poses.borrow_mut().push(pose.clone());
-        Rc::new(XRWindow { winit_window, pose })
+
+        let xr_window = Rc::new(XRWindow {
+            winit_window,
+            pose,
+            quitter: RefCell::new(None),
+        });
+        *self.xr_window.borrow_mut() = Some(xr_window.clone());
+        xr_window
     }
 
     fn rendering_context(&self) -> Rc<dyn RenderingContext> {
@@ -1357,6 +1389,16 @@ fn load_icon(icon_bytes: &[u8]) -> Icon {
 struct XRWindow {
     winit_window: winit::window::Window,
     pose: Rc<XRWindowPose>,
+    quitter: RefCell<Option<Quitter>>,
+}
+
+impl XRWindow {
+    fn close(&self) {
+        if let Some(quitter) = self.quitter.borrow().as_ref() {
+            quitter.quit();
+        }
+        self.winit_window.set_visible(false);
+    }
 }
 
 struct XRWindowPose {
@@ -1412,6 +1454,10 @@ impl servo::webxr::GlWindow for XRWindow {
         self.winit_window
             .display_handle()
             .expect("Every window should have a display handle")
+    }
+
+    fn set_quitter(&self, quitter: Quitter) {
+        *self.quitter.borrow_mut() = Some(quitter);
     }
 }
 
