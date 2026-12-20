@@ -545,12 +545,13 @@ impl WebGLRenderingContext {
             return Err(());
         };
 
-        let mut block = vec![0; dst_stride * height * depth];
+        let row_padding = dst_stride - row_bytes;
+        let mut block = Vec::with_capacity(dst_stride * height * depth);
         for image in 0..depth {
             for row in 0..height {
                 let src = start + image * src_image + row * src_stride;
-                let dst = (image * height + row) * dst_stride;
-                block[dst..dst + row_bytes].copy_from_slice(&data[src..src + row_bytes]);
+                block.extend_from_slice(&data[src..src + row_bytes]);
+                block.resize(block.len() + row_padding, 0);
             }
         }
         Ok(Cow::Owned(block))
@@ -5141,17 +5142,17 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
         let buff = match *pixels {
             None => GenericSharedMemory::from_byte(0, expected_byte_length as usize),
             Some(ref data) => {
-                let block = match self.unpack_block(
+                match self.unpack_block(
                     data.as_slice_safe(no_gc).unwrap_or_default(),
                     width,
                     height,
                     None,
                     bytes_per_pixel(format, data_type),
                 ) {
-                    Ok(block) => block,
+                    Ok(Cow::Borrowed(block)) => GenericSharedMemory::from_bytes(block),
+                    Ok(Cow::Owned(block)) => GenericSharedMemory::from_vec(block),
                     Err(()) => return Ok(()),
-                };
-                GenericSharedMemory::from_bytes(&block)
+                }
             },
         };
 
@@ -5353,17 +5354,17 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
             self.webgl_error(InvalidValue);
             return Ok(());
         };
-        let block = match self.unpack_block(
+        let buff = match self.unpack_block(
             data,
             width,
             height,
             None,
             bytes_per_pixel(format, data_type),
         ) {
-            Ok(block) => block,
+            Ok(Cow::Borrowed(block)) => GenericSharedMemory::from_bytes(block),
+            Ok(Cow::Owned(block)) => GenericSharedMemory::from_vec(block),
             Err(()) => return Ok(()),
         };
-        let buff = GenericSharedMemory::from_bytes(&block);
 
         // From the WebGL spec:
         //
