@@ -431,7 +431,7 @@ impl OutsideMarker {
             layout_context,
             positioning_context,
             &containing_block_for_children,
-            containing_block,
+            &containing_block.into(),
             preferred_aspect_ratio,
             &LazySize::intrinsic(),
         );
@@ -1412,7 +1412,7 @@ impl IndependentFormattingContext {
             layout_context,
             positioning_context,
             &containing_block_for_children,
-            containing_block,
+            &containing_block.into(),
             preferred_aspect_ratio,
             &lazy_block_size,
         );
@@ -1654,7 +1654,7 @@ impl IndependentFormattingContext {
                     },
                     style,
                 },
-                containing_block,
+                &containing_block.into(),
                 preferred_aspect_ratio,
                 &lazy_block_size,
             );
@@ -1738,7 +1738,7 @@ impl IndependentFormattingContext {
                         },
                         style,
                     },
-                    containing_block,
+                    &containing_block.into(),
                     preferred_aspect_ratio,
                     &lazy_block_size,
                 );
@@ -2620,7 +2620,7 @@ impl IndependentFormattingContext {
             layout_context,
             child_positioning_context,
             &containing_block_for_children,
-            containing_block,
+            &containing_block.into(),
             preferred_aspect_ratio,
             &lazy_block_size,
         );
