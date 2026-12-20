@@ -3411,17 +3411,17 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
         // If srcData is null, a buffer of sufficient size initialized to 0 is passed.
         let buff = match *src_data {
             Some(ref data) => {
-                let block = match self.base.unpack_block(
+                match self.base.unpack_block(
                     data.as_slice_safe(no_gc).unwrap_or(&[]),
                     width,
                     height,
                     Some(depth),
                     bytes_per_pixel(format, data_type),
                 ) {
-                    Ok(block) => block,
+                    Ok(Cow::Borrowed(block)) => GenericSharedMemory::from_bytes(block),
+                    Ok(Cow::Owned(block)) => GenericSharedMemory::from_vec(block),
                     Err(()) => return Ok(()),
-                };
-                GenericSharedMemory::from_bytes(&block)
+                }
             },
             None => GenericSharedMemory::from_byte(0, expected_byte_len as usize),
         };
@@ -3751,17 +3751,17 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
         }
 
         let src_data_slice = src_data.as_slice_safe(no_gc).unwrap_or(&[]);
-        let block = match self.base.unpack_block(
+        let buff = match self.base.unpack_block(
             &src_data_slice[src_byte_offset..],
             width,
             height,
             None,
             bytes_per_pixel(format, data_type),
         ) {
-            Ok(block) => block,
+            Ok(Cow::Borrowed(block)) => GenericSharedMemory::from_bytes(block),
+            Ok(Cow::Owned(block)) => GenericSharedMemory::from_vec(block),
             Err(()) => return Ok(()),
         };
-        let buff = GenericSharedMemory::from_bytes(&block);
 
         let expected_byte_length = match self.base.validate_tex_image_2d_data(
             width,
