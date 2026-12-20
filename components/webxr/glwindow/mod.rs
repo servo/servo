@@ -609,9 +609,11 @@ struct GlWindowShader {
 const VERTEX_ATTRIBUTE: u32 = 0;
 const VERTICES: &[[f32; 2]; 4] = &[[-1.0, -1.0], [-1.0, 1.0], [1.0, -1.0], [1.0, 1.0]];
 
-const PASSTHROUGH_VERTEX_SHADER: &str = "
-  #version 330 core
-  layout(location=0) in vec2 coord;
+const GLSL_VERSION_DESKTOP: &str = "#version 330 core\n";
+const GLSL_VERSION_ES: &str = "#version 300 es\n";
+const GLSL_PRECISION_ES: &str = "precision highp float;\n";
+
+const PASSTHROUGH_VERTEX_SHADER: &str = "layout(location=0) in vec2 coord;
   out vec2 vTexCoord;
   void main(void) {
     gl_Position = vec4(coord, 0.0, 1.0);
@@ -619,9 +621,7 @@ const PASSTHROUGH_VERTEX_SHADER: &str = "
   }
 ";
 
-const PASSTHROUGH_FRAGMENT_SHADER: &str = "
-  #version 330 core
-  layout(location=0) out vec4 color;
+const PASSTHROUGH_FRAGMENT_SHADER: &str = "layout(location=0) out vec4 color;
   uniform sampler2D image;
   in vec2 vTexCoord;
   void main() {
@@ -629,23 +629,19 @@ const PASSTHROUGH_FRAGMENT_SHADER: &str = "
   }
 ";
 
-const ANAGLYPH_VERTEX_SHADER: &str = "
-  #version 330 core
-  layout(location=0) in vec2 coord;
+const ANAGLYPH_VERTEX_SHADER: &str = "layout(location=0) in vec2 coord;
   uniform float wasted; // What fraction of the image is wasted?
   out vec2 left_coord;
   out vec2 right_coord;
   void main(void) {
     gl_Position = vec4(coord, 0.0, 1.0);
     vec2 coordn = coord * 0.5 + 0.5;
-    left_coord = vec2(mix(wasted/2, 0.5, coordn.x), coordn.y);
-    right_coord = vec2(mix(0.5, 1-wasted/2, coordn.x), coordn.y);
+    left_coord = vec2(mix(wasted/2.0, 0.5, coordn.x), coordn.y);
+    right_coord = vec2(mix(0.5, 1.0-wasted/2.0, coordn.x), coordn.y);
   }
 ";
 
-const ANAGLYPH_RED_CYAN_FRAGMENT_SHADER: &str = "
-  #version 330 core
-  layout(location=0) out vec4 color;
+const ANAGLYPH_RED_CYAN_FRAGMENT_SHADER: &str = "layout(location=0) out vec4 color;
   uniform sampler2D image;
   in vec2 left_coord;
   in vec2 right_coord;
@@ -659,9 +655,7 @@ const ANAGLYPH_RED_CYAN_FRAGMENT_SHADER: &str = "
   }
 ";
 
-const SPHERICAL_VERTEX_SHADER: &str = "
-  #version 330 core
-  layout(location=0) in vec2 coord;
+const SPHERICAL_VERTEX_SHADER: &str = "layout(location=0) in vec2 coord;
   out vec2 lon_lat;
   const float PI = 3.141592654;
   void main(void) {
@@ -670,9 +664,7 @@ const SPHERICAL_VERTEX_SHADER: &str = "
   }
 ";
 
-const SPHERICAL_FRAGMENT_SHADER: &str = "
-  #version 330 core
-  layout(location=0) out vec4 color;
+const SPHERICAL_FRAGMENT_SHADER: &str = "layout(location=0) out vec4 color;
   uniform sampler2D image;
   in vec2 lon_lat;
   void main() {
@@ -714,7 +706,12 @@ const SPHERICAL_FRAGMENT_SHADER: &str = "
 impl GlWindowShader {
     fn new(gl: Rc<Gl>, mode: GlWindowMode) -> Option<GlWindowShader> {
         // The shader source
-        let (vertex_source, fragment_source) = match mode {
+        let (version, precision) = if gl.version().is_embedded {
+            (GLSL_VERSION_ES, GLSL_PRECISION_ES)
+        } else {
+            (GLSL_VERSION_DESKTOP, "")
+        };
+        let (vertex_body, fragment_body) = match mode {
             GlWindowMode::Blit => {
                 return None;
             },
@@ -726,6 +723,8 @@ impl GlWindowShader {
             },
             GlWindowMode::Spherical => (SPHERICAL_VERTEX_SHADER, SPHERICAL_FRAGMENT_SHADER),
         };
+        let vertex_source = format!("{version}{vertex_body}");
+        let fragment_source = format!("{version}{precision}{fragment_body}");
 
         // TODO: work out why shaders don't work on macos
         if cfg!(target_os = "macos") {
@@ -758,10 +757,10 @@ impl GlWindowShader {
             let program = gl.create_program().unwrap();
             let vertex_shader = gl.create_shader(gl::VERTEX_SHADER).unwrap();
             let fragment_shader = gl.create_shader(gl::FRAGMENT_SHADER).unwrap();
-            gl.shader_source(vertex_shader, vertex_source);
+            gl.shader_source(vertex_shader, &vertex_source);
             gl.compile_shader(vertex_shader);
             gl.attach_shader(program, vertex_shader);
-            gl.shader_source(fragment_shader, fragment_source);
+            gl.shader_source(fragment_shader, &fragment_source);
             gl.compile_shader(fragment_shader);
             gl.attach_shader(program, fragment_shader);
             gl.link_program(program);
