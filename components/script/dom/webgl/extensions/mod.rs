@@ -9,5 +9,5 @@ mod extensions;
 mod wrapper;
 
 pub(crate) use self::ext::*;
-pub(crate) use self::extension::{WebGLExtension, WebGLExtensionSpec};
+pub(crate) use self::extension::{WebGLExtension, WebGLExtensionAvailability};
 pub(crate) use self::extensions::WebGLExtensions;

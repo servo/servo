@@ -7,7 +7,7 @@ use js::rust::MutableHandleObject;
 use malloc_size_of::MallocSizeOf;
 use script_bindings::reflector::DomObject;
 
-use super::{WebGLExtension, WebGLExtensionSpec, WebGLExtensions};
+use super::{WebGLExtension, WebGLExtensionAvailability, WebGLExtensions};
 use crate::dom::bindings::root::MutNullableDom;
 use crate::dom::bindings::trace::JSTraceable;
 use crate::dom::webgl::webglrenderingcontext::WebGLRenderingContext;
@@ -22,7 +22,7 @@ pub(crate) trait WebGLExtensionWrapper: JSTraceable + MallocSizeOf {
         ext: &WebGLExtensions,
         rval: MutableHandleObject,
     );
-    fn spec(&self) -> WebGLExtensionSpec;
+    fn availability(&self) -> WebGLExtensionAvailability;
     fn is_supported(&self, _: &WebGLExtensions) -> bool;
     fn is_enabled(&self) -> bool;
     fn enable(&self, ext: &WebGLExtensions);
@@ -67,8 +67,8 @@ where
         rval.set(extension.reflector().get_jsobject().get());
     }
 
-    fn spec(&self) -> WebGLExtensionSpec {
-        T::spec()
+    fn availability(&self) -> WebGLExtensionAvailability {
+        T::availability()
     }
 
     fn is_supported(&self, ext: &WebGLExtensions) -> bool {

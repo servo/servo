@@ -7,7 +7,7 @@ use js::context::JSContext;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use servo_canvas_traits::webgl::WebGLVersion;
 
-use super::{WebGLExtension, WebGLExtensionSpec, WebGLExtensions};
+use super::{WebGLExtension, WebGLExtensionAvailability, WebGLExtensions};
 use crate::dom::bindings::codegen::Bindings::ANGLEInstancedArraysBinding::{
     ANGLEInstancedArraysConstants, ANGLEInstancedArraysMethods,
 };
@@ -41,8 +41,8 @@ impl WebGLExtension for ANGLEInstancedArrays {
         )
     }
 
-    fn spec() -> WebGLExtensionSpec {
-        WebGLExtensionSpec::Specific(WebGLVersion::WebGL1)
+    fn availability() -> WebGLExtensionAvailability {
+        WebGLExtensionAvailability::Specific(WebGLVersion::WebGL1)
     }
 
     fn is_supported(ext: &WebGLExtensions) -> bool {

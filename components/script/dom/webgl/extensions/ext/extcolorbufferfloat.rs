@@ -7,7 +7,7 @@ use js::context::JSContext;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use servo_canvas_traits::webgl::WebGLVersion;
 
-use super::{WebGLExtension, WebGLExtensionSpec, WebGLExtensions};
+use super::{WebGLExtension, WebGLExtensionAvailability, WebGLExtensions};
 use crate::dom::bindings::codegen::Bindings::WebGL2RenderingContextBinding::WebGL2RenderingContextConstants as constants;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
@@ -43,8 +43,8 @@ impl WebGLExtension for EXTColorBufferFloat {
         reflect_dom_object(cx, Box::new(Self::new_inherited()), &*ctx.global())
     }
 
-    fn spec() -> WebGLExtensionSpec {
-        WebGLExtensionSpec::Specific(WebGLVersion::WebGL2)
+    fn availability() -> WebGLExtensionAvailability {
+        WebGLExtensionAvailability::Specific(WebGLVersion::WebGL2)
     }
 
     fn is_supported(ext: &WebGLExtensions) -> bool {
