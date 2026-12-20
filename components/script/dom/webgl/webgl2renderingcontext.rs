@@ -23,7 +23,7 @@ use servo_canvas_traits::webgl::WebGLError::*;
 use servo_canvas_traits::webgl::{
     AlphaTreatment, GLContextAttributes, InternalFormatParameter, TexComponentType, TexDataType,
     TexFormat, WebGLCommand, WebGLContextId, WebGLResult, WebGLVersion, YAxisTreatment,
-    webgl_channel,
+    bytes_per_pixel, webgl_channel,
 };
 use servo_config::pref;
 use url::Host;
@@ -3397,7 +3397,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             // alignment at the end of the image, otherwise (for
             // example) passing a single byte for uploading a 1x1x1
             // GL_ALPHA/GL_UNSIGNED_BYTE texture would throw an error.
-            let row_bytes = data_type.bytes_per_pixel(format) * width;
+            let row_bytes = bytes_per_pixel(format, data_type) * width;
             let mut padding_bytes = row_bytes % unpacking_alignment;
             if padding_bytes > 0 {
                 padding_bytes = unpacking_alignment - padding_bytes;
@@ -3416,7 +3416,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
                     width,
                     height,
                     Some(depth),
-                    data_type.bytes_per_pixel(format),
+                    bytes_per_pixel(format, data_type),
                 ) {
                     Ok(block) => block,
                     Err(()) => return Ok(()),
@@ -3756,7 +3756,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             width,
             height,
             None,
-            data_type.bytes_per_pixel(format),
+            bytes_per_pixel(format, data_type),
         ) {
             Ok(block) => block,
             Err(()) => return Ok(()),

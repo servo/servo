@@ -44,7 +44,7 @@ use servo_canvas_traits::webgl::{
     WebGLCreateContextResult, WebGLFramebufferBindingRequest, WebGLFramebufferId, WebGLMsg,
     WebGLMsgSender, WebGLProgramId, WebGLQueryId, WebGLRenderbufferId, WebGLSLVersion,
     WebGLSamplerId, WebGLShaderId, WebGLSyncId, WebGLTextureId, WebGLVersion, WebGLVertexArrayId,
-    YAxisTreatment,
+    YAxisTreatment, bytes_per_pixel,
 };
 use surfman::chains::{PreserveBuffer, SwapChains, SwapChainsAPI};
 use surfman::{
@@ -2636,7 +2636,7 @@ impl WebGLImpl {
     }
 
     fn tex_bytes_per_pixel(format: TexFormat, data_type: TexDataType) -> usize {
-        data_type.bytes_per_pixel(format) as usize
+        bytes_per_pixel(format, data_type) as usize
     }
 
     /// Zero-initializes a texture after texStorage allocation using tex_sub_image_2d or tex_sub_image_3d.

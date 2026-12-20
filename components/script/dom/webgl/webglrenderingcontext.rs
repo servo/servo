@@ -32,7 +32,7 @@ use servo_canvas_traits::webgl::{
     SizedDataType, TexComponentType, TexDataType, TexFormat, TexParameter, WebGLCommand,
     WebGLCommandBacktrace, WebGLContextId, WebGLError, WebGLFramebufferBindingRequest, WebGLMsg,
     WebGLMsgSender, WebGLProgramId, WebGLResult, WebGLSLVersion, WebGLVersion, YAxisTreatment,
-    webgl_channel,
+    bytes_per_pixel, webgl_channel,
 };
 use servo_config::pref;
 use webrender_api::ImageKey;
@@ -1112,7 +1112,7 @@ impl WebGLRenderingContext {
             // alignment at the end of the image, otherwise (for
             // example) passing a single byte for uploading a 1x1
             // GL_ALPHA/GL_UNSIGNED_BYTE texture would throw an error.
-            let row_bytes = width * data_type.bytes_per_pixel(format);
+            let row_bytes = width * bytes_per_pixel(format, data_type);
             let stride = (row_bytes + unpacking_alignment - 1) & !(unpacking_alignment - 1);
             Ok(stride * (height - 1) + row_bytes)
         }
@@ -5146,7 +5146,7 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
                     width,
                     height,
                     None,
-                    data_type.bytes_per_pixel(format),
+                    bytes_per_pixel(format, data_type),
                 ) {
                     Ok(block) => block,
                     Err(()) => return Ok(()),
@@ -5353,11 +5353,16 @@ impl WebGLRenderingContextMethods<crate::DomTypeHolder> for WebGLRenderingContex
             self.webgl_error(InvalidValue);
             return Ok(());
         };
-        let block =
-            match self.unpack_block(data, width, height, None, data_type.bytes_per_pixel(format)) {
-                Ok(block) => block,
-                Err(()) => return Ok(()),
-            };
+        let block = match self.unpack_block(
+            data,
+            width,
+            height,
+            None,
+            bytes_per_pixel(format, data_type),
+        ) {
+            Ok(block) => block,
+            Err(()) => return Ok(()),
+        };
         let buff = GenericSharedMemory::from_bytes(&block);
 
         // From the WebGL spec:

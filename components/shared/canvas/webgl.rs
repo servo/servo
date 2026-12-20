@@ -1679,11 +1679,6 @@ impl TexDataType {
         }
     }
 
-    /// Returns the bytes one pixel of `format` takes in client memory.
-    pub fn bytes_per_pixel(&self, format: TexFormat) -> u32 {
-        self.element_size() * format.components() / self.components_per_element()
-    }
-
     pub fn required_webgl_version(self) -> WebGLVersion {
         match self {
             TexDataType::UnsignedByte |
@@ -1695,6 +1690,11 @@ impl TexDataType {
             _ => WebGLVersion::WebGL2,
         }
     }
+}
+
+/// Returns the bytes one pixel of `format` and `data_type` takes in client memory.
+pub fn bytes_per_pixel(format: TexFormat, data_type: TexDataType) -> u32 {
+    data_type.element_size() * format.components() / data_type.components_per_element()
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, MallocSizeOf, PartialEq, Serialize)]
@@ -1770,11 +1770,14 @@ mod tests {
     #[test]
     fn test_bytes_per_pixel_packed_types() {
         assert_eq!(
-            TexDataType::UnsignedInt5999Rev.bytes_per_pixel(TexFormat::RGB),
+            bytes_per_pixel(TexFormat::RGB, TexDataType::UnsignedInt5999Rev),
             4
         );
         assert_eq!(
-            TexDataType::Float32UnsignedInt248Rev.bytes_per_pixel(TexFormat::DepthStencil),
+            bytes_per_pixel(
+                TexFormat::DepthStencil,
+                TexDataType::Float32UnsignedInt248Rev
+            ),
             8
         );
     }
