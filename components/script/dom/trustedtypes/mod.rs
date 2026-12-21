@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 pub(crate) mod trustedhtml;
+pub(crate) mod trustedhtmlparseroptions;
 pub(crate) mod trustedscript;
 pub(crate) mod trustedscripturl;
 pub(crate) mod trustedtypepolicy;

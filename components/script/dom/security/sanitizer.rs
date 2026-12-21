@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::borrow::Cow;
 use std::cell::LazyCell;
 use std::cmp::Ordering;
 use std::collections::HashSet;
@@ -26,7 +27,8 @@ use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
     SanitizerProcessingInstruction, SetHTMLOptions, SetHTMLUnsafeOptions,
 };
 use crate::dom::bindings::codegen::UnionTypes::{
-    SanitizerConfigOrSanitizerPresets, SanitizerOrSanitizerConfigOrSanitizerPresets,
+    ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions, SanitizerConfigOrSanitizerPresets,
+    SanitizerOrSanitizerConfigOrSanitizerPresets, SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
 };
 use crate::dom::bindings::domname::is_custom_data_attribute;
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
@@ -73,47 +75,82 @@ impl Sanitizer {
         )
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#get-a-sanitizer-config-from-options>
     /// <https://html.spec.whatwg.org/multipage/#get-a-sanitizer-instance-from-options>
     pub(crate) fn get_sanitizer_instance_from_options(
         cx: &mut JSContext,
         window: &Window,
         options: &impl SanitizerMember,
         safe: bool,
-    ) -> Fallible<DomRoot<Sanitizer>> {
-        // Step 1. Let sanitizerSpec be "default".
-        // Step 2. If options["sanitizer"] exists, then set sanitizerSpec to options["sanitizer"].
-        //
-        // NOTE: options["sanitizer"] always exists.
-        let mut sanitizer_spec = options.sanitizer().clone();
+    ) -> Fallible<Option<DomRoot<Sanitizer>>> {
+        // Steps 1 to 6 of https://html.spec.whatwg.org/multipage/#get-a-sanitizer-config-from-options
 
-        // Step 3. Assert: sanitizerSpec is either a Sanitizer instance, a SanitizerPresets member,
+        // Step 1. Let sanitizerInput be null.
+        // Step 2. If options is a TrustedHTMLParserOptions:
+        let mut sanitizer_spec = if options.is_trusted_html_parser_options() {
+            // Step 2.1. If options's sanitizer configuration is null:
+            let Some(sanitizer) = options.sanitizer() else {
+                // Step 2.1.1. Assert: safe is false.
+                debug_assert!(!safe);
+
+                // Step 2.1.2. Return null.
+                return Ok(None);
+            };
+
+            // Step 2.2. Set sanitizerInput to options's sanitizer configuration.
+            sanitizer
+        }
+        // Step 3. Otherwise, if options["sanitizer"] exists, then set sanitizerInput to options["sanitizer"].
+        else if let Some(sanitizer) = options.sanitizer() {
+            sanitizer
+        }
+        // Step 4. Otherwise, if safe is false, then return null.
+        else if !safe {
+            return Ok(None);
+        }
+        // Step 5. Otherwise, set sanitizerInput to "default".
+        else {
+            Cow::Owned(
+                SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerPresets(
+                    SanitizerPresets::Default,
+                ),
+            )
+        };
+
+        // Step 6. Assert: sanitizerInput is either a Sanitizer instance, a SanitizerPresets member,
         // or a SanitizerConfig dictionary.
         assert!(matches!(
-            sanitizer_spec,
+            &*sanitizer_spec,
             SanitizerOrSanitizerConfigOrSanitizerPresets::Sanitizer(_) |
                 SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerPresets(_) |
                 SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(_)
         ));
 
+        // Steps 4 to 6 of https://html.spec.whatwg.org/multipage/#get-a-sanitizer-instance-from-options
+
         // Step 4. If sanitizerSpec is a string:
         if let SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerPresets(
             sanitizer_spec_string,
-        ) = sanitizer_spec
+        ) = &*sanitizer_spec
         {
             // Step 4.1. Assert: sanitizerSpec is "default"
-            assert_eq!(sanitizer_spec_string, SanitizerPresets::Default);
+            assert_eq!(*sanitizer_spec_string, SanitizerPresets::Default);
 
             // Step 4.2. Set sanitizerSpec to the built-in safe default configuration.
-            sanitizer_spec = SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(
-                built_in_safe_default_configuration(),
+            sanitizer_spec = Cow::Owned(
+                SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(
+                    built_in_safe_default_configuration(),
+                ),
             );
         }
 
         // Step 5. If sanitizerSpec is a dictionary:
         if let SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(
             sanitizer_spec_dictionary,
-        ) = sanitizer_spec
+        ) = &*sanitizer_spec
         {
+            let sanitizer_spec_dictionary = sanitizer_spec_dictionary.clone();
+
             // Step 5.1. Let sanitizer be a new Sanitizer object.
             let sanitizer = Sanitizer::new_with_proto(cx, window, None, SanitizerConfig::default());
 
@@ -124,15 +161,69 @@ impl Sanitizer {
             sanitizer.configure(sanitizer_spec_dictionary, permissive_defaults)?;
 
             // Step 5.4. Set sanitizerSpec to sanitizer.
-            sanitizer_spec = SanitizerOrSanitizerConfigOrSanitizerPresets::Sanitizer(sanitizer);
+            sanitizer_spec = Cow::Owned(SanitizerOrSanitizerConfigOrSanitizerPresets::Sanitizer(
+                sanitizer,
+            ));
         }
 
         // Step 6. Return sanitizerSpec.
-        if let SanitizerOrSanitizerConfigOrSanitizerPresets::Sanitizer(sanitizer) = sanitizer_spec {
-            Ok(sanitizer)
+        if let SanitizerOrSanitizerConfigOrSanitizerPresets::Sanitizer(sanitizer) =
+            sanitizer_spec.into_owned()
+        {
+            Ok(Some(sanitizer))
         } else {
             unreachable!("Guaranteed by Step 4 and 5")
         }
+    }
+
+    /// <https://www.w3.org/TR/trusted-types/#get-a-sanitizer-from-dictionary>
+    pub(crate) fn get_sanitizer_from_dictionary(
+        cx: &mut JSContext,
+        window: &Window,
+        dictionary: &SetHTMLUnsafeOptions,
+    ) -> Fallible<Option<DomRoot<Sanitizer>>> {
+        // Step 1. Let sanitizerInput be dictionary["sanitizer"], defaulting to null.
+        // Step 2. If sanitizerInput is null, return null.
+        let Some(sanitizer_input) = &dictionary.sanitizer else {
+            return Ok(None);
+        };
+
+        // Step 3. Let configuration be null.
+        let configuration = match sanitizer_input {
+            // Step 4. If sanitizerInput is a SanitizerPresets value:
+            SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerPresets(preset) => {
+                // Step 4.1. Assert: sanitizerInput is "default".
+                assert_eq!(*preset, SanitizerPresets::Default);
+                // Step 4.2. Set configuration to the built-in safe default configuration.
+                built_in_safe_default_configuration()
+            },
+            // Step 5. Otherwise, if sanitizerInput is a Sanitizer, set configuration to
+            // sanitizerInput's configuration.
+            SanitizerOrSanitizerConfigOrSanitizerPresets::Sanitizer(sanitizer) => {
+                sanitizer.configuration()
+            },
+            // Step 6. Otherwise, if sanitizerInput is a SanitizerConfig, set configuration to
+            // sanitizerInput.
+            SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(config) => config.clone(),
+        };
+
+        // Step 7. Assert: configuration is not null.
+        //
+        // Guaranteed by exhaustive match statement.
+
+        // Step 8. Let sanitizer be a new Sanitizer in realm.
+        let sanitizer = Sanitizer::new_with_proto(cx, window, None, SanitizerConfig::default());
+
+        // Step 9. Configure sanitizer with configuration and true.
+        sanitizer.configure(configuration, true)?;
+
+        // Step 10. Return sanitizer.
+        Ok(Some(sanitizer))
+    }
+
+    /// <https://wicg.github.io/sanitizer-api/#sanitizer-configuration>
+    pub(crate) fn configuration(&self) -> SanitizerConfig {
+        self.configuration.borrow().clone()
     }
 
     /// <https://html.spec.whatwg.org/multipage/#configure-a-sanitizer>
@@ -200,7 +291,9 @@ impl Sanitizer {
         }
 
         // Step 6. Run sanitize on fragment using sanitizer and safe.
-        sanitizer.sanitize(cx, &fragment, safe)?;
+        if let Some(sanitizer) = sanitizer {
+            sanitizer.sanitize(cx, &fragment, safe)?;
+        }
 
         // Step 7. Replace all with fragment within target.
         Node::replace_all(cx, Some(&fragment), target);
@@ -2735,18 +2828,68 @@ where
 /// Helper functions for accessing the "sanitizer" members of [`SetHTMLOptions`] and
 /// [`SetHTMLUnsafeOptions`].
 pub(crate) trait SanitizerMember {
-    fn sanitizer(&self) -> &SanitizerOrSanitizerConfigOrSanitizerPresets;
+    fn sanitizer(&self) -> Option<Cow<'_, SanitizerOrSanitizerConfigOrSanitizerPresets>>;
+
+    fn is_trusted_html_parser_options(&self) -> bool {
+        false
+    }
 }
 
 impl SanitizerMember for SetHTMLOptions {
-    fn sanitizer(&self) -> &SanitizerOrSanitizerConfigOrSanitizerPresets {
-        &self.sanitizer
+    fn sanitizer(&self) -> Option<Cow<'_, SanitizerOrSanitizerConfigOrSanitizerPresets>> {
+        Some(Cow::Borrowed(&self.sanitizer))
     }
 }
 
 impl SanitizerMember for SetHTMLUnsafeOptions {
-    fn sanitizer(&self) -> &SanitizerOrSanitizerConfigOrSanitizerPresets {
-        &self.sanitizer
+    fn sanitizer(&self) -> Option<Cow<'_, SanitizerOrSanitizerConfigOrSanitizerPresets>> {
+        self.sanitizer.as_ref().map(Cow::Borrowed)
+    }
+}
+
+impl SanitizerMember for SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions {
+    fn sanitizer(&self) -> Option<Cow<'_, SanitizerOrSanitizerConfigOrSanitizerPresets>> {
+        match self {
+            SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(options) => {
+                options.sanitizer()
+            },
+            SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::TrustedHTMLParserOptions(options) => {
+                options.sanitizer_configuration().map(|config| {
+                    Cow::Owned(
+                        SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(
+                            config.clone(),
+                        ),
+                    )
+                })
+            },
+        }
+    }
+
+    fn is_trusted_html_parser_options(&self) -> bool {
+        matches!(self, Self::TrustedHTMLParserOptions(_))
+    }
+}
+
+impl SanitizerMember for ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions {
+    fn sanitizer(&self) -> Option<Cow<'_, SanitizerOrSanitizerConfigOrSanitizerPresets>> {
+        match self {
+            ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions::ParseHTMLUnsafeOptions(options) => {
+                options.sanitizer.as_ref().map(Cow::Borrowed)
+            },
+            ParseHTMLUnsafeOptionsOrTrustedHTMLParserOptions::TrustedHTMLParserOptions(options) => {
+                options.sanitizer_configuration().map(|config| {
+                    Cow::Owned(
+                        SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(
+                            config.clone(),
+                        ),
+                    )
+                })
+            },
+        }
+    }
+
+    fn is_trusted_html_parser_options(&self) -> bool {
+        matches!(self, Self::TrustedHTMLParserOptions(_))
     }
 }
 

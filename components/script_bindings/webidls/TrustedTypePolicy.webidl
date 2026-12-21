@@ -12,4 +12,5 @@ interface TrustedTypePolicy {
   [Throws] TrustedHTML createHTML(DOMString input, any... arguments);
   [Throws] TrustedScript createScript(DOMString input, any... arguments);
   [Throws] TrustedScriptURL createScriptURL(DOMString input, any... arguments);
+  [Exposed=Window, Throws] TrustedHTMLParserOptions createParserOptions(optional SetHTMLUnsafeOptions options = {}, any... arguments);
 };
