@@ -2193,6 +2193,7 @@ impl FlexItem<'_> {
             flex_context.layout_context,
             SizeConstraint::Definite(block_size),
             self.preferred_aspect_ratio,
+            flex_context.containing_block.style.writing_mode,
         )
     }
 
@@ -2403,8 +2404,12 @@ impl FlexItemBox {
             if cross_axis_is_item_block_axis {
                 // The main axis is the inline axis, so we can get the content size from the normal
                 // preferred widths calculation.
-                let content_sizes =
-                    self.inline_content_sizes(layout_context, cross_size, preferred_aspect_ratio);
+                let content_sizes = self.inline_content_sizes(
+                    layout_context,
+                    cross_size,
+                    preferred_aspect_ratio,
+                    containing_block.style.writing_mode,
+                );
                 if let Some(ratio) = preferred_aspect_ratio {
                     let transferred_min = ratio.compute_dependent_size(
                         main_axis_in_container_writing_mode,
@@ -2746,7 +2751,7 @@ impl FlexItemBox {
             .tentative_block_content_size(
                 preferred_aspect_ratio,
                 inline_stretch_size,
-                flex_context.containing_block.style.writing_mode,
+                containing_block.style.writing_mode,
             )
             .map(|tentative_block_content_size| {
                 let block_stretch_size =
@@ -2767,6 +2772,7 @@ impl FlexItemBox {
                     layout_context,
                     tentative_block_size,
                     preferred_aspect_ratio,
+                    containing_block.style.writing_mode,
                 )
             };
             content_box_sizes_and_pbm.content_box_sizes.inline.resolve(
@@ -2824,13 +2830,14 @@ impl FlexItemBox {
         layout_context: &LayoutContext,
         block_size: SizeConstraint,
         preferred_aspect_ratio: Option<AspectRatio>,
+        target_writing_mode: WritingMode,
     ) -> ContentSizes {
         let style = self.independent_formatting_context.style();
         let constraint_space = ConstraintSpace::new(
             block_size,
             style,
             preferred_aspect_ratio,
-            flex_context.containing_block.style.writing_mode,
+            target_writing_mode,
         );
         self.independent_formatting_context
             .inline_content_sizes(layout_context, &constraint_space)
