@@ -1226,6 +1226,36 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
         self.signaling_state.get()
     }
 
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-getconfiguration>
+    fn GetConfiguration(&self) -> RTCConfiguration {
+        // When this method is called, the user agent MUST return the RTCConfiguration object stored
+        // in the [[Configuration]] internal slot.
+        self.configuration
+            .borrow()
+            .as_ref()
+            .expect("Constructor guarantees the [[Configuration]] slot has a RTCConfiguration")
+            .clone()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-setconfiguration>
+    fn SetConfiguration(
+        &self,
+        cx: &mut JSContext,
+        configuration: &RTCConfiguration,
+    ) -> ErrorResult {
+        // Step 1. Let connection be the RTCPeerConnection on which the method was invoked.
+
+        // Step 2. If connection.[[IsClosed]] is true, throw an InvalidStateError.
+        if self.is_closed.get() {
+            return Err(Error::InvalidState(Some("Connection is closed".into())));
+        }
+
+        // Step 3. Set the configuration specified by configuration.
+        self.set_configuration(cx, configuration.clone())?;
+
+        Ok(())
+    }
+
     /// <https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-close>
     fn Close(&self, cx: &mut JSContext) {
         // Step 1
