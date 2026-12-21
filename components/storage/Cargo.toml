@@ -39,6 +39,7 @@ tempfile = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }
 vedro = { workspace = true }
+vedro-sql = { workspace = true }
 
 [dev-dependencies]
 profile = { workspace = true }

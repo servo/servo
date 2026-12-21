@@ -15,5 +15,5 @@ pub use cache_storage::CacheStorageThreadFactory;
 pub use client_storage::ClientStorageThreadFactory;
 pub use data_directory::DataDirectory;
 pub(crate) use indexeddb::IndexedDBThreadFactory;
-pub use storage_thread::new_storage_threads;
+pub use storage_thread::{check_sql_conformance, new_storage_threads};
 pub(crate) use webstorage::WebStorageThreadFactory;
