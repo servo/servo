@@ -937,7 +937,6 @@ impl DisplayListBuilder<'_> {
             common.clip_chain_id,
             common.spatial_id,
             common.flags,
-            // (external scroll id, encoded [`TouchAction`] restriction)
             (external_scroll_node_id.0, touch_action.encode()),
         );
     }
