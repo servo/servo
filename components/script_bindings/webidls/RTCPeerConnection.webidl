@@ -24,8 +24,8 @@ interface RTCPeerConnection : EventTarget {
     // readonly attribute RTCPeerConnectionState connectionState;
     // readonly attribute boolean?               canTrickleIceCandidates;
     // static sequence<RTCIceServer>      getDefaultIceServers();
-    // RTCConfiguration                   getConfiguration();
-    // void                               setConfiguration(RTCConfiguration configuration);
+    RTCConfiguration getConfiguration();
+    [Throws] undefined setConfiguration(optional RTCConfiguration configuration = {});
     undefined                               close();
              attribute EventHandler           onnegotiationneeded;
              attribute EventHandler           onicecandidate;
