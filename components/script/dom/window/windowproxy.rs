@@ -573,7 +573,7 @@ impl WindowProxy {
             target
         };
         // Step 6. Let tokenizedFeatures be the result of tokenizing features.
-        let tokenized_features = tokenize_open_features(features);
+        let mut tokenized_features = tokenize_open_features(features);
         // Step 7. Let noreferrer be false.
         // Step 8. If tokenizedFeatures["noreferrer"] exists,
         // then set noreferrer to the result of parsing tokenizedFeatures["noreferrer"] as a boolean feature.
@@ -592,7 +592,9 @@ impl WindowProxy {
                 ReferrerPolicy::EmptyString,
             )
         };
-        // (TODO) Step 10. Remove tokenizedFeatures["noopener"] and tokenizedFeatures["noreferrer"].
+        // Step 10. Remove tokenizedFeatures["noopener"] and tokenizedFeatures["noreferrer"].
+        tokenized_features.swap_remove("noopener");
+        tokenized_features.swap_remove("noreferrer");
 
         // Step 13. Let targetNavigable and windowType be the result of applying the rules for
         // choosing a navigable given target, sourceDocument's node navigable, and noopener.
