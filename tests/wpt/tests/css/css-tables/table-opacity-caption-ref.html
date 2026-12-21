@@ -1,14 +1,12 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="utf-8">
+<title>CSS Test Reference</title>
 <style>
-body {
-    margin: 0;
-    background: white;
-}
 /* 0.4 * black + 0.6 * white == rgb(153, 153, 153), the result of compositing
    opacity: 0.4 over the white canvas. */
-#caption-block, #cell-block {
+caption, td {
     width: 60px;
     height: 40px;
     background: rgb(153, 153, 153);
@@ -17,8 +15,8 @@ body {
 </head>
 <body>
 <table>
-    <caption><div id=caption-block></div></caption>
-    <tr><td><div id=cell-block></div></td></tr>
+    <caption></caption>
+    <tr><td></td></tr>
 </table>
 </body>
 </html>
