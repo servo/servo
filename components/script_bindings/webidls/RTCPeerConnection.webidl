@@ -67,10 +67,9 @@ enum RTCBundlePolicy {
     "max-bundle"
 };
 
+// https://w3c.github.io/webrtc-pc/#dom-rtcrtcpmuxpolicy
 enum RTCRtcpMuxPolicy {
-    // At risk due to lack of implementers' interest.
-    "negotiate",
-    "require"
+  "require"
 };
 
 dictionary RTCOfferAnswerOptions {
