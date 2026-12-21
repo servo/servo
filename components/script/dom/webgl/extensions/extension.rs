@@ -22,8 +22,8 @@ where
     /// Creates the DOM object of the WebGL extension.
     fn new(cx: &mut JSContext, ctx: &WebGLRenderingContext) -> DomRoot<Self::Extension>;
 
-    /// Returns which WebGL spec is this extension written against.
-    fn spec() -> WebGLExtensionSpec;
+    /// Returns which WebGL version(s) this extension is available in.
+    fn availability() -> WebGLExtensionAvailability;
 
     /// Checks if the extension is supported.
     fn is_supported(ext: &WebGLExtensions) -> bool;
@@ -35,9 +35,9 @@ where
     fn name() -> &'static str;
 }
 
-pub(crate) enum WebGLExtensionSpec {
-    /// Extensions written against both WebGL and WebGL2 specs.
+pub(crate) enum WebGLExtensionAvailability {
+    /// Extensions available in both WebGL and WebGL2.
     All,
-    /// Extensions writen against a specific WebGL version spec.
+    /// Extensions available only in a specific WebGL version.
     Specific(WebGLVersion),
 }

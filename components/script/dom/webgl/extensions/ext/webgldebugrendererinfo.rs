@@ -6,7 +6,7 @@ use dom_struct::dom_struct;
 use js::context::JSContext;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 
-use super::{WebGLExtension, WebGLExtensionSpec, WebGLExtensions};
+use super::{WebGLExtension, WebGLExtensionAvailability, WebGLExtensions};
 use crate::dom::bindings::codegen::Bindings::WEBGLDebugRendererInfoBinding::WEBGLDebugRendererInfoConstants;
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::DomRoot;
@@ -31,8 +31,8 @@ impl WebGLExtension for WEBGLDebugRendererInfo {
         reflect_dom_object(cx, Box::new(Self::new_inherited()), &*ctx.global())
     }
 
-    fn spec() -> WebGLExtensionSpec {
-        WebGLExtensionSpec::All
+    fn availability() -> WebGLExtensionAvailability {
+        WebGLExtensionAvailability::All
     }
 
     fn is_supported(_ext: &WebGLExtensions) -> bool {
