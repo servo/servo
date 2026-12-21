@@ -237,7 +237,6 @@ pub(crate) fn create_a_new_browsing_context_and_document(
 
     // Step 24. Completely finish loading document.
     document.completely_finish_loading();
-    document.notify_embedder_of_load_completion();
 
     // Step 25. Return browsingContext and document.
     document

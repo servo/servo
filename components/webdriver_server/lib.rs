@@ -28,8 +28,8 @@ use cookie::{CookieBuilder, Expiration, SameSite};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, unbounded};
 use embedder_traits::{
     CustomHandlersAutomationMode, EventLoopWaker, ImeEvent, InputEvent, JSValue,
-    JavaScriptEvaluationError, JavaScriptEvaluationResultSerializationError, NewWindowTypeHint,
-    WebDriverCommandMsg, WebDriverFrameId, WebDriverJSResult, WebDriverLoadStatus,
+    JavaScriptEvaluationError, JavaScriptEvaluationResultSerializationError, LoadStatus,
+    NewWindowTypeHint, WebDriverCommandMsg, WebDriverFrameId, WebDriverJSResult,
     WebDriverLoadStatusMessage, WebDriverScriptCommand,
 };
 use euclid::{Point2D, Rect, Size2D};
@@ -774,14 +774,13 @@ impl Handler {
     /// Manages [`Self::navigating_webviews`] based on [`WebDriverLoadStatusMessage`].
     fn handle_load_status(&mut self, message: WebDriverLoadStatusMessage) {
         match message.status {
-            WebDriverLoadStatus::NavigationStart => {
+            LoadStatus::Started => {
                 self.navigating_webviews.insert(message.webview_id);
             },
-            WebDriverLoadStatus::NavigationStop |
-            WebDriverLoadStatus::Complete |
-            WebDriverLoadStatus::Blocked => {
+            LoadStatus::Stopped | LoadStatus::Complete => {
                 self.navigating_webviews.remove(&message.webview_id);
             },
+            LoadStatus::HeadParsed => {},
         }
     }
 

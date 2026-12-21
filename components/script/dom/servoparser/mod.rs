@@ -1385,8 +1385,6 @@ impl ParserContext {
 
         document.set_current_parser(None, SetParserReason::AboutBlankComplete);
         document.finish_load(LoadType::PageSource(self.url.clone()), cx);
-
-        document.notify_embedder_of_load_completion();
     }
 
     /// Implements parts of

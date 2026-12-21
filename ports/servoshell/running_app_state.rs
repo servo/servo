@@ -33,8 +33,8 @@ use servo::{
     EmbedderControl, EmbedderControlId, EventLoopWaker, GenericSender, InputEvent, InputEventId,
     InputEventResult, JSValue, LoadStatus, PermissionRequest, PrefValue, Preferences,
     ScreenshotCaptureError, Servo, ServoDelegate, ServoError, UserContentManager,
-    WebDriverCommandMsg, WebDriverJSResult, WebDriverLoadStatus, WebDriverLoadStatusMessage,
-    WebDriverScriptCommand, WebDriverSenders, WebView, WebViewDelegate, WebViewId,
+    WebDriverCommandMsg, WebDriverJSResult, WebDriverLoadStatusMessage, WebDriverScriptCommand,
+    WebDriverSenders, WebView, WebViewDelegate, WebViewId,
 };
 use url::Url;
 
@@ -852,7 +852,7 @@ impl WebViewDelegate for RunningAppState {
                 {
                     let _ = sender.send(WebDriverLoadStatusMessage {
                         webview_id: webview.id(),
-                        status: WebDriverLoadStatus::Blocked,
+                        status: LoadStatus::Stopped,
                     });
                 };
             }

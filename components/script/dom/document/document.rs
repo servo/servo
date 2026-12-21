@@ -26,8 +26,7 @@ use data_url::mime::Mime;
 use devtools_traits::ScriptToDevtoolsControlMsg;
 use dom_struct::dom_struct;
 use embedder_traits::{
-    AllowOrDeny, AnimationState, CustomHandlersAutomationMode, EmbedderMsg, Image, LoadStatus,
-    Theme,
+    AllowOrDeny, AnimationState, CustomHandlersAutomationMode, EmbedderMsg, Image, Theme,
 };
 use encoding_rs::{Encoding, UTF_8};
 use html5ever::{LocalName, QualName, local_name, ns};
@@ -1639,16 +1638,6 @@ impl Document {
             .map(|element| DomRoot::from_ref(&**element))
     }
 
-    pub(crate) fn notify_embedder_of_load_completion(&self) {
-        if self.window().is_top_level() && !self.loader().aborted() {
-            self.send_to_embedder(EmbedderMsg::NotifyLoadStatusChanged(
-                self.webview_id(),
-                LoadStatus::Complete,
-            ));
-            self.maybe_fetch_fallback_favicon();
-        }
-    }
-
     /// Set the `readyState` of this [`Document`] to `loading` for the purposes of the
     /// "initialize a document object" part of the specification.
     ///
@@ -1668,10 +1657,6 @@ impl Document {
 
         if self.window.is_top_level() {
             let webview_id = self.webview_id();
-            self.send_to_embedder(EmbedderMsg::NotifyLoadStatusChanged(
-                webview_id,
-                LoadStatus::Started,
-            ));
             self.send_to_embedder(EmbedderMsg::Status(webview_id, None));
             self.send_to_embedder(EmbedderMsg::SetFavicon(webview_id, None));
         }
@@ -1700,10 +1685,6 @@ impl Document {
         match state {
             DocumentReadyState::Loading => {},
             DocumentReadyState::Complete => {
-                // This isn't part of the specification, but it's useful to have it here to
-                // avoid code duplication.
-                self.notify_embedder_of_load_completion();
-
                 // Step 3.2: If readinessValue is "complete", and document's load timing info's
                 // DOM complete time is 0, then set document's load timing info's DOM complete
                 // time to now.
@@ -3253,6 +3234,10 @@ impl Document {
                 aborted,
                 initial_about_blank: self.is_initial_about_blank.get(),
             });
+
+        if !aborted {
+            self.maybe_fetch_fallback_favicon();
+        }
     }
 
     pub(crate) fn set_current_parser(&self, script: Option<&ServoParser>, reason: SetParserReason) {

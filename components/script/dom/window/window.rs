@@ -26,7 +26,7 @@ use cssparser::SourceLocation;
 use dom_struct::dom_struct;
 use embedder_traits::user_contents::UserScript;
 use embedder_traits::{
-    AlertResponse, ConfirmResponse, EmbedderMsg, LoadStatus, PromptResponse, ScriptToEmbedderChan,
+    AlertResponse, ConfirmResponse, EmbedderMsg, PromptResponse, ScriptToEmbedderChan,
     SimpleDialogRequest, Theme, UntrustedNodeAddress, ViewportDetails,
 };
 use euclid::{Point2D, Rect, Scale, Size2D, Vector2D};
@@ -938,7 +938,6 @@ impl Window {
     fn stop_loading(&self, cx: &mut JSContext) {
         // 1. Let document be navigable's active document.
         let document = self.Document();
-        let was_loading = document.ReadyState() != DocumentReadyState::Complete;
 
         // 2. If document's unload counter is 0, and navigable's ongoing navigation is a navigation
         // ID, then set the ongoing navigation for navigable to null.
@@ -957,13 +956,6 @@ impl Window {
         // frames need to be notified that this frame is no longer blocking the load.
         // See <https://github.com/whatwg/html/issues/10252>.
         document.notify_constellation_that_load_finished(true /* aborted */);
-
-        if self.is_top_level() && was_loading {
-            self.send_to_embedder(EmbedderMsg::NotifyLoadStatusChanged(
-                self.webview_id(),
-                LoadStatus::Stopped,
-            ));
-        }
     }
 
     /// <https://html.spec.whatwg.org/multipage/#destroy-a-top-level-traversable>
