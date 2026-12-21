@@ -169,9 +169,9 @@ impl AttrMethods<crate::DomTypeHolder> for Attr {
 }
 
 impl Attr {
-    /// Used to swap the attribute's value without triggering mutation events
-    pub(crate) fn swap_value(&self, value: &mut AttrValue) {
-        mem::swap(&mut *self.value.borrow_mut(), value);
+    /// Used to replace the attribute's value without triggering mutation events
+    pub(crate) fn replace_value(&self, value: AttrValue) -> AttrValue {
+        mem::replace(&mut *self.value.borrow_mut(), value)
     }
 
     pub(crate) fn identifier(&self) -> &AttrIdentifier {
