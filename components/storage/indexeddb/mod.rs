@@ -2545,6 +2545,7 @@ mod tests {
     use servo_base::generic_channel;
     use servo_base::threadpool::ThreadPool;
     use servo_url::ImmutableOrigin;
+    use servo_url::origin::Scheme;
     use storage_traits::indexeddb::{IndexedDBTxnMode, KeyPath};
     use url::Host;
 
@@ -2553,7 +2554,7 @@ mod tests {
 
     fn test_origin() -> ImmutableOrigin {
         ImmutableOrigin::Tuple(
-            "test_origin".to_string(),
+            Scheme::Other("test_origin".to_string()),
             Host::Domain("localhost".to_string()),
             80,
         )
