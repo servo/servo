@@ -428,7 +428,8 @@ pub(crate) fn follow_hyperlink(
     };
     let (maybe_chosen, history_handling) = match target_attribute_value {
         Some(name) => {
-            let (maybe_chosen, window_open_type) = source.choose_a_navigable(cx, &name, noopener);
+            let (maybe_chosen, window_open_type) =
+                source.choose_a_navigable(cx, &source, &name, noopener);
             let history_handling = if window_open_type != WindowOpenType::ExistingOrNone {
                 NavigationHistoryBehavior::Replace
             } else {
