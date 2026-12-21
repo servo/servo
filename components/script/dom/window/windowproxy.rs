@@ -48,6 +48,7 @@ use script_bindings::codegen::GenericBindings::WindowBinding::{
     self, GetProtoObject, WindowMethods,
 };
 use script_bindings::conversions::jsid_to_string;
+use script_bindings::dom::MutNullableDom;
 use script_bindings::domstring::TracedDOMString;
 use script_bindings::js::{GetPropertyKeys, JS_GetOwnPropertyDescriptorById};
 use script_bindings::proxyhandler::{
@@ -94,7 +95,9 @@ use crate::dom::node::node::NodeTraits;
 use crate::dom::window::Window;
 use crate::event_loop::script_thread::ScriptThread;
 use crate::event_loop::script_window_proxies::ScriptWindowProxies;
-use crate::navigation::navigate;
+use crate::navigation::{
+    SourceSnapshotParams, allowed_by_sandbox_to_navigate, navigate, snapshot_source_snapshot_params,
+};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum WindowOpenType {
@@ -175,6 +178,9 @@ pub(crate) struct WindowProxy {
     /// The window proxies the script thread knows.
     #[conditional_malloc_size_of]
     script_window_proxies: Rc<ScriptWindowProxies>,
+
+    /// <https://html.spec.whatwg.org/multipage/#one-permitted-sandboxed-navigator>
+    permitted_sandbox_navigator: MutNullableDom<WindowProxy>,
 }
 
 impl WindowProxy {
@@ -207,6 +213,7 @@ impl WindowProxy {
             creator_url: creator.url,
             creator_origin: creator.origin,
             script_window_proxies: ScriptThread::window_proxies(),
+            permitted_sandbox_navigator: Default::default(),
         }
     }
 
@@ -337,6 +344,14 @@ impl WindowProxy {
                 .init_reflector::<WindowProxy>(js_proxy.get());
             DomRoot::from_ref(&*Box::into_raw(window_proxy))
         }
+    }
+
+    pub(crate) fn permitted_sandbox_navigator(&self) -> Option<DomRoot<WindowProxy>> {
+        self.permitted_sandbox_navigator.get()
+    }
+
+    pub(crate) fn is_top_level(&self) -> bool {
+        self.parent.is_none()
     }
 
     /// <https://html.spec.whatwg.org/multipage/#creating-a-new-top-level-traversable>
@@ -651,9 +666,9 @@ impl WindowProxy {
 
                 // Step 15.5 Otherwise, navigate targetNavigable to urlRecord using sourceDocument,
                 // with referrerPolicy set to referrerPolicy and exceptionsEnabled set to true.
-                // FIXME: exceptionsEnabled not used.
-                let mut load_data =
-                    target_window.load_data_for_document(url_record, source_document.pipeline_id());
+                let mut load_data = source_document
+                    .window()
+                    .load_data_for_document(url_record, source_document.pipeline_id());
                 load_data.referrer = referrer;
                 load_data.referrer_policy = referrer_policy;
                 load_data.has_trustworthy_ancestor_origin = has_trustworthy_ancestor_origin;
@@ -661,10 +676,11 @@ impl WindowProxy {
                 navigate(
                     cx,
                     target_window,
+                    Some(&*source_document),
                     NavigationHistoryBehavior::Replace,
                     false,
                     load_data,
-                );
+                )?;
             }
         } else {
             // Step 16. Otherwise:
@@ -672,17 +688,19 @@ impl WindowProxy {
             // to urlRecord using sourceDocument, with referrerPolicy set to referrerPolicy
             // and exceptionsEnabled set to true.
             if let Some(url_record) = url_record {
-                let mut load_data =
-                    target_window.load_data_for_document(url_record, target_window.pipeline_id());
+                let mut load_data = source_document
+                    .window()
+                    .load_data_for_document(url_record, source_document.pipeline_id());
                 load_data.referrer = referrer;
                 load_data.referrer_policy = referrer_policy;
                 navigate(
                     cx,
                     target_window,
+                    Some(&*source_document),
                     NavigationHistoryBehavior::Push,
                     false,
                     load_data,
-                );
+                )?;
             }
         }
 
@@ -809,7 +827,7 @@ impl WindowProxy {
         let sandboxing_flag_set = current_document.active_sandboxing_flag_set();
         let propagate_sandbox = sandboxing_flag_set
             .contains(SandboxingFlagSet::SANDBOX_PROPOGATES_TO_AUXILIARY_BROWSING_CONTEXTS_FLAG);
-        let sandboxing_flag_set = if propagate_sandbox {
+        let new_sandboxing_flag_set = if propagate_sandbox {
             sandboxing_flag_set
         } else {
             SandboxingFlagSet::empty()
@@ -828,25 +846,34 @@ impl WindowProxy {
                 true,
                 target_name,
                 &current_document,
-                sandboxing_flag_set,
+                new_sandboxing_flag_set,
             )
         } else {
             // Substep 8. Otherwise:
             // Substep 8.1. Set chosen to the result of creating a new top-level traversable given
             // currentNavigable's active browsing context, targetName, and currentNavigable.
             // TODO: instead of the boolean, pass the browsing context here
-            current_navigable.creating_a_new_top_level_traversable(
+            let chosen = current_navigable.creating_a_new_top_level_traversable(
                 cx,
                 false,
                 target_name,
                 &current_document,
-                sandboxing_flag_set,
-            )
+                new_sandboxing_flag_set,
+            );
 
             // Substep 8.2. If sandboxingFlagSet's sandboxed navigation browsing context flag is set,
             // then set chosen's active browsing context's one permitted sandboxed navigator
             // to currentNavigable's active browsing context.
-            // TODO
+            if sandboxing_flag_set
+                .contains(SandboxingFlagSet::SANDBOXED_NAVIGATION_BROWSING_CONTEXT_FLAG) &&
+                let Some(ref chosen) = chosen
+            {
+                chosen
+                    .permitted_sandbox_navigator
+                    .set(Some(current_navigable));
+            }
+
+            chosen
         };
 
         // Substep 10. Set chosen's is created by web content to true.
@@ -861,11 +888,12 @@ impl WindowProxy {
     /// <https://html.spec.whatwg.org/multipage/#find-a-navigable-by-target-name>
     fn find_navigable_by_target_name(&self, name: &DOMString) -> Option<DomRoot<WindowProxy>> {
         // Step 1. Let currentDocument be currentNavigable's active document.
-        //
+        let current_document = self.document();
+
         // Step 2. Let sourceSnapshotParams be the result of snapshotting source snapshot
         // params given currentDocument.
-        // TODO: This is unimplemented.
-        //
+        let source_snapshot_params = snapshot_source_snapshot_params(current_document.as_deref());
+
         // Step 3. Let subtreesToSearch be an implementation-defined choice of one of the
         // following:
         //     - « currentNavigable's traversable navigable, currentNavigable »
@@ -891,9 +919,11 @@ impl WindowProxy {
             // Step 4.1. Let documentToSearch be subtreeToSearch's active document.
             // Step 4.2. For each navigable of the inclusive descendant navigables of
             // documentToSearch:
-            if let Some(result) =
-                subtree_to_search.find_navigable_by_target_name_in_descendants(name)
-            {
+            if let Some(result) = subtree_to_search.find_navigable_by_target_name_in_descendants(
+                name,
+                self,
+                &source_snapshot_params,
+            ) {
                 return Some(result);
             }
         }
@@ -939,7 +969,11 @@ impl WindowProxy {
             // navigable given sourceSnapshotParams, then optionally continue.
             // Step 7.3.3 If navigable's target name is name, then return navigable.
             // These steps are handled by `find_navigable_by_target_name_in_descendants`.
-            if let Some(result) = window_proxy.find_navigable_by_target_name_in_descendants(name) {
+            if let Some(result) = window_proxy.find_navigable_by_target_name_in_descendants(
+                name,
+                self,
+                &source_snapshot_params,
+            ) {
                 return Some(result);
             }
         }
@@ -952,6 +986,8 @@ impl WindowProxy {
     fn find_navigable_by_target_name_in_descendants(
         &self,
         name: &DOMString,
+        source: &WindowProxy,
+        source_snapshot_params: &SourceSnapshotParams,
     ) -> Option<DomRoot<WindowProxy>> {
         // Never traverse or return a `WindowProxy` with a discarded browsing context.
         if self.is_browsing_context_discarded() {
@@ -960,7 +996,9 @@ impl WindowProxy {
 
         // Step 4.2.1 If currentNavigable is not allowed by sandboxing to navigate
         // navigable given sourceSnapshotParams, then optionally continue.
-        // TODO: This is unimplemented.
+        if !allowed_by_sandbox_to_navigate(source, self, source_snapshot_params) {
+            return None;
+        }
 
         // Step 4.2.2. If navigable's target name is name, then return navigable.
         if self.get_name() == *name {
@@ -975,7 +1013,11 @@ impl WindowProxy {
                 .and_then(|browsing_context_id| {
                     self.script_window_proxies
                         .find_window_proxy(browsing_context_id)?
-                        .find_navigable_by_target_name_in_descendants(name)
+                        .find_navigable_by_target_name_in_descendants(
+                            name,
+                            source,
+                            source_snapshot_params,
+                        )
                 })
         })
     }

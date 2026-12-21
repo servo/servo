@@ -349,9 +349,10 @@ impl RefreshRedirectDue {
             return;
         }
         let load_data = window.load_data_for_document(self.url, window.pipeline_id());
-        navigate(
+        let _ = navigate(
             cx,
             window,
+            Some(&*window.Document()),
             NavigationHistoryBehavior::Replace,
             false,
             load_data,
