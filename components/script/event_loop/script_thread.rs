@@ -1938,6 +1938,7 @@ impl ScriptThread {
                 self.handle_css_error_reporting(pipeline_id, filename, line, column, msg)
             },
             ScriptThreadMessage::Reload(pipeline_id) => self.handle_reload(cx, pipeline_id),
+            ScriptThreadMessage::Stop(pipeline_id) => self.handle_stop(cx, pipeline_id),
             ScriptThreadMessage::Resize(id, size, size_type) => {
                 self.handle_resize_message(id, size, size_type);
             },
@@ -4592,9 +4593,14 @@ impl ScriptThread {
     }
 
     fn handle_reload(&self, cx: &mut JSContext, pipeline_id: PipelineId) {
-        let window = self.documents.borrow().find_window(pipeline_id);
-        if let Some(window) = window {
+        if let Some(window) = self.documents.borrow().find_window(pipeline_id) {
             window.Location(cx).reload_without_origin_check(cx, &window);
+        }
+    }
+
+    fn handle_stop(&self, cx: &mut JSContext, pipeline_id: PipelineId) {
+        if let Some(window) = self.documents.borrow().find_window(pipeline_id) {
+            window.stop_loading(cx);
         }
     }
 

@@ -1472,6 +1472,9 @@ where
             EmbedderToConstellationMessage::Reload(webview_id) => {
                 self.handle_reload_msg(webview_id);
             },
+            EmbedderToConstellationMessage::Stop(webview_id) => {
+                self.handle_stop_message(webview_id);
+            },
             EmbedderToConstellationMessage::LogEntry(event_loop_id, thread_name, entry) => {
                 self.handle_log_entry(event_loop_id, thread_name, entry);
             },
@@ -5383,6 +5386,31 @@ where
         ) {
             self.set_webview_load_status(webview_id, LoadStatus::Stopped);
         }
+    }
+
+    #[servo_tracing::instrument(skip_all)]
+    fn handle_stop_message(&mut self, webview_id: WebViewId) {
+        let browsing_context_id = BrowsingContextId::from(webview_id);
+        let pipeline_id = match self.browsing_contexts.get(&browsing_context_id) {
+            Some(browsing_context) => browsing_context.pipeline_id,
+            None => {
+                return warn!("Got stop event after closure in {webview_id:?}",);
+            },
+        };
+
+        if let Some(webview) = self.webviews.get_mut(&webview_id) {
+            for change in webview.remove_all_pending_changes() {
+                self.close_pipeline(change.new_pipeline_id, DiscardBrowsingContext::No);
+            }
+        };
+
+        self.send_message_to_pipeline(
+            pipeline_id,
+            ScriptThreadMessage::Stop(pipeline_id),
+            "Got stop event after closure",
+        );
+
+        self.finish_webview_navigation_if_idle(webview_id, true /* aborted */);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#window-post-message-steps>

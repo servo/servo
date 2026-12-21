@@ -610,6 +610,13 @@ impl WebView {
             .send(EmbedderToConstellationMessage::Reload(self.id()))
     }
 
+    /// Stop any frame load that is happening in this  [`WebView`].
+    pub fn stop(&self) {
+        self.servo()
+            .constellation_proxy()
+            .send(EmbedderToConstellationMessage::Stop(self.id()))
+    }
+
     /// Whether or not this [`WebView`] can go backward in its navigation history.
     ///
     /// This is `false` if the currently active page is the oldest entry in the

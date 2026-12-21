@@ -22,7 +22,7 @@ use hyper::body::{Bytes, Incoming};
 use hyper::{Request as HyperRequest, Response as HyperResponse};
 use image::RgbaImage;
 use itertools::Itertools;
-use net::test_util::{make_body, make_server, replace_host_table};
+use net::test_util::{make_body, make_never_ending_body, make_server, replace_host_table};
 use servo::JSValue::Boolean;
 use servo::profile_traits::mem::MemoryReportResult;
 use servo::{
@@ -230,6 +230,66 @@ fn test_create_webview_http_custom_host() {
     let url = webview.url();
     assert!(url.is_some());
     assert_eq!(url.unwrap(), custom_url.into_url());
+}
+
+#[test]
+fn test_stop_navigation_in_webview() {
+    let servo_test = ServoTest::new();
+
+    let handler =
+        move |request: HyperRequest<Incoming>,
+              response: &mut HyperResponse<BoxBody<Bytes, hyper::Error>>| {
+            if request.uri().path() == "/hang.js" {
+                *response.body_mut() = make_never_ending_body();
+                return;
+            }
+
+            response.headers_mut().insert(
+                http::header::CONTENT_TYPE,
+                HeaderValue::from_static("text/html"),
+            );
+            *response.body_mut() = make_body(
+                b"<!DOCTYPE html> \
+                    <div id=\"expected\">expected</div> \
+                    <script src=\"hang.js\"></script> \
+                    <div id=\"unexpected\">expected</div> \
+                "
+                .to_vec(),
+            );
+        };
+    let (server, url) = make_server(handler);
+
+    let delegate = Rc::new(WebViewDelegateImpl::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .delegate(delegate.clone())
+        .url(url.as_url().clone())
+        .build();
+
+    servo_test.spin(|| webview.load_status() != LoadStatus::HeadParsed);
+    webview.stop();
+    servo_test.spin(|| webview.load_status() != LoadStatus::Stopped);
+
+    // The content of the page up to the `<script>` tag should be processed.
+    assert_eq!(
+        evaluate_javascript(
+            &servo_test,
+            webview.clone(),
+            "document.getElementById('expected') != undefined"
+        ),
+        Ok(JSValue::Boolean(true))
+    );
+
+    // The content of the page after the `<script>` tag should not be processed.
+    assert_eq!(
+        evaluate_javascript(
+            &servo_test,
+            webview.clone(),
+            "document.getElementById('unexpected') == undefined"
+        ),
+        Ok(JSValue::Boolean(true))
+    );
+
+    let _ = server.close();
 }
 
 #[test]
