@@ -354,7 +354,6 @@ impl Canvas {
             .to_lowercase()
             .as_str()
         {
-            
             "vello_cpu" => Some(Self::VelloCPU(CanvasData::new(canvas_id, size, paint_api))),
             // Preserve the historical behavior of falling back to vello_cpu
             // for empty or unknown values.
