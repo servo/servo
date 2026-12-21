@@ -215,7 +215,7 @@ impl ImmutableOrigin {
 
         if let ImmutableOrigin::Tuple(scheme, host, _) = self {
             // 3. If origin’s scheme is either "https" or "wss", return "Potentially Trustworthy"
-            if *scheme == Scheme::Http || *scheme == Scheme::Wss {
+            if *scheme == Scheme::Https || *scheme == Scheme::Wss {
                 return true;
             }
 
