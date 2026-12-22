@@ -1009,28 +1009,6 @@ impl PaintTimingInfo {
         }
     }
 
-    /// <https://www.w3.org/TR/paint-timing/#dom-painttimingmixin-painttime>
-    pub fn paint_time(&self) -> CrossProcessInstant {
-        // The `paintTime` attribute's getter step is to return this's paint
-        // timing info's rendering update end time.
-        self.rendering_update_end_time
-    }
-
-    /// <https://www.w3.org/TR/paint-timing/#dom-painttimingmixin-presentationtime>
-    pub fn presentation_time(&self) -> Option<CrossProcessInstant> {
-        // The `presentationTime` attribute's getter step, if it exists, is to
-        // return this's paint timing info's implementation-defined
-        // presentation time.
-        self.implementation_defined_presentation_time
-    }
-
-    /// <https://www.w3.org/TR/paint-timing/#default-paint-timestamp>
-    pub fn default_paint_timestamp(&self) -> CrossProcessInstant {
-        // Return paintTimingInfo's implementation-defined presentation time if
-        // it is non-null, otherwise paintTimingInfo's rendering update end time.
-        self.implementation_defined_presentation_time
-            .unwrap_or(self.rendering_update_end_time)
-    }
 }
 
 /// A data structure which stores `Paint`-side information about

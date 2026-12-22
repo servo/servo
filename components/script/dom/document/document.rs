@@ -4011,7 +4011,12 @@ impl Document {
         let metrics = self.interactive_time.borrow();
         let entry = match event {
             PaintMetricEvent::FirstPaint(paint_timing_info, first_reflow) => {
-                metrics.set_first_paint(paint_timing_info.default_paint_timestamp(), first_reflow);
+                metrics.set_first_paint(
+                    paint_timing_info
+                        .implementation_defined_presentation_time
+                        .unwrap_or(paint_timing_info.rendering_update_end_time),
+                    first_reflow,
+                );
                 DomRoot::upcast::<PerformanceEntry>(PerformancePaintTiming::new(
                     cx,
                     self.window.as_global_scope(),
@@ -4021,7 +4026,9 @@ impl Document {
             },
             PaintMetricEvent::FirstContentfulPaint(paint_timing_info, first_reflow) => {
                 metrics.set_first_contentful_paint(
-                    paint_timing_info.default_paint_timestamp(),
+                    paint_timing_info
+                        .implementation_defined_presentation_time
+                        .unwrap_or(paint_timing_info.rendering_update_end_time),
                     first_reflow,
                 );
                 DomRoot::upcast::<PerformanceEntry>(PerformancePaintTiming::new(
@@ -4037,8 +4044,12 @@ impl Document {
                     warn!("Received LCP paint metric for unknown candidate: {id:?}");
                     return;
                 };
-                metrics
-                    .set_largest_contentful_paint(id, paint_timing_info.default_paint_timestamp());
+                metrics.set_largest_contentful_paint(
+                    id,
+                    paint_timing_info
+                        .implementation_defined_presentation_time
+                        .unwrap_or(paint_timing_info.rendering_update_end_time),
+                );
                 DomRoot::upcast::<PerformanceEntry>(LargestContentfulPaint::new(
                     cx,
                     self.window.as_global_scope(),
