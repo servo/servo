@@ -702,6 +702,7 @@ impl ReplacedContents {
         &self,
         style: &ComputedValues,
         padding_border_sums: &LogicalVec2<Au>,
+        target_writing_mode: WritingMode,
     ) -> Option<AspectRatio> {
         if matches!(self.kind, ReplacedContentKind::Audio) {
             // This isn't specified, but other browsers don't support `aspect-ratio` on `<audio>`.
@@ -714,9 +715,13 @@ impl ReplacedContents {
             // Note that the broken image icon *does* affect the content size of the image
             // though as we want the image to be as big as the icon if the size was not specified
             // in the style.
-            style.preferred_aspect_ratio(None, padding_border_sums)
+            style.preferred_aspect_ratio(None, padding_border_sums, target_writing_mode)
         } else {
-            style.preferred_aspect_ratio(self.natural_size.ratio, padding_border_sums)
+            style.preferred_aspect_ratio(
+                self.natural_size.ratio,
+                padding_border_sums,
+                target_writing_mode,
+            )
         }
     }
 
@@ -773,22 +778,22 @@ impl ReplacedContents {
         layout_context: &LayoutContext,
         containing_block_for_children: &ContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
+        target_writing_mode: WritingMode,
         base: &LayoutBoxBase,
         lazy_block_size: &LazySize,
     ) -> IndependentFormattingContextLayoutResult {
-        let writing_mode = base.style.writing_mode;
         let inline_size = containing_block_for_children.inline_size();
         let content_block_size = self.content_size(
             LogicalAxis::Block,
             preferred_aspect_ratio,
             &|| SizeConstraint::Definite(inline_size),
-            &|| self.fallback_block_size(writing_mode),
+            &|| self.fallback_block_size(target_writing_mode),
         );
         let size = LogicalVec2 {
             inline: inline_size,
             block: lazy_block_size.resolve(|| content_block_size),
         }
-        .to_physical_size(writing_mode);
+        .to_physical_size(target_writing_mode);
         IndependentFormattingContextLayoutResult {
             baselines: Default::default(),
             collapsible_margins_in_children: CollapsedBlockMargins::zero(),
@@ -823,7 +828,7 @@ impl ComputeInlineContentSizes for ReplacedContents {
             LogicalAxis::Inline,
             constraint_space.preferred_aspect_ratio,
             &|| constraint_space.maybe_quirky_block_size,
-            &|| self.fallback_inline_size(constraint_space.style.writing_mode),
+            &|| self.fallback_inline_size(constraint_space.containing_block_writing_mode),
         );
         InlineContentSizesResult {
             sizes: inline_content_size.into(),

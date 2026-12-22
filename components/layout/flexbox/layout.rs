@@ -1820,6 +1820,7 @@ impl FlexItem<'_> {
                         .tentative_block_content_size(
                             self.preferred_aspect_ratio,
                             inline_stretch_size,
+                            containing_block.style.writing_mode,
                         );
                     if let Some(block_content_size) = tentative_block_content_size {
                         SizeConstraint::Definite(self.content_cross_sizes.resolve(
@@ -2192,6 +2193,7 @@ impl FlexItem<'_> {
             flex_context.layout_context,
             SizeConstraint::Definite(block_size),
             self.preferred_aspect_ratio,
+            flex_context.containing_block.style.writing_mode,
         )
     }
 
@@ -2267,15 +2269,9 @@ impl FlexItemBox {
     ) -> FlexItem<'_> {
         let flex_axis = config.flex_axis;
         let style = self.style();
-        let cross_axis_is_item_block_axis = cross_axis_is_item_block_axis(
-            containing_block.style.writing_mode.is_horizontal(),
-            style.writing_mode.is_horizontal(),
-            flex_axis,
-        );
-        let main_axis = if cross_axis_is_item_block_axis {
-            LogicalAxis::Inline
-        } else {
-            LogicalAxis::Block
+        let main_axis_in_container_writing_mode = match flex_axis {
+            FlexAxis::Row => LogicalAxis::Inline,
+            FlexAxis::Column => LogicalAxis::Block,
         };
         let align_self = AlignItems(config.resolve_align_self_for_child(style));
 
@@ -2286,9 +2282,10 @@ impl FlexItemBox {
             preferred_size_computes_to_auto,
         } = content_box_sizes_and_pbm;
 
-        let preferred_aspect_ratio = self
-            .independent_formatting_context
-            .preferred_aspect_ratio(&pbm.padding_border_sums);
+        let preferred_aspect_ratio = self.independent_formatting_context.preferred_aspect_ratio(
+            &pbm.padding_border_sums,
+            containing_block.style.writing_mode,
+        );
         let padding = config.sides_to_flex_relative(pbm.padding);
         let border = config.sides_to_flex_relative(pbm.border);
         let margin = config.sides_to_flex_relative(pbm.margin);
@@ -2336,9 +2333,18 @@ impl FlexItemBox {
         };
 
         let is_table = self.independent_formatting_context.is_table();
+        let cross_axis_is_item_block_axis = cross_axis_is_item_block_axis(
+            containing_block.style.writing_mode.is_horizontal(),
+            style.writing_mode.is_horizontal(),
+            flex_axis,
+        );
         let tentative_cross_content_size = if cross_axis_is_item_block_axis {
             self.independent_formatting_context
-                .tentative_block_content_size(preferred_aspect_ratio, stretch_size.main)
+                .tentative_block_content_size(
+                    preferred_aspect_ratio,
+                    stretch_size.main,
+                    containing_block.style.writing_mode,
+                )
         } else {
             None
         };
@@ -2367,9 +2373,9 @@ impl FlexItemBox {
         // > are definite), converted through the aspect ratio. It is otherwise undefined.
         let transferred_size_suggestion =
             LazyCell::new(|| match (preferred_aspect_ratio, cross_size) {
-                (Some(ratio), SizeConstraint::Definite(cross_size)) => {
-                    Some(ratio.compute_dependent_size(main_axis, cross_size))
-                },
+                (Some(ratio), SizeConstraint::Definite(cross_size)) => Some(
+                    ratio.compute_dependent_size(main_axis_in_container_writing_mode, cross_size),
+                ),
                 _ => None,
             });
 
@@ -2398,12 +2404,20 @@ impl FlexItemBox {
             if cross_axis_is_item_block_axis {
                 // The main axis is the inline axis, so we can get the content size from the normal
                 // preferred widths calculation.
-                let content_sizes =
-                    self.inline_content_sizes(layout_context, cross_size, preferred_aspect_ratio);
+                let content_sizes = self.inline_content_sizes(
+                    layout_context,
+                    cross_size,
+                    preferred_aspect_ratio,
+                    containing_block.style.writing_mode,
+                );
                 if let Some(ratio) = preferred_aspect_ratio {
-                    let transferred_min = ratio.compute_dependent_size(main_axis, min_cross_size);
-                    let transferred_max =
-                        max_cross_size.map(|v| ratio.compute_dependent_size(main_axis, v));
+                    let transferred_min = ratio.compute_dependent_size(
+                        main_axis_in_container_writing_mode,
+                        min_cross_size,
+                    );
+                    let transferred_max = max_cross_size.map(|v| {
+                        ratio.compute_dependent_size(main_axis_in_container_writing_mode, v)
+                    });
                     content_sizes
                         .map(|size| size.clamp_between_extremums(transferred_min, transferred_max))
                 } else {
@@ -2456,8 +2470,13 @@ impl FlexItemBox {
             // > aspect ratio.
             let content_size_suggestion = match preferred_aspect_ratio {
                 Some(ratio) => main_content_sizes.min_content.clamp_between_extremums(
-                    ratio.compute_dependent_size(main_axis, min_cross_size),
-                    max_cross_size.map(|l| ratio.compute_dependent_size(main_axis, l)),
+                    ratio.compute_dependent_size(
+                        main_axis_in_container_writing_mode,
+                        min_cross_size,
+                    ),
+                    max_cross_size.map(|l| {
+                        ratio.compute_dependent_size(main_axis_in_container_writing_mode, l)
+                    }),
                 ),
                 None => main_content_sizes.min_content,
             };
@@ -2729,7 +2748,11 @@ impl FlexItemBox {
         // properties in the block axis.
         let tentative_block_size = self
             .independent_formatting_context
-            .tentative_block_content_size(preferred_aspect_ratio, inline_stretch_size)
+            .tentative_block_content_size(
+                preferred_aspect_ratio,
+                inline_stretch_size,
+                containing_block.style.writing_mode,
+            )
             .map(|tentative_block_content_size| {
                 let block_stretch_size =
                     containing_block.block_stretch_size(pbm_auto_is_zero.block);
@@ -2749,6 +2772,7 @@ impl FlexItemBox {
                     layout_context,
                     tentative_block_size,
                     preferred_aspect_ratio,
+                    containing_block.style.writing_mode,
                 )
             };
             content_box_sizes_and_pbm.content_box_sizes.inline.resolve(
@@ -2806,9 +2830,15 @@ impl FlexItemBox {
         layout_context: &LayoutContext,
         block_size: SizeConstraint,
         preferred_aspect_ratio: Option<AspectRatio>,
+        target_writing_mode: WritingMode,
     ) -> ContentSizes {
         let style = self.independent_formatting_context.style();
-        let constraint_space = ConstraintSpace::new(block_size, style, preferred_aspect_ratio);
+        let constraint_space = ConstraintSpace::new(
+            block_size,
+            style,
+            preferred_aspect_ratio,
+            target_writing_mode,
+        );
         self.independent_formatting_context
             .inline_content_sizes(layout_context, &constraint_space)
             .sizes

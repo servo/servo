@@ -187,8 +187,11 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
                         .height
                         .map(|height| height - pb_sum.block),
                 };
-                let preferred_aspect_ratio =
-                    independent_context.preferred_aspect_ratio(&pbm.padding_border_sums);
+                let containing_block_writing_mode = containing_block.style.writing_mode;
+                let preferred_aspect_ratio = independent_context.preferred_aspect_ratio(
+                    &pbm.padding_border_sums,
+                    containing_block_writing_mode,
+                );
 
                 // TODO: pass min- and max- size
                 let tentative_block_size = content_box_known_dimensions
@@ -199,8 +202,12 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
 
                 // Compute inline size
                 let inline_size = content_box_known_dimensions.width.unwrap_or_else(|| {
-                    let constraint_space =
-                        ConstraintSpace::new(tentative_block_size, style, preferred_aspect_ratio);
+                    let constraint_space = ConstraintSpace::new(
+                        tentative_block_size,
+                        style,
+                        preferred_aspect_ratio,
+                        containing_block_writing_mode,
+                    );
 
                     // TODO: pass min- and max- size
                     let result = independent_context

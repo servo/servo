@@ -6,6 +6,7 @@ use app_units::Au;
 use malloc_size_of_derive::MallocSizeOf;
 use num_traits::Zero;
 use servo_arc::Arc as ServoArc;
+use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
 
 use crate::geom::LogicalVec2;
@@ -26,6 +27,10 @@ pub(crate) struct ConstraintSpace<'a> {
     pub has_quirky_block_size: HasQuirkyBlockSize,
     pub style: &'a ComputedValues,
     pub preferred_aspect_ratio: Option<AspectRatio>,
+    /// The [`WritingMode`] used when calculating [`Self::preferred_aspect_ratio`] and
+    /// [`Self::maybe_quirky_block_size`]. This is the writing mode of the containing block of the
+    /// element we are calculating min-content and max-content inlines sizes for.
+    pub containing_block_writing_mode: WritingMode,
 }
 
 impl<'a> ConstraintSpace<'a> {
@@ -34,12 +39,14 @@ impl<'a> ConstraintSpace<'a> {
         block_size: SizeConstraint,
         style: &'a ComputedValues,
         preferred_aspect_ratio: Option<AspectRatio>,
+        containing_block_writing_mode: WritingMode,
     ) -> Self {
         Self {
             maybe_quirky_block_size: block_size,
             has_quirky_block_size: HasQuirkyBlockSize(false),
             style,
             preferred_aspect_ratio,
+            containing_block_writing_mode,
         }
     }
 
@@ -48,12 +55,14 @@ impl<'a> ConstraintSpace<'a> {
         quirky_block_size: SizeConstraint,
         style: &'a ComputedValues,
         preferred_aspect_ratio: Option<AspectRatio>,
+        containing_block_writing_mode: WritingMode,
     ) -> Self {
         Self {
             maybe_quirky_block_size: quirky_block_size,
             has_quirky_block_size: HasQuirkyBlockSize(true),
             style,
             preferred_aspect_ratio,
+            containing_block_writing_mode,
         }
     }
 }
