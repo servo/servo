@@ -68,10 +68,12 @@ impl CanvasGradientMethods<crate::DomTypeHolder> for CanvasGradient {
             Err(_) => return Err(Error::Syntax(None)),
         };
 
-        self.stops.borrow_mut().push(CanvasGradientStop {
-            offset: (*offset),
-            color,
-        });
+        self.stops
+            .safe_borrow_mut(cx.no_gc())
+            .push(CanvasGradientStop {
+                offset: (*offset),
+                color,
+            });
         Ok(())
     }
 }
