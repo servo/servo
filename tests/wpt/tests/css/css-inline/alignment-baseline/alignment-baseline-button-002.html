@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS alignment-baseline: synthesizing baselines for buttons</title>
+<link rel="author" title="Oriol Brufau" href="obrufau@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#alignment-baseline-property">
+<link rel="help" href="https://drafts.csswg.org/css-inline-3/#baseline-synthesis-box">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/15105">
+<link rel="match" href="alignment-baseline-button-002-ref.html">
+<meta name="assert" content="
+  The text-over baseline of the button is synthesized at the line-over margin edge.
+">
+
+<link rel="stylesheet" href="/fonts/ahem.css">
+<link rel="stylesheet" href="support/alignment-baseline-button.css">
+
+<div id="text">X</div>
+<button style="vertical-align: text-top">
+  <canvas width=1 height=1></canvas>
+</button>
