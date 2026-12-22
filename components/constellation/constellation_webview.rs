@@ -7,7 +7,10 @@ use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use embedder_traits::user_contents::UserContentManagerId;
-use embedder_traits::{InputEvent, MouseLeftViewportEvent, Theme, ViewportDetails};
+use embedder_traits::{
+    InputEvent, MouseButton, MouseButtonAction, MouseLeftViewportEvent, PaintHitTestResult, Theme,
+    ViewportDetails,
+};
 use euclid::Size2D;
 use log::{debug, warn};
 use paint_api::{PaintMessage, PaintProxy};
@@ -103,6 +106,17 @@ pub(crate) struct ConstellationWebView {
     /// ready to take place, at which point the Constellation informs the renderer that it
     /// can start the process of taking the screenshot.
     screenshot_readiness_requests: Vec<ScreenshotReadinessRequest>,
+
+    /// The pipeline that received the latest primary mouse button press and must keep
+    /// receiving mouse events until all buttons are released. This implements implicit
+    /// mouse capture across frames, so a drag started inside an iframe still receives its
+    /// pointermove/pointerup even when the pointer leaves the iframe.
+    mouse_capture_pipeline_id: Option<PipelineId>,
+
+    /// The last hit test result that targeted Self::mouse_capture_pipeline_id. Used
+    /// when the pointer is outside that frame and the paint hit test targets an ancestor
+    /// frame instead.
+    mouse_capture_hit_test: Option<PaintHitTestResult>,
 }
 
 impl ConstellationWebView {
@@ -130,6 +144,8 @@ impl ConstellationWebView {
             has_system_focus: true,
             accessibility_active: false,
             screenshot_readiness_requests: Default::default(),
+            mouse_capture_pipeline_id: None,
+            mouse_capture_hit_test: None,
         }
     }
 
@@ -202,14 +218,59 @@ impl ConstellationWebView {
     /// the event could not be forwarded or true otherwise.
     pub(crate) fn forward_input_event(
         &mut self,
-        event: ConstellationInputEvent,
+        mut event: ConstellationInputEvent,
         pipelines: &FxHashMap<PipelineId, Pipeline>,
         browsing_contexts: &FxHashMap<BrowsingContextId, BrowsingContext>,
     ) -> bool {
-        let Some(pipeline_id) = self.target_pipeline_id_for_input_event(&event, browsing_contexts)
-        else {
-            warn!("Unknown pipeline for input event. Ignoring.");
-            return false;
+        if self
+            .mouse_capture_pipeline_id
+            .is_some_and(|pipeline_id| !pipelines.contains_key(&pipeline_id))
+        {
+            self.mouse_capture_pipeline_id = None;
+            self.mouse_capture_hit_test = None;
+        }
+
+        let is_mouse_move = matches!(event.event.event, InputEvent::MouseMove(_));
+        let is_mouse_button = matches!(event.event.event, InputEvent::MouseButton(_));
+        let (is_primary_down, is_mouse_button_up) = match &event.event.event {
+            InputEvent::MouseButton(mouse_button_event) => (
+                mouse_button_event.action == MouseButtonAction::Down
+                    && mouse_button_event.button == MouseButton::Primary,
+                mouse_button_event.action == MouseButtonAction::Up,
+            ),
+            _ => (false, false),
+        };
+
+        let pipeline_id = if (is_mouse_move || is_mouse_button)
+            && let Some(captured_pipeline_id) = self.mouse_capture_pipeline_id
+        {
+            // A mouse drag stays in the pipeline where the primary button was pressed.
+            // If the pointer moves outside of that frame, the paint hit test targets an
+            // ancestor frame; keep using the last hit test result that landed inside the
+            // captured frame so the drag, especially its final pointerup, is still
+            // delivered there instead of being dropped on the parent frame.
+            let hit_test_is_inside = event
+                .hit_test_result
+                .as_ref()
+                .is_some_and(|hit_test_result| hit_test_result.pipeline_id == captured_pipeline_id);
+            if hit_test_is_inside {
+                self.mouse_capture_hit_test = event.hit_test_result.clone();
+            } else if let Some(hit_test_result) = self.mouse_capture_hit_test.clone() {
+                event.hit_test_result = Some(hit_test_result);
+            }
+            captured_pipeline_id
+        } else {
+            let Some(pipeline_id) =
+                self.target_pipeline_id_for_input_event(&event, browsing_contexts)
+            else {
+                warn!("Unknown pipeline for input event. Ignoring.");
+                return false;
+            };
+            if is_primary_down && let Some(hit_test_result) = event.hit_test_result.clone() {
+                self.mouse_capture_pipeline_id = Some(pipeline_id);
+                self.mouse_capture_hit_test = Some(hit_test_result);
+            }
+            pipeline_id
         };
         let Some(pipeline) = pipelines.get(&pipeline_id) else {
             warn!("Unknown pipeline id {pipeline_id:?} for input event. Ignoring.");
@@ -259,6 +320,9 @@ impl ConstellationWebView {
             update_hovered_browsing_context(Some(pipeline.browsing_context_id), true);
         }
 
+        let release_capture = is_mouse_button_up
+            && self.mouse_capture_pipeline_id.is_some()
+            && event.pressed_mouse_buttons.is_empty();
         let _ = pipeline
             .event_loop
             .send(ScriptThreadMessage::SendInputEvent(
@@ -266,6 +330,11 @@ impl ConstellationWebView {
                 pipeline.id,
                 event,
             ));
+
+        if release_capture {
+            self.mouse_capture_pipeline_id = None;
+            self.mouse_capture_hit_test = None;
+        }
         true
     }
 
