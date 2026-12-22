@@ -419,10 +419,10 @@ impl HTMLIFrameElement {
         );
         load_data.destination = Destination::IFrame;
         load_data.policy_container = Some(window.as_global_scope().policy_container());
-        load_data.srcdoc = String::from(
+        load_data.srcdoc = Some(String::from(
             self.upcast::<Element>()
                 .get_string_attribute(&local_name!("srcdoc")),
-        );
+        ));
 
         self.navigate_an_iframe_or_frame(cx, load_data, mode);
     }
