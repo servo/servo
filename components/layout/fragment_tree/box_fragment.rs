@@ -310,7 +310,8 @@ impl BoxFragment {
         // > margin edge.
         //
         // This applies even if there is no baseline set, so we unconditionally set the value here
-        // and ignore anything that is set via [`Self::with_baselines`].
+        // and ignore anything that is set via [`Self::with_baselines`]. However, buttons are excluded
+        // from this this legacy behavior, see <https://github.com/w3c/csswg-drafts/issues/15105>.
         //
         // Also from <https://drafts.csswg.org/css-align-3/#baseline-export>:
         // > if the position of a scroll container’s first/last baseline is outside its border edge,
@@ -330,7 +331,10 @@ impl BoxFragment {
             if let Some(ref mut baseline) = baselines.first {
                 *baseline = (*baseline).clamp(block_start_border_edge, block_end_border_edge);
             }
-            if is_block_container && *style.get_baseline_source() == BaselineSource::Auto {
+            if is_block_container &&
+                *style.get_baseline_source() == BaselineSource::Auto &&
+                !self.base.flags.contains(FragmentFlags::IS_BUTTON)
+            {
                 let block_end_margin_edge = block_end_border_edge + margin.block_end;
                 baselines.last = Some(block_end_margin_edge);
             } else if let Some(ref mut baseline) = baselines.last {

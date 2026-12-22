@@ -2940,7 +2940,13 @@ impl IndependentFormattingContext {
         let size = pbm_sums.sum() + logical_rect.size;
         let content_baseline = self.pick_baseline(&fragment.baselines());
         let (block_sizes, baseline_offset_in_item, baseline_offset_in_parent) = self
-            .get_block_sizes_and_baseline_offset(layout, size.block, &pbm_sums, content_baseline);
+            .get_block_sizes_and_baseline_offset(
+                layout,
+                size.block,
+                &pbm_sums,
+                content_baseline,
+                fragment.base.flags,
+            );
 
         layout.update_unbreakable_segment_for_new_content(
             &block_sizes,
@@ -2993,22 +2999,33 @@ impl IndependentFormattingContext {
         block_size: Au,
         pbm_sums: &LogicalSides<Au>,
         content_baseline: Option<Au>,
+        flags: FragmentFlags,
     ) -> (LineBlockSizes, Au, Au) {
-        let baseline_offset_in_item = content_baseline
-            .map(|baseline| {
-                let distance_to_block_start = pbm_sums.block_start + baseline;
-                if ifc
-                    .containing_block()
-                    .style
-                    .writing_mode
-                    .contains(WritingMode::LINE_INVERTED)
-                {
-                    block_size - distance_to_block_start
+        let is_line_inverted = ifc
+            .containing_block()
+            .style
+            .writing_mode
+            .contains(WritingMode::LINE_INVERTED);
+        let baseline_offset_in_item = if let Some(baseline) = content_baseline {
+            let distance_to_block_start = pbm_sums.block_start + baseline;
+            if is_line_inverted {
+                block_size - distance_to_block_start
+            } else {
+                distance_to_block_start
+            }
+        } else if flags.contains(FragmentFlags::IS_BUTTON) {
+            // Buttons don't synthesize their baseline from the line-under margin edge as usual.
+            // Use the line-under content edge, matching Blink and WebKit.
+            // See <https://github.com/w3c/csswg-drafts/issues/15105>.
+            block_size -
+                if is_line_inverted {
+                    pbm_sums.block_start
                 } else {
-                    distance_to_block_start
+                    pbm_sums.block_end
                 }
-            })
-            .unwrap_or(block_size);
+        } else {
+            block_size
+        };
         let ascent = baseline_offset_in_item;
         let descent = block_size - ascent;
 
