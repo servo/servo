@@ -86,7 +86,7 @@ mod stacking_context;
 
 pub(crate) use hit_test::{ClosestFragmentSearch, HitTest};
 pub(crate) use paint_timing_handler::{
-    ContainerTimingRootChain, ContainerTimingRoots, PaintTimingHandler,
+    ContainerTimingRootChain, ContainerTimingRoots, ImageRecordId, PaintTimingHandler,
 };
 pub(crate) use stacking_context::*;
 
@@ -764,7 +764,7 @@ impl DisplayListBuilder<'_> {
         state: &TraversalState,
         bounds: LayoutRect,
         clip_rect: LayoutRect,
-        tag: Option<Tag>,
+        id: Option<ImageRecordId>,
         url: Option<ServoUrl>,
         natural_width: Option<Au>,
         natural_height: Option<Au>,
@@ -780,7 +780,7 @@ impl DisplayListBuilder<'_> {
             .cumulative_node_to_root_transform(state.spatial_id);
 
         self.paint_timing_handler.append_image_record(
-            tag,
+            id,
             bounds,
             clip_rect,
             transform,
@@ -1094,11 +1094,15 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
                 if !fragment.showing_broken_image_icon {
                     self.mark_is_contentful();
 
+                    let record_id = fragment.base.tag.map(|tag| ImageRecordId {
+                        node: tag.node,
+                        image_key: fragment.image_record_key,
+                    });
                     self.collect_image_record(
                         state,
                         rect,
                         common.clip_rect,
-                        fragment.base.tag,
+                        record_id,
                         fragment.url.clone(),
                         fragment.natural_width,
                         fragment.natural_height,
@@ -2021,11 +2025,15 @@ impl<'a> BuilderForBoxFragment<'a> {
 
                             let natural_width = Some(Au::from_f32_px(size.width / dppx));
                             let natural_height = Some(Au::from_f32_px(size.height / dppx));
+                            let record_id = self.fragment.base.tag.map(|tag| ImageRecordId {
+                                node: tag.node,
+                                image_key: Some(image_key),
+                            });
                             builder.collect_image_record(
                                 state,
                                 layer.bounds,
                                 layer.common.clip_rect,
-                                self.fragment.base.tag,
+                                record_id,
                                 Some(url),
                                 natural_width,
                                 natural_height,
