@@ -5,7 +5,7 @@
 use dom_struct::dom_struct;
 use js::context::JSContext;
 use js::rust::HandleValue;
-use script_bindings::callback::TracedCallback;
+use script_bindings::callback::{RootedCallback, TracedCallback};
 use script_bindings::reflector::{DomObject, Reflector, reflect_dom_object};
 use strum::AsRefStr;
 
@@ -151,6 +151,15 @@ impl TrustedTypePolicy {
                 },
             },
         }
+    }
+
+    pub(crate) fn create_parser_options(
+        &self,
+        cx: &mut JSContext,
+    ) -> Option<RootedCallback<CreateParserOptionsCallback>> {
+        self.create_parser_options
+            .clone()
+            .map(|create_parser_options| create_parser_options.root(cx))
     }
 
     /// <https://w3c.github.io/trusted-types/dist/spec/#get-trusted-type-policy-value-algorithm>

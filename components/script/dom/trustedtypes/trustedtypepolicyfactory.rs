@@ -9,15 +9,24 @@ use js::context::JSContext;
 use js::conversions::ToJSValConvertible;
 use js::jsval::NullValue;
 use js::rust::HandleValue;
+use script_bindings::callback::ExceptionHandling;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 
 use crate::conversions::Convert;
+use crate::dom::Document;
+use crate::dom::bindings::codegen::Bindings::SanitizerBinding::{
+    SanitizerConfig, SetHTMLUnsafeOptions,
+};
 use crate::dom::bindings::codegen::Bindings::TrustedTypePolicyFactoryBinding::{
     TrustedTypePolicyFactoryMethods, TrustedTypePolicyOptions,
 };
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
 use crate::dom::bindings::codegen::Bindings::WorkerGlobalScopeBinding::WorkerGlobalScopeMethods;
-use crate::dom::bindings::codegen::UnionTypes::TrustedHTMLOrTrustedScriptOrTrustedScriptURLOrString as TrustedTypeOrString;
+use crate::dom::bindings::codegen::UnionTypes::{
+    SanitizerOrSanitizerConfigOrSanitizerPresets, SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
+    TrustedHTMLOrString,
+    TrustedHTMLOrTrustedScriptOrTrustedScriptURLOrString as TrustedTypeOrString,
+};
 use crate::dom::bindings::conversions::root_from_handlevalue;
 use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::inheritance::Castable;
@@ -28,9 +37,13 @@ use crate::dom::csp::CspReporting;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
+use crate::dom::trustedtypes::trustedhtmlparseroptions::TrustedHTMLParserOptions;
 use crate::dom::trustedtypes::trustedscript::TrustedScript;
 use crate::dom::trustedtypes::trustedscripturl::TrustedScriptURL;
-use crate::dom::trustedtypes::trustedtypepolicy::{TrustedType, TrustedTypePolicy};
+use crate::dom::trustedtypes::trustedtypepolicy::{
+    TrustedType, TrustedTypePolicy, create_parser_options_callback_argument,
+    get_sanitizer_config_copy_from_dictionary,
+};
 use crate::dom::types::WorkerGlobalScope;
 use crate::dom::window::Window;
 
@@ -248,12 +261,12 @@ impl TrustedTypePolicyFactory {
         )
     }
 
-    /// <https://w3c.github.io/trusted-types/dist/spec/#process-value-with-a-default-policy-algorithm>
+    /// <https://www.w3.org/TR/trusted-types/#process-value-with-a-default-policy>
     pub(crate) fn process_value_with_default_policy(
         cx: &mut JSContext,
         expected_type: TrustedType,
         global: &GlobalScope,
-        input: DOMString,
+        input: TrustedTypeOrString,
         sink: &str,
     ) -> Fallible<Option<DOMString>> {
         // Step 1: Let defaultPolicy be the value of global’s trusted type policy factory's default policy.
@@ -262,6 +275,7 @@ impl TrustedTypePolicyFactory {
             None => return Ok(None),
             Some(default_policy) => default_policy,
         };
+
         // Step 2: Let policyValue be the result of executing Get Trusted Type policy value,
         // with the following arguments:
         rooted!(&in(cx) let mut trusted_type_name_value = NullValue());
@@ -276,7 +290,7 @@ impl TrustedTypePolicyFactory {
         let policy_value = default_policy.get_trusted_type_policy_value(
             cx,
             expected_type,
-            input,
+            input.convert(),
             arguments,
             false,
         );
@@ -293,8 +307,66 @@ impl TrustedTypePolicyFactory {
         };
         Ok(Some(data_string))
     }
+
+    /// <https://www.w3.org/TR/trusted-types/#get-trusted-type-compliant-input-algorithm>
+    pub(crate) fn get_trusted_type_compliant_input(
+        cx: &mut JSContext,
+        global: &GlobalScope,
+        input: TrustedHTMLOrString,
+        options: SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
+        sink: &str,
+        document_type: Option<DocumentType>,
+        options_from_author: Option<bool>,
+    ) -> Fallible<(DOMString, SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions)> {
+        // > an optional "html" or "xml" documentType (default "html")
+        let document_type = document_type.unwrap_or(DocumentType::Html);
+        // > optional boolean optionsFromAuthor (default true)
+        let options_from_author = options_from_author.unwrap_or(true);
+
+        // Step 1. Let compliantOptions be options.
+        let mut compliant_options = options;
+
+        // Step 2. If documentType is "html":
+        if document_type == DocumentType::Html {
+            // Step 2.1. Set compliantOptions to the result of calling get trusted type compliant parser
+            // options, passing global, options, false, sink, and optionsFromAuthor.
+            compliant_options = Self::get_trusted_type_compliant_parser_options(
+                cx,
+                global,
+                compliant_options,
+                false,
+                sink,
+                options_from_author,
+            )?;
+
+            // Step 2.2. If compliantOptions is an instance of TrustedHTMLParserOptions, return
+            // (stringified input, compliantOptions).
+            if matches!(
+                compliant_options,
+                SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::TrustedHTMLParserOptions(_)
+            ) {
+                let input = match input {
+                    TrustedHTMLOrString::String(string) => string,
+                    TrustedHTMLOrString::TrustedHTML(trusted_html) => {
+                        trusted_html.data().clone().root()
+                    },
+                };
+                return Ok((input, compliant_options));
+            }
+        }
+
+        // Step 3. Let compliantHTML be the result of calling get trusted type compliant string,
+        // passing TrustedHTML, global, input, sink, and "script".
+        // Step 4. If the algorithm threw an error, rethrow the error.
+        let compliant_html =
+            TrustedHTML::get_trusted_type_compliant_string(cx, global, input, sink)?;
+
+        // Step 5. Return (compliantHTML, compliantOptions).
+        Ok((compliant_html, compliant_options))
+    }
+
     /// Step 1 is implemented by the caller
-    /// <https://w3c.github.io/trusted-types/dist/spec/#get-trusted-type-compliant-string-algorithm>
+    /// <https://www.w3.org/TR/trusted-types/#get-trusted-type-compliant-string>
     pub(crate) fn get_trusted_type_compliant_string(
         cx: &mut JSContext,
         expected_type: TrustedType,
@@ -308,50 +380,242 @@ impl TrustedTypePolicyFactory {
         let require_trusted_types = global.call_on_csp_list(|csp_list| {
             csp_list.does_sink_type_require_trusted_types(sink_group, true)
         });
+
         // Step 3: If requireTrustedTypes is false, return stringified input and abort these steps.
         if !require_trusted_types {
             return Ok(input);
         }
+
         // Step 4: Let convertedInput be the result of executing Process value with a default policy
         // with the same arguments as this algorithm.
+        // Step 5: If the algorithm threw an error, rethrow the error and abort the following steps.
         let converted_input = TrustedTypePolicyFactory::process_value_with_default_policy(
             cx,
             expected_type,
             global,
-            input.clone(),
+            TrustedTypeOrString::String(input.clone()),
             sink,
-        );
-        // Step 5: If the algorithm threw an error, rethrow the error and abort the following steps.
-        match converted_input? {
-            // Step 6: If convertedInput is null or undefined, execute the following steps:
-            None => {
-                // Step 6.1: Let disposition be the result of executing Should sink type mismatch violation
-                // be blocked by Content Security Policy? algorithm, passing global,
-                // stringified input as source, sinkGroup and sink.
-                let is_blocked = global.call_on_csp_list(|csp_list| {
+        )?;
+
+        // Step 6: If convertedInput is null or undefined, execute the following steps:
+        let Some(converted_input) = converted_input else {
+            // Step 6.1: Let disposition be the result of executing Should sink type mismatch violation
+            // be blocked by Content Security Policy? algorithm, passing global,
+            // stringified input as source, sinkGroup and sink.
+            let is_blocked = global.call_on_csp_list(|csp_list| {
+                csp_list.should_sink_type_mismatch_violation_be_blocked_by_csp(
+                    cx,
+                    global,
+                    sink,
+                    sink_group,
+                    &input.str(),
+                )
+            });
+
+            // Step 6.2: If disposition is “Allowed”, return stringified input and abort further steps.
+            if !is_blocked {
+                return Ok(input);
+            }
+
+            // Step 6.3: Throw a TypeError and abort further steps.
+            return Err(Error::Type(
+                c"Cannot set value, expected trusted type".to_owned(),
+            ));
+        };
+
+        // Step 7: Assert: convertedInput is an instance of expectedType.
+        // TODO(https://github.com/w3c/trusted-types/issues/566): Implement when spec is resolved
+
+        // Step 8. Return stringified convertedInput.
+        Ok(converted_input)
+    }
+
+    /// <https://www.w3.org/TR/trusted-types/#get-trusted-type-compliant-parser-options>
+    fn get_trusted_type_compliant_parser_options(
+        cx: &mut JSContext,
+        global: &GlobalScope,
+        input: SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions,
+        throw_if_missing: bool,
+        sink: &str,
+        options_from_author: bool,
+    ) -> Fallible<SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions> {
+        // Step 1. If input is an instance of TrustedHTMLParserOptions, return input.
+        let input = match input {
+            SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::TrustedHTMLParserOptions(_) => {
+                return Ok(input);
+            },
+            SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(input) => input,
+        };
+
+        // Step 2. Let requireTrustedTypes be the result of executing Does sink type require trusted
+        // types? algorithm, passing global, "script", and true.
+        let require_trusted_types = global.call_on_csp_list(|csp_list| {
+            csp_list.does_sink_type_require_trusted_types(DEFAULT_SCRIPT_SINK_GROUP, true)
+        });
+
+        // Step 3. If requireTrustedTypes is false, return input.
+        if !require_trusted_types {
+            return Ok(SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(input));
+        }
+
+        // Step 4. Let requirePolicy be throwIfMissing.
+        let mut require_policy = throw_if_missing;
+
+        // Step 5. If optionsFromAuthor is true and input needs vetting, set requirePolicy to true.
+        if options_from_author && Self::needs_vetting(&input) {
+            require_policy = true;
+        };
+
+        // Step 6. Let defaultPolicy be the value of global’s trusted type policy factory’s default policy.
+        let default_policy = global.trusted_types(cx).default_policy.get();
+
+        // Step 7. If defaultPolicy is null:
+        let Some(default_policy) = default_policy else {
+            // Step 7.1. If requirePolicy is true:
+            if require_policy {
+                // Step 7.1.1. Let disposition be the result of executing should sink type mismatch
+                // violation be blocked by content security policy? algorithm, passing global, sink,
+                // "script", and the empty string as source.
+                let disposition = global.call_on_csp_list(|csp_list| {
                     csp_list.should_sink_type_mismatch_violation_be_blocked_by_csp(
                         cx,
                         global,
                         sink,
-                        sink_group,
-                        &input.str(),
+                        DEFAULT_SCRIPT_SINK_GROUP,
+                        "",
                     )
                 });
-                // Step 6.2: If disposition is “Allowed”, return stringified input and abort further steps.
-                if !is_blocked {
-                    Ok(input)
-                } else {
-                    // Step 6.3: Throw a TypeError and abort further steps.
-                    Err(Error::Type(
-                        c"Cannot set value, expected trusted type".to_owned(),
-                    ))
+
+                // Step 7.1.2. If disposition is “Allowed”, return input.
+                if !disposition {
+                    return Ok(
+                        SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(input),
+                    );
                 }
-            },
-            // Step 8: Return stringified convertedInput.
-            Some(converted_input) => Ok(converted_input),
-        }
-        // Step 7: Assert: convertedInput is an instance of expectedType.
-        // TODO(https://github.com/w3c/trusted-types/issues/566): Implement when spec is resolved
+
+                // Step 7.1.3. Throw a TypeError.
+                return Err(Error::Type(
+                    c"Sink type mismatch violation blocked by CSP".to_owned(),
+                ));
+            }
+
+            // Step 7.2. Return input.
+            return Ok(SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(input));
+        };
+
+        // Step 8. Let function be defaultPolicy’s options["createParserOptions"].
+        let function = default_policy.create_parser_options(cx);
+
+        // Step 9. If function is null:
+        let Some(function) = function else {
+            // Step 9.1. If requirePolicy is true:
+            if require_policy {
+                // Step 9.1.1. Let disposition be the result of executing should sink type mismatch
+                // violation be blocked by content security policy? algorithm, passing global, sink,
+                // "script", and the empty string as source.
+                let disposition = global.call_on_csp_list(|csp_list| {
+                    csp_list.should_sink_type_mismatch_violation_be_blocked_by_csp(
+                        cx,
+                        global,
+                        sink,
+                        DEFAULT_SCRIPT_SINK_GROUP,
+                        "",
+                    )
+                });
+
+                // Step 9.1.2. If disposition is “Allowed”, return input.
+                if !disposition {
+                    return Ok(
+                        SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(input),
+                    );
+                }
+
+                // Step 9.1.3. Throw a TypeError.
+                return Err(Error::Type(
+                    c"Sink type mismatch violation blocked by CSP".to_owned(),
+                ));
+            }
+
+            // Step 9.2. Return input.
+            return Ok(SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(input));
+        };
+
+        // Step 10. Let argument be the result of creating a parser options callback argument given
+        // global’s relevant realm and input.
+        let argument = create_parser_options_callback_argument(cx, global.as_window(), &input)?;
+
+        // Step 11. Let policyValue be the result of invoking function with « argument,
+        // "TrustedHTMLParserOptions", sink » and "rethrow".
+        // Step 12. If the algorithm threw an error, rethrow the error and abort the following steps.
+        rooted!(&in(cx) let mut trusted_type_name_value = NullValue());
+        "TrustedHTMLParserOptions".to_jsval(cx, trusted_type_name_value.handle_mut());
+        rooted!(&in(cx) let mut sink_value = NullValue());
+        sink.to_jsval(cx, sink_value.handle_mut());
+        let arguments = vec![trusted_type_name_value.handle(), sink_value.handle()];
+        let policy_value = function.Call__(cx, &argument, arguments, ExceptionHandling::Rethrow)?;
+
+        // Step 13. If policyValue is null or undefined:
+        let Some(policy_value) = policy_value else {
+            // Step 13.1. Let disposition be the result of executing should sink type mismatch
+            // violation be blocked by content security policy? algorithm, passing global, sink,
+            // "script", and the empty string as source.
+            let disposition = global.call_on_csp_list(|csp_list| {
+                csp_list.should_sink_type_mismatch_violation_be_blocked_by_csp(
+                    cx,
+                    global,
+                    sink,
+                    DEFAULT_SCRIPT_SINK_GROUP,
+                    "",
+                )
+            });
+
+            // Step 13.2. If disposition is “Allowed”, return input.
+            if !disposition {
+                return Ok(
+                    SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(input),
+                );
+            }
+
+            // Step 13.3. Throw a TypeError.
+            return Err(Error::Type(
+                c"Sink type mismatch violation blocked by CSP".to_owned(),
+            ));
+        };
+
+        // Step 14. Let runScripts be policyValue["runScripts"], with default false.
+        let run_scripts = policy_value.runScripts;
+
+        // Step 15. Return a new TrustedHTMLParserOptions in global’s relevant realm whose sanitizer
+        // configuration is set to the result of getting a sanitizer configuration from global’s
+        // relevant realm and policyValue, and whose runScripts is set to runScripts.
+        let configuration =
+            get_sanitizer_config_copy_from_dictionary(cx, global.as_window(), &policy_value)?;
+        Ok(
+            SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::TrustedHTMLParserOptions(
+                TrustedHTMLParserOptions::new(cx, run_scripts, configuration, global),
+            ),
+        )
+    }
+
+    /// <https://www.w3.org/TR/trusted-types/#parser-options-need-vetting>
+    fn needs_vetting(options: &SetHTMLUnsafeOptions) -> bool {
+        // > A SetHTMLUnsafeOptions or ParseHTMLUnsafeOptions options needs vetting if options["runScripts"]
+        // > exists and is true, or if options["sanitizer"] exists and is not an empty SanitizerConfig.
+        options.runScripts ||
+            matches!(options.sanitizer.as_ref(), Some(SanitizerOrSanitizerConfigOrSanitizerPresets::SanitizerConfig(sanitizer_config)) if !Self::sanitizer_config_is_empty(sanitizer_config))
+    }
+
+    fn sanitizer_config_is_empty(sanitizer_config: &SanitizerConfig) -> bool {
+        sanitizer_config.attributes.is_none() &&
+            sanitizer_config.comments.is_none() &&
+            sanitizer_config.dataAttributes.is_none() &&
+            sanitizer_config.elements.is_none() &&
+            sanitizer_config.javascriptURLs.is_none() &&
+            sanitizer_config.processingInstructions.is_none() &&
+            sanitizer_config.removeAttributes.is_none() &&
+            sanitizer_config.removeElements.is_none() &&
+            sanitizer_config.removeProcessingInstructions.is_none() &&
+            sanitizer_config.replaceWithChildrenElements.is_none()
     }
 
     /// <https://www.w3.org/TR/trusted-types/#dom-trustedtypepolicyfactory-isscript>
@@ -360,6 +624,22 @@ impl TrustedTypePolicyFactory {
         value: HandleValue,
     ) -> Result<DomRoot<TrustedScript>, ()> {
         root_from_handlevalue::<TrustedScript>(cx, value)
+    }
+}
+
+#[derive(PartialEq)]
+pub(crate) enum DocumentType {
+    Html,
+    Xml,
+}
+
+impl Document {
+    pub(crate) fn document_type(&self) -> DocumentType {
+        if self.is_html_document() {
+            DocumentType::Html
+        } else {
+            DocumentType::Xml
+        }
     }
 }
 

@@ -42,6 +42,10 @@ impl TrustedHTMLParserOptions {
         )
     }
 
+    pub(crate) fn run_scripts(&self) -> bool {
+        self.run_scripts
+    }
+
     pub(crate) fn sanitizer_configuration(&self) -> Option<&SanitizerConfig> {
         self.sanitizer_configuration.as_ref()
     }

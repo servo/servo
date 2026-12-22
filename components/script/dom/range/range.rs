@@ -25,9 +25,12 @@ use crate::dom::bindings::codegen::Bindings::CharacterDataBinding::CharacterData
 use crate::dom::bindings::codegen::Bindings::NodeBinding::NodeMethods;
 use crate::dom::bindings::codegen::Bindings::NodeListBinding::NodeListMethods;
 use crate::dom::bindings::codegen::Bindings::RangeBinding::{RangeConstants, RangeMethods};
+use crate::dom::bindings::codegen::Bindings::SanitizerBinding::SetHTMLUnsafeOptions;
 use crate::dom::bindings::codegen::Bindings::TextBinding::TextMethods;
 use crate::dom::bindings::codegen::Bindings::WindowBinding::WindowMethods;
-use crate::dom::bindings::codegen::UnionTypes::TrustedHTMLOrString;
+use crate::dom::bindings::codegen::UnionTypes::{
+    SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions, TrustedHTMLOrString,
+};
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::{Castable, CharacterDataTypeId, NodeTypeId};
 use crate::dom::bindings::root::{Dom, DomRoot};
@@ -40,12 +43,11 @@ use crate::dom::documentfragment::DocumentFragment;
 use crate::dom::domrect::DOMRect;
 use crate::dom::domrectlist::DOMRectList;
 use crate::dom::element::Element;
-use crate::dom::html::htmlscriptelement::HTMLScriptElement;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::selection::{Selection, SelectionLiveRangeNotification};
 use crate::dom::text::Text;
-use crate::dom::trustedtypes::trustedhtml::TrustedHTML;
+use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
 use crate::dom::window::Window;
 
 #[dom_struct]
@@ -1340,21 +1342,29 @@ impl RangeMethods<crate::DomTypeHolder> for Range {
         cx: &mut JSContext,
         fragment: TrustedHTMLOrString,
     ) -> Fallible<DomRoot<DocumentFragment>> {
-        // Step 2. Let node be this's start node.
-        //
-        // Required to obtain the global, so we do this first. Shouldn't be an
-        // observable difference.
+        // Step 1. Let node be this's start node.
         let node = self.start_container();
 
-        // Step 1. Let compliantString be the result of invoking the
-        // Get Trusted Type compliant string algorithm with TrustedHTML,
-        // this's relevant global object, string, "Range createContextualFragment", and "script".
-        let fragment = TrustedHTML::get_trusted_type_compliant_string(
-            cx,
-            node.owner_window().upcast(),
-            fragment,
-            "Range createContextualFragment",
-        )?;
+        // Step 2. Let (compliantString, compliantOptions) be the result of invoking the get trusted
+        // type compliant input algorithm with this's relevant global object, string, a new
+        // SetHTMLUnsafeOptions dictionary whose runScripts member is set to true and whose other
+        // members are set to their default values, "Range createContextualFragment", node's node
+        // document's type, and false.
+        let (compliant_html, compliant_options) =
+            TrustedTypePolicyFactory::get_trusted_type_compliant_input(
+                cx,
+                node.owner_window().upcast(),
+                fragment,
+                SetHTMLUnsafeOptionsOrTrustedHTMLParserOptions::SetHTMLUnsafeOptions(
+                    SetHTMLUnsafeOptions {
+                        runScripts: true,
+                        ..SetHTMLUnsafeOptions::empty()
+                    },
+                ),
+                "Range createContextualFragment",
+                Some(node.owner_doc().document_type()),
+                Some(false),
+            )?;
 
         let owner_doc = node.owner_doc();
 
@@ -1372,23 +1382,7 @@ impl RangeMethods<crate::DomTypeHolder> for Range {
         let element = Element::fragment_parsing_context(cx, &owner_doc, element.as_deref());
 
         // Step 7. Let fragment node be the result of invoking the fragment parsing algorithm steps with element and compliantString.
-        let fragment_node = element.parse_fragment(fragment, cx)?;
-
-        // Step 8. For each script of fragment node's script element descendants:
-        for node in fragment_node
-            .upcast::<Node>()
-            .traverse_preorder(ShadowIncluding::No)
-        {
-            if let Some(script) = node.downcast::<HTMLScriptElement>() {
-                // Step 8.1. Set script's already started to false.
-                script.set_already_started(false);
-                // Step 8.2. Set script's parser document to null.
-                script.set_parser_inserted(false);
-            }
-        }
-
-        // Step 9. Return fragment node.
-        Ok(fragment_node)
+        element.parse_fragment(compliant_html, &compliant_options, cx)
     }
 
     /// <https://drafts.csswg.org/cssom-view/#dom-range-getclientrects>
