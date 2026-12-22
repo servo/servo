@@ -1944,22 +1944,29 @@ pub(crate) trait FormControl: DomObject<ReflectorType = ()> + NodeTraits {
     /// <https://html.spec.whatwg.org/multipage/#association-of-controls-and-forms>
     fn register_if_necessary(&self) {
         let elem = self.to_element();
-        let form_id = elem.get_string_attribute(&local_name!("form"));
+        let form_id = elem
+            .get_attribute_string_ref(&local_name!("form"))
+            .unwrap_or_default();
+
+        let form_id = form_id.value();
         let node = elem.upcast::<Node>();
 
         if self.is_listed() && !form_id.is_empty() && node.is_connected() {
             node.owner_document()
-                .register_form_id_listener(form_id, self);
+                .register_form_id_listener(form_id.as_ref(), self);
         }
     }
 
     fn unregister_if_necessary(&self) {
         let elem = self.to_element();
-        let form_id = elem.get_string_attribute(&local_name!("form"));
+        let form_id = elem
+            .get_attribute_string_ref(&local_name!("form"))
+            .unwrap_or_default();
 
+        let form_id = form_id.value();
         if self.is_listed() && !form_id.is_empty() {
             elem.owner_document()
-                .unregister_form_id_listener(form_id, self);
+                .unregister_form_id_listener(form_id.as_ref(), self);
         }
     }
 
