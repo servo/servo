@@ -499,6 +499,23 @@ svg > * {
   container: unset;
   scroll-margin: unset;
 
+  /* <https://drafts.csswg.org/css-tables/#global-style-overrides>
+     Properties that can force the used value of `transform-style` to `flat`
+     take effect on the table wrapper box and not the table grid box. The
+     wrapper's effect already covers the grid and the captions, so if the grid
+     inherited these too, they would take effect twice on the table's contents.
+     `will-change` is not in the spec's list, but it is unset so that it can't
+     make the grid establish a stacking context or containing block on behalf
+     of those properties. `overflow` is intentionally left on the grid. */
+  opacity: unset;
+  filter: unset;
+  mix-blend-mode: unset;
+  isolation: unset;
+  clip-path: unset;
+  perspective: unset;
+  perspective-origin: unset;
+  will-change: unset;
+
   /* The grid needs to be block-level, so avoid inheriting `display: inline-table`. */
   display: table;
 }

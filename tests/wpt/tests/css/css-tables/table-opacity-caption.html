@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Tables: 'opacity' on a table applies once to its caption and cells</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables/#global-style-overrides">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1286803">
+<link rel="help" href="https://github.com/servo/servo/issues/50845">
+<link rel="match" href="table-opacity-caption-ref.html">
+<meta name="assert" content="'opacity' on a table takes effect exactly once on both its caption and its cells.">
+<meta name="fuzzy" content="maxDifference=0-1; totalPixels=0-5004">
+<style>
+table {
+    opacity: 0.4;
+}
+caption, td {
+    width: 60px;
+    height: 40px;
+    background: black;
+}
+</style>
+</head>
+<body>
+<table>
+    <caption></caption>
+    <tr><td></td></tr>
+</table>
+</body>
+</html>
