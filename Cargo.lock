@@ -9716,7 +9716,6 @@ dependencies = [
  "libc",
  "log",
  "malloc_size_of_derive",
- "parking_lot",
  "postcard",
  "rusqlite",
  "rustc-hash 2.1.4",
