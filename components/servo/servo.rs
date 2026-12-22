@@ -100,7 +100,9 @@ use storage::{DataDirectory, new_storage_threads};
 use storage_traits::StorageThreads;
 #[cfg(feature = "multiprocess")]
 use style::global_style_data::StyleThreadPool;
+#[cfg(feature = "storage-sql-conformance")]
 use vedro_sql::Provider;
+#[cfg(feature = "storage-sql-conformance")]
 use vedro_sqlite::SqliteProvider;
 #[cfg(feature = "webxr")]
 use webxr::WebXrRegistry;
@@ -270,8 +272,10 @@ struct ServoInner {
     site_data_manager: SiteDataManager,
     /// The [`DataDirectory`] that tracks the target of persistent storage. This serves to keep
     /// temporary directories alive in the case that storage is not meant to persist.
+    #[cfg_attr(not(feature = "storage-sql-conformance"), allow(dead_code))]
     storage_directory: DataDirectory,
     /// The SQL implementation used for storage.
+    #[cfg(feature = "storage-sql-conformance")]
     sql_provider: Arc<dyn Provider>,
     /// The [`DataDirectory`] that tracks the target caches. This serves to keep temporary
     /// directories alive in the case that caches are not meant to persist.
@@ -1194,6 +1198,7 @@ impl Servo {
             // TODO: Let embedders choose the SQL implementation used for storage,
             // for example OpenHarmony's RDB, with a `ServoBuilder::sql_provider`
             // method. SQLite is the default.
+            #[cfg(feature = "storage-sql-conformance")]
             sql_provider: Arc::new(SqliteProvider),
             _cache_directory: cache_directory,
             _private_storage_directory: private_storage_directory,
@@ -1241,11 +1246,10 @@ impl Servo {
     /// Runs the conformance checks of the SQL implementation used for storage on a
     /// separate thread and logs the results. Call it once logging is set up (for
     /// example after [`Servo::setup_logging`]), otherwise the results are lost.
-    pub fn check_storage_sql_conformance(&self) {
-        storage::check_sql_conformance(
-            self.0.storage_directory.path(),
-            self.0.sql_provider.clone(),
-        );
+    /// Join the returned handle to wait for the checks to finish.
+    #[cfg(feature = "storage-sql-conformance")]
+    pub fn check_storage_sql_conformance(&self) -> std::thread::JoinHandle<()> {
+        storage::check_sql_conformance(self.0.storage_directory.path(), self.0.sql_provider.clone())
     }
 
     pub fn setup_logging(&self) {

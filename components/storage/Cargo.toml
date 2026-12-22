@@ -14,6 +14,9 @@ autotests = false # Inhibit lookup for tests/*.rs without [[test]] sections
 name = "storage"
 path = "lib.rs"
 
+[features]
+storage-sql-conformance = ["dep:vedro-sql"]
+
 [dependencies]
 crossbeam-channel = { workspace = true }
 http = { workspace = true }
@@ -39,7 +42,7 @@ tempfile = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }
 vedro = { workspace = true }
-vedro-sql = { workspace = true }
+vedro-sql = { workspace = true, optional = true }
 
 [dev-dependencies]
 profile = { workspace = true }

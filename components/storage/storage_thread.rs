@@ -2,10 +2,14 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+#[cfg(feature = "storage-sql-conformance")]
 use std::path::PathBuf;
+#[cfg(feature = "storage-sql-conformance")]
 use std::sync::Arc;
-use std::thread;
+#[cfg(feature = "storage-sql-conformance")]
+use std::thread::{self, JoinHandle};
 
+#[cfg(feature = "storage-sql-conformance")]
 use log::{info, warn};
 use profile_traits::mem::ProfilerChan as MemProfilerChan;
 use servo_base::generic_channel::GenericSender;
@@ -14,6 +18,7 @@ use storage_traits::cache_storage::CacheStorageThreadHandle;
 use storage_traits::client_storage::ClientStorageThreadHandle;
 use storage_traits::indexeddb::IndexedDBThreadMsg;
 use storage_traits::webstorage_thread::WebStorageThreadMsg;
+#[cfg(feature = "storage-sql-conformance")]
 use vedro_sql::{Provider, conformance};
 
 use crate::{
@@ -88,9 +93,13 @@ pub fn new_storage_threads(
     (private_storage_threads, public_storage_threads)
 }
 
-/// Runs the conformance checks of `sql_provider` on a separate thread and
-/// logs the results.
-pub fn check_sql_conformance(storage_directory: PathBuf, sql_provider: Arc<dyn Provider>) {
+/// Runs the conformance checks of `sql_provider` on a separate thread and logs
+/// the results. Join the returned handle to wait for the checks to finish.
+#[cfg(feature = "storage-sql-conformance")]
+pub fn check_sql_conformance(
+    storage_directory: PathBuf,
+    sql_provider: Arc<dyn Provider>,
+) -> JoinHandle<()> {
     thread::Builder::new()
         .name("SqlConformance".to_owned())
         .spawn(move || {
@@ -129,5 +138,5 @@ pub fn check_sql_conformance(storage_directory: PathBuf, sql_provider: Arc<dyn P
                 );
             }
         })
-        .expect("Thread spawning failed");
+        .expect("Thread spawning failed")
 }
