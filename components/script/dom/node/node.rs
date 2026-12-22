@@ -473,8 +473,9 @@ impl Node {
             }
         };
 
-        for node in root.traverse_preorder(ShadowIncluding::No) {
-            cleanup_node(cx, &node);
+        rooted_vec!(let nodes <- root.traverse_preorder(ShadowIncluding::No));
+        for node in nodes.iter() {
+            cleanup_node(cx, node);
 
             // Make sure that we don't accidentally initialize the rare data for this node
             // by setting it to None
@@ -2617,7 +2618,8 @@ impl Node {
         // of node’s shadow-including inclusive descendants, in shadow-including
         // tree order:
         if &*old_doc != document {
-            for descendant in node.traverse_preorder(ShadowIncluding::Yes) {
+            rooted_vec!(let nodes <- node.traverse_preorder(ShadowIncluding::Yes));
+            for descendant in nodes.iter() {
                 // Step 3.1. Set inclusiveDescendant’s node document to document.
                 descendant.set_owner_doc(document);
 
@@ -2686,7 +2688,7 @@ impl Node {
                 }
 
                 // Step 3.4. Run the adopting steps with inclusiveDescendant and oldDocument.
-                vtable_for(&descendant).adopting_steps(cx, &old_doc);
+                vtable_for(descendant).adopting_steps(cx, &old_doc);
             }
 
             // It's possible that in the process of adopting this node a Range has moved from the
@@ -3032,7 +3034,8 @@ impl Node {
 
             // Step 7.7. For each shadow-including inclusive descendant inclusiveDescendant of node,
             // in shadow-including tree order:
-            for descendant in kid.traverse_preorder(ShadowIncluding::Yes) {
+            rooted_vec!(let descendants <- kid.traverse_preorder(ShadowIncluding::Yes));
+            for descendant in descendants.iter() {
                 // Step 7.7.1. Run the insertion steps with inclusiveDescendant.
                 // This is done in `parent.add_child()`.
 
