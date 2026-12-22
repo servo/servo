@@ -30,6 +30,6 @@ impl BarProp {
 
 impl BarPropMethods<crate::DomTypeHolder> for BarProp {
     fn Visible(&self) -> bool {
-        self.global().as_window().window_proxy().is_popup()
+        !self.global().as_window().window_proxy().is_popup()
     }
 }
