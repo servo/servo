@@ -412,7 +412,7 @@ impl ImageCodec for DefaultImageCodec {
                     image.set_cursor_hotspot(cursor_hotspot)
                 }
                 image
-                }
+            },
         }
     }
 }

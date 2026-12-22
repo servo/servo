@@ -47,6 +47,7 @@ impl ImageCodec for DummyImageDecoder {
             }],
             is_opaque: true,
             loop_count: None,
+            cursor_hotspot: None,
         })
     }
 }
