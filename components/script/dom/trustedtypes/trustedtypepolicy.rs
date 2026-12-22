@@ -155,9 +155,11 @@ impl TrustedTypePolicy {
 
     pub(crate) fn create_parser_options(
         &self,
-        cx: &mut JSContext
+        cx: &mut JSContext,
     ) -> Option<RootedCallback<CreateParserOptionsCallback>> {
-        self.create_parser_options.clone().map(|create_parser_options| create_parser_options.root(cx))
+        self.create_parser_options
+            .clone()
+            .map(|create_parser_options| create_parser_options.root(cx))
     }
 
     /// <https://w3c.github.io/trusted-types/dist/spec/#get-trusted-type-policy-value-algorithm>
