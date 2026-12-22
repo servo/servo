@@ -105,6 +105,30 @@ for (const button of document.querySelectorAll("button")) {
         key: " ",
       })
     );
+
+    // code: Enter
+    button.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        code: "Enter",
+      })
+    );
+    button.dispatchEvent(
+      new KeyboardEvent("keyup", {
+        code: "Enter",
+      })
+    );
+
+    // code: Space
+    button.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        code: "Space",
+      })
+    );
+    button.dispatchEvent(
+      new KeyboardEvent("keyup", {
+        code: "Space",
+      })
+    );
   }, `Dispatching untrusted keyup/keydown events to ${button.type} button should not cause click event`);
 }
 </script>

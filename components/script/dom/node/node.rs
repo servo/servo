@@ -4765,6 +4765,7 @@ impl VirtualMethods for Node {
         }
 
         if event.type_() == atom!("keydown") &&
+            event.IsTrusted() &&
             let Some(event) = event.downcast::<KeyboardEvent>()
         {
             self.owner_document()
