@@ -473,8 +473,9 @@ impl Node {
             }
         };
 
-        for node in root.traverse_preorder(ShadowIncluding::No) {
-            cleanup_node(cx, &node);
+        rooted_vec!(let nodes <- root.traverse_preorder(ShadowIncluding::No));
+        for node in nodes.iter() {
+            cleanup_node(cx, node);
 
             // Make sure that we don't accidentally initialize the rare data for this node
             // by setting it to None
@@ -2687,7 +2688,7 @@ impl Node {
                 }
 
                 // Step 3.4. Run the adopting steps with inclusiveDescendant and oldDocument.
-                vtable_for(&descendant).adopting_steps(cx, &old_doc);
+                vtable_for(descendant).adopting_steps(cx, &old_doc);
             }
 
             // It's possible that in the process of adopting this node a Range has moved from the
