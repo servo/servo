@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Active links use the ActiveText system color</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#phrasing-content-3">
+<link rel="help" href="https://drafts.csswg.org/css-color/#css-system-colors">
+<link rel="help" href="https://github.com/whatwg/html/issues/13252">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<div id="link-text" style="color: LinkText"></div>
+<div id="active-text" style="color: ActiveText"></div>
+<a id="link" href="#">Link</a>
+<a id="no-href">Not a link</a>
+<script>
+function colorOf(element) {
+  return getComputedStyle(element).color;
+}
+
+async function press(t, target) {
+  t.add_cleanup(() => new test_driver.Actions().pointerUp().send());
+  await new test_driver.Actions()
+    .pointerMove(0, 0, { origin: target })
+    .pointerDown()
+    .send();
+  assert_true(target.matches(":active"), "target matches :active");
+}
+
+promise_test(async t => {
+  const link = document.getElementById("link");
+  link.addEventListener("click", e => e.preventDefault(), { signal: t.get_signal() });
+  assert_equals(colorOf(link), colorOf(document.getElementById("link-text")),
+                "link uses LinkText before being pressed");
+  await press(t, link);
+  assert_equals(colorOf(link), colorOf(document.getElementById("active-text")),
+                "link uses ActiveText while pressed");
+}, "Pressed links use the ActiveText system color");
+
+promise_test(async t => {
+  const anchor = document.getElementById("no-href");
+  const initial = colorOf(anchor);
+  await press(t, anchor);
+  assert_equals(colorOf(anchor), initial);
+}, "Pressed a elements without href do not change color");
+</script>
