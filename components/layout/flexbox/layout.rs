@@ -47,7 +47,9 @@ use crate::sizing::{
     ComputeInlineContentSizes, ContentSizes, InlineContentSizesResult, IntrinsicSizingMode,
     LazySize, Size, SizeConstraint, Sizes, compute_ratio_dependent_block_size,
 };
-use crate::style_ext::{AspectRatio, Clamp, ComputedValuesExt, ContentBoxSizesAndPBM, LayoutStyle};
+use crate::style_ext::{
+    AspectRatio, Clamp, ComputedValuesExt, ContentBoxSizesAndPBM, LayoutStyle, PaddingBorderMargin,
+};
 
 /// Layout parameters and intermediate results about a flex container,
 /// grouped to avoid passing around many parameters
@@ -68,6 +70,7 @@ struct FlexItem<'a> {
     padding: FlexRelativeSides<Au>,
     border: FlexRelativeSides<Au>,
     margin: FlexRelativeSides<AuOrAuto>,
+    padding_border_sums: LogicalVec2<Au>,
 
     /// Sum of padding, border, and margin (with `auto` assumed to be zero) in each axis.
     /// This is the difference between an outer and inner size.
@@ -417,6 +420,7 @@ impl ComputeInlineContentSizes for FlexContainer {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        _padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         match self.config.flex_axis {
             FlexAxis::Row => self.main_content_sizes(layout_context, &constraint_space.into()),
@@ -1916,6 +1920,12 @@ impl FlexItem<'_> {
             )
         };
 
+        let pbm = PaddingBorderMargin {
+            padding: flex_context.sides_to_flow_relative(self.padding),
+            border: flex_context.sides_to_flow_relative(self.border),
+            margin: flex_context.sides_to_flow_relative(self.margin),
+            padding_border_sums: self.padding_border_sums,
+        };
         let layout = independent_formatting_context.layout(
             flex_context.layout_context,
             &mut positioning_context,
@@ -1923,6 +1933,7 @@ impl FlexItem<'_> {
             &containing_block.into(),
             self.preferred_aspect_ratio,
             &lazy_block_size,
+            &pbm,
         );
         let IndependentFormattingContextLayoutResult {
             fragments,
@@ -2192,6 +2203,7 @@ impl FlexItem<'_> {
             flex_context.layout_context,
             SizeConstraint::Definite(block_size),
             self.preferred_aspect_ratio,
+            self.padding_border_sums,
         )
     }
 
@@ -2398,8 +2410,12 @@ impl FlexItemBox {
             if cross_axis_is_item_block_axis {
                 // The main axis is the inline axis, so we can get the content size from the normal
                 // preferred widths calculation.
-                let content_sizes =
-                    self.inline_content_sizes(layout_context, cross_size, preferred_aspect_ratio);
+                let content_sizes = self.inline_content_sizes(
+                    layout_context,
+                    cross_size,
+                    preferred_aspect_ratio,
+                    pbm.padding_border_sums,
+                );
                 if let Some(ratio) = preferred_aspect_ratio {
                     let transferred_min = ratio.compute_dependent_size(main_axis, min_cross_size);
                     let transferred_max =
@@ -2488,6 +2504,7 @@ impl FlexItemBox {
             padding,
             border,
             margin: config.sides_to_flex_relative(pbm.margin),
+            padding_border_sums: pbm.padding_border_sums,
             pbm_auto_is_zero,
             flex_base_size,
             flex_base_size_is_definite,
@@ -2719,9 +2736,8 @@ impl FlexItemBox {
         intrinsic_sizing_mode: IntrinsicSizingMode,
     ) -> Au {
         let mut positioning_context = PositioningContext::default();
-        let pbm_auto_is_zero = content_box_sizes_and_pbm
-            .pbm
-            .sums_auto_is_zero(Default::default());
+        let pbm = &content_box_sizes_and_pbm.pbm;
+        let pbm_auto_is_zero = pbm.sums_auto_is_zero(Default::default());
         let inline_stretch_size = containing_block.inline_stretch_size(pbm_auto_is_zero.inline);
 
         // We are computing the intrinsic block size, so the tentative block size that we use
@@ -2749,6 +2765,7 @@ impl FlexItemBox {
                     layout_context,
                     tentative_block_size,
                     preferred_aspect_ratio,
+                    pbm.padding_border_sums,
                 )
             };
             content_box_sizes_and_pbm.content_box_sizes.inline.resolve(
@@ -2773,6 +2790,7 @@ impl FlexItemBox {
                     containing_block,
                     preferred_aspect_ratio,
                     &LazySize::intrinsic(),
+                    pbm,
                 )
         };
         match intrinsic_sizing_mode {
@@ -2806,11 +2824,12 @@ impl FlexItemBox {
         layout_context: &LayoutContext,
         block_size: SizeConstraint,
         preferred_aspect_ratio: Option<AspectRatio>,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> ContentSizes {
         let style = self.independent_formatting_context.style();
         let constraint_space = ConstraintSpace::new(block_size, style, preferred_aspect_ratio);
         self.independent_formatting_context
-            .inline_content_sizes(layout_context, &constraint_space)
+            .inline_content_sizes(layout_context, &constraint_space, padding_border_sums)
             .sizes
     }
 }

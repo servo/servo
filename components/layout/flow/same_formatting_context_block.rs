@@ -74,9 +74,14 @@ impl SameFormattingContextBlock {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
-        self.base
-            .inline_content_sizes(layout_context, constraint_space, &self.contents)
+        self.base.inline_content_sizes(
+            layout_context,
+            constraint_space,
+            &self.contents,
+            padding_border_sums,
+        )
     }
 
     /// Lay out a normal flow non-replaced [`SameFormattingContextBlock`], properly taking
@@ -171,11 +176,17 @@ impl SameFormattingContextBlock {
         let style = &self.base.style;
         let layout_style = self.contents.layout_style(&self.base);
         let containing_block_writing_mode = containing_block.style.writing_mode;
-        let get_inline_content_sizes = |constraint_space: &ConstraintSpace| {
-            self.base
-                .inline_content_sizes(layout_context, constraint_space, &self.contents)
-                .sizes
-        };
+        let get_inline_content_sizes =
+            |constraint_space: &ConstraintSpace, padding_border_sums: LogicalVec2<Au>| {
+                self.base
+                    .inline_content_sizes(
+                        layout_context,
+                        constraint_space,
+                        &self.contents,
+                        padding_border_sums,
+                    )
+                    .sizes
+            };
         let ContainingBlockPaddingAndBorder {
             containing_block: containing_block_for_children,
             pbm,

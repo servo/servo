@@ -817,6 +817,7 @@ impl ComputeInlineContentSizes for ReplacedContents {
         &self,
         _: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        _padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         debug_assert!(!constraint_space.has_quirky_block_size.0);
         let inline_content_size = self.content_size(

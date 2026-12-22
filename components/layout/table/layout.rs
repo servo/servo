@@ -197,7 +197,6 @@ type CollapsedBorders = LogicalVec2<Vec<CollapsedBorderLine>>;
 /// <https://drafts.csswg.org/css-tables/#table-layout-algorithm>
 pub(crate) struct TableLayout<'a> {
     table: &'a Table,
-    pbm: PaddingBorderMargin,
     rows: Vec<RowLayout>,
     columns: Vec<ColumnLayout>,
     cell_measures: Vec<Vec<LogicalVec2<CellOrTrackMeasure>>>,
@@ -250,7 +249,6 @@ impl<'a> TableLayout<'a> {
             );
         Self {
             table,
-            pbm: PaddingBorderMargin::zero(),
             rows: Vec::new(),
             columns: Vec::new(),
             cell_measures: Vec::new(),
@@ -336,7 +334,11 @@ impl<'a> TableLayout<'a> {
                     );
                     let inline_content_sizes = cell
                         .context
-                        .inline_content_sizes(layout_context, &constraint_space)
+                        .inline_content_sizes(
+                            layout_context,
+                            &constraint_space,
+                            padding_border_sums,
+                        )
                         .sizes +
                         padding_border_sums.inline.into();
                     assert!(
@@ -1130,6 +1132,12 @@ impl<'a> TableLayout<'a> {
                 &containing_block_for_table.into(),
                 preferred_aspect_ratio,
                 &LazySize::intrinsic(),
+                &PaddingBorderMargin {
+                    padding_border_sums,
+                    padding,
+                    border,
+                    margin: LogicalSides::zero(),
+                },
             );
 
             Some(CellLayout {
@@ -1521,11 +1529,12 @@ impl<'a> TableLayout<'a> {
         caption: &TableCaption,
         layout_context: &LayoutContext,
         parent_positioning_context: &mut PositioningContext,
+        pbm: &PaddingBorderMargin,
     ) -> WithLogicalRect<BoxFragment> {
         let containing_block = &ContainingBlock {
             size: ContainingBlockSize::new(
-                self.table_width + self.pbm.padding_border_sums.inline, /* inline_size */
-                SizeConstraint::default(),                              /* block_size */
+                self.table_width + pbm.padding_border_sums.inline, /* inline_size */
+                SizeConstraint::default(),                         /* block_size */
             ),
             style: &self.table.style,
         };
@@ -1566,16 +1575,10 @@ impl<'a> TableLayout<'a> {
         positioning_context: &mut PositioningContext,
         containing_block_for_children: &ContainingBlock,
         containing_block_for_table: &IndefiniteContainingBlock,
+        pbm: &PaddingBorderMargin,
     ) -> IndependentFormattingContextLayoutResult {
         let table_writing_mode = containing_block_for_children.style.writing_mode;
         self.compute_border_collapse(table_writing_mode);
-        let layout_style = self.table.layout_style(Some(&self));
-
-        self.pbm = layout_style
-            .padding_border_margin_with_writing_mode_and_containing_block_inline_size(
-                table_writing_mode,
-                containing_block_for_table.inline_size().unwrap_or_default(),
-            );
         self.compute_measures(layout_context, table_writing_mode);
         self.compute_table_width(containing_block_for_children);
 
@@ -1600,7 +1603,7 @@ impl<'a> TableLayout<'a> {
             ),
             style: containing_block_for_children.style,
         };
-        let offset_from_wrapper = -self.pbm.padding - self.pbm.border;
+        let offset_from_wrapper = -pbm.padding - pbm.border;
         let mut current_block_offset = offset_from_wrapper.block_start;
 
         let mut table_layout_fragments = Vec::new();
@@ -1637,6 +1640,7 @@ impl<'a> TableLayout<'a> {
                     positioning_context,
                     &containing_block_for_logical_conversion,
                     containing_block_for_children,
+                    pbm,
                 );
                 let WithLogicalRect {
                     fragment: grid_fragment,
@@ -1687,7 +1691,7 @@ impl<'a> TableLayout<'a> {
                     let WithLogicalRect {
                         fragment: caption_fragment,
                         logical_rect: mut logical_caption_rect,
-                    } = self.layout_caption(&caption, layout_context, positioning_context);
+                    } = self.layout_caption(&caption, layout_context, positioning_context, pbm);
 
                     // The caption is not placed yet. Construct a rectangle for it in the adjusted containing block
                     // for the table children and only then convert the result to physical geometry.
@@ -1746,6 +1750,7 @@ impl<'a> TableLayout<'a> {
         positioning_context: &mut PositioningContext,
         containing_block_for_logical_conversion: &ContainingBlock,
         containing_block_for_children: &ContainingBlock,
+        pbm: &PaddingBorderMargin,
     ) -> WithLogicalRect<BoxFragment> {
         self.distributed_column_widths =
             Self::distribute_width_to_columns(self.assignable_width, &self.columns);
@@ -1776,7 +1781,7 @@ impl<'a> TableLayout<'a> {
                 self.table.grid_style.clone(),
                 Default::default(),
                 content_size,
-                PhysicalBoxSides::from_pbm(&self.pbm, LogicalSides::zero(), table_writing_mode),
+                PhysicalBoxSides::from_pbm(pbm, LogicalSides::zero(), table_writing_mode),
                 self.specific_layout_info_for_grid(),
             );
             return WithLogicalRect::new(fragment, logical_content_rect);
@@ -1896,7 +1901,7 @@ impl<'a> TableLayout<'a> {
             self.table.grid_style.clone(),
             FragmentChildren(table_fragments),
             content_size,
-            PhysicalBoxSides::from_pbm(&self.pbm, LogicalSides::zero(), table_writing_mode),
+            PhysicalBoxSides::from_pbm(pbm, LogicalSides::zero(), table_writing_mode),
             self.specific_layout_info_for_grid(),
         )
         .with_baselines(
@@ -2686,12 +2691,14 @@ impl Table {
         positioning_context: &mut PositioningContext,
         containing_block_for_children: &ContainingBlock,
         containing_block_for_table: &IndefiniteContainingBlock,
+        pbm: &PaddingBorderMargin,
     ) -> IndependentFormattingContextLayoutResult {
         TableLayout::new(self).layout(
             layout_context,
             positioning_context,
             containing_block_for_children,
             containing_block_for_table,
+            pbm,
         )
     }
 
@@ -2761,16 +2768,11 @@ impl ComputeInlineContentSizes for Table {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         let writing_mode = constraint_space.style.writing_mode;
         let mut layout = TableLayout::new(self);
         layout.compute_border_collapse(writing_mode);
-        layout.pbm = self
-            .layout_style(Some(&layout))
-            .padding_border_margin_with_writing_mode_and_containing_block_inline_size(
-                writing_mode,
-                Au::zero(),
-            );
         layout.compute_measures(layout_context, writing_mode);
 
         let grid_content_sizes = layout.compute_grid_min_max();
@@ -2779,8 +2781,7 @@ impl ComputeInlineContentSizes for Table {
         // account when computing the inline content sizes of the table wrapper (our parent), so
         // this code removes their contribution from the inline content size of the caption.
         let caption_content_sizes = ContentSizes::from(
-            layout.compute_caption_minimum_inline_size(layout_context) -
-                layout.pbm.padding_border_sums.inline,
+            layout.compute_caption_minimum_inline_size(layout_context) - padding_border_sums.inline,
         );
 
         InlineContentSizesResult {

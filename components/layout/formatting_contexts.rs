@@ -31,7 +31,9 @@ use crate::sizing::{
     self, ComputeInlineContentSizes, ContentSizes, InlineContentSizesResult, LazySize,
     SizeConstraint,
 };
-use crate::style_ext::{AspectRatio, ComputedValuesExt, Display, DisplayInside, LayoutStyle};
+use crate::style_ext::{
+    AspectRatio, ComputedValuesExt, Display, DisplayInside, LayoutStyle, PaddingBorderMargin,
+};
 use crate::table::Table;
 use crate::taffy::TaffyContainer;
 use crate::{ArcRefCell, PropagatedBoxTreeData};
@@ -309,9 +311,14 @@ impl IndependentFormattingContext {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
-        self.base
-            .inline_content_sizes(layout_context, constraint_space, &self.contents)
+        self.base.inline_content_sizes(
+            layout_context,
+            constraint_space,
+            &self.contents,
+            padding_border_sums,
+        )
     }
 
     /// Computes the tentative intrinsic block sizes that may be needed while computing
@@ -391,7 +398,9 @@ impl IndependentFormattingContext {
             true, /* establishes_containing_block */
             skippable_for_block_percentage_quirk,
             |padding_border_sums| self.preferred_aspect_ratio(padding_border_sums),
-            |constraint_space| self.inline_content_sizes(layout_context, constraint_space),
+            |constraint_space, padding_border_sums| {
+                self.inline_content_sizes(layout_context, constraint_space, padding_border_sums)
+            },
             |preferred_aspect_ratio| {
                 self.tentative_block_content_size(preferred_aspect_ratio, None)
             },
@@ -465,6 +474,7 @@ impl IndependentFormattingContext {
         containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
+        pbm: &PaddingBorderMargin,
     ) -> IndependentFormattingContextLayoutResult {
         match &self.contents {
             IndependentFormattingContextContents::Replaced(replaced, widget) => {
@@ -493,6 +503,7 @@ impl IndependentFormattingContext {
                         &(&widget_containing_block).into(),
                         None,
                         &LazySize::intrinsic(),
+                        pbm,
                     );
 
                     replaced_layout
@@ -520,12 +531,14 @@ impl IndependentFormattingContext {
                 positioning_context,
                 containing_block_for_children,
                 containing_block,
+                pbm,
             ),
             IndependentFormattingContextContents::Table(table) => table.layout(
                 layout_context,
                 positioning_context,
                 containing_block_for_children,
                 containing_block,
+                pbm,
             ),
         }
     }
@@ -538,6 +551,7 @@ impl IndependentFormattingContext {
         containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
+        pbm: &PaddingBorderMargin,
     ) -> (IndependentFormattingContextLayoutResult, bool) {
         let content_block_size_under_default_constraint = match self
             .base
@@ -562,6 +576,7 @@ impl IndependentFormattingContext {
             containing_block,
             preferred_aspect_ratio,
             lazy_block_size,
+            pbm,
         );
         self.base.cache_independent_formatting_context_layout(
             containing_block_for_children,
@@ -581,6 +596,7 @@ impl IndependentFormattingContext {
         containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
+        pbm: &PaddingBorderMargin,
     ) -> IndependentFormattingContextLayoutResult {
         self.layout_and_is_cached(
             layout_context,
@@ -589,6 +605,7 @@ impl IndependentFormattingContext {
             containing_block,
             preferred_aspect_ratio,
             lazy_block_size,
+            pbm,
         )
         .0
     }
@@ -601,6 +618,7 @@ impl IndependentFormattingContext {
         containing_block: &IndefiniteContainingBlock,
         preferred_aspect_ratio: Option<AspectRatio>,
         lazy_block_size: &LazySize,
+        pbm: &PaddingBorderMargin,
     ) -> Au {
         if let Some(content_block_size) = self
             .base
@@ -621,6 +639,7 @@ impl IndependentFormattingContext {
             containing_block,
             preferred_aspect_ratio,
             lazy_block_size,
+            pbm,
         )
         .content_block_size
     }
@@ -723,23 +742,34 @@ impl ComputeInlineContentSizes for IndependentFormattingContextContents {
         &self,
         layout_context: &LayoutContext,
         constraint_space: &ConstraintSpace,
+        padding_border_sums: LogicalVec2<Au>,
     ) -> InlineContentSizesResult {
         match self {
-            Self::Replaced(inner, _) => {
-                inner.compute_inline_content_sizes(layout_context, constraint_space)
-            },
-            Self::Flow(inner) => {
-                inner.compute_inline_content_sizes(layout_context, constraint_space)
-            },
-            Self::Flex(inner) => {
-                inner.compute_inline_content_sizes(layout_context, constraint_space)
-            },
-            Self::Grid(inner) => {
-                inner.compute_inline_content_sizes(layout_context, constraint_space)
-            },
-            Self::Table(inner) => {
-                inner.compute_inline_content_sizes(layout_context, constraint_space)
-            },
+            Self::Replaced(inner, _) => inner.compute_inline_content_sizes(
+                layout_context,
+                constraint_space,
+                padding_border_sums,
+            ),
+            Self::Flow(inner) => inner.compute_inline_content_sizes(
+                layout_context,
+                constraint_space,
+                padding_border_sums,
+            ),
+            Self::Flex(inner) => inner.compute_inline_content_sizes(
+                layout_context,
+                constraint_space,
+                padding_border_sums,
+            ),
+            Self::Grid(inner) => inner.compute_inline_content_sizes(
+                layout_context,
+                constraint_space,
+                padding_border_sums,
+            ),
+            Self::Table(inner) => inner.compute_inline_content_sizes(
+                layout_context,
+                constraint_space,
+                padding_border_sums,
+            ),
         }
     }
 }
