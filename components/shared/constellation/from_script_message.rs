@@ -171,7 +171,7 @@ pub struct LoadData {
     pub policy_container: Option<Arc<PolicyContainer>>,
 
     /// The source to use instead of a network response for a srcdoc document.
-    pub srcdoc: String,
+    pub srcdoc: Option<String>,
     /// The inherited context is Secure, None if not inherited
     pub inherited_secure_context: Option<bool>,
     /// The inherited policy for upgrading insecure requests; None if not inherited.
@@ -226,7 +226,7 @@ impl LoadData {
             referrer,
             referrer_policy,
             policy_container: None,
-            srcdoc: String::new(),
+            srcdoc: None,
             inherited_secure_context,
             crash: None,
             inherited_insecure_requests_policy,
