@@ -1078,7 +1078,7 @@ impl<'a> TableLayout<'a> {
     fn layout_cells_in_row(
         &mut self,
         layout_context: &LayoutContext,
-        containing_block_for_table: &ContainingBlock,
+        containing_block_for_cells: &ContainingBlock,
     ) {
         let layout_table_slot = |coordinate: TableSlotCoordinates, slot: &TableSlot| {
             let TableSlot::Cell(cell) = slot else {
@@ -1096,10 +1096,10 @@ impl<'a> TableLayout<'a> {
             let border = self
                 .get_collapsed_border_widths_for_area(area)
                 .unwrap_or_else(|| {
-                    layout_style.border_width(containing_block_for_table.style.writing_mode)
+                    layout_style.border_width(containing_block_for_cells.style.writing_mode)
                 });
             let padding: LogicalSides<Au> = layout_style
-                .padding(containing_block_for_table.style.writing_mode)
+                .padding(containing_block_for_cells.style.writing_mode)
                 .percentages_relative_to(self.basis_for_cell_padding_percentage);
             let padding_border_sums = LogicalVec2 {
                 inline: padding.inline_sum() + border.inline_sum(),
@@ -1117,9 +1117,9 @@ impl<'a> TableLayout<'a> {
 
             let preferred_aspect_ratio = cell.context.preferred_aspect_ratio(
                 &padding_border_sums,
-                containing_block_for_table.style.writing_mode,
+                containing_block_for_cells.style.writing_mode,
             );
-            let containing_block_for_children = ContainingBlock {
+            let containing_block_for_cell_children = ContainingBlock {
                 size: ContainingBlockSize::new(
                     total_cell_width,          /* inline_size */
                     SizeConstraint::default(), /* block_size */
@@ -1131,8 +1131,8 @@ impl<'a> TableLayout<'a> {
             let layout = cell.context.layout(
                 layout_context,
                 &mut positioning_context,
-                &containing_block_for_children,
-                &containing_block_for_table.into(),
+                &containing_block_for_cell_children,
+                &containing_block_for_cells.into(),
                 preferred_aspect_ratio,
                 &LazySize::intrinsic(),
             );
