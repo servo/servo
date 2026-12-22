@@ -504,7 +504,7 @@ impl TrustedTypePolicyFactory {
         };
 
         // Step 8. Let function be defaultPolicy’s options["createParserOptions"].
-        let function = default_policy.create_parser_options();
+        let function = default_policy.create_parser_options(cx);
 
         // Step 9. If function is null:
         let Some(function) = function else {
