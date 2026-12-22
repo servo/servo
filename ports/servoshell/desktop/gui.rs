@@ -45,7 +45,6 @@ use euclid::{Length, Point2D, Rect, Scale, Size2D};
     target_os = "macos"
 ))]
 use log::info;
-use log::warn;
 use servo::{
     DeviceIndependentPixel, DevicePixel, EmbedderControlId, Image, LoadStatus,
     OffscreenRenderingContext, PixelFormat, RenderingContext, TooltipControl, WebView, WebViewId,
@@ -486,7 +485,9 @@ impl Gui {
                                         info
                                     });
                                     if stop_button.clicked() {
-                                        warn!("Do not support stop yet.");
+                                        window.queue_user_interface_command(
+                                            UserInterfaceCommand::Stop,
+                                        );
                                     }
                                 },
                                 LoadStatus::Complete | LoadStatus::Stopped => {

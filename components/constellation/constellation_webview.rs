@@ -377,6 +377,10 @@ impl ConstellationWebView {
             .collect()
     }
 
+    pub(crate) fn remove_all_pending_changes(&mut self) -> Vec<SessionHistoryChange> {
+        std::mem::take(&mut self.pending_changes)
+    }
+
     #[servo_tracing::instrument(skip_all)]
     pub(crate) fn handle_screenshot_readiness_request(
         &mut self,

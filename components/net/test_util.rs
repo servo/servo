@@ -259,3 +259,8 @@ pub fn make_body(bytes: Vec<u8>) -> BoxBody<Bytes, hyper::Error> {
         .map_err(|_| unreachable!())
         .boxed()
 }
+
+/// Create a [`BoxBody`] that is a stream response that never terminates.
+pub fn make_never_ending_body() -> BoxBody<Bytes, hyper::Error> {
+    StreamBody::new(futures::stream::pending()).boxed()
+}
