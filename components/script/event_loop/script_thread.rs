@@ -4508,7 +4508,7 @@ impl ScriptThread {
         );
         context.set_inherited_cookie_url(inherited_cookie_url);
 
-        if let Some(srcdoc) = srcdoc {
+        let status = if let Some(srcdoc) = srcdoc {
             let mut meta = Metadata::default(url);
             meta.set_content_type(Some(&mime::TEXT_HTML));
             meta.set_referrer_policy(referrer_policy);
@@ -4518,20 +4518,21 @@ impl ScriptThread {
             context.set_policy_container(policy_container);
             context.set_about_base_url(about_base_url);
             context.process_response_chunk(cx, Bytes::copy_from_slice(&chunk));
-            context.process_response_eof(
-                cx,
-                Ok(()),
-                ResourceFetchTiming::new(ResourceTimingType::None),
-            );
+            Ok(())
         } else {
+            let message = "Invalid about:srcdoc load";
             context.process_response(
                 self,
                 cx,
-                Err(NetworkError::ResourceLoadError(
-                    "Invalid about:srcdoc load".to_owned(),
-                )),
+                Err(NetworkError::ResourceLoadError(message.to_owned())),
             );
-        }
+            Err(NetworkError::ResourceLoadError(message.to_owned()))
+        };
+        context.process_response_eof(
+            cx,
+            status,
+            ResourceFetchTiming::new(ResourceTimingType::None),
+        );
     }
 
     #[cfg(feature = "devtools")]
