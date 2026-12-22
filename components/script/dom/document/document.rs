@@ -1489,7 +1489,7 @@ impl Document {
 
     pub(crate) fn register_form_id_listener<T: ?Sized + FormControl>(
         &self,
-        id: DOMString,
+        id: &str,
         listener: &T,
     ) {
         let mut map = self.form_id_listener_map.borrow_mut();
@@ -1500,7 +1500,7 @@ impl Document {
 
     pub(crate) fn unregister_form_id_listener<T: ?Sized + FormControl>(
         &self,
-        id: DOMString,
+        id: &str,
         listener: &T,
     ) {
         let mut map = self.form_id_listener_map.borrow_mut();
