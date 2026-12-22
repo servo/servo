@@ -414,6 +414,34 @@ impl Node {
         }
     }
 
+    /// Fast child append for building detached subtrees in the HTML fragment fast path.
+    ///
+    /// Both `self` and `new_child` must be freshly created detached nodes (not connected,
+    /// not in a document or shadow tree, and `new_child` must have no parent or siblings).
+    /// `bind_to_tree` will be invoked on the entire subtree when the root is inserted
+    /// into its destination parent.
+    pub(crate) fn append_child_detached(&self, new_child: &Node, no_gc: &NoGC) {
+        debug_assert!(!self.is_connected());
+        debug_assert!(!self.is_in_a_document_tree());
+        debug_assert!(!self.is_in_a_shadow_tree());
+        debug_assert!(!self.is_in_ua_widget());
+        debug_assert!(new_child.parent_node.get().is_none());
+        debug_assert!(new_child.prev_sibling.get().is_none());
+        debug_assert!(new_child.next_sibling.get().is_none());
+
+        match self.get_last_child_unrooted(no_gc) {
+            None => self.first_child.set(Some(new_child)),
+            Some(last_child) => {
+                debug_assert!(last_child.next_sibling.get().is_none());
+                last_child.next_sibling.set(Some(new_child));
+                new_child.prev_sibling.set(Some(&last_child));
+            },
+        }
+        self.last_child.set(Some(new_child));
+        new_child.parent_node.set(Some(self));
+        self.children_count.set(self.children_count.get() + 1);
+    }
+
     /// Clean up flags and runs steps 11-14 of remove a node.
     /// <https://dom.spec.whatwg.org/#concept-node-remove>
     pub(crate) fn complete_remove_subtree(
@@ -2925,15 +2953,45 @@ impl Node {
 
         // Step 1. Let nodes be node’s children, if node is a DocumentFragment node; otherwise « node ».
         rooted_vec!(let mut new_nodes);
-        let new_nodes = if let NodeTypeId::DocumentFragment(_) = node.type_id() {
+        let (new_nodes, fragment_to_empty) = if let NodeTypeId::DocumentFragment(_) = node.type_id()
+        {
             new_nodes.extend(
                 node.children_unrooted(cx.no_gc())
                     .map(|node| Dom::from_ref(&**node)),
             );
-            new_nodes.as_ref_slice()
+            (new_nodes.as_ref_slice(), Some(node))
         } else {
-            from_ref(&node)
+            (from_ref(&node), None)
         };
+
+        if new_nodes.is_empty() {
+            return;
+        }
+
+        let from_document = node.owner_document();
+        from_document.add_script_and_layout_blocker();
+
+        Node::insert_nodes(
+            cx,
+            new_nodes,
+            parent,
+            child,
+            suppress_observers,
+            fragment_to_empty,
+        );
+
+        from_document.remove_script_and_layout_blocker(cx);
+    }
+
+    fn insert_nodes(
+        cx: &mut JSContext,
+        new_nodes: &[&Node],
+        parent: &Node,
+        child: Option<&Node>,
+        suppress_observers: SuppressObserver,
+        fragment_to_empty: Option<&Node>,
+    ) {
+        debug_assert!(child.is_none_or(|child| Some(parent) == child.GetParentNode().as_deref()));
 
         // Step 2. Let count be nodes’s size.
         let count = new_nodes.len();
@@ -2944,14 +3002,11 @@ impl Node {
         }
 
         // Script and layout blockers must be added after any early return.
-        // `node.owner_doc()` may change during the algorithm.
         let parent_document = parent.owner_document();
-        let from_document = node.owner_document();
         parent_document.add_script_and_layout_blocker();
-        from_document.add_script_and_layout_blocker();
 
         // Step 4. If node is a DocumentFragment node:
-        if let NodeTypeId::DocumentFragment(_) = node.type_id() {
+        if let Some(node) = fragment_to_empty {
             // Step 4.1. Remove its children with the suppress observers flag set.
             for kid in new_nodes {
                 Node::remove(cx, kid, node, SuppressObserver::Suppressed);
@@ -3150,7 +3205,6 @@ impl Node {
         }
 
         parent_document.remove_script_and_layout_blocker(cx);
-        from_document.remove_script_and_layout_blocker(cx);
     }
 
     /// If insertion of any of the given nodes happened within an existing visible
@@ -3200,15 +3254,74 @@ impl Node {
             &[] as &[&Node]
         };
 
+        let fragment_to_empty =
+            node.filter(|n| matches!(n.type_id(), NodeTypeId::DocumentFragment(_)));
+        let from_document = node
+            .map(|n| n.owner_document())
+            .filter(|from_doc| from_doc != &document);
+        if let Some(ref from_doc) = from_document {
+            from_doc.add_script_and_layout_blocker();
+        }
+
+        Node::replace_all_internal(
+            cx,
+            added_nodes,
+            parent,
+            removed_nodes.as_ref_slice(),
+            fragment_to_empty,
+        );
+
+        if let Some(ref from_doc) = from_document {
+            from_doc.remove_script_and_layout_blocker(cx);
+        }
+        document.remove_script_and_layout_blocker(cx);
+    }
+
+    /// Like [`Node::replace_all`], but directly accepts a slice of nodes to insert without
+    /// wrapping them in a temporary [`DocumentFragment`].
+    pub(crate) fn replace_all_with_nodes(cx: &mut JSContext, added_nodes: &[&Node], parent: &Node) {
+        let document = parent.owner_document();
+        document.add_script_and_layout_blocker();
+
+        rooted_vec!(let removed_nodes <- parent.children().map(|child| DomRoot::as_traced(&child)));
+
+        let from_document = added_nodes
+            .first()
+            .map(|n| n.owner_document())
+            .filter(|from_doc| from_doc != &document);
+        if let Some(ref from_doc) = from_document {
+            from_doc.add_script_and_layout_blocker();
+        }
+
+        Node::replace_all_internal(cx, added_nodes, parent, removed_nodes.as_ref_slice(), None);
+
+        if let Some(ref from_doc) = from_document {
+            from_doc.remove_script_and_layout_blocker(cx);
+        }
+        document.remove_script_and_layout_blocker(cx);
+    }
+
+    fn replace_all_internal(
+        cx: &mut JSContext,
+        added_nodes: &[&Node],
+        parent: &Node,
+        removed_nodes: &[&Node],
+        fragment_to_empty: Option<&Node>,
+    ) {
         // Step 5. Remove all parent’s children, in tree order, with suppressObservers set to true.
-        for child in &*removed_nodes {
+        for child in removed_nodes {
             Node::remove(cx, child, parent, SuppressObserver::Suppressed);
         }
 
         // Step 6. If node is non-null, then insert node into parent before null with suppressObservers set to true.
-        if let Some(node) = node {
-            Node::insert(cx, node, parent, None, SuppressObserver::Suppressed);
-        }
+        Node::insert_nodes(
+            cx,
+            added_nodes,
+            parent,
+            None,
+            SuppressObserver::Suppressed,
+            fragment_to_empty,
+        );
 
         vtable_for(parent).children_changed(cx, &ChildrenMutation::ReplaceAll);
 
@@ -3217,13 +3330,12 @@ impl Node {
         if !removed_nodes.is_empty() || !added_nodes.is_empty() {
             let mutation = LazyCell::new(|| Mutation::ChildList {
                 added: Some(added_nodes),
-                removed: Some(removed_nodes.as_ref_slice()),
+                removed: Some(removed_nodes),
                 prev: None,
                 next: None,
             });
             MutationObserver::queue_a_mutation_record(cx, parent, mutation);
         }
-        document.remove_script_and_layout_blocker(cx);
     }
 
     /// <https://dom.spec.whatwg.org/multipage/#string-replace-all>
