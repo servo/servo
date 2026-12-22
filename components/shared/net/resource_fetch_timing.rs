@@ -186,6 +186,12 @@ impl ResourceFetchTiming {
             connection_timing_info.domain_lookup_start_time = None;
             connection_timing_info.connection_start_time = None;
             connection_timing_info.connection_end_time = None;
+            // TODO: Clear `secure_connection_start_time` as well. Step 8 of the
+            // Resource Timing processing model requires `secureConnectionStart`
+            // to be zero when the timing allow check fails, but navigation
+            // fetches are currently marked as failing the check, and navigation
+            // entries share this same timing info.
+            // <https://www.w3.org/TR/resource-timing-1/#processing-model>
         }
         self.redirect_count = 0;
         self.request_start = None;
