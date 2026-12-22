@@ -24,6 +24,9 @@ use script_bindings::codegen::GenericBindings::ConvolverNodeBinding::{
     ConvolverNodeMethods, ConvolverOptions,
 };
 use script_bindings::codegen::GenericBindings::DelayNodeBinding::{DelayNodeMethods, DelayOptions};
+use script_bindings::codegen::GenericBindings::DynamicsCompressorNodeBinding::{
+    DynamicsCompressorNodeMethods, DynamicsCompressorOptions,
+};
 use script_bindings::codegen::GenericBindings::GainNodeBinding::GainNodeMethods;
 use script_bindings::codegen::GenericBindings::IIRFilterNodeBinding::IIRFilterNodeMethods;
 use script_bindings::codegen::GenericBindings::OscillatorNodeBinding::OscillatorNodeMethods;
@@ -53,6 +56,7 @@ use crate::dom::audio::channelsplitternode::ChannelSplitterNode;
 use crate::dom::audio::constantsourcenode::ConstantSourceNode;
 use crate::dom::audio::convolvernode::ConvolverNode;
 use crate::dom::audio::delaynode::DelayNode;
+use crate::dom::audio::dynamicscompressornode::DynamicsCompressorNode;
 use crate::dom::audio::gainnode::GainNode;
 use crate::dom::audio::iirfilternode::IIRFilterNode;
 use crate::dom::audio::oscillatornode::OscillatorNode;
@@ -461,6 +465,20 @@ impl BaseAudioContextMethods<crate::DomTypeHolder> for BaseAudioContext {
         let mut options = DelayOptions::empty();
         options.maxDelayTime = max_delay_time;
         DelayNode::Constructor(cx, self.global().as_window(), None, self, &options)
+    }
+
+    /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createdynamicscompressor>
+    fn CreateDynamicsCompressor(
+        &self,
+        cx: &mut JSContext,
+    ) -> Fallible<DomRoot<DynamicsCompressorNode>> {
+        DynamicsCompressorNode::Constructor(
+            cx,
+            self.global().as_window(),
+            None,
+            self,
+            &DynamicsCompressorOptions::empty(),
+        )
     }
 
     /// <https://webaudio.github.io/web-audio-api/#dom-baseaudiocontext-createpanner>

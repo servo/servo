@@ -18,6 +18,9 @@ use crate::channel_node::ChannelNodeOptions;
 use crate::constant_source_node::ConstantSourceNodeOptions;
 use crate::convolver_node::{ConvolverNodeMessage, ConvolverNodeOptions};
 use crate::delay_node::DelayNodeOptions;
+use crate::dynamics_compressor_node::{
+    DynamicsCompressorNodeMessage, DynamicsCompressorNodeOptions,
+};
 use crate::gain_node::GainNodeOptions;
 use crate::iir_filter_node::IIRFilterNodeOptions;
 use crate::media_element_source_node::MediaElementSourceNodeMessage;
@@ -39,7 +42,7 @@ pub enum AudioNodeInit {
     ConstantSourceNode(ConstantSourceNodeOptions),
     ConvolverNode(ConvolverNodeOptions),
     DelayNode(DelayNodeOptions),
-    DynamicsCompressionNode,
+    DynamicsCompressorNode(DynamicsCompressorNodeOptions),
     GainNode(GainNodeOptions),
     IIRFilterNode(IIRFilterNodeOptions),
     MediaElementSourceNode,
@@ -70,7 +73,7 @@ pub enum AudioNodeType {
     DelayReader, // Only constructed internally by the DelayNode
     DelayWriter, // Only constructed internally by the DelayNode
     DestinationNode,
-    DynamicsCompressionNode,
+    DynamicsCompressorNode,
     GainNode,
     IIRFilterNode,
     MediaElementSourceNode,
@@ -247,6 +250,7 @@ pub enum AudioNodeMessage {
     AudioScheduledSourceNode(AudioScheduledSourceNodeMessage),
     BiquadFilterNode(BiquadFilterNodeMessage),
     ConvolverNode(ConvolverNodeMessage),
+    DynamicsCompressorNode(DynamicsCompressorNodeMessage),
     GetParamValue(ParamType, Sender<f32>),
     MediaElementSourceNode(MediaElementSourceNodeMessage),
     OscillatorNode(OscillatorNodeMessage),
