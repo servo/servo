@@ -1196,7 +1196,7 @@ impl BoxFragmentWithStyle<'_> {
 
         let mut x_sensitivity: ScrollType = overflow.x.into();
         let mut y_sensitivity: ScrollType = overflow.y.into();
-        let touch_action = TouchAction::from(style.get_box().touch_action);
+        let touch_action = style.used_touch_action(self.base.flags);
         // `touch-action` only restricts direct touch manipulation; mouse wheel
         // (`InputEvents`) and script-driven scrolling are unaffected, so we only
         // strip `ScrollType::Touch` from the excluded axis.
