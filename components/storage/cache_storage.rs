@@ -13,8 +13,7 @@ use indexmap::IndexMap;
 use log::error;
 use net_traits::fetch::headers::{get_decode_and_split_header_name, get_value_from_header_list};
 use net_traits::request::RequestBuilder;
-use net_traits::response::Response;
-use parking_lot::Mutex;
+use net_traits::response::{OpaqueResponseBody, Response};
 use servo_base::generic_channel::{self, GenericReceiver, GenericSender, RoutedReceiver};
 use servo_url::ImmutableOrigin;
 use storage_traits::cache_storage::{
@@ -26,6 +25,9 @@ use url::Position;
 
 trait CacheStorageEngine {
     type Error: Debug;
+
+    /// Runs a queued operation or releases a cache after its last reference is dropped.
+    fn handle_event(&mut self, event: CacheEvent);
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     fn has_cache(
@@ -57,7 +59,12 @@ trait CacheStorageEngine {
 /// <https://w3c.github.io/ServiceWorker/#dfn-request-response-list>
 struct RequestResponseList {
     /// A list of tuples consisting of a request (a request) and a response (a response)
-    list: Vec<(RequestBuilder, Response)>,
+    list: Vec<(RequestBuilder, CachedResponse)>,
+}
+
+struct CachedResponse {
+    response: Response,
+    _opaque_body: Option<OpaqueResponseBody>,
 }
 
 /// <https://w3c.github.io/ServiceWorker/#request-matches-cached-item-algorithm>
@@ -136,7 +143,12 @@ impl RequestResponseList {
                 // Step 5.3: If Request Matches Cached Item with requestQuery, cachedRequest,
                 // cachedResponse, and options returns true, then:
                 request.is_none_or(|query| {
-                    request_matches_cached_item(query, cached_request, cached_response, options)
+                    request_matches_cached_item(
+                        query,
+                        cached_request,
+                        &cached_response.response,
+                        options,
+                    )
                 })
             })
             // Step 5.3.1: Let requestCopy be a copy of cachedRequest.
@@ -147,51 +159,154 @@ impl RequestResponseList {
             .map(|(cached_request, _)| cached_request.clone())
             .collect()
     }
-}
 
-struct PendingCacheOperation {
-    cache: Arc<Mutex<RequestResponseList>>,
-    operation: Option<CacheOperation>,
-}
+    /// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+    fn put(&mut self, request: RequestBuilder, response: CachedResponse) -> Result<(), String> {
+        // Step 4.2.6.3: If r’s url’s scheme is not one of "http" and "https", throw a TypeError.
+        // Step 4.2.6.4: If r’s method is not `GET`, throw a TypeError.
+        if !matches!(request.url.scheme(), "http" | "https") || request.method.as_str() != "GET" {
+            return Err("Cache.put requires an HTTP(S) GET request".into());
+        }
+        // Step 4.2.6.6: Set requestResponses to the result of running Query Cache with operation’s
+        // request.
+        let options = CacheQueryOptions::default();
+        // Step 4.2.6.7: For each requestResponse of requestResponses:
+        // Step 4.2.6.7.1: Remove the item whose value matches requestResponse from cache.
+        self.list.retain(|(cached_request, cached_response)| {
+            !request_matches_cached_item(
+                &request,
+                cached_request,
+                &cached_response.response,
+                &options,
+            )
+        });
+        // Step 4.2.6.8: Append operation’s request/operation’s response to cache.
+        self.list.push((request, response));
+        Ok(())
+    }
 
-impl PendingCacheOperation {
-    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
-    fn run(mut self) {
-        let CacheOperation::Keys {
-            request,
-            options,
-            callback,
-        } = self.operation.take().unwrap();
-        // Step 5: Run these substeps in parallel:
-        let requests = self.cache.lock().keys(request.as_deref(), &options);
-        let response = CacheOperationResponse::KeysResult(Ok(requests));
+    /// Applies the operation to this list and sends the result back to script.
+    fn run(&mut self, operation: CacheOperation) {
+        let (callback, response) = match operation {
+            CacheOperation::Keys {
+                request,
+                options,
+                callback,
+            } => {
+                // <https://w3c.github.io/ServiceWorker/#cache-keys>
+                // Step 5: Run these substeps in parallel:
+                let requests = self.keys(request.as_deref(), &options);
+                (callback, CacheOperationResponse::KeysResult(Ok(requests)))
+            },
+            CacheOperation::Put {
+                request,
+                response,
+                opaque_body,
+                callback,
+            } => {
+                let response = CachedResponse {
+                    response: *response,
+                    _opaque_body: opaque_body,
+                };
+                // <https://w3c.github.io/ServiceWorker/#cache-put>
+                // Step 19.2.1: Let errorData be null.
+                // Step 19.2.2: Invoke Batch Cache Operations with operations. If this throws an
+                // exception, set errorData to the exception.
+                // <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+                // Step 1: Let cache be the relevant request response list.
+                // Step 4: Try running the following substeps atomically:
+                let result = self.put(*request, response);
+                (callback, CacheOperationResponse::PutResult(result))
+            },
+        };
         if callback.send(response).is_err() {
             error!("Failed to send Cache operation response to script.");
         }
     }
 }
 
-impl Drop for PendingCacheOperation {
-    /// <https://webidl.spec.whatwg.org/#operationerror>
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+struct CacheId(u64);
+
+enum CacheEvent {
+    Operation(CacheId, Option<CacheOperation>),
+    Released(CacheId),
+}
+
+impl Drop for CacheEvent {
+    /// Reports an error to script if the storage thread stops before the operation runs.
     fn drop(&mut self) {
-        let Some(operation) = self.operation.take() else {
+        let Self::Operation(_, operation) = self else {
+            return;
+        };
+        let Some(operation) = operation.take() else {
             return;
         };
         let message = "The cache storage thread has stopped".to_owned();
-        let CacheOperation::Keys { callback, .. } = operation;
-        let _ = callback.send(CacheOperationResponse::KeysResult(Err(message)));
+        let (callback, response) = match operation {
+            CacheOperation::Keys { callback, .. } => {
+                (callback, CacheOperationResponse::KeysResult(Err(message)))
+            },
+            CacheOperation::Put { callback, .. } => {
+                (callback, CacheOperationResponse::PutResult(Err(message)))
+            },
+        };
+        let _ = callback.send(response);
+    }
+}
+
+struct CacheReference {
+    id: CacheId,
+    events: Sender<CacheEvent>,
+}
+
+impl CacheReference {
+    /// Forwards operations to the storage thread with this cache's ID.
+    fn handle(self: &Arc<Self>) -> Result<CacheHandle, CacheStorageError<()>> {
+        let cache = Arc::clone(self);
+        CacheHandle::new(move |message| {
+            if let Ok(operation) = message {
+                let _ = cache
+                    .events
+                    .send(CacheEvent::Operation(cache.id, Some(operation)));
+            }
+        })
+        .map_err(|_| CacheStorageError::Internal(()))
+    }
+}
+
+impl Drop for CacheReference {
+    /// Queues cleanup when the name map and all open handles have dropped their references.
+    fn drop(&mut self) {
+        let _ = self.events.send(CacheEvent::Released(self.id));
     }
 }
 
 pub struct MemCacheStorageEngine {
     /// “A name to cache map is an ordered map”
     /// <https://w3c.github.io/ServiceWorker/#dfn-name-to-cache-map>
-    caches_by_origin: HashMap<ImmutableOrigin, IndexMap<String, CacheHandle>>,
-    operations: Sender<PendingCacheOperation>,
+    caches_by_origin: HashMap<ImmutableOrigin, IndexMap<String, Arc<CacheReference>>>,
+    caches: HashMap<CacheId, RequestResponseList>,
+    next_cache_id: u64,
+    events: Sender<CacheEvent>,
 }
 
 impl CacheStorageEngine for MemCacheStorageEngine {
     type Error = ();
+
+    /// Uses the cache ID so old handles still work after a name is deleted and reused.
+    fn handle_event(&mut self, mut event: CacheEvent) {
+        match event {
+            CacheEvent::Operation(id, ref mut operation) => {
+                if let Some(cache) = self.caches.get_mut(&id) {
+                    cache.run(operation.take().unwrap());
+                }
+            },
+            CacheEvent::Released(id) => {
+                self.caches.remove(&id);
+            },
+        }
+    }
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     /// The parallel steps.
@@ -228,21 +343,18 @@ impl CacheStorageEngine for MemCacheStorageEngine {
             // Step 2.1.1.1: Resolve promise with a new Cache object that represents value.
             // Note: promise resolved in script.
             // Step 2.1.1.2: Abort these steps.
-            return Ok(cache.clone());
+            return cache.handle();
         }
 
         // Step 2.2: Let cache be a new request response list.
-        let list = Arc::new(Mutex::new(RequestResponseList { list: Vec::new() }));
-        let operations = self.operations.clone();
-        let cache = CacheHandle::new(move |message| {
-            let Ok(operation) = message else { return };
-            let task = PendingCacheOperation {
-                cache: list.clone(),
-                operation: Some(operation),
-            };
-            let _ = operations.send(task);
-        })
-        .map_err(|_| CacheStorageError::Internal(()))?;
+        let id = CacheId(self.next_cache_id);
+        self.next_cache_id += 1;
+        let cache = Arc::new(CacheReference {
+            id,
+            events: self.events.clone(),
+        });
+        let handle = cache.handle()?;
+        let list = RequestResponseList { list: Vec::new() };
 
         // Step 2.3: Set the relevant name to cache map[cacheName] to cache.
         // If this cache write operation failed due to exceeding the granted quota limit,
@@ -258,14 +370,15 @@ impl CacheStorageEngine for MemCacheStorageEngine {
         if response.is_err() {
             return Err(CacheStorageError::Internal(()));
         }
+        self.caches.insert(id, list);
         self.caches_by_origin
             .entry(origin)
             .or_default()
-            .insert(cache_name, cache.clone());
+            .insert(cache_name, cache);
 
         // Step 2.4: Resolve promise with a new Cache object that represents cache.
         // Note: promise resolved in script.
-        Ok(cache)
+        Ok(handle)
     }
 
     fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<String> {
@@ -335,19 +448,21 @@ impl CacheStorageThreadFactory for CacheStorageThreadHandle {
         let (generic_sender, generic_receiver) = generic_channel::channel().unwrap();
         let sender_clone = generic_sender.clone();
         // Step 1: Let parallelQueue be a new parallel queue.
-        let (operations_sender, operations_receiver) = unbounded();
+        let (events_sender, events_receiver) = unbounded();
         // Step 2: Run the following steps in parallel:
         thread::Builder::new()
             .name("CacheStorageThread".to_owned())
             .spawn(move || {
                 let engine = MemCacheStorageEngine {
                     caches_by_origin: Default::default(),
-                    operations: operations_sender,
+                    caches: HashMap::new(),
+                    next_cache_id: 0,
+                    events: events_sender,
                 };
                 let mut cache_storage_thread = CacheStorageThread::new(
                     sender_clone,
                     generic_receiver,
-                    operations_receiver,
+                    events_receiver,
                     engine,
                 );
                 cache_storage_thread.start();
@@ -360,7 +475,7 @@ impl CacheStorageThreadFactory for CacheStorageThreadHandle {
 
 struct CacheStorageThread<E: CacheStorageEngine> {
     receiver: RoutedReceiver<CacheStorageThreadMessage>,
-    operations: Receiver<PendingCacheOperation>,
+    events: Receiver<CacheEvent>,
     // Note: a sender to self might be required later for the storage engine.
     _sender: GenericSender<CacheStorageThreadMessage>,
     engine: E,
@@ -374,13 +489,13 @@ where
     pub fn new(
         _sender: GenericSender<CacheStorageThreadMessage>,
         receiver: GenericReceiver<CacheStorageThreadMessage>,
-        operations: Receiver<PendingCacheOperation>,
+        events: Receiver<CacheEvent>,
         engine: E,
     ) -> CacheStorageThread<E> {
         CacheStorageThread {
             _sender,
             receiver: receiver.route_preserving_errors(),
-            operations,
+            events,
             engine,
         }
     }
@@ -394,10 +509,10 @@ where
                     Ok(Ok(message)) => message,
                     _ => return,
                 },
-                recv(self.operations) -> operation => {
-                    let Ok(operation) = operation else { return };
+                recv(self.events) -> event => {
+                    let Ok(event) = event else { return };
                     // Step 2.1.2: If steps is not nothing, then run steps.
-                    operation.run();
+                    self.engine.handle_event(event);
                     continue;
                 },
             };
