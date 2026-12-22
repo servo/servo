@@ -422,7 +422,9 @@ pub(crate) fn navigate(
         }
     }
 
-    // Step 4 and 5
+    // Step 10. If navigable's active document's unload counter is greater than 0, then invoke
+    //   WebDriver BiDi navigation failed with navigable and a WebDriver BiDi navigation status
+    //    whose id is navigationId, status is "canceled", and url is url, and return.
     let pipeline_id = window.pipeline_id();
     let window_proxy = window.window_proxy();
     if let Some(active) = window_proxy.currently_active() &&
