@@ -95,9 +95,7 @@ use crate::dom::node::node::NodeTraits;
 use crate::dom::window::Window;
 use crate::event_loop::script_thread::ScriptThread;
 use crate::event_loop::script_window_proxies::ScriptWindowProxies;
-use crate::navigation::{
-    SourceSnapshotParams, allowed_by_sandbox_to_navigate, navigate, snapshot_source_snapshot_params,
-};
+use crate::navigation::{SourceSnapshotParams, navigate, snapshot_source_snapshot_params};
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum WindowOpenType {
@@ -996,7 +994,7 @@ impl WindowProxy {
 
         // Step 4.2.1 If currentNavigable is not allowed by sandboxing to navigate
         // navigable given sourceSnapshotParams, then optionally continue.
-        if !allowed_by_sandbox_to_navigate(source, self, source_snapshot_params) {
+        if !source_snapshot_params.allowed_by_sandbox_to_navigate(source, self) {
             return None;
         }
 

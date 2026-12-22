@@ -411,11 +411,9 @@ pub(crate) fn navigate(
         let Some(source_navigable) = source_document.browsing_context() else {
             return Ok(());
         };
-        if !allowed_by_sandbox_to_navigate(
-            &source_navigable,
-            &window.window_proxy(),
-            &source_snapshot_params,
-        ) {
+        if !source_snapshot_params
+            .allowed_by_sandbox_to_navigate(&source_navigable, &window.window_proxy())
+        {
             // Step 6.3. If exceptionsEnabled is true, then throw a "SecurityError" DOMException.
             // Step 6.4. Return.
             return Err(Error::Security(Some(
@@ -676,7 +674,9 @@ pub(crate) fn snapshot_target_snapshot_params(navigable: &WindowProxy) -> Target
 /// <https://html.spec.whatwg.org/multipage/#source-snapshot-params>
 pub(crate) struct SourceSnapshotParams {
     // TODO: remaining fields of the spec type
+    /// <https://html.spec.whatwg.org/multipage/#source-snapshot-params-activation>
     pub(crate) has_transient_activation: bool,
+    /// <https://html.spec.whatwg.org/multipage/#source-snapshot-params-sandbox>
     pub(crate) sandboxing_flags: SandboxingFlagSet,
 }
 
@@ -709,80 +709,83 @@ pub(crate) fn snapshot_source_snapshot_params(document: Option<&Document>) -> So
     }
 }
 
-/// <https://html.spec.whatwg.org/multipage/#allowed-to-navigate>
-pub(crate) fn allowed_by_sandbox_to_navigate(
-    source: &WindowProxy,
-    target: &WindowProxy,
-    source_snapshot_params: &SourceSnapshotParams,
-) -> bool {
-    // Step 1. If source is target, then return true.
-    if source == target {
-        return true;
-    }
-
-    // Step 2. If source is an ancestor of target, then return true.
-    let mut candidate = Some(target);
-    while let Some(current) = candidate {
-        if source == current {
+impl SourceSnapshotParams {
+    /// <https://html.spec.whatwg.org/multipage/#allowed-to-navigate>
+    pub(crate) fn allowed_by_sandbox_to_navigate(
+        &self,
+        source: &WindowProxy,
+        target: &WindowProxy,
+    ) -> bool {
+        // Step 1. If source is target, then return true.
+        if source == target {
             return true;
         }
-        candidate = current.parent();
-    }
 
-    // Step 3. If target is a top-level traversable and is an ancestor of source:
-    if target.is_top_level() {
-        let mut is_ancestor = false;
-        let mut candidate = Some(source);
+        // Step 2. If source is an ancestor of target, then return true.
+        let mut candidate = Some(target);
         while let Some(current) = candidate {
-            if target == current {
-                is_ancestor = true;
-                break;
+            if source == current {
+                return true;
             }
             candidate = current.parent();
         }
 
-        if is_ancestor {
-            // Step 3.1. If sourceSnapshotParams's has transient activation is true, and
-            //   sourceSnapshotParams's sandboxing flags's sandboxed top-level navigation with user
-            //   activation browsing context flag is set, then return false.
-            if source_snapshot_params.has_transient_activation &&
-                source_snapshot_params.sandboxing_flags.contains(
-                    SandboxingFlagSet::SANDBOXED_TOP_LEVEL_NAVIGATION_WITH_USER_ACTIVATION_BROWSING_CONTEXT_FLAG
-                )
-            {
-                return false;
+        // Step 3. If target is a top-level traversable and is an ancestor of source:
+        if target.is_top_level() {
+            let mut is_ancestor = false;
+            let mut candidate = Some(source);
+            while let Some(current) = candidate {
+                if target == current {
+                    is_ancestor = true;
+                    break;
+                }
+                candidate = current.parent();
             }
 
-            // Step 3.2. If sourceSnapshotParams's has transient activation is false, and
-            //   sourceSnapshotParams's sandboxing flags's sandboxed top-level navigation without
-            //   user activation browsing context flag is set, then return false.
-            if !source_snapshot_params.has_transient_activation &&
-                source_snapshot_params.sandboxing_flags.contains(
-                    SandboxingFlagSet::SANDBOXED_TOP_LEVEL_NAVIGATION_WITHOUT_USER_ACTIVATION_BROWSING_CONTEXT_FLAG
-                )
-            {
-                return false;
-            }
+            if is_ancestor {
+                // Step 3.1. If sourceSnapshotParams's has transient activation is true, and
+                //   sourceSnapshotParams's sandboxing flags's sandboxed top-level navigation with user
+                //   activation browsing context flag is set, then return false.
+                if self.has_transient_activation &&
+                    self.sandboxing_flags.contains(
+                        SandboxingFlagSet::SANDBOXED_TOP_LEVEL_NAVIGATION_WITH_USER_ACTIVATION_BROWSING_CONTEXT_FLAG
+                    )
+                {
+                    return false;
+                }
 
-            // Step 3.3. Return true.
+                // Step 3.2. If sourceSnapshotParams's has transient activation is false, and
+                //   sourceSnapshotParams's sandboxing flags's sandboxed top-level navigation without
+                //   user activation browsing context flag is set, then return false.
+                if !self.has_transient_activation &&
+                    self.sandboxing_flags.contains(
+                        SandboxingFlagSet::SANDBOXED_TOP_LEVEL_NAVIGATION_WITHOUT_USER_ACTIVATION_BROWSING_CONTEXT_FLAG
+                    )
+                {
+                    return false;
+                }
+
+                // Step 3.3. Return true.
+                return true;
+            }
+        }
+
+        // Step 4. If target is a top-level traversable and source is the one permitted sandboxed
+        //   navigator of target, then return true.
+        if target.is_top_level() && Some(source) == target.permitted_sandbox_navigator().as_deref()
+        {
             return true;
         }
-    }
 
-    // Step 4. If target is a top-level traversable and source is the one permitted sandboxed
-    //   navigator of target, then return true.
-    if target.is_top_level() && Some(source) == target.permitted_sandbox_navigator().as_deref() {
-        return true;
-    }
+        // Step 5. If sourceSnapshotParams's sandboxing flags's sandboxed navigation browsing context flag is set, then return false.
+        if self
+            .sandboxing_flags
+            .contains(SandboxingFlagSet::SANDBOXED_NAVIGATION_BROWSING_CONTEXT_FLAG)
+        {
+            return false;
+        }
 
-    // Step 5. If sourceSnapshotParams's sandboxing flags's sandboxed navigation browsing context flag is set, then return false.
-    if source_snapshot_params
-        .sandboxing_flags
-        .contains(SandboxingFlagSet::SANDBOXED_NAVIGATION_BROWSING_CONTEXT_FLAG)
-    {
-        return false;
+        // Step 6. Return true.
+        true
     }
-
-    // Step 6. Return true.
-    true
 }
