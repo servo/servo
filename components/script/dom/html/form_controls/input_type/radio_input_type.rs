@@ -317,7 +317,7 @@ pub(crate) fn handle_button_leaving_group(
 
     // The groups validity can only change when losing its checked or a required member.
     if input.Checked() || input.Required() {
-        for radio in radio_group_iter(None, group, form.as_deref(), &root) {
+        for radio in radio_group_iter(None, group, form, root) {
             radio.perform_validation_and_update(cx, ValidationFlags::all());
         }
     }
