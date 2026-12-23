@@ -168,6 +168,32 @@ impl WebGLBuffer {
     }
 
     pub(crate) fn buffer_data(&self, target: u32, data: &[u8], usage: u32) -> WebGLResult<()> {
+        self.buffer_data_with(
+            target,
+            generic_channel::GenericSharedMemory::from_bytes(data),
+            usage,
+        )
+    }
+
+    pub(crate) fn buffer_data_zeroed(
+        &self,
+        target: u32,
+        size: usize,
+        usage: u32,
+    ) -> WebGLResult<()> {
+        self.buffer_data_with(
+            target,
+            generic_channel::GenericSharedMemory::from_byte(0, size),
+            usage,
+        )
+    }
+
+    fn buffer_data_with(
+        &self,
+        target: u32,
+        buffer: generic_channel::GenericSharedMemory,
+        usage: u32,
+    ) -> WebGLResult<()> {
         match usage {
             WebGLRenderingContextConstants::STREAM_DRAW |
             WebGLRenderingContextConstants::STATIC_DRAW |
@@ -181,14 +207,13 @@ impl WebGLBuffer {
             _ => return Err(WebGLError::InvalidEnum),
         }
 
-        self.capacity.set(data.len());
+        self.capacity.set(buffer.len());
         self.reflector()
             .update_memory_size(self, self.capacity.get());
         self.usage.set(usage);
         let (sender, receiver) = generic_channel::channel().unwrap();
         self.upcast()
             .send_command(WebGLCommand::BufferData(target, receiver, usage));
-        let buffer = generic_channel::GenericSharedMemory::from_bytes(data);
         sender.send(buffer).unwrap();
         Ok(())
     }

@@ -1727,8 +1727,7 @@ impl WebGLRenderingContext {
 
         // FIXME: Allocating a buffer based on user-requested size is
         // not great, but we don't have a fallible allocation to try.
-        let data = vec![0u8; size as usize];
-        if let Err(error) = bound_buffer.buffer_data(target, &data, usage) {
+        if let Err(error) = bound_buffer.buffer_data_zeroed(target, size as usize, usage) {
             self.webgl_error(error);
         }
     }
