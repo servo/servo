@@ -74,6 +74,13 @@ impl TextInputWidget {
         }
         updated
     }
+
+    pub(crate) fn mask_string_for_password(string: &str) -> String {
+        string
+            .chars()
+            .map(|_| PASSWORD_REPLACEMENT_CHAR)
+            .collect::<String>()
+    }
 }
 
 #[derive(JSTraceable, MallocSizeOf, PartialEq)]
@@ -256,12 +263,7 @@ impl<Element: TextControlElement> SpecificShadowTree<Element, TextInputWidget>
     fn update(&self, cx: &mut JSContext, _: &TextInputWidget, element: &Element) {
         let value = element.value_text();
         let value_text = if element.is_password_field() {
-            value
-                .str()
-                .chars()
-                .map(|_| PASSWORD_REPLACEMENT_CHAR)
-                .collect::<String>()
-                .into()
+            DOMString::from(TextInputWidget::mask_string_for_password(&value.str()))
         } else {
             value
         };

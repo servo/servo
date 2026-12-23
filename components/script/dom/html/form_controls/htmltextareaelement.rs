@@ -183,6 +183,7 @@ impl HTMLTextAreaElement {
     fn handle_focus_event(&self, cx: &mut JSContext, event: &FocusEvent) {
         let document = self.owner_document();
         let event_type = event.upcast::<Event>().type_();
+
         if *event_type == *"blur" {
             document
                 .embedder_controls()

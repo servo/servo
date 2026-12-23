@@ -2516,6 +2516,7 @@ impl HTMLInputElement {
         // separate windows.
         let event_type = event.upcast::<Event>().type_();
         let document = self.owner_document();
+
         if *event_type == *"blur" && !matches!(&*self.input_type(), InputType::File(..)) {
             document
                 .embedder_controls()

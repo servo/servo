@@ -608,6 +608,18 @@ impl EditingContext {
         }
     }
 
+    pub(crate) fn masked_selection_content(&self, cx: &mut JSContext) -> Option<String> {
+        match self {
+            EditingContext::TextControl(element) => {
+                element.text_control_element().masked_selection_content()
+            },
+            EditingContext::Document(document) => document
+                .selection()
+                .map(|selection| selection.Stringifier(cx).to_string())
+                .filter(|selection| !selection.is_empty()),
+        }
+    }
+
     pub(crate) fn has_uncollapsed_selection(&self) -> bool {
         match self {
             EditingContext::TextControl(element) => {

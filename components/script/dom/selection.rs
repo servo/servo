@@ -34,6 +34,7 @@ use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::comparator::compare_dom_positions;
 use crate::dom::document::Document;
+use crate::dom::editing::EditingContext;
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::iterators::{PrePostIteration, UnrootedFollowingFlatTreeNodesTraversal};
 use crate::dom::range::Range;
@@ -1461,13 +1462,21 @@ impl SelectionMethods<crate::DomTypeHolder> for Selection {
 
         // > The stringification must return the string, which is the concatenation of the
         // > rendered text if there is a range associated with this.
-        // >
-        // > If the selection is within a textarea or input element, it must return the
-        // > selected substring in its value.
         let Some(visible_selection) =
             FlatTreeSelection::from_selection_if_renderable(cx.no_gc(), self)
         else {
-            return DOMString::new();
+            // > If the selection is within a textarea or input element, it must return the
+            // > selected substring in its value.
+            if let Some(focused_element) = self.document.focus_handler().focused_area().element() &&
+                let Ok(editing_context) = EditingContext::try_from(focused_element.upcast())
+            {
+                return editing_context
+                    .masked_selection_content(cx)
+                    .map(Into::into)
+                    .unwrap_or_default();
+            } else {
+                return DOMString::new();
+            }
         };
         if visible_selection.is_collapsed() {
             return DOMString::new();
