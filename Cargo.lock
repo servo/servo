@@ -3781,6 +3781,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hashlink"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8fe4badf6aa94b0c8888a01da97c6c5b5757556ca683880f3bc77ff3ca3d2aae"
+dependencies = [
+ "hashbrown 0.17.2",
+]
+
+[[package]]
 name = "headers"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7676,7 +7685,7 @@ dependencies = [
  "bitflags 2.13.2",
  "fallible-iterator",
  "fallible-streaming-iterator",
- "hashlink",
+ "hashlink 0.11.1",
  "libsqlite3-sys",
  "smallvec",
  "sqlite-wasm-rs",
@@ -8644,7 +8653,7 @@ dependencies = [
  "fontsan",
  "freetype-sys",
  "harfrust",
- "hashlink",
+ "hashlink 0.12.3",
  "icu_locale_core",
  "icu_properties",
  "itertools 0.15.0",
@@ -8870,7 +8879,7 @@ dependencies = [
  "encoding_rs",
  "euclid",
  "font-types",
- "hashlink",
+ "hashlink 0.12.3",
  "headers",
  "http",
  "icu_locale_core",
@@ -9436,7 +9445,7 @@ dependencies = [
  "euclid",
  "flate2",
  "glow 0.17.0",
- "hashlink",
+ "hashlink 0.12.3",
  "headers",
  "html5ever",
  "http",
