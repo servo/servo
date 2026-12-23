@@ -650,7 +650,9 @@ impl DocumentFocusHandler {
             if index == 0 {
                 // Step 4.1.1: Set document's relevant global object's navigation API's focus
                 // changed during ongoing navigation to true.
-                // TODO: Implement this.
+                if let Some(navigation) = self.window.navigation_if_exists() {
+                    navigation.set_focus_changed_during_ongoing_navigation(true);
+                }
 
                 // Step 4.1.2: Designate entry as the focused area of the document.
                 if !for_system_focus_change {
