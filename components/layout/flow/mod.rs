@@ -23,7 +23,7 @@ use style::servo::selector_parser::PseudoElement;
 use style::values::computed::{AlignmentBaseline, BaselineShift};
 use style::values::generics::box_::BaselineShiftKeyword;
 use style::values::specified::align::AlignFlags;
-use style::values::specified::{Display, TextAlignKeyword};
+use style::values::specified::{Display, FieldSizing, TextAlignKeyword};
 
 use crate::cell::ArcRefCell;
 use crate::containing_block::{
@@ -595,7 +595,10 @@ impl BlockFormattingContext {
             clearance.unwrap_or_default();
 
         let intrinsic_block_size = (|| match &self.kind.0 {
-            BlockFormattingContextKindInner::TextArea(textarea_size) => {
+            BlockFormattingContextKindInner::TextArea(textarea_size)
+                if base
+                    .is_some_and(|base| *base.style.get_field_sizing() == FieldSizing::Fixed) =>
+            {
                 // Use the "textarea effective height" as the intrinsic block size.
                 //
                 // <https://html.spec.whatwg.org/multipage/#textarea-effective-height>
@@ -809,13 +812,19 @@ impl ComputeInlineContentSizes for BlockFormattingContext {
             }
         };
         match self.kind.0 {
-            BlockFormattingContextKindInner::SizableInput(size) => from_input_size(size),
+            BlockFormattingContextKindInner::SizableInput(size)
+                if *constraint_space.style.get_field_sizing() == FieldSizing::Fixed =>
+            {
+                from_input_size(size)
+            },
             // TODO(mttr) ServoCharacterWidth uses the size math for <input type="text">, but
             // the math for <textarea> is a little different since we need to take
             // scrollbar size into consideration (but we don't have a scrollbar yet!)
             //
             // <https://html.spec.whatwg.org/multipage/#textarea-effective-width>
-            BlockFormattingContextKindInner::TextArea(ref textarea_size) => {
+            BlockFormattingContextKindInner::TextArea(ref textarea_size)
+                if *constraint_space.style.get_field_sizing() == FieldSizing::Fixed =>
+            {
                 from_input_size(textarea_size.columns)
             },
             _ => self
