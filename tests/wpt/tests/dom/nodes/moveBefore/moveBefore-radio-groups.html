@@ -141,5 +141,24 @@ test(t => {
 
     assert_false(a.checked, "a and b are still in the same group");
 }, "A radio moved within the same tree stays in its radio button group");
+
+test(t => {
+  const host = document.createElement("div");
+  const container = document.createElement("div");
+  t.add_cleanup(() => { host.remove(); container.remove(); });
+  container.innerHTML = `
+    <input type=radio name=indeterminate>
+    <input type=radio name=indeterminate>`;
+  document.body.append(host, container);
+  const shadowRoot = host.attachShadow({mode: "open"});
+  const [moved, remaining] = container.children;
+  moved.checked = true;
+  assert_false(moved.matches(":indeterminate"));
+  assert_false(remaining.matches(":indeterminate"));
+
+  shadowRoot.moveBefore(moved, null);
+  assert_false(moved.matches(":indeterminate"));
+  assert_true(remaining.matches(":indeterminate"));
+}, "Moving a checked radio button into a shadow tree updates :indeterminate");
 </script>
 </body>

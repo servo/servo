@@ -56,4 +56,84 @@
     assert_equals(isIndeterminate(b), 'NO');
     assert_equals(isIndeterminate(c), 'NO');
   }, 'Adding checked or unchecked radio button invalidates :indeterminate');
+
+  for (const [description, leaveGroup] of [
+    ['Removing the name of', a => a.removeAttribute('name')],
+    ['Changing the type of', a => a.type = 'checkbox'],
+    ['Removing the type of', a => a.removeAttribute('type')],
+    ['Changing the form owner of', a => a.setAttribute('form', 'form')],
+    ['Disconnecting', a => a.remove()],
+  ]) {
+    test(t => {
+      const container = document.createElement('div');
+      t.add_cleanup(() => container.remove());
+      container.innerHTML = `
+        <form id="form"></form>
+        <input type="radio" name="group" class="a" checked>
+        <input type="radio" name="group" class="b">
+        <input type="radio" name="group" class="c">`;
+      document.body.append(container);
+      const a = container.querySelector('.a');
+      const b = container.querySelector('.b');
+      const c = container.querySelector('.c');
+      assert_equals(isIndeterminate(b), 'NO');
+      assert_equals(isIndeterminate(c), 'NO');
+
+      leaveGroup(a);
+      assert_equals(isIndeterminate(b), 'YES');
+      assert_equals(isIndeterminate(c), 'YES');
+    }, `${description} the checked radio button invalidates :indeterminate on old group`);
+  }
+
+  for (const shadow of [false, true]) {
+    const where = shadow ? 'a shadow tree' : 'the document';
+
+    function setup(t, html) {
+      const host = document.createElement('div');
+      t.add_cleanup(() => host.remove());
+      document.body.append(host);
+      const root = shadow ? host.attachShadow({mode: 'open'}) : host;
+      root.innerHTML = html;
+      return root;
+    }
+
+    test(t => {
+      const root = setup(t, `
+        <input type="radio" name="group" class="a" checked>
+        <input type="radio" name="group" class="b">`);
+      const b = root.querySelector('.b');
+      assert_false(b.matches(':indeterminate'));
+      b.remove();
+      assert_true(b.matches(':indeterminate'));
+    }, `Removing an unchecked radio button from ${where} updates its own :indeterminate`);
+
+    test(t => {
+      const root = setup(t, `
+        <div>
+          <input type="radio" name="group" class="a">
+          <input type="radio" name="group" class="b" checked>
+        </div>`);
+      const a = root.querySelector('.a');
+      const b = root.querySelector('.b');
+      assert_false(a.matches(':indeterminate'));
+      assert_false(b.matches(':indeterminate'));
+      root.querySelector('div').remove();
+      assert_false(a.matches(':indeterminate'));
+      assert_false(b.matches(':indeterminate'));
+    }, `Removing a whole radio button group from ${where} does not affect :indeterminate`);
+  }
+
+  test(t => {
+    const container = document.createElement('div');
+    t.add_cleanup(() => container.remove());
+    container.innerHTML = `
+      <input type="radio" name="group">
+      <input type="radio" name="group">
+      <input type="radio" name="group" checked>`;
+    document.body.append(container);
+    const radios = [...container.children];
+    radios[1].checked = true;
+    for (const radio of radios)
+      assert_equals(isIndeterminate(radio), 'NO');
+  }, 'Checking a radio button preceding the checked one does not make the group :indeterminate');
 </script>
