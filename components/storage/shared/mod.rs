@@ -45,7 +45,7 @@ pub(crate) fn is_sqlite_disk_full_error(error: &RusqliteError) -> bool {
         RusqliteError::SqliteFailure(sqlite_err, _) => {
             // High confidence "database or disk is full".
             if sqlite_err.code == ffi::ErrorCode::DiskFull ||
-                sqlite_err.extended_code == ffi::SQLITE_FULL
+                sqlite_err.extended_code.get() == ffi::SQLITE_FULL
             {
                 return true;
             }
@@ -53,7 +53,7 @@ pub(crate) fn is_sqlite_disk_full_error(error: &RusqliteError) -> bool {
             // Only treat IO errors as quota-related if ENOSPC is present.
             if saw_enospc &&
                 matches!(
-                    sqlite_err.extended_code,
+                    sqlite_err.extended_code.get(),
                     ffi::SQLITE_IOERR |
                         ffi::SQLITE_IOERR_WRITE |
                         ffi::SQLITE_IOERR_FSYNC |
