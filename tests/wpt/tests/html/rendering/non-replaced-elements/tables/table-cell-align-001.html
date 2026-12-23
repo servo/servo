@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<title>Table cell with align attribute aligns descendants</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#tables-2">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#align-descendants">
+<link rel="help" href="https://github.com/servo/servo/issues/51041">
+<link rel="match" href="table-parts-align-ref.html">
+<meta name="assert" content="
+  `<td>` and `<th>` elements with `align` attribute set to `left`, `center`, `middle` or `right`
+  should align their descendants to the specified position.
+">
+
+<link rel="stylesheet" href="table-parts-align.css">
+<table border>
+  <tr>
+    <th align="left"><div>A1</div></th>
+    <td align="left"><div>A2</div></td>
+  </tr>
+  <tr>
+    <th align="center"><div>B1</div></th>
+    <td align="center"><div>B2</div></td>
+  </tr>
+  <tr>
+    <th align="middle"><div>C1</div></th>
+    <td align="middle"><div>C2</div></td>
+  </tr>
+  <tr>
+    <th align="right"><div>D1</div></th>
+    <td align="right"><div>D2</div></td>
+  </tr>
+</table>

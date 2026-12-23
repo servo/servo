@@ -1,0 +1,7 @@
+td, th {
+  width: 100px;
+}
+:is(td, th) > div {
+  width: 50px;
+  background: cyan;
+}
