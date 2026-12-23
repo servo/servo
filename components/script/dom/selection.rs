@@ -34,8 +34,8 @@ use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::comparator::compare_dom_positions;
 use crate::dom::document::Document;
+use crate::dom::editing::EditingContext;
 use crate::dom::eventtarget::EventTarget;
-use crate::dom::html::form_controls::text_control::TextControlElement;
 use crate::dom::iterators::{PrePostIteration, UnrootedFollowingFlatTreeNodesTraversal};
 use crate::dom::range::Range;
 use crate::dom::selection_range::{RootedSelectionBoundary, SelectionBoundary, SelectionRange};
@@ -90,10 +90,6 @@ pub(crate) struct Selection {
     /// Whether or not this [`Selection`] needs to remark DOM nodes with selection flags
     /// after a change to its underlying [`Range`].
     visible_selection_dirty: Cell<bool>,
-    /// An element that itself has a selection that is exposed via `getSelection().toString()`,
-    /// but only if no other character nodes are selected. This is also not exposed as range
-    /// or any other method, since that's not what browsers do.
-    text_control_element: MutNullableDom<Element>,
 }
 
 impl Selection {
@@ -108,7 +104,6 @@ impl Selection {
             direction: Cell::new(Direction::Directionless),
             has_scheduled_selectionchange_event: Cell::new(false),
             visible_selection_dirty: Cell::new(false),
-            text_control_element: Default::default(),
         }
     }
 
@@ -836,12 +831,6 @@ impl Selection {
             focus.offset,
         );
     }
-
-    /// Used in <https://w3c.github.io/selection-api/#dom-selection-stringifier> if no
-    /// other characters are selected
-    pub(crate) fn set_selection_for_text_control(&self, text_control_element: Option<&Element>) {
-        self.text_control_element.set(text_control_element);
-    }
 }
 
 impl SelectionMethods<crate::DomTypeHolder> for Selection {
@@ -1478,20 +1467,16 @@ impl SelectionMethods<crate::DomTypeHolder> for Selection {
         else {
             // > If the selection is within a textarea or input element, it must return the
             // > selected substring in its value.
-            return self
-                .text_control_element
-                .get()
-                .and_then(|element| {
-                    if let Some(input) = element.downcast::<HTMLInputElement>() {
-                        input.text_input().selection_content()
-                    } else if let Some(textarea) = element.downcast::<HTMLTextAreaElement>() {
-                        textarea.text_input().selection_content()
-                    } else {
-                        unreachable!("Must always be a text control element");
-                    }
-                })
-                .map(Into::into)
-                .unwrap_or_default();
+            if let Some(focused_element) = self.document.focus_handler().focused_area().element() &&
+                let Ok(editing_context) = EditingContext::try_from(focused_element.upcast())
+            {
+                return editing_context
+                    .masked_selection_content(cx)
+                    .map(Into::into)
+                    .unwrap_or_default();
+            } else {
+                return DOMString::new();
+            }
         };
         if visible_selection.is_collapsed() {
             return DOMString::new();

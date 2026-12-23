@@ -184,8 +184,6 @@ impl HTMLTextAreaElement {
         let document = self.owner_document();
         let event_type = event.upcast::<Event>().type_();
 
-        self.update_document_selection(cx);
-
         if *event_type == *"blur" {
             document
                 .embedder_controls()

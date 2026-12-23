@@ -19,7 +19,6 @@ use script_bindings::refcounted::Trusted;
 use servo_base::text::Utf16CodeUnits;
 use stylo_atoms::Atom;
 
-use crate::dom::bindings::codegen::Bindings::DocumentBinding::DocumentMethods;
 use crate::dom::bindings::codegen::Bindings::HTMLFormElementBinding::SelectionMode;
 use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::reflector::DomGlobal;
@@ -30,6 +29,7 @@ use crate::dom::eventtarget::EventTarget;
 use crate::dom::html::form_controls::text_input::{
     Lines, SelectionDirection, SelectionState, TextInput,
 };
+use crate::dom::input_type::text_input_widget::TextInputWidget;
 use crate::dom::node::focus::FocusTrigger;
 use crate::dom::node::{Node, NodeTraits};
 use crate::dom::text_input::{EmbedderClipboardProvider, InputEventType, KeyReaction};
@@ -64,6 +64,16 @@ pub(crate) trait TextControlElement {
     fn remove_the_contents_of_the_selection(&self, cx: &mut JSContext) {
         self.text_input_mut().delete_selection();
         self.handle_text_content_changed(cx);
+    }
+
+    fn masked_selection_content(&self) -> Option<String> {
+        let selection_content = self.text_input().selection_content()?;
+        if self.is_password_field() {
+            return Some(TextInputWidget::mask_string_for_password(
+                &selection_content,
+            ));
+        }
+        Some(selection_content)
     }
 
     fn perform_editing_action(&self, cx: &mut JSContext, action: EditingAction) -> bool {
@@ -303,15 +313,6 @@ pub(crate) trait TextControlElement {
             None,
             None,
         );
-    }
-
-    fn update_document_selection(&self, cx: &mut JSContext) {
-        let element = self.as_element();
-        if let Some(document_selection) = element.owner_document().GetSelection(cx) {
-            document_selection.set_selection_for_text_control(
-                Some(element).filter(|element| element.focus_state()),
-            );
-        }
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-textarea/input-selectionstart>
