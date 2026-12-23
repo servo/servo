@@ -2546,13 +2546,6 @@ impl GlobalScope {
         // Step 2. Let errorInfo be the result of extracting error information from exception.
         let error_info = ErrorInfo::from_value(cx, error);
 
-        // Step 3. Let script be a script found in an implementation-defined way, or null.
-        // This should usually be the running script (most notably during run a classic script).
-        // Step 4. If script is a classic script and script's muted errors is true, then set
-        // errorInfo[error] to null, errorInfo[message] to "Script error.", errorInfo[filename]
-        // to the empty string, errorInfo[lineno] to 0, and errorInfo[colno] to 0.
-        // Note: This is handled in 'run_a_classic_script'.
-
         // Step 5. If omitError is true, then set errorInfo[error] to null.
         //
         // `omitError` defaults to `false`
@@ -2589,6 +2582,24 @@ impl GlobalScope {
 
         // Step 1. Let notHandled be true.
         let mut not_handled = true;
+
+        // Step 3. Let script be a script found in an implementation-defined way, or null.
+        // This should usually be the running script (most notably during run a classic script).
+        //
+        // Step 4. If script is a classic script and script's muted errors is true, then set
+        // errorInfo[error] to null, errorInfo[message] to "Script error.", errorInfo[filename]
+        // to the empty string, errorInfo[lineno] to 0, and errorInfo[colno] to 0.
+        let (error_info, value) = if error_info.muted {
+            (
+                ErrorInfo {
+                    message: String::from("Script error."),
+                    ..Default::default()
+                },
+                HandleValue::null(),
+            )
+        } else {
+            (error_info, value)
+        };
 
         // Step 6. If global is not in error reporting mode:
         if !self.in_error_reporting_mode.get() {

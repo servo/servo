@@ -145,7 +145,7 @@ ipc-channel = "0.23"
 itertools = "0.15"
 jiff = "1.0.0"
 jni = "0.22"
-js = { package = "mozjs", version = "=0.28.0", default-features = false, features = ["intl", "libz-sys"] }
+js = { package = "mozjs", version = "=0.29.2", default-features = false, features = ["intl", "libz-sys"] }
 k12 = "0.5"
 keccak = "0.2"
 keyboard-types = { version = "0.8.3", features = ["serde", "webdriver"] }
@@ -492,6 +492,8 @@ codegen-units = 1
 #
 # Or for mozjs:
 #
+# mozjs = { path = "../mozjs/mozjs" }
+# mozjs_sys = { path = "../mozjs/mozjs-sys" }
 #
 # Or for CSP crate:
 # content-security-policy = { path = "../rust-content-security-policy" }

@@ -435,7 +435,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -2604,7 +2604,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3203,7 +3203,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5407,9 +5407,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs"
-version = "0.28.0"
+version = "0.29.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1afd2f24cf023a6da81deaf9c4b48903b2871911cec60ba7c60cbb51cf72bc57"
+checksum = "3552335ad94d4d0a3def286e95ecb3ff32642b990a131ddf7d7a2294b068f8c0"
 dependencies = [
  "bindgen",
  "cc",
@@ -5422,9 +5422,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs_collator_glue"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5e275e550f4442566f33f59e0a33188d1109f1d034e8707c10936656a9c5791"
+checksum = "2344ac2890c4d68e62e0274d279f26ae48f0719bf2c85ff84e3b7b216f8fbdd2"
 dependencies = [
  "arraystring",
  "arrayvec",
@@ -5437,9 +5437,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_collator"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be53f9fc168e9d48106bd0d04b0b1bc0262c17f692219ac1b6d88001ee60c596"
+checksum = "7aedd006d85dc7ceae3d61f535bc7655f2ea9dceb450a63c77ae13b59246dfaf"
 dependencies = [
  "displaydoc",
  "icu_locale",
@@ -5459,15 +5459,15 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_collator_data"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f427accbb65d5351a3a88a28d9b6a518ef096fef639e9215eb8b2fbbbff9d8ec"
+checksum = "a8d772196befdc9b7540245a19330248b0df513dd059f0c99e4159ec19205c31"
 
 [[package]]
 name = "mozjs_icu_collections"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5a069092b63aa1f554ada5002d6e0bcc75821010e78c2602d0f31adf295449a"
+checksum = "2572ee175aefc36de6feea70a766814a020e46932b23bdbd71e77ec9cff27707"
 dependencies = [
  "displaydoc",
  "icu_casemap",
@@ -5483,9 +5483,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_normalizer"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fee24045da5c2aa58790aa6b2453197dc1a97395f7a6e5543f0788fedeea3764"
+checksum = "b33bd71791caba772824fca7f83b858e5137c85d8b49c1034a3f289c4463bf5e"
 dependencies = [
  "displaydoc",
  "icu_properties",
@@ -5502,15 +5502,15 @@ dependencies = [
 
 [[package]]
 name = "mozjs_icu_normalizer_data"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "035ad9c1d0a4ac79c8e2ca0aa93e5ca7730d3ad427b23e9b88f22b4bbe6fcdd0"
+checksum = "69728297414b7b76d21ff86df251c0cb1bfbe130046356fbb64042589b9e7e9c"
 
 [[package]]
 name = "mozjs_locale_glue"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4b103aab2b469b83eb95a09964499fb18442006cf16924ce52549186ce9c035"
+checksum = "f55b2f6aff1e421dbf5c53e35901214695a9b1428ed1594cb8918484f4dfee0b"
 dependencies = [
  "cbindgen",
  "icu_locale",
@@ -5518,9 +5518,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs_normalizer_glue"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a428ccf6e9aaeb47c5f448ce300786014b27326676ce3ababc547624929386ad"
+checksum = "ae45f4c92e2e2033da247dd780ea24907e61948ad85020893bc0cede5880c693"
 dependencies = [
  "cbindgen",
  "encoding_rs",
@@ -5531,9 +5531,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs_properties_glue"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23cb05ce374b3e39a3582f37741d934c4dc668b119597aa445169fcde130372f"
+checksum = "d90a87de79b29b99d9346f7711a371324e4c612d7be8c6abf265eaa1ea856bf0"
 dependencies = [
  "cbindgen",
  "icu_casemap",
@@ -5543,9 +5543,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs_sys"
-version = "153.8.0-0"
+version = "153.9.0-1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c908d60b1ec57e192d370d84f91778e0c7b13b01d59b89e3defa3097d11e37f7"
+checksum = "f4ae266feb732ab6d29df57898beb22cb252816debe2c4e42577ef74b2053c6e"
 dependencies = [
  "bindgen",
  "cc",
@@ -5566,9 +5566,9 @@ dependencies = [
 
 [[package]]
 name = "mozjs_unicode_bidi_ffi"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "102819b84f79224fe33f6621f760b2f9c49d384b2a7d83ca8cab43614f4ea9a9"
+checksum = "f825ad7bef685ca151f8b2082208bbb544a25e59a63f52841d1dbdc4816cb100"
 dependencies = [
  "cbindgen",
  "icu_properties",
@@ -5577,18 +5577,18 @@ dependencies = [
 
 [[package]]
 name = "mozjs_utf16_iter"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15a0c743a41faddddf616fc9351129284668d1330368dbd0df7cc7cc5721b5a0"
+checksum = "0bd9762946fefc2855cf9b7878d9246cab1589cc26dc293c2b18493277efc594"
 dependencies = [
  "utf_types",
 ]
 
 [[package]]
 name = "mozjs_utf8_iter"
-version = "153.8.0"
+version = "153.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea271637415c2439bfa4b6fb037674fb76bca2d3ea73e7ddf27f0a786d702007"
+checksum = "44411c7b0c9507cfc5320e0ac82f0be3733f6f153a196399c8e0d380fc5f1c5e"
 dependencies = [
  "utf_types",
 ]
@@ -7812,7 +7812,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7869,7 +7869,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10809,7 +10809,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -12362,7 +12362,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
