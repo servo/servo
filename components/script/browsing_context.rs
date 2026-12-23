@@ -15,6 +15,7 @@ use script_bindings::str::DOMString;
 use script_traits::{DocumentActivity, WebViewState};
 use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_base::id::{BrowsingContextId, PipelineId};
+use servo_constellation_traits::determine_the_origin;
 use servo_url::ServoUrl;
 
 use crate::dom::bindings::reflector::DomGlobal;
@@ -28,7 +29,7 @@ use crate::event_loop::document_loader::DocumentLoader;
 use crate::event_loop::script_thread::{RealmPrerequisites, ScriptThread, with_script_thread};
 use crate::navigation::{
     CreatorSandboxProvider, determine_creation_sandboxing_flags,
-    determine_iframe_element_referrer_policy, determine_the_origin,
+    determine_iframe_element_referrer_policy,
 };
 
 pub(crate) struct InitialBrowsingContextDetails<'state, 'frame> {
