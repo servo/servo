@@ -1,0 +1,4 @@
+<!DOCTYPE html>
+<link rel="help" href="https://github.com/servo/servo/issues/51057">
+<title>Overflow of month should not crash</title>
+<input id="m" type="month" value="2025-01"><script>m.valueAsNumber = 1e20;</script>
