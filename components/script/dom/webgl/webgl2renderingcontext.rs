@@ -4429,7 +4429,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
 
         match sync.client_wait_sync(&self.base, flags, timeout) {
             Some(status) => status,
-            None => constants::WAIT_FAILED,
+            None => constants::TIMEOUT_EXPIRED,
         }
     }
 
