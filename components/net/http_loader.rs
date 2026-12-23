@@ -59,9 +59,9 @@ use net_traits::request::{
 use net_traits::response::{CacheState, RedirectTaint, Response, ResponseBody, ResponseType};
 use net_traits::{
     ConnectionTimingInfo, CookieSource, DOCUMENT_ACCEPT_HEADER_VALUE, DiscardFetch, NetworkError,
-    RedirectEndValue, RedirectStartValue, ReferrerPolicy, ResourceAttribute, ResourceFetchTiming,
-    ResourceFetchTimingContainer, ResourceTimeValue, ResourceTimingType, ServoCipherSuite,
-    ServoNamedGroup, ServoProtocolVersion, TlsSecurityInfo, TlsSecurityState,
+    ReferrerPolicy, ResourceAttribute, ResourceFetchTiming, ResourceFetchTimingContainer,
+    ResourceTimingType, ServoCipherSuite, ServoNamedGroup, ServoProtocolVersion, TlsSecurityInfo,
+    TlsSecurityState,
 };
 use parking_lot::{Mutex, RwLock};
 use profile_traits::mem::{Report, ReportKind};
@@ -1208,25 +1208,6 @@ fn tao_check(request: &Request, response: &Response) -> Result<(), ()> {
     Err(())
 }
 
-// Convenience struct that implements Drop, for setting redirectEnd on function return
-struct RedirectEndTimer(Option<ResourceFetchTimingContainer>);
-
-impl RedirectEndTimer {
-    fn neuter(&mut self) {
-        self.0 = None;
-    }
-}
-
-impl Drop for RedirectEndTimer {
-    fn drop(&mut self) {
-        let RedirectEndTimer(resource_fetch_timing_opt) = self;
-
-        resource_fetch_timing_opt.as_ref().map_or((), |t| {
-            t.set_attribute(ResourceAttribute::RedirectEnd(RedirectEndValue::Zero));
-        })
-    }
-}
-
 /// <https://fetch.spec.whatwg.org/#request-body-header-name>
 static REQUEST_BODY_HEADER_NAMES: &[HeaderName] = &[
     CONTENT_ENCODING,
@@ -1283,8 +1264,6 @@ pub async fn http_redirect_fetch(
     done_chan: &mut DoneChannel,
     context: &FetchContext,
 ) -> Response {
-    let mut redirect_end_timer = RedirectEndTimer(Some(fetch_params.timing_info.clone()));
-
     // Step 1. Let request be fetchParams’s request.
     let request = &mut fetch_params.request;
 
@@ -1310,17 +1289,6 @@ pub async fn http_redirect_fetch(
         },
         Some(Ok(url)) => url,
     };
-
-    // Step 1 of https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-fetchstart
-    // TODO: check origin and timing allow check
-    // start_time should equal redirect_start if nonzero; else fetch_start
-    // updates start_time only if redirect_start is nonzero (implying TAO)
-    fetch_params.timing_info.set_attributes(&[
-        ResourceAttribute::RedirectStart(RedirectStartValue::FetchStart),
-        ResourceAttribute::FetchStart,
-        ResourceAttribute::StartTime(ResourceTimeValue::FetchStart),
-        ResourceAttribute::StartTime(ResourceTimeValue::RedirectStart),
-    ]);
 
     // Step 7: If request’s redirect count is 20, then return a network error.
     if request.redirect_count >= 20 {
@@ -1398,7 +1366,25 @@ pub async fn http_redirect_fetch(
         body.extract_source();
     }
 
-    // Steps 15-17 relate to timing, which is not implemented 1:1 with the spec.
+    // Step 15. Let timingInfo be fetchParams’s timing info.
+    {
+        let mut timing_info = fetch_params.timing_info.inner();
+        // Step 16. Set timingInfo’s post-redirect start time and redirect end time
+        // to the coarsened shared current time given fetchParams’s cross-origin
+        // isolated capability.
+        let now = CrossProcessInstant::now();
+        timing_info.fetch_start = Some(now);
+        // TODO: Implement the navigation TAO check and record redirect timing
+        // for navigations.
+        if timing_info.timing_type != ResourceTimingType::Navigation {
+            timing_info.redirect_end = Some(now);
+            // Step 17. If timingInfo’s redirect start time is 0, then set timingInfo’s
+            // redirect start time to timingInfo’s start time.
+            if timing_info.redirect_start.is_none() {
+                timing_info.redirect_start = timing_info.start_time;
+            }
+        }
+    }
 
     // Step 18: Append locationURL to request’s URL list.
     request
@@ -1415,17 +1401,7 @@ pub async fn http_redirect_fetch(
     let recursive_flag = request.redirect_mode != RedirectMode::Manual;
 
     // Step 22: Return the result of running main fetch given fetchParams and recursive.
-    let fetch_response = main_fetch(fetch_params, recursive_flag, target, done_chan, context).await;
-
-    // TODO: timing allow check
-    fetch_params
-        .timing_info
-        .set_attribute(ResourceAttribute::RedirectEnd(
-            RedirectEndValue::ResponseEnd,
-        ));
-    redirect_end_timer.neuter();
-
-    fetch_response
+    main_fetch(fetch_params, recursive_flag, target, done_chan, context).await
 }
 
 /// [HTTP network or cache fetch](https://fetch.spec.whatwg.org/#concept-http-network-or-cache-fetch)

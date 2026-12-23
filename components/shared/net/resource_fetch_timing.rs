@@ -46,18 +46,6 @@ pub struct ResourceFetchTiming {
     pub preloaded: bool,
 }
 
-#[derive(Clone)]
-pub enum RedirectStartValue {
-    Zero,
-    FetchStart,
-}
-
-#[derive(Clone)]
-pub enum RedirectEndValue {
-    Zero,
-    ResponseEnd,
-}
-
 // TODO: refactor existing code to use this enum for setting time attributes
 // suggest using this with all time attributes in the future
 #[derive(Clone)]
@@ -74,8 +62,6 @@ pub enum ResourceAttribute {
     DomainLookupStart,
     RequestStart,
     ResponseStart,
-    RedirectStart(RedirectStartValue),
-    RedirectEnd(RedirectEndValue),
     FetchStart,
     ConnectStart(CrossProcessInstant),
     ConnectEnd(CrossProcessInstant),
@@ -128,18 +114,6 @@ impl ResourceFetchTiming {
             ResourceAttribute::RedirectCount(count) => self.redirect_count = count,
             ResourceAttribute::RequestStart => self.request_start = now,
             ResourceAttribute::ResponseStart => self.response_start = now,
-            ResourceAttribute::RedirectStart(val) => match val {
-                RedirectStartValue::Zero => self.redirect_start = None,
-                RedirectStartValue::FetchStart => {
-                    if self.redirect_start.is_none() {
-                        self.redirect_start = self.fetch_start
-                    }
-                },
-            },
-            ResourceAttribute::RedirectEnd(val) => match val {
-                RedirectEndValue::Zero => self.redirect_end = None,
-                RedirectEndValue::ResponseEnd => self.redirect_end = self.response_end,
-            },
             ResourceAttribute::FetchStart => self.fetch_start = now,
             ResourceAttribute::ConnectStart(instant) => {
                 self.connection_timing_info_mut().connection_start_time = Some(instant)
