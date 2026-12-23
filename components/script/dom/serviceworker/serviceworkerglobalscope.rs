@@ -187,14 +187,6 @@ pub(crate) struct ServiceWorkerGlobalScope {
     #[no_trace]
     image_cache: Arc<dyn ImageCache>,
 
-    /// The browsing context id of the page that registered this service worker
-    #[no_trace]
-    browsing_context_id: BrowsingContextId,
-
-    /// The webview id of the page that registered the service worker
-    #[no_trace]
-    webview_id: WebViewId,
-
     /// A receiver of control messages,
     /// currently only used to signal shutdown.
     #[no_trace]
@@ -278,6 +270,8 @@ impl ServiceWorkerGlobalScope {
         ServiceWorkerGlobalScope {
             workerglobalscope: WorkerGlobalScope::new_inherited(
                 init,
+                webview_id,
+                browsing_context_id,
                 DOMString::new(),
                 WorkerType::Classic, // FIXME(cybai): Should be provided from `Run Service Worker`
                 worker_url,
@@ -294,8 +288,6 @@ impl ServiceWorkerGlobalScope {
             ),
             task_queue: TaskQueue::new(receiver),
             own_sender,
-            browsing_context_id,
-            webview_id,
             time_out_port,
             swmanager_sender,
             scope_url,
@@ -665,14 +657,6 @@ impl ServiceWorkerGlobalScope {
 
     pub(crate) fn image_cache(&self) -> Arc<dyn ImageCache> {
         self.image_cache.clone()
-    }
-
-    pub(crate) fn browsing_context_id(&self) -> BrowsingContextId {
-        self.browsing_context_id
-    }
-
-    pub(crate) fn webview_id(&self) -> WebViewId {
-        self.webview_id
     }
 }
 

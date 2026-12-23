@@ -199,9 +199,6 @@ unsafe_no_jsmanaged_fields!(TaskQueue<DedicatedWorkerScriptMsg>);
 #[dom_struct]
 pub(crate) struct DedicatedWorkerGlobalScope {
     workerglobalscope: WorkerGlobalScope,
-    /// The [`WebViewId`] of the `WebView` that this worker is associated with.
-    #[no_trace]
-    webview_id: WebViewId,
     task_queue: TaskQueue<DedicatedWorkerScriptMsg>,
     own_sender: Sender<DedicatedWorkerScriptMsg>,
     worker: DomRefCell<Option<TrustedWorkerAddress>>,
@@ -210,8 +207,6 @@ pub(crate) struct DedicatedWorkerGlobalScope {
     #[ignore_malloc_size_of = "ImageCache"]
     #[no_trace]
     image_cache: Arc<dyn ImageCache>,
-    #[no_trace]
-    browsing_context_id: BrowsingContextId,
     #[conditional_malloc_size_of]
     animation_frame_provider_supported: Arc<AtomicBool>,
     animation_frame_provider_registered: Cell<bool>,
@@ -317,6 +312,8 @@ impl DedicatedWorkerGlobalScope {
         DedicatedWorkerGlobalScope {
             workerglobalscope: WorkerGlobalScope::new_inherited(
                 init,
+                webview_id,
+                browsing_context_id,
                 worker_name,
                 worker_type,
                 worker_url,
@@ -330,13 +327,11 @@ impl DedicatedWorkerGlobalScope {
                 None,
                 image_codec,
             ),
-            webview_id,
             task_queue: TaskQueue::new(receiver),
             own_sender,
             parent_event_loop_sender,
             worker: DomRefCell::new(None),
             image_cache,
-            browsing_context_id,
             animation_frame_provider_supported,
             animation_frame_provider_registered: Cell::new(false),
             animation_frame_ident: Cell::new(0),
@@ -662,10 +657,6 @@ impl DedicatedWorkerGlobalScope {
                 worker_global_scope.clear_js_runtime();
             })
             .expect("Thread spawning failed")
-    }
-
-    pub(crate) fn webview_id(&self) -> WebViewId {
-        self.webview_id
     }
 
     pub(crate) fn animation_frame_provider_supported(&self) -> bool {
@@ -1081,10 +1072,6 @@ impl DedicatedWorkerGlobalScope {
             ))
             .expect("Sending to parent failed");
         Ok(())
-    }
-
-    pub(crate) fn browsing_context_id(&self) -> BrowsingContextId {
-        self.browsing_context_id
     }
 
     pub(crate) fn report_csp_violations(&self, violations: Vec<Violation>) {

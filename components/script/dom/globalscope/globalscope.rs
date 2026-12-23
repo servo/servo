@@ -397,13 +397,7 @@ impl GlobalScope {
         if let Some(window) = self.downcast::<Window>() {
             return Some(window.webview_id());
         }
-        if let Some(worker) = self.downcast::<DedicatedWorkerGlobalScope>() {
-            return Some(worker.webview_id());
-        }
-        if let Some(worker) = self.downcast::<SharedWorkerGlobalScope>() {
-            return Some(worker.webview_id());
-        }
-        if let Some(worker) = self.downcast::<ServiceWorkerGlobalScope>() {
+        if let Some(worker) = self.downcast::<WorkerGlobalScope>() {
             return Some(worker.webview_id());
         }
         None
@@ -2704,12 +2698,8 @@ impl GlobalScope {
     pub(crate) fn browsing_context_id(&self) -> BrowsingContextId {
         if let Some(window) = self.downcast::<Window>() {
             window.window_proxy().browsing_context_id()
-        } else if let Some(dedicated) = self.downcast::<DedicatedWorkerGlobalScope>() {
-            dedicated.browsing_context_id()
-        } else if let Some(shared_worker) = self.downcast::<SharedWorkerGlobalScope>() {
-            shared_worker.browsing_context_id()
-        } else if let Some(service_worker) = self.downcast::<ServiceWorkerGlobalScope>() {
-            service_worker.browsing_context_id()
+        } else if let Some(worker) = self.downcast::<WorkerGlobalScope>() {
+            worker.browsing_context_id()
         } else {
             unreachable!(
                 "Tried to access browsing context id for incompatible \

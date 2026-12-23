@@ -140,8 +140,6 @@ unsafe_no_jsmanaged_fields!(TaskQueue<SharedWorkerScriptMsg>);
 #[dom_struct]
 pub(crate) struct SharedWorkerGlobalScope {
     workerglobalscope: WorkerGlobalScope,
-    #[no_trace]
-    webview_id: WebViewId,
     task_queue: TaskQueue<SharedWorkerScriptMsg>,
     own_sender: Sender<SharedWorkerScriptMsg>,
     #[no_trace]
@@ -149,8 +147,6 @@ pub(crate) struct SharedWorkerGlobalScope {
     #[ignore_malloc_size_of = "ImageCache"]
     #[no_trace]
     image_cache: Arc<dyn ImageCache>,
-    #[no_trace]
-    browsing_context_id: BrowsingContextId,
     pending_connect: DomRefCell<VecDeque<Dom<MessagePort>>>,
     #[no_trace]
     control_receiver: Receiver<SharedWorkerControlMsg>,
@@ -226,6 +222,8 @@ impl SharedWorkerGlobalScope {
         let scope = Box::new(Self {
             workerglobalscope: WorkerGlobalScope::new_inherited(
                 init,
+                webview_id,
+                browsing_context_id,
                 worker_name,
                 worker_type,
                 worker_url,
@@ -239,12 +237,10 @@ impl SharedWorkerGlobalScope {
                 Some(ScriptEventLoopSender::SharedWorker(own_sender.clone())),
                 image_cache.codec(),
             ),
-            webview_id,
             task_queue: TaskQueue::new(receiver),
             own_sender,
             events,
             image_cache,
-            browsing_context_id,
             pending_connect: DomRefCell::new(VecDeque::new()),
             control_receiver,
             #[cfg(feature = "devtools")]
@@ -448,16 +444,8 @@ impl SharedWorkerGlobalScope {
         ScriptEventLoopSender::SharedWorker(self.own_sender.clone())
     }
 
-    pub(crate) fn webview_id(&self) -> WebViewId {
-        self.webview_id
-    }
-
     pub(crate) fn image_cache(&self) -> Arc<dyn ImageCache> {
         self.image_cache.clone()
-    }
-
-    pub(crate) fn browsing_context_id(&self) -> BrowsingContextId {
-        self.browsing_context_id
     }
 
     pub(crate) fn new_script_pair(&self) -> (ScriptEventLoopSender, ScriptEventLoopReceiver) {
