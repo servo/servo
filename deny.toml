@@ -110,6 +110,9 @@ skip = [
 
     # Duplicated by egui
     "foldhash",
+    "harfrust",
+    "read-fonts",
+    "skrifa",
 
     # Duplicated by winit.
     "windows-sys",
