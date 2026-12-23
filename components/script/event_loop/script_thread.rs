@@ -4177,7 +4177,9 @@ impl ScriptThread {
                 LoadOrigin::Script(ref snapshot) => {
                     Some(MutableOrigin::from_snapshot(snapshot.clone()))
                 },
-                _ => None,
+                // Step 3 of <https://html.spec.whatwg.org/multipage/#navigate>.
+                // Step 6.3 doesn't apply, as no document started this load.
+                _ => Some(MutableOrigin::new(ImmutableOrigin::new_opaque())),
             }
         };
 
