@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>clientWaitSync returns TIMEOUT_EXPIRED until the sync object is signaled</title>
+<link rel="author" title="Maxim Gorin" href="mailto:code@mxmgorin.dev">
+<link rel="help" href="https://registry.khronos.org/webgl/specs/latest/2.0/#4.7.14">
+<link rel="help" href="https://registry.khronos.org/webgl/specs/latest/2.0/#6.39">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+
+function createContext() {
+    return document.createElement("canvas").getContext("webgl2");
+}
+
+test(function() {
+    const gl = createContext();
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    assert_equals(gl.clientWaitSync(sync, 0, 0), gl.TIMEOUT_EXPIRED);
+    assert_equals(gl.getError(), gl.NO_ERROR);
+}, "clientWaitSync returns TIMEOUT_EXPIRED before control returns to the event loop");
+
+promise_test(async function() {
+    const gl = createContext();
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    let status = gl.TIMEOUT_EXPIRED;
+    while (status == gl.TIMEOUT_EXPIRED) {
+        await new Promise(resolve => step_timeout(resolve, 10));
+        status = gl.clientWaitSync(sync, 0, 0);
+    }
+    assert_in_array(status, [gl.ALREADY_SIGNALED, gl.CONDITION_SATISFIED]);
+    assert_equals(gl.getError(), gl.NO_ERROR);
+}, "clientWaitSync polled from later tasks reports the sync object as signaled");
+
+</script>
