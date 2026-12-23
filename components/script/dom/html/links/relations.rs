@@ -492,7 +492,14 @@ pub(crate) fn follow_hyperlink(
             document.creation_sandboxing_flag_set_considering_parent_iframe(),
         );
         debug!("following hyperlink to {}", load_data.url);
-        navigate(cx, target_window, history_handling, false, load_data);
+        let _ = navigate(
+            cx,
+            target_window,
+            Some(&*document),
+            history_handling,
+            false,
+            load_data,
+        );
     };
 }
 
