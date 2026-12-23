@@ -2279,7 +2279,7 @@ where
         origin: &ImmutableOrigin,
     ) -> Result<(), ()> {
         let pipeline_origin = match self.pipelines.get(pipeline_id) {
-            Some(pipeline) => pipeline.load_data.url.origin(),
+            Some(pipeline) => pipeline.origin(),
             None => {
                 warn!("Received message from closed or unknown pipeline.");
                 return Err(());
@@ -4066,6 +4066,7 @@ where
             browsing_context_id,
             webview_id,
             is_private,
+            target_snapshot_params,
             ..
         } = load_info.info;
 
@@ -4108,6 +4109,7 @@ where
             self.paint_proxy.clone(),
             webview_hidden,
             load_info.load_data,
+            target_snapshot_params,
         );
 
         assert!(!self.pipelines.contains_key(&new_pipeline_id));
@@ -4193,6 +4195,10 @@ where
                 },
             };
         let new_pipeline_id = PipelineId::new();
+        let target_snapshot_params = TargetSnapshotParams {
+            sandboxing_flags: load_data.creation_sandboxing_flag_set,
+            ..Default::default()
+        };
         let pipeline = Pipeline::new_already_spawned(
             new_pipeline_id,
             new_browsing_context_id,
@@ -4205,6 +4211,7 @@ where
             // followup message will arrive to the Constellation to hide it.
             false, /* hidden */
             load_data,
+            target_snapshot_params,
         );
         let _ = response_sender.send(Some(AuxiliaryWebViewCreationResponse {
             new_webview_id,
