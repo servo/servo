@@ -631,8 +631,8 @@ impl<'dom> style::dom::TElement for ServoDangerousStyleElement<'dom> {
                 return true;
             }
 
-            let old_text = old.get_inherited_text().clone();
-            let new_text = new.get_inherited_text().clone();
+            let old_text = old.get_inherited_text();
+            let new_text = new.get_inherited_text();
             if old_text.white_space_collapse != new_text.white_space_collapse ||
                 old_text.text_transform != new_text.text_transform ||
                 old_text.word_break != new_text.word_break ||
