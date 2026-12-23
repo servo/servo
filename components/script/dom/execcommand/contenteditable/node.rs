@@ -11,6 +11,7 @@ use html5ever::local_name;
 use js::context::{JSContext, NoGC};
 use script_bindings::codegen::GenericBindings::RangeBinding::RangeMethods;
 use script_bindings::inheritance::Castable;
+use script_bindings::root::Dom;
 use style::attr::parse_legacy_color;
 use style::values::specified::box_::DisplayOutside;
 
@@ -2325,7 +2326,7 @@ impl Node {
             assert!(self.has_parent());
             self.remove_self(cx);
         } else {
-            rooted_vec!(let children <- self.children().map(|child| DomRoot::as_traced(&child)));
+            rooted_vec!(let children <- self.children_unrooted(cx.no_gc()).map(|node| Dom::from_ref(&**node)));
             split_the_parent(cx, children.as_ref_slice());
         }
     }
