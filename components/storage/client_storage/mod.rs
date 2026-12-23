@@ -33,7 +33,6 @@ use servo_base::generic_channel::{
     self, GenericCallback, GenericReceiver, GenericSender, RoutedReceiver,
 };
 use servo_base::id::{BrowsingContextId, WebViewId};
-use servo_url::ImmutableOrigin;
 use storage_traits::client_storage::connection::{
     ClientStorageProtocol, Request, RequestId, Response, ToClient,
 };
@@ -127,13 +126,6 @@ fn storage_shed<E>(
             ))
         },
     }
-}
-
-/// The origin used by the registry engine for "obtain a local storage shelf".
-fn local_storage_origin(origin: &ImmutableOrigin) -> Result<String, String> {
-    StorageKey::new(origin.clone())
-        .map(|storage_key| storage_key.serialize())
-        .ok_or_else(|| "Storage is unavailable for opaque origins".to_owned())
 }
 
 impl<E> ClientStorageThread<E>
@@ -234,25 +226,6 @@ where
                 } => {
                     let result = self.engine.delete_database(bottle_id, name);
                     let _ = sender.send(result.map_err(|e| format!("{:?}", e)));
-                },
-                ClientStorageThreadMessage::Persisted { origin, sender } => {
-                    let result = local_storage_origin(&origin)
-                        .and_then(|origin| self.engine.persisted(&origin));
-                    let _ = sender.send(result);
-                },
-                ClientStorageThreadMessage::Persist {
-                    origin,
-                    permission_granted,
-                    sender,
-                } => {
-                    let result = local_storage_origin(&origin)
-                        .and_then(|origin| self.engine.persist(&origin, permission_granted));
-                    let _ = sender.send(result);
-                },
-                ClientStorageThreadMessage::Estimate { origin, sender } => {
-                    let result = local_storage_origin(&origin)
-                        .and_then(|origin| self.engine.estimate(&origin));
-                    let _ = sender.send(result);
                 },
                 ClientStorageThreadMessage::NewConnection {
                     storage_key,
