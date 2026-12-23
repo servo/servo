@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<head>
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+<link rel="author" title="Martin Robinson" href="mailto:mrobinson@igalia.com">
+<link rel="help" href="https://drafts.csswg.org/css-align-3/#baseline-export">
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-4/#line-under">
+<meta name="assert" content="Line under edge of sideways-lr item is at its block-end edge">
+<style>
+.flexbox {
+    display: flex;
+    writing-mode: horizontal-tb;
+    flex-direction: column;
+    align-items: baseline;
+    background-color: red;
+    position: relative;
+    width: 100px;
+    height: 100px;
+}
+.item {
+    width: 50px;
+    height: 50px;
+    background-color: green;
+    writing-mode: sideways-lr;
+}
+.wide {
+    width: 100px;
+}
+.absolute {
+    position: absolute;
+    top: 50px;
+    left: 0px;
+}
+</style>
+</head>
+<body>
+    <p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+    <div class="flexbox">
+        <div class="item wide"></div>
+        <div class="item"></div>
+        <div class="item absolute"></div>
+    </div>
+</body>
