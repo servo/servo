@@ -247,12 +247,7 @@ impl SpecificInputType for RadioInputType {
         } else if previously_checked {
             let form = input.form_owner();
             let root = input.upcast::<Node>().root_node_unrooted(cx.no_gc());
-            update_group_indeterminate_state(
-                cx.no_gc(),
-                group.as_ref(),
-                form.as_deref(),
-                &root,
-            );
+            update_group_indeterminate_state(cx.no_gc(), group.as_ref(), form.as_deref(), &root);
         }
     }
 }
@@ -374,7 +369,9 @@ pub(crate) fn radio_group_iter<'a>(
 ) -> impl Iterator<Item = DomRoot<HTMLInputElement>> + 'a {
     root.traverse_preorder(ShadowIncluding::No)
         .filter_map(DomRoot::downcast::<HTMLInputElement>)
-        .filter(move |r| element.is_some_and(|element| &**r == element) || in_same_group(r, form, group, None))
+        .filter(move |r| {
+            element.is_some_and(|element| &**r == element) || in_same_group(r, form, group, None)
+        })
 }
 
 pub(crate) fn radio_group_iter_unrooted<'a, 'no_gc>(

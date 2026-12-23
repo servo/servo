@@ -63,7 +63,7 @@ use crate::dom::eventtarget::EventTarget;
 use crate::dom::filelist::FileList;
 use crate::dom::filesystementry::FileSystemEntry;
 use crate::dom::html::form_controls::input_type::radio_input_type::{
-    perform_radio_group_validation, handle_button_leaving_group,
+    handle_button_leaving_group, perform_radio_group_validation,
 };
 use crate::dom::html::form_controls::input_type::{
     BindOrMoveOperation, InputActivationType, InputType, ValueChangeEvents,
