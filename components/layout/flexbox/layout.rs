@@ -2050,16 +2050,17 @@ impl FlexItem<'_> {
         // >   * If the box’s own writing mode is horizontal, assume vertical-lr if direction is ltr
         // >     and vertical-rl if direction is rtl.
         let block_flow_direction_is_orthogonal_to_main_axis = |writing_mode: WritingMode| {
-            let main_axis_is_vertical = match config.writing_mode.is_vertical() {
-                true => config.flex_axis == FlexAxis::Row,
-                false => config.flex_axis == FlexAxis::Column,
-            };
-            // If the writing mode is vertical then the block flow is horizontal.
-            writing_mode.is_vertical() == main_axis_is_vertical
+            let block_axis = LogicalAxis::Block.to_physical(writing_mode);
+            let main_axis = match config.flex_axis {
+                FlexAxis::Row => LogicalAxis::Inline,
+                FlexAxis::Column => LogicalAxis::Block,
+            }
+            .to_physical(config.writing_mode);
+            block_axis != main_axis
         };
         if block_flow_direction_is_orthogonal_to_main_axis(own_writing_mode) {
             distance_from_cross_start_to_line_under(own_writing_mode)
-        } else if block_flow_direction_is_orthogonal_to_main_axis(config.writing_mode) {
+        } else if config.flex_axis == FlexAxis::Row {
             distance_from_cross_start_to_line_under(config.writing_mode)
         } else if own_writing_mode.is_vertical() {
             distance_from_cross_start_to_line_under(WritingMode::WRITING_MODE_HORIZONTAL_TB)

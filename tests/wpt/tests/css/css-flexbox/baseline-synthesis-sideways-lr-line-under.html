@@ -8,7 +8,8 @@
 <style>
 .flexbox {
     display: flex;
-    writing-mode: sideways-lr;
+    writing-mode: horizontal-tb;
+    flex-direction: column;
     align-items: baseline;
     background-color: red;
     position: relative;
@@ -19,13 +20,14 @@
     width: 50px;
     height: 50px;
     background-color: green;
+    writing-mode: sideways-lr;
 }
 .wide {
     width: 100px;
 }
 .absolute {
     position: absolute;
-    top: 0px;
+    top: 50px;
     left: 0px;
 }
 </style>
