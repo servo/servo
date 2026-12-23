@@ -664,9 +664,8 @@ impl WindowProxy {
 
                 // Step 15.5 Otherwise, navigate targetNavigable to urlRecord using sourceDocument,
                 // with referrerPolicy set to referrerPolicy and exceptionsEnabled set to true.
-                let mut load_data = source_document
-                    .window()
-                    .load_data_for_document(url_record, source_document.pipeline_id());
+                let mut load_data =
+                    target_window.load_data_for_document(url_record, source_document.pipeline_id());
                 load_data.referrer = referrer;
                 load_data.referrer_policy = referrer_policy;
                 load_data.has_trustworthy_ancestor_origin = has_trustworthy_ancestor_origin;
@@ -686,9 +685,8 @@ impl WindowProxy {
             // to urlRecord using sourceDocument, with referrerPolicy set to referrerPolicy
             // and exceptionsEnabled set to true.
             if let Some(url_record) = url_record {
-                let mut load_data = source_document
-                    .window()
-                    .load_data_for_document(url_record, source_document.pipeline_id());
+                let mut load_data =
+                    target_window.load_data_for_document(url_record, source_document.pipeline_id());
                 load_data.referrer = referrer;
                 load_data.referrer_policy = referrer_policy;
                 navigate(
