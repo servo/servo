@@ -2242,15 +2242,11 @@ async fn http_network_fetch(
     // calling clamp and coarsen connection timing info with connection's timing
     // info, timingInfo's post-redirect start time, and fetchParams's
     // cross-origin isolated capability.
-    // TODO: The timing allow check should gate the Resource Timing getters
-    // rather than whether the final connection timing info is stored.
     let timing = {
         let mut timing = fetch_params.timing_info.inner();
         // TODO: Pass TimingInfo's post-redirect start time instead of fetch_start
         // once it is modeled.
-        if timing.timing_check_passed &&
-            let Some(fetch_start) = timing.fetch_start
-        {
+        if let Some(fetch_start) = timing.fetch_start {
             let mut timing_info = timing
                 .final_connection_timing_info
                 .clone()
