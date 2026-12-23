@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<title>CSS Test: text-decoration propagation</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+<link rel="help" href="https://www.w3.org/TR/css-text-decor-3/#line-decoration">
+<link rel="help" href="https://www.w3.org/TR/css-lists-3/#list-style-position-outside">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/4574">
+<link rel="help" href="https://github.com/servo/servo/issues/51077">
+<link rel="match" href="reference/text-decoration-propagation-list-marker-001-ref.html">
+<meta name="assert" content="text-decoration doesn't propagate into list markers with outside position.">
+
+<style>
+li {
+  text-decoration: underline;
+  list-style-position: outside;
+}
+</style>
+<ul>
+  <li style="list-style-type: disc">text</li>
+  <li style="list-style-type: circle">text</li>
+  <li style="list-style-type: decimal">text</li>
+  <li style="list-style-type: lower-latin">text</li>
+  <li style="list-style-type: '* '">text</li>
+</ul>

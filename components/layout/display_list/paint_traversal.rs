@@ -620,10 +620,10 @@ impl TraversalState {
         // > positioned descendants, nor to the contents of atomic inline-level descendants
         // > such as inline blocks and inline tables.
         //
-        // Also do not propagate text decorations to floats or replaced content.
+        // Also do not propagate text decorations to outside list markers or replaced content.
         let mut propagated_text_decorations = self.text_decorations.clone();
         if box_fragment.is_atomic_inline_level() ||
-            box_fragment.base.flags.contains(
+            box_fragment.base.flags.intersects(
                 FragmentFlags::IS_OUTSIDE_LIST_ITEM_MARKER | FragmentFlags::IS_REPLACED,
             )
         {
