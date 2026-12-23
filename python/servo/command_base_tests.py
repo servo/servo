@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from servo import command_base
+from servo.command_base import BuildType
 
 
 class CargoCommand(unittest.TestCase):
@@ -62,6 +63,15 @@ class CargoCommand(unittest.TestCase):
             with self.subTest(cargo_args):
                 args, _ = self.run_cargo(cargo_args)
                 self.assertEqual(1, sum(arg.startswith("--manifest-path") for arg in args))
+
+    def test_production_leaves_out_the_storage_sql_conformance_check(self):
+        feature = "storage-sql-conformance"
+        for build_type in [None, BuildType.dev(), BuildType.release(), BuildType.custom("checked-release")]:
+            with self.subTest(build_type):
+                self.assertIn(feature, self.features([], build_type=build_type))
+        for profile in ["production", "production-stripped"]:
+            with self.subTest(profile):
+                self.assertNotIn(feature, self.features([], build_type=BuildType.custom(profile)))
 
 
 def run_tests():
