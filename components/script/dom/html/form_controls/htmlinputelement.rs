@@ -62,9 +62,11 @@ use crate::dom::event::event::{EventBubbles, EventCancelable, EventComposed};
 use crate::dom::eventtarget::EventTarget;
 use crate::dom::filelist::FileList;
 use crate::dom::filesystementry::FileSystemEntry;
-use crate::dom::html::form_controls::input_type::radio_input_type::perform_radio_group_validation;
+use crate::dom::html::form_controls::input_type::radio_input_type::{
+    handle_button_leaving_group, perform_radio_group_validation,
+};
 use crate::dom::html::form_controls::input_type::{
-    InputActivationType, InputType, ValueChangeEvents,
+    BindOrMoveOperation, InputActivationType, InputType, ValueChangeEvents,
 };
 use crate::dom::html::form_controls::text_control::TextControlElement;
 use crate::dom::html::form_controls::text_input::{KeyReaction, Lines, TextInput};
@@ -2184,7 +2186,7 @@ impl HTMLInputElement {
                 let root = self
                     .upcast::<Node>()
                     .GetRootNode(&GetRootNodeOptions::empty());
-                radio_group_iter_unrooted(no_gc, self, group.as_ref(), form.as_deref(), &root)
+                radio_group_iter_unrooted(no_gc, Some(self), group.as_ref(), form.as_deref(), &root)
                     .all(|elem| !elem.Checked())
             },
             _ => false,
@@ -2636,6 +2638,7 @@ impl VirtualMethods for HTMLInputElement {
             },
             local_name!("type") => {
                 let element = self.upcast::<Element>();
+                let was_radio = matches!(*self.input_type(), InputType::Radio(_));
 
                 match mutation {
                     AttributeMutation::Set(previous_value) => {
@@ -2743,6 +2746,18 @@ impl VirtualMethods for HTMLInputElement {
                 self.perform_validation_and_update(cx, ValidationFlags::all());
                 self.update_checked_state(cx.no_gc());
                 self.update_indeterminate_state(cx.no_gc());
+                if was_radio && !matches!(*self.input_type(), InputType::Radio(_)) {
+                    let root = self
+                        .upcast::<Node>()
+                        .GetRootNode(&GetRootNodeOptions::empty());
+                    handle_button_leaving_group(
+                        cx,
+                        self,
+                        self.radio_group_name().as_ref(),
+                        self.form_owner().as_deref(),
+                        &root,
+                    );
+                }
                 self.update_default_state_indirectly(cx.no_gc());
                 element.set_focusring_state(cx.no_gc(), element.focus_state());
                 self.update_required_and_optional_state(cx.no_gc());
@@ -2863,17 +2878,22 @@ impl VirtualMethods for HTMLInputElement {
         }
         self.input_type()
             .as_specific()
-            .run_shared_bind_to_tree_or_moving_steps(cx, self);
+            .run_shared_bind_to_tree_or_moving_steps(cx, self, BindOrMoveOperation::BindToTree);
         self.value_changed(cx, false);
     }
 
     fn moving_steps(&self, cx: &mut JSContext, context: &MoveContext) {
+        let old_form_owner = self.form_owner();
         if let Some(super_type) = self.super_type() {
             super_type.moving_steps(cx, context);
         }
         self.input_type()
             .as_specific()
-            .run_shared_bind_to_tree_or_moving_steps(cx, self);
+            .run_shared_bind_to_tree_or_moving_steps(
+                cx,
+                self,
+                BindOrMoveOperation::MovingSteps(old_form_owner.as_deref(), context),
+            );
     }
 
     fn unbind_from_tree(&self, cx: &mut JSContext, context: &UnbindContext) {
@@ -2971,8 +2991,11 @@ impl FormControl for HTMLInputElement {
     }
 
     fn set_form_owner(&self, cx: &mut JSContext, form: Option<&HTMLFormElement>) {
+        let old_owner = self.form_owner();
         self.form_owner.set(form);
-        self.input_type().as_specific().form_owner_changed(cx, self);
+        self.input_type()
+            .as_specific()
+            .form_owner_changed(cx, self, old_owner.as_deref());
     }
 
     fn to_html_element(&self) -> &HTMLElement {

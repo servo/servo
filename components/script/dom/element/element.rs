@@ -6356,6 +6356,13 @@ impl AttributeMutation<'_> {
             AttributeMutation::Removed => Some(attr.value().to_string()),
         }
     }
+
+    pub(crate) fn old_value_as_atom(&self, attr: AttrRef<'_>) -> Option<Atom> {
+        match *self {
+            AttributeMutation::Set(old) => old.map(|value| value.as_atom().clone()),
+            AttributeMutation::Removed => Some(attr.value().as_atom().clone()),
+        }
+    }
 }
 
 /// The inputs that fully determine an element's HTML-uppercased qualified name.

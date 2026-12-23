@@ -59,7 +59,7 @@ use crate::dom::html::form_controls::input_type::url_input_type::UrlInputType;
 use crate::dom::html::form_controls::input_type::week_input_type::WeekInputType;
 use crate::dom::htmlformelement::HTMLFormElement;
 use crate::dom::input_type::text_input_widget::TextInputWidget;
-use crate::dom::node::UnbindContext;
+use crate::dom::node::{MoveContext, UnbindContext};
 
 pub(crate) mod button_input_type;
 pub(crate) mod checkbox_input_type;
@@ -376,6 +376,13 @@ bitflags! {
     }
 }
 
+/// The operation that triggered `run_shared_bind_to_tree_or_moving_steps`
+pub(crate) enum BindOrMoveOperation<'a> {
+    BindToTree,
+    /// The first value is the form owner before moving
+    MovingSteps(Option<&'a HTMLFormElement>, &'a MoveContext<'a>),
+}
+
 pub(crate) trait SpecificInputType {
     fn sanitize_value(&self, _input: &HTMLInputElement, _value: &mut DOMString) {}
 
@@ -491,6 +498,7 @@ pub(crate) trait SpecificInputType {
         &self,
         _cx: &mut JSContext,
         _input: &HTMLInputElement,
+        _operation: BindOrMoveOperation<'_>,
     ) {
     }
 
@@ -503,7 +511,13 @@ pub(crate) trait SpecificInputType {
     ) {
     }
 
-    fn form_owner_changed(&self, _cx: &mut JSContext, _input: &HTMLInputElement) {}
+    fn form_owner_changed(
+        &self,
+        _cx: &mut JSContext,
+        _input: &HTMLInputElement,
+        _old_owner: Option<&HTMLFormElement>,
+    ) {
+    }
 
     fn update_checkedness(
         &self,
