@@ -2712,13 +2712,13 @@ impl FlexItemBox {
                 // > and if that containing block’s size is indefinite,
                 // > the used value for `flex-basis` is `content`.
                 size => {
-                    let apply_box_sizing = |length: Au| {
-                        match style_position.box_sizing {
-                            BoxSizing::ContentBox => length,
-                            // This may make `length` negative,
-                            // but it will be clamped in the hypothetical main size
-                            BoxSizing::BorderBox => length - main_padding_border_sum,
-                        }
+                    let apply_box_sizing = |length: Au| match style_position.box_sizing {
+                        BoxSizing::ContentBox => length,
+                        // https://www.w3.org/TR/css-sizing-3/#valdef-box-sizing-border-box
+                        // > the content box width and height are calculated by subtracting the border
+                        // > and padding in the corresponding axis from the specified <length-percentage>,
+                        // > and flooring the result at zero (as the inner size of a box cannot be negative)
+                        BoxSizing::BorderBox => Au::zero().max(length - main_padding_border_sum),
                     };
                     size.resolve_percentages_for_preferred(container_definite_main_size)
                         .map(apply_box_sizing)
