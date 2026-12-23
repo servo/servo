@@ -51,9 +51,9 @@ impl SpecificInputType for MonthInputType {
         // > that has input months between it and January 1970.
         let date = OffsetDateTime::UNIX_EPOCH;
         let years = (input / 12.) as i32;
-        let year = date.year() + years;
+        let year = date.year().checked_add(years)?;
 
-        let months = input as i32 - (years * 12);
+        let months = input as i32 - years.checked_mul(12)?;
         let months = match months.cmp(&0) {
             Ordering::Less => (12 - months) as u8,
             Ordering::Equal | Ordering::Greater => months as u8,
