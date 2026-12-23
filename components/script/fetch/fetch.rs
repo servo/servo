@@ -898,7 +898,10 @@ pub(crate) fn load_whole_resource(
     let mut metadata = None;
     let mut muted_errors = false;
     loop {
-        match action_receiver.recv().unwrap() {
+        let Ok(fetch_response) = action_receiver.recv() else {
+            return Err(NetworkError::LoadCancelled);
+        };
+        match fetch_response {
             FetchResponseMsg::ProcessRequestBody(..) => {},
             FetchResponseMsg::ProcessResponse(_, Ok(m)) => {
                 muted_errors = m.cors_status() == CorsStatus::Unsafe;
