@@ -1,0 +1,78 @@
+<!doctype html>
+<title>Assignment to location before document is completely loaded with transient activation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<body>
+<script>
+function waitForMessage(expected) {
+  return new Promise(resolve => {
+    function onMessage(e) {
+      if (e.data === expected) {
+        window.removeEventListener("message", onMessage);
+        resolve();
+      }
+    }
+    window.addEventListener("message", onMessage);
+  });
+}
+
+function waitForLoad(iframe) {
+  return new Promise(resolve => {
+    iframe.addEventListener("load", resolve, { once: true });
+  });
+}
+
+promise_test(async t => {
+  if (document.readyState !== "complete") {
+    await new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
+  }
+  await new Promise(resolve => t.step_timeout(resolve, 100));
+
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+
+  const ready = waitForMessage("parsed");
+  iframe.src = "resources/slow-loading-frame.html?no-activation";
+  document.body.appendChild(iframe);
+  await ready;
+
+  assert_not_equals(iframe.contentDocument.readyState, "complete", "iframe should still be loading");
+  const beforeLength = history.length;
+  const loaded = waitForLoad(iframe);
+  iframe.contentWindow.location = "/common/blank.html?no-activation";
+  await loaded;
+
+  assert_equals(
+    history.length,
+    beforeLength,
+    "Without transient activation, navigating before load completes should replace"
+  );
+}, "Location assignment before load completes replaces without transient activation");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+
+  const ready = waitForMessage("parsed");
+  iframe.src = "resources/slow-loading-frame.html?with-activation";
+  document.body.appendChild(iframe);
+  await ready;
+
+  const beforeLength = history.length;
+  const loaded = waitForLoad(iframe);
+  await test_driver.bless("user activation before location assignment", () => {
+    assert_true(navigator.userActivation.isActive, "should have transient activation");
+    assert_not_equals(iframe.contentDocument.readyState, "complete", "iframe should still be loading");
+    iframe.contentWindow.location = "/common/blank.html?with-activation";
+  });
+  await loaded;
+
+  assert_equals(
+    history.length,
+    beforeLength + 1,
+    "With transient activation, navigating before load completes should push"
+  );
+}, "Location assignment before load completes pushes with transient activation");
+</script>
