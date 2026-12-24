@@ -236,7 +236,7 @@ impl ServoUrl {
     /// <https://w3c.github.io/webappsec-secure-contexts/#potentially-trustworthy-url>
     pub fn is_potentially_trustworthy(&self) -> bool {
         // Step 1. If url is "about:blank" or "about:srcdoc", return "Potentially Trustworthy".
-        if self.as_str() == "about:blank" || self.as_str() == "about:srcdoc" {
+        if self.as_str() == "about:blank" || self.is_about_srcdoc() {
             return true;
         }
 
@@ -276,10 +276,20 @@ impl ServoUrl {
         self.matches_about_url("blank")
     }
 
+    /// Whether this is the URL of an iframe srcdoc document. It can have a fragment.
+    ///
     /// <https://html.spec.whatwg.org/multipage/#matches-about:srcdoc>
     pub fn matches_about_srcdoc(&self) -> bool {
         // > its query is null
         self.matches_about_url("srcdoc") && self.0.query().is_none()
+    }
+
+    /// Whether this is exactly `about:srcdoc`, the URL that srcdoc content is loaded with.
+    ///
+    /// Use this where a specification says that a URL "is about:srcdoc", and
+    /// [`Self::matches_about_srcdoc`] to find out if a document is an iframe srcdoc document.
+    pub fn is_about_srcdoc(&self) -> bool {
+        self.as_str() == "about:srcdoc"
     }
 }
 
