@@ -280,7 +280,7 @@ unicode_categories = "0.1.1"
 url = "2.5"
 urlpattern = "0.6"
 uuid = { version = "1.23.3", features = ["v4", "v5"] }
-vello_cpu = { version = "0.4.0", default-features = false, features = ["std", "multithreading", "text", "u8_pipeline"] }
+vello_cpu = { version = "0.5.0", default-features = false, features = ["std", "multithreading", "text", "u8_pipeline"] }
 walkdir = "2.5"
 warp = "0.4.2"
 web_atoms = "0.3.0"
