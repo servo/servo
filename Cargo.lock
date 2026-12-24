@@ -1707,7 +1707,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tinytemplate",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -5402,7 +5402,7 @@ dependencies = [
  "cc",
  "gl_generator",
  "libz-sys",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -5561,7 +5561,7 @@ dependencies = [
  "mozjs_properties_glue",
  "mozjs_unicode_bidi_ffi",
  "tar",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -9292,7 +9292,7 @@ dependencies = [
  "tungstenite",
  "url",
  "uuid",
- "walkdir",
+ "walkdir 3.1.1",
  "webpki-roots",
  "webrender_api",
 ]
@@ -10558,7 +10558,7 @@ dependencies = [
  "uluru",
  "url",
  "void",
- "walkdir",
+ "walkdir 2.5.1",
  "web_atoms",
 ]
 
@@ -11734,6 +11734,18 @@ checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "walkdir"
+version = "3.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d99cfc326f8bdfc7d9b8db9c2f02873a493eb56853f75a568893b4a9eaa843c2"
+dependencies = [
+ "cc",
+ "libc",
+ "same-file",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
