@@ -294,6 +294,21 @@ impl ServiceWorkerRegistration {
         // Step 10: If the result of running the Should Skip Event algorithm with activeWorker
         // and "activate" is false, then:
         // TODO.
+        // Step 10.1. If the result of running the Run Service Worker algorithm with activeWorker is not failure, then:
+        // TODO.: Currently done in `handle_update_job` but should be done here as well. It is roughly implemented in
+        // `update_serviceworker` but not fully spec-conforming
+        // Step 10.1.1. Queue a task task on activeWorker’s event loop using the DOM manipulation task source to run the following steps:
+        if let Some(ref active_worker) = self.active_worker &&
+            active_worker
+                .send_message(ServiceWorkerScriptMsg::ActivateEvent)
+                .is_err()
+        {
+            warn!("Failed to send activate event to service worker");
+        }
+        // Step 10.1.2. Wait for task to have executed or been discarded.
+        // TODO
+        // Step 10.1.3. Wait for the step labeled WaitForAsynchronousExtensions to complete.
+        // TODO
 
         // Step 11: Run the Update Worker State algorithm passing registration’s active worker and "activated" as the arguments.
         if let Some(active_worker) = self.active_worker.as_mut() {
@@ -953,8 +968,11 @@ impl ServiceWorkerManager {
         // Note: commenting out for now, because it causes errors in tests,
         // probably because we are still lacking functionality elsewhere.
 
-        // Step 21: Wait for all the tasks queued by Update Worker State invoked in this algorithm to have executed.
+        // Step 20: Wait for all the tasks queued by Update Worker State invoked in this algorithm to have executed.
         // Note: the algorithm will continue in the handler for the ServiceWorkerMsg::FinishInstall message.
+
+        // Step 21. Invoke Try Activate with registration.
+        self.try_activate_registration(job.scope_url);
     }
 
     /// <https://w3c.github.io/ServiceWorker/#update>

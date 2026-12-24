@@ -91,6 +91,8 @@ pub(crate) enum ServiceWorkerScriptMsg {
     SetNetworkOnlineState(bool),
     /// Fire the installevent on self
     InstallEvent,
+    /// Fire the activateevent on self
+    ActivateEvent,
 }
 
 impl QueuedTaskConversion for ServiceWorkerScriptMsg {
@@ -541,7 +543,6 @@ impl ServiceWorkerGlobalScope {
                         RethrowErrors::No,
                         None, // return_value
                     );
-                    service_worker_global_scope.dispatch_activate(&mut realm);
                 }
 
                 let reporter_name = format!("service-worker-reporter-{}", random::<u64>());
@@ -649,6 +650,9 @@ impl ServiceWorkerGlobalScope {
             ServiceWorkerScriptMsg::InstallEvent => {
                 self.dispatch_install_event(cx);
             },
+            ServiceWorkerScriptMsg::ActivateEvent => {
+                self.dispatch_activate_event(cx);
+            },
         }
     }
 
@@ -669,14 +673,19 @@ impl ServiceWorkerGlobalScope {
         // TODO
     }
 
-    pub(crate) fn event_loop_sender(&self) -> ScriptEventLoopSender {
-        ScriptEventLoopSender::ServiceWorker(self.own_sender.clone())
+    /// Step 10.1.1 of <https://w3c.github.io/ServiceWorker/#activate>
+    fn dispatch_activate_event(&self, cx: &mut JSContext) {
+        // Step 10.1.1.1. Let e be the result of creating an event with ExtendableEvent.
+        // Step 10.1.1.2. Initialize e’s type attribute to activate.
+        let event = ExtendableEvent::new(cx, self, atom!("activate"), false, false);
+        // Step 10.1.1.3. Dispatch e at activeWorker’s global object.
+        event.upcast::<Event>().dispatch(cx, self.upcast(), false);
+        // Step 10.1.1.4. WaitForAsynchronousExtensions: Wait, in parallel, until e is not active.
+        // TODO
     }
 
-    fn dispatch_activate(&self, cx: &mut CurrentRealm) {
-        let event = ExtendableEvent::new(cx, self, atom!("activate"), false, false);
-        let event = (*event).upcast::<Event>();
-        event.dispatch(cx, self.upcast(), false);
+    pub(crate) fn event_loop_sender(&self) -> ScriptEventLoopSender {
+        ScriptEventLoopSender::ServiceWorker(self.own_sender.clone())
     }
 
     pub(crate) fn scope_url(&self) -> ServoUrl {
@@ -739,6 +748,9 @@ impl ServiceWorkerGlobalScopeMethods<crate::DomTypeHolder> for ServiceWorkerGlob
 
     // https://www.w3.org/TR/service-workers/#dom-serviceworkerglobalscope-oninstall
     event_handler!(install, GetOninstall, SetOninstall);
+
+    // https://www.w3.org/TR/service-workers/#dom-serviceworkerglobalscope-onactivate
+    event_handler!(activate, GetOnactivate, SetOnactivate);
 }
 
 impl HasOrigin for ServiceWorkerGlobalScope {
