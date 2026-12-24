@@ -1,0 +1,18 @@
+[package]
+name = "servo-sea-query-rusqlite"
+version.workspace = true
+authors = [ "Ivan Krivosheev <py.krivosheev@gmail.com>" ]
+edition.workspace = true
+publish.workspace = true
+description = "Binder traits for connecting sea-query with Rusqlite"
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+categories = [ "database" ]
+keywords = [ "database", "sql", "sqlite" ]
+rust-version.workspace = true
+
+[lib]
+
+[dependencies]
+sea-query = { workspace = true }
+rusqlite = { workspace = true, features = ["fallible_uint"] }

@@ -11,7 +11,6 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::{slice, thread};
 
-use bitflags::bitflags;
 use byteorder::{ByteOrder, NativeEndian, WriteBytesExt};
 use euclid::default::Size2D;
 use glow::{
@@ -3620,76 +3619,65 @@ impl SurfmanContextAttributeFlagsConvert for GLContextAttributes {
     }
 }
 
-bitflags! {
-    struct FramebufferRebindingFlags: u8 {
-        const REBIND_READ_FRAMEBUFFER = 0x1;
-        const REBIND_DRAW_FRAMEBUFFER = 0x2;
-    }
-}
-
 struct FramebufferRebindingInfo {
-    flags: FramebufferRebindingFlags,
+    read_framebuffer: Option<gl::Framebuffer>,
+    draw_framebuffer: Option<gl::Framebuffer>,
+    surface_framebuffer: Option<gl::Framebuffer>,
     viewport: [GLint; 4],
 }
 
 impl FramebufferRebindingInfo {
+    /// Snapshot the current READ/DRAW framebuffer bindings, surface FBO, and viewport rectngle.
     fn detect(device: &Device, context: &Context, gl: &Gl) -> FramebufferRebindingInfo {
         unsafe {
             let read_framebuffer = gl.get_parameter_framebuffer(gl::READ_FRAMEBUFFER_BINDING);
             let draw_framebuffer = gl.get_parameter_framebuffer(gl::DRAW_FRAMEBUFFER_BINDING);
-
-            let context_surface_framebuffer = device
+            let surface_framebuffer = device
                 .context_surface_info(context)
                 .unwrap()
                 .unwrap()
                 .framebuffer_object;
 
-            let mut flags = FramebufferRebindingFlags::empty();
-            if context_surface_framebuffer == read_framebuffer {
-                flags.insert(FramebufferRebindingFlags::REBIND_READ_FRAMEBUFFER);
-            }
-            if context_surface_framebuffer == draw_framebuffer {
-                flags.insert(FramebufferRebindingFlags::REBIND_DRAW_FRAMEBUFFER);
-            }
-
             let mut viewport = [0; 4];
             gl.get_parameter_i32_slice(gl::VIEWPORT, &mut viewport);
 
-            FramebufferRebindingInfo { flags, viewport }
+            FramebufferRebindingInfo {
+                read_framebuffer,
+                draw_framebuffer,
+                surface_framebuffer,
+                viewport,
+            }
         }
     }
 
+    /// Restore the saved framebuffer bindings and viewport rectngle.
+    /// Remap old surface FBO binding to the current surface FBO.
     fn apply(self, device: &Device, context: &Context, gl: &Gl) {
-        if self.flags.is_empty() {
-            return;
-        }
-
-        let context_surface_framebuffer = device
+        let current_surface_framebuffer = device
             .context_surface_info(context)
             .unwrap()
             .unwrap()
             .framebuffer_object;
-        if self
-            .flags
-            .contains(FramebufferRebindingFlags::REBIND_READ_FRAMEBUFFER)
-        {
-            unsafe { gl.bind_framebuffer(gl::READ_FRAMEBUFFER, context_surface_framebuffer) };
-        }
-        if self
-            .flags
-            .contains(FramebufferRebindingFlags::REBIND_DRAW_FRAMEBUFFER)
-        {
-            unsafe { gl.bind_framebuffer(gl::DRAW_FRAMEBUFFER, context_surface_framebuffer) };
-        }
+        // If previously bound to surface FBO, bind to current one.
+        // Don't change Offscreen FBO.
+        let remap = |framebuffer| {
+            if framebuffer == self.surface_framebuffer {
+                current_surface_framebuffer
+            } else {
+                framebuffer
+            }
+        };
 
         unsafe {
+            gl.bind_framebuffer(gl::READ_FRAMEBUFFER, remap(self.read_framebuffer));
+            gl.bind_framebuffer(gl::DRAW_FRAMEBUFFER, remap(self.draw_framebuffer));
             gl.viewport(
                 self.viewport[0],
                 self.viewport[1],
                 self.viewport[2],
                 self.viewport[3],
-            )
-        };
+            );
+        }
     }
 }
 
