@@ -1,9 +1,10 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 mod cur_decoder;
 mod default_image_codec;
+#[cfg(target_env = "ohos")]
+mod ohos_image_codec;
 mod snapshot;
 mod traits;
 
@@ -28,8 +29,11 @@ use webrender_api::{
     ImageDescriptor, ImageDescriptorFlags, ImageFormat as WebRenderImageFormat, ImageKey,
 };
 
+#[cfg(not(target_env = "ohos"))]
 pub use crate::default_image_codec::DefaultImageCodec;
 use crate::default_image_codec::ImageFormat;
+#[cfg(target_env = "ohos")]
+pub use crate::ohos_image_codec::OhosImageCodec as DefaultImageCodec;
 pub use crate::traits::ImageCodec;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, MallocSizeOf, PartialEq, Serialize)]
@@ -607,6 +611,7 @@ pub fn load_from_memory(
 }
 
 // https://developer.mozilla.org/en-US/docs/Web/HTML/Element/img
+#[cfg_attr(target_env = "ohos", allow(dead_code))]
 fn detect_image_format(buffer: &[u8]) -> Result<ImageFormat, &str> {
     if is_gif(buffer) {
         Ok(ImageFormat::Gif)
