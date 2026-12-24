@@ -31,14 +31,10 @@ async_test(t => {
       stages.push('opencursor');
     }
 
-    db.transaction('store', 'readonly')
-        .objectStore('store')
-        .count()
-        .onsuccess = t.step_func(function(e) {
+    tx.oncomplete = t.step_func_done(function() {
       assert_array_equals(stages, [
         'upgradeneeded', 'complete', 'success', 'opencursor'
       ]);
-      t.done();
     });
   }
 });
