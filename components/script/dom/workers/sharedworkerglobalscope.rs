@@ -27,7 +27,10 @@ use script_bindings::trace::RootedTraceableBox;
 #[cfg(feature = "devtools")]
 use servo_base::generic_channel::GenericReceiver;
 use servo_base::generic_channel::RoutedReceiver;
-use servo_base::id::{BrowsingContextId, MessagePortId, ScriptEventLoopId, WebViewId, WorkerId};
+use servo_base::id::{
+    BrowsingContextId, MessagePortId, ScriptEventLoopId, ServiceWorkerRegistrationId, WebViewId,
+    WorkerId,
+};
 use servo_constellation_traits::{MessagePortImpl, SharedWorkerType, WorkerGlobalScopeInit};
 use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
 use style::thread_state::{self, ThreadState};
@@ -78,6 +81,7 @@ pub(crate) enum SharedWorkerScriptMsg {
 pub(crate) enum SharedWorkerControlMsg {
     Exit,
     SetNetworkOnlineState(bool),
+    ServiceWorkerUpdateFound(ServiceWorkerRegistrationId),
 }
 
 pub(crate) enum MixedMessage {
@@ -600,6 +604,13 @@ impl SharedWorkerGlobalScope {
             },
             MixedMessage::Control(SharedWorkerControlMsg::SetNetworkOnlineState(online)) => {
                 self.workerglobalscope.set_network_online_state(online);
+            },
+            MixedMessage::Control(SharedWorkerControlMsg::ServiceWorkerUpdateFound(
+                registration_id,
+            )) => {
+                self.workerglobalscope
+                    .upcast::<GlobalScope>()
+                    .fire_update_found(cx, registration_id);
             },
             MixedMessage::Timer => {},
         }

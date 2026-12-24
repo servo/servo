@@ -143,6 +143,7 @@ impl QueuedTaskConversion for ServiceWorkerScriptMsg {
 
 /// Messages sent from the owning registration.
 pub(crate) enum ServiceWorkerControlMsg {
+    ServiceWorkerUpdateFound(ServiceWorkerRegistrationId),
     /// Shutdown.
     Exit,
 }
@@ -577,6 +578,12 @@ impl ServiceWorkerGlobalScope {
             },
             MixedMessage::Control(ServiceWorkerControlMsg::Exit) => {
                 return false;
+            },
+            MixedMessage::Control(ServiceWorkerControlMsg::ServiceWorkerUpdateFound(
+                registration_id,
+            )) => {
+                self.upcast::<GlobalScope>()
+                    .fire_update_found(cx, registration_id);
             },
             MixedMessage::Timer => {},
         }

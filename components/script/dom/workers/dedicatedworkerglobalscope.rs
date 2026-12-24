@@ -30,7 +30,9 @@ use pixels::ImageCodec;
 use script_bindings::cell::DomRefCell;
 use script_bindings::interfaces::HasOrigin;
 use servo_base::generic_channel::{self, GenericReceiver, GenericSender, RoutedReceiver};
-use servo_base::id::{BrowsingContextId, PipelineId, ScriptEventLoopId, WebViewId};
+use servo_base::id::{
+    BrowsingContextId, PipelineId, ScriptEventLoopId, ServiceWorkerRegistrationId, WebViewId,
+};
 use servo_constellation_traits::{
     ScriptToConstellationMessage, WorkerAnimationFrameTick, WorkerGlobalScopeInit,
     WorkerScriptLoadOrigin,
@@ -114,6 +116,7 @@ pub(crate) enum DedicatedWorkerControlMsg {
     Exit,
     AnimationFrameProviderUnsupported,
     SetNetworkOnlineState(bool),
+    ServiceWorkerUpdateFound(ServiceWorkerRegistrationId),
 }
 
 #[derive(MallocSizeOf)]
@@ -999,6 +1002,12 @@ impl DedicatedWorkerGlobalScope {
                     self.upcast::<GlobalScope>()
                         .set_network_online_state_on_dedicated_workers(online);
                 }
+            },
+            MixedMessage::Control(DedicatedWorkerControlMsg::ServiceWorkerUpdateFound(
+                registration_id,
+            )) => {
+                self.upcast::<GlobalScope>()
+                    .fire_update_found(cx, registration_id);
             },
             MixedMessage::AnimationFrameTick(_) => {
                 // Step 6.1.2. Run the animation frame callbacks for that

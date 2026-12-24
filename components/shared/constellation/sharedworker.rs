@@ -16,7 +16,8 @@ use paint_api::CrossProcessPaintApi;
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{GenericCallback, GenericReceiver, GenericSender};
 use servo_base::id::{
-    BrowsingContextId, MessagePortId, PipelineId, PipelineNamespaceRequest, WebViewId,
+    BrowsingContextId, MessagePortId, PipelineId, PipelineNamespaceRequest,
+    ServiceWorkerRegistrationId, WebViewId,
 };
 
 use crate::{MessagePortImpl, WorkerGlobalScopeInit};
@@ -74,6 +75,7 @@ pub enum SharedWorkerManagerMessage {
     },
     RemoveOwner(PipelineId),
     SetNetworkOnlineState(bool),
+    ServiceWorkerUpdateFound(ServiceWorkerRegistrationId),
     Exit,
 }
 
