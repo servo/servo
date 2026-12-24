@@ -312,7 +312,7 @@ pub(crate) fn determine_the_origin(
     }
 
     // Step 4. If url matches about:blank and sourceOrigin is non-null, then return sourceOrigin.
-    if url.as_str() == "about:blank" &&
+    if url.matches_about_blank() &&
         let Some(source_origin) = source_origin
     {
         return source_origin;

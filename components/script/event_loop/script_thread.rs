@@ -4233,8 +4233,7 @@ impl ScriptThread {
             Some((creator.origin().clone(), creator.cookie_url()))
         };
         let url = &incomplete.load_data.url;
-        let url_str = url.as_str();
-        if url_str == "about:blank" || incomplete.load_data.js_eval_result.is_some() {
+        if url.matches_about_blank() || incomplete.load_data.js_eval_result.is_some() {
             let (source_origin, cookie_url) = preserved_origin_and_cookie_url().unzip();
             let source_origin = source_origin.or_else(origin_from_snapshot);
             self.start_synchronous_page_load(cx, incomplete, source_origin, cookie_url);
