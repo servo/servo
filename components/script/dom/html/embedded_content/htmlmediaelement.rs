@@ -3012,7 +3012,8 @@ impl HTMLMediaElement {
     }
 
     fn remove_controls(&self, cx: &mut JSContext) {
-        if let Some(id) = self.media_controls_id.borrow_mut().take() {
+        let id = self.media_controls_id.safe_borrow_mut(cx).take();
+        if let Some(id) = id {
             // We also rerun this when removing controls, even if time marches on
             // hasn't run yet. That way, existing cues that are rendered will be
             // repositioned accordingly
