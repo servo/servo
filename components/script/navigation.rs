@@ -303,7 +303,7 @@ pub(crate) fn determine_the_origin(
     };
 
     // Step 3. If url is about:srcdoc, then:
-    if url.as_str() == "about:srcdoc" {
+    if url.is_about_srcdoc() {
         // Step 3.1 Assert: sourceOrigin is non-null.
         let source_origin =
             source_origin.expect("Can't have a null source origin for about:srcdoc");
