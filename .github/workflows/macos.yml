@@ -151,13 +151,27 @@ jobs:
       - name: Install crown
         run: cargo install --path support/crown
 
+      # Homebrew has stopped providing prebuilt binaries for Intel macOS.
+      # This causes `brew install` to fall back to compiling from source
+      # for the packages in the `setup-ci` step, including the build
+      # dependencies like Python which slows down the job.
+      # So skip pacakge upgrades only on the Intel macOS runners, which
+      # are only used in the Github Release workflow.
+      # The runner already has `cmake`, `pkg-config` and `gnu-tar` installed,
+      # just not necessarily the latest available version.
+      - if: ${{ inputs.arch == 'x86_64' }}
+        name: Disable Homebrew upgrades on x86_64
+        run: echo "HOMEBREW_BUNDLE_NO_UPGRADE=1" >> $GITHUB_ENV
       - uses: $/.github/actions/setup-ci
         with:
           nextest: ${{ inputs.unit-tests }}
-
-      - if: runner.environment != 'self-hosted'
+      # Skip on Intel macOS runners for the same reason as mentioned above.
+      # shellcheck is optional for `./mach test-scripts` and not needed
+      # for the build job.
+      - if: runner.environment != 'self-hosted' && inputs.arch != 'x86_64'
         name: Install GNU tar and shellcheck
         run: brew install gnu-tar shellcheck
+
       - name: Build (${{ inputs.profile }})
         env:
           RUSTFLAGS: ${{ inputs.profile == 'checked-release' && '-D warnings' || '' }}
