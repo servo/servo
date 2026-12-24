@@ -434,7 +434,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -1840,7 +1840,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.4",
 ]
 
 [[package]]
@@ -2593,7 +2593,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3192,7 +3192,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4722,6 +4722,15 @@ name = "itertools"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
+dependencies = [
+ "either",
+]
+
+[[package]]
+name = "itertools"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de7aab33a5f321dcd218eee5771b2b5fab21fcc09c39b40b7e2adb8fd882bfe8"
 dependencies = [
  "either",
 ]
@@ -7801,7 +7810,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7858,7 +7867,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8239,7 +8248,7 @@ dependencies = [
  "hyper",
  "image",
  "ipc-channel",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "keyboard-types",
  "log",
  "mozangle",
@@ -8692,7 +8701,7 @@ dependencies = [
  "hashlink",
  "icu_locale_core",
  "icu_properties",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "libc",
  "log",
  "malloc_size_of_derive",
@@ -8817,7 +8826,7 @@ dependencies = [
  "icu_locale_core",
  "icu_properties",
  "icu_segmenter",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "kurbo",
  "log",
  "malloc_size_of_derive",
@@ -9232,7 +9241,7 @@ dependencies = [
  "hyper-util",
  "imsz",
  "ipc-channel",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jiff 1.1.1",
  "log",
  "malloc_size_of_derive",
@@ -9489,7 +9498,7 @@ dependencies = [
  "icu_locale_core",
  "indexmap 2.14.2",
  "ipc-channel",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jiff 1.1.1",
  "keyboard-types",
  "libc",
@@ -9681,7 +9690,7 @@ dependencies = [
  "ed448-goldilocks",
  "elliptic-curve",
  "hkdf",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "k12",
  "keccak",
  "malloc_size_of_derive",
@@ -9891,7 +9900,7 @@ dependencies = [
  "euclid",
  "glow 0.17.0",
  "half",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "log",
  "num-traits",
  "parking_lot",
@@ -10036,7 +10045,7 @@ dependencies = [
  "hitrace",
  "image",
  "ipc-channel",
- "itertools 0.15.0",
+ "itertools 0.16.0",
  "jni",
  "keyboard-types",
  "libc",
@@ -10794,7 +10803,7 @@ dependencies = [
  "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -12347,7 +12356,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
