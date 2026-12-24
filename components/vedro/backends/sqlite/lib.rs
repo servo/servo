@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use rusqlite::fallible_streaming_iterator::FallibleStreamingIterator;
-use rusqlite::types::{ToSqlOutput, ValueRef as SqliteValueRef};
+use rusqlite::types::{Assign, ValueRef as SqliteValueRef};
 use rusqlite::{CachedStatement, ToSql, params_from_iter};
 use vedro_sql::{Connection, Error, Provider, Result, ValueRef, backend};
 
@@ -137,12 +137,12 @@ impl backend::Rows for SqliteRows<'_> {
 struct SqliteParam<'a, 'b>(&'a ValueRef<'b>);
 
 impl ToSql for SqliteParam<'_, '_> {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(ToSqlOutput::Borrowed(match *self.0 {
-            ValueRef::Null => SqliteValueRef::Null,
-            ValueRef::Integer(value) => SqliteValueRef::Integer(value),
-            ValueRef::Text(value) => SqliteValueRef::Text(value.as_bytes()),
-        }))
+    fn to_sql(&self, out: Assign<'_>) -> rusqlite::Result<()> {
+        match *self.0 {
+            ValueRef::Null => out.assign_null(),
+            ValueRef::Integer(value) => out.assign_int(value),
+            ValueRef::Text(value) => out.assign_transient_text(value),
+        }
     }
 }
 
