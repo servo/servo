@@ -13,7 +13,7 @@ use crossbeam_channel::{Receiver, Sender, TrySendError, bounded, unbounded};
 use devtools_traits::{DevtoolsPageInfo, ScriptToDevtoolsControlMsg};
 use fonts::FontContext;
 use net_traits::image_cache::ImageCache;
-use servo_base::id::{ScriptEventLoopId, WorkerId};
+use servo_base::id::{ScriptEventLoopId, ServiceWorkerRegistrationId, WorkerId};
 use servo_constellation_traits::SharedWorkerCreationData;
 
 use crate::dom::sharedworkerglobalscope::{
@@ -315,6 +315,21 @@ impl SharedWorkerThread {
             .control
             .sender
             .send(SharedWorkerControlMsg::SetNetworkOnlineState(online));
+    }
+
+    pub(crate) fn service_worker_update_found(&self, registration_id: ServiceWorkerRegistrationId) {
+        if self
+            .control
+            .sender
+            .send(SharedWorkerControlMsg::ServiceWorkerUpdateFound(
+                registration_id,
+            ))
+            .is_err()
+        {
+            warn!(
+                "Failed to forward service worker update found from sharedworker host to sharedworker."
+            );
+        }
     }
 }
 

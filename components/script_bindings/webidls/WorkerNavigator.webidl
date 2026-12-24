@@ -17,3 +17,8 @@ partial interface WorkerNavigator {
   [Pref="dom_permissions_enabled"] readonly attribute Permissions permissions;
 };
 
+// https://w3c.github.io/ServiceWorker/#navigator-serviceworker
+
+partial interface WorkerNavigator {
+  [SecureContext, SameObject, Pref="dom_serviceworker_enabled"] readonly attribute ServiceWorkerContainer serviceWorker;
+};
