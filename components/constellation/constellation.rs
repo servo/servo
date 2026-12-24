@@ -3960,7 +3960,7 @@ where
             webview_id,
             new_pipeline_id,
             is_private,
-            mut history_handling,
+            history_handling,
             target_snapshot_params,
             name,
             ..
@@ -3971,12 +3971,7 @@ where
             .old_pipeline_id
             .and_then(|id| self.pipelines.get(&id));
 
-        // Replacement enabled also takes into account whether the document is "completely loaded",
-        // see https://html.spec.whatwg.org/multipage/#the-iframe-element:completely-loaded
         if let Some(old_pipeline) = old_pipeline {
-            if !old_pipeline.completely_loaded {
-                history_handling = NavigationHistoryBehavior::Replace;
-            }
             debug!(
                 "{:?}: Old pipeline is {}completely loaded",
                 load_info.old_pipeline_id,
