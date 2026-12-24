@@ -150,9 +150,6 @@ skip = [
     # duplicated by async-io
     "rustix",
 
-    # duplicated by sea-query
-    "heck",
-
     # duplicated by bindgen as build dependency
     # Remove when cexpr updates its nom version
     # and bindgen updates the cexpr version

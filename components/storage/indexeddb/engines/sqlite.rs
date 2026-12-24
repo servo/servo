@@ -6,9 +6,8 @@ use std::sync::Arc;
 
 use log::{info, warn};
 use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
-use rusqlite::{Connection, Error, OptionalExtension, params};
-use sea_query::{Condition, Expr, ExprTrait, IntoCondition, SqliteQueryBuilder};
-use sea_query_rusqlite::RusqliteBinder;
+use rusqlite::types::Value;
+use rusqlite::{Connection, Error, OptionalExtension, params, params_from_iter};
 use servo_base::threadpool::ThreadPool;
 use storage_traits::indexeddb::{
     AsyncOperation, AsyncReadOnlyOperation, AsyncReadWriteOperation, AsyncSchemaOperation,
@@ -27,38 +26,28 @@ mod object_data_model;
 mod object_store_index_model;
 mod object_store_model;
 
-fn range_to_query(range: IndexedDBKeyRange) -> Condition {
+/// Returns the SQL condition for the records of a store which are in `range`,
+/// and its parameters.
+fn range_to_condition(store_id: i32, range: IndexedDBKeyRange) -> (String, Vec<Value>) {
+    let mut condition = String::from("object_store_id = ?");
+    let mut params = vec![Value::from(store_id)];
+    let mut and_key = |operator: &str, key: &IndexedDBKeyType| {
+        condition.push_str(&format!(" AND key {operator} ?"));
+        params.push(Value::from(encoding::serialize(key)));
+    };
+
     // Special case for optimization
     if let Some(singleton) = range.as_singleton() {
-        let encoded = encoding::serialize(singleton);
-        return Expr::column(object_data_model::Column::Key)
-            .eq(encoded)
-            .into_condition();
+        and_key("=", singleton);
+        return (condition, params);
     }
-    let mut parts = vec![];
-    if let Some(upper) = range.upper.as_ref() {
-        let upper_bytes = encoding::serialize(upper);
-        let query = if range.upper_open {
-            Expr::column(object_data_model::Column::Key).lt(upper_bytes)
-        } else {
-            Expr::column(object_data_model::Column::Key).lte(upper_bytes)
-        };
-        parts.push(query);
+    if let Some(lower) = &range.lower {
+        and_key(if range.lower_open { ">" } else { ">=" }, lower);
     }
-    if let Some(lower) = range.lower.as_ref() {
-        let lower_bytes = encoding::serialize(lower);
-        let query = if range.lower_open {
-            Expr::column(object_data_model::Column::Key).gt(lower_bytes)
-        } else {
-            Expr::column(object_data_model::Column::Key).gte(lower_bytes)
-        };
-        parts.push(query);
+    if let Some(upper) = &range.upper {
+        and_key(if range.upper_open { "<" } else { "<=" }, upper);
     }
-    let mut condition = Condition::all();
-    for part in parts {
-        condition = condition.add(part);
-    }
-    condition
+    (condition, params)
 }
 
 pub struct SqliteEngine {
@@ -140,20 +129,12 @@ impl SqliteEngine {
         store: object_store_model::Model,
         key_range: IndexedDBKeyRange,
     ) -> Result<Option<object_data_model::Model>, Error> {
-        let query = range_to_query(key_range);
-        let (sql, values) = sea_query::Query::select()
-            .from(object_data_model::Column::Table)
-            .columns(vec![
-                object_data_model::Column::ObjectStoreId,
-                object_data_model::Column::Key,
-                object_data_model::Column::Data,
-            ])
-            .and_where(query.and(Expr::col(object_data_model::Column::ObjectStoreId).is(store.id)))
-            .limit(1)
-            .build_rusqlite(SqliteQueryBuilder);
+        let (condition, params) = range_to_condition(store.id, key_range);
         connection
-            .prepare(&sql)?
-            .query_one(&*values.as_params(), |row| {
+            .prepare(&format!(
+                "SELECT object_store_id, key, data FROM object_data WHERE {condition} LIMIT 1"
+            ))?
+            .query_one(params_from_iter(params), |row| {
                 object_data_model::Model::try_from(row)
             })
             .optional()
@@ -181,23 +162,14 @@ impl SqliteEngine {
         key_range: IndexedDBKeyRange,
         count: Option<u32>,
     ) -> Result<Vec<object_data_model::Model>, Error> {
-        let query = range_to_query(key_range);
-        let mut sql_query = sea_query::Query::select();
-        sql_query
-            .from(object_data_model::Column::Table)
-            .columns(vec![
-                object_data_model::Column::ObjectStoreId,
-                object_data_model::Column::Key,
-                object_data_model::Column::Data,
-            ])
-            .and_where(query.and(Expr::col(object_data_model::Column::ObjectStoreId).is(store.id)));
-        if let Some(count) = count {
-            sql_query.limit(count as u64);
-        }
-        let (sql, values) = sql_query.build_rusqlite(SqliteQueryBuilder);
-        let mut stmt = connection.prepare(&sql)?;
+        let (condition, mut params) = range_to_condition(store.id, key_range);
+        // A negative limit means no limit.
+        params.push(Value::from(count.map_or(-1, i64::from)));
+        let mut stmt = connection.prepare(&format!(
+            "SELECT object_store_id, key, data FROM object_data WHERE {condition} LIMIT ?"
+        ))?;
         let models = stmt
-            .query_and_then(&*values.as_params(), |row| {
+            .query_and_then(params_from_iter(params), |row| {
                 object_data_model::Model::try_from(row)
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -282,12 +254,11 @@ impl SqliteEngine {
         store: object_store_model::Model,
         key_range: IndexedDBKeyRange,
     ) -> Result<(), Error> {
-        let query = range_to_query(key_range);
-        let (sql, values) = sea_query::Query::delete()
-            .from_table(object_data_model::Column::Table)
-            .and_where(query.and(Expr::col(object_data_model::Column::ObjectStoreId).is(store.id)))
-            .build_rusqlite(SqliteQueryBuilder);
-        connection.prepare(&sql)?.execute(&*values.as_params())?;
+        let (condition, params) = range_to_condition(store.id, key_range);
+        connection.execute(
+            &format!("DELETE FROM object_data WHERE {condition}"),
+            params_from_iter(params),
+        )?;
         Ok(())
     }
 
@@ -304,15 +275,13 @@ impl SqliteEngine {
         store: object_store_model::Model,
         key_range: IndexedDBKeyRange,
     ) -> Result<usize, Error> {
-        let query = range_to_query(key_range);
-        let (sql, values) = sea_query::Query::select()
-            .expr(Expr::col(object_data_model::Column::Key).count())
-            .from(object_data_model::Column::Table)
-            .and_where(query.and(Expr::col(object_data_model::Column::ObjectStoreId).is(store.id)))
-            .build_rusqlite(SqliteQueryBuilder);
+        let (condition, params) = range_to_condition(store.id, key_range);
         connection
-            .prepare(&sql)?
-            .query_row(&*values.as_params(), |row| row.get(0))
+            .query_row(
+                &format!("SELECT COUNT(key) FROM object_data WHERE {condition}"),
+                params_from_iter(params),
+                |row| row.get(0),
+            )
             .map(|count: i64| count as usize)
     }
 
