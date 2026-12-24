@@ -69,8 +69,8 @@ use crate::dom::webgl::webglprogram::WebGLProgram;
 use crate::dom::webgl::webglquery::WebGLQuery;
 use crate::dom::webgl::webglrenderbuffer::{WebGLRenderbuffer, renderbuffer_format};
 use crate::dom::webgl::webglrenderingcontext::{
-    Operation, TexPixels, TexSource, VertexAttrib, WebGLRenderingContext, uniform_get,
-    uniform_typed,
+    Operation, TexPixels, TexSource, VertexAttrib, WebGLRenderingContext, is_sampler_uniform_type,
+    uniform_get, uniform_typed,
 };
 use crate::dom::webgl::webglsampler::{WebGLSampler, WebGLSamplerValue};
 use crate::dom::webgl::webglshader::WebGLShader;
@@ -268,24 +268,33 @@ impl WebGL2RenderingContext {
             Some(program) => program,
             None => return,
         };
-        let groups = [
-            [
+        let groups: [&[u32]; 3] = [
+            &[
                 constants::INT,
                 constants::INT_VEC2,
                 constants::INT_VEC3,
                 constants::INT_VEC4,
             ],
-            [
+            &[
                 constants::UNSIGNED_INT,
                 constants::UNSIGNED_INT_VEC2,
                 constants::UNSIGNED_INT_VEC3,
                 constants::UNSIGNED_INT_VEC4,
             ],
-            [
+            &[
                 constants::FLOAT,
                 constants::FLOAT_VEC2,
                 constants::FLOAT_VEC3,
                 constants::FLOAT_VEC4,
+                constants::FLOAT_MAT2,
+                constants::FLOAT_MAT3,
+                constants::FLOAT_MAT4,
+                constants::FLOAT_MAT2x3,
+                constants::FLOAT_MAT2x4,
+                constants::FLOAT_MAT3x2,
+                constants::FLOAT_MAT3x4,
+                constants::FLOAT_MAT4x2,
+                constants::FLOAT_MAT4x3,
             ],
         ];
         let vao = self.current_vao(cx);
@@ -2610,30 +2619,23 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     ) {
         self.base.with_location(location, |location| {
             match location.type_() {
-                constants::BOOL |
-                constants::UNSIGNED_INT |
-                constants::SAMPLER_2D |
-                constants::SAMPLER_2D_ARRAY |
-                constants::SAMPLER_3D |
-                constants::SAMPLER_CUBE => {},
+                constants::BOOL | constants::UNSIGNED_INT => {},
+                type_ if is_sampler_uniform_type(type_) => {},
                 _ => return Err(InvalidOperation),
             }
 
             let val =
                 self.uniform_vec_section_uint(no_gc, val, src_offset, src_length, 1, location)?;
 
-            match location.type_() {
-                constants::SAMPLER_2D | constants::SAMPLER_CUBE => {
-                    for &v in val
-                        .iter()
-                        .take(cmp::min(location.size().unwrap_or(1) as usize, val.len()))
-                    {
-                        if v >= self.base.limits().max_combined_texture_image_units {
-                            return Err(InvalidValue);
-                        }
+            if is_sampler_uniform_type(location.type_()) {
+                for &v in val
+                    .iter()
+                    .take(cmp::min(location.size().unwrap_or(1) as usize, val.len()))
+                {
+                    if v >= self.base.limits().max_combined_texture_image_units {
+                        return Err(InvalidValue);
                     }
-                },
-                _ => {},
+                }
             }
             self.base
                 .send_command(WebGLCommand::Uniform1uiv(location.id(), val));
