@@ -143,7 +143,9 @@ where
 
             result = self.parse_union_expression(cx)?;
 
-            if negations > 1 {
+            // Handle any number of unary "-"
+            // https://www.w3.org/TR/1999/REC-xpath-19991116/#NT-UnaryExpr
+            if negations > 0 {
                 if negations % 2 == 0 {
                     result = Expression::Function(CoreFunction::Number(Some(Box::new(result))))
                 } else {

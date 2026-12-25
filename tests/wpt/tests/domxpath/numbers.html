@@ -35,5 +35,14 @@ test(() => {
   context.innerHTML = '<span></span><span></span><span></span><br><br>';
   assert_equals(evaluateNumber('count((./span)[1]) mod count(./br)', context), 1);
 }, '"mod" operator depending on the context node');
+
+test(() => {
+  const context = document.querySelector('#context');
+  assert_equals(evaluateNumber('-1', context), -1);
+  assert_equals(evaluateNumber('1 - -1', context), 2);
+  assert_equals(evaluateNumber('-(1)', context), -1);
+  assert_equals(evaluateNumber('--1', context), 1);
+  assert_equals(evaluateNumber('0 - 1', context), -1);
+}, 'unary "-" operator is handled correctly');
 </script>
 </body>
