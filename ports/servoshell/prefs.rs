@@ -48,7 +48,6 @@ pub(crate) static EXPERIMENTAL_PREFS: &[&str] = &[
     "dom_webgpu_enabled",
     "layout_css_aspect_ratio_enabled",
     "layout_css_backdrop_filter_enabled",
-    "layout_css_columns_enabled",
     "layout_css_container_queries_enabled",
     "layout_css_ellipse_corners_enabled",
     "layout_css_font_variations_enabled",
