@@ -21,8 +21,8 @@ use servo_config::pref;
 
 #[cfg(target_os = "linux")]
 mod linux_sysfs {
-    use std::fs;
     use std::sync::LazyLock;
+    use std::{fs, io};
 
     use log::info;
 
@@ -30,7 +30,7 @@ mod linux_sysfs {
     // <https://man7.org/linux/man-pages/man3/CPU_SET.3.html>
     type CoreId = u16;
 
-    static NON_LITTLE_CPU_CORES: LazyLock<Option<Box<[CoreId]>>> = LazyLock::new(|| {
+    pub(crate) static NON_LITTLE_CPU_CORES: LazyLock<Option<Box<[CoreId]>>> = LazyLock::new(|| {
         non_little_cpus()
             .inspect_err(|error| log::error!("Failed to determine non-little cpu cores: {error}"))
             .ok()?
@@ -61,13 +61,17 @@ mod linux_sysfs {
     /// Per-cpu relative capacity (normalized to 1024 for the strongest core in a system)
     ///
     /// <https://www.kernel.org/doc/Documentation/devicetree/bindings/arm/cpu-capacity.txt>
-    fn capacity_of(cpu: CoreId) -> Result<u64, String> {
+    pub(crate) fn capacity_of(cpu: CoreId) -> Result<u64, String> {
         let cpu_capacity_file = format!("/sys/devices/system/cpu/cpu{cpu}/cpu_capacity");
-        fs::read_to_string(cpu_capacity_file)
-            .map_err(|error| error.to_string())?
-            .trim()
-            .parse::<u64>()
-            .map_err(|error| error.to_string())
+        match fs::read_to_string(&cpu_capacity_file) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                // This is expected for non-ARM/RISC machines as others do heterogenity
+                // not at all (or differently)
+                Ok(0)
+            },
+            Err(error) => Err(format!("failed to read {cpu_capacity_file}: {error:?}")),
+            Ok(s) => s.trim().parse::<u64>().map_err(|error| error.to_string()),
+        }
     }
 
     /// Determine the CPU ids of cores not in the little class.
@@ -241,5 +245,30 @@ pub enum BoostAffinity {
 pub fn boost_thread(priority: ThreadPriority, boost_affinity: BoostAffinity) {
     if pref!(perf_thread_boost_enabled) {
         platform::boost_thread(priority, boost_affinity)
+    }
+}
+
+#[cfg(test)]
+mod test {
+    #[cfg(target_os = "linux")]
+    mod linux_sysfs {
+        #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+        mod x86 {
+            use super::super::super::linux_sysfs;
+
+            // In both of these cases, we expect empty results because big/little CPUs
+            // aren't supported on x86/x86_64. There are things like P/E cores, but that's
+            // not part of threadboost yet
+
+            #[test]
+            fn capacity_of_is_zero() {
+                assert_eq!(linux_sysfs::capacity_of(0), Ok(0));
+            }
+
+            #[test]
+            fn non_little_cpus_is_none() {
+                assert_eq!(*linux_sysfs::NON_LITTLE_CPU_CORES, None);
+            }
+        }
     }
 }
