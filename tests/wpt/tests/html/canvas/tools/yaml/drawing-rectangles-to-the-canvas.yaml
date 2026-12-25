@@ -55,6 +55,19 @@
     @assert pixel 50,25 == 0,0,0,0;
   expected: clear
 
+- name: 2d.clearRect.transform.partial
+  desc: clearRect of part of the canvas uses the current transform
+  code: |
+    ctx.fillStyle = '#f00';
+    ctx.translate(50, 0);
+    ctx.fillRect(-50, 0, 100, 50);
+    ctx.clearRect(-50, 0, 50, 50);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(50, 0, 50, 50);
+    @assert pixel 25,25 == 0,0,0,0;
+    @assert pixel 75,25 == 0,0,0,0;
+  expected: clear
+
 - name: 2d.clearRect.globalalpha
   desc: clearRect is not affected by globalAlpha
   code: |

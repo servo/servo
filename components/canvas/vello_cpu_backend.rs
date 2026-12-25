@@ -201,11 +201,10 @@ impl GenericDrawTarget for VelloCPUDrawTarget {
         }
         self.ensure_drawing();
         let rect: kurbo::Rect = rect.cast().into();
-        let mut clip_path = rect.to_path(0.1);
-        clip_path.apply_affine(transform.cast().into());
         let blend_mode = peniko::Compose::Clear;
+        self.ctx.set_transform(transform.cast().into());
         self.ctx.push_layer(
-            Some(&clip_path.to_path(0.1)),
+            Some(&rect.to_path(0.1)),
             Some(blend_mode.into()),
             None,
             None,
