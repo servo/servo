@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 1
       - uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
+          distribution: 'microsoft'
           java-version: '17'
       - name: Run ktfmtCheck
         run: ./gradlew ktfmtCheck
