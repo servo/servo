@@ -234,9 +234,9 @@ impl Callback for CacheAddFulfillmentHandler {
 
 #[derive(JSTraceable, MallocSizeOf)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
-struct CacheAddRejectionHandler(TracedPromise);
+pub(super) struct DefaultRejectionHandler(pub(super) TracedPromise);
 
-impl Callback for CacheAddRejectionHandler {
+impl Callback for DefaultRejectionHandler {
     /// <https://webidl.spec.whatwg.org/#dfn-perform-steps-once-promise-is-settled>
     fn callback(&self, cx: &mut CurrentRealm, reason: HandleValue) {
         // Step 3.2: Otherwise, let result be a promise rejected with reason.
@@ -714,7 +714,7 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
             cx,
             &global,
             Some(Box::new(CacheAddFulfillmentHandler(promise.to_traced()))),
-            Some(Box::new(CacheAddRejectionHandler(promise.to_traced()))),
+            Some(Box::new(DefaultRejectionHandler(promise.to_traced()))),
         );
         response_array_promise.append_native_handler(cx, &handler);
         promise
@@ -828,7 +828,7 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
                 handle: self.handle.clone(),
                 entries,
             })),
-            Some(Box::new(CacheAddRejectionHandler(promise.to_traced()))),
+            Some(Box::new(DefaultRejectionHandler(promise.to_traced()))),
         );
         all.append_native_handler(cx, &handler);
         promise

@@ -9,7 +9,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use net_traits::request::{RequestBuilder, RequestClient};
 use net_traits::response::{OpaqueResponseBody, Response};
 use serde::{Deserialize, Serialize};
-use servo_base::generic_channel::{GenericCallback, GenericSender};
+use servo_base::generic_channel::{GenericCallback, GenericSender, SendResult};
 use servo_url::ImmutableOrigin;
 
 use crate::client_storage::StorageProxyMap;
@@ -65,7 +65,34 @@ pub struct CacheQueryOptions {
 }
 
 /// <https://w3c.github.io/ServiceWorker/#dfn-relevant-request-response-list>
-pub type CacheHandle = GenericCallback<CacheOperation>;
+#[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
+pub struct CacheHandle {
+    index: usize,
+    callback: GenericCallback<(usize, CacheOperation)>,
+}
+
+impl CacheHandle {
+    pub fn send(&self, operation: CacheOperation) -> SendResult {
+        self.callback.send((self.index, operation))
+    }
+}
+
+/// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct CacheHandles {
+    pub count: usize,
+    pub callback: GenericCallback<(usize, CacheOperation)>,
+}
+
+impl CacheHandles {
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
+    pub fn iter(&self) -> impl Iterator<Item = CacheHandle> {
+        (0..self.count).map(|index| CacheHandle {
+            index,
+            callback: self.callback.clone(),
+        })
+    }
+}
 
 /// <https://w3c.github.io/ServiceWorker/#dfn-request-response-list>
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -155,6 +182,12 @@ pub type CacheName = Arc<[u16]>;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheStorageThreadMessage {
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
+    CachesForMatch {
+        origin: ImmutableOrigin,
+        cache_name: Option<CacheName>,
+        callback: GenericCallback<Result<CacheHandles, String>>,
+    },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     HasCache {
         cache_name: CacheName,

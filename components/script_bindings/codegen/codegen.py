@@ -8323,7 +8323,8 @@ class CGDictionary(CGThing):
         self, dictionary: IDLDictionary, descriptorProvider: DescriptorProvider, config: Configuration
     ) -> None:
         self.dictionary = dictionary
-        derivesList = config.getDictConfig(dictionary.identifier.name).get("derives", [])
+        dictConfig = config.getDictConfig(dictionary.identifier.name)
+        derivesList = dictConfig.get("derives", [])
         self.manualImpls = list(filter(lambda t: traitRequiresManualImpl(t, self.dictionary), derivesList))
         self.derives = list(filter(lambda t: not traitRequiresManualImpl(t, self.dictionary), derivesList))
         if all(
@@ -8351,6 +8352,10 @@ class CGDictionary(CGThing):
             )
             for member in dictionary.members
         ]
+        for member, info in self.memberInfo:
+            if member.identifier.name in dictConfig.get("code_units", []):
+                assert member.type.isDOMString() and not member.type.nullable() and member.defaultValue is None
+                info.declType = CGGeneric("crate::str::CodeUnits<std::sync::Arc<[u16]>>")
 
         self.parentNeedsToBeTraced = self.dictionary.parent and type_needs_tracing(self.dictionary.parent)
 
