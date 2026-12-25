@@ -11,5 +11,13 @@ test(() => {
   context.innerHTML = '<span>^^^bar$$$</span><span></span><br><br><br><br>';
   assert_equals(evaluateString('substring((./span)[1], count(./br))', context), 'bar$$$');
 }, 'substring() arguments depending on the context node');
+
+test(() => {
+  assert_equals(evaluateString('substring("abc", 0 - (1 div 0), 1)', document), "");
+}, 'substring() when the start is negative infinity');
+
+test(() => {
+  assert_equals(evaluateString('substring("abc", 0, 3)', document), "ab");
+}, 'substring() with a start before the string');
 </script>
 </body>
