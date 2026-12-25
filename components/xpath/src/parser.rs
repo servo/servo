@@ -143,7 +143,7 @@ where
 
             result = self.parse_union_expression(cx)?;
 
-            if negations > 1 {
+            if negations > 0 {
                 if negations % 2 == 0 {
                     result = Expression::Function(CoreFunction::Number(Some(Box::new(result))))
                 } else {
