@@ -82,6 +82,14 @@ pub enum CacheMatchMode {
     All,
 }
 
+/// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub enum CacheBatchError {
+    InvalidState,
+    Type,
+    Internal(String),
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheOperation {
     /// <https://w3c.github.io/ServiceWorker/#cache-match>
@@ -91,6 +99,11 @@ pub enum CacheOperation {
         options: CacheQueryOptions,
         origin: ImmutableOrigin,
         client: Box<RequestClient>,
+        callback: GenericCallback<CacheOperationResponse>,
+    },
+    /// <https://w3c.github.io/ServiceWorker/#cache-addAll>
+    AddAll {
+        entries: Vec<(RequestBuilder, Response)>,
         callback: GenericCallback<CacheOperationResponse>,
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-keys>
@@ -127,6 +140,8 @@ pub enum CacheOperationResponse {
         mode: CacheMatchMode,
         result: Result<Vec<CachedResponse>, CacheMatchError>,
     },
+    /// <https://w3c.github.io/ServiceWorker/#cache-addAll>
+    AddAllResult(Result<(), CacheBatchError>),
     /// <https://w3c.github.io/ServiceWorker/#cache-keys>
     KeysResult(Result<Vec<RequestBuilder>, String>),
     /// <https://w3c.github.io/ServiceWorker/#cache-put>
