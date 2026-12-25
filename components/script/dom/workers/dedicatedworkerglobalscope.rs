@@ -468,7 +468,6 @@ impl DedicatedWorkerGlobalScope {
                 let WorkerScriptLoadOrigin {
                     referrer_url,
                     pipeline_id,
-                    ..
                 } = worker_load_origin;
 
                 let referrer = referrer_url.map(Referrer::ReferrerUrl).unwrap_or(referrer);

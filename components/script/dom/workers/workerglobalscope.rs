@@ -91,6 +91,7 @@ use crate::dom::promise::RootedPromise;
 use crate::dom::reporting::reportingendpoint::{ReportingEndpoint, SendReportsToEndpoints};
 use crate::dom::reporting::reportingobserver::ReportingObserver;
 use crate::dom::serviceworker::cachestorage::CacheStorage;
+use crate::dom::serviceworkerglobalscope::ServiceWorkerGlobalScope;
 use crate::dom::sharedworkerglobalscope::SharedWorkerGlobalScope;
 use crate::dom::trustedtypes::trustedscripturl::TrustedScriptURL;
 use crate::dom::trustedtypes::trustedtypepolicyfactory::TrustedTypePolicyFactory;
@@ -629,6 +630,10 @@ impl WorkerGlobalScope {
         self.execution_ready.load(Ordering::Relaxed)
     }
 
+    pub(crate) fn mark_execution_ready(&self) {
+        self.execution_ready.store(true, Ordering::Relaxed);
+    }
+
     pub(crate) fn get_url(&self) -> Ref<'_, ServoUrl> {
         self.worker_url.borrow()
     }
@@ -776,6 +781,11 @@ impl WorkerGlobalScope {
     /// onComplete algorithm defined inside <https://html.spec.whatwg.org/multipage/#run-a-worker>
     #[expect(unsafe_code)]
     pub(crate) fn on_complete(&self, cx: &mut JSContext, script: Option<Script>) {
+        if let Some(serviceworker) = self.downcast::<ServiceWorkerGlobalScope>() {
+            serviceworker.on_complete(cx, script);
+            return;
+        }
+
         // Step 1. If script is null or if script's error to rethrow is non-null, then:
         let script = match script {
             Some(Script::Classic(script)) if !script.has_rethrow_error() => Script::Classic(script),
@@ -1383,7 +1393,7 @@ impl WorkerGlobalScope {
 }
 
 #[expect(unsafe_code)]
-unsafe extern "C" fn interrupt_callback(cx: *mut RawJSContext) -> bool {
+pub(crate) unsafe extern "C" fn interrupt_callback(cx: *mut RawJSContext) -> bool {
     // SAFETY: it is safe to construct a JSContext from engine hook.
     let mut cx = unsafe { JSContext::from_ptr(std::ptr::NonNull::new(cx).unwrap()) };
     let mut realm = CurrentRealm::assert(&mut cx);

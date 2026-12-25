@@ -5,14 +5,14 @@
 use std::cell::Cell;
 
 use dom_struct::dom_struct;
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use net_traits::request::Referrer;
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::NavigatorBinding::NavigatorMethods;
 use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::reflector::reflect_dom_object;
 use servo_base::id::{ServiceWorkerRegistrationId, WorkerId};
-use servo_constellation_traits::{ScopeThings, WorkerScriptLoadOrigin};
+use servo_constellation_traits::{ScopeThings, ServiceWorkerType, WorkerScriptLoadOrigin};
 use servo_url::ServoUrl;
 use uuid::Uuid;
 
@@ -20,6 +20,7 @@ use crate::dom::RootedPromise;
 use crate::dom::bindings::codegen::Bindings::ServiceWorkerRegistrationBinding::{
     ServiceWorkerRegistrationMethods, ServiceWorkerUpdateViaCache,
 };
+use crate::dom::bindings::codegen::Bindings::WorkerBinding::WorkerType;
 use crate::dom::bindings::error::Error;
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::reflector::DomGlobal;
@@ -131,14 +132,18 @@ impl ServiceWorkerRegistration {
         self.navigation_preload_enabled.set(flag)
     }
 
-    pub(crate) fn create_scope_things(global: &GlobalScope, script_url: ServoUrl) -> ScopeThings {
+    pub(crate) fn create_scope_things(
+        no_gc: Option<&NoGC>,
+        global: &GlobalScope,
+        script_url: ServoUrl,
+        worker_type: WorkerType,
+    ) -> ScopeThings {
         let worker_load_origin = WorkerScriptLoadOrigin {
             referrer_url: match global.get_referrer() {
                 Referrer::Client(url) => Some(url),
                 Referrer::ReferrerUrl(url) => Some(url),
                 _ => None,
             },
-            referrer_policy: global.get_referrer_policy(),
             pipeline_id: global.pipeline_id(),
         };
 
@@ -158,12 +163,18 @@ impl ServiceWorkerRegistration {
             webgl_chan,
         );
         let browsing_context_id = global.browsing_context_id();
+        let request_client = global.request_client(no_gc);
         let webview_id = global
             .webview_id()
             .expect("Service worker must have a WebViewId");
+        let worker_type = match worker_type {
+            WorkerType::Classic => ServiceWorkerType::Classic,
+            WorkerType::Module => ServiceWorkerType::Module,
+        };
         ScopeThings {
             script_url,
             init,
+            worker_type,
             worker_load_origin,
             #[cfg(feature = "devtools")]
             devtools_chan,
@@ -171,6 +182,7 @@ impl ServiceWorkerRegistration {
             worker_id,
             browsing_context_id,
             webview_id,
+            request_client,
         }
     }
 

@@ -24,7 +24,8 @@ use malloc_size_of_derive::MallocSizeOf;
 use net_traits::image_cache::ImageCacheFactory;
 use net_traits::policy_container::PolicyContainer;
 use net_traits::request::{
-    Destination, InsecureRequestsPolicy, Referrer, RequestBody, UpgradeInsecureNavigations,
+    Destination, InsecureRequestsPolicy, Referrer, RequestBody, RequestClient,
+    UpgradeInsecureNavigations,
 };
 use net_traits::{ReferrerPolicy, ResourceThreads};
 use paint_api::CrossProcessPaintApi;
@@ -274,11 +275,19 @@ pub enum NavigationHistoryBehavior {
     Replace,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, MallocSizeOf, Serialize)]
+pub enum ServiceWorkerType {
+    Classic,
+    Module,
+}
+
 /// Entities required to spawn service workers
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
 pub struct ScopeThings {
     /// script resource url
     pub script_url: ServoUrl,
+    /// type of worker
+    pub worker_type: ServiceWorkerType,
     /// network load origin of the resource
     pub worker_load_origin: WorkerScriptLoadOrigin,
     /// base resources required to create worker global scopes
@@ -293,6 +302,8 @@ pub struct ScopeThings {
     pub browsing_context_id: BrowsingContextId,
     /// the webview id of the page that registered the service worker
     pub webview_id: WebViewId,
+    /// the request client of the global that registers the service worker
+    pub request_client: RequestClient,
 }
 
 /// Message that gets passed to service worker scope on postMessage
@@ -621,8 +632,6 @@ pub struct WorkerAnimationFrameTick;
 pub struct WorkerScriptLoadOrigin {
     /// referrer url
     pub referrer_url: Option<ServoUrl>,
-    /// the referrer policy which is used
-    pub referrer_policy: ReferrerPolicy,
     /// the pipeline id of the entity requesting the load
     pub pipeline_id: PipelineId,
 }

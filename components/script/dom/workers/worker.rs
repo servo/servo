@@ -202,7 +202,6 @@ impl WorkerMethods<crate::DomTypeHolder> for Worker {
                 Referrer::ReferrerUrl(url) => Some(url),
                 _ => None,
             },
-            referrer_policy: global.get_referrer_policy(),
             pipeline_id: global.pipeline_id(),
         };
 

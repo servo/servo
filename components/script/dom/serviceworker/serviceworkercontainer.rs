@@ -368,7 +368,7 @@ impl ServiceWorkerContainer {
         script_url: Option<ServoUrl>,
         promise: &RootedPromise,
         referrer: ServoUrl,
-        _worker_type: WorkerType,
+        worker_type: WorkerType,
         _update_via_cache: ServiceWorkerUpdateViaCache,
     ) {
         // Step 1. Set scriptURL to the result of running
@@ -418,8 +418,13 @@ impl ServiceWorkerContainer {
         // Step 7. Let job be the result of running Create Job with register,
         // storage key, scopeURL, scriptURL, promise, and client.
         let result_handler = self.get_or_setup_callback(promise);
-        let scope_things =
-            ServiceWorkerRegistration::create_scope_things(client, script_url.clone());
+        // Step 8. Set job’s worker type to workerType.
+        let scope_things = ServiceWorkerRegistration::create_scope_things(
+            Some(realm.no_gc()),
+            client,
+            script_url.clone(),
+            worker_type,
+        );
         let job = Job::create_job(
             JobType::Register,
             scope_url,
@@ -430,9 +435,6 @@ impl ServiceWorkerContainer {
             Some(scope_things),
             storage_key,
         );
-
-        // Step 8. Set job’s worker type to workerType.
-        // TODO
 
         // Step 9. Set job’s update via cache mode to updateViaCache.
         // TODO

@@ -1066,7 +1066,7 @@ fn update_worker_state(
     }
 }
 
-/// <https://w3c.github.io/ServiceWorker/#update-algorithm>
+/// <https://w3c.github.io/ServiceWorker/#update>
 fn update_serviceworker(
     registration_id: ServiceWorkerRegistrationId,
     own_sender: GenericSender<ServiceWorkerMsg>,
@@ -1123,7 +1123,7 @@ fn update_serviceworker(
     let (context_sender, context_receiver) = unbounded();
     let closing = Arc::new(AtomicBool::new(false));
 
-    let join_handle = ServiceWorkerGlobalScope::run_serviceworker_scope(
+    let join_handle = ServiceWorkerGlobalScope::create_and_run_serviceworker_scope(
         registration_id,
         scope_things.clone(),
         sender.clone(),
