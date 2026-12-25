@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use app_units::Au;
 use atomic_refcell::AtomicRef;
+use fonts::TypographicMode;
 use itertools::izip;
 use rayon::iter::{
     IndexedParallelIterator, IntoParallelIterator, ParallelDrainRange, ParallelIterator,
@@ -225,34 +226,48 @@ impl FlexLineItem<'_> {
             },
         );
 
+        let margin = flex_context.sides_to_flow_relative(self.item.margin);
+        let border = flex_context.sides_to_flow_relative(self.item.border);
+        let padding = flex_context.sides_to_flow_relative(self.item.padding);
+
         let adjust_baseline = |baseline: Au| {
-            baseline + item_content_cross_start_position -
-                self.item.border.cross_start -
-                self.item.padding.cross_start -
-                item_margin.cross_start
+            baseline + content_rect.start_corner.block -
+                border.block_start -
+                padding.block_start -
+                margin.block_start.auto_is(Au::zero)
         };
 
         let baselines = self
             .layout_result
             .content_baselines_for_parent_relative_to_margin_box;
+
+        let synthesized = || match flex_context.containing_block.style.typographic_mode() {
+            TypographicMode::Horizontal => {
+                content_rect.max_block_position() + padding.block_end + border.block_end
+            },
+            TypographicMode::Vertical => {
+                let start =
+                    content_rect.start_corner.block - padding.block_start - border.block_start;
+                let end = content_rect.max_block_position() + padding.block_end + border.block_end;
+                (start + end) / 2
+            },
+        };
+
+        let first_baseline = baselines
+            .first
+            .map(adjust_baseline)
+            .unwrap_or_else(synthesized);
+        let last_baseline = baselines
+            .last
+            .map(adjust_baseline)
+            .unwrap_or_else(synthesized);
+
         if flex_context.config.flex_direction_is_reversed {
-            if let Some(last_baseline) = baselines.last {
-                all_baselines
-                    .last
-                    .get_or_insert_with(|| adjust_baseline(last_baseline));
-            }
-            if let Some(first_baseline) = baselines.first {
-                all_baselines.first = Some(adjust_baseline(first_baseline));
-            }
+            all_baselines.last.get_or_insert(last_baseline);
+            all_baselines.first = Some(first_baseline);
         } else {
-            if let Some(first_baseline) = baselines.first {
-                all_baselines
-                    .first
-                    .get_or_insert_with(|| adjust_baseline(first_baseline));
-            }
-            if let Some(last_baseline) = baselines.last {
-                all_baselines.last = Some(adjust_baseline(last_baseline));
-            }
+            all_baselines.first.get_or_insert(first_baseline);
+            all_baselines.last = Some(last_baseline);
         }
 
         let mut fragment_info = self.item.box_.base_fragment_info();
@@ -1928,7 +1943,7 @@ impl FlexItem<'_> {
         let IndependentFormattingContextLayoutResult {
             fragments,
             content_block_size,
-            baselines: content_box_baselines,
+            baselines: mut content_box_baselines,
             depends_on_block_constraints,
             specific_layout_info,
             ..
@@ -1939,6 +1954,37 @@ impl FlexItem<'_> {
         } else {
             inline_size
         };
+
+        content_box_baselines =
+            if item_style.establishes_scroll_container(self.box_.base_fragment_info().flags) {
+                // clamp baselines to the scroll container's border box, using coordinates relative to the content box
+                let resolved_block_size = if cross_axis_is_item_block_axis {
+                    hypothetical_cross_size
+                } else {
+                    used_main_size
+                };
+
+                let border = flex_context.sides_to_flow_relative(self.border);
+                let padding = flex_context.sides_to_flow_relative(self.padding);
+
+                let min_baseline = -border.block_start - padding.block_start;
+
+                let max_baseline = resolved_block_size + padding.block_end + border.block_end;
+
+                let first_baseline = content_box_baselines
+                    .first
+                    .map(|baseline| baseline.clamp(min_baseline, max_baseline));
+                let last_baseline = content_box_baselines
+                    .last
+                    .map(|baseline| baseline.clamp(min_baseline, max_baseline));
+
+                Baselines {
+                    first: first_baseline,
+                    last: last_baseline,
+                }
+            } else {
+                content_box_baselines
+            };
 
         let item_inline_axis_is_horizontal = item_style.writing_mode.is_horizontal();
         let container_inline_axis_is_horizontal = flex_context.config.writing_mode.is_horizontal();
@@ -1951,20 +1997,29 @@ impl FlexItem<'_> {
         let item_inline_axis_parallel_to_container_main_axis =
             item_inline_axis_is_horizontal == container_main_axis_is_horizontal;
 
-        let content_baselines_relative_to_margin_box = content_box_baselines.offset(
-            self.margin.cross_start.auto_is(Au::zero) +
-                self.padding.cross_start +
-                self.border.cross_start,
-        );
-
         let content_baselines_for_parent_relative_to_margin_box =
             if item_inline_axis_parallel_to_container_inline_axis {
-                content_baselines_relative_to_margin_box
+                content_box_baselines.offset(
+                    flex_context
+                        .sides_to_flow_relative(self.margin)
+                        .block_start
+                        .auto_is(Au::zero) +
+                        flex_context
+                            .sides_to_flow_relative(self.padding)
+                            .block_start +
+                        flex_context.sides_to_flow_relative(self.border).block_start,
+                )
             } else {
                 Baselines::default()
             };
 
-        let flex_alignment_baseline_relative_to_margin_box =
+        let flex_alignment_baseline_relative_to_margin_box = {
+            let content_baselines_relative_to_margin_box = content_box_baselines.offset(
+                self.margin.cross_start.auto_is(Au::zero) +
+                    self.padding.cross_start +
+                    self.border.cross_start,
+            );
+
             if item_inline_axis_parallel_to_container_main_axis {
                 match self.align_self.0.value() {
                     // ‘baseline’ computes to ‘first baseline’.
@@ -1974,7 +2029,8 @@ impl FlexItem<'_> {
                 }
             } else {
                 None
-            };
+            }
+        };
 
         FlexItemLayoutResult {
             hypothetical_cross_size,
