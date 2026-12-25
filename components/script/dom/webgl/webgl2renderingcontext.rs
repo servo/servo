@@ -263,40 +263,37 @@ impl WebGL2RenderingContext {
         }
     }
 
+    fn attribute_base_type(type_: u32) -> Option<u32> {
+        match type_ {
+            constants::INT | constants::INT_VEC2 | constants::INT_VEC3 | constants::INT_VEC4 => {
+                Some(constants::INT)
+            },
+            constants::UNSIGNED_INT |
+            constants::UNSIGNED_INT_VEC2 |
+            constants::UNSIGNED_INT_VEC3 |
+            constants::UNSIGNED_INT_VEC4 => Some(constants::UNSIGNED_INT),
+            constants::FLOAT |
+            constants::FLOAT_VEC2 |
+            constants::FLOAT_VEC3 |
+            constants::FLOAT_VEC4 |
+            constants::FLOAT_MAT2 |
+            constants::FLOAT_MAT3 |
+            constants::FLOAT_MAT4 |
+            constants::FLOAT_MAT2x3 |
+            constants::FLOAT_MAT2x4 |
+            constants::FLOAT_MAT3x2 |
+            constants::FLOAT_MAT3x4 |
+            constants::FLOAT_MAT4x2 |
+            constants::FLOAT_MAT4x3 => Some(constants::FLOAT),
+            _ => None,
+        }
+    }
+
     fn validate_vertex_attribs_for_draw(&self, cx: &mut JSContext) {
         let program = match self.base.current_program() {
             Some(program) => program,
             None => return,
         };
-        let groups: [&[u32]; 3] = [
-            &[
-                constants::INT,
-                constants::INT_VEC2,
-                constants::INT_VEC3,
-                constants::INT_VEC4,
-            ],
-            &[
-                constants::UNSIGNED_INT,
-                constants::UNSIGNED_INT_VEC2,
-                constants::UNSIGNED_INT_VEC3,
-                constants::UNSIGNED_INT_VEC4,
-            ],
-            &[
-                constants::FLOAT,
-                constants::FLOAT_VEC2,
-                constants::FLOAT_VEC3,
-                constants::FLOAT_VEC4,
-                constants::FLOAT_MAT2,
-                constants::FLOAT_MAT3,
-                constants::FLOAT_MAT4,
-                constants::FLOAT_MAT2x3,
-                constants::FLOAT_MAT2x4,
-                constants::FLOAT_MAT3x2,
-                constants::FLOAT_MAT3x4,
-                constants::FLOAT_MAT4x2,
-                constants::FLOAT_MAT4x3,
-            ],
-        ];
         let vao = self.current_vao(cx);
         for prog_attrib in program.active_attribs().iter() {
             // Built-in inputs have no location and read no vertex attribute.
@@ -326,10 +323,7 @@ impl WebGL2RenderingContext {
                 constants::FLOAT
             };
 
-            let contains = groups
-                .iter()
-                .find(|g| g.contains(&attrib_data_base_type) && g.contains(&prog_attrib.type_));
-            if contains.is_none() {
+            if Self::attribute_base_type(prog_attrib.type_) != Some(attrib_data_base_type) {
                 self.base.webgl_error(InvalidOperation);
                 return;
             }
