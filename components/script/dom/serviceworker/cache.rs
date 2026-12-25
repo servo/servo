@@ -216,6 +216,30 @@ impl ResourceTimingListener for CacheAddAllFetch {
 
 #[derive(JSTraceable, MallocSizeOf)]
 #[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+struct CacheAddFulfillmentHandler(TracedPromise);
+
+impl Callback for CacheAddFulfillmentHandler {
+    /// <https://w3c.github.io/ServiceWorker/#cache-add>
+    fn callback(&self, cx: &mut CurrentRealm, _: HandleValue) {
+        self.0.resolve_native(cx, &());
+    }
+}
+
+#[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+struct CacheAddRejectionHandler(TracedPromise);
+
+impl Callback for CacheAddRejectionHandler {
+    /// <https://webidl.spec.whatwg.org/#dfn-perform-steps-once-promise-is-settled>
+    fn callback(&self, cx: &mut CurrentRealm, reason: HandleValue) {
+        // Step 3.2: Otherwise, let result be a promise rejected with reason.
+        let result = Promise::new_rejected(cx, &self.0.global(), reason);
+        self.0.resolve_native(cx, &result);
+    }
+}
+
+#[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
 struct CacheAddAllFulfillmentHandler {
     result: TracedPromise,
     #[no_trace]
@@ -485,6 +509,31 @@ impl Cache {
 }
 
 impl CacheMethods<crate::DomTypeHolder> for Cache {
+    /// <https://w3c.github.io/ServiceWorker/#cache-add>
+    fn Add(&self, cx: &mut JSContext, request: RequestOrUSVString) -> RootedPromise {
+        // Step 1: Let requests be an array containing only request.
+        let requests = vec![request];
+
+        // Step 2: Let responseArrayPromise be the result of running the algorithm specified in
+        // addAll(requests) passing requests as the argument.
+        let response_array_promise = self.AddAll(cx, requests);
+
+        // Step 3: Return the result of reacting to responseArrayPromise with a fulfillment
+        // handler that returns undefined.
+        let global = self.global();
+        let mut realm = enter_auto_realm(cx, &*global);
+        let cx = &mut realm.current_realm();
+        let promise = Promise::new_in_realm(cx);
+        let handler = PromiseNativeHandler::new(
+            cx,
+            &global,
+            Some(Box::new(CacheAddFulfillmentHandler(promise.to_traced()))),
+            Some(Box::new(CacheAddRejectionHandler(promise.to_traced()))),
+        );
+        response_array_promise.append_native_handler(cx, &handler);
+        promise
+    }
+
     /// <https://w3c.github.io/ServiceWorker/#cache-addAll>
     fn AddAll(&self, cx: &mut JSContext, requests: Vec<RequestOrUSVString>) -> RootedPromise {
         let global = self.global();
@@ -591,7 +640,7 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
                 handle: self.handle.clone(),
                 entries,
             })),
-            Some(Box::new(CacheRejectionHandler(promise.to_traced()))),
+            Some(Box::new(CacheAddRejectionHandler(promise.to_traced()))),
         );
         all.append_native_handler(cx, &handler);
         promise
