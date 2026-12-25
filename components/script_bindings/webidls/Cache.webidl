@@ -7,6 +7,7 @@
 interface Cache {
   [NewObject] Promise<(Response or undefined)> match(RequestInfo request, optional CacheQueryOptions options = {});
   [NewObject] Promise<sequence<Response>> matchAll(optional RequestInfo request, optional CacheQueryOptions options = {});
+  [NewObject] Promise<undefined> add(RequestInfo request);
   [NewObject] Promise<undefined> addAll(sequence<RequestInfo> requests);
   [NewObject] Promise<undefined> put(RequestInfo request, Response response);
   [NewObject] Promise<boolean> delete(RequestInfo request, optional CacheQueryOptions options = {});
