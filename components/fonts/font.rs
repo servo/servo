@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::collections::HashMap;
 use std::hash::Hash;
 use std::ops::Deref;
 use std::sync::{Arc, OnceLock};
@@ -1131,6 +1130,7 @@ pub struct FallbackKey {
     script: Script,
     unicode_block: Option<UnicodeBlock>,
     language: Language,
+    presentation_preference: EmojiPresentationPreference,
 }
 
 impl FallbackKey {
@@ -1139,6 +1139,7 @@ impl FallbackKey {
             script: Script::from(options.character),
             unicode_block: options.character.block(),
             language: options.language,
+            presentation_preference: options.presentation_preference,
         }
     }
 }
@@ -1158,7 +1159,7 @@ pub struct FontGroup {
     /// can grow indefinitely, but maybe in the future it should be an LRU cache.
     /// It's unclear if this is the right thing to do. Perhaps fallbacks should
     /// always be stored here as it's quite likely that they will be used again.
-    fallbacks: RwLock<HashMap<FallbackKey, FontRef>>,
+    fallbacks: RwLock<FxHashMap<FallbackKey, FontRef>>,
 }
 
 impl FontGroup {
