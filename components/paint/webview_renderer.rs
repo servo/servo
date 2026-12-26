@@ -15,7 +15,7 @@ use embedder_traits::{
 use euclid::{Box2D, Rect, Scale, Size2D, Vector2D};
 use log::{debug, warn};
 use malloc_size_of::MallocSizeOf;
-use paint_api::display_list::ScrollType;
+use paint_api::display_list::{ScrollLocation, ScrollType};
 use paint_api::viewport_description::{
     DEFAULT_PAGE_ZOOM, MAX_PAGE_ZOOM, MIN_PAGE_ZOOM, ViewportDescription,
 };
@@ -32,7 +32,7 @@ use webrender_api::units::{
     Au, DevicePixel, DevicePoint, DeviceRect, DeviceVector2D, LayoutTransform, LayoutVector2D,
     RectExt,
 };
-use webrender_api::{DocumentId, ExternalScrollId, PropertyBindingKey, ScrollLocation};
+use webrender_api::{DocumentId, ExternalScrollId, PropertyBindingKey};
 
 use crate::paint::RepaintReason;
 use crate::painter::Painter;
