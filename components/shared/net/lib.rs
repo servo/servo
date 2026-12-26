@@ -435,14 +435,7 @@ impl FetchTaskTarget for ChannelFetchTaskTarget {
             // Step 6: Let internalResponse be response, if response is a network error; otherwise
             // response’s internal response.
             let internal = response.actual_response();
-            let mut cached = CacheResponseMetadata {
-                url_list: internal.url_list.clone(),
-                cors_exposed_header_name_list: internal.cors_exposed_header_name_list.clone(),
-                range_requested: internal.range_requested,
-                request_includes_credentials: internal.request_includes_credentials,
-                cache_state: internal.cache_state,
-                opaque_body: None,
-            };
+            let mut cached = CacheResponseMetadata::from_internal_response(internal, None);
             let internal_metadata = match &mut metadata {
                 FetchMetadata::Unfiltered(metadata) => metadata,
                 FetchMetadata::Filtered { filtered, unsafe_ } => {
@@ -1245,6 +1238,24 @@ pub struct CacheResponseMetadata {
     pub request_includes_credentials: bool,
     pub cache_state: response::CacheState,
     pub opaque_body: Option<OpaqueResponseBody>,
+}
+
+impl CacheResponseMetadata {
+    /// <https://fetch.spec.whatwg.org/#responses>
+    pub fn from_internal_response(
+        internal: &Response,
+        opaque_body: Option<OpaqueResponseBody>,
+    ) -> Self {
+        Self {
+            url_list: internal.url_list.clone(),
+            cors_exposed_header_name_list: internal.cors_exposed_header_name_list.clone(),
+            range_requested: internal.range_requested,
+            request_includes_credentials: internal.request_includes_credentials,
+            // A response has an associated cache state (the empty string, "local", or "validated").
+            cache_state: internal.cache_state,
+            opaque_body,
+        }
+    }
 }
 
 /// Metadata about a loaded resource, such as is obtained from HTTP headers.
