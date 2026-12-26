@@ -61,16 +61,20 @@ mod linux_sysfs {
     /// Per-cpu relative capacity (normalized to 1024 for the strongest core in a system)
     ///
     /// <https://www.kernel.org/doc/Documentation/devicetree/bindings/arm/cpu-capacity.txt>
-    pub(crate) fn capacity_of(cpu: CoreId) -> Result<u64, String> {
+    pub(crate) fn capacity_of(cpu: CoreId) -> Result<Option<u64>, String> {
         let cpu_capacity_file = format!("/sys/devices/system/cpu/cpu{cpu}/cpu_capacity");
         match fs::read_to_string(&cpu_capacity_file) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 // This is expected for non-ARM/RISC machines as others do heterogenity
                 // not at all (or differently)
-                Ok(0)
+                Ok(None)
             },
             Err(error) => Err(format!("failed to read {cpu_capacity_file}: {error:?}")),
-            Ok(s) => s.trim().parse::<u64>().map_err(|error| error.to_string()),
+            Ok(s) => s
+                .trim()
+                .parse::<u64>()
+                .map(|s| Some(s))
+                .map_err(|error| error.to_string()),
         }
     }
 
@@ -81,12 +85,17 @@ mod linux_sysfs {
     /// cpu in the non-little group.
     fn non_little_cpus() -> Result<Option<Vec<CoreId>>, String> {
         let cpus = parse_cpu_list()?;
-        let cpu_and_caps: Vec<(CoreId, u64)> = cpus
+        let cpu_and_caps: Vec<(CoreId, Option<u64>)> = cpus
             .iter()
             .map(|&cpu| capacity_of(cpu).map(|cap| (cpu, cap)))
             .collect::<Result<_, _>>()?;
 
-        let mut classes: Vec<u64> = cpu_and_caps.iter().map(|&(_, cap)| cap).collect();
+        let mut classes: Vec<u64> = cpu_and_caps
+            .iter()
+            .map(|&(_, cap)| cap)
+            .filter(|cap| cap.is_some())
+            .map(|cap| cap.expect("Should be safe given passing .is_some filter"))
+            .collect();
         classes.sort_unstable();
         classes.dedup();
         if classes.len() < 2 {
@@ -96,7 +105,13 @@ mod linux_sysfs {
         let little = classes[0];
         let chosen: Vec<CoreId> = cpu_and_caps
             .iter()
-            .filter(|&&(_, cap)| cap > little)
+            .filter(|&&(_, maybe_cap)| {
+                if let Some(cap) = maybe_cap {
+                    cap > little
+                } else {
+                    false
+                }
+            })
             .map(|&(cpu, _)| cpu)
             .collect();
         if chosen.len() < 2 {
@@ -262,7 +277,7 @@ mod test {
 
             #[test]
             fn capacity_of_is_zero() {
-                assert_eq!(linux_sysfs::capacity_of(0), Ok(0));
+                assert_eq!(linux_sysfs::capacity_of(0), Ok(None));
             }
 
             #[test]
