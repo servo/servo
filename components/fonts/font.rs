@@ -868,14 +868,22 @@ impl Font {
                 .supports_open_type_feature(unicode_script_to_iso15924_tag(script), SMCP)
     }
 
-    pub(crate) fn synthetic_small_caps_font(&self, font_context: &FontContext) -> Option<FontRef> {
+    pub(crate) fn synthetic_small_caps_font(
+        self: &Arc<Self>,
+        font_context: &FontContext,
+    ) -> Option<FontRef> {
         const SMALL_CAPS_SCALE_FACTOR: f32 = 0.8; // Matches Firefox (see gfxFont.h)
+
+        // This prevents reference cycles when the two fonts end up being the same due to rounding.
+        let small_caps_pt_size = self.descriptor.pt_size.scale_by(SMALL_CAPS_SCALE_FACTOR);
+        if small_caps_pt_size == self.descriptor.pt_size {
+            return Some(FontRef(self.clone()));
+        }
 
         self.synthetic_small_caps_font
             .get_or_init(|| {
                 let mut small_caps_descriptor = self.descriptor.clone();
-                small_caps_descriptor.pt_size =
-                    self.descriptor.pt_size.scale_by(SMALL_CAPS_SCALE_FACTOR);
+                small_caps_descriptor.pt_size = small_caps_pt_size;
                 font_context.font(self.template.clone(), &small_caps_descriptor)
             })
             .clone()
