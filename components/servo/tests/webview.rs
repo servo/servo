@@ -15,7 +15,7 @@ use std::time::Duration;
 use dpi::PhysicalSize;
 use embedder_traits::{NamedCursor, RefreshDriver, UrlRequest};
 use euclid::default::Size2D as UntypedSize2D;
-use euclid::{Point2D, Size2D};
+use euclid::{Point2D, Size2D, Vector2D};
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use http_body_util::combinators::BoxBody;
 use hyper::body::{Bytes, Incoming};
@@ -452,6 +452,7 @@ fn test_cursor_change() {
 
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(10., 10.).into(),
+        Vector2D::zero(),
     )));
 
     servo_test.spin(|| !delegate.cursor_changed.get());
@@ -485,6 +486,7 @@ fn test_cursor_unchanged_input_color() {
 
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(20., 65.).into(),
+        Vector2D::zero(),
     )));
 
     let captured_delegate = delegate.clone();
@@ -494,6 +496,7 @@ fn test_cursor_unchanged_input_color() {
     delegate.reset();
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(20., 25.).into(),
+        Vector2D::zero(),
     )));
 
     let captured_delegate = delegate.clone();
@@ -524,6 +527,7 @@ fn test_cursor_vertical_writing_modes() {
     show_webview_and_wait_for_rendering_to_be_ready(&servo_test, &webview, &delegate);
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(50., 50.).into(),
+        Vector2D::zero(),
     )));
     let captured_delegate = delegate.clone();
     servo_test.spin(move || !captured_delegate.cursor_changed.get());
@@ -645,6 +649,7 @@ fn test_webview_resize_interactivity() {
 
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(20., 520.).into(),
+        Vector2D::zero(),
     )));
 
     let captured_delegate = delegate.clone();
@@ -681,6 +686,7 @@ fn test_webview_custom_cursor() {
     // cursor change.
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(150., 100.).into(),
+        Vector2D::zero(),
     )));
     let captured_delegate = delegate.clone();
     servo_test.spin(move || !captured_delegate.cursor_changed.get());
@@ -693,6 +699,7 @@ fn test_webview_custom_cursor() {
     delegate.cursor_changed.set(false);
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(50., 50.).into(),
+        Vector2D::zero(),
     )));
 
     // Wait until cursor changes to custom
@@ -704,6 +711,7 @@ fn test_webview_custom_cursor() {
     delegate.cursor_changed.set(false);
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(150., 100.).into(),
+        Vector2D::zero(),
     )));
     let captured_delegate = delegate.clone();
     servo_test.spin(move || !captured_delegate.cursor_changed.get());
@@ -728,10 +736,12 @@ fn test_webview_custom_cursor_quick_move_out_of_cursor_area() {
 
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(100., 100.).into(),
+        Vector2D::zero(),
     )));
 
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(150., 100.).into(),
+        Vector2D::zero(),
     )));
 
     // Spin until the cursor is set to the default cursor.
@@ -753,6 +763,7 @@ fn test_webview_custom_cursor_quick_move_out_of_cursor_area() {
     delegate.cursor_changed.set(false);
     webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
         DevicePoint::new(100., 100.).into(),
+        Vector2D::zero(),
     )));
 
     let captured_delegate = delegate.clone();
