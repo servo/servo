@@ -2,17 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use app_units::Au;
 use paint_api::display_list::TouchAction;
 use servo_base::id::ScrollTreeNodeId;
-use style::values::computed::TextDecorationLine;
 
 use crate::display_list::{
-    ClipId, ContainerTimingRootChain, ContainerTimingRoots, FragmentTextDecoration,
-    StackingContext, StackingContextFragments, resolve_underline_offset,
+    ClipId, ContainerTimingRootChain, ContainerTimingRoots, StackingContext,
+    StackingContextFragments, FragmentTextDecorations,
 };
 use crate::fragment_tree::{
     BoxFragment, BoxFragmentWithStyle, Fragment, FragmentFlags, IFrameFragment, ImageFragment,
@@ -576,7 +574,7 @@ pub(crate) struct TraversalState {
     pub spatial_id: ScrollTreeNodeId,
     pub clip_id: ClipId,
     pub origin: PhysicalPoint<Au>,
-    pub text_decorations: Rc<Vec<FragmentTextDecoration>>,
+    pub text_decorations: FragmentTextDecorations,
     /// The product of the used opacity of the fragments visited.
     pub accumulated_opacity: f32,
     /// <https://www.w3.org/TR/paint-timing/#sec-modifications-dom>:
@@ -612,46 +610,13 @@ impl Default for TraversalState {
 impl TraversalState {
     pub(crate) fn push_box_fragment(&self, box_fragment: &BoxFragmentWithStyle<'_>) -> Self {
         let style = box_fragment.style();
-
-        // Text decorations are not propagated to atomic inline-level descendants.
-        // From https://drafts.csswg.org/css2/#lining-striking-props:
-        //
-        // > Note that text decorations are not propagated to floating and absolutely
-        // > positioned descendants, nor to the contents of atomic inline-level descendants
-        // > such as inline blocks and inline tables.
-        //
-        // Also do not propagate text decorations to outside list markers or replaced content.
-        let mut propagated_text_decorations = self.text_decorations.clone();
-        if box_fragment.is_atomic_inline_level() ||
-            box_fragment.base.flags.intersects(
-                FragmentFlags::IS_OUTSIDE_LIST_ITEM_MARKER | FragmentFlags::IS_REPLACED,
-            )
-        {
-            propagated_text_decorations = Default::default();
-        }
-
-        let text_decorations = match style.get_text_decoration_line() {
-            &TextDecorationLine::NONE => propagated_text_decorations,
-            line => {
-                let mut new_vector = (*propagated_text_decorations).clone();
-                new_vector.push(FragmentTextDecoration {
-                    line: *line,
-                    color: style.resolve_color(style.get_text_decoration_color()),
-                    style: style.slow_clone_text_decoration_style(),
-                    thickness: style.slow_clone_text_decoration_thickness(),
-                    underline_offset: resolve_underline_offset(style),
-                });
-                Rc::new(new_vector)
-            },
-        };
-
         Self {
             origin: self.origin + box_fragment.content_rect().origin.to_vector(),
             spatial_id: box_fragment
                 .generated_scroll_tree_node_id()
                 .unwrap_or(self.spatial_id),
             clip_id: box_fragment.generated_clip_id().unwrap_or(self.clip_id),
-            text_decorations,
+            text_decorations: self.text_decorations.for_child(box_fragment),
             accumulated_opacity: self.accumulated_opacity * style.slow_clone_opacity(),
             container_timing_roots: self.container_timing_roots_including(box_fragment),
             touch_action: style.effective_touch_action(box_fragment.base.flags, self.touch_action),
