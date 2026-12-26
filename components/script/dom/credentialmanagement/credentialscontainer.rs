@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 use dom_struct::dom_struct;
 use js::context::JSContext;
+use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use script_bindings::codegen::GenericBindings::CredentialsContainerBinding::{
     CredentialCreationOptions, CredentialRequestOptions,
@@ -11,6 +12,7 @@ use script_bindings::codegen::GenericBindings::WindowBinding::WindowMethods;
 use script_bindings::error::{Error, Fallible};
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 
+use crate::dom::bindings::codegen::Bindings::AbortSignalBinding::AbortSignalMethods;
 use crate::dom::bindings::codegen::Bindings::CredentialsContainerBinding::CredentialsContainerMethods;
 use crate::dom::bindings::codegen::DomTypeHolder::DomTypeHolder;
 use crate::dom::bindings::root::DomRoot;
@@ -50,15 +52,25 @@ impl CredentialsContainer {
         let promise = Promise::new_in_realm(cx);
         // Step 4. If document is not fully active, then return a promise rejected with an "InvalidStateError" DOMException.
         if !document.is_fully_active() {
-            promise.reject_error(cx, Error::InvalidState(None));
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some("Document is not fully active".into())),
+            );
             return Ok(promise);
         }
         // Step 5. If options.signal is aborted, then return a promise rejected with options.signal’s abort reason.
-        if options.signal.as_ref().is_some_and(|s| s.aborted()) {
-            promise.reject_error(cx, Error::Abort(None));
+        if let Some(signal) = options.signal.as_ref() &&
+            signal.aborted()
+        {
+            rooted!(&in(cx) let mut reason = UndefinedValue());
+            signal.Reason(reason.handle_mut());
+            promise.reject(cx, reason.handle());
             return Ok(promise);
         }
-        promise.reject_error(cx, Error::NotSupported(None));
+        promise.reject_error(
+            cx,
+            Error::NotSupported(Some("Requesting credentials is not supported".into())),
+        );
         Ok(promise)
     }
 
@@ -76,10 +88,16 @@ impl CredentialsContainer {
         let promise = Promise::new_in_realm(cx);
         // Step 3. If settings’s relevant global object's associated Document is not fully active, then return a promise rejected with an "InvalidStateError" DOMException.
         if !global.as_window().Document().is_fully_active() {
-            promise.reject_error(cx, Error::InvalidState(None));
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some("Document is not fully active".into())),
+            );
             return Ok(promise);
         }
-        promise.reject_error(cx, Error::NotSupported(None));
+        promise.reject_error(
+            cx,
+            Error::NotSupported(Some("Storing credentials is not supported".into())),
+        );
         Ok(promise)
     }
 
@@ -100,10 +118,16 @@ impl CredentialsContainer {
         let promise = Promise::new_in_realm(cx);
         // Step 5. If document is not fully active, then return a promise rejected with an "InvalidStateError" DOMException.
         if !document.is_fully_active() {
-            promise.reject_error(cx, Error::InvalidState(None));
+            promise.reject_error(
+                cx,
+                Error::InvalidState(Some("Document is not fully active".into())),
+            );
             return Ok(promise);
         }
-        promise.reject_error(cx, Error::NotSupported(None));
+        promise.reject_error(
+            cx,
+            Error::NotSupported(Some("Creating credentials is not supported".into())),
+        );
         Ok(promise)
     }
 }
@@ -135,7 +159,10 @@ impl CredentialsContainerMethods<DomTypeHolder> for CredentialsContainer {
     /// <https://www.w3.org/TR/credential-management-1/#dom-credentialscontainer-preventsilentaccess>
     fn PreventSilentAccess(&self, cx: &mut CurrentRealm) -> Fallible<RootedPromise> {
         let promise = Promise::new_in_realm(cx);
-        promise.reject_error(cx, Error::NotSupported(None));
+        promise.reject_error(
+            cx,
+            Error::NotSupported(Some("Preventing silent access is not supported".into())),
+        );
         Ok(promise)
     }
 }
