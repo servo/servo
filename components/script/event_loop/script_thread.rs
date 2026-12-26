@@ -4519,12 +4519,8 @@ impl ScriptThread {
         inherited_cookie_url: Option<ServoUrl>,
     ) {
         let url = ServoUrl::parse("about:srcdoc").unwrap();
-        let mut meta = Metadata::default(url.clone());
-        meta.set_content_type(Some(&mime::TEXT_HTML));
-        meta.set_referrer_policy(incomplete.load_data.referrer_policy);
-
-        let srcdoc = std::mem::take(&mut incomplete.load_data.srcdoc);
-        let chunk = srcdoc.into_bytes();
+        let referrer_policy = incomplete.load_data.referrer_policy;
+        let srcdoc = incomplete.load_data.srcdoc.take();
 
         let policy_container = incomplete.load_data.policy_container.clone();
         let creation_sandboxing_flag_set = incomplete.load_data.creation_sandboxing_flag_set;
@@ -4539,20 +4535,37 @@ impl ScriptThread {
         let mut context = ParserContext::new(
             webview_id,
             pipeline_id,
-            url,
+            url.clone(),
             creation_sandboxing_flag_set,
             parent_info,
             target_snapshot_params,
             source_origin,
         );
         context.set_inherited_cookie_url(inherited_cookie_url);
-        context.process_response(self, cx, Ok(FetchMetadata::Unfiltered(meta)));
-        context.set_policy_container(policy_container);
-        context.set_about_base_url(about_base_url);
-        context.process_response_chunk(cx, Bytes::copy_from_slice(&chunk));
+
+        let status = if let Some(srcdoc) = srcdoc {
+            let mut meta = Metadata::default(url);
+            meta.set_content_type(Some(&mime::TEXT_HTML));
+            meta.set_referrer_policy(referrer_policy);
+            let chunk = srcdoc.into_bytes();
+
+            context.process_response(self, cx, Ok(FetchMetadata::Unfiltered(meta)));
+            context.set_policy_container(policy_container);
+            context.set_about_base_url(about_base_url);
+            context.process_response_chunk(cx, Bytes::copy_from_slice(&chunk));
+            Ok(())
+        } else {
+            let message = "Invalid about:srcdoc load";
+            context.process_response(
+                self,
+                cx,
+                Err(NetworkError::ResourceLoadError(message.to_owned())),
+            );
+            Err(NetworkError::ResourceLoadError(message.to_owned()))
+        };
         context.process_response_eof(
             cx,
-            Ok(()),
+            status,
             ResourceFetchTiming::new(ResourceTimingType::None),
         );
     }
