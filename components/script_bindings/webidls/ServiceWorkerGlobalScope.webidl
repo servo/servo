@@ -15,7 +15,7 @@ interface ServiceWorkerGlobalScope : WorkerGlobalScope {
   //[NewObject] Promise<void> skipWaiting();
 
   attribute EventHandler oninstall;
-  //attribute EventHandler onactivate;
+  attribute EventHandler onactivate;
   //attribute EventHandler onfetch;
 
   // event
