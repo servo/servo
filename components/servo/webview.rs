@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::fmt::{Debug, Formatter, Result as FmtResult};
 use std::hash::Hash;
 use std::rc::{Rc, Weak};
+use std::time::Duration;
 
 use accesskit::{
     Affine as AccesskitAffine, Node as AccesskitNode, NodeId, Rect as AccesskitRect, Role, TreeId,
@@ -811,6 +812,45 @@ impl WebView {
             script.to_string(),
             Box::new(callback),
         );
+    }
+
+    /// Drives the clock of every document in this [`WebView`] from the embedder's clock instead
+    /// of the wall clock, for instance to render frames for given times. From the first call on,
+    /// `performance.now()`, the timestamps of `requestAnimationFrame` callbacks and the timeline
+    /// of animations and transitions all follow `clock_time`, moving by however much it moves.
+    /// Each new time triggers an update of the rendering. Documents that are created later, such
+    /// as after a navigation or in new `<iframe>`s, follow the time from the start.
+    ///
+    /// This sets the time, not when frames are produced. An embedder that wants exactly one
+    /// frame per time can provide a [`RefreshDriver`] that does not start frames on its own.
+    ///
+    /// `Date.now()`, timers and workers keep following the wall clock, and so do the timestamps
+    /// of events (`Event.timeStamp`) and of performance entries such as resource and paint
+    /// timing, so they cannot be compared with the driven time.
+    ///
+    /// Call [`WebView::reset_clock_time`] to stop driving the clock.
+    ///
+    /// [`RefreshDriver`]: crate::RefreshDriver
+    pub fn set_clock_time(&self, clock_time: Duration) {
+        self.servo()
+            .constellation_proxy()
+            .send(EmbedderToConstellationMessage::SetClockTime(
+                self.id(),
+                Some(clock_time),
+            ));
+    }
+
+    /// Stops driving the clock of the documents in this [`WebView`], undoing
+    /// [`WebView::set_clock_time`]: from then on they follow the wall clock again, so their time
+    /// jumps to the wall clock's, which may be earlier than the last driven time. A later call to
+    /// [`WebView::set_clock_time`] picks up from the wall clock again.
+    pub fn reset_clock_time(&self) {
+        self.servo()
+            .constellation_proxy()
+            .send(EmbedderToConstellationMessage::SetClockTime(
+                self.id(),
+                None,
+            ));
     }
 
     /// Asynchronously take a screenshot of the [`WebView`] contents, given a `rect` or the whole

@@ -5,8 +5,10 @@
 use std::ffi::{CStr, c_void};
 use std::os::raw::c_char;
 use std::rc::Rc;
+use std::time::Duration;
 
 use euclid::Scale;
+use log::warn;
 use servo_api::{Servo, WebView, WebViewBuilder};
 
 use crate::javascript::{ServoJSValue, ServoJavaScriptEvaluationError};
@@ -341,6 +343,83 @@ pub unsafe extern "C" fn servo_webview_resize(webview: *mut WebView, width: u32,
     let webview = unsafe { &*webview };
 
     webview.resize(dpi::PhysicalSize::new(width, height));
+}
+
+/// Drives the clock of the documents in the `WebView` from the embedder's
+/// clock instead of the wall clock, for instance to render frames for given
+/// times. From the first call on, `performance.now()`, the timestamps of
+/// `requestAnimationFrame` callbacks and the timeline of animations and
+/// transitions all follow `time_ms`, moving by however much it moves. Each
+/// new time triggers an update of the rendering. Documents that are created
+/// later, such as after a navigation or in new `<iframe>`s, follow the time
+/// from the start.
+///
+/// This sets the time, not when frames are produced. `Date.now()`, timers
+/// and workers keep following the wall clock, and so do the timestamps of
+/// events (`Event.timeStamp`) and of performance entries such as resource and
+/// paint timing, so they cannot be compared with the driven time.
+///
+/// Call [`servo_webview_reset_clock_time`] to stop driving the clock.
+///
+/// `webview` is a handle to a `WebView` object.
+/// The ownership of `webview` remains with the caller after the call.
+///
+/// `time_ms` is the time of the embedder's clock, in milliseconds. A negative
+/// or non-finite time is ignored.
+///
+/// # Safety
+///
+/// The caller must ensure that:
+///
+/// - `webview` is a non-null pointer to a `WebView` previously returned
+///   by `servo_webview_builder_build` and not yet passed to
+///   `servo_webview_free`. No other code may read or write `*webview`
+///   for the duration of this call.
+/// - The call is made from the same thread that originally created the
+///   `WebView` via `servo_webview_builder_build`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn servo_webview_set_clock_time(webview: *mut WebView, time_ms: f64) {
+    assert!(!webview.is_null(), "webview pointer must not be null");
+
+    // SAFETY: The caller is assumed to uphold the safety requirements
+    // for `webview` documented above.
+    let webview = unsafe { &*webview };
+
+    let Ok(time) = Duration::try_from_secs_f64(time_ms / 1000.0) else {
+        warn!("invalid clock time: {time_ms}");
+        return;
+    };
+    webview.set_clock_time(time);
+}
+
+/// Stops driving the clock of the documents in the `WebView`, undoing
+/// [`servo_webview_set_clock_time`]: from then on they follow the wall clock
+/// again, so their time jumps to the wall clock's, which may be earlier than
+/// the last driven time. A later call to [`servo_webview_set_clock_time`]
+/// picks up from the wall clock again.
+///
+/// `webview` is a handle to a `WebView` object.
+/// The ownership of `webview` remains with the caller after the call.
+///
+/// # Safety
+///
+/// The caller must ensure that:
+///
+/// - `webview` is a non-null pointer to a `WebView` previously returned
+///   by `servo_webview_builder_build` and not yet passed to
+///   `servo_webview_free`. No other code may read or write `*webview`
+///   for the duration of this call.
+/// - The call is made from the same thread that originally created the
+///   `WebView` via `servo_webview_builder_build`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn servo_webview_reset_clock_time(webview: *mut WebView) {
+    assert!(!webview.is_null(), "webview pointer must not be null");
+
+    // SAFETY: The caller is assumed to uphold the safety requirements
+    // for `webview` documented above.
+    let webview = unsafe { &*webview };
+
+    webview.reset_clock_time();
 }
 
 /// Loads the given URL into the `WebView`.
