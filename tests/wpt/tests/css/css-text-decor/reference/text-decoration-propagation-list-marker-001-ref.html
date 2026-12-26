@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<title>CSS Test reference: text-decoration propagation</title>
+<link rel="author" title="Oriol Brufau" href="mailto:obrufau@igalia.com">
+
+<style>
+li {
+  list-style-position: outside;
+}
+span {
+  text-decoration: underline;
+}
+</style>
+<ul>
+  <li style="list-style-type: disc"><span>text</span></li>
+  <li style="list-style-type: circle"><span>text</span></li>
+  <li style="list-style-type: decimal"><span>text</span></li>
+  <li style="list-style-type: lower-latin"><span>text</span></li>
+  <li style="list-style-type: '* '"><span>text</span></li>
+</ul>
