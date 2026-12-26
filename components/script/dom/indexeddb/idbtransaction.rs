@@ -329,6 +329,9 @@ impl IDBTransaction {
                 let this = this.root();
                 let message = message.expect("Could not unwrap message");
                 match message.result {
+                    // A failed schema operation (e.g. createIndex violating a uniqueness
+                    // constraint) may abort the transaction while its commit is pending.
+                    Ok(()) if this.abort_initiated.get() => {}
                     Ok(()) => {
                         this.finalize_commit();
                     }
@@ -573,6 +576,9 @@ impl IDBTransaction {
             .dom_manipulation_task_source()
             .queue(task!(send_abort_notification: move |cx| {
                 let this = this.root();
+                if this.finished.get() {
+                    return;
+                }
                 this.active.set(false);
                 if this.mode == IDBTransactionMode::Versionchange {
                     if let Some(old_version) = this.version_change_old_version.get() {

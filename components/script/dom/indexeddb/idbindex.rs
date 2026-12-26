@@ -8,6 +8,7 @@ use js::gc::MutableHandleValue;
 use js::jsapi::Heap;
 use js::jsval::JSVal;
 use js::rust::HandleValue;
+use profile_traits::generic_callback::GenericCallback;
 use script_bindings::cell::DomRefCell;
 use script_bindings::codegen::GenericBindings::IDBIndexBinding::IDBIndexMethods;
 use script_bindings::codegen::GenericBindings::IDBTransactionBinding::IDBTransactionMode;
@@ -15,7 +16,10 @@ use script_bindings::domstring::TracedDOMString;
 use script_bindings::error::{Error, ErrorResult, Fallible};
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use script_bindings::str::DOMString;
-use storage_traits::indexeddb::{AsyncOperation, AsyncReadOnlyOperation};
+use serde::{Deserialize, Serialize};
+use storage_traits::indexeddb::{
+    AsyncOperation, AsyncReadOnlyOperation, BackendResult, IndexedDBKeyRange,
+};
 
 use crate::dom::bindings::codegen::Bindings::IDBCursorBinding::IDBCursorDirection;
 use crate::dom::bindings::refcounted::Trusted;
@@ -26,7 +30,7 @@ use crate::dom::idbobjectstore::KeyPath;
 use crate::dom::indexeddb::idbcursor::{IDBCursor, IterationParam, ObjectStoreOrIndex};
 use crate::dom::indexeddb::idbcursorwithvalue::IDBCursorWithValue;
 use crate::dom::indexeddb::idbobjectstore::IDBObjectStore;
-use crate::dom::indexeddb::idbrequest::IDBRequest;
+use crate::dom::indexeddb::idbrequest::{IDBRequest, IdbResult};
 use crate::dom::indexeddb::key::convert_value_to_key_range;
 
 #[dom_struct]
@@ -86,6 +90,71 @@ impl IDBIndex {
         DomRoot::from_ref(&self.object_store)
     }
 
+    pub(crate) fn key_path(&self) -> &KeyPath {
+        &self.key_path
+    }
+
+    pub(crate) fn multi_entry(&self) -> bool {
+        self.multi_entry
+    }
+
+    fn check_transaction_active(&self) -> ErrorResult {
+        let transaction = self.object_store.transaction();
+        if !transaction.is_active() || !transaction.is_usable() {
+            return Err(Error::TransactionInactive(Some(
+                "Transaction is not active".to_owned(),
+            )));
+        }
+        Ok(())
+    }
+
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-get>
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-getkey>
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-getall>
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-getallkeys>
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-count>
+    fn query<T, F>(
+        &self,
+        cx: &mut JSContext,
+        query: HandleValue,
+        null_disallowed: bool,
+        operation: F,
+    ) -> Fallible<DomRoot<IDBRequest>>
+    where
+        T: Into<IdbResult> + for<'a> Deserialize<'a> + Serialize + Send + Sync + 'static,
+        F: FnOnce(
+            GenericCallback<BackendResult<T>>,
+            String,
+            IndexedDBKeyRange,
+        ) -> AsyncReadOnlyOperation,
+    {
+        // Step 1. Let transaction be this’s transaction.
+        // Step 2. Let index be this’s index.
+        // Step 3. If index or index’s object store has been deleted, throw an
+        // "InvalidStateError" DOMException.
+        self.verify_not_deleted()?;
+
+        // Step 4. If transaction’s state is not active, then throw a "TransactionInactiveError"
+        // DOMException.
+        self.check_transaction_active()?;
+
+        // Step 5. Let range be the result of converting a value to a key range with query (and
+        // true, for get() and getKey()). Rethrow any exceptions.
+        let range = convert_value_to_key_range(cx, query, Some(null_disallowed))?;
+
+        // Step 6. Let operation be an algorithm to run the query on index with range.
+        // Step 7. Return the result (an IDBRequest) of running asynchronously execute a request
+        // with this and operation.
+        let index_name = self.name.borrow().to_string();
+        IDBRequest::execute_async(
+            cx,
+            self,
+            |callback| AsyncOperation::ReadOnly(operation(callback, index_name, range)),
+            None,
+            None,
+        )
+    }
+
     pub(crate) fn verify_not_deleted(&self) -> ErrorResult {
         let stored_name = self.name.borrow().clone().root();
         let transaction = self.object_store.transaction();
@@ -117,11 +186,7 @@ impl IDBIndex {
         self.verify_not_deleted()?;
 
         // Step 3. If transaction is not active, throw a "TransactionInactiveError" DOMException.
-        if !transaction.is_active() || !transaction.is_usable() {
-            return Err(Error::TransactionInactive(Some(
-                "Transaction is not active".to_owned(),
-            )));
-        }
+        self.check_transaction_active()?;
 
         // Step 4. Let range be the result of running the steps to convert a value to a key range with query.
         let range = convert_value_to_key_range(cx, query, Some(false))?;
@@ -161,7 +226,7 @@ impl IDBIndex {
 
         IDBRequest::execute_async(
             cx,
-            &self.object_store,
+            self,
             |callback| {
                 AsyncOperation::ReadOnly(AsyncReadOnlyOperation::Iterate {
                     callback,
@@ -262,6 +327,73 @@ impl IDBIndexMethods<crate::DomTypeHolder> for IDBIndex {
         } else {
             retval.set(self.cached_key_path.get());
         }
+    }
+
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-get>
+    fn Get(&self, cx: &mut JSContext, query: HandleValue) -> Fallible<DomRoot<IDBRequest>> {
+        self.query(cx, query, true, |callback, index_name, key_range| {
+            AsyncReadOnlyOperation::IndexGetItem {
+                callback,
+                index_name,
+                key_range,
+            }
+        })
+    }
+
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-getkey>
+    fn GetKey(&self, cx: &mut JSContext, query: HandleValue) -> Fallible<DomRoot<IDBRequest>> {
+        self.query(cx, query, true, |callback, index_name, key_range| {
+            AsyncReadOnlyOperation::IndexGetKey {
+                callback,
+                index_name,
+                key_range,
+            }
+        })
+    }
+
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-getall>
+    fn GetAll(
+        &self,
+        cx: &mut JSContext,
+        query: HandleValue,
+        count: Option<u32>,
+    ) -> Fallible<DomRoot<IDBRequest>> {
+        self.query(cx, query, false, |callback, index_name, key_range| {
+            AsyncReadOnlyOperation::IndexGetAllItems {
+                callback,
+                index_name,
+                key_range,
+                count,
+            }
+        })
+    }
+
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-getallkeys>
+    fn GetAllKeys(
+        &self,
+        cx: &mut JSContext,
+        query: HandleValue,
+        count: Option<u32>,
+    ) -> Fallible<DomRoot<IDBRequest>> {
+        self.query(cx, query, false, |callback, index_name, key_range| {
+            AsyncReadOnlyOperation::IndexGetAllKeys {
+                callback,
+                index_name,
+                key_range,
+                count,
+            }
+        })
+    }
+
+    /// <https://w3c.github.io/IndexedDB/#dom-idbindex-count>
+    fn Count(&self, cx: &mut JSContext, query: HandleValue) -> Fallible<DomRoot<IDBRequest>> {
+        self.query(cx, query, false, |callback, index_name, key_range| {
+            AsyncReadOnlyOperation::IndexCount {
+                callback,
+                index_name,
+                key_range,
+            }
+        })
     }
 
     /// <https://www.w3.org/TR/IndexedDB-3/#dom-idbindex-opencursor>
