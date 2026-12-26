@@ -99,7 +99,6 @@ use crate::css::stylesheet_loader::StylesheetContextId;
 use crate::css::stylesheet_set::StylesheetSetRef;
 use crate::dom::animationtimeline::AnimationTimeline;
 use crate::dom::attr::Attr;
-use crate::dom::audio::baseaudiocontext::BaseAudioContext;
 use crate::dom::beforeunloadevent::BeforeUnloadEvent;
 use crate::dom::bindings::callback::{ExceptionHandling, TracedCallback};
 use crate::dom::bindings::codegen::Bindings::AnimationFrameProviderBinding::FrameRequestCallback;
@@ -143,7 +142,6 @@ use crate::dom::bindings::root::{
 };
 use crate::dom::bindings::str::{BorrowedDOMString, DOMString, USVString};
 use crate::dom::bindings::trace::{HashMapTracedValues, NoTrace};
-use crate::dom::bindings::weakref::DOMTracker;
 use crate::dom::bindings::xmlname::matches_name_production;
 use crate::dom::cdatasection::CDATASection;
 use crate::dom::comment::Comment;
@@ -158,7 +156,6 @@ use crate::dom::document::animation_manager::AnimationManager;
 use crate::dom::document::focus::{DocumentFocusHandler, FocusableArea};
 use crate::dom::document::iframe_collection::IFrameCollection;
 use crate::dom::document::tree_ordered_index_map::TreeOrderedIndexMap;
-use crate::dom::document::websocket::WebSocket;
 use crate::dom::document_embedder_controls::DocumentEmbedderControls;
 use crate::dom::document_event_handler::DocumentEventHandler;
 use crate::dom::document_overlay_handler::DocumentOverlayHandler;
@@ -755,16 +752,9 @@ pub(crate) struct Document {
     /// Whether an explicit `<link rel="icon">` was ever found in this [`Document`].
     ever_had_favicon_link: Cell<bool>,
 
-    /// All websockets created that are associated with this document.
-    websockets: DOMTracker<WebSocket>,
-
     /// <https://html.spec.whatwg.org/multipage/#playing-the-media-resource>
     /// Active media elements that are kept alive while playing or eligible for autoplay.
     active_media_elements: DomRefCell<FxHashSet<Dom<HTMLMediaElement>>>,
-
-    /// <https://webaudio.github.io/web-audio-api/#unloading-a-document>
-    /// Audio contexts that need to be closed when the document unloads.
-    audio_contexts: DomRefCell<FxHashSet<Dom<BaseAudioContext>>>,
 
     /// <https://html.spec.whatwg.org/multipage/#details-name-group>
     details_name_groups: DomRefCell<Option<DetailsNameGroups>>,
@@ -885,13 +875,12 @@ impl Document {
 
         // Step 1. Let window be document's relevant global object.
         // Step 2. For each WebSocket object webSocket whose relevant global object is window, make disappear webSocket.
-        if self.close_outstanding_websockets() {
+        if self.window.as_global_scope().notify_unloading_document(cx) {
             // If this affected any WebSocket objects, then make document unsalvageable given document and "websocket".
             self.salvageable.set(false);
         }
 
         self.clean_up_media_elements(cx.no_gc());
-        self.clean_up_audio_contexts(cx);
 
         // Step 3. For each WebTransport object transport whose relevant global object is window, run the context cleanup steps given transport.
         // TODO
@@ -917,20 +906,6 @@ impl Document {
         self.event_handler().clear_custom_cursors();
     }
 
-    pub(crate) fn track_websocket(&self, websocket: &WebSocket) {
-        self.websockets.track(websocket);
-    }
-
-    fn close_outstanding_websockets(&self) -> bool {
-        let mut closed_any_websocket = false;
-        self.websockets.for_each(|websocket: DomRoot<WebSocket>| {
-            if websocket.make_disappear() {
-                closed_any_websocket = true;
-            }
-        });
-        closed_any_websocket
-    }
-
     pub(crate) fn register_active_media_element(&self, element: &HTMLMediaElement) {
         self.active_media_elements
             .borrow_mut()
@@ -953,31 +928,6 @@ impl Document {
         self.active_media_elements.borrow_mut().clear();
         for element in &media_elements {
             element.clean_up_on_document_unload(self, no_gc);
-        }
-    }
-
-    pub(crate) fn register_audio_context(&self, context: &BaseAudioContext) {
-        self.audio_contexts
-            .borrow_mut()
-            .insert(Dom::from_ref(context));
-    }
-
-    pub(crate) fn unregister_audio_context(&self, context: &BaseAudioContext) {
-        self.audio_contexts
-            .borrow_mut()
-            .remove(&Dom::from_ref(context));
-    }
-
-    /// <https://webaudio.github.io/web-audio-api/#unloading-a-document>
-    fn clean_up_audio_contexts(&self, cx: &mut JSContext) {
-        let audio_contexts: Vec<DomRoot<BaseAudioContext>> = self
-            .audio_contexts
-            .borrow_mut()
-            .drain()
-            .map(|ctx| DomRoot::from_ref(&*ctx))
-            .collect();
-        for context in audio_contexts {
-            context.close_from_document_unload(cx);
         }
     }
 
@@ -4583,9 +4533,7 @@ impl Document {
             creation_sandboxing_flag_set: Cell::new(creation_sandboxing_flag_set),
             favicon: RefCell::new(None),
             ever_had_favicon_link: Cell::new(false),
-            websockets: DOMTracker::new(),
             active_media_elements: Default::default(),
-            audio_contexts: Default::default(),
             details_name_groups: Default::default(),
             protocol_handler_automation_mode: Default::default(),
             layout_animations_test_enabled: pref!(layout_animations_test_enabled),
