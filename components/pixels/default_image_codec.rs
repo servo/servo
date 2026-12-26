@@ -62,6 +62,14 @@ impl<'a> std::fmt::Debug for GenericImageDecoder<'a> {
 }
 
 impl<'a> GenericImageDecoder<'a> {
+    pub(crate) fn cursor_hotspot(&self) -> Option<(u16, u16)> {
+        if let GenericImageDecoder::Cur(d) = &self {
+            d.cursor_hotspot()
+        } else {
+            None
+        }
+    }
+
     fn is_animated(&self) -> bool {
         match &self {
             GenericImageDecoder::Apng(_) | GenericImageDecoder::Gif(_) => true,
@@ -260,6 +268,7 @@ fn decode_static_image(mut image_decoder: impl ImageDecoder) -> Option<DecodedRa
         bytes: rgba.into_vec(),
         is_opaque,
         loop_count: None,
+        cursor_hotspot: None,
     })
 }
 
@@ -336,6 +345,7 @@ where
         bytes,
         is_opaque,
         loop_count: Some(loop_count),
+        cursor_hotspot: None,
     })
 }
 
@@ -387,11 +397,21 @@ impl ImageCodec for DefaultImageCodec {
                     return None;
                 };
 
-                if image_decoder.is_animated() {
+                let cursor_hotspot = image_decoder.cursor_hotspot();
+
+                let mut image = if image_decoder.is_animated() {
                     decode_animated_image(image_decoder)
                 } else {
                     decode_static_image(image_decoder)
+                };
+
+                // Set the cursor hotspot if it exists.
+                if cursor_hotspot.is_some() &&
+                    let Some(image) = image.as_mut()
+                {
+                    image.set_cursor_hotspot(cursor_hotspot)
                 }
+                image
             },
         }
     }

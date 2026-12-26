@@ -361,6 +361,8 @@ pub struct RasterImage {
     /// has a default value of `Repeat::Infinite` (if no loop count is specified in
     /// the image).  For images that do not animate, this will be `None`.
     pub loop_count: Option<Repeat>,
+    /// .cur images have a hotspot coordinate in place of the color type.
+    pub cursor_hotspot: Option<(u16, u16)>,
 }
 
 impl RasterImage {
@@ -375,6 +377,7 @@ impl RasterImage {
             frames: decoded_image.frames,
             is_opaque: decoded_image.is_opaque,
             loop_count: decoded_image.loop_count,
+            cursor_hotspot: decoded_image.cursor_hotspot,
         }
     }
 }
@@ -768,6 +771,14 @@ pub struct DecodedRasterImage {
     /// has a default value of `Repeat::Infinite` (if no loop count is specified in
     /// the image). For images that do not animate, this will be `None`.
     pub loop_count: Option<Repeat>,
+    /// .cur images have a hotspot coordinate in place of the color type.
+    pub cursor_hotspot: Option<(u16, u16)>,
+}
+
+impl DecodedRasterImage {
+    pub(crate) fn set_cursor_hotspot(&mut self, hotspot: Option<(u16, u16)>) {
+        self.cursor_hotspot = hotspot;
+    }
 }
 
 pub struct PixelFormatNotSupported;
