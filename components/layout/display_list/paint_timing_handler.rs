@@ -18,18 +18,34 @@ use servo_geometry::FastLayoutTransform;
 use servo_url::ServoUrl;
 use style::dom::OpaqueNode;
 use style::properties::ComputedValues;
+use webrender_api::ImageKey;
 use webrender_api::units::{LayoutPixel, LayoutRect, LayoutSize};
 
 use super::painted_region::PaintedRegion;
 use crate::fragment_tree::{BaseFragment, FragmentFlags, Tag};
 use crate::query::transform_f32_rectangle;
 
+/// Identifies an image paint timing record.
+///
+/// Referencing Chromium equivalent `MediaRecordId`.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct ImageRecordId {
+    pub(crate) node: OpaqueNode,
+    pub(crate) image_key: Option<ImageKey>,
+}
+
+impl ImageRecordId {
+    fn node(&self) -> OpaqueNode {
+        self.node
+    }
+}
+
 /// <https://www.w3.org/TR/paint-timing/#pending-image-record>
 /// Different struct from spec, but fulfulling the same purpose.
 struct PendingImageRecord {
     /// The image element this record belongs to.
     /// for <https://www.w3.org/TR/paint-timing/#pending-image-record-element>
-    tag: Option<Tag>,
+    id: Option<ImageRecordId>,
     /// The image rect (adjusted for object-fit/object-position).
     bounds: LayoutRect,
     /// The element's content box.
@@ -164,7 +180,7 @@ pub(crate) struct PaintTimingHandler {
     /// <https://www.w3.org/TR/largest-contentful-paint/#current-largest-contentful-paint-candidate>
     current_lcp_candidate: Option<LCPCandidate>,
     /// The set of image nodes that have been reported as LCP candidates.
-    reported_image_nodes: HashSet<OpaqueNode>,
+    reported_image_records: HashSet<ImageRecordId>,
     /// <https://www.w3.org/TR/paint-timing/#images-pending-rendering>
     images_pending_rendering: Vec<PendingImageRecord>,
     /// <https://www.w3.org/TR/paint-timing/#set-of-elements-with-rendered-text>
@@ -195,7 +211,7 @@ impl PaintTimingHandler {
             lcp_next_uuid: 0,
             current_lcp_candidate: None,
             viewport_rect: LayoutRect::from_size(viewport_size),
-            reported_image_nodes: HashSet::new(),
+            reported_image_records: HashSet::new(),
             images_pending_rendering: Vec::new(),
             elements_with_rendered_text: HashSet::new(),
             elements_with_pending_rendered_text: HashMap::new(),
@@ -226,7 +242,7 @@ impl PaintTimingHandler {
     #[expect(clippy::too_many_arguments)]
     pub(crate) fn append_image_record(
         &mut self,
-        tag: Option<Tag>,
+        id: Option<ImageRecordId>,
         bounds: LayoutRect,
         clip_rect: LayoutRect,
         transform: FastLayoutTransform,
@@ -236,7 +252,7 @@ impl PaintTimingHandler {
         load_time: Option<CrossProcessInstant>,
     ) {
         self.images_pending_rendering.push(PendingImageRecord {
-            tag,
+            id,
             bounds,
             clip_rect,
             transform,
@@ -471,7 +487,7 @@ impl PaintTimingHandler {
                 size,
                 dimensions,
                 record.url,
-                record.tag.map(|tag| tag.node),
+                record.id.as_ref().map(ImageRecordId::node),
                 record.load_time,
             ));
         }
@@ -606,7 +622,7 @@ impl PaintTimingHandler {
         // Gate on the same "is this fragment eligible to be reported at all" check LCP
         // uses.
         let candidate_type = PendingImageRecord {
-            tag: None,
+            id: None,
             bounds,
             clip_rect,
             transform,
@@ -755,8 +771,9 @@ impl PaintTimingHandler {
             .into_iter()
             .filter(|record| {
                 record
-                    .tag
-                    .is_none_or(|tag| self.reported_image_nodes.insert(tag.node))
+                    .id
+                    .as_ref()
+                    .is_none_or(|id| self.reported_image_records.insert(id.clone()))
             })
             .collect();
 
