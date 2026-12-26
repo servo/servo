@@ -14,8 +14,10 @@ use script_traits::{
 };
 use servo_base::generic_channel::SendError;
 use servo_base::id::{BrowsingContextId, HistoryStateId, PipelineId, WebViewId, WorkerId};
-use servo_constellation_traits::{LoadData, ServiceWorkerManagerFactory};
-use servo_url::ServoUrl;
+use servo_constellation_traits::{
+    LoadData, LoadOrigin, ServiceWorkerManagerFactory, TargetSnapshotParams, determine_the_origin,
+};
+use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
 
 use crate::Constellation;
 use crate::event_loop::EventLoop;
@@ -64,6 +66,9 @@ pub struct Pipeline {
     /// The Load Data used to create this pipeline.
     pub load_data: LoadData,
 
+    /// The parameters of the navigation's target when this pipeline was created.
+    pub target_snapshot_params: TargetSnapshotParams,
+
     /// The active history state for this pipeline.
     pub history_state_id: Option<HistoryStateId>,
 
@@ -109,6 +114,7 @@ impl Pipeline {
             constellation.paint_proxy.clone(),
             webview_hidden,
             new_pipeline_info.load_data,
+            new_pipeline_info.target_snapshot_params,
         ))
     }
 
@@ -123,6 +129,7 @@ impl Pipeline {
         paint_proxy: PaintProxy,
         webview_hidden: bool,
         load_data: LoadData,
+        target_snapshot_params: TargetSnapshotParams,
     ) -> Self {
         let pipeline = Self {
             id,
@@ -138,6 +145,7 @@ impl Pipeline {
             worker_callbacks_active: FxHashSet::default(),
             last_callbacks_active_sent_to_paint: false,
             load_data,
+            target_snapshot_params,
             history_state_id: None,
             completely_loaded: false,
             load_finished: false,
@@ -152,6 +160,30 @@ impl Pipeline {
         }
 
         pipeline
+    }
+
+    /// The origin of this pipeline's document, determined as script does when it creates the
+    /// document.
+    ///
+    /// The constellation doesn't know the sandboxing flags that a response adds, so it can't tell
+    /// that the origin of such a document is opaque.
+    pub fn origin(&self) -> ImmutableOrigin {
+        // The URL after redirects. The fragment can change later, but the origin can't.
+        let mut url = self.url.clone();
+        url.set_fragment(None);
+        let source_origin = match &self.load_data.load_origin {
+            LoadOrigin::Script(origin) => MutableOrigin::from_snapshot(origin.clone()),
+            LoadOrigin::Constellation | LoadOrigin::WebDriver => {
+                MutableOrigin::new(ImmutableOrigin::new_opaque())
+            },
+        };
+        determine_the_origin(
+            Some(&url),
+            self.target_snapshot_params.sandboxing_flags,
+            Some(source_origin),
+        )
+        .immutable()
+        .clone()
     }
 
     /// Let the `ScriptThread` for this [`Pipeline`] know that it has exited. If the `ScriptThread` hasn't
