@@ -28,8 +28,6 @@ pub(crate) struct LargestContentfulPaint {
     entry: PerformanceEntry,
     #[no_trace]
     load_time: Option<CrossProcessInstant>,
-    #[no_trace]
-    render_time: CrossProcessInstant,
     size: usize,
     url: TracedDOMString,
     element: Option<Dom<Element>>,
@@ -45,11 +43,12 @@ impl LargestContentfulPaint {
         load_time: Option<CrossProcessInstant>,
         paint_timing_info: PaintTimingInfo,
     ) -> LargestContentfulPaint {
-        // From: <https://www.w3.org/TR/largest-contentful-paint/#sec-largest-contentful-paint-interface>
-        //
-        // The renderTime attribute must return the default paint timestamp
-        // given this’s paint timing info.
-        let render_time = paint_timing_info.default_paint_timestamp();
+        // The PerformanceEntry/startTime attribute must return the value of
+        // this's PaintTimingMixin/renderTime, which is the default paint
+        // timestamp given this's paint timing info.
+        let render_time = paint_timing_info
+            .implementation_defined_presentation_time
+            .unwrap_or(paint_timing_info.rendering_update_end_time);
         LargestContentfulPaint {
             entry: PerformanceEntry::new_inherited(
                 DOMString::new().into(),
@@ -58,7 +57,6 @@ impl LargestContentfulPaint {
                 Duration::ZERO,
             ),
             load_time,
-            render_time,
             size: candidate.size,
             url: candidate
                 .url
@@ -100,11 +98,15 @@ impl LargestContentfulPaintMethods<crate::DomTypeHolder> for LargestContentfulPa
             .maybe_to_dom_high_res_time_stamp(self.load_time)
     }
 
-    /// <https://www.w3.org/TR/largest-contentful-paint/#dom-largestcontentfulpaint-rendertime>
+    /// <https://www.w3.org/TR/paint-timing/#dom-painttimingmixin-rendertime>
     fn RenderTime(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
+        let paint_timing_info = self.paint_timing_info;
+        let render_time = paint_timing_info
+            .implementation_defined_presentation_time
+            .unwrap_or(paint_timing_info.rendering_update_end_time);
         self.global()
             .performance(cx)
-            .to_dom_high_res_time_stamp(self.render_time)
+            .to_dom_high_res_time_stamp(render_time)
     }
 
     /// <https://www.w3.org/TR/largest-contentful-paint/#dom-largestcontentfulpaint-size>
@@ -140,15 +142,18 @@ impl LargestContentfulPaintMethods<crate::DomTypeHolder> for LargestContentfulPa
     fn PaintTime(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
         self.global()
             .performance(cx)
-            .to_dom_high_res_time_stamp(self.paint_timing_info.paint_time())
+            .to_dom_high_res_time_stamp(self.paint_timing_info.rendering_update_end_time)
     }
 
     /// <https://www.w3.org/TR/paint-timing/#dom-painttimingmixin-presentationtime>
     fn GetPresentationTime(&self, cx: &mut JSContext) -> Option<DOMHighResTimeStamp> {
+        let presentation_time = self
+            .paint_timing_info
+            .implementation_defined_presentation_time?;
         Some(
             self.global()
                 .performance(cx)
-                .maybe_to_dom_high_res_time_stamp(self.paint_timing_info.presentation_time()),
+                .to_dom_high_res_time_stamp(presentation_time),
         )
     }
 }

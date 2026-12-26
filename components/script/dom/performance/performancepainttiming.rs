@@ -45,7 +45,11 @@ impl PerformancePaintTiming {
                 //
                 // Set newEntry’s startTime attribute to the default paint
                 // timestamp given paintTimingInfo.
-                Some(paint_timing_info.default_paint_timestamp()),
+                Some(
+                    paint_timing_info
+                        .implementation_defined_presentation_time
+                        .unwrap_or(paint_timing_info.rendering_update_end_time),
+                ),
                 Duration::ZERO,
             ),
             paint_timing_info,
@@ -69,15 +73,29 @@ impl PerformancePaintTimingMethods<crate::DomTypeHolder> for PerformancePaintTim
     fn PaintTime(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
         self.global()
             .performance(cx)
-            .to_dom_high_res_time_stamp(self.paint_timing_info.paint_time())
+            .to_dom_high_res_time_stamp(self.paint_timing_info.rendering_update_end_time)
     }
 
     /// <https://www.w3.org/TR/paint-timing/#dom-painttimingmixin-presentationtime>
     fn GetPresentationTime(&self, cx: &mut JSContext) -> Option<DOMHighResTimeStamp> {
+        let presentation_time = self
+            .paint_timing_info
+            .implementation_defined_presentation_time?;
         Some(
             self.global()
                 .performance(cx)
-                .maybe_to_dom_high_res_time_stamp(self.paint_timing_info.presentation_time()),
+                .to_dom_high_res_time_stamp(presentation_time),
         )
+    }
+
+    /// <https://www.w3.org/TR/paint-timing/#dom-painttimingmixin-rendertime>
+    fn RenderTime(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
+        let paint_timing_info = self.paint_timing_info;
+        let render_time = paint_timing_info
+            .implementation_defined_presentation_time
+            .unwrap_or(paint_timing_info.rendering_update_end_time);
+        self.global()
+            .performance(cx)
+            .to_dom_high_res_time_stamp(render_time)
     }
 }
