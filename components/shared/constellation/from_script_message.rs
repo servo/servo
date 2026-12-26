@@ -42,7 +42,7 @@ use servo_base::id::{
 use servo_canvas_traits::canvas::{CanvasId, CanvasMsg};
 #[cfg(feature = "webgl")]
 use servo_canvas_traits::webgl::WebGLChan;
-use servo_url::{ImmutableOrigin, OriginSnapshot, ServoUrl};
+use servo_url::{ImmutableOrigin, MutableOrigin, OriginSnapshot, ServoUrl};
 use storage_traits::StorageThreads;
 use storage_traits::client_storage::connection::ToClient;
 use storage_traits::webstorage_thread::WebStorageType;
@@ -936,6 +936,44 @@ impl Default for TargetSnapshotParams {
             iframe_element_referrer_policy: ReferrerPolicy::EmptyString,
         }
     }
+}
+
+/// <https://html.spec.whatwg.org/multipage/#determining-the-origin>
+pub fn determine_the_origin(
+    url: Option<&ServoUrl>,
+    sandbox_flags: SandboxingFlagSet,
+    source_origin: Option<MutableOrigin>,
+) -> MutableOrigin {
+    // Step 1. If sandboxFlags has its sandboxed origin browsing context flag set, then return a new opaque origin.
+    let is_sandboxed =
+        sandbox_flags.contains(SandboxingFlagSet::SANDBOXED_ORIGIN_BROWSING_CONTEXT_FLAG);
+    if is_sandboxed {
+        return MutableOrigin::new(ImmutableOrigin::new_opaque());
+    }
+
+    // Step 2. If url is null, then return a new opaque origin.
+    let Some(url) = url else {
+        return MutableOrigin::new(ImmutableOrigin::new_opaque());
+    };
+
+    // Step 3. If url is about:srcdoc, then:
+    if url.is_about_srcdoc() {
+        // Step 3.1 Assert: sourceOrigin is non-null.
+        let source_origin =
+            source_origin.expect("Can't have a null source origin for about:srcdoc");
+        // Step 3.2 Return sourceOrigin
+        return source_origin;
+    }
+
+    // Step 4. If url matches about:blank and sourceOrigin is non-null, then return sourceOrigin.
+    if url.matches_about_blank() &&
+        let Some(source_origin) = source_origin
+    {
+        return source_origin;
+    }
+
+    // Step 5. Return url's origin.
+    MutableOrigin::new(url.origin())
 }
 
 /// <https://html.spec.whatwg.org/multipage/#sequential-focus-direction>
