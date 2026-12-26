@@ -2461,6 +2461,24 @@ impl FlexItemBox {
             .max
             .resolve_for_max(stretch_size.main, &main_content_sizes);
 
+        // For replaced items, a cyclic percentage max size resolves against zero when
+        // computing the automatic minimum size:
+        // <https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution>
+        let content_max_main_size_for_automatic_minimum =
+            if stretch_size.main.is_none() && self.independent_formatting_context.is_replaced() {
+                match style
+                    .max_box_size(containing_block.style.writing_mode)
+                    .inline
+                {
+                    Size::Numeric(numeric) if numeric.has_percentage() => {
+                        Some(numeric.to_used_value(Au::zero()))
+                    },
+                    _ => content_max_main_size,
+                }
+            } else {
+                content_max_main_size
+            };
+
         let get_automatic_minimum_size = || {
             // This is an implementation of <https://drafts.csswg.org/css-flexbox/#min-size-auto>.
             if style.establishes_scroll_container(self.base_fragment_info().flags) {
@@ -2504,7 +2522,7 @@ impl FlexItemBox {
                 (_, Some(transferred)) if is_replaced => transferred.min(content_size_suggestion),
                 _ => content_size_suggestion,
             }
-            .clamp_below_max(content_max_main_size)
+            .clamp_below_max(content_max_main_size_for_automatic_minimum)
         };
         let content_min_main_size = content_main_sizes.min.resolve_for_min(
             get_automatic_minimum_size,

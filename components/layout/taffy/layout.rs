@@ -6,8 +6,8 @@ use app_units::Au;
 use atomic_refcell::{AtomicRef, AtomicRefCell};
 use style::logical_geometry::LogicalAxis;
 use style::properties::ComputedValues;
-use style::values::computed::CSSPixelLength;
 use style::values::computed::length_percentage::CalcLengthPercentage;
+use style::values::computed::{CSSPixelLength, LengthPercentage};
 use style::values::specified::align::AlignFlags;
 use style::values::specified::box_::DisplayInside;
 use style::{Atom, Zero};
@@ -40,7 +40,7 @@ use crate::sizing::{
     ComputeInlineContentSizes, ContentSizes, InlineContentSizesResult, LazySize, Size,
     SizeConstraint, compute_ratio_dependent_block_size,
 };
-use crate::style_ext::{Clamp, ContentBoxSizesAndPBM, LayoutStyle};
+use crate::style_ext::{Clamp, ComputedValuesExt, ContentBoxSizesAndPBM, LayoutStyle};
 
 const DUMMY_NODE_ID: taffy::NodeId = taffy::NodeId::new(u64::MAX);
 
@@ -218,14 +218,40 @@ impl taffy::LayoutPartialTree for TaffyContainerContext<'_> {
                         .map_definite_value(|width| (width - pb_sum.inline).max(0.0));
 
                     let stretch_size = adjusted_available_space.into_option().map(Au::from_f32_px);
-                    let (_, min_size, max_size) = content_box_sizes.inline.resolve_each(
+                    let (_, min_size, mut max_size) = content_box_sizes.inline.resolve_each(
                         Size::FitContent,
                         Au::zero,
                         stretch_size,
                         || result.sizes,
                         independent_context.layout_style().is_table(),
                     );
-                    Au::from_f32_px(resolve_content_size(adjusted_available_space, result.sizes))
+                    let mut content_size = Au::from_f32_px(resolve_content_size(
+                        adjusted_available_space,
+                        result.sizes,
+                    ));
+                    // <https://drafts.csswg.org/css-sizing-3/#replaced-percentage-min-contribution>
+                    // For replaced boxes, cyclic percentages in preferred/max size properties
+                    // resolve against zero when calculating the min-content contribution.
+                    if independent_context.is_replaced() &&
+                        matches!(adjusted_available_space, AvailableSpace::MinContent)
+                    {
+                        let has_percentage = |size: Size<LengthPercentage>| {
+                            // Same treatment of cyclic percentages as `sizing::outer_inline`.
+                            matches!(size, Size::Numeric(numeric) if numeric.has_percentage())
+                        };
+                        let writing_mode = child_containing_block.style.writing_mode;
+                        if content_box_sizes.inline.preferred.is_initial() &&
+                            has_percentage(style.box_size(writing_mode).inline)
+                        {
+                            content_size = Au::zero();
+                        }
+                        if content_box_sizes.inline.max.is_initial() &&
+                            has_percentage(style.max_box_size(writing_mode).inline)
+                        {
+                            max_size = Some(Au::zero());
+                        }
+                    }
+                    content_size
                         .clamp_between_extremums(min_size, max_size)
                         .to_f32_px()
                 });
