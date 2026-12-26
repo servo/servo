@@ -1766,7 +1766,7 @@ impl LayoutThread {
                 ScrollType::Script,
             )
         {
-            self.paint_api.scroll_node_by_delta(
+            self.paint_api.scroll_node_to_offset(
                 self.webview_id,
                 self.id.into(),
                 offset,
