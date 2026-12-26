@@ -483,6 +483,26 @@
     @assert pixel 75,25 ==~ 0,255,0,255;
   expected: green
 
+- name: 2d.drawImage.negativedest.sourceclip
+  desc: drawImage with a negative destination size clips it on the same side as the source
+  test_type: promise
+  code: |
+    const response = await fetch('/images/green.png');
+    const blob = await response.blob();
+    const bitmap = await createImageBitmap(blob);
+
+    ctx.fillStyle = '#f00';
+    ctx.fillRect(0, 0, 100, 50);
+    ctx.drawImage(bitmap, 50, 0, 100, 50, 100, 0, -100, 50);
+    ctx.fillStyle = '#0f0';
+    ctx.fillRect(50, 0, 50, 50);
+    @assert pixel 1,1 ==~ 0,255,0,255;
+    @assert pixel 1,48 ==~ 0,255,0,255;
+    @assert pixel 48,1 ==~ 0,255,0,255;
+    @assert pixel 48,48 ==~ 0,255,0,255;
+    @assert pixel 25,25 ==~ 0,255,0,255;
+  expected: green
+
 - name: 2d.drawImage.negativedir
   desc: Negative dimensions do not affect the direction of the image
   mozilla: {throws: !!null ''}
