@@ -262,3 +262,8 @@ harness = false
 [[test]]
 name = "multiprocess_image_codec"
 harness = false
+
+[package.metadata.docs.rs]
+no-default-features = true
+# Specifically _not_ bundled_freetype as that breaks with "Read-only file system" in freetype-sys build
+features = ["aws-lc-rs", "baked-in-resources", "clipboard", "default_tooling", "js_jit", "multiprocess"]
