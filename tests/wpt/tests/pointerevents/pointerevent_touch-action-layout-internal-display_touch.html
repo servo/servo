@@ -1,0 +1,49 @@
+<!doctype html>
+<title>touch-action applies to widgets and replaced elements with layout-internal display</title>
+<link rel="author" title="Euclid Ye" href="mailto:yezhizhenjiakang@gmail.com">
+<link rel="help" href="https://w3c.github.io/pointerevents/#the-touch-action-css-property">
+<link rel="help" href="https://drafts.csswg.org/css-display-3/#layout-specific-display">
+<meta name="viewport" content="width=device-width">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="pointerevent_support.js"></script>
+<style>
+body {
+  margin: 0;
+  height: 500vh;
+}
+.box {
+  height: 200px;
+}
+.target {
+  display: table-row;
+  width: 200px;
+  height: 200px;
+  touch-action: none;
+}
+</style>
+<div class="box"><div id="control" class="box"></div></div>
+<div class="box"><input id="widget" class="target" type="button" value="widget"></div>
+<div class="box"><canvas id="replaced" class="target" width="200" height="200"></canvas></div>
+<script>
+async function dragAndGetScrollY(target) {
+  window.scrollTo(0, 0);
+  await touchScrollInTarget(target, "down");
+  return window.scrollY;
+}
+
+promise_test(async () => {
+  assert_greater_than(await dragAndGetScrollY(control), 0);
+}, "The page can be panned without touch-action");
+
+promise_test(async () => {
+  assert_equals(await dragAndGetScrollY(widget), 0);
+}, "touch-action: none on a widget with display: table-row prevents page scrolling");
+
+promise_test(async () => {
+  assert_equals(await dragAndGetScrollY(replaced), 0);
+}, "touch-action: none on a replaced element with display: table-row prevents page scrolling");
+</script>

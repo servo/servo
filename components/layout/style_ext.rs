@@ -413,6 +413,10 @@ pub(crate) trait ComputedValuesExt {
         fragment_flags: FragmentFlags,
         parent_touch_action: TouchAction,
     ) -> TouchAction;
+    /// The `touch-action` value of this box, or [`TouchAction::Auto`] when the property
+    /// does not apply to it.
+    /// <https://w3c.github.io/pointerevents/#the-touch-action-css-property>
+    fn used_touch_action(&self, fragment_flags: FragmentFlags) -> TouchAction;
 }
 
 impl ComputedValuesExt for ComputedValues {
@@ -1259,13 +1263,38 @@ impl ComputedValuesExt for ComputedValues {
         let overflow = self.effective_overflow(fragment_flags);
         let scrolls_via_user_input =
             |overflow| matches!(overflow, Overflow::Scroll | Overflow::Auto);
-        let touch_action = TouchAction::from(self.get_box().touch_action);
+        let touch_action = self.used_touch_action(fragment_flags);
         if scrolls_via_user_input(overflow.x) || scrolls_via_user_input(overflow.y) {
             // This box can be panned by touch itself, so the chain starts fresh here.
             touch_action
         } else {
             parent_touch_action.intersect(touch_action)
         }
+    }
+
+    fn used_touch_action(&self, fragment_flags: FragmentFlags) -> TouchAction {
+        // Replaced elements and widgets ignore layout-internal display values and
+        // behave like inline-block boxes, so `touch-action` applies to them.
+        // See `fn used_value_for_contents`.
+        if fragment_flags.intersects(FragmentFlags::IS_REPLACED | FragmentFlags::IS_WIDGET) {
+            return TouchAction::from(self.get_box().touch_action);
+        }
+        // > Applies to all elements except non-replaced inline elements, table rows,
+        // > row groups, table columns, and column groups.
+        if self.is_inline_box(fragment_flags) ||
+            matches!(
+                self.get_box().display.inside(),
+                stylo::DisplayInside::TableRow |
+                    stylo::DisplayInside::TableRowGroup |
+                    stylo::DisplayInside::TableHeaderGroup |
+                    stylo::DisplayInside::TableFooterGroup |
+                    stylo::DisplayInside::TableColumn |
+                    stylo::DisplayInside::TableColumnGroup
+            )
+        {
+            return TouchAction::Auto;
+        }
+        TouchAction::from(self.get_box().touch_action)
     }
 }
 
