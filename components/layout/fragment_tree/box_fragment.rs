@@ -24,7 +24,6 @@ use style::properties::ComputedValues;
 use style::values::computed::OutlineStyle;
 
 use super::{BaseFragment, BaseFragmentInfo, CollapsedBlockMargins, Fragment, FragmentFlags};
-use crate::SharedStyle;
 use crate::display_list::{ClipId, ToWebRender};
 use crate::formatting_contexts::Baselines;
 use crate::fragment_tree::debug::{PrintableRect, PrintableSides};
@@ -36,6 +35,7 @@ use crate::geom::{
 use crate::style_ext::{ComputedValuesExt, PaddingBorderMargin};
 use crate::table::SpecificTableGridInfo;
 use crate::taffy::SpecificTaffyGridInfo;
+use crate::{DisplayListBuilderArcRefCell, DisplayListBuilderToken, SharedStyle};
 
 /// Describes how a [`BoxFragment`] paints its background.
 #[derive(Clone, MallocSizeOf)]
@@ -258,7 +258,7 @@ impl BoxFragment {
 
         Self {
             base: BaseFragment::new(base_fragment_info, content_size),
-            style: style.into(),
+            style: DisplayListBuilderArcRefCell::new(style),
             children,
             cumulative_parent_content_rect: Default::default(),
             sides,
@@ -274,6 +274,13 @@ impl BoxFragment {
 
     pub(crate) fn style<'a>(&'a self) -> AtomicRef<'a, ServoArc<ComputedValues>> {
         self.style.borrow()
+    }
+
+    pub(crate) fn style_for_displaylist_builder(
+        &self,
+        builder: &DisplayListBuilderToken,
+    ) -> &ServoArc<ComputedValues> {
+        self.style.inner_for_displaylistbuilder(builder)
     }
 
     pub(crate) fn with_style(self: &Arc<Self>) -> BoxFragmentWithStyle<'_> {
