@@ -20,8 +20,27 @@ use crate::painter::Painter;
 pub(crate) struct ScreenshotRequest {
     webview_id: WebViewId,
     rect: Option<DeviceRect>,
-    callback: Box<dyn FnOnce(Result<RgbaImage, ScreenshotCaptureError>) + 'static>,
+    callback: ScreenshotCallback,
     phase: ScreenshotRequestPhase,
+}
+
+/// What a request is answered with once the rendering reflects the finished state.
+pub(crate) enum ScreenshotCallback {
+    /// A copy of the rendering.
+    Image(Box<dyn FnOnce(Result<RgbaImage, ScreenshotCaptureError>) + 'static>),
+    /// Only that the frame just painted reflects it, for an embedder that presents the frame
+    /// itself instead of copying it.
+    UpToDateFrame(Box<dyn FnOnce(Result<(), ScreenshotCaptureError>) + 'static>),
+}
+
+impl ScreenshotCallback {
+    /// This callback bound to `error`, to be called once `Paint` is no longer borrowed.
+    fn failed(self, error: ScreenshotCaptureError) -> Box<dyn FnOnce()> {
+        match self {
+            ScreenshotCallback::Image(callback) => Box::new(move || callback(Err(error))),
+            ScreenshotCallback::UpToDateFrame(callback) => Box::new(move || callback(Err(error))),
+        }
+    }
 }
 
 /// Screenshots requests happen in three phases:
@@ -56,9 +75,10 @@ pub(crate) enum ScreenshotRequestPhase {
 }
 
 pub(crate) struct ScreenshotTaker {
-    /// A vector of pending screenshots to be taken. These will be resolved once the
-    /// pages have finished loading all content and the rendering reflects the finished
-    /// state. See [`ScreenshotRequestPhase`] for more information.
+    /// A vector of pending screenshots to be taken, and of up-to-date frames to wait for.
+    /// These will be resolved once the pages have finished loading all content and the
+    /// rendering reflects the finished state. See [`ScreenshotRequestPhase`] for more
+    /// information.
     requests: RefCell<Vec<ScreenshotRequest>>,
     /// Where the callbacks of answered requests wait to be called.
     pending_callbacks: PendingCallbacks,
@@ -82,9 +102,11 @@ impl ScreenshotTaker {
                 screenshot_request.webview_id == webview_id
             })
         {
-            self.pending_callbacks.borrow_mut().push(Box::new(move || {
-                (screenshot_request.callback)(Err(ScreenshotCaptureError::WebViewDoesNotExist))
-            }));
+            self.pending_callbacks.borrow_mut().push(
+                screenshot_request
+                    .callback
+                    .failed(ScreenshotCaptureError::WebViewDoesNotExist),
+            );
         }
     }
 
@@ -92,7 +114,7 @@ impl ScreenshotTaker {
         &self,
         webview_id: WebViewId,
         rect: Option<DeviceRect>,
-        callback: Box<dyn FnOnce(Result<RgbaImage, ScreenshotCaptureError>) + 'static>,
+        callback: ScreenshotCallback,
     ) {
         self.requests.borrow_mut().push(ScreenshotRequest {
             webview_id,
@@ -197,14 +219,24 @@ impl ScreenshotTaker {
                     return Some(screenshot_request);
                 }
 
-                let callback = screenshot_request.callback;
                 let Some(webview_renderer) =
                     renderer.webview_renderer(screenshot_request.webview_id)
                 else {
-                    self.pending_callbacks.borrow_mut().push(Box::new(move || {
-                        callback(Err(ScreenshotCaptureError::WebViewDoesNotExist))
-                    }));
+                    self.pending_callbacks.borrow_mut().push(
+                        screenshot_request
+                            .callback
+                            .failed(ScreenshotCaptureError::WebViewDoesNotExist),
+                    );
                     return None;
+                };
+                let callback = match screenshot_request.callback {
+                    ScreenshotCallback::Image(callback) => callback,
+                    ScreenshotCallback::UpToDateFrame(callback) => {
+                        self.pending_callbacks
+                            .borrow_mut()
+                            .push(Box::new(move || callback(Ok(()))));
+                        return None;
+                    },
                 };
 
                 let viewport_rect = webview_renderer.rect.to_i32();
