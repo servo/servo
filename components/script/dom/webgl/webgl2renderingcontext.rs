@@ -3237,10 +3237,10 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.8>
-    fn VertexAttribI4iv(&self, _cx: &mut JSContext, index: u32, v: Int32ArrayOrLongSequence) {
-        let values = match v {
-            Int32ArrayOrLongSequence::Int32Array(v) => v.to_vec().unwrap_or_default(),
-            Int32ArrayOrLongSequence::LongSequence(v) => v,
+    fn VertexAttribI4iv(&self, cx: &mut JSContext, index: u32, v: Int32ArrayOrLongSequence) {
+        let values = match &v {
+            Int32ArrayOrLongSequence::Int32Array(v) => v.as_slice_safe(cx.no_gc()).unwrap_or(&[]),
+            Int32ArrayOrLongSequence::LongSequence(v) => v.as_slice(),
         };
         if values.len() < 4 {
             return self.base.webgl_error(InvalidValue);
@@ -3256,13 +3256,15 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.8>
     fn VertexAttribI4uiv(
         &self,
-        _cx: &mut JSContext,
+        cx: &mut JSContext,
         index: u32,
         v: Uint32ArrayOrUnsignedLongSequence,
     ) {
-        let values = match v {
-            Uint32ArrayOrUnsignedLongSequence::Uint32Array(v) => v.to_vec().unwrap_or_default(),
-            Uint32ArrayOrUnsignedLongSequence::UnsignedLongSequence(v) => v,
+        let values = match &v {
+            Uint32ArrayOrUnsignedLongSequence::Uint32Array(v) => {
+                v.as_slice_safe(cx.no_gc()).unwrap_or(&[])
+            },
+            Uint32ArrayOrUnsignedLongSequence::UnsignedLongSequence(v) => v.as_slice(),
         };
         if values.len() < 4 {
             return self.base.webgl_error(InvalidValue);
