@@ -2513,7 +2513,15 @@ impl HTMLMediaElement {
         }
 
         match self.direction_of_playback() {
-            PlaybackDirection::Forwards => self.end_of_playback_in_forwards_direction(cx),
+            PlaybackDirection::Forwards => {
+                // If we reach the end of playback we need to ensure
+                // currentTime = duration because of possible rounding errors.
+                let duration = self.duration.get();
+                if duration.is_finite() && self.current_playback_position.get() < duration {
+                    self.playback_position_changed(cx, duration);
+                }
+                self.end_of_playback_in_forwards_direction(cx)
+            },
             PlaybackDirection::Backwards => self.end_of_playback_in_backwards_direction(),
         }
     }
