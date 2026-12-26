@@ -12,13 +12,17 @@ use http::Method;
 use indexmap::IndexMap;
 use log::error;
 use net_traits::fetch::headers::{get_decode_and_split_header_name, get_value_from_header_list};
-use net_traits::request::RequestBuilder;
-use net_traits::response::{OpaqueResponseBody, Response};
+use net_traits::fetch::{
+    CrossOriginResourcePolicy, ForNavigation, cross_origin_resource_policy_check,
+};
+use net_traits::request::{Origin, RequestBuilder, RequestClient};
+use net_traits::response::{Response, ResponseType};
 use servo_base::generic_channel::{self, GenericReceiver, GenericSender, RoutedReceiver};
 use servo_url::ImmutableOrigin;
 use storage_traits::cache_storage::{
-    CacheHandle, CacheOperation, CacheOperationResponse, CacheQueryOptions, CacheStorageError,
-    CacheStorageThreadHandle, CacheStorageThreadMessage, CacheStorageThreadResponse,
+    CacheHandle, CacheMatchError, CacheOperation, CacheOperationResponse, CacheQueryOptions,
+    CacheStorageError, CacheStorageThreadHandle, CacheStorageThreadMessage,
+    CacheStorageThreadResponse, CachedResponse,
 };
 use storage_traits::client_storage::StorageProxyMap;
 use url::Position;
@@ -60,11 +64,6 @@ trait CacheStorageEngine {
 struct RequestResponseList {
     /// A list of tuples consisting of a request (a request) and a response (a response)
     list: Vec<(RequestBuilder, CachedResponse)>,
-}
-
-struct CachedResponse {
-    response: Response,
-    _opaque_body: Option<OpaqueResponseBody>,
 }
 
 /// <https://w3c.github.io/ServiceWorker/#request-matches-cached-item-algorithm>
@@ -118,28 +117,18 @@ fn request_matches_cached_item(
 }
 
 impl RequestResponseList {
-    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
-    /// The parallel steps.
-    fn keys(
-        &self,
-        request: Option<&RequestBuilder>,
-        options: &CacheQueryOptions,
-    ) -> Vec<RequestBuilder> {
-        // Step 5.1: Let requests be an empty list.
-        // Step 5.2: If the optional argument request is omitted, then:
-        // Step 5.2.1: For each requestResponse of the relevant request response list:
+    /// <https://w3c.github.io/ServiceWorker/#query-cache-algorithm>
+    fn query_cache<'a>(
+        &'a self,
+        request: Option<&'a RequestBuilder>,
+        options: &'a CacheQueryOptions,
+    ) -> impl Iterator<Item = &'a (RequestBuilder, CachedResponse)> {
+        // Step 3: If the optional argument targetStorage is omitted, set storage to the
+        // relevant request response list.
+        // Step 5: For each requestResponse of storage:
         self.list
             .iter()
-            .filter(|(cached_request, cached_response)| {
-                // Step 5.3: Else:
-                // Step 5.3.1: Let requestResponses be the result of running Query Cache with r and
-                // options.
-                // <https://w3c.github.io/ServiceWorker/#query-cache-algorithm>
-                // Step 3: If the optional argument targetStorage is omitted, set storage to the
-                // relevant request response list.
-                // Step 5: For each requestResponse of storage:
-                // Step 5.1: Let cachedRequest be requestResponse’s request.
-                // Step 5.2: Let cachedResponse be requestResponse’s response.
+            .filter(move |(cached_request, cached_response)| {
                 // Step 5.3: If Request Matches Cached Item with requestQuery, cachedRequest,
                 // cachedResponse, and options returns true, then:
                 request.is_none_or(|query| {
@@ -151,11 +140,54 @@ impl RequestResponseList {
                     )
                 })
             })
-            // Step 5.3.1: Let requestCopy be a copy of cachedRequest.
-            // <https://w3c.github.io/ServiceWorker/#cache-keys>
-            // Step 5.2.1.1: Add requestResponse’s request to requests.
-            // Step 5.3.2: For each requestResponse of requestResponses:
-            // Step 5.3.2.1: Add requestResponse’s request to requests.
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-matchall>
+    fn match_all(
+        &self,
+        request: Option<&RequestBuilder>,
+        options: &CacheQueryOptions,
+        origin: ImmutableOrigin,
+        client: &RequestClient,
+    ) -> Result<Vec<CachedResponse>, CacheMatchError> {
+        let origin = Origin::Origin(origin);
+        // Step 5.1: Let responses be an empty list.
+        let mut responses = Vec::new();
+        // Step 5.3.1: Let requestResponses be the result of running Query Cache with r and options.
+        for (_, cached) in self.query_cache(request, options) {
+            // Steps 5.2.1.1 and 5.3.2.1: Add a copy of requestResponse’s response to responses.
+            responses.push(cached.clone());
+        }
+        // Step 5.4: For each response of responses:
+        for cached in &responses {
+            // Step 5.4.1: If response’s type is "opaque" and cross-origin resource policy check with
+            // promise’s relevant settings object’s origin, promise’s relevant settings object, "",
+            // and response’s internal response returns blocked, then reject promise with a TypeError
+            // and abort these steps.
+            if cached.response.response_type == ResponseType::Opaque &&
+                cross_origin_resource_policy_check(
+                    &origin,
+                    client,
+                    cached.response.actual_response(),
+                    ForNavigation::No,
+                ) == CrossOriginResourcePolicy::Blocked
+            {
+                return Err(CacheMatchError::CrossOriginResourcePolicy);
+            }
+        }
+        Ok(responses)
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-keys>
+    fn keys(
+        &self,
+        request: Option<&RequestBuilder>,
+        options: &CacheQueryOptions,
+    ) -> Vec<RequestBuilder> {
+        // Step 5.3.1: Let requestResponses be the result of running Query Cache with r and
+        // options.
+        self.query_cache(request, options)
+            // Steps 5.2.1.1 and 5.3.2.1: Add requestResponse’s request to requests.
             .map(|(cached_request, _)| cached_request.clone())
             .collect()
     }
@@ -188,6 +220,18 @@ impl RequestResponseList {
     /// Applies the operation to this list and sends the result back to script.
     fn run(&mut self, operation: CacheOperation) {
         let (callback, response) = match operation {
+            CacheOperation::Match {
+                request,
+                options,
+                origin,
+                client,
+                callback,
+            } => {
+                // <https://w3c.github.io/ServiceWorker/#cache-matchall>
+                // Step 5: Run these substeps in parallel:
+                let result = self.match_all(request.as_deref(), &options, origin, &client);
+                (callback, CacheOperationResponse::MatchResult(result))
+            },
             CacheOperation::Keys {
                 request,
                 options,
@@ -205,16 +249,12 @@ impl RequestResponseList {
                 callback,
             } => {
                 let response = CachedResponse {
-                    response: *response,
-                    _opaque_body: opaque_body,
+                    response,
+                    opaque_body,
                 };
                 // <https://w3c.github.io/ServiceWorker/#cache-put>
-                // Step 19.2.1: Let errorData be null.
                 // Step 19.2.2: Invoke Batch Cache Operations with operations. If this throws an
                 // exception, set errorData to the exception.
-                // <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
-                // Step 1: Let cache be the relevant request response list.
-                // Step 4: Try running the following substeps atomically:
                 let result = self.put(*request, response);
                 (callback, CacheOperationResponse::PutResult(result))
             },
@@ -244,6 +284,10 @@ impl Drop for CacheEvent {
         };
         let message = "The cache storage thread has stopped".to_owned();
         let (callback, response) = match operation {
+            CacheOperation::Match { callback, .. } => (
+                callback,
+                CacheOperationResponse::MatchResult(Err(CacheMatchError::Storage(message))),
+            ),
             CacheOperation::Keys { callback, .. } => {
                 (callback, CacheOperationResponse::KeysResult(Err(message)))
             },
