@@ -17,8 +17,9 @@ use net_traits::response::{OpaqueResponseBody, Response};
 use servo_base::generic_channel::{self, GenericReceiver, GenericSender, RoutedReceiver};
 use servo_url::ImmutableOrigin;
 use storage_traits::cache_storage::{
-    CacheHandle, CacheOperation, CacheOperationResponse, CacheQueryOptions, CacheStorageError,
-    CacheStorageThreadHandle, CacheStorageThreadMessage, CacheStorageThreadResponse,
+    CacheBatchError, CacheHandle, CacheOperation, CacheOperationResponse, CacheQueryOptions,
+    CacheStorageError, CacheStorageThreadHandle, CacheStorageThreadMessage,
+    CacheStorageThreadResponse,
 };
 use storage_traits::client_storage::StorageProxyMap;
 use url::Position;
@@ -161,12 +162,17 @@ impl RequestResponseList {
     }
 
     /// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
-    fn put(&mut self, request: RequestBuilder, response: CachedResponse) -> Result<(), String> {
+    fn validate_put(request: &RequestBuilder) -> Result<(), String> {
         // Step 4.2.6.3: If r’s url’s scheme is not one of "http" and "https", throw a TypeError.
         // Step 4.2.6.4: If r’s method is not `GET`, throw a TypeError.
-        if !matches!(request.url.scheme(), "http" | "https") || request.method.as_str() != "GET" {
+        if !matches!(request.url.scheme(), "http" | "https") || request.method != Method::GET {
             return Err("Cache.put requires an HTTP(S) GET request".into());
         }
+        Ok(())
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+    fn put(&mut self, request: RequestBuilder, response: CachedResponse) {
         // Step 4.2.6.6: Set requestResponses to the result of running Query Cache with operation’s
         // request.
         let options = CacheQueryOptions::default();
@@ -182,12 +188,45 @@ impl RequestResponseList {
         });
         // Step 4.2.6.8: Append operation’s request/operation’s response to cache.
         self.list.push((request, response));
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+    fn add_all(&mut self, entries: Vec<(RequestBuilder, Response)>) -> Result<(), CacheBatchError> {
+        let options = CacheQueryOptions::default();
+        for (index, (request, _)) in entries.iter().enumerate() {
+            // Step 4.2.3: If the result of running Query Cache with operation’s request,
+            // operation’s options, and addedItems is not empty, throw an "InvalidStateError"
+            // DOMException.
+            if entries[..index].iter().any(|(earlier_request, response)| {
+                request_matches_cached_item(request, earlier_request, response, &options)
+            }) {
+                return Err(CacheBatchError::InvalidState);
+            }
+            Self::validate_put(request).map_err(|_| CacheBatchError::Type)?;
+        }
+
+        for (request, response) in entries {
+            self.put(
+                request,
+                CachedResponse {
+                    response,
+                    _opaque_body: None,
+                },
+            );
+        }
         Ok(())
     }
 
     /// Applies the operation to this list and sends the result back to script.
     fn run(&mut self, operation: CacheOperation) {
         let (callback, response) = match operation {
+            CacheOperation::AddAll { entries, callback } => {
+                // <https://w3c.github.io/ServiceWorker/#cache-addAll>
+                // Step 7.6.2: Invoke Batch Cache Operations with operations. If this throws an
+                // exception, set errorData to the exception.
+                let result = self.add_all(entries);
+                (callback, CacheOperationResponse::AddAllResult(result))
+            },
             CacheOperation::Keys {
                 request,
                 options,
@@ -215,7 +254,7 @@ impl RequestResponseList {
                 // <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
                 // Step 1: Let cache be the relevant request response list.
                 // Step 4: Try running the following substeps atomically:
-                let result = self.put(*request, response);
+                let result = Self::validate_put(&request).map(|()| self.put(*request, response));
                 (callback, CacheOperationResponse::PutResult(result))
             },
         };
@@ -244,6 +283,10 @@ impl Drop for CacheEvent {
         };
         let message = "The cache storage thread has stopped".to_owned();
         let (callback, response) = match operation {
+            CacheOperation::AddAll { callback, .. } => (
+                callback,
+                CacheOperationResponse::AddAllResult(Err(CacheBatchError::Internal(message))),
+            ),
             CacheOperation::Keys { callback, .. } => {
                 (callback, CacheOperationResponse::KeysResult(Err(message)))
             },
