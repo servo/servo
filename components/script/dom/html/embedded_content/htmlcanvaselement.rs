@@ -558,7 +558,7 @@ impl HTMLCanvasElementMethods<crate::DomTypeHolder> for HTMLCanvasElement {
             return Ok(USVString("data:,".into()));
         };
 
-        let image_type = EncodedImageType::from(&mime_type.str() as &str);
+        let mut image_type = EncodedImageType::from(&mime_type.str() as &str);
 
         let mut url = format!("data:{};base64,", image_type.as_mime_type());
 
@@ -566,9 +566,14 @@ impl HTMLCanvasElementMethods<crate::DomTypeHolder> for HTMLCanvasElement {
             &mut url,
             &base64::engine::general_purpose::STANDARD,
         );
+        image_type.insert_quality_for_jpeg(Self::maybe_quality(quality));
 
         if snapshot
-            .encode_for_mime_type(&image_type, Self::maybe_quality(quality), &mut encoder)
+            .encode_for_mime_type(
+                &image_type,
+                &mut encoder,
+                self.global().image_cache().codec(),
+            )
             .is_err()
         {
             // Step 4. If file is null, then return "data:,".
@@ -612,7 +617,9 @@ impl HTMLCanvasElementMethods<crate::DomTypeHolder> for HTMLCanvasElement {
             .borrow_mut()
             .insert(callback_id, callback.to_traced());
         let quality = Self::maybe_quality(quality);
-        let image_type = EncodedImageType::from(&mime_type.str() as &str);
+        let mut image_type = EncodedImageType::from(&mime_type.str() as &str);
+        image_type.insert_quality_for_jpeg(quality);
+        let image_codec = self.global().image_cache().codec();
 
         self.global()
             .task_manager()
@@ -635,7 +642,7 @@ impl HTMLCanvasElementMethods<crate::DomTypeHolder> for HTMLCanvasElement {
                 let mut encoded: Vec<u8> = vec![];
                 let blob_impl;
                 let blob;
-                let result = match snapshot.encode_for_mime_type(&image_type, quality, &mut encoded) {
+                let result = match snapshot.encode_for_mime_type(&image_type, &mut encoded, image_codec) {
                    Ok(..) => {
                        // Step 4.2.1: If result is non-null, then set result to a new Blob
                        // object, created in the relevant realm of this canvas element,
