@@ -66,8 +66,21 @@ pub struct CacheQueryOptions {
 /// <https://w3c.github.io/ServiceWorker/#dfn-relevant-request-response-list>
 pub type CacheHandle = GenericCallback<CacheOperation>;
 
+/// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub enum CacheBatchError {
+    InvalidState,
+    Type,
+    Internal(String),
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheOperation {
+    /// <https://w3c.github.io/ServiceWorker/#cache-addAll>
+    AddAll {
+        entries: Vec<(RequestBuilder, Response)>,
+        callback: GenericCallback<CacheOperationResponse>,
+    },
     /// <https://w3c.github.io/ServiceWorker/#cache-keys>
     Keys {
         request: Option<Box<RequestBuilder>>,
@@ -85,6 +98,8 @@ pub enum CacheOperation {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheOperationResponse {
+    /// <https://w3c.github.io/ServiceWorker/#cache-addAll>
+    AddAllResult(Result<(), CacheBatchError>),
     /// <https://w3c.github.io/ServiceWorker/#cache-keys>
     KeysResult(Result<Vec<RequestBuilder>, String>),
     /// <https://w3c.github.io/ServiceWorker/#cache-put>

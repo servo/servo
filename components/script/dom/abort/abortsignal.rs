@@ -12,6 +12,7 @@ use js::jsapi::{ExceptionStackBehavior, Heap};
 use js::jsval::{JSVal, UndefinedValue};
 use js::realm::CurrentRealm;
 use js::rust::{HandleObject, HandleValue, MutableHandleValue};
+use net_traits::request::RequestId;
 use script_bindings::callback::TracedCallback;
 use script_bindings::cell::DomRefCell;
 use script_bindings::domstring::TracedDOMString;
@@ -20,6 +21,7 @@ use script_bindings::js::JS_SetPendingException;
 use script_bindings::reflector::reflect_weak_referenceable_dom_object_with_proto;
 use script_bindings::weakref::WeakRef;
 
+use crate::dom::TracedPromise;
 use crate::dom::bindings::codegen::Bindings::AbortSignalBinding::AbortSignalMethods;
 use crate::dom::bindings::codegen::Bindings::EventListenerBinding::EventListener;
 use crate::dom::bindings::codegen::Bindings::EventTargetBinding::EventListenerOptions;
@@ -50,6 +52,8 @@ pub(crate) enum AbortAlgorithm {
     StreamPiping(PipeTo),
     /// <https://fetch.spec.whatwg.org/#dom-global-fetch>
     Fetch(Dom<Request>),
+    /// <https://w3c.github.io/ServiceWorker/#cache-addAll>
+    CacheAddAll(#[no_trace] RequestId, TracedPromise),
     /// <https://fetch.spec.whatwg.org/#dom-window-fetchlater>
     FetchLater(#[no_trace] DeferredFetchRecordId),
     /// <https://html.spec.whatwg.org/multipage/#dom-closewatcher>
@@ -175,6 +179,13 @@ impl AbortSignal {
         }
     }
 
+    /// <https://dom.spec.whatwg.org/#abortsignal-remove>
+    pub(crate) fn remove(&self, matches: impl Fn(&AbortAlgorithm) -> bool) {
+        self.abort_algorithms
+            .borrow_mut()
+            .retain(|algorithm| !matches(algorithm));
+    }
+
     /// Run a specific abort algorithm.
     pub(crate) fn run_abort_algorithm(
         &self,
@@ -192,6 +203,15 @@ impl AbortSignal {
                 rooted!(&in(cx) let mut reason = UndefinedValue());
                 reason.set(self.abort_reason.get());
                 request.abort_fetch(cx, reason.handle(), global);
+            },
+            AbortAlgorithm::CacheAddAll(id, promise) => {
+                if let Some(controller) = promise.global().fetch_group_mut().fetch_controller(id) {
+                    controller.abort();
+                }
+                promise.reject_error(
+                    cx,
+                    Error::Abort(Some("Cache.addAll request was aborted".into())),
+                );
             },
             AbortAlgorithm::FetchLater(deferred_fetch_record_id) => {
                 global
