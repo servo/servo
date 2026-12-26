@@ -24,7 +24,6 @@ use servo_arc::Arc as ServoArc;
 use servo_base::text::Utf32CodeUnits;
 use servo_geometry::{FastLayoutTransform, au_rect_to_f32_rect, f32_rect_to_au_rect};
 use servo_url::ServoUrl;
-use style::Zero;
 use style::computed_values::display::T as Display;
 use style::computed_values::position::T as Position;
 use style::computed_values::visibility::T as Visibility;
@@ -47,7 +46,7 @@ use style::values::computed::{Float, Size};
 use style::values::generics::font::LineHeight;
 use style::values::generics::position::AspectRatio;
 use style::values::specified::GenericGridTemplateComponent;
-use style::values::specified::box_::DisplayInside;
+use style::{Atom, Zero};
 use style_traits::{CSSPixel, ParsingMode, ToCss};
 use webrender_api::units::LayoutPixel;
 
@@ -61,7 +60,6 @@ use crate::fragment_tree::{
 use crate::geom::{AuOrAuto, LengthPercentageOrAuto, PhysicalRect, PhysicalSides};
 use crate::layout_impl::LayoutThread;
 use crate::style_ext::ComputedValuesExt;
-use crate::taffy::SpecificTaffyGridInfo;
 
 /// Calculate the cumulative transform from the root scroll node for `fragments`.
 fn root_transform_for_fragments(
@@ -388,10 +386,18 @@ pub fn process_resolved_style_request(
         let specific_layout_info = fragment
             .retrieve_box_fragment()
             .and_then(|box_fragment| box_fragment.specific_layout_info().as_deref().cloned());
-        if display.inside() == DisplayInside::Grid &&
-            let Some(SpecificLayoutInfo::Grid(info)) = specific_layout_info &&
-            let Some(value) = resolve_grid_template(&info, style, longhand_id)
-        {
+        let resolved_grid_template = match specific_layout_info {
+            Some(SpecificLayoutInfo::Grid(info)) => {
+                resolve_grid_template(Some(&info.rows), Some(&info.columns), style, longhand_id)
+            },
+            // The stacking axis of a grid lanes container has no tracks, so its resolved
+            // value is the computed value.
+            Some(SpecificLayoutInfo::GridLanes(info)) => {
+                resolve_grid_template(info.rows(), info.columns(), style, longhand_id)
+            },
+            _ => None,
+        };
+        if let Some(value) = resolved_grid_template {
             return value;
         }
 
@@ -477,19 +483,14 @@ fn should_honor_min_size_auto(fragment: Option<&Fragment>, style: &ComputedValue
 }
 
 fn resolve_grid_template(
-    grid_info: &SpecificTaffyGridInfo,
+    rows: Option<&taffy::DetailedGridTracksInfo<Atom>>,
+    columns: Option<&taffy::DetailedGridTracksInfo<Atom>>,
     style: &ComputedValues,
     longhand_id: LonghandId,
 ) -> Option<String> {
     let (track_info, computed_value) = match longhand_id {
-        LonghandId::GridTemplateRows => (
-            &grid_info.info.rows,
-            &style.get_position().grid_template_rows,
-        ),
-        LonghandId::GridTemplateColumns => (
-            &grid_info.info.columns,
-            &style.get_position().grid_template_columns,
-        ),
+        LonghandId::GridTemplateRows => (rows?, &style.get_position().grid_template_rows),
+        LonghandId::GridTemplateColumns => (columns?, &style.get_position().grid_template_columns),
         _ => return None,
     };
 
@@ -1148,7 +1149,10 @@ fn rendered_text_collection_steps(
                     white_space_collapse == &WhiteSpaceCollapseValue::Preserve;
                 let is_inline = matches!(
                     display,
-                    Display::InlineBlock | Display::InlineFlex | Display::InlineGrid
+                    Display::InlineBlock |
+                        Display::InlineFlex |
+                        Display::InlineGrid |
+                        Display::InlineGridLanes
                 );
 
                 // Now we need to decide on whether to remove beginning white space or not, this
@@ -1311,7 +1315,10 @@ fn rendered_text_collection_steps(
                 // InlineBlock's are a bit strange, in that they don't produce a Linebreak, yet
                 // disable white space truncation before and after it, making it one of the few
                 // cases where one can have multiple white space characters following one another.
-                Display::InlineFlex | Display::InlineGrid | Display::InlineBlock
+                Display::InlineFlex |
+                Display::InlineGrid |
+                Display::InlineGridLanes |
+                Display::InlineBlock
                     if state.did_truncate_trailing_white_space =>
                 {
                     items.push(InnerOrOuterTextItem::Text(Cow::Borrowed(" ")));
@@ -1378,7 +1385,10 @@ fn rendered_text_collection_steps(
             // Depending on the display property we still need to do some
             // cleanup after rendering all child nodes
             match display {
-                Display::InlineFlex | Display::InlineGrid | Display::InlineBlock => {
+                Display::InlineFlex |
+                Display::InlineGrid |
+                Display::InlineGridLanes |
+                Display::InlineBlock => {
                     state.did_truncate_trailing_white_space = false;
                     state.may_start_with_whitespace = false;
                 },

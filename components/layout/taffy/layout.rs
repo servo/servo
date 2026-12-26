@@ -14,9 +14,7 @@ use style::{Atom, Zero};
 use taffy::style_helpers::{TaffyMaxContent, TaffyMinContent};
 use taffy::{AvailableSpace, MaybeMath, RequestedAxis, RunMode};
 
-use super::{
-    SpecificTaffyGridInfo, TaffyContainer, TaffyItemBox, TaffyItemBoxInner, TaffyStyloStyle,
-};
+use super::{TaffyContainer, TaffyItemBox, TaffyItemBoxInner, TaffyStyloStyle};
 use crate::cell::ArcRefCell;
 use crate::containing_block::{
     ConstraintSpace, ContainingBlock, ContainingBlockSize, IndefiniteContainingBlock,
@@ -82,6 +80,19 @@ struct TaffyContainerContext<'a> {
 
     /// Temporary location for children specific info, which will be moved into child fragments
     child_specific_layout_infos: Vec<Option<SpecificLayoutInfo>>,
+}
+
+impl TaffyContainerContext<'_> {
+    /// Run the Taffy layout algorithm that corresponds to the container's `display` value.
+    fn compute_container_layout(&mut self, inputs: taffy::LayoutInput) -> taffy::LayoutOutput {
+        match self.style.get_display().inside() {
+            DisplayInside::Grid => taffy::compute_grid_layout(self, DUMMY_NODE_ID, inputs),
+            DisplayInside::GridLanes => {
+                taffy::compute_grid_lanes_layout(self, DUMMY_NODE_ID, inputs)
+            },
+            _ => panic!("Servo is only configured to use Taffy for CSS Grid and Grid Lanes layout"),
+        }
+    }
 }
 
 struct ChildIter(std::ops::Range<usize>);
@@ -374,8 +385,16 @@ impl taffy::LayoutGridContainer for TaffyContainerContext<'_> {
         _node_id: taffy::NodeId,
         specific_layout_info: taffy::DetailedGridInfo<Atom>,
     ) {
-        self.specific_layout_info = Some(SpecificLayoutInfo::Grid(Box::new(
-            SpecificTaffyGridInfo::from_detailed_grid_layout(specific_layout_info),
+        self.specific_layout_info = Some(SpecificLayoutInfo::Grid(Box::new(specific_layout_info)));
+    }
+
+    fn set_detailed_grid_lanes_info(
+        &mut self,
+        _node_id: taffy::NodeId,
+        specific_layout_info: taffy::DetailedGridLanesInfo<Atom>,
+    ) {
+        self.specific_layout_info = Some(SpecificLayoutInfo::GridLanes(Box::new(
+            specific_layout_info,
         )));
     }
 }
@@ -427,22 +446,8 @@ impl ComputeInlineContentSizes for TaffyContainer {
             child_specific_layout_infos: vec![None; self.children.len()],
         };
 
-        let (max_content_output, min_content_output) = match style.get_display().inside() {
-            DisplayInside::Grid => {
-                let max_content_output = taffy::compute_grid_layout(
-                    &mut grid_context,
-                    DUMMY_NODE_ID,
-                    max_content_inputs,
-                );
-                let min_content_output = taffy::compute_grid_layout(
-                    &mut grid_context,
-                    DUMMY_NODE_ID,
-                    min_content_inputs,
-                );
-                (max_content_output, min_content_output)
-            },
-            _ => panic!("Servo is only configured to use Taffy for CSS Grid layout"),
-        };
+        let max_content_output = grid_context.compute_container_layout(max_content_inputs);
+        let min_content_output = grid_context.compute_container_layout(min_content_inputs);
 
         let pb_sums = self
             .layout_style()
@@ -528,12 +533,7 @@ impl TaffyContainer {
             },
         };
 
-        let output = match container_ctx.style.get_display().inside() {
-            DisplayInside::Grid => {
-                taffy::compute_grid_layout(&mut container_ctx, DUMMY_NODE_ID, layout_input)
-            },
-            _ => panic!("Servo is only configured to use Taffy for CSS Grid layout"),
-        };
+        let output = container_ctx.compute_container_layout(layout_input);
 
         let writing_mode = containing_block.style.writing_mode;
         let physical_padding = pbm.padding.to_physical(writing_mode);

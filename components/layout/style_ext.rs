@@ -139,6 +139,7 @@ pub(crate) enum DisplayInside {
     FlowRoot { is_list_item: bool },
     Flex,
     Grid,
+    GridLanes,
     Table,
 }
 
@@ -1515,6 +1516,7 @@ impl From<stylo::Display> for Display {
             },
             stylo::DisplayInside::Flex => DisplayInside::Flex,
             stylo::DisplayInside::Grid => DisplayInside::Grid,
+            stylo::DisplayInside::GridLanes => DisplayInside::GridLanes,
             stylo::DisplayInside::Table => DisplayInside::Table,
             // Servo doesn't implement MathML math layout yet, so lay out `math` containers
             // as flow-root boxes: inline math is an atomic inline-level box, block math is
@@ -1536,7 +1538,6 @@ impl From<stylo::Display> for Display {
             stylo::DisplayInside::TableRow |
             stylo::DisplayInside::TableCell => unreachable!("Internal DisplayInside found"),
 
-            stylo::DisplayInside::GridLanes |
             stylo::DisplayInside::Ruby |
             stylo::DisplayInside::RubyBase |
             stylo::DisplayInside::RubyBaseContainer |
