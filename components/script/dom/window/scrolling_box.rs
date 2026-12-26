@@ -104,6 +104,11 @@ impl ScrollingBox {
         matches!(self.target, ScrollingBoxSource::Viewport(..))
     }
 
+    /// Whether this scrolling box has an ongoing smooth scroll.
+    pub(crate) fn has_ongoing_smooth_scroll(&self) -> bool {
+        self.is_viewport()
+    }
+
     pub(crate) fn scroll_position(&self, cx: &mut JSContext) -> LayoutVector2D {
         match &self.target {
             ScrollingBoxSource::Element(element) => element

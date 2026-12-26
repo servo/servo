@@ -2800,6 +2800,7 @@ impl DocumentEventHandler {
             self.window
                 .paint_api()
                 .scroll_viewport_by_delta(self.window.webview_id(), delta);
+            return;
         }
 
         // If this is the viewport and we cannot scroll, try to ask a parent viewport to scroll,

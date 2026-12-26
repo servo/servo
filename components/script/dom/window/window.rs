@@ -111,7 +111,7 @@ use stylo_atoms::Atom;
 use time::Duration as TimeDuration;
 use webrender_api::ExternalScrollId;
 use webrender_api::units::{
-    DeviceIntSize, DevicePixel, LayoutPixel, LayoutPoint, LayoutRect, LayoutSize,
+    DeviceIntSize, DevicePixel, LayoutPixel, LayoutPoint, LayoutRect, LayoutSize, LayoutVector2D,
 };
 
 use crate::dom::StatelessWorkletThreadPool;
@@ -2682,6 +2682,11 @@ impl Window {
         self.pending_image_callbacks.borrow_mut().clear();
     }
 
+    /// Whether the viewport has an ongoing smooth scroll.
+    fn has_ongoing_smooth_scroll(behavior: ScrollBehavior) -> bool {
+        behavior == ScrollBehavior::Smooth
+    }
+
     /// <https://drafts.csswg.org/cssom-view/#dom-window-scroll>
     pub(crate) fn scroll(&self, cx: &mut JSContext, x: f32, y: f32, behavior: ScrollBehavior) {
         // Step 3: Normalize non-finite values for x and y.
@@ -2728,7 +2733,18 @@ impl Window {
         // Step 10: If position is the same as the viewport’s current scroll position, and
         // the viewport does not have an ongoing smooth scroll, abort these steps.
         let scroll_offset = self.scroll_offset(cx);
-        if x == scroll_offset.x && y == scroll_offset.y {
+        if x == scroll_offset.x &&
+            y == scroll_offset.y &&
+            !Self::has_ongoing_smooth_scroll(behavior)
+        {
+            // We lack script-side scroll tracking, so trigger cancel_smooth_scroll
+            // in case paint has an ongoing animation that this early return skips.
+            self.paint_api().cancel_smooth_scroll(
+                self.webview_id(),
+                self.pipeline_id().into(),
+                self.pipeline_id().root_scroll_id(),
+                LayoutVector2D::new(x, y),
+            );
             return;
         }
 
@@ -2753,7 +2769,7 @@ impl Window {
         x: f32,
         y: f32,
         scroll_id: ExternalScrollId,
-        _behavior: ScrollBehavior,
+        behavior: ScrollBehavior,
         element: Option<&Element>,
     ) {
         // Step 1. Abort any ongoing smooth scroll for box.
@@ -2776,9 +2792,16 @@ impl Window {
         // * behavior is smooth
         // then perform a smooth scroll of box to position; otherwise, perform an instant
         // scroll of box to position.
-        //
-        // TODO(mrobinson, #18709): Add smooth scrolling support to WebRender so that we
-        // can properly process ScrollBehavior here.
+        if behavior == ScrollBehavior::Smooth && scroll_id.is_root() {
+            self.paint_api().start_smooth_scroll(
+                self.webview_id(),
+                self.pipeline_id().into(),
+                scroll_id,
+                LayoutVector2D::new(x, y),
+            );
+            return;
+        }
+
         let (reflow_phases_run, _) = self.reflow(
             cx,
             ReflowGoal::UpdateScrollNode(scroll_id, Vector2D::new(x, y)),
