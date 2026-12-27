@@ -3295,7 +3295,7 @@ impl ScriptThread {
         cx: &mut JSContext,
         webview_id: WebViewId,
         pipeline_id: PipelineId,
-        metadata: Option<&Metadata>,
+        metadata: &Metadata,
         origin: MutableOrigin,
         inherited_cookie_url: Option<ServoUrl>,
     ) -> Option<DomRoot<Document>> {
@@ -3317,10 +3317,7 @@ impl ScriptThread {
         // 2. If response's status is 204 or 205, then abort these steps.
         //
         // TODO: The specification has been updated and we no longer should abort.
-        let is_204_205 = match metadata {
-            Some(metadata) => metadata.status.in_range(204..=205),
-            _ => false,
-        };
+        let is_204_205 = metadata.status.in_range(204..=205);
 
         if is_204_205 {
             // If we have an existing window that is being navigated:
@@ -3349,7 +3346,7 @@ impl ScriptThread {
         };
 
         let load = self.incomplete_loads.borrow_mut().remove(idx);
-        metadata.map(|meta| self.load(cx, meta, load, origin, inherited_cookie_url))
+        Some(self.load(cx, metadata, load, origin, inherited_cookie_url))
     }
 
     /// Handles a request for the window title.
