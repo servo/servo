@@ -830,7 +830,7 @@ impl WebGL2RenderingContext {
         draw_buffer: i32,
         valid_buffers: &[u32],
         src_offset: u32,
-        array: Vec<T>,
+        array: &[T],
         msg: fn(u32, i32, Vec<T>) -> WebGLCommand,
     ) {
         if !valid_buffers.contains(&buffer) {
@@ -5098,16 +5098,17 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.11>
     fn ClearBufferfv(
         &self,
+        cx: &mut JSContext,
         buffer: u32,
         draw_buffer: i32,
         values: Float32ArrayOrUnrestrictedFloatSequence,
         src_offset: u32,
     ) {
-        let array = match values {
+        let array = match &values {
             Float32ArrayOrUnrestrictedFloatSequence::Float32Array(v) => {
-                v.to_vec().unwrap_or_default()
+                v.as_slice_safe(cx.no_gc()).unwrap_or(&[])
             },
-            Float32ArrayOrUnrestrictedFloatSequence::UnrestrictedFloatSequence(v) => v,
+            Float32ArrayOrUnrestrictedFloatSequence::UnrestrictedFloatSequence(v) => v.as_slice(),
         };
         self.clear_buffer::<f32>(
             buffer,
@@ -5122,14 +5123,15 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.11>
     fn ClearBufferiv(
         &self,
+        cx: &mut JSContext,
         buffer: u32,
         draw_buffer: i32,
         values: Int32ArrayOrLongSequence,
         src_offset: u32,
     ) {
-        let array = match values {
-            Int32ArrayOrLongSequence::Int32Array(v) => v.to_vec().unwrap_or_default(),
-            Int32ArrayOrLongSequence::LongSequence(v) => v,
+        let array = match &values {
+            Int32ArrayOrLongSequence::Int32Array(v) => v.as_slice_safe(cx.no_gc()).unwrap_or(&[]),
+            Int32ArrayOrLongSequence::LongSequence(v) => v.as_slice(),
         };
         self.clear_buffer::<i32>(
             buffer,
@@ -5144,14 +5146,17 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.11>
     fn ClearBufferuiv(
         &self,
+        cx: &mut JSContext,
         buffer: u32,
         draw_buffer: i32,
         values: Uint32ArrayOrUnsignedLongSequence,
         src_offset: u32,
     ) {
-        let array = match values {
-            Uint32ArrayOrUnsignedLongSequence::Uint32Array(v) => v.to_vec().unwrap_or_default(),
-            Uint32ArrayOrUnsignedLongSequence::UnsignedLongSequence(v) => v,
+        let array = match &values {
+            Uint32ArrayOrUnsignedLongSequence::Uint32Array(v) => {
+                v.as_slice_safe(cx.no_gc()).unwrap_or(&[])
+            },
+            Uint32ArrayOrUnsignedLongSequence::UnsignedLongSequence(v) => v.as_slice(),
         };
         self.clear_buffer::<u32>(
             buffer,
