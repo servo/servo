@@ -133,6 +133,7 @@ jobs:
     with:
       profile: "production"
       upload_zip: true
+      upload_capi: true
       force-github-hosted-runner: true  # <https://github.com/servo/servo/issues/33296>
 
   upload-vendored-source:
@@ -197,12 +198,16 @@ jobs:
         include:
           - artifact_ids: ${{ needs.build-win.outputs.artifact_ids }}
             artifact_platform: windows-msvc
+          - artifact_ids: ${{ needs.build-win.outputs.capi_artifact_ids }}
+            artifact_platform: windows-msvc-capi
           - artifact_ids: ${{ needs.build-macos.outputs.artifact_ids }}
             artifact_platform: mac
           - artifact_ids: ${{ needs.build-macos-arm64.outputs.artifact_ids }}
             artifact_platform: mac-arm64
           - artifact_ids: ${{ needs.build-linux.outputs.artifact_ids }}
             artifact_platform: linux
+          - artifact_ids: ${{ needs.build-linux.outputs.capi_artifact_ids }}
+            artifact_platform: linux-capi
           - artifact_ids: ${{ needs.build-linux-arm64.outputs.artifact_ids }}
             artifact_platform: linux-arm64
           - artifact_ids: ${{ needs.build-android.outputs.artifact_ids }}
@@ -298,6 +303,7 @@ jobs:
     uses: ./.github/workflows/linux.yml
     with:
       profile: "production"
+      upload-capi: true
       force-github-hosted-runner: true  # <https://github.com/servo/servo/issues/33296>
 
   build-linux-arm64:
