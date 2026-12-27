@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use app_units::Au;
 use bitflags::bitflags;
-use fonts::{ShapedTextSlice, TrailingWhiteSpace};
+use fonts::{FontRef, ShapedTextSlice, TrailingWhiteSpace};
 use itertools::Either;
 use servo_base::text::Utf32CodeUnits;
 use style::Zero;
@@ -24,7 +24,8 @@ use super::inline_box::{InlineBoxContainerState, InlineBoxIdentifier, InlineBoxT
 use super::{InlineFormattingContextLayout, LineBlockSizes, line_height};
 use crate::cell::ArcRefCell;
 use crate::containing_block::ContainingBlock;
-use crate::flow::inline::text_run::{FontAndScriptInfo, SharedTextRunData};
+use crate::flow::inline::TypesetOrientation;
+use crate::flow::inline::text_run::SharedTextRunData;
 use crate::fragment_tree::{
     BaseFragment, BaseFragmentInfo, BoxFragment, Fragment, FragmentAndLogicalRect,
     FragmentChildren, FragmentFlags, PhysicalBoxSides, TextFragment, WithLogicalRect,
@@ -335,7 +336,7 @@ impl LineItemLayout<'_, '_> {
         let mut indices_for_pending_inline_parents = Vec::new();
         for (index, item) in line_items.iter().enumerate() {
             let explicit_level = match item {
-                LineItem::TextRun(_, text_run) => Some(text_run.info.font_info.bidi_level),
+                LineItem::TextRun(_, text_run) => Some(text_run.bidi_level),
                 LineItem::InlineStartBoxPaddingBorderMargin(_) => {
                     // If this inline box has some in-flow inline-level contents, we want to use
                     // the level of the first such content; otherwise, fall back to `last_level`.
@@ -690,7 +691,7 @@ impl LineItemLayout<'_, '_> {
             .style
             .borrow()
             .typographic_mode();
-        let font_metrics = text_item.info.font_info.font.metrics(typographic_mode);
+        let font_metrics = text_item.font.metrics(typographic_mode);
 
         let block_size = font_metrics.line_height;
         let block_start = self.block_start_position_in_current_container(
@@ -709,11 +710,11 @@ impl LineItemLayout<'_, '_> {
             },
         };
 
-        let font = text_item.info.font_info.font.clone();
+        let font = text_item.font.clone();
         let font_key = font.key(
             self.layout.layout_context.painter_id,
             &self.layout.layout_context.font_context,
-            text_item.info.orientation.webrender_font_instance_flags(),
+            text_item.orientation.webrender_font_instance_flags(),
         );
 
         self.current_state.inline_advance += inline_advance;
@@ -725,12 +726,12 @@ impl LineItemLayout<'_, '_> {
                     run_data: text_item.text_fragment_run_data,
                     font,
                     font_key,
-                    orientation: text_item.info.orientation,
+                    orientation: text_item.orientation,
                     shaped_text_slice: text_item.shaped_text_slice,
                     justification_adjustment: self.justification_adjustment,
                     character_range_in_dom_node: text_item.character_range_in_dom_node,
                     is_empty_for_text_cursor: text_item.is_empty_for_text_cursor,
-                    synthetic_oblique: text_item.info.font_info.font.synthetic_oblique(),
+                    synthetic_oblique: text_item.font.synthetic_oblique(),
                 })),
                 content_rect,
             ));
@@ -954,7 +955,12 @@ impl LineItem {
 
 pub(super) struct TextRunLineItem {
     pub text_fragment_run_data: Arc<SharedTextRunData>,
-    pub info: FontAndScriptInfo,
+    /// The font used when shaping a [`TextRunSegment`].
+    pub font: FontRef,
+    /// The BiDi [`Level`] used when shaping a [`TextRunSegment`].
+    pub bidi_level: Level,
+    /// The orientation to use when shaping a [`TextRunSegment`].
+    pub orientation: TypesetOrientation,
     pub base_fragment_info: BaseFragmentInfo,
     pub shaped_text_slice: Option<Arc<ShapedTextSlice>>,
     /// The range of characters this [`TextRunLineItem`] represents within the text of its
