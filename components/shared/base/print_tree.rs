@@ -59,9 +59,9 @@ impl PrintTree {
 
         let items: Vec<&str> = queued_title.split('\n').collect();
         tree_println!(self, "\u{251C}\u{2500} {}", items[0]);
-        for i in 1..items.len() {
+        for item in items.iter().skip(1) {
             self.print_level_child_indentation();
-            tree_println!(self, "{}", items[i]);
+            tree_println!(self, "{item}");
         }
 
         self.level += 1;
@@ -97,9 +97,9 @@ impl PrintTree {
             self.print_level_prefix();
             let items: Vec<&str> = queued_item.split('\n').collect();
             tree_println!(self, "{} {}", prefix, items[0]);
-            for i in 1..items.len() {
+            for item in items.iter().skip(1) {
                 self.print_level_child_indentation();
-                tree_println!(self, "{}", items[i]);
+                tree_println!(self, "{item}");
             }
         }
     }
