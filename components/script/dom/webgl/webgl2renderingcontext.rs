@@ -5098,7 +5098,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.11>
     fn ClearBufferfv(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         buffer: u32,
         draw_buffer: i32,
         values: Float32ArrayOrUnrestrictedFloatSequence,
@@ -5106,7 +5106,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     ) {
         let array = match &values {
             Float32ArrayOrUnrestrictedFloatSequence::Float32Array(v) => {
-                v.as_slice_safe(cx.no_gc()).unwrap_or(&[])
+                v.as_slice_safe(no_gc).unwrap_or(&[])
             },
             Float32ArrayOrUnrestrictedFloatSequence::UnrestrictedFloatSequence(v) => v.as_slice(),
         };
@@ -5123,14 +5123,14 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.11>
     fn ClearBufferiv(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         buffer: u32,
         draw_buffer: i32,
         values: Int32ArrayOrLongSequence,
         src_offset: u32,
     ) {
         let array = match &values {
-            Int32ArrayOrLongSequence::Int32Array(v) => v.as_slice_safe(cx.no_gc()).unwrap_or(&[]),
+            Int32ArrayOrLongSequence::Int32Array(v) => v.as_slice_safe(no_gc).unwrap_or(&[]),
             Int32ArrayOrLongSequence::LongSequence(v) => v.as_slice(),
         };
         self.clear_buffer::<i32>(
@@ -5146,7 +5146,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.11>
     fn ClearBufferuiv(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         buffer: u32,
         draw_buffer: i32,
         values: Uint32ArrayOrUnsignedLongSequence,
@@ -5154,7 +5154,7 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     ) {
         let array = match &values {
             Uint32ArrayOrUnsignedLongSequence::Uint32Array(v) => {
-                v.as_slice_safe(cx.no_gc()).unwrap_or(&[])
+                v.as_slice_safe(no_gc).unwrap_or(&[])
             },
             Uint32ArrayOrUnsignedLongSequence::UnsignedLongSequence(v) => v.as_slice(),
         };
