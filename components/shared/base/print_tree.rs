@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::fmt::Display;
+use std::fmt::{Display, Write};
 
 /// A struct that makes it easier to print out a pretty tree of data, which
 /// can be visually scanned more easily.
@@ -13,15 +13,42 @@ pub struct PrintTree {
     /// An item which is queued up, so that we can determine if we need
     /// a mid-tree prefix or a branch ending prefix.
     queued_item: Option<String>,
+
+    /// For logging on platforms where stdout is unavailable.
+    log_output: String,
+}
+
+macro_rules! tree_print {
+    ($self:expr, $($arg:tt)*) => {{
+        print!($($arg)*);
+        if log::log_enabled!(log::Level::Info) {
+            write!($self.log_output, $($arg)*).unwrap();
+        }
+    }};
+}
+
+macro_rules! tree_println {
+    ($self:expr, $($arg:tt)*) => {{
+        println!($($arg)*);
+        if log::log_enabled!(log::Level::Info) {
+            write!($self.log_output, $($arg)*).unwrap();
+            log::info!("{}", $self.log_output);
+            $self.log_output.clear();
+        }
+    }};
 }
 
 impl PrintTree {
     pub fn new(title: impl Display) -> PrintTree {
-        println!("\u{250c} {title}");
-        PrintTree {
+        let mut print_tree = PrintTree {
             level: 1,
             queued_item: None,
-        }
+            log_output: String::new(),
+        };
+
+        tree_println!(print_tree, "\u{250c} {title}");
+
+        print_tree
     }
 
     /// Descend one level in the tree with the given title string.
@@ -31,13 +58,10 @@ impl PrintTree {
         self.print_level_prefix();
 
         let items: Vec<&str> = queued_title.split('\n').collect();
-        println!("\u{251C}\u{2500} {}", items[0]);
+        tree_println!(self, "\u{251C}\u{2500} {}", items[0]);
         for i in 1..items.len() {
             self.print_level_child_indentation();
-            print!("{}", items[i]);
-            if i < items.len() {
-                println!();
-            }
+            tree_println!(self, "{}", items[i]);
         }
 
         self.level += 1;
@@ -55,30 +79,27 @@ impl PrintTree {
         self.queued_item = Some(text);
     }
 
-    fn print_level_prefix(&self) {
+    fn print_level_prefix(&mut self) {
         for _ in 0..self.level {
-            print!("\u{2502}  ");
+            tree_print!(self, "\u{2502}  ");
         }
     }
 
-    fn print_level_child_indentation(&self) {
+    fn print_level_child_indentation(&mut self) {
         for _ in 0..(self.level + 1) {
-            print!("\u{2502}  ");
+            tree_print!(self, "\u{2502}  ");
         }
-        print!("{}", " ".repeat(7));
+        tree_print!(self, "{}", "       ");
     }
 
     fn flush_queued_item(&mut self, prefix: &str) {
         if let Some(queued_item) = self.queued_item.take() {
             self.print_level_prefix();
             let items: Vec<&str> = queued_item.split('\n').collect();
-            println!("{} {}", prefix, items[0]);
+            tree_println!(self, "{} {}", prefix, items[0]);
             for i in 1..items.len() {
                 self.print_level_child_indentation();
-                print!("{}", items[i]);
-                if i < items.len() {
-                    println!();
-                }
+                tree_println!(self, "{}", items[i]);
             }
         }
     }
