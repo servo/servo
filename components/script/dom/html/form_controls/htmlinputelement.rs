@@ -7,6 +7,7 @@ use std::ptr;
 use std::rc::Rc;
 
 use atomic_refcell::{AtomicRef, AtomicRefCell, AtomicRefMut};
+use bytes::Bytes;
 use dom_struct::dom_struct;
 use embedder_traits::{
     EmbedderControlRequest, InputMethodRequest, InputMethodType, RgbColor, SelectedFile,
@@ -29,6 +30,7 @@ use script_bindings::domstring::{TracedDOMString, parse_floating_point_number};
 use script_bindings::traits::DomEventTrait;
 use servo_base::generic_channel::GenericSender;
 use servo_base::text::{RangeAny, Utf16CodeUnits, Utf32CodeUnits};
+use servo_constellation_traits::BlobImpl;
 use style::attr::{AttrValue, LengthOrPercentageOrAuto};
 use style::str::split_commas;
 use stylo_atoms::Atom;
@@ -50,6 +52,7 @@ use crate::dom::bindings::codegen::Bindings::NodeBinding::{GetRootNodeOptions, N
 use crate::dom::bindings::error::{Error, ErrorResult};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::Trusted;
+use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom, MutNullableDom};
 use crate::dom::bindings::str::{DOMString, USVString};
 use crate::dom::bindings::utils::to_frozen_array;
@@ -60,6 +63,7 @@ use crate::dom::element::{AttributeMutation, Element};
 use crate::dom::event::Event;
 use crate::dom::event::event::{EventBubbles, EventCancelable, EventComposed};
 use crate::dom::eventtarget::EventTarget;
+use crate::dom::file::File;
 use crate::dom::filelist::FileList;
 use crate::dom::filesystementry::FileSystemEntry;
 use crate::dom::html::form_controls::input_type::radio_input_type::{
@@ -1956,6 +1960,7 @@ impl HTMLInputElement {
     /// Steps range from 5.1 to 5.10 (specific to HTMLInputElement)
     pub(crate) fn form_datums(
         &self,
+        cx: &mut JSContext,
         submitter: Option<FormSubmitterElement>,
         encoding: Option<&'static Encoding>,
     ) -> (Vec<FormDatum>, bool) {
@@ -2046,35 +2051,43 @@ impl HTMLInputElement {
 
             // Step 5.8: Otherwise, if the field element is an input element whose type attribute is in the File Upload state:
             InputType::File(_) => {
-                let mut datums = vec![];
+                let file_list = self.GetFiles();
+                let selected_files = file_list
+                    .iter()
+                    .flat_map(|files| files.iter_files())
+                    .collect::<Vec<_>>();
 
-                // Step 5.2-5.7
-                let name = self.Name();
-
-                match self.GetFiles() {
-                    // Step 5.8.1: If there are no selected files, then create an entry with name and a new File object with an empty name, application/octet-stream as type, and an empty body, and append it to entry list.
-                    None => {
-                        datums.push(FormDatum {
-                            // XXX(izgzhen): Spec says 'application/octet-stream' as the type,
-                            // but this is _type_ of element rather than content right?
-                            ty,
-                            name,
-                            value: FormDatumValue::String(DOMString::new()),
-                        })
-                    },
-                    // Step 5.8.2: Otherwise, for each file in selected files, create an entry with name and a File object representing the file, and append it to entry list.
-                    Some(fl) => {
-                        for f in fl.iter_files() {
-                            datums.push(FormDatum {
-                                ty: ty.clone(),
-                                name: name.clone(),
-                                value: FormDatumValue::File(DomRoot::from_ref(f)),
-                            });
-                        }
-                    },
+                // Step 5.8.1: If there are no selected files, then create an entry with name and a
+                // new File object with an empty name, application/octet-stream as type, and an
+                // empty body, and append it to entry list.
+                if selected_files.is_empty() {
+                    vec![FormDatum {
+                        ty,
+                        name,
+                        value: FormDatumValue::File(File::new(
+                            cx,
+                            &self.global(),
+                            BlobImpl::new_from_bytes(
+                                Bytes::new(),
+                                mime::APPLICATION_OCTET_STREAM.to_string(),
+                            ),
+                            DOMString::new(),
+                            None,
+                        )),
+                    }]
                 }
-
-                datums
+                // Step 5.8.2: Otherwise, for each file in selected files, create an entry with name
+                // and a File object representing the file, and append it to entry list.
+                else {
+                    selected_files
+                        .iter()
+                        .map(|file| FormDatum {
+                            ty: ty.clone(),
+                            name: name.clone(),
+                            value: FormDatumValue::File(file.as_rooted()),
+                        })
+                        .collect()
+                }
             },
 
             // Step 5.9: Otherwise, if the field element is an input element whose type attribute is in the Hidden state and name is an ASCII case-insensitive match for "_charset_":
