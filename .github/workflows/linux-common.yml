@@ -5,6 +5,9 @@ on:
       artifact_ids:
         value: ${{ jobs.build.outputs.artifact_ids }}
         description: Comma-separated list of artifact IDs for the release artifacts
+      capi_artifact_ids:
+        value: ${{ jobs.capi-library.outputs.artifact_ids }}
+        description: Comma-separated list of artifact IDs for the C API library
     inputs:
       arch:
         required: true
@@ -66,6 +69,10 @@ on:
         default: false
         type: boolean
       capi:
+        required: false
+        default: false
+        type: boolean
+      upload-capi:
         required: false
         default: false
         type: boolean
@@ -299,3 +306,46 @@ jobs:
           tool: cargo-c@0.10.23
       - name: Build and test servo-capi-tests
         run: cargo test -p servo-capi-tests --locked
+
+  capi-library:
+    if: ${{ inputs.upload-capi }}
+    name: Build C API library
+    runs-on: ${{ inputs.github-runner-label }}
+    outputs:
+      artifact_ids: ${{ steps.upload-library.outputs.artifact-id }}
+    steps:
+      - uses: servo/ci-runners/actions/checkout@b42c96524cdd72126255602c69c4ad649c750ebf
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          large-packages: false
+          swap-storage: false
+      - uses: $/.github/actions/setup-llvm
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+      - name: Change Mirror Priorities
+        uses: ./.github/actions/apt-mirrors
+      - name: Install EGL library and headers
+        run: |
+          sudo apt update
+          sudo apt install -y libegl1-mesa-dev libegl-dev
+      - name: Install cargo-c
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-c@0.10.23
+      - name: Build servo-capi
+        run: |
+          cargo cinstall -p servo-capi --locked --profile ${{ inputs.profile }} \
+            --library-type cdylib --destdir target/capi/servo-capi --prefix / --libdir lib
+      - name: Create tarball
+        run: |
+          cp resources/resource_protocol/license.html target/capi/servo-capi
+          tar -czf target/servo-capi.tar.gz -C target/capi servo-capi
+      - name: Upload C API library
+        uses: actions/upload-artifact@v7
+        id: upload-library
+        with:
+          name: ${{ inputs.profile }}-capi-linux
+          path: target/servo-capi.tar.gz
+          if-no-files-found: error

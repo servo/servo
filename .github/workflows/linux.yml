@@ -5,6 +5,9 @@ on:
       artifact_ids:
         value: ${{ jobs.common.outputs.artifact_ids }}
         description: Comma-separated list of artifact IDs for the release artifacts
+      capi_artifact_ids:
+        value: ${{ jobs.common.outputs.capi_artifact_ids }}
+        description: Comma-separated list of artifact IDs for the C API library
     inputs:
       profile:
         required: false
@@ -57,6 +60,10 @@ on:
         required: false
         default: false
         type: boolean
+      upload-capi:
+        required: false
+        default: false
+        type: boolean
 
   workflow_dispatch:
     inputs:
@@ -104,6 +111,10 @@ on:
         required: false
         default: false
         type: boolean
+      upload-capi:
+        required: false
+        default: false
+        type: boolean
 
 env:
   RUST_BACKTRACE: 1
@@ -134,6 +145,7 @@ jobs:
       bencher: ${{ inputs.bencher }}
       coverage: ${{ inputs.coverage }}
       capi: ${{ inputs.capi }}
+      upload-capi: ${{ inputs.upload-capi }}
       perf-analysis: ${{ inputs.bencher && inputs.profile == 'checked-release' && github.event_name != 'workflow_dispatch' && github.event_name != 'merge_group' }}
 
   # Finds published WPT image or build it if necessary.
