@@ -81,6 +81,12 @@ pub enum CacheOperation {
         opaque_body: Option<OpaqueResponseBody>,
         callback: GenericCallback<CacheOperationResponse>,
     },
+    /// <https://w3c.github.io/ServiceWorker/#cache-delete>
+    Delete {
+        request: Box<RequestBuilder>,
+        options: CacheQueryOptions,
+        callback: GenericCallback<CacheOperationResponse>,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -89,6 +95,8 @@ pub enum CacheOperationResponse {
     KeysResult(Result<Vec<RequestBuilder>, String>),
     /// <https://w3c.github.io/ServiceWorker/#cache-put>
     PutResult(Result<(), String>),
+    /// <https://w3c.github.io/ServiceWorker/#cache-delete>
+    DeleteResult(Result<bool, String>),
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

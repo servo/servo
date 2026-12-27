@@ -161,6 +161,23 @@ impl RequestResponseList {
     }
 
     /// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
+    fn remove_matching(&mut self, request: &RequestBuilder, options: &CacheQueryOptions) -> bool {
+        let previous_len = self.list.len();
+        // Step 4.2.5.1: Set requestResponses to the result of running Query Cache with
+        // operation’s request and operation’s options.
+        // Step 4.2.5.2.1: Remove the item whose value matches requestResponse from cache.
+        self.list.retain(|(cached_request, cached_response)| {
+            !request_matches_cached_item(
+                request,
+                cached_request,
+                &cached_response.response,
+                options,
+            )
+        });
+        self.list.len() != previous_len
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
     fn put(&mut self, request: RequestBuilder, response: CachedResponse) -> Result<(), String> {
         // Step 4.2.6.3: If r’s url’s scheme is not one of "http" and "https", throw a TypeError.
         // Step 4.2.6.4: If r’s method is not `GET`, throw a TypeError.
@@ -169,17 +186,8 @@ impl RequestResponseList {
         }
         // Step 4.2.6.6: Set requestResponses to the result of running Query Cache with operation’s
         // request.
-        let options = CacheQueryOptions::default();
-        // Step 4.2.6.7: For each requestResponse of requestResponses:
         // Step 4.2.6.7.1: Remove the item whose value matches requestResponse from cache.
-        self.list.retain(|(cached_request, cached_response)| {
-            !request_matches_cached_item(
-                &request,
-                cached_request,
-                &cached_response.response,
-                &options,
-            )
-        });
+        self.remove_matching(&request, &CacheQueryOptions::default());
         // Step 4.2.6.8: Append operation’s request/operation’s response to cache.
         self.list.push((request, response));
         Ok(())
@@ -209,14 +217,21 @@ impl RequestResponseList {
                     _opaque_body: opaque_body,
                 };
                 // <https://w3c.github.io/ServiceWorker/#cache-put>
-                // Step 19.2.1: Let errorData be null.
                 // Step 19.2.2: Invoke Batch Cache Operations with operations. If this throws an
                 // exception, set errorData to the exception.
-                // <https://w3c.github.io/ServiceWorker/#batch-cache-operations-algorithm>
-                // Step 1: Let cache be the relevant request response list.
-                // Step 4: Try running the following substeps atomically:
                 let result = self.put(*request, response);
                 (callback, CacheOperationResponse::PutResult(result))
+            },
+            CacheOperation::Delete {
+                request,
+                options,
+                callback,
+            } => {
+                // <https://w3c.github.io/ServiceWorker/#cache-delete>
+                // Step 12.2: Let requestResponses be the result of running Batch Cache Operations
+                // with operations. If this throws an exception, set errorData to the exception.
+                let deleted = self.remove_matching(&request, &options);
+                (callback, CacheOperationResponse::DeleteResult(Ok(deleted)))
             },
         };
         if callback.send(response).is_err() {
@@ -249,6 +264,9 @@ impl Drop for CacheEvent {
             },
             CacheOperation::Put { callback, .. } => {
                 (callback, CacheOperationResponse::PutResult(Err(message)))
+            },
+            CacheOperation::Delete { callback, .. } => {
+                (callback, CacheOperationResponse::DeleteResult(Err(message)))
             },
         };
         let _ = callback.send(response);

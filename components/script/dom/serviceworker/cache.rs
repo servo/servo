@@ -175,16 +175,7 @@ impl Cache {
             let Some(promise) = trusted.take() else {
                 return;
             };
-            // <https://w3c.github.io/ServiceWorker/#cache-put>
-            // Step 19.2.3: Queue a task, on cacheJobPromise’s relevant settings object’s
-            // responsible event loop using the DOM manipulation task source, to perform the
-            // following substeps:
-            // <https://w3c.github.io/ServiceWorker/#cache-keys>
-            // Step 5.4: Queue a task,
-            // on promise’s relevant settings object’s responsible event loop using the DOM manipulation task source,
-            // to perform the following steps:
             task_source.queue(task!(settle_cache_operation: move |cx| {
-                // Note: we are inside the task.
                 let promise = promise.root(cx);
                 match message {
                     Ok(response) => Self::handle_response(cx, &promise, response),
@@ -211,14 +202,20 @@ impl Cache {
             // <https://w3c.github.io/ServiceWorker/#cache-put>
             // Step 19.2.3.1: If errorData is null, resolve cacheJobPromise with undefined.
             CacheOperationResponse::PutResult(Ok(())) => promise.resolve_native(cx, &()),
+            // <https://w3c.github.io/ServiceWorker/#cache-delete>
+            CacheOperationResponse::DeleteResult(Ok(deleted)) => {
+                // Step 12.3.1.1: If requestResponses is not empty, resolve cacheJobPromise with true.
+                // Step 12.3.1.2: Else, resolve cacheJobPromise with false.
+                promise.resolve_native(cx, &deleted)
+            },
             CacheOperationResponse::KeysResult(Ok(requests)) => {
                 Self::resolve_keys(cx, promise, requests)
             },
-            // <https://w3c.github.io/ServiceWorker/#cache-put>
-            // Step 19.2.3.2: Else, reject cacheJobPromise with a new exception with errorData, in
-            // realm.
+            CacheOperationResponse::DeleteResult(Err(error)) |
             CacheOperationResponse::PutResult(Err(error)) |
             CacheOperationResponse::KeysResult(Err(error)) => {
+                // Steps 12.3.2 (delete) and 19.2.3.2 (put): Else, reject cacheJobPromise with a
+                // new exception with errorData, in realm.
                 promise.reject_error(cx, Error::Operation(Some(error)));
             },
         }
@@ -383,6 +380,73 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
         let mut realm = enter_auto_realm(cx, &*global);
         // Step 19: Return the result of the fulfillment of bodyReadPromise:
         body_read.append_native_handler(&mut realm.current_realm(), &handler);
+        promise
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-delete>
+    fn Delete(
+        &self,
+        cx: &mut JSContext,
+        request: RequestOrUSVString,
+        options: &CacheQueryOptions,
+    ) -> RootedPromise {
+        // Step 10: Let realm be this’s relevant realm.
+        let global = self.global();
+        // Step 11: Let cacheJobPromise be a new promise.
+        let promise = Promise::new(cx, &global);
+
+        let request = match request {
+            // Step 2: If request is a Request object, then:
+            RequestOrUSVString::Request(request) => {
+                // Step 2.2: If r’s method is not `GET` and options.ignoreMethod is false, return a
+                // promise resolved with false.
+                if request.request().method != Method::GET && !options.ignoreMethod {
+                    promise.resolve_native(cx, &false);
+                    return promise;
+                }
+                request
+            },
+            // Step 3: Else if request is a string, then:
+            input => {
+                // Step 3.1: Set r to the associated request of the result of invoking the initial
+                // value of Request as constructor with request as its argument. If this throws an
+                // exception, return a promise rejected with that exception.
+                match Request::constructor(cx, &global, None, input, &RequestInit::empty(), None) {
+                    Ok(request) => request,
+                    Err(error) => {
+                        promise.reject_error(cx, error);
+                        return promise;
+                    },
+                }
+            },
+        };
+
+        let Some(callback) = Self::response_callback(cx, &promise) else {
+            return promise;
+        };
+
+        // Step 6: Set operation’s type to "delete".
+        let operation = CacheOperation::Delete {
+            // Step 7: Set operation’s request to r.
+            request: Box::new(request.for_cache(cx)),
+            // Step 8: Set operation’s options to options.
+            options: StorageQueryOptions {
+                ignore_method: options.ignoreMethod,
+                ignore_search: options.ignoreSearch,
+                ignore_vary: options.ignoreVary,
+            },
+            callback,
+        };
+
+        // Step 12: Run the following substeps in parallel:
+        if self.handle.send(operation).is_err() {
+            promise.reject_error(
+                cx,
+                Error::Operation(Some("Could not run the parallel steps.".to_owned())),
+            );
+        }
+
+        // Step 13: Return cacheJobPromise.
         promise
     }
 
