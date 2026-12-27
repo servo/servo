@@ -20,7 +20,8 @@ promise_test(async t => {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-  }, {signal: controllerA.signal});
+    signal: controllerA.signal,
+  });
 
   // Hold the iframe's initial navigation before headers arrive so ToolSource
   // observes tools on the initial empty about:blank Document before the
@@ -30,7 +31,6 @@ promise_test(async t => {
   t.add_cleanup(() => fetch(`${redirectUrl}&action=release`));
 
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools *';
   iframe.src = `${redirectUrl}&location=${encodeURIComponent(toolsFrameUrl(self.origin, []))}`;
   const ready = toolsFrameReady(() => iframe.contentWindow);
   document.body.appendChild(iframe);
@@ -66,7 +66,8 @@ promise_test(async t => {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-  }, {signal: controllerB.signal});
+    signal: controllerB.signal,
+  });
 
   assert_array_equals(toolNames(await recorder.nextUpdate()), ['a', 'b'],
                       'ToolSource continues receiving updates after window reuse');

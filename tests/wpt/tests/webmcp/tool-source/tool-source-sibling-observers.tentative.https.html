@@ -51,8 +51,9 @@ for (const [description, origin] of [
         inputSchema: {type: 'object'},
         outputSchema: {type: 'object'},
       },
-    }, {exposedTo: origin === self.origin ? [] : [origin],
-        signal: controller.signal});
+      exposedToOrigins: origin === self.origin ? [] : [origin],
+      signal: controller.signal,
+    });
     for (const [i, frameNames] of (await Promise.all(names)).entries()) {
       assert_array_equals(frameNames, ['shared'], `frame ${i}`);
     }

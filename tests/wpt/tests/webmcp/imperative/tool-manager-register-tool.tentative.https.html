@@ -16,7 +16,7 @@ const outputSchema = {type: 'object', properties: {result: {type: 'string'}}};
 async function registerTool(t, tool) {
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  await window.toolManager.registerTool(tool, {signal: controller.signal});
+  await window.toolManager.registerTool({...tool, signal: controller.signal});
 }
 
 async function getTool(name) {
@@ -33,7 +33,7 @@ promise_test(async t => {
       description: 'A tool with all natural language properties',
       inputSchema,
       outputSchema,
-      annotations: {readOnlyHint: true, consequentialHint: true},
+      annotations: {effectHint: 'consequential', outputTrustHint: 'untrusted'},
     },
   });
 
@@ -45,10 +45,9 @@ promise_test(async t => {
   assert_object_equals(tool.inputSchema, inputSchema);
   assert_object_equals(tool.outputSchema, outputSchema);
   assert_object_equals(tool.annotations, {
-    readOnlyHint: true,
-    untrustedContentHint: false,
-    consequentialHint: true,
-    debugging: false,
+    effectHint: 'consequential',
+    outputTrustHint: 'untrusted',
+    audienceHint: 'unknown',
   });
   assert_equals(tool.origin, self.origin);
   assert_equals(tool.source, window);

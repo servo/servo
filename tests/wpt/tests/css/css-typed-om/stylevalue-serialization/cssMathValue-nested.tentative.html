@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nested CSSMathValue serialization tests</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-typed-om-1/#calc-serialization">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+'use strict';
+
+const gTestCases = [
+  {
+    description: 'CSSMathNegate containing a CSSMathSum',
+    value: new CSSMathNegate(new CSSMathSum(1, 2)),
+    cssText: 'calc(-(1 + 2))',
+  },
+  {
+    description: 'CSSMathNegate containing a CSSMathNegate',
+    value: new CSSMathNegate(new CSSMathNegate(1)),
+    cssText: 'calc(-(-1))',
+  },
+  {
+    description: 'CSSMathInvert containing a CSSMathSum',
+    value: new CSSMathInvert(new CSSMathSum(1, 2)),
+    cssText: 'calc(1 / (1 + 2))',
+  },
+  {
+    description: 'CSSMathInvert containing a CSSMathProduct',
+    value: new CSSMathInvert(new CSSMathProduct(2, 3)),
+    cssText: 'calc(1 / (2 * 3))',
+  },
+  {
+    description: 'CSSMathMax containing a CSSMathNegate of a CSSMathSum',
+    value: new CSSMathMax(new CSSMathNegate(new CSSMathSum(1, 2))),
+    cssText: 'max(-(1 + 2))',
+  },
+  {
+    description: 'CSSMathMax containing a CSSMathSum nested inside a CSSMathSum',
+    value: new CSSMathMax(new CSSMathSum(new CSSMathSum(1, 2), 3)),
+    cssText: 'max((1 + 2) + 3)',
+  },
+  {
+    description: 'CSSMathMax containing a CSSMathSum with a negated CSSMathSum',
+    value: new CSSMathMax(new CSSMathSum(1, new CSSMathNegate(new CSSMathSum(2, 3)))),
+    cssText: 'max(1 - (2 + 3))',
+  },
+  {
+    description: 'CSSMathMin containing a CSSMathProduct with an inverted CSSMathProduct',
+    value: new CSSMathMin(new CSSMathProduct(2, new CSSMathInvert(new CSSMathProduct(3, 4)))),
+    cssText: 'min(2 / (3 * 4))',
+  },
+  {
+    description: 'CSSMathMin containing a CSSMathInvert of a CSSMathSum',
+    value: new CSSMathMin(new CSSMathInvert(new CSSMathSum(1, 2))),
+    cssText: 'min(1 / (1 + 2))',
+  },
+  {
+    description: 'CSSMathClamp containing a CSSMathProduct of a CSSMathSum',
+    value: new CSSMathClamp(1, new CSSMathProduct(new CSSMathSum(1, 2), 3), 10),
+    cssText: 'clamp(1, (1 + 2) * 3, 10)',
+  },
+];
+
+for (const {value, cssText, description} of gTestCases) {
+  test(() => {
+    assert_equals(value.toString(), cssText);
+  }, description + ' serializes correctly');
+}
+
+</script>

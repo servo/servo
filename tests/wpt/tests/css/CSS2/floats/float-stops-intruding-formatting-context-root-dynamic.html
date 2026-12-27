@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta name="assert" content="A block formatting context root next to a float is laid out again when the float no longer intrudes into its space, and takes the full width">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#floats">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#bfc-next-to-float">
+<link rel="match" href="float-stops-intruding-formatting-context-root-dynamic-ref.html">
+<style>
+.container { display: flow-root; width: 200px; margin-bottom: 10px; }
+.float { float: left; width: 50px; height: 100px; background: green; }
+.float.shorter { height: 20px; }
+.float-content { height: 100px; }
+.float-content.shorter { height: 20px; }
+.formatting-context-root { display: flow-root; height: 20px; background: green; }
+.tall-formatting-context-root { display: flow-root; height: 60px; }
+.grower { height: 20px; }
+.grower.taller { height: 200px; }
+</style>
+<!-- The float gets shorter. The formatting context root right after it is pushed down by its margin. -->
+<div class="container"><div class="float"></div><div class="formatting-context-root" style="margin-top: 60px"></div></div>
+<!-- The float gets shorter. Another formatting context root comes between the float and the one it no longer intrudes into. -->
+<div class="container"><div class="float"></div><div class="tall-formatting-context-root"></div><div class="formatting-context-root"></div></div>
+<!-- The content of a float with auto height gets shorter. -->
+<div class="container"><div class="float" style="height: auto"><div class="float-content"></div></div><div class="tall-formatting-context-root"></div><div class="formatting-context-root"></div></div>
+<!-- The float stays. The block before the formatting context root gets taller and moves it below the float. -->
+<div class="container"><div class="float stays"></div><div class="grower"></div><div class="formatting-context-root"></div></div>
+<div class="container"><div class="float stays"></div><div class="grower" style="display: flow-root"></div><div class="formatting-context-root"></div></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const element of document.querySelectorAll(".float:not([style]):not(.stays), .float-content"))
+        element.classList.add("shorter");
+    for (const element of document.querySelectorAll(".grower"))
+        element.classList.add("taller");
+    takeScreenshot();
+}));
+</script>
+</html>

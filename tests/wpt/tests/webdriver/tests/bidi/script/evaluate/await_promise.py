@@ -173,6 +173,23 @@ async def test_await_resolve_set(bidi_session, top_context):
     }
 
 
+async def test_await_thenable(bidi_session, top_context):
+    # Only a value for which IsPromise() is true is awaited, so an object with a then() method is the result.
+    result = await bidi_session.script.evaluate(
+        expression="window.thenCalled = false; ({ then(resolve) { window.thenCalled = true; resolve(1); } })",
+        await_promise=True,
+        target=ContextTarget(top_context["context"]),
+    )
+    assert result == {"type": "object", "value": [["then", {"type": "function"}]]}
+
+    then_called = await bidi_session.script.evaluate(
+        expression="window.thenCalled",
+        await_promise=False,
+        target=ContextTarget(top_context["context"]),
+    )
+    assert then_called == {"type": "boolean", "value": False}
+
+
 async def test_no_await_promise_rejected(bidi_session, top_context):
     result = await bidi_session.script.evaluate(
         expression="Promise.reject('SOME_REJECTED_RESULT')",

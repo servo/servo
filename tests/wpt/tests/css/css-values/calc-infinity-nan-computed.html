@@ -44,6 +44,20 @@ test_computed_value("width", "clamp(10px, 50%, NaN * 1px)", "0px");
 test_computed_value("width", "clamp(NaN * 1px, 50%, 100px)", "0px");
 test_computed_value("width", "calc(min(50%, NaN * 1px) + 10px)", "0px");
 
+// A NaN operand mixed with 0% must propagate regardless of operand position.
+test_computed_value("width", "min(150px, calc(NaN * 1px + 0%))", "0px");
+test_computed_value("width", "min(calc(NaN * 1px + 0%), 150px)", "0px");
+test_computed_value("width", "min(10px, 20px, calc(NaN * 1px + 0%))", "0px");
+test_computed_value("width", "max(150px, calc(NaN * 1px + 0%))", "0px");
+test_computed_value("width", "max(calc(NaN * 1px + 0%), 150px)", "0px");
+test_computed_value("width", "max(10px, 20px, calc(NaN * 1px + 0%))", "0px");
+test_computed_value("width", "clamp(0px, 100px, calc(NaN * 1px + 0%))", "0px");
+test_computed_value("width", "clamp(10px, calc(NaN * 1px + 0%), 100px)", "0px");
+test_computed_value("width", "clamp(calc(NaN * 1px + 0%), 50px, 100px)", "0px");
+test_computed_value("width", "calc(min(150px, calc(NaN * 1px + 0%)) + 20px)", "0px");
+test_computed_value("margin-left", "min(-15px, calc(NaN * 1px + 0%))", "0px");
+test_computed_value("margin-left", "clamp(-100px, -20px, calc(NaN * 1px + 0%))", "0px");
+
 test_computed_value("width", "calc(infinity * 1px - infinity * 1%)", "0px");
 testComputedValueGreaterOrLowerThan("width", "calc(infinity * 1px + infinity * 1%)", REALLY_LARGE);
 test_computed_value("width", "calc(min(NaN * 1px, infinity * 1px) + max(infinity * 1px, -infinity * 1px))", "0px");

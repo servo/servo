@@ -21,6 +21,9 @@ input:user-valid {
 </form>
 
 <script>
+document.querySelector('form').addEventListener('invalid', e => {
+  e.preventDefault();
+}, true);
 requestAnimationFrame(() => {
   document.querySelector('button').click();
   document.documentElement.classList.remove('reftest-wait');

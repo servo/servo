@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<link rel="help" href="https://crbug.com/599295597">
+<title>moveBefore() out of shadow root preserves pseudo-elements with updated TreeScope</title>
+</head>
+<body>
+<script>
+const host = document.createElement('span');
+document.body.appendChild(host);
+const q = document.createElement('q');
+host.attachShadow({mode: 'open'}).appendChild(q);
+document.body.offsetTop;
+
+// Move <q> (with live ::before/::after pseudo-elements) out of host's shadow root.
+document.body.moveBefore(q, host);
+document.body.offsetTop;
+
+// Adopt the old shadow host (and its shadow root) into a frameless document.
+document.implementation.createDocument('', '', null).adoptNode(host);
+</script>
+</body>
+</html>

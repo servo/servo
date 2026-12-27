@@ -785,9 +785,10 @@ function buildInputOperand(builder, operandName, dataTypeInfo, shape) {
  * @param {string} operatorName - The operator name (key in opSupportLimits).
  * @param {string} operandKey - The operand whose rank is under test
  *   (e.g. 'input', 'a').
- * @param {function(MLGraphBuilder, MLOperand): void} buildFn - Receives a
- *   fresh builder and the already-created out-of-range input. Should call the
- *   operator and return its output (or throw TypeError).
+ * @param {function(MLGraphBuilder, MLOperand): (MLOperand|null)} buildFn -
+ *   Receives a fresh builder and the already-created out-of-range input.
+ *   Should call the operator and return its output (or throw TypeError).
+ *   Returns `null` to skip this rank if it can't be built on this backend.
  * @param {function(number): number[]} buildShape - Returns the shape to
  *   create the operand with for the rank under test. Defaults to
  *   `buildExampleShape`.
@@ -815,9 +816,6 @@ function validateOperandRankTooLarge(operatorName, operandKey, buildFn,
           const builder = new MLGraphBuilder(context);
           const input =
               buildInputOperand(builder, operandKey, dataTypeInfo, shape);
-          // Allow buildFn to signal "cannot construct on this backend" by
-          // returning null (e.g. a companion operand's data type is not
-          // globally creatable). In that case, skip this rank.
           let result;
           let thrown;
           try {
@@ -825,6 +823,9 @@ function validateOperandRankTooLarge(operatorName, operandKey, buildFn,
           } catch (e) {
             thrown = e;
           }
+          // null means buildFn can't build the operator on this backend.
+          if (result === null)
+            continue;
           assert_true(thrown instanceof TypeError,
                       `${operandKey} rank ${rank} (> max ${
                           rankMax}) should be rejected`);
@@ -853,9 +854,10 @@ function validateOperandRankTooLarge(operatorName, operandKey, buildFn,
  *
  * @param {string} operatorName - The operator name (key in opSupportLimits).
  * @param {string} operandKey - The operand whose rank is under test.
- * @param {function(MLGraphBuilder, MLOperand): void} buildFn - Receives a
- *   fresh builder and the already-created out-of-range input. Should call the
- *   operator and return its output (or throw TypeError).
+ * @param {function(MLGraphBuilder, MLOperand): (MLOperand|null)} buildFn -
+ *   Receives a fresh builder and the already-created out-of-range input.
+ *   Should call the operator and return its output (or throw TypeError).
+ *   Returns `null` to skip this rank if it can't be built on this backend.
  * @param {function(number): number[]} buildShape - Returns the shape to
  *   create the operand with for the rank under test. Defaults to
  *   `buildExampleShape`.
@@ -880,12 +882,16 @@ function validateOperandRankTooSmall(operatorName, operandKey, buildFn,
           const builder = new MLGraphBuilder(context);
           const input =
               buildInputOperand(builder, operandKey, dataTypeInfo, shape);
+          let result;
           let thrown;
           try {
-            buildFn(builder, input);
+            result = buildFn(builder, input);
           } catch (e) {
             thrown = e;
           }
+          // null means buildFn can't build the operator on this backend.
+          if (result === null)
+            continue;
           assert_true(thrown instanceof TypeError,
                       `${operandKey} rank ${rank} (< min ${
                           rankMin}) should be rejected`);
@@ -912,9 +918,10 @@ function validateOperandRankTooSmall(operatorName, operandKey, buildFn,
  * @param {string} operatorName - The operator name (key in opSupportLimits).
  * @param {string} operandKey - The operand whose rank is under test
  *   (e.g. 'input', 'a').
- * @param {function(MLGraphBuilder, MLOperand): MLOperand} buildFn - Receives a
- *   fresh builder and an in-range input. Should call the operator with valid
- *   remaining operands and return its output.
+ * @param {function(MLGraphBuilder, MLOperand): (MLOperand|null)} buildFn -
+ *   Receives a fresh builder and an in-range input. Should call the operator
+ *   with valid remaining operands and return its output. Returns `null` to
+ *   skip this rank if it can't be built on this backend.
  * @param {function(number): number[]} buildShape - Returns the shape to
  *   create the operand with for the rank under test. Defaults to
  *   `buildExampleShape`.
@@ -936,6 +943,9 @@ function validateOperandRankInRange(operatorName, operandKey, buildFn,
           const input =
               buildInputOperand(builder, operandKey, dataTypeInfo, shape);
           const output = buildFn(builder, input);
+          // null means buildFn can't build the operator on this backend.
+          if (output === null)
+            continue;
           assert_true(output instanceof MLOperand,
                       `${operandKey} rank ${rank} should be accepted`);
         }

@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="/fonts/ahem.css">
 <link rel="match" href="/css/reference/ref-filled-green-100px-square.xht">
 <meta name="fuzzy" content="maxDifference=0-1; totalPixels=0-4327">
-<meta name="assert" content="In quirks mode, the 'blocks ignore line-height quirk' makes inlines not have a strut. When the line-clamp ellipsis displaces a line's entire contents, it is considered to have a strut for the root inline box, which is not removed by this quirk. There are no struts for other open inline boxes.">
+<meta name="assert" content="In quirks mode, the 'blocks ignore line-height quirk' makes inlines not have a strut. When a line box whose only content is a forced line break gets the line-clamp ellipsis, it is considered to have a strut for the root inline box, which is not removed by this quirk. There are no struts for other open inline boxes.">
 <style>
 p {
   /* Making sure the margin collapsing quirk doesn't apply:
@@ -37,9 +37,9 @@ p {
   <div id="container">
     XXXX
     <span class="large">
-      XX
+      XX<br>
+      <br>
       XXXX
-      X
     </span>
   </div>
 </div>

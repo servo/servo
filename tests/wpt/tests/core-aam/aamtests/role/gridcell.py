@@ -44,6 +44,6 @@ def test_uia(uia, session, inline):
     assert node.GetCurrentPropertyValue(uia.PropertyId.IsGridItemPatternAvailable)
     assert node.GetCurrentPropertyValue(uia.PropertyId.IsTableItemPatternAvailable)
 
-    assert node.GetCurrentPropertyValue(uia.PropertyId.IsSelectionPatternAvailable)
+    assert node.GetCurrentPropertyValue(uia.PropertyId.IsSelectionItemPatternAvailable)
     selection_container = node.GetCurrentPattern(uia.PatternId.SelectionItem).CurrentSelectionContainer
     assert selection_container.CurrentControlType == uia.ControlType.DataGrid

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<title>
+    CSS Gap Decorations: Flex row rule segments break at each column gap in main-axis order, with percentage junction insets, when a negative margin moves an item before earlier items.
+</title>
+<link rel="help" href="https://www.w3.org/TR/css-gaps-1/#inset">
+<link rel="match" href="flex-gap-decorations-negative-margin-junction-inset-ref.html">
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<style>
+    body {
+        margin: 0px;
+    }
+    .flex {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        width: 260px;
+        border: 2px solid #333;
+        column-rule-width: 6px;
+        column-rule-style: solid;
+        column-rule-color: blue, green;
+        row-rule: 6px solid red;
+        row-rule-break: intersection;
+        row-rule-inset-junction: 50%;
+    }
+    .flex > div {
+        flex: none;
+        width: 60px;
+        height: 50px;
+        background: lightgray;
+    }
+</style>
+<!-- The negative margin on item 2 moves item 3 to x=60, before item 1.
+     Thus, the column gap between items 2 and 3 (x=40..60, green) is before
+     the column gap between items 1 and 2 (x=180..200, blue).
+     The row rule breaks at both column gaps, while column-rule colors follow
+     item order. -->
+<div class="flex">
+    <div style="margin-left: 120px;">1</div>
+    <div style="margin-right: -220px;">2</div>
+    <div style="background: salmon;">3</div>
+    <div style="width: 260px;">4</div>
+</div>

@@ -29,12 +29,12 @@ promise_test(async t => {
   await sendCommand(popup, {
     action: 'register',
     name: 'hidden',
-    exposedTo: [HTTPS_REMOTE_ORIGIN],
+    exposedToOrigins: [HTTPS_REMOTE_ORIGIN],
   });
   await sendCommand(popup, {
     action: 'register',
     name: 'exposed2',
-    exposedTo: [self.origin],
+    exposedToOrigins: [self.origin],
   });
   assert_array_equals(toolNames(await recorder.nextUpdate()),
                       ['exposed', 'exposed2']);

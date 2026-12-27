@@ -16,7 +16,6 @@ const host_info = get_host_info();
 async function setupIframe(t) {
   const iframe = document.createElement('iframe');
   iframe.src = host_info.HTTPS_REMOTE_ORIGIN + '/webmcp/imperative/resources/iframe-register-tool.html';
-  iframe.allow = 'tools *';
 
   const load_promise = new Promise(resolve => iframe.onload = resolve);
   document.body.appendChild(iframe);
@@ -192,34 +191,6 @@ promise_test(async t => {
       {fromOrigins: [host_info.HTTPS_REMOTE_ORIGIN]});
   assert_array_equals(tools, [], 'Parent should not see iframe tool after unregistration');
 }, "Iframe exposes tool to origin that is neither its own nor its parent's");
-
-promise_test(async t => {
-  const iframe = document.createElement('iframe');
-  iframe.src = host_info.HTTPS_REMOTE_ORIGIN + '/webmcp/imperative/resources/iframe-register-tool.html';
-
-  const load_promise = new Promise(resolve => iframe.onload = resolve);
-  document.body.appendChild(iframe);
-  t.add_cleanup(() => iframe.remove());
-  await load_promise;
-
-  iframe.contentWindow.postMessage('listenForToolchange', '*');
-  await waitForIframeMessage('toolchange_listening_ack');
-
-  const toolchange_promise = waitForIframeMessage('toolchange_result');
-  const timeout_promise = () => new Promise(resolve => t.step_timeout(() => resolve({ result: 'timeout' }), 4000));
-
-  const controller = new AbortController();
-  await document.modelContext.registerTool({
-    name: 'parent_tool_no_policy',
-    description: 'Parent tool',
-    execute: async () => 'hello'
-  }, { exposedTo: [host_info.HTTPS_REMOTE_ORIGIN], signal: controller.signal });
-
-  const response = await Promise.race([toolchange_promise, timeout_promise()]);
-  assert_equals(response.result, 'timeout', 'Cross-origin iframe without permissions policy should not receive toolchange event');
-
-  controller.abort();
-}, 'Cross-origin iframe without permissions policy does not receive toolchange event even if exposed to it');
 </script>
 </body>
 </html>

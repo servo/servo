@@ -31,6 +31,7 @@ function waitForNavigate(t) {
 
 promise_test(async t => {
   const use = document.getElementById("use");
+  t.add_cleanup(() => use.setAttribute("href", "#svg-anchor"));
   const navigatePromise = waitForNavigate(t);
   await test_driver.click(use);
   const e = await navigatePromise;
@@ -38,6 +39,12 @@ promise_test(async t => {
   assert_equals(e.sourceElement, use,
       "sourceElement should be retargeted to the <use> element");
   assert_equals(e.sourceElement.getRootNode(), document);
+
+  // Detaching the <use> shadow tree must not expose the detached cloned <a>.
+  use.setAttribute("href", "");
+  use.getBoundingClientRect();
+  assert_equals(e.sourceElement, use,
+      "sourceElement should remain <use> after detaching its shadow tree");
 }, "sourceElement for an <svg:a> in a <use> shadow tree is the <use> element");
 
 for (const mode of ["closed", "open"]) {
@@ -53,6 +60,10 @@ for (const mode of ["closed", "open"]) {
     assert_equals(new URL(e.destination.url).hash, `#${mode}-target`);
     assert_equals(e.sourceElement, host,
         "sourceElement should be retargeted to the shadow host");
+
+    a.remove();
+    assert_equals(e.sourceElement, host,
+        "sourceElement should remain the shadow host after removing <a>");
   }, `sourceElement for an <a> in a ${mode} shadow root is the shadow host`);
 }
 </script>

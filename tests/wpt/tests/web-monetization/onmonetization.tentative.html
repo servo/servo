@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The onmonetization event handler attribute</title>
+<link rel="help" href="https://webmonetization.org/specification/#dom-globaleventhandlers-onmonetization">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const svgNamespace = 'http://www.w3.org/2000/svg';
+const mathmlNamespace = 'http://www.w3.org/1998/Math/MathML';
+
+const targets = {
+  'Window': () => window,
+  'Document': () => document,
+  'HTMLElement': () => document.createElement('div'),
+  'SVGElement': () => document.createElementNS(svgNamespace, 'g'),
+  'MathMLElement': () => document.createElementNS(mathmlNamespace, 'mi'),
+};
+
+for (const [name, createTarget] of Object.entries(targets)) {
+  test(t => {
+    const target = createTarget();
+    assert_true('onmonetization' in target, 'the IDL attribute exists');
+    assert_equals(target.onmonetization, null, 'it is null by default');
+
+    let handledEvent = null;
+    target.onmonetization = event => { handledEvent = event; };
+    t.add_cleanup(() => { target.onmonetization = null; });
+
+    const event = new Event('monetization');
+    target.dispatchEvent(event);
+    assert_equals(handledEvent, event);
+  }, `onmonetization on ${name} handles a monetization event`);
+}
+
+for (const name of ['HTMLElement', 'SVGElement', 'MathMLElement']) {
+  test(t => {
+    const element = targets[name]();
+    element.setAttribute('onmonetization', 'window.handledEvent = event;');
+    t.add_cleanup(() => { delete window.handledEvent; });
+    assert_equals(typeof element.onmonetization, 'function');
+
+    const event = new Event('monetization');
+    element.dispatchEvent(event);
+    assert_equals(window.handledEvent, event);
+  }, `The onmonetization content attribute on ${name} handles a ` +
+     'monetization event');
+}
+
+test(t => {
+  const link = document.createElement('link');
+  document.head.append(link);
+  const handlers = [];
+  document.onmonetization = () => { handlers.push('document'); };
+  window.onmonetization = () => { handlers.push('window'); };
+  t.add_cleanup(() => {
+    link.remove();
+    document.onmonetization = null;
+    window.onmonetization = null;
+  });
+
+  link.dispatchEvent(new Event('monetization', {bubbles: true}));
+  assert_array_equals(handlers, ['document', 'window']);
+}, 'onmonetization on Document and Window handles a bubbling monetization ' +
+   'event');
+</script>

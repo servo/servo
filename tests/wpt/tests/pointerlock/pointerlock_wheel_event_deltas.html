@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Wheel event deltas under pointer lock</title>
+<link rel="help" href="https://w3c.github.io/pointerlock/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="test-helper.js"></script>
+<style>
+  #target {
+    width: 100px;
+    height: 100px;
+  }
+</style>
+<div id="target"></div>
+<script>
+  const target = document.getElementById("target");
+
+  for (const [deltaX, deltaY] of [[60, 0], [0, 80], [60, 80], [-60, -80]]) {
+    promise_test(async t => {
+      t.add_cleanup(async () => {
+        if (document.pointerLockElement) {
+          await unlockPointerAndWaitForEvent();
+        }
+      });
+
+      const locked = new Promise(resolve => {
+        target.addEventListener("click", () => {
+          resolve(lockPointerAndWaitForEvent(target, false));
+        }, {once: true, signal: t.get_signal()});
+      });
+      await Promise.all([locked, test_driver.click(target)]);
+
+      const wheelEvent = new Promise(resolve => {
+        document.addEventListener("wheel", event => {
+          event.preventDefault();
+          resolve(event);
+        }, {once: true, passive: false, signal: t.get_signal()});
+      });
+
+      await new test_driver.Actions()
+          .scroll(0, 0, deltaX, deltaY, {origin: target, duration: 0})
+          .send();
+      const event = await wheelEvent;
+
+      assert_equals(document.pointerLockElement, target,
+          "The pointer remains locked");
+      assert_equals(event.target, target, "The lock target receives the event");
+      assert_equals(event.deltaMode, WheelEvent.DOM_DELTA_PIXEL,
+          "Wheel deltas use pixel units");
+      // A zero delta can be reported as either 0 or -0.
+      assert_approx_equals(event.deltaX, deltaX, 0, "deltaX is preserved");
+      assert_approx_equals(event.deltaY, deltaY, 0, "deltaY is preserved");
+      assert_approx_equals(event.deltaZ, 0, 0, "deltaZ remains zero");
+    }, `Wheel event deltas (${deltaX}, ${deltaY}, 0) under pointer lock`);
+  }
+</script>

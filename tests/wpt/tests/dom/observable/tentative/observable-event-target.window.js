@@ -1,3 +1,5 @@
+// META: script=/common/gc.js
+
 test(() => {
   // See https://dom.spec.whatwg.org/#dom-event-eventphase.
   const CAPTURING_PHASE = 1;
@@ -37,3 +39,26 @@ test(() => {
   const event = new Event('event', {cancelable: true});
   target.dispatchEvent(event);
 }, "EventTarget Observables can be 'passive'");
+
+// Regression test to ensure that the event listener added by `when()` keeps the
+// callbacks of its subscription alive, since script holds no reference to them.
+promise_test(async t => {
+  const image = new Image();
+  let received = 0;
+
+  // Subscribe many times, since garbage collection may spare some callbacks.
+  for (let i = 0; i < 50; ++i) {
+    image.when('load').subscribe(() => ++received);
+  }
+
+  // Collect garbage in a new task, so that nothing left on the stack keeps the
+  // callbacks alive.
+  await new Promise(resolve => t.step_timeout(resolve, 0));
+  await garbageCollect();
+
+  // Let the browser fire the event, so that no script is running when it does.
+  const loaded = new Promise(resolve => image.onload = resolve);
+  image.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  await loaded;
+  assert_equals(received, 50);
+}, "EventTarget.when() keeps the callbacks of an active subscription alive");

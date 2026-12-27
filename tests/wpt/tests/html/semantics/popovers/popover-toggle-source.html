@@ -87,4 +87,53 @@ createToggleEventSourceTest({
   openSource: popoversource,
   closeSource: null
 });
+
+promise_test(async t => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  t.add_cleanup(() => host.remove());
+
+  const shadow = host.attachShadow({mode: 'closed'});
+  const button = document.createElement('button');
+  shadow.appendChild(button);
+
+  const shadowPopover = document.createElement('div');
+  shadowPopover.popover = 'auto';
+  document.body.appendChild(shadowPopover);
+  t.add_cleanup(() => shadowPopover.remove());
+
+  button.popoverTargetElement = shadowPopover;
+
+  let beforeSourceAfterRemove = null;
+  let savedBeforeEvent = null;
+  let toggleSourceDuring = null;
+  let savedToggleEvent = null;
+
+  shadowPopover.addEventListener('beforetoggle', e => {
+    savedBeforeEvent = e;
+    // Detach the invoker from the closed shadow root before the queued toggle event runs.
+    button.remove();
+    beforeSourceAfterRemove = e.source;
+  }, {once: true});
+
+  const togglePromise = new Promise(resolve => {
+    shadowPopover.addEventListener('toggle', e => {
+      savedToggleEvent = e;
+      toggleSourceDuring = e.source;
+      resolve();
+    }, {once: true});
+  });
+
+  button.click();
+  await togglePromise;
+
+  assert_equals(beforeSourceAfterRemove, host,
+    'beforetoggle.source should stay host after detaching invoker from closed shadow root');
+  assert_equals(savedBeforeEvent.source, host,
+    'beforetoggle.source should stay host after dispatch once invoker is detached');
+  assert_equals(toggleSourceDuring, host,
+    'queued toggle.source should be host even when invoker was detached before dispatch');
+  assert_equals(savedToggleEvent.source, host,
+    'queued toggle.source should stay host after dispatch');
+}, 'ToggleEvent.source stays retargeted to host when closed-shadow invoker is detached before queued toggle');
 </script>

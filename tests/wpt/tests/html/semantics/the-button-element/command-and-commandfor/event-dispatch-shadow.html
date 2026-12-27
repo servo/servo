@@ -34,5 +34,39 @@
     assert_equals(eventTarget, invokee, "target is invokee");
     assert_equals(eventSource, host, "source is host");
   }, "cross shadow CommandEvent retargets source to host element");
+
+  test(function (t) {
+    const outerHost = document.createElement("div");
+    document.body.append(outerHost);
+    t.add_cleanup(() => outerHost.remove());
+    const outerShadow = outerHost.attachShadow({ mode: "closed" });
+    const innerHost = outerShadow.appendChild(document.createElement("div"));
+    const innerShadow = innerHost.attachShadow({ mode: "closed" });
+    const button = innerShadow.appendChild(document.createElement("button"));
+    const invokee = document.createElement("div");
+    document.body.append(invokee);
+    t.add_cleanup(() => invokee.remove());
+
+    button.commandForElement = invokee;
+    button.command = "--test-detached-command";
+    let event = null;
+    let sourceAfterRemove = null;
+    invokee.addEventListener(
+      "command",
+      (e) => {
+        event = e;
+        button.remove();
+        innerHost.remove();
+        sourceAfterRemove = e.source;
+      },
+      { once: true },
+    );
+    button.click();
+    assert_true(event instanceof CommandEvent);
+    assert_equals(sourceAfterRemove, outerHost,
+      "source should stay outerHost inside listener after detaching button and innerHost");
+    assert_equals(event.source, outerHost,
+      "source should stay outerHost after dispatch once detached");
+  }, "CommandEvent.source stays retargeted after detaching source from nested closed shadow roots");
 </script>
 </body>

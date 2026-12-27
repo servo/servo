@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<link rel="help" href="https://issues.chromium.org/issues/599736830">
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<style>
+select, select::picker(select) {
+  appearance: base-select;
+}
+option:hover {
+  color: green;
+}
+</style>
+
+<select id="select">
+  <option id="option">Apple</option>
+</select>
+
+<script>
+(async () => {
+  await test_driver.bless();
+  select.showPicker();
+  await new test_driver.Actions()
+    .pointerMove(0, 0, {origin: option})
+    .send();
+  select.style.appearance = 'auto';
+  getComputedStyle(select).appearance;
+  while (select.matches(':open')) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+  document.documentElement.classList.remove('test-wait');
+})();
+</script>
+</html>

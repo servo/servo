@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>WebMCP: Tool.execute() doesn't crash when serializing a tool's result detaches the tool's document</title>
+<link rel="help" href="https://webmachinelearning.github.io/webmcp/#dom-tool-execute">
+<body>
+<script>
+'use strict';
+
+async function run() {
+  // A tool with natural language properties, whose result is serialized to
+  // JSON, and one without, whose result is structured-cloned. Each lives in
+  // its own iframe, and a getter in its result detaches that iframe, then
+  // either lets serialization finish or makes it fail.
+  for (const structured of [false, true]) {
+    for (const throws of [false, true]) {
+      const iframe = document.createElement('iframe');
+      document.body.append(iframe);
+      const toolManager = iframe.contentWindow.toolManager;
+      const name = `${structured ? 'structured' : 'json'}_${throws}`;
+      await toolManager.registerTool({
+        name,
+        execute: () => ({
+          get detach() {
+            iframe.remove();
+            if (throws) {
+              throw new Error('after detaching');
+            }
+            return 1;
+          },
+        }),
+        naturalLanguageProperties: structured ? undefined : {
+          description: 'A tool with natural language properties',
+          inputSchema: {type: 'object'},
+          outputSchema: {},
+        },
+      });
+      const tools = await document.modelContext.getTools();
+      const tool = tools.find(tool => tool.name === name);
+      // Rejects once the iframe's document is gone; the outcome doesn't
+      // matter, only that nothing crashes.
+      await tool.execute({}).catch(() => {});
+    }
+  }
+
+  document.documentElement.classList.remove('test-wait');
+}
+
+run();
+</script>
+</body>
+</html>

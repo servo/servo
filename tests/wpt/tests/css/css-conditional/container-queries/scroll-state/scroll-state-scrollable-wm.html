@@ -39,6 +39,8 @@
   .htb { writing-mode: horizontal-tb; }
   .vlr { writing-mode: vertical-lr; }
   .vrl { writing-mode: vertical-rl; }
+  .slr { writing-mode: sideways-lr; }
+  .srl { writing-mode: sideways-rl; }
 </style>
 <div class="scrollable h htb ltr"><span class="target"></span></div>
 <div class="scrollable h htb rtl"><span class="target"></span></div>
@@ -46,12 +48,20 @@
 <div class="scrollable h vlr rtl"><span class="target"></span></div>
 <div class="scrollable h vrl ltr"><span class="target"></span></div>
 <div class="scrollable h vrl rtl"><span class="target"></span></div>
+<div class="scrollable h slr ltr"><span class="target"></span></div>
+<div class="scrollable h slr rtl"><span class="target"></span></div>
+<div class="scrollable h srl ltr"><span class="target"></span></div>
+<div class="scrollable h srl rtl"><span class="target"></span></div>
 <div class="scrollable v htb ltr"><span class="target"></span></div>
 <div class="scrollable v htb rtl"><span class="target"></span></div>
 <div class="scrollable v vlr ltr"><span class="target"></span></div>
 <div class="scrollable v vlr rtl"><span class="target"></span></div>
 <div class="scrollable v vrl ltr"><span class="target"></span></div>
 <div class="scrollable v vrl rtl"><span class="target"></span></div>
+<div class="scrollable v slr ltr"><span class="target"></span></div>
+<div class="scrollable v slr rtl"><span class="target"></span></div>
+<div class="scrollable v srl ltr"><span class="target"></span></div>
+<div class="scrollable v srl rtl"><span class="target"></span></div>
 <script>
   setup(() => assert_implements_scroll_state_container_queries());
 
@@ -97,6 +107,22 @@
   }, "scroll-state(scrollable) horizontal scrollbar vertical-rl/rtl");
 
   promise_test(async t => {
+    match_scrollable(".scrollable.h.slr.ltr", {"--block-end": true, "--right": true });
+  }, "scroll-state(scrollable) horizontal scrollbar sideways-lr/ltr");
+
+  promise_test(async t => {
+    match_scrollable(".scrollable.h.slr.rtl", {"--block-end": true, "--right": true });
+  }, "scroll-state(scrollable) horizontal scrollbar sideways-lr/rtl");
+
+  promise_test(async t => {
+    match_scrollable(".scrollable.h.srl.ltr", {"--block-end": true, "--left": true });
+  }, "scroll-state(scrollable) horizontal scrollbar sideways-rl/ltr");
+
+  promise_test(async t => {
+    match_scrollable(".scrollable.h.srl.rtl", {"--block-end": true, "--left": true });
+  }, "scroll-state(scrollable) horizontal scrollbar sideways-rl/rtl");
+
+  promise_test(async t => {
     match_scrollable(".scrollable.v.htb.ltr", {"--block-end": true, "--bottom": true });
   }, "scroll-state(scrollable) vertical scrollbar horizontal-tb/ltr");
 
@@ -119,5 +145,21 @@
   promise_test(async t => {
     match_scrollable(".scrollable.v.vrl.rtl", {"--inline-end": true, "--top": true });
   }, "scroll-state(scrollable) vertical scrollbar vertical-rl/rtl");
+
+  promise_test(async t => {
+    match_scrollable(".scrollable.v.slr.ltr", {"--inline-end": true, "--top": true });
+  }, "scroll-state(scrollable) vertical scrollbar sideways-lr/ltr");
+
+  promise_test(async t => {
+    match_scrollable(".scrollable.v.slr.rtl", {"--inline-end": true, "--bottom": true });
+  }, "scroll-state(scrollable) vertical scrollbar sideways-lr/rtl");
+
+  promise_test(async t => {
+    match_scrollable(".scrollable.v.srl.ltr", {"--inline-end": true, "--bottom": true });
+  }, "scroll-state(scrollable) vertical scrollbar sideways-rl/ltr");
+
+  promise_test(async t => {
+    match_scrollable(".scrollable.v.srl.rtl", {"--inline-end": true, "--top": true });
+  }, "scroll-state(scrollable) vertical scrollbar sideways-rl/rtl");
 
 </script>

@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>An adopted node keeps its realm across garbage collection</title>
+<link rel=help href="https://dom.spec.whatwg.org/#concept-node-adopt">
+<link rel=help href="https://github.com/whatwg/dom/issues/977">
+<link rel=help href="https://bugzil.la/1597059">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src=/common/gc.js></script>
+<body>
+<iframe></iframe>
+<script>
+const inner = document.querySelector("iframe").contentWindow;
+
+let counter = 0;
+
+// Creates an element in the inner realm, wraps it there, and adopts it into
+// `parent` (a node in the top-level document) without keeping any reference to
+// the element's wrapper. Returns the element's id.
+function createAndAdopt(parent, localName) {
+  const id = `adopted-${counter++}`;
+  const element = inner.document.createElement(localName);
+  element.id = id;
+  parent.append(element);
+  return id;
+}
+
+async function collectGarbage() {
+  // Allocate short-lived garbage first, so that minor GCs get a chance to run
+  // while the wrapper is still young. Store it on the global so that the
+  // allocations are observable and can't be optimized away.
+  for (let i = 0; i < 1000000; i++) {
+    self.sink = { s: "x" + i };
+  }
+  await garbageCollect();
+}
+
+promise_test(async () => {
+  const id = createAndAdopt(document.body, "div");
+  await collectGarbage();
+  const element = document.getElementById(id);
+  assert_equals(element.ownerDocument, document);
+  assert_true(element instanceof inner.HTMLDivElement);
+}, "Connected element adopted from another realm keeps its realm across GC");
+
+promise_test(async () => {
+  const container = document.createElement("div");
+  const id = createAndAdopt(container, "span");
+  await collectGarbage();
+  const element = container.querySelector(`#${id}`);
+  assert_equals(element.ownerDocument, document);
+  assert_true(element instanceof inner.HTMLSpanElement);
+}, "Disconnected element adopted from another realm keeps its realm across GC");
+</script>

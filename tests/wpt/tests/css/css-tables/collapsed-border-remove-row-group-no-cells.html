@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Removing a row group that has rows but no cells updates the collapsed border of the row group above</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables/#border-collapse-property">
+<link rel="match" href="collapsed-border-remove-row-group-no-cells-ref.html">
+<style>
+  table { border-collapse: collapse; }
+  td { padding: 0; background: green; }
+  td > div { width: 50px; height: 50px; }
+  .thick { border-top: 20px solid green; }
+</style>
+<table>
+  <tbody><tr><td><div></div></td></tr></tbody>
+  <tbody id="removeMe" class="thick"><tr></tr></tbody>
+</table>
+<script>
+  onload = function () {
+    removeMe.getBoundingClientRect();
+    removeMe.remove();
+  };
+</script>

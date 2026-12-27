@@ -1,0 +1,38 @@
+<!doctype html>
+<title>CSS Transforms: 'transform-origin' on non-transformable elements</title>
+<link rel="help" href="https://drafts.csswg.org/css-transforms/#transform-origin-property">
+<link rel="help" href="https://drafts.csswg.org/css-transforms/#transformable-element">
+<link rel="help" href="https://drafts.csswg.org/css-transforms/#transform-box">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/9121">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  svg .subject {
+    transform-origin: center;
+  }
+  .stroke-box {
+    transform-box: stroke-box;
+  }
+</style>
+<div>
+  <span class="subject"></span>
+</div>
+<svg>
+  <text>
+    <tspan class="subject"/>
+    <tspan class="subject stroke-box"/>
+  </text>
+  <filter class="subject">
+    <feFlood class="subject"/>
+  </filter>
+  <marker class="subject"/>
+  <mask class="subject"/>
+</svg>
+<script>
+  Array.from(document.querySelectorAll('.subject')).forEach((target, index) => {
+    test(() => {
+      const style = getComputedStyle(target);
+      assert_equals(style.getPropertyValue('transform-origin'), '0px 0px');
+    }, `${document.title}, ${target.localName} (${index})`);
+  });
+</script>

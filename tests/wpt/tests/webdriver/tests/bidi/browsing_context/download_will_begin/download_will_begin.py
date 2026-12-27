@@ -254,3 +254,66 @@ async def test_redirect_to_content_disposition_header(
     # The url property will be different, the navigation event will have a url
     # set to the initial redirect url.
     assert navigation_event["url"] == redirect_link
+
+
+async def test_content_disposition_header_in_iframe(
+    bidi_session,
+    subscribe_events,
+    new_tab,
+    inline,
+    wait_for_event,
+    wait_for_future_safe,
+    url,
+    expect_download_end,
+):
+    iframe_filename = f"iframe_filename{random.random()}.txt"
+    content_disposition_link = url(
+        "/webdriver/tests/support/http_handlers/headers.py?"
+        + f"header=Content-Disposition:attachment;%20filename={iframe_filename}"
+    )
+    page_url = inline(f"""<iframe src="{inline('<div>foo</div>')}"></iframe>""")
+
+    await bidi_session.browsing_context.navigate(
+        context=new_tab["context"], url=page_url, wait="complete"
+    )
+
+    contexts = await bidi_session.browsing_context.get_tree(root=new_tab["context"])
+    iframe_context = contexts[0]["children"][0]["context"]
+
+    await subscribe_events(events=[DOWNLOAD_WILL_BEGIN, NAVIGATION_STARTED])
+
+    on_navigation_started = wait_for_event(NAVIGATION_STARTED)
+    on_download_will_begin = wait_for_event(DOWNLOAD_WILL_BEGIN)
+
+    # Expect one downloadEnd event for this test.
+    expect_download_end(1)
+
+    # The parent document navigates the iframe to a response with a
+    # Content-Disposition header, which starts a download without leaving
+    # the page.
+    await bidi_session.script.evaluate(
+        expression=f"""document.querySelector("iframe").src = "{content_disposition_link}";""",
+        target=ContextTarget(new_tab["context"]),
+        await_promise=False,
+    )
+
+    navigation_event = await wait_for_future_safe(on_navigation_started)
+    download_event = await wait_for_future_safe(on_download_will_begin)
+
+    # The download is reported in the navigable which is navigated, which is
+    # the iframe, not in the navigable of the document which started it.
+    recursive_compare(
+        {
+            "context": iframe_context,
+            "download": any_string,
+            "navigation": any_string,
+            "suggestedFilename": iframe_filename,
+            "timestamp": any_int,
+            "url": content_disposition_link,
+        },
+        download_event,
+    )
+
+    assert navigation_event["context"] == iframe_context
+    assert download_event["navigation"] == navigation_event["navigation"]
+    assert download_event["url"] == navigation_event["url"]

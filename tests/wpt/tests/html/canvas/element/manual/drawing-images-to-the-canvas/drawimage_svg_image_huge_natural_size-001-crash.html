@@ -1,0 +1,32 @@
+<!doctype html>
+<html class="test-wait">
+<meta charset=utf-8>
+<title>drawImage of SVG images with huge values for natural dimensions</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2104482">
+<script>
+// A single natural dimension (with the other one missing) too large to
+// round-trip exactly through some internal representations, e.g. 32-bit
+// floats.
+const sizes = [
+  'width="4473940"',
+  'height="1118483"',
+];
+(async () => {
+  try {
+    for (const attrs of sizes) {
+      const img = new Image();
+      img.src = "data:image/svg+xml," + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>` +
+        `<rect width="100%" height="100%" fill="lime"/></svg>`);
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 10;
+      canvas.getContext("2d").drawImage(img, 0, 0, 10, 10);
+    }
+  } finally {
+    document.documentElement.classList.remove("test-wait");
+  }
+})();
+</script>
+</html>

@@ -198,7 +198,6 @@ promise_test(async t => {
 promise_test(async t => {
   const iframe = document.createElement('iframe');
   iframe.src = '/common/blank.html';
-  iframe.allow = 'tools *';
 
   const { promise: loadPromise, resolve: resolveLoad } = Promise.withResolvers();
   iframe.onload = resolveLoad;

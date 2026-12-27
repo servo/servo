@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: Tool.execute() resolves with the tool's result as a JSON value</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/issues/419">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+let toolCount = 0;
+
+// Registers a tool that runs `execute` with `win`'s `ToolManager`, and returns
+// the `Tool` that a `ToolSource` of `win` exposes for it.
+async function registerTool(t, execute, win = window) {
+  const name = `tool_${++toolCount}`;
+  // Created before registering, so that a `change` reports the tool.
+  const recorder = new ToolSourceRecorder(t, win);
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await win.toolManager.registerTool({
+    name,
+    execute,
+    naturalLanguageProperties: {
+      description: 'Returns a result',
+      inputSchema: {type: 'object'},
+      outputSchema: {},
+    },
+    signal: controller.signal,
+  });
+
+  // Earlier updates can report another test's tool being unregistered.
+  while (true) {
+    const tool = (await recorder.nextUpdate()).find(tool => tool.name === name);
+    if (tool) {
+      return tool;
+    }
+  }
+}
+
+const jsonCases = [
+  {description: 'a string', result: 'hello', expected: 'hello'},
+  {description: 'the empty string', result: '', expected: ''},
+  // JSON escapes lone surrogates, so they survive the trip through the
+  // browser, which can't represent them in UTF-8.
+  {
+    description: 'a string with a lone surrogate',
+    result: '\uD800',
+    expected: '\uD800',
+  },
+  {
+    description: 'a string that contains JSON',
+    result: '{"a":1}',
+    expected: '{"a":1}',
+  },
+  {description: 'a number', result: 42, expected: 42},
+  {description: 'negative zero', result: -0, expected: 0},
+  {description: 'NaN', result: NaN, expected: null},
+  {description: 'Infinity', result: Infinity, expected: null},
+  {description: 'true', result: true, expected: true},
+  {description: 'false', result: false, expected: false},
+  {description: 'null', result: null, expected: null},
+  // Tools that return nothing are common, and their result is null. See
+  // https://github.com/webmachinelearning/webmcp/issues/419.
+  {description: 'undefined', result: undefined, expected: null},
+  {
+    description: 'an array',
+    result: [1, 'two', false, null],
+    expected: [1, 'two', false, null],
+  },
+  {
+    description: 'a nested object',
+    result: {a: {b: [1, {c: 'd'}]}, e: 'f'},
+    expected: {a: {b: [1, {c: 'd'}]}, e: 'f'},
+  },
+  {
+    description: 'an object with a toJSON() method',
+    result: {toJSON() { return {replaced: true}; }},
+    expected: {replaced: true},
+  },
+  {
+    description: 'a Date',
+    result: new Date(0),
+    expected: '1970-01-01T00:00:00.000Z',
+  },
+  {
+    description: 'an object with members that JSON can\'t represent',
+    result: {
+      fn() {},
+      undef: undefined,
+      sym: Symbol('member'),
+      list: [undefined, () => {}, Symbol('element')],
+    },
+    expected: {list: [null, null, null]},
+  },
+];
+
+for (const {description, result, expected} of jsonCases) {
+  promise_test(async t => {
+    const tool = await registerTool(t, () => result);
+    const actual = await tool.execute({});
+    assert_equals(typeof actual, typeof expected, 'type');
+    assert_equals(Array.isArray(actual), Array.isArray(expected), 'array-ness');
+    if (typeof expected === 'object' && expected !== null) {
+      assert_equals(JSON.stringify(actual), JSON.stringify(expected), 'value');
+    } else {
+      // Compares primitives directly: `JSON.stringify()` would hide a lone
+      // surrogate replaced with U+FFFD, and -0 vs. 0.
+      assert_equals(actual, expected, 'value');
+    }
+  }, `execute() resolves with a JSON value for a tool that returns ` +
+     `${description}`);
+}
+
+promise_test(async t => {
+  const result = {list: [1, 2]};
+  const tool = await registerTool(t, async () => result);
+  const actual = await tool.execute({});
+  assert_not_equals(actual, result, 'the result is a copy');
+  assert_not_equals(actual.list, result.list, 'nested values are copies');
+
+  actual.list.push(3);
+  assert_array_equals(result.list, [1, 2],
+                      'mutating the copy does not affect the tool\'s value');
+}, 'execute() resolves with a copy of the tool\'s result');
+
+promise_test(async t => {
+  let ran = false;
+  const tool = await registerTool(t, async () => { ran = true; });
+  assert_equals(await tool.execute({}), null);
+  assert_true(ran);
+}, 'execute() resolves with null for a tool that returns nothing');
+
+promise_test(async t => {
+  const iframe = document.createElement('iframe');
+  iframe.src = '/common/blank.html';
+  document.body.append(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => iframe.onload = resolve);
+  const iframeWindow = iframe.contentWindow;
+
+  // `execute`, and the object it returns, come from the iframe's realm, while
+  // `tool` comes from this window's realm.
+  const execute = new iframeWindow.Function('return {list: [1, 2]};');
+  const tool = await registerTool(t, execute, iframeWindow);
+  const actual = await tool.execute({});
+
+  assert_equals(Object.getPrototypeOf(actual), Object.prototype,
+                'the result is an object from the Tool\'s realm');
+  assert_equals(Object.getPrototypeOf(actual.list), Array.prototype,
+                'nested values come from the Tool\'s realm');
+  assert_array_equals(actual.list, [1, 2]);
+}, 'execute() resolves with a JSON value created in the Tool\'s realm');
+
+const unserializableCases = [
+  {description: 'a function', makeResult: () => () => {}},
+  {description: 'a symbol', makeResult: () => Symbol('result')},
+  {description: 'a BigInt', makeResult: () => 1n},
+  {description: 'an object with a BigInt member', makeResult: () => ({a: 1n})},
+  {
+    description: 'a cyclic object',
+    makeResult: () => {
+      const result = {};
+      result.self = result;
+      return result;
+    },
+  },
+  {
+    description: 'an object whose toJSON() throws',
+    makeResult: () => ({toJSON() { throw new Error('toJSON'); }}),
+  },
+  {
+    description: 'an object whose toJSON() returns undefined',
+    makeResult: () => ({toJSON() { return undefined; }}),
+  },
+];
+
+for (const {description, makeResult} of unserializableCases) {
+  promise_test(async t => {
+    const tool = await registerTool(t, makeResult);
+    await promise_rejects_dom(
+        t, 'OperationError', tool.execute({}));
+  }, `execute() rejects with an OperationError for a tool that returns ` +
+     `${description}`);
+}
+</script>
+</body>

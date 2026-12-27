@@ -6,6 +6,7 @@ from webdriver.bidi.modules.browsing_context import (
     ElementOptions,
     FormatOptions,
 )
+from webdriver.bidi.modules.script import ContextTarget
 
 pytestmark = pytest.mark.asyncio
 
@@ -80,6 +81,25 @@ async def test_params_clip_element_sharedId_invalid_value(bidi_session, top_cont
         await bidi_session.browsing_context.capture_screenshot(
             context=top_context["context"],
             clip=ElementOptions(element={"sharedId": "foo"}),
+        )
+
+
+async def test_params_clip_element_not_an_element(bidi_session, top_context, inline):
+    url = inline("text<div>foo</div>")
+    await bidi_session.browsing_context.navigate(
+        context=top_context["context"], url=url, wait="complete"
+    )
+    node = await bidi_session.script.evaluate(
+        await_promise=False,
+        expression="document.body.firstChild",
+        target=ContextTarget(top_context["context"]),
+    )
+    assert node["value"]["nodeType"] == 3
+
+    with pytest.raises(error.NoSuchElementException):
+        await bidi_session.browsing_context.capture_screenshot(
+            context=top_context["context"],
+            clip=ElementOptions(element=node),
         )
 
 

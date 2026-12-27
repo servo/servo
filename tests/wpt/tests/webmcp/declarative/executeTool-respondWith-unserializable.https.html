@@ -9,12 +9,20 @@
 </form>
 
 <script>
-// Each case returns a value that can't become a tool result string: either
-// JSON serialization (objects) or string conversion (primitives) throws.
+// Each case returns a value that JSON can't represent: `JSON.stringify()`
+// either throws for it, or yields undefined.
 const cases = [
   {
     description: 'a Symbol',
     makeResult: () => Symbol('result'),
+  },
+  {
+    description: 'a BigInt',
+    makeResult: () => 1n,
+  },
+  {
+    description: 'a function',
+    makeResult: () => () => {},
   },
   {
     description: 'an object with a BigInt property',

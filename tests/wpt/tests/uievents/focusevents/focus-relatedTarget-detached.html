@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Focus and boundary events with relatedTarget in detached or cross-origin document</title>
+<link rel="help" href="https://w3c.github.io/uievents/#events-focusevent">
+<link rel="help" href="https://crbug.com/580682854">
+<link rel="help" href="https://crbug.com/598940794">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<script>
+"use strict";
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  const iframeDoc = iframe.contentDocument;
+
+  const a = document.createElement("button");
+  a.textContent = "A";
+  const b = document.createElement("button");
+  b.textContent = "B";
+  document.body.append(a, b);
+  t.add_cleanup(() => {
+    iframe.remove();
+    a.remove();
+    b.remove();
+  });
+
+  await new Promise(resolve => {
+    a.addEventListener("focus", resolve, { once: true });
+    a.focus();
+  });
+
+  let focusEventFired = false;
+  b.addEventListener("focus", t.step_func(e => {
+    focusEventFired = true;
+    assert_equals(e.relatedTarget, null, "relatedTarget should be null since old element is in a detached document");
+  }), { once: true });
+
+  a.addEventListener("blur", () => {
+    iframe.remove();
+    iframeDoc.adoptNode(a);
+  });
+
+  b.focus();
+  assert_true(focusEventFired, "focus event should have fired on b");
+}, "Moving focus when blur listener adopts old focused element into a detached document");
+
+test(t => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  const iframeDoc = iframe.contentDocument;
+  const detachedEl = iframeDoc.createElement("div");
+  iframe.remove();
+
+  const btn = document.createElement("button");
+  document.body.appendChild(btn);
+  t.add_cleanup(() => btn.remove());
+
+  let focusRelatedTarget = undefined;
+  btn.addEventListener("focus", t.step_func(e => {
+    focusRelatedTarget = e.relatedTarget;
+  }), { once: true });
+  btn.dispatchEvent(new FocusEvent("focus", { relatedTarget: detachedEl }));
+  assert_equals(focusRelatedTarget, detachedEl, "Synthetic FocusEvent relatedTarget should be preserved");
+
+  let mouseRelatedTarget = undefined;
+  btn.addEventListener("mouseover", t.step_func(e => {
+    mouseRelatedTarget = e.relatedTarget;
+  }), { once: true });
+  btn.dispatchEvent(new MouseEvent("mouseover", { relatedTarget: detachedEl }));
+  assert_equals(mouseRelatedTarget, detachedEl, "Synthetic MouseEvent relatedTarget should be preserved");
+
+  let pointerRelatedTarget = undefined;
+  btn.addEventListener("pointerover", t.step_func(e => {
+    pointerRelatedTarget = e.relatedTarget;
+  }), { once: true });
+  btn.dispatchEvent(new PointerEvent("pointerover", { relatedTarget: detachedEl }));
+  assert_equals(pointerRelatedTarget, detachedEl, "Synthetic PointerEvent relatedTarget should be preserved");
+}, "Dispatching synthetic FocusEvent, MouseEvent, PointerEvent with relatedTarget from detached document");
+
+test(() => {
+  const iframe = document.createElement("iframe");
+  document.body.appendChild(iframe);
+  const iframeDoc = iframe.contentDocument;
+  const target = iframeDoc.createElement("div");
+  const related = iframeDoc.createElement("div");
+  iframeDoc.body.append(target, related);
+  iframe.remove();
+
+  const focusEvent = new FocusEvent("focus", { relatedTarget: related });
+  target.dispatchEvent(focusEvent);
+  assert_equals(focusEvent.relatedTarget, related, "FocusEvent relatedTarget should be preserved in same detached document");
+
+  const mouseEvent = new MouseEvent("mouseover", { relatedTarget: related });
+  target.dispatchEvent(mouseEvent);
+  assert_equals(mouseEvent.relatedTarget, related, "MouseEvent relatedTarget should be preserved in same detached document");
+
+  const pointerEvent = new PointerEvent("pointerover", { relatedTarget: related });
+  target.dispatchEvent(pointerEvent);
+  assert_equals(pointerEvent.relatedTarget, related, "PointerEvent relatedTarget should be preserved in same detached document");
+}, "Dispatching synthetic FocusEvent, MouseEvent, PointerEvent with target and relatedTarget in the same detached document");
+
+promise_test(async t => {
+  const iframe = document.createElement("iframe");
+  const loaded = new Promise(resolve => {
+    iframe.addEventListener("load", resolve, { once: true });
+  });
+  iframe.src = "data:text/html,";
+  document.body.appendChild(iframe);
+
+  const btn = document.createElement("button");
+  document.body.appendChild(btn);
+  t.add_cleanup(() => {
+    iframe.remove();
+    btn.remove();
+  });
+
+  await loaded;
+  const crossOriginWindow = iframe.contentWindow;
+
+  let focusRelatedTarget = undefined;
+  btn.addEventListener("focus", t.step_func(e => {
+    focusRelatedTarget = e.relatedTarget;
+  }), { once: true });
+  btn.dispatchEvent(new FocusEvent("focus", { relatedTarget: crossOriginWindow }));
+  assert_equals(focusRelatedTarget, crossOriginWindow, "Synthetic FocusEvent relatedTarget should be preserved");
+
+  let mouseRelatedTarget = undefined;
+  btn.addEventListener("mouseover", t.step_func(e => {
+    mouseRelatedTarget = e.relatedTarget;
+  }), { once: true });
+  btn.dispatchEvent(new MouseEvent("mouseover", { relatedTarget: crossOriginWindow }));
+  assert_equals(mouseRelatedTarget, crossOriginWindow, "Synthetic MouseEvent relatedTarget should be preserved");
+
+  let pointerRelatedTarget = undefined;
+  btn.addEventListener("pointerover", t.step_func(e => {
+    pointerRelatedTarget = e.relatedTarget;
+  }), { once: true });
+  btn.dispatchEvent(new PointerEvent("pointerover", { relatedTarget: crossOriginWindow }));
+  assert_equals(pointerRelatedTarget, crossOriginWindow, "Synthetic PointerEvent relatedTarget should be preserved");
+}, "Dispatching synthetic FocusEvent, MouseEvent, PointerEvent with cross-origin window relatedTarget");
+</script>
+</body>

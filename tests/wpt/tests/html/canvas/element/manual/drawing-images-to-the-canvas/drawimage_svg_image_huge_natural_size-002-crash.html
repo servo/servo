@@ -1,0 +1,32 @@
+<!doctype html>
+<html class="test-wait">
+<meta charset=utf-8>
+<title>drawImage of SVG images with huge values for natural dimensions</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2107997">
+<script>
+// Natural dimensions too large to round-trip exactly through some internal
+// representations, e.g. fixed-point layout units.
+const sizes = [
+  'width="20000000" height="10"',
+  'width="10" height="20000000"',
+  'width="20000000" viewBox="0 0 3 7"',
+];
+(async () => {
+  try {
+    for (const attrs of sizes) {
+      const img = new Image();
+      img.src = "data:image/svg+xml," + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>` +
+        `<rect width="100%" height="100%" fill="lime"/></svg>`);
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 10;
+      canvas.getContext("2d").drawImage(img, 0, 0, 10, 10);
+    }
+  } finally {
+    document.documentElement.classList.remove("test-wait");
+  }
+})();
+</script>
+</html>

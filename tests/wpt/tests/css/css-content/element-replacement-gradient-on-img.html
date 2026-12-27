@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>An img shows a gradient from its content property, not its own image</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="element-replacement-gradient-on-img-ref.html">
+<style>
+    img { display: block; width: 100px; height: 100px; content: linear-gradient(green, green); }
+</style>
+<p>Test passes if there is a filled green square.</p>
+<img src="/images/red.png">

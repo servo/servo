@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: ToolSource: tools are sorted by name in ascending code-unit order</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+promise_test(async t => {
+  const iframe = await addFrame(
+      t, toolsFrameUrl(self.origin, ['z', 'a', '_', 'B', '0', '.', '-']));
+  const recorder = new ToolSourceRecorder(t, iframe.contentWindow);
+
+  // ASCII code-unit order: '-' (0x2D) < '.' (0x2E) < '0' (0x30) < 'B' (0x42)
+  // < '_' (0x5F) < 'a' (0x61) < 'z' (0x7A).
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()),
+      ['-', '.', '0', 'B', '_', 'a', 'z'],
+      'initial tools are sorted in ascending code-unit order');
+
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'm'});
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()),
+      ['-', '.', '0', 'B', '_', 'a', 'm', 'z'],
+      'adding a tool preserves sorted order');
+
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'A'});
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()),
+      ['-', '.', '0', 'A', 'B', '_', 'a', 'm', 'z'],
+      'adding an uppercase tool sorts before lowercase');
+
+  await sendCommand(iframe.contentWindow, {action: 'register', name: 'a-'});
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()),
+      ['-', '.', '0', 'A', 'B', '_', 'a', 'a-', 'm', 'z'],
+      'shorter prefix sorts before longer string');
+
+  await sendCommand(iframe.contentWindow, {action: 'unregister', name: 'B'});
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()),
+      ['-', '.', '0', 'A', '_', 'a', 'a-', 'm', 'z'],
+      'removing a tool preserves sorted order');
+
+  await sendCommand(iframe.contentWindow, {action: 'unregister', name: '-'});
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()),
+      ['.', '0', 'A', '_', 'a', 'a-', 'm', 'z'],
+      'removing the first tool preserves sorted order');
+}, 'ToolSource.tools of an observed frame is sorted by name in ascending ' +
+   'code-unit order');
+
+promise_test(async t => {
+  const controllers = new Map();
+  async function registerOwn(name) {
+    const controller = new AbortController();
+    controllers.set(name, controller);
+    t.add_cleanup(() => controller.abort());
+    await window.toolManager.registerTool({
+      name,
+      execute: () => name,
+      signal: controller.signal,
+    });
+  }
+
+  await registerOwn('z');
+  await registerOwn('a');
+  await registerOwn('B');
+
+  const recorder = new ToolSourceRecorder(t, window);
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()), ['B', 'a', 'z'],
+      'initial own-window tools are sorted');
+
+  await registerOwn('m');
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()), ['B', 'a', 'm', 'z'],
+      'adding an own-window tool preserves sorted order');
+
+  controllers.get('a').abort();
+  assert_array_equals(
+      toolNames(await recorder.nextUpdate()), ['B', 'm', 'z'],
+      'removing an own-window tool preserves sorted order');
+}, 'ToolSource.tools of own window is sorted by name in ascending code-unit ' +
+   'order');
+</script>
+</body>

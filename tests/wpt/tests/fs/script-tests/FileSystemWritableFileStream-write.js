@@ -368,4 +368,8 @@ directory_test(async (t, root) => {
 
   await promise_rejects_js(t, TypeError, writer.write(null), 'write with null data');
   await promise_rejects_js(t, TypeError, writer.write("foo"), 'write with text data');
+
+  // The errored stream should have released the exclusive file lock.
+  const newStream = await handle.createWritable({mode: 'exclusive'});
+  await newStream.close();
 }, 'an errored writable stream should reject the next write call');

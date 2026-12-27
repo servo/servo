@@ -6,7 +6,6 @@
 window.onload = async () => {
   const iframe = document.createElement("iframe");
   iframe.src = "resources/iframe-caller-and-target-crash.html";
-  iframe.allow = "tools *";
 
   const tool_started_promise = new Promise(resolve => {
     window.addEventListener("message", e => {

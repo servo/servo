@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>showModal() when beforetoggle removes the containing iframe</title>
+<link rel="author" href="mailto:wpt@keithcirkel.co.uk" />
+<link
+  rel="help"
+  href="https://html.spec.whatwg.org/multipage/interactive-elements.html#show-a-modal-dialog"
+/>
+<link rel="help" href="https://github.com/whatwg/html/pull/13138" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+  <script>
+    test((t) => {
+      const iframe = document.createElement("iframe");
+      document.body.append(iframe);
+      t.add_cleanup(() => iframe.remove());
+
+      const doc = iframe.contentDocument;
+      const dialog = doc.createElement("dialog");
+      doc.body.append(dialog);
+      dialog.addEventListener("beforetoggle", () => iframe.remove(), {
+        once: true,
+      });
+
+      dialog.showModal();
+
+      assert_false(iframe.isConnected, "beforetoggle removed the iframe");
+      assert_true(
+        dialog.isConnected,
+        "The dialog is still connected to its document",
+      );
+      assert_false(dialog.open, "The dialog did not open");
+      assert_false(dialog.matches(":modal"), "The dialog is not modal");
+    }, "showModal() should not open a dialog if beforetoggle makes its document no longer fully active");
+  </script>
+</body>

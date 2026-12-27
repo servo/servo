@@ -23,9 +23,6 @@ promise_test(async () => {
       required: ['text'],
     },
     execute: (obj) => obj.text,
-    annotations: {
-      readOnlyHint: 'true',
-    },
   };
 
   const controller = new AbortController();

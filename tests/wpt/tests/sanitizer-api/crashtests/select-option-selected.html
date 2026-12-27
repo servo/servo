@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<script>
+  const sanitizer = new Sanitizer({
+    elements: ["html", "head", "body", "select", "option", "slot", "div"],
+    attributes: ["name", "popover"],
+  });
+
+  const doc = Document.parseHTML(
+    "<select><option selected>AAAAAAAA</option></select>",
+    { sanitizer }
+  );
+  document.documentElement.appendChild(doc.querySelector("select"));
+
+  const div = document.createElement("div");
+  document.documentElement.appendChild(div);
+  div.setHTML("<select><option selected>BBBBBBBB</option></select>", {
+    sanitizer,
+  });
+</script>

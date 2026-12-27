@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS test reference</title>
+<style>
+  table { border-collapse: collapse; }
+  .spanning { padding: 0; vertical-align: top; background: green; }
+  .spanning > div { width: 50px; height: 100px; }
+</style>
+<table>
+  <tbody>
+    <tr><td rowspan="2" class="spanning"><div></div></td><td>A</td></tr>
+    <tr><td>B</td></tr>
+  </tbody>
+</table>

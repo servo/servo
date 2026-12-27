@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#computing-the-table-height">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<meta name="assert" content="A row's fixed height is honored when its cells have a percentage height that cannot be resolved against an auto-height table.">
+<style>
+table {
+  border-spacing: 0;
+  width: 100px;
+  background: green;
+}
+tr {
+  height: 50px;
+}
+td {
+  height: 100%;
+}
+</style>
+
+<p>Test passes if there is a filled green square.</p>
+<table>
+  <thead><tr><td></td></tr></thead>
+  <tbody><tr><td></td></tr></tbody>
+</table>

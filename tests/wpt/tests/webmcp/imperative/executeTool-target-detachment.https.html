@@ -14,7 +14,6 @@ const host_info = get_host_info();
 promise_test(async t => {
   const iframe = document.createElement('iframe');
   iframe.src = host_info.HTTPS_REMOTE_ORIGIN + '/webmcp/imperative/resources/iframe-register-tool.html';
-  iframe.allow = 'tools *';
 
   const load_promise = new Promise(resolve => iframe.onload = resolve);
   document.body.appendChild(iframe);
@@ -60,7 +59,6 @@ promise_test(async t => {
 promise_test(async t => {
   const iframe = document.createElement('iframe');
   iframe.src = host_info.HTTPS_REMOTE_ORIGIN + '/webmcp/imperative/resources/iframe-register-tool.html';
-  iframe.allow = 'tools *';
 
   const load_promise = new Promise(resolve => iframe.onload = resolve);
   document.body.appendChild(iframe);
@@ -109,7 +107,6 @@ promise_test(async t => {
 promise_test(async t => {
   const iframe = document.createElement('iframe');
   iframe.src = '/common/blank.html';
-  iframe.allow = 'tools *';
 
   const load_promise = new Promise(resolve => iframe.onload = resolve);
   document.body.appendChild(iframe);
@@ -146,7 +143,6 @@ promise_test(async t => {
 promise_test(async t => {
   const iframe = document.createElement('iframe');
   iframe.src = '/common/blank.html';
-  iframe.allow = 'tools *';
 
   const load_promise = new Promise(resolve => iframe.onload = resolve);
   document.body.appendChild(iframe);

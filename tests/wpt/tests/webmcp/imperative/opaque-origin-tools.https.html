@@ -30,7 +30,6 @@ if (new URLSearchParams(location.search).has('popup_helper')) {
         });
 
         const child = popup.document.createElement('iframe');
-        child.allow = 'tools';
         popup.document.body.appendChild(child);
 
         await child.contentDocument.modelContext.registerTool({
@@ -94,7 +93,6 @@ promise_test(async t => {
 
 promise_test(async t => {
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools';
   iframe.sandbox = 'allow-scripts';
   t.add_cleanup(() => iframe.remove());
 
@@ -152,7 +150,6 @@ promise_test(async t => {
   }, {signal: ac.signal});
 
   const child = document.createElement('iframe');
-  child.allow = 'tools';
   t.add_cleanup(() => child.remove());
 
   const messagePromise = new Promise(resolve => {
@@ -210,7 +207,6 @@ promise_test(async t => {
   // popup's frame tree share the same opaque origin and can see and execute
   // each other's tools.
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools';
   iframe.sandbox = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
   t.add_cleanup(() => iframe.remove());
 
@@ -249,7 +245,6 @@ promise_test(async t => {
   }, {signal: ac.signal});
 
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools';
   iframe.sandbox = 'allow-scripts';
   t.add_cleanup(() => iframe.remove());
 

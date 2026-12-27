@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>An empty requiredExtensions attribute gives an empty list</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#RequiredExtensionsAttribute">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#set-of-space-separated-tokens">
+<meta name="assert" content="requiredExtensions is a set of space-separated tokens; the empty string and white space alone contain zero tokens.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+for (const value of ["", "   "]) {
+  test(() => {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    el.setAttribute("requiredExtensions", value);
+    assert_equals(el.requiredExtensions.numberOfItems, 0);
+  }, "requiredExtensions=" + JSON.stringify(value) + " has no items");
+}
+</script>

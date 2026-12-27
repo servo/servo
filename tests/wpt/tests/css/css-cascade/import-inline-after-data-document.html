@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>An @import refused in a data document still loads in the page</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade/#at-import">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2077935">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div class="test">Green text</div>
+<script>
+async function assertImportApplies(t, css) {
+  const style = document.createElement("style");
+  style.textContent = css;
+  t.add_cleanup(() => style.remove());
+  await new Promise((resolve, reject) => {
+    style.onload = resolve;
+    style.onerror = reject;
+    document.head.append(style);
+  });
+  assert_equals(style.sheet.cssRules[0].styleSheet.cssRules.length, 1);
+  const color = getComputedStyle(document.querySelector(".test")).color;
+  assert_equals(color, "rgb(0, 128, 0)");
+}
+
+promise_test(async t => {
+  const css = '@import url("support/test-green.css?domparser");';
+  new DOMParser().parseFromString(
+    `<!DOCTYPE html><style>${css}</style>`,
+    "text/html"
+  );
+  await assertImportApplies(t, css);
+}, "@import after DOMParser parsed the same style sheet");
+
+promise_test(async t => {
+  const doc = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", "support/import-inline-data-document.html");
+    xhr.responseType = "document";
+    xhr.onload = () => resolve(xhr.response);
+    xhr.onerror = reject;
+    xhr.send();
+  });
+  await assertImportApplies(t, doc.querySelector("style").textContent);
+}, "@import after an XHR document held the same style sheet");
+</script>

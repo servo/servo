@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2093225">
+<input type="range">
+<script>
+const input = document.querySelector("input");
+input.getBoundingClientRect();
+
+function dispatch(type, touches) {
+  input.dispatchEvent(new TouchEvent(type, { touches, bubbles: true }));
+}
+
+// A touchstart with one touch starts dragging the thumb.
+dispatch("touchstart", [new Touch({ identifier: 1, target: input })]);
+dispatch("touchmove", []);
+dispatch("touchend", []);
+</script>

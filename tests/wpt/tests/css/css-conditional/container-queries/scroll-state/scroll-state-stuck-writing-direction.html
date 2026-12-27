@@ -62,6 +62,18 @@
   }, "bottom edge matching inline-end for vertical-rl/ltr");
 
   promise_test(async t => {
+    stuck.style.writingMode = "sideways-lr";
+    stuck.style.direction = "ltr";
+    assert_equals(getComputedStyle(target).getPropertyValue("--stuck"), "inline-start");
+  }, "bottom edge matching inline-start for sideways-lr/ltr");
+
+  promise_test(async t => {
+    stuck.style.writingMode = "sideways-rl";
+    stuck.style.direction = "ltr";
+    assert_equals(getComputedStyle(target).getPropertyValue("--stuck"), "inline-end");
+  }, "bottom edge matching inline-end for sideways-rl/ltr");
+
+  promise_test(async t => {
     stuck.style.writingMode = "vertical-lr";
     stuck.style.direction = "rtl";
     assert_equals(getComputedStyle(target).getPropertyValue("--stuck"), "inline-start");
@@ -72,6 +84,18 @@
     stuck.style.direction = "rtl";
     assert_equals(getComputedStyle(target).getPropertyValue("--stuck"), "inline-start");
   }, "bottom edge matching inline-start for vertical-rl/rtl");
+
+  promise_test(async t => {
+    stuck.style.writingMode = "sideways-lr";
+    stuck.style.direction = "rtl";
+    assert_equals(getComputedStyle(target).getPropertyValue("--stuck"), "inline-end");
+  }, "bottom edge matching inline-end for sideways-lr/rtl");
+
+  promise_test(async t => {
+    stuck.style.writingMode = "sideways-rl";
+    stuck.style.direction = "rtl";
+    assert_equals(getComputedStyle(target).getPropertyValue("--stuck"), "inline-start");
+  }, "bottom edge matching inline-start for sideways-rl/rtl");
 
   promise_test(async t => {
     stuck.style.writingMode = "horizontal-tb";

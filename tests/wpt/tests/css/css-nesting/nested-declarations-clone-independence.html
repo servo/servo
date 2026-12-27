@@ -1,0 +1,64 @@
+<!doctype html>
+<title>CSS Nesting: CSSNestedDeclarations blocks are independent across sheets that share rule storage</title>
+<link rel="author" title="Liu Dingming" href="mailto:ldm2993593805@163.com">
+<link rel="help" href="https://drafts.csswg.org/css-nesting-1/#nested-declarations-rule">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2102647">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<!--
+  Two <link> elements referencing the same stylesheet URL may make the engine
+  share one underlying rule storage between the two sheets. Handing out
+  cssRules forces each sheet onto a unique, deep-cloned rule tree, and the
+  CSSNestedDeclarations declaration blocks must be deep-cloned along with it;
+  otherwise mutating one sheet's nested declarations leaks into the other.
+
+  No element in this document matches ".a", so the nested-declarations rule
+  never enters the rule tree and its declaration block stays mutable. The
+  CSSOM mutation below therefore edits the shared block in place, which is
+  what makes the leak observable. (If an element matched ".a", the block would
+  be immutable and the engine would copy-on-write on mutation, hiding the bug.)
+-->
+<link rel="stylesheet" href="../support/nested-declarations-clone.css">
+<link rel="stylesheet" href="../support/nested-declarations-clone.css">
+
+<script>
+promise_setup(() => new Promise(resolve => {
+  if (document.readyState === "complete") {
+    resolve();
+  } else {
+    window.addEventListener("load", resolve);
+  }
+}));
+
+promise_test(async () => {
+  const sheets = Array.from(document.styleSheets).filter(
+    sheet => sheet.ownerNode instanceof HTMLLinkElement &&
+             sheet.ownerNode.href.endsWith("nested-declarations-clone.css"));
+  assert_equals(sheets.length, 2, "both <link> sheets are present");
+  const [sheetA, sheetB] = sheets;
+
+  // Handing out cssRules forces each shared sheet onto a unique,
+  // deep-cloned rule tree.
+  const rulesA = sheetA.cssRules;
+  const rulesB = sheetB.cssRules;
+  assert_equals(rulesA.length, 1);
+  assert_equals(rulesB.length, 1);
+  assert_equals(rulesA[0].cssRules.length, 2);
+  assert_equals(rulesB[0].cssRules.length, 2);
+
+  const declA = rulesA[0].cssRules[1];
+  const declB = rulesB[0].cssRules[1];
+  assert_true(declA instanceof CSSNestedDeclarations);
+  assert_true(declB instanceof CSSNestedDeclarations);
+  assert_equals(declA.style.getPropertyValue("--outer"), "2");
+  assert_equals(declB.style.getPropertyValue("--outer"), "2");
+
+  // Mutating sheet B's nested declarations must not affect sheet A.
+  declB.style.setProperty("--outer", "3");
+  assert_equals(declB.style.getPropertyValue("--outer"), "3",
+                "the mutation took effect on sheet B");
+  assert_equals(declA.style.getPropertyValue("--outer"), "2",
+                "sheet A's nested declarations were not affected");
+}, "CSSNestedDeclarations declaration blocks are independent across sheets that share rule storage");
+</script>

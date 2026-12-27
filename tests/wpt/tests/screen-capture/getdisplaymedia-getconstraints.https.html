@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>getDisplayMedia() tracks' getConstraints() return the constraints passed in</title>
+<link rel="help" href="https://w3c.github.io/mediacapture-screen-share/#dom-mediadevices-getdisplaymedia">
+<link rel="help" href="https://w3c.github.io/mediacapture-main/#dom-constrainablepattern-getconstraints">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script>
+'use strict';
+
+for (const constraints of [
+  {video: true},
+  {video: {width: 1280}},
+  {video: true, audio: {}},
+]) {
+  promise_test(async t => {
+    await test_driver.bless('getDisplayMedia()');
+    const stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+    t.add_cleanup(() => stream.getTracks().forEach(track => track.stop()));
+    for (const track of stream.getTracks()) {
+      const expected = constraints[track.kind] === true ? {} : constraints[track.kind];
+      assert_object_equals(track.getConstraints(), expected, `${track.kind} track`);
+    }
+  }, `getDisplayMedia(${JSON.stringify(constraints)}) tracks' getConstraints()`);
+}
+</script>

@@ -18,6 +18,11 @@
 <div class="flex"><div><img id="height" alt="alt text" style="height: 200px"></div></div>
 <div class="flex"><div><img id="min-height" alt="alt text" style="min-height: 200px"></div></div>
 <div style="width: 420px"><img id="block" alt="alt text" style="height: 200px"></div>
+<div style="width: 700px"><img id="width-attribute" alt="alt text" width="600"></div>
+<div style="width: 700px"><img id="auto-ratio-block" alt="alt text" width="600" style="aspect-ratio: auto 2 / 1"></div>
+<div style="width: 700px"><img id="auto-ratio-float" alt="alt text" width="600" style="float: left; aspect-ratio: auto 2 / 1"></div>
+<div style="width: 700px; clear: both"></div>
+<div class="flex" style="width: 700px; align-items: start"><img id="auto-ratio-flex" alt="alt text" width="600" style="aspect-ratio: auto 2 / 1"></div>
 <div style="width: 420px"><img id="min-content" alt="alt text" style="width: min-content; height: 200px"></div>
 <div id="percent-width-container" style="display: inline-block"><img alt="alt text" style="width: 50%; max-height: 100px"></div>
 <div id="grid-container" style="display: inline-grid"><img alt="alt text" style="width: 50%; max-height: 100px"></div>
@@ -29,6 +34,7 @@ setup({ explicit_done: true });
 
 onload = () => {
   const width = id => document.getElementById(id).getBoundingClientRect().width;
+  const height = id => document.getElementById(id).getBoundingClientRect().height;
 
   test(() => {
     assert_equals(width("height"), width("natural"));
@@ -41,6 +47,18 @@ onload = () => {
   test(() => {
     assert_less_than_equal(width("block"), 420);
   }, "An image without src that renders alt text and has a height does not overflow its container");
+
+  test(() => {
+    assert_equals(width("width-attribute"), 600);
+    assert_equals(height("width-attribute"), height("natural"));
+  }, "An image without src that renders alt text does not transfer its width attribute through an aspect ratio");
+
+  for (const [id, context] of [["auto-ratio-block", "a block"], ["auto-ratio-float", "a float"], ["auto-ratio-flex", "a flex item"]]) {
+    test(() => {
+      assert_equals(width(id), 600);
+      assert_equals(height(id), 300);
+    }, `An image without src that renders alt text uses the ratio of aspect-ratio: auto 2 / 1 as ${context}`);
+  }
 
   test(() => {
     assert_between_inclusive(width("min-content"), width("longest-word"), width("natural"));

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<meta charset="utf-8">
+<title>WebMCP: Tool.execute() and executeTool() don't crash when serializing their input detaches the calling document</title>
+<link rel="help" href="https://webmachinelearning.github.io/webmcp/#dom-tool-execute">
+<body>
+<script>
+'use strict';
+
+async function run() {
+  const controller = new AbortController();
+  // A tool with natural language properties, whose input `Tool.execute()`
+  // serializes to JSON, and one without, whose input it structured-clones.
+  await window.toolManager.registerTool({
+    name: 'json',
+    execute: () => {},
+    naturalLanguageProperties: {
+      description: 'A tool with natural language properties',
+      inputSchema: {type: 'object'},
+      outputSchema: {},
+    },
+    signal: controller.signal,
+  });
+  await window.toolManager.registerTool({
+    name: 'structured',
+    execute: () => {},
+    signal: controller.signal,
+  });
+
+  for (const name of ['json', 'structured']) {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const tools = await iframe.contentWindow.document.modelContext.getTools();
+    const tool = tools.find(tool => tool.name === name);
+    // Serializing the input runs this getter, which detaches the iframe's
+    // document, which is the caller.
+    tool.execute({get detach() { iframe.remove(); return 1; }});
+  }
+  // The same for `executeTool()`, which serializes the input the same way.
+  {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const modelContext = iframe.contentWindow.document.modelContext;
+    const tool = (await modelContext.getTools()).find(t => t.name === 'json');
+    modelContext.executeTool(tool, {get detach() { iframe.remove(); return 1; }});
+  }
+
+  controller.abort();
+  document.documentElement.classList.remove('test-wait');
+}
+
+run();
+</script>
+</body>
+</html>

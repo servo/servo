@@ -1856,6 +1856,178 @@ const convTranspose2dTests = [
       }
     }
   },
+  {
+    'name':
+        'convTranspose2d float32 4D input and filter tensors options.padding larger than the filter extent at the beginning',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'},
+          {'options': {'strides': [2, 2], 'padding': [3, 0, 3, 0]}}
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [
+            25, 54, 30, 36, 56, 120, 66, 81, 40, 84, 45, 54, 64, 135, 72, 81
+          ],
+          'descriptor': {shape: [1, 1, 4, 4], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float32 4D input and filter tensors options.padding larger than the filter extent at the end',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'},
+          {'options': {'strides': [2, 2], 'padding': [0, 3, 0, 3]}}
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [1, 2, 5, 4, 4, 5, 14, 10, 11, 16, 40, 26, 16, 20, 44, 25],
+          'descriptor': {shape: [1, 1, 4, 4], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float32 4D input and filter tensors options.padding larger than the filter extent with options.outputPadding',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'}, {
+            'options': {
+              'strides': [3, 3],
+              'padding': [3, 4, 3, 4],
+              'outputPadding': [1, 1]
+            }
+          }
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [5, 10, 15, 20, 25, 30, 35, 40, 45],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float32 4D input and filter tensors options.padding larger than the filter extent with options.dilations',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+          'descriptor': {shape: [1, 1, 4, 4], dataType: 'float32'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4],
+          'descriptor': {shape: [1, 1, 2, 2], dataType: 'float32'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'}, {
+            'options': {
+              'strides': [2, 2],
+              'padding': [3, 3, 3, 3],
+              'dilations': [2, 2]
+            }
+          }
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [0, 0, 0, 0, 76, 0, 0, 0, 0],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float32 4D input and filter tensors options.padding equal to the filter extent',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'},
+          {'options': {'strides': [2, 2], 'padding': [2, 2, 2, 2]}}
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [40, 26, 60, 44, 25, 54, 100, 56, 120],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float32'}
+        }
+      }
+    }
+  },
 
   // float16 tests
   {
@@ -3651,6 +3823,178 @@ const convTranspose2dTests = [
             1.166015625,    1.2744140625,  1.11328125,     1.2021484375
           ],
           'descriptor': {shape: [1, 6, 4, 4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float16 4D input and filter tensors options.padding larger than the filter extent at the beginning',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'},
+          {'options': {'strides': [2, 2], 'padding': [3, 0, 3, 0]}}
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [
+            25, 54, 30, 36, 56, 120, 66, 81, 40, 84, 45, 54, 64, 135, 72, 81
+          ],
+          'descriptor': {shape: [1, 1, 4, 4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float16 4D input and filter tensors options.padding larger than the filter extent at the end',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'},
+          {'options': {'strides': [2, 2], 'padding': [0, 3, 0, 3]}}
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [1, 2, 5, 4, 4, 5, 14, 10, 11, 16, 40, 26, 16, 20, 44, 25],
+          'descriptor': {shape: [1, 1, 4, 4], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float16 4D input and filter tensors options.padding larger than the filter extent with options.outputPadding',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'}, {
+            'options': {
+              'strides': [3, 3],
+              'padding': [3, 4, 3, 4],
+              'outputPadding': [1, 1]
+            }
+          }
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [5, 10, 15, 20, 25, 30, 35, 40, 45],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float16 4D input and filter tensors options.padding larger than the filter extent with options.dilations',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+          'descriptor': {shape: [1, 1, 4, 4], dataType: 'float16'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4],
+          'descriptor': {shape: [1, 1, 2, 2], dataType: 'float16'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'}, {
+            'options': {
+              'strides': [2, 2],
+              'padding': [3, 3, 3, 3],
+              'dilations': [2, 2]
+            }
+          }
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [0, 0, 0, 0, 76, 0, 0, 0, 0],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'}
+        }
+      }
+    }
+  },
+  {
+    'name':
+        'convTranspose2d float16 4D input and filter tensors options.padding equal to the filter extent',
+    'graph': {
+      'inputs': {
+        'convTranspose2dInput': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'}
+        },
+        'convTranspose2dFilter': {
+          'data': [1, 2, 3, 4, 5, 6, 7, 8, 9],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'},
+          'constant': true
+        }
+      },
+      'operators': [{
+        'name': 'convTranspose2d',
+        'arguments': [
+          {'input': 'convTranspose2dInput'},
+          {'filter': 'convTranspose2dFilter'},
+          {'options': {'strides': [2, 2], 'padding': [2, 2, 2, 2]}}
+        ],
+        'outputs': 'convTranspose2dOutput'
+      }],
+      'expectedOutputs': {
+        'convTranspose2dOutput': {
+          'data': [40, 26, 60, 44, 25, 54, 100, 56, 120],
+          'descriptor': {shape: [1, 1, 3, 3], dataType: 'float16'}
         }
       }
     }

@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>getUserMedia() track's getConstraints() returns the constraints passed in</title>
+<link rel="help" href="https://w3c.github.io/mediacapture-main/#dom-constrainablepattern-getconstraints">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="permission-helper.js"></script>
+<script>
+'use strict';
+
+for (const [kind, constraints, expected] of [
+  ['video', true, {}],
+  ['video', {width: 640}, {width: 640}],
+  ['audio', true, {}],
+  ['audio', {}, {}],
+  ['audio', {echoCancellation: false}, {echoCancellation: false}],
+]) {
+  promise_test(async t => {
+    await setMediaPermission('granted', ['camera', 'microphone']);
+    const stream = await navigator.mediaDevices.getUserMedia({[kind]: constraints});
+    const [track] = stream.getTracks();
+    t.add_cleanup(() => track.stop());
+    assert_object_equals(track.getConstraints(), expected);
+  }, `getUserMedia({${kind}: ${JSON.stringify(constraints)}}) track's getConstraints()`);
+}
+</script>

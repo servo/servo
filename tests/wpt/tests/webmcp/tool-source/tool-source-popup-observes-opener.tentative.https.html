@@ -32,9 +32,12 @@ for (const [description, origin] of [
 
     const controller = new AbortController();
     t.add_cleanup(() => controller.abort());
-    await window.toolManager.registerTool(
-        {name: 'opener_tool', execute: () => 'r'},
-        {exposedTo: [origin], signal: controller.signal});
+    await window.toolManager.registerTool({
+      name: 'opener_tool',
+      execute: () => 'r',
+      exposedToOrigins: [origin],
+      signal: controller.signal,
+    });
     assert_array_equals(await names, ['opener_tool']);
   }, `A ${description} popup tracks the tools of its opener`);
 }

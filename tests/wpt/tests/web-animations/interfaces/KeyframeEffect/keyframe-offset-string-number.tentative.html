@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>KeyframeEffect constructor: keyframe offsets provided as a &lt;number&gt; string, including math functions</title>
+<link rel="help"
+      href="https://drafts.csswg.org/web-animations-2/#keyframe-offset-type">
+<link rel="help"
+      href="https://github.com/w3c/csswg-drafts/issues/14092">
+<meta name="assert"
+      content="A keyframe offset provided as a string may be a <number>, including a math function such as calc(), as long as it can be resolved without an element.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../testcommon.js"></script>
+<body>
+<div id="log"></div>
+<script>
+'use strict';
+
+// The spec only defines DOMString offsets in terms of <keyframe-selector>,
+// but implementations also accept a <number>. This tests that <number>
+// strings may use math functions, provided they don't need an element to be
+// resolved (https://github.com/w3c/csswg-drafts/issues/14092).
+
+const offsetsOf = effect => effect.getKeyframes().map(keyframe => keyframe.offset);
+
+const gValidOffsetTests = [
+  { input: '0.5',               output: 0.5 },
+  { input: 'calc(0.5)',         output: 0.5 },
+  { input: ' calc(0.5) ',       output: 0.5 },
+  { input: 'calc(0.25 + 0.25)', output: 0.5 },
+  { input: 'calc(1 / 4)',       output: 0.25 },
+  { input: 'min(0.5, 0.75)',    output: 0.5 },
+  { input: 'clamp(0, 0.5, 1)',  output: 0.5 },
+  // A top-level math function resolving to NaN is censored to 0.
+  { input: 'calc(NaN)',         output: 0 },
+  { input: '50%',               output: 0.5 },
+  { input: 'calc(50%)',         output: 0.5 },
+];
+
+for (const subtest of gValidOffsetTests) {
+  test(t => {
+    const effect = new KeyframeEffect(createDiv(t),
+                                      [{ offset: subtest.input, left: '10px' }]);
+    assert_array_equals(offsetsOf(effect), [subtest.output]);
+  }, `A keyframe sequence accepts the string offset '${subtest.input}'`);
+}
+
+test(t => {
+  const effect = new KeyframeEffect(createDiv(t), {
+    left: ['10px', '20px', '30px'],
+    offset: ['calc(0)', 'calc(0.25 * 2)', 'calc(1)'],
+  });
+  assert_array_equals(offsetsOf(effect), [0, 0.5, 1]);
+}, 'A property-indexed keyframe accepts a list of calc() string offsets');
+
+test(t => {
+  const effect = new KeyframeEffect(createDiv(t), {
+    left: ['10px', '20px'],
+    offset: 'calc(0.5)',
+  });
+  assert_array_equals(offsetsOf(effect), [0.5, null]);
+}, 'A property-indexed keyframe accepts a single calc() string offset');
+
+const gInvalidOffsetTests = [
+  // Out of the [0, 1] range.
+  'calc(1.5)',
+  'calc(-0.5)',
+  'calc(infinity)',
+  // Requires an element to be resolved.
+  'calc(0.5 + 0.25 * sign(100em - 1px))',
+  'calc(0.5 * sign(1vw - 1px))',
+  'calc(0.2 * sibling-index())',
+  // Not a <number> or a <keyframe-selector>.
+  'calc(0.5px)',
+  'calc(0.5) calc(0.5)',
+];
+
+for (const input of gInvalidOffsetTests) {
+  test(t => {
+    const target = createDiv(t);
+    assert_throws_js(TypeError, () => {
+      new KeyframeEffect(target, [{ offset: input, left: '10px' }]);
+    });
+  }, `A keyframe sequence throws with the string offset '${input}'`);
+}
+
+test(t => {
+  const target = createDiv(t);
+  assert_throws_js(TypeError, () => {
+    new KeyframeEffect(target, {
+      left: ['10px', '20px'],
+      offset: ['calc(0)', 'calc(1em / 1px)'],
+    });
+  });
+}, 'A property-indexed keyframe throws with a calc() string offset that'
+   + ' requires an element to be resolved');
+
+</script>
+</body>

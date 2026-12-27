@@ -39,6 +39,7 @@ for (const inputType of inputTypes) {
 
     var copy = input.cloneNode();
     assert_equals(copy.indeterminate, true);
+    assert_equals(copy.matches(":indeterminate"), input.matches(":indeterminate"));
   }, `input[type=${inputType}] element's indeterminateness should be cloned`);
 
   test(function() {

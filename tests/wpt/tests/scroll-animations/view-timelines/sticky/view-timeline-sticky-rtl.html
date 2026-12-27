@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html id="top">
+<head>
+<meta charset="utf-8">
+<title>View timeline with sticky, inline axis, direction: rtl</title>
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#viewtimeline-interface">
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#view-timelines-ranges">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<script src="/scroll-animations/scroll-timelines/testcommon.js"></script>
+<script src="/scroll-animations/view-timelines/testcommon.js"></script>
+<style>
+
+#container {
+  direction: rtl;
+  width: 500px;
+  height: 500px;
+  overflow: auto;
+  white-space: nowrap;
+}
+.space, .pad, #sticky, #target {
+  display: inline-block;
+  vertical-align: top;
+  height: 400px;
+}
+.space {
+  width: 550px;
+  white-space: nowrap;
+}
+
+/* start-side sticky during entry */
+#sticky {
+  background: yellow;
+  position: sticky;
+  inset-inline-start: 400px;
+  width: 200px;
+}
+
+#target {
+  background: orange;
+  width: 100px;
+}
+
+</style>
+</head>
+<body>
+<div id="container"><!--
+  --><div class="space"></div><!--
+  --><div class="space"><!--
+    --><div class="pad" style="width: 150px"></div><!--
+    --><div id="sticky"><!--
+      --><div class="pad" style="width: 50px"></div><!--
+      --><div id="target"></div><!--
+    --></div><!--
+  --></div><!--
+  --><div class="space"></div><!--
+--></div>
+<script type="text/javascript">
+
+// This is the inline-axis mirror image of
+// view-timeline-sticky-offscreen-1.html: `inset-inline-start` plays the role
+// of `top` (the inline start side is physically the right side), and
+// all offsets below are measured from the right edge of the scrolled content,
+// which is where the timeline starts. Because scrollLeft is negative in a
+// right-to-left scroll container, the scroll offsets handed to the harness are
+// the negatives of these values.
+//
+// STATIC_START = scroll distance to second spacer (50px)
+//              + position of sticky element within its container (150px)
+//              + position of target within sticky element (50px)
+// STATIC_END = STATIC_START
+//            + viewport width (500px)
+//            + target width (100px)
+const STATIC_START = 250;
+const STATIC_END = 850;
+
+// This is how far the sticky element can move towards the end (left) side when
+// start-stuck.
+const ROOM_AFTER = 200;
+
+const TARGET_WIDTH = 100;
+const VIEWPORT_WIDTH = 500;
+
+// Control: the same layout without sticky positioning, so that a failure of
+// the static right-to-left mirroring can be told apart from a failure of the
+// sticky adjustment.
+const STATIC_RANGES = [
+  { rangeName: 'cover',
+    startOffset: -STATIC_START,
+    endOffset: -STATIC_END },
+  { rangeName: 'contain',
+    startOffset: -(STATIC_START + TARGET_WIDTH),
+    endOffset: -(STATIC_END - TARGET_WIDTH) },
+];
+
+for (const { rangeName, startOffset, endOffset } of STATIC_RANGES) {
+  promise_test(async t => {
+    sticky.style.position = 'static';
+    t.add_cleanup(() => {
+      sticky.style.position = '';
+    });
+    await runTimelineRangeTest(t, {
+      rangeStart: { rangeName, offset: CSS.percent(0) },
+      rangeEnd: { rangeName, offset: CSS.percent(100) },
+      startOffset,
+      endOffset,
+      axis: 'inline'
+    });
+  }, 'View timeline without sticky, inline axis, direction: rtl: ' +
+     `${rangeName}.`);
+}
+
+const STICKY_RANGES = [
+  { rangeName: 'cover',
+    startOffset: -STATIC_START,
+    endOffset: -(STATIC_END + ROOM_AFTER) },
+  { rangeName: 'contain',
+    startOffset: -(STATIC_START + ROOM_AFTER + TARGET_WIDTH),
+    endOffset: -(STATIC_END + ROOM_AFTER - TARGET_WIDTH) },
+  { rangeName: 'entry',
+    startOffset: -STATIC_START,
+    endOffset: -(STATIC_START + ROOM_AFTER + TARGET_WIDTH) },
+  { rangeName: 'entry-crossing',
+    startOffset: -STATIC_START,
+    endOffset: -(STATIC_START + ROOM_AFTER + TARGET_WIDTH) },
+  { rangeName: 'exit',
+    startOffset: -(STATIC_END + ROOM_AFTER - TARGET_WIDTH),
+    endOffset: -(STATIC_END + ROOM_AFTER) },
+  { rangeName: 'exit-crossing',
+    startOffset: -(STATIC_END + ROOM_AFTER - TARGET_WIDTH),
+    endOffset: -(STATIC_END + ROOM_AFTER) },
+];
+
+for (const { rangeName, startOffset, endOffset } of STICKY_RANGES) {
+  promise_test(async t => {
+    await runTimelineRangeTest(t, {
+      rangeStart: { rangeName, offset: CSS.percent(0) },
+      rangeEnd: { rangeName, offset: CSS.percent(100) },
+      startOffset,
+      endOffset,
+      axis: 'inline'
+    });
+  }, 'View timeline start-sticky during entry, inline axis, direction: rtl: ' +
+     `${rangeName}.`);
+}
+
+</script>
+</body>
+</html>

@@ -15,6 +15,7 @@ callback ViewTransitionUpdateCallback = Promise<any> ();
 dictionary StartViewTransitionOptions {
   ViewTransitionUpdateCallback? update = null;
   sequence<DOMString>? types = null;
+  sequence<ShadowRoot> shadowRoots = [];
 };
 
 partial interface Element {

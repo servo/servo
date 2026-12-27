@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#width-distribution">
+<link rel="help" href="https://drafts.csswg.org/css-viewport/#zoom-property">
+<meta name="assert" content="A zoomed cell that takes its width from a <col> uses the col's width, zoomed only by the col's own zoom.">
+<style>
+  table { width: 400px; border-spacing: 0; }
+  td { padding: 0; height: 10px; }
+  .content { width: 10px; height: 10px; background: green; }
+  .wrapper { display: inline-block; }
+  .wrapper table { width: auto; zoom: 2; }
+</style>
+<table title="Zoomed cell under an unzoomed col">
+  <col style="width: 50px">
+  <tr>
+    <td style="zoom: 2"></td>
+    <td data-expected-width="350"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Zoomed cell under a zoomed col">
+  <col style="width: 50px; zoom: 3">
+  <tr>
+    <td style="zoom: 2"></td>
+    <td data-expected-width="250"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Cell zoomed below 1 under an unzoomed col">
+  <col style="width: 100px">
+  <tr>
+    <td style="zoom: 0.5"></td>
+    <td data-expected-width="300"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Zoomed cell with padding under an unzoomed col: the col width is the cell's border box">
+  <col style="width: 50px">
+  <tr>
+    <td style="zoom: 2; padding: 0 5px"></td>
+    <td data-expected-width="350"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Cell inheriting zoom from its row under an unzoomed col">
+  <col style="width: 50px">
+  <tr style="zoom: 2">
+    <td></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td></td>
+    <td data-expected-width="350"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Zoomed cell under a col inheriting zoom from its colgroup">
+  <colgroup style="zoom: 3"><col style="width: 50px"></colgroup>
+  <tr>
+    <td style="zoom: 2"></td>
+    <td data-expected-width="250"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Zoomed cell with a max-width under an unzoomed col: the col width wins">
+  <col style="width: 50px">
+  <tr>
+    <td style="zoom: 2; max-width: 20px"></td>
+    <td data-expected-width="350"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Zoomed cell under a percentage col">
+  <col style="width: 25%">
+  <tr>
+    <td style="zoom: 2"></td>
+    <td data-expected-width="300"><div class="content"></div></td>
+  </tr>
+</table>
+<table title="Zoomed spanning cell under two unzoomed cols">
+  <col style="width: 50px"><col style="width: 50px">
+  <tr>
+    <td style="zoom: 2" colspan="2"></td>
+    <td data-expected-width="300"><div class="content"></div></td>
+  </tr>
+  <tr>
+    <td></td>
+    <td></td>
+    <td></td>
+  </tr>
+</table>
+<div class="wrapper" data-expected-width="120">
+  <table title="Zoomed table: the col and the cell both inherit the zoom">
+    <col style="width: 50px">
+    <tr>
+      <td></td>
+      <td><div class="content"></div></td>
+    </tr>
+  </table>
+</div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<script>
+  checkLayout("table");
+</script>

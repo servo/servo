@@ -6,7 +6,7 @@
 <link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
 <link rel="stylesheet" href="/fonts/ahem.css">
 <link rel="match" href="/css/reference/ref-filled-green-100px-square.xht">
-<meta name="assert" content="When the block-ellipsis displaces an entire line, that line contains a strut styled according to the root inline box. It does not have struts corresponding to any other open inline boxes.">
+<meta name="assert" content="A line box whose only content is a forced line break, and which gets the block overflow ellipsis, contains a strut styled according to the root inline box. It does not have struts corresponding to any other open inline boxes.">
 <style>
 .parent {
   height: 100px;
@@ -31,9 +31,9 @@
   <div class="clamp">
     XXXX
     <span class="big">
-      XX
+      XX<br>
+      <br>
       XXX
-      X
     </span>
   </div>
 </div>

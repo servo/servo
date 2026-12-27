@@ -28,7 +28,6 @@ function runTest(origin) {
   promise_test(async t => {
     const iframe = document.createElement('iframe');
     iframe.src = origin + '/webmcp/imperative/resources/iframe-caller.html';
-    iframe.allow = `tools ${origin}`;
 
     const { promise: loadPromise, resolve: resolveLoad } = Promise.withResolvers();
     iframe.onload = resolveLoad;
@@ -92,7 +91,6 @@ function runTest(origin) {
   promise_test(async t => {
     const iframe = document.createElement('iframe');
     iframe.src = origin + '/webmcp/imperative/resources/iframe-caller.html';
-    iframe.allow = `tools ${origin}`;
 
     const { promise: loadPromise, resolve: resolveLoad } = Promise.withResolvers();
     iframe.onload = resolveLoad;

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>SVG image drawn into a canvas: overflow="scroll" on the root svg element</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/render.html#OverflowAndClipProperties">
+<link rel="match" href="../struct/reftests/reference/green-100x100.html">
+<meta name="assert" content="An SVG document used as an image cannot be scrolled, so the root svg element gets no scrollbars from overflow=scroll, when the image is drawn into a canvas with drawImage().">
+<!--
+  Overlay scrollbars are not drawn until the user scrolls, so this test can only
+  fail where scrollbars are always shown.
+-->
+<style>
+  canvas { display: block; background: red; }
+</style>
+<canvas width="100" height="100"></canvas>
+<script>
+  const image = new Image();
+  image.onload = () => {
+    document.querySelector("canvas").getContext("2d").drawImage(image, 0, 0, 100, 100);
+    document.documentElement.classList.remove("reftest-wait");
+  };
+  image.src = "data:image/svg+xml," + encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' overflow='scroll'>" +
+    "<rect width='100' height='100' fill='green'/>" +
+    "</svg>");
+</script>
+</html>

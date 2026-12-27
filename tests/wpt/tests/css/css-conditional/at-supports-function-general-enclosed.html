@@ -1,0 +1,34 @@
+<!doctype html>
+<title>@supports: malformed supports functions are general-enclosed</title>
+<link rel="help" href="https://drafts.csswg.org/mediaqueries-5/#typedef-general-enclosed">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#typedef-supports-at-rule-fn">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#typedef-supports-named-feature-fn">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  function test_general_enclosed(fn) {
+    test(() => {
+      for (const condition of [fn, `not ${fn}`, `${fn} or (color: red)`, `(color: red) and ${fn}`, `(${fn})`]) {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(`@supports ${condition} {}`);
+        assert_equals(sheet.cssRules.length, 1, `@supports ${condition}`);
+      }
+    }, `@supports ${fn} is not a parse error`);
+
+    test(() => {
+      assert_false(CSS.supports(fn), fn);
+      assert_true(CSS.supports(`not ${fn}`), `not ${fn}`);
+      assert_true(CSS.supports(`${fn} or (color: red)`), `${fn} or (color: red)`);
+    }, `${fn} evaluates to false`);
+  }
+
+  test_general_enclosed("at-rule(@media @supports)");
+  test_general_enclosed("at-rule(media)");
+  test_general_enclosed("at-rule()");
+  test_general_enclosed("at-rule(@media;)");
+  test_general_enclosed("at-rule(\"@media\")");
+
+  test_general_enclosed("named-feature()");
+  test_general_enclosed("named-feature(foo bar)");
+  test_general_enclosed("named-feature(1px)");
+</script>

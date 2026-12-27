@@ -14,6 +14,8 @@ interface AnimationTrigger {
   attribute any activeRangeEnd;
 };
 
+enum AnimationTriggerBehavior { "once", "repeat", "alternate", "state" };
+
 dictionary AnimationTriggerOptions {
   AnimationTimeline? timeline;
   AnimationTriggerBehavior? behavior = "once";
@@ -23,4 +25,20 @@ dictionary AnimationTriggerOptions {
   (TimelineRangeOffset or CSSNumericValue or CSSKeywordValue or DOMString) activeRangeEnd = "auto";
 };
 
-enum AnimationTriggerBehavior { "once", "repeat", "alternate", "state" };
+[Exposed=Window]
+interface TimelineTriggerRange {
+  constructor(optional TimelineTriggerRangeOptions options = {});
+  attribute AnimationTimeline? timeline;
+  attribute any activationRangeStart;
+  attribute any activationRangeEnd;
+  attribute any activeRangeStart;
+  attribute any activeRangeEnd;
+};
+
+dictionary TimelineTriggerRangeOptions {
+  AnimationTimeline? timeline;
+  (DOMString or TimelineRangeOffset) activationRangeStart = "normal";
+  (DOMString or TimelineRangeOffset) activationRangeEnd = "normal";
+  (DOMString or TimelineRangeOffset) activeRangeStart = "auto";
+  (DOMString or TimelineRangeOffset) activeRangeEnd = "auto";
+};

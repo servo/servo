@@ -1,0 +1,56 @@
+<!doctype html>
+<title>Evaluation of range style queries with negative values</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#container-rule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/cq-testcommon.js"></script>
+<style>
+  #container {
+    --applied: false;
+    --x: -1;
+  }
+</style>
+<div id=container>
+  <div id=inner></div>
+</div>
+<script>
+  setup(() => assert_implements_size_container_queries());
+
+  function test_query(query, expected) {
+    test((t) => {
+      let style = document.createElement('style');
+      t.add_cleanup(() => { style.remove(); });
+      style.innerText = `@container ${query} { #inner { --applied:true; } }`;
+      let cs = getComputedStyle(inner);
+      assert_equals(cs.getPropertyValue('--applied'), 'false');
+      document.head.append(style);
+      assert_equals(cs.getPropertyValue('--applied'), expected.toString());
+    }, query);
+  }
+
+  test_query('style(-1 = -1)', true);
+  test_query('style(-1 = -2)', false);
+  test_query('style(-1 > -2)', true);
+  test_query('style(-1 >= -2)', true);
+  test_query('style(-1 >= -1)', true);
+  test_query('style(-1 < -2)', false);
+  test_query('style(-1 <= -2)', false);
+  test_query('style(-1 < -1)', false);
+  test_query('style(-2 < -1)', true);
+  test_query('style(-1px = -1px)', true);
+  test_query('style(-0.5 = -0.5)', true);
+  test_query('style(calc(0 - 1) = calc(0 - 1))', true);
+  test_query('style(-1 < 0)', true);
+  test_query('style(0 > -1)', true);
+
+  test_query('style(-3 <= -2 <= -1)', true);
+  test_query('style(-1 >= -2 >= -3)', true);
+  test_query('style(-1 <= -2 <= -3)', false);
+  test_query('style(-1 <= -2 <= 1)', false);
+  test_query('style(5 >= -3 >= -1)', false);
+
+  // --x is -1 on the container.
+  test_query('style(--x = -1)', true);
+  test_query('style(--x >= -1)', true);
+  test_query('style(--x <= -2)', false);
+</script>

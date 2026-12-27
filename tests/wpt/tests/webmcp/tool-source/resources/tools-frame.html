@@ -2,24 +2,57 @@
 <title>WebMCP ToolSource test frame</title>
 <script>
 // Registers the comma-separated tools in the `tools` query parameter, exposed
-// to the origins in `exposedTo`, tells the parent (or opener) when they're
+// to the origins in `exposedToOrigins`, tells the parent (or opener) when they're
 // registered, and then follows the commands that it posts. Replies to each
-// command with its `id` and, for some commands, a `result`. Also tells the
-// parent about the `toolactivated` and `toolcancel` events fired at
-// `window.toolManager`.
+// command with its `id` and, for some commands, a `result`.
 //
-// A tool returns its name and the JSON of its input, except that tools whose
-// name starts with "pending" never settle, and tools whose name starts with
-// "return" return their input's `value`.
+// What a tool does depends on its name:
+//  - "pending*": never settles. Tells the parent (or opener) with a
+//    `toolStarted` message when it starts executing, and with a `toolAborted`
+//    message when its execution's signal is aborted.
+//  - "return*": returns its input's `value`.
+//  - "structured*": has no natural language properties, so `Tool.execute()`
+//    structured-clones its input and result; returns its input.
+//  - "structured_file_handle": as above, but returns a FileSystemFileHandle of
+//    this origin, which only clones to a same-origin caller.
+//  - "structured_wasm_module": as above, but returns a WebAssembly.Module,
+//    which only clones within this agent cluster.
+//  - anything else: returns its name and the JSON of its input.
 const controllers = new Map();
 
-async function registerTool(name, exposedTo) {
+async function registerTool(name, exposedToOrigins) {
   const controller = new AbortController();
   controllers.set(name, controller);
+  if (name.startsWith('structured')) {
+    const execute = name === 'structured_file_handle'
+        ? async () => {
+            const root = await navigator.storage.getDirectory();
+            const handle = await root.getFileHandle('result.txt', {create: true});
+            // The handle stays cloneable after the file is removed.
+            await root.removeEntry('result.txt');
+            return {handle};
+          }
+        : name === 'structured_wasm_module'
+        ? () => ({module: new WebAssembly.Module(new Uint8Array(
+              [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]))})
+        : input => input;
+    await window.toolManager.registerTool({
+      name,
+      execute,
+      exposedToOrigins,
+      signal: controller.signal,
+    });
+    return;
+  }
   await window.toolManager.registerTool({
     name,
-    execute: input => {
+    execute: (input, {signal}) => {
       if (name.startsWith('pending')) {
+        const creator = opener ?? parent;
+        signal.addEventListener('abort', () => {
+          creator.postMessage({action: 'toolAborted', name}, '*');
+        });
+        creator.postMessage({action: 'toolStarted', name}, '*');
         return new Promise(() => {});
       }
       if (name.startsWith('return')) {
@@ -32,18 +65,8 @@ async function registerTool(name, exposedTo) {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-  }, {exposedTo, signal: controller.signal});
-}
-
-for (const type of ['toolactivated', 'toolcancel']) {
-  window.toolManager.addEventListener(type, e => {
-    parent.postMessage({
-      action: 'toolEvent',
-      type: e.type,
-      toolName: e.toolName,
-      isTrusted: e.isTrusted,
-      targetIsToolManager: e.target === window.toolManager,
-    }, '*');
+    exposedToOrigins,
+    signal: controller.signal,
   });
 }
 
@@ -73,7 +96,7 @@ window.onmessage = async e => {
   let result;
   try {
     if (action === 'register') {
-      await registerTool(e.data.name, e.data.exposedTo ?? []);
+      await registerTool(e.data.name, e.data.exposedToOrigins ?? []);
     } else if (action === 'unregister') {
       controllers.get(e.data.name).abort();
       controllers.delete(e.data.name);
@@ -103,9 +126,9 @@ window.onmessage = async e => {
 };
 
 const params = new URLSearchParams(location.search);
-const exposedTo = params.getAll('exposedTo');
+const exposedToOrigins = params.getAll('exposedToOrigins');
 Promise.all((params.get('tools') ?? '').split(',').filter(n => n).map(
-    name => registerTool(name, exposedTo))).then(() => {
+    name => registerTool(name, exposedToOrigins))).then(() => {
   // Tell the parent (or opener) that the tools are registered.
   (opener ?? parent).postMessage({action: 'toolsFrameReady'}, '*');
 });

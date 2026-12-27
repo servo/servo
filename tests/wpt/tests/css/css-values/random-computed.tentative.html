@@ -465,6 +465,7 @@ test_random_computed_value_has_fixed('translate', 'random(fixed random(-2, -1), 
 test_random_computed_value('color', 'rgb(random(30, 10) random(60, 10) random(90, 10))', 'rgb(30, 60, 90)');
 test_random_computed_value('color', 'rgb(from blue random(51, 10) random(g + 51, g) random(b, b))', 'color(srgb 0.2 0.2 1)');
 test_random_computed_value('color', 'color-mix(in srgb, rgb(random(30, 10) 0 0), rgb(random(21, 10) 0 0))', 'color(srgb 0.1 0 0)');
+test_random_computed_value('color', 'color-mix(in srgb, red random(25%, 10%), blue)', 'color(srgb 0.25 0 0.75)');
 test_random_computed_value('math-depth', 'add(random(30, 10))', '30');
 test_random_computed_value('view-transition-name', 'ident("myident" random(30, 10))', 'myident30');
 test_random_computed_value('background-image', 'image-set(url("http://does-not-exist.test/image.png") calc(random(fixed 0.3, 0, 10) * 1x))', 'image-set(url("http://does-not-exist.test/image.png") 3dppx)');

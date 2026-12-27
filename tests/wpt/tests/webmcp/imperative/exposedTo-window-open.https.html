@@ -19,7 +19,6 @@ promise_test(async t => {
   // Frame B exposes to A. Parent A can view, but opened window cannot.
   const iframe_b = document.createElement('iframe');
   iframe_b.src = origin_b + '/webmcp/imperative/resources/iframe-register-tool.html';
-  iframe_b.allow = 'tools *';
 
   const load_promise = new Promise(resolve => iframe_b.onload = resolve);
   document.body.appendChild(iframe_b);

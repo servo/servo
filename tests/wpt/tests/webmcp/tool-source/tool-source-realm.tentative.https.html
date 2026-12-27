@@ -15,9 +15,11 @@ promise_test(async t => {
                                           iframe.contentWindow.ToolSource);
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  await window.toolManager.registerTool(
-      {name: 'own', execute: () => 'result'},
-      {signal: controller.signal});
+  await window.toolManager.registerTool({
+    name: 'own',
+    execute: () => 'result',
+    signal: controller.signal,
+  });
   const tools = await recorder.nextUpdate();
   assert_array_equals(toolNames(tools), ['own']);
   assert_equals(Object.getPrototypeOf(tools), iframe.contentWindow.Array.prototype,

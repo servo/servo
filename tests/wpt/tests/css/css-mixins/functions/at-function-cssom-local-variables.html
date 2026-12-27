@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<title>CSS Custom Functions: setting the local variables of a function body from the CSSOM</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#cssom">
+<link rel="help" href="https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-setproperty">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="style">
+  @function --f() {
+    --x: 1px;
+    result: var(--x);
+  }
+  #target {
+    width: --f();
+  }
+</style>
+<div id="target"></div>
+<script>
+  function functionBodyStyle(text) {
+    const sheet = new CSSStyleSheet();
+    sheet.insertRule(text);
+    let rule = sheet.cssRules[0];
+    while (!rule.style)
+      rule = rule.cssRules[0];
+    return rule.style;
+  }
+
+  const bodies = [
+    ['a function body', '@function --f() { --x: 1px; }'],
+    ['a conditional function body', '@function --f() { @supports (width: 1px) { --x: 1px; } }'],
+  ];
+
+  for (const [body, text] of bodies) {
+    test(() => {
+      const style = functionBodyStyle(text);
+      style.setProperty('--y', '2px');
+      assert_equals(style.getPropertyValue('--y'), '2px');
+      assert_equals(style.getPropertyPriority('--y'), '');
+      assert_equals(style.cssText, '--x: 1px; --y: 2px;');
+    }, `setProperty() adds a local variable to ${body}`);
+
+    test(() => {
+      const style = functionBodyStyle(text);
+      style.setProperty('--x', '3px');
+      assert_equals(style.getPropertyValue('--x'), '3px');
+      assert_equals(style.cssText, '--x: 3px;');
+    }, `setProperty() changes a local variable of ${body}`);
+
+    test(() => {
+      const style = functionBodyStyle(text);
+      assert_equals(style.removeProperty('--x'), '1px');
+      assert_equals(style.getPropertyValue('--x'), '');
+      assert_equals(style.cssText, '');
+    }, `removeProperty() removes a local variable of ${body}`);
+
+    test(() => {
+      const style = functionBodyStyle(text);
+      style.setProperty('--x', '');
+      assert_equals(style.getPropertyValue('--x'), '');
+      assert_equals(style.cssText, '');
+    }, `setProperty() with an empty value removes a local variable of ${body}`);
+  }
+
+  test(() => {
+    const style = document.getElementById('style').sheet.cssRules[0].cssRules[0].style;
+    assert_equals(getComputedStyle(document.getElementById('target')).width, '1px');
+    style.setProperty('--x', '3px');
+    assert_equals(getComputedStyle(document.getElementById('target')).width, '3px');
+  }, 'The result of a function uses the local variables set from the CSSOM');
+</script>

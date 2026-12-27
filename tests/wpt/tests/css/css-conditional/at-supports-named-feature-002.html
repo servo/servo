@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<title>CSS Conditional Test: @supports named-feature(single-axis-scroll-container)</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#support-definition-named-features">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#overflow-control">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/12289">
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<style>
+#target {
+  position: relative; /* so z-index works */
+}
+#scroller {
+  overflow-x: auto;
+  overflow-y: clip;
+}
+</style>
+<style id="s"></style>
+
+<div id="target"></div>
+<div id="scroller"></div>
+
+<script>
+
+let gGlobalCounter = 0;
+
+function test_supports_condition(condition, expected) {
+  test(() => {
+    ++gGlobalCounter;
+    document.getElementById("s").textContent = `
+      @supports ${condition} {
+        #target {
+          z-index: ${gGlobalCounter};
+        }
+      }
+    `;
+    assert_equals(getComputedStyle(document.getElementById("target")).zIndex,
+                  expected ? "" + gGlobalCounter : "auto");
+  }, `@supports ${condition} should be ${expected}`);
+}
+
+// Without single-axis scroll containers, clip computes to hidden when the
+// other axis is a scroll container.
+const is_single_axis_scroll_container_supported =
+  getComputedStyle(document.getElementById("scroller")).overflowY == "clip";
+
+test_supports_condition("named-feature(single-axis-scroll-container)", is_single_axis_scroll_container_supported);
+test_supports_condition("named-feature( single-axis-scroll-container )", is_single_axis_scroll_container_supported);
+test_supports_condition("not named-feature(single-axis-scroll-container)", !is_single_axis_scroll_container_supported);
+
+test(() => {
+  assert_equals(CSS.supports("named-feature(single-axis-scroll-container)"), is_single_axis_scroll_container_supported);
+}, "CSS.supports() agrees with @supports");
+
+</script>

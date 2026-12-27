@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<meta charset="utf-8" />
+<title>Event Timing: discrete pointer events populate target without pointer listeners</title>
+<button id="target">Click me</button>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/event-timing-test-utils.js"></script>
+<script>
+  promise_test(async t => {
+    assert_implements(window.PerformanceEventTiming, 'Event Timing is not supported.');
+    assert_implements(window.EventCounts, 'EventCounts is not supported.');
+
+    const target = document.getElementById('target');
+
+    // Register only mouse listeners (no pointer listeners anywhere on the page)
+    // to block briefly so pointerdown and pointerup exceed durationThreshold.
+    const onMouseDown = () => mainThreadBusy(40);
+    const onMouseUp = () => {
+      mainThreadBusy(40);
+      target.textContent = 'Clicked';
+    };
+    target.addEventListener('mousedown', onMouseDown, {once: true});
+    target.addEventListener('mouseup', onMouseUp, {once: true});
+    t.add_cleanup(() => {
+      target.removeEventListener('mousedown', onMouseDown);
+      target.removeEventListener('mouseup', onMouseUp);
+    });
+
+    let firstInput = null;
+    let pointerdownEntry = null;
+    let pointerupEntry = null;
+
+    const observed = new Promise(resolve => {
+      const checkDone = () => {
+        if (firstInput && pointerdownEntry && pointerupEntry) {
+          resolve();
+        }
+      };
+
+      const firstInputObserver = new PerformanceObserver(list => {
+        const entries = list.getEntries();
+        if (entries.length > 0 && !firstInput) {
+          firstInput = entries[0];
+          firstInputObserver.disconnect();
+          checkDone();
+        }
+      });
+      firstInputObserver.observe({type: 'first-input', buffered: true});
+      t.add_cleanup(() => firstInputObserver.disconnect());
+
+      const eventObserver = new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) {
+          if (entry.name === 'pointerdown' && !pointerdownEntry) {
+            pointerdownEntry = entry;
+          } else if (entry.name === 'pointerup' && !pointerupEntry) {
+            pointerupEntry = entry;
+          }
+        }
+        checkDone();
+      });
+      eventObserver.observe({type: 'event', durationThreshold: 16, buffered: true});
+      t.add_cleanup(() => eventObserver.disconnect());
+    });
+
+    await afterNextPaint();
+    await click(target);
+    await observed;
+
+    assert_equals(firstInput.name, 'pointerdown',
+        'first-input should be pointerdown');
+    assert_equals(firstInput.target, target,
+        'first-input.target should be populated without pointer listeners');
+    assert_greater_than(firstInput.interactionId, 0,
+        'first-input should have a non-zero interactionId');
+
+    assert_equals(pointerdownEntry.target, target,
+        'pointerdown.target should be populated without pointer listeners');
+    assert_equals(pointerdownEntry.interactionId, firstInput.interactionId,
+        'pointerdown should share interactionId with first-input');
+
+    assert_equals(pointerupEntry.target, target,
+        'pointerup.target should be populated without pointer listeners');
+    assert_equals(pointerupEntry.interactionId, firstInput.interactionId,
+        'pointerup should share interactionId with first-input');
+
+    assert_equals(performance.eventCounts.get('pointerdown'), 1,
+        'eventCounts should count pointerdown without pointer listeners');
+    assert_equals(performance.eventCounts.get('pointerup'), 1,
+        'eventCounts should count pointerup without pointer listeners');
+  }, 'Event Timing populates target and interactionId for pointerdown and pointerup without pointer listeners');
+</script>

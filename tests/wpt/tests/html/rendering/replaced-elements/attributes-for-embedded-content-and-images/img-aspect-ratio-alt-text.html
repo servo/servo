@@ -1,5 +1,5 @@
 <!doctype html>
-<title>The width and height attributes do not give an aspect ratio to an image that renders alt text</title>
+<title>An image that renders alt text is not given a square aspect ratio</title>
 <link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#images-3">
 <link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
 <script src="/resources/testharness.js"></script>
@@ -8,7 +8,7 @@
   #grid {
     display: grid;
     width: 420px;
-    height: 200px;
+    height: 236.25px;
   }
   #grid > img {
     width: 100%;
@@ -35,7 +35,7 @@ onload = () => {
   test(() => {
     let rect = document.getElementById("grid-item").getBoundingClientRect();
     assert_equals(rect.width, 420, "inline size fills the grid area");
-    assert_equals(rect.height, 200, "block size fills the grid area and does not overflow it");
+    assert_equals(rect.height, 236.25, "block size fills the grid area and does not overflow it");
   }, "An error image with alt text and height:100% fills its definite grid area");
 
   test(() => {

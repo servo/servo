@@ -32,7 +32,6 @@ function loadIframe(iframe, url) {
 
 async function createIframe(t, url) {
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools *';
   document.body.append(iframe);
   t.add_cleanup(() => iframe.remove());
   await loadIframe(iframe, url);

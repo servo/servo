@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CORS checks for cross-origin preloads with as=fetch</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/links.html#link-type-preload">
+<link rel="help" href="https://fetch.spec.whatwg.org/#cors-check">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// Link ID, crossorigin mode, response headers, expected event.
+const cases = [
+  ["anon-star", "anonymous", "ACAO:*", "load"],
+  ["anon-star-creds", "anonymous", "ACAO:* and ACAC:true", "load"],
+  ["anon-origin", "anonymous", "ACAO:origin only", "load"],
+  ["anon-origin-creds", "anonymous", "ACAO:origin and ACAC:true", "load"],
+  ["anon-none", "anonymous", "no CORS headers", "error"],
+  ["creds-star", "use-credentials", "ACAO:*", "error"],
+  ["creds-star-creds", "use-credentials", "ACAO:* and ACAC:true", "error"],
+  ["creds-origin", "use-credentials", "ACAO:origin only", "error"],
+  ["creds-origin-creds", "use-credentials", "ACAO:origin and ACAC:true", "load"],
+  ["creds-none", "use-credentials", "no CORS headers", "error"],
+];
+
+function checkEvent(source, mode, headers, expected) {
+  const t = async_test(`${source} preload crossorigin=${mode} with ${headers} fires ${expected}`);
+  return t.step_func_done(event => assert_equals(event.type, expected));
+}
+
+// Listen before parsing the links. Neither load nor error bubbles.
+const markupHandlers = new Map();
+for (const [id, mode, headers, expected] of cases) {
+  markupHandlers.set(id, checkEvent("Markup", mode, headers, expected));
+}
+function handleMarkupEvent(event) {
+  markupHandlers.get(event.target.id)?.(event);
+}
+document.addEventListener("load", handleMarkupEvent, true);
+document.addEventListener("error", handleMarkupEvent, true);
+</script>
+
+<link id="anon-star" rel="preload" as="fetch" crossorigin="anonymous"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=anon-star&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,*)">
+<link id="anon-star-creds" rel="preload" as="fetch" crossorigin="anonymous"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=anon-star-creds&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,*)|header(Access-Control-Allow-Credentials,true)">
+<link id="anon-origin" rel="preload" as="fetch" crossorigin="anonymous"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=anon-origin&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,{{location[server]}})">
+<link id="anon-origin-creds" rel="preload" as="fetch" crossorigin="anonymous"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=anon-origin-creds&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,{{location[server]}})|header(Access-Control-Allow-Credentials,true)">
+<link id="anon-none" rel="preload" as="fetch" crossorigin="anonymous"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=anon-none&amp;pipe=header(Cache-Control,no-store)">
+
+<link id="creds-star" rel="preload" as="fetch" crossorigin="use-credentials"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=creds-star&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,*)">
+<link id="creds-star-creds" rel="preload" as="fetch" crossorigin="use-credentials"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=creds-star-creds&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,*)|header(Access-Control-Allow-Credentials,true)">
+<link id="creds-origin" rel="preload" as="fetch" crossorigin="use-credentials"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=creds-origin&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,{{location[server]}})">
+<link id="creds-origin-creds" rel="preload" as="fetch" crossorigin="use-credentials"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=creds-origin-creds&amp;pipe=header(Cache-Control,no-store)|header(Access-Control-Allow-Origin,{{location[server]}})|header(Access-Control-Allow-Credentials,true)">
+<link id="creds-none" rel="preload" as="fetch" crossorigin="use-credentials"
+      href="http://{{hosts[alt][]}}:{{ports[http][0]}}/preload/resources/green.png?case=creds-none&amp;pipe=header(Cache-Control,no-store)">
+
+<script>
+for (const [id, mode, headers, expected] of cases) {
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "fetch";
+  link.crossOrigin = mode;
+  link.onload = link.onerror = checkEvent("Dynamic", mode, headers, expected);
+  // Request the same response without reusing the markup preload.
+  link.href = document.getElementById(id).href + "&dynamic";
+  document.body.appendChild(link);
+}
+</script>
+</body>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html id="top">
+<head>
+<meta charset="utf-8">
+<title>View timeline with sticky and a non-auto view timeline inset</title>
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#viewtimeline-interface">
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#view-timelines-ranges">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<script src="/scroll-animations/scroll-timelines/testcommon.js"></script>
+<script src="/scroll-animations/view-timelines/testcommon.js"></script>
+<style>
+
+#container {
+  height: 500px;
+  overflow: auto;
+}
+.space {
+  height: 550px;
+}
+
+/* top-sticky during entry */
+.stickycase {
+  background: yellow;
+  position: sticky;
+  top: 400px;
+  height: 200px;
+}
+
+#target {
+  position: relative;
+  top: 50px;
+  background: orange;
+  height: 100px;
+}
+
+</style>
+</head>
+<body>
+<div id="container">
+  <div class="space"></div>
+  <div class="space">
+    <div style="height: 150px"></div>
+    <div id="sticky" class="stickycase">
+      <div id="target">Subject</div>
+    </div>
+  </div>
+  <div class="space"></div>
+</div>
+<script type="text/javascript">
+
+// Same geometry as view-timeline-sticky-offscreen-1.html, but with a non-auto
+// view timeline inset, which shrinks the view progress visibility range to
+// [INSET_START, VIEWPORT_HEIGHT - INSET_END] within the scrollport.
+//
+// STATIC_START = scroll distance to second spacer (50px)
+//              + position of sticky element within its container (150px)
+//              + position of target within sticky element (50px)
+// STATIC_END = STATIC_START
+//            + viewport height (500px)
+//            + target height (100px)
+const STATIC_START = 250;
+const STATIC_END = 850;
+
+// This is how far the sticky element can move downwards when top-stuck.
+const ROOM_BELOW = 200;
+
+const TARGET_HEIGHT = 100;
+const VIEWPORT_HEIGHT = 500;
+
+const INSET_START = 50;
+const INSET_END = 100;
+
+// The four scroll offsets at which an edge of the (unstuck) subject would
+// coincide with an edge of the view progress visibility range. The sticky
+// element becomes top-stuck at scroll offset 300, so every one of these is
+// inside the stuck range and gains ROOM_BELOW. Note in particular that
+// SUBJECT_START_AT_VIEW_END is 350, i.e. the inset pushes it past the point at
+// which the element sticks: the inset has to be applied before solving for the
+// scroll offset, not after.
+const SUBJECT_START_AT_VIEW_END = STATIC_START + INSET_END;         // 350
+const SUBJECT_END_AT_VIEW_START = STATIC_END - INSET_START;         // 800
+const SUBJECT_START_AT_VIEW_START =
+    SUBJECT_END_AT_VIEW_START - TARGET_HEIGHT;                      // 700
+const SUBJECT_END_AT_VIEW_END =
+    SUBJECT_START_AT_VIEW_END + TARGET_HEIGHT;                      // 450
+
+// runTimelineRangeTest() replaces the timeline options wholesale, so drive
+// runTimelineBoundsTest() directly in order to combine a named range with an
+// inset.
+async function runInsetRangeTest(t, options) {
+  options.timeline = {
+    axis: options.axis,
+    inset: options.inset
+  };
+  options.animation = {
+    rangeStart: options.rangeStart,
+    rangeEnd: options.rangeEnd
+  };
+  options.timing = {
+    // Set fill to accommodate floating point precision errors at the
+    // endpoints.
+    fill: 'both'
+  };
+  return runTimelineBoundsTest(t, options,
+                               `${options.rangeStart.rangeName} with inset`);
+}
+
+const RANGES = [
+  { rangeName: 'cover',
+    startOffset: SUBJECT_START_AT_VIEW_END + ROOM_BELOW,
+    endOffset: SUBJECT_END_AT_VIEW_START + ROOM_BELOW },
+  { rangeName: 'contain',
+    startOffset: SUBJECT_END_AT_VIEW_END + ROOM_BELOW,
+    endOffset: SUBJECT_START_AT_VIEW_START + ROOM_BELOW },
+  { rangeName: 'entry',
+    startOffset: SUBJECT_START_AT_VIEW_END + ROOM_BELOW,
+    endOffset: SUBJECT_END_AT_VIEW_END + ROOM_BELOW },
+  { rangeName: 'entry-crossing',
+    startOffset: SUBJECT_START_AT_VIEW_END + ROOM_BELOW,
+    endOffset: SUBJECT_END_AT_VIEW_END + ROOM_BELOW },
+  { rangeName: 'exit',
+    startOffset: SUBJECT_START_AT_VIEW_START + ROOM_BELOW,
+    endOffset: SUBJECT_END_AT_VIEW_START + ROOM_BELOW },
+  { rangeName: 'exit-crossing',
+    startOffset: SUBJECT_START_AT_VIEW_START + ROOM_BELOW,
+    endOffset: SUBJECT_END_AT_VIEW_START + ROOM_BELOW },
+];
+
+// Percentages resolve against the scrollport size, so 10%/20% of 500px is the
+// same inset as the px based one.
+const INSETS = [
+  { unit: 'px', inset: () => [ CSS.px(INSET_START), CSS.px(INSET_END) ] },
+  { unit: 'percent', inset: () => [ CSS.percent(10), CSS.percent(20) ] },
+];
+
+for (const { unit, inset } of INSETS) {
+  for (const { rangeName, startOffset, endOffset } of RANGES) {
+    promise_test(async t => {
+      await runInsetRangeTest(t, {
+        inset: inset(),
+        rangeStart: { rangeName, offset: CSS.percent(0) },
+        rangeEnd: { rangeName, offset: CSS.percent(100) },
+        startOffset,
+        endOffset,
+        axis: 'block'
+      });
+    }, `View timeline top-sticky during entry, with a ${unit} based inset: ` +
+       `${rangeName}.`);
+  }
+}
+
+</script>
+</body>
+</html>

@@ -46,7 +46,9 @@ async_test(t => {
     t.step_timeout(() => t.done(), 0);
   });
   const bubbling = t.step_func(e => {
-    assert_not_equals(e.data, data, 'stopPropagation in the capture handler should have canceled this bubble handler.');
+    if (e.data === data) {
+      assert_unreached('stopPropagation in the capture handler should have canceled this bubble handler.');
+    }
   });
 
   window.addEventListener('message', capturing, { capture: true });

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Inertness propagates to descendants using custom properties</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/interaction.html#inert">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  :root { --fg: green; }
+  #target { color: var(--fg); }
+</style>
+<div id="wrapper">
+  <button id="target">button</button>
+</div>
+<script>
+test(function() {
+  target.focus();
+  assert_equals(document.activeElement, target, "focusable before inert");
+  target.blur();
+
+  wrapper.inert = true;
+  this.add_cleanup(() => { wrapper.inert = false; });
+  target.focus();
+  assert_not_equals(document.activeElement, target, "not focusable when inert");
+
+  wrapper.inert = false;
+  target.focus();
+  assert_equals(document.activeElement, target, "focusable after inert removed");
+  target.blur();
+}, "Inert attribute propagates to descendants using var()");
+</script>

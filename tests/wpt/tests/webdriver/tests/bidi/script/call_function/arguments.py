@@ -98,3 +98,21 @@ async def test_local_value(bidi_session, top_context, argument, expected_type):
     )
 
     recursive_compare(argument, result)
+
+
+@pytest.mark.parametrize("value", [
+    "+275760-09-13T00:00:00.001Z",
+    "-271821-04-19T23:59:59.999Z",
+    "+275760-09-13T00:00:00.000-01:00",
+    "-271821-04-20T00:00:00.000+01:00",
+], ids=["after", "before", "after with offset", "before with offset"])
+async def test_date_outside_time_value_range(bidi_session, top_context, value):
+    # A string in the Date Time String Format gives Construct(Date, value), which is an invalid date when the time value
+    # is out of range.
+    result = await bidi_session.script.call_function(
+        function_declaration="(date) => [date instanceof Date, Number.isNaN(date.getTime())]",
+        arguments=[{"type": "date", "value": value}],
+        await_promise=False,
+        target=ContextTarget(top_context["context"]),
+    )
+    assert result == {"type": "array", "value": [{"type": "boolean", "value": True}, {"type": "boolean", "value": True}]}

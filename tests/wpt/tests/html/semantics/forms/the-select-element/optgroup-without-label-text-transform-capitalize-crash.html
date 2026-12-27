@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+<meta charset="utf-8">
+<title>Painting a list box optgroup without a label under text-transform: capitalize must not crash</title>
+<style>
+.capitalized {
+    text-transform: capitalize;
+}
+</style>
+</head>
+<body>
+<select class="capitalized" multiple>
+    <optgroup></optgroup>
+</select>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</body>
+</html>

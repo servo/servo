@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: Tool.execute() structured-clones the input and result of tools without natural language properties</title>
+<link rel="help" href="https://webmachinelearning.github.io/webmcp/#dom-tool-execute">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/tool-source-helpers.js"></script>
+<body>
+<script>
+'use strict';
+
+const {HTTPS_NOTSAMESITE_ORIGIN} = get_host_info();
+let toolCount = 0;
+
+// Resolves with the `Tool` called `name` that `recorder`'s `ToolSource`
+// exposes to this document. `recorder` must have been created before the tool
+// was registered. Earlier updates can report another test's tool being
+// unregistered.
+async function toolFromSource(recorder, name) {
+  while (true) {
+    const tool = (await recorder.nextUpdate()).find(tool => tool.name === name);
+    if (tool) {
+      return tool;
+    }
+  }
+}
+
+// Registers a tool that runs `execute` with `win`'s `ToolManager`, unregistering
+// it when `t` finishes, and returns the `Tool` that a `ToolSource` of `win`
+// exposes for it. The tool has no natural language properties, unless
+// `naturalLanguageProperties` is given.
+async function registerTool(t, execute, {win = window,
+                                         naturalLanguageProperties} = {}) {
+  const name = `tool_${++toolCount}`;
+  const recorder = new ToolSourceRecorder(t, win);
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await win.toolManager.registerTool({
+    name,
+    execute,
+    naturalLanguageProperties,
+    signal: controller.signal,
+  });
+  return toolFromSource(recorder, name);
+}
+
+// Adds a cross-site test frame that registers `name`, and returns its `Tool`.
+async function addCrossSiteTool(t, name) {
+  const iframe = document.createElement('iframe');
+  iframe.allow = 'tools *';
+  iframe.src = toolsFrameUrl(HTTPS_NOTSAMESITE_ORIGIN, [name], [self.origin]);
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  const recorder = new ToolSourceRecorder(
+      t, iframe.contentWindow, {fromOrigins: [HTTPS_NOTSAMESITE_ORIGIN]});
+  return toolFromSource(recorder, name);
+}
+
+// Returns an object of values that structured cloning preserves, but JSON
+// doesn't.
+function makeRichValue() {
+  const cyclic = {name: 'cyclic'};
+  cyclic.self = cyclic;
+  return {
+    date: new Date(0),
+    map: new Map([['a', 1]]),
+    set: new Set(['b']),
+    regexp: /c+/gi,
+    bigint: 1n,
+    undef: undefined,
+    nan: NaN,
+    buffer: new Uint8Array([1, 2, 3]).buffer,
+    bytes: new Uint8Array([4, 5]),
+    cyclic,
+  };
+}
+
+// Asserts that `actual` is a structured clone of `makeRichValue()`, created in
+// the realm of `win`.
+function assertRichValue(actual, win = window) {
+  assert_equals(Object.getPrototypeOf(actual), win.Object.prototype,
+                'the object is from the expected realm');
+  assert_equals(Object.getPrototypeOf(actual.date), win.Date.prototype, 'date');
+  assert_equals(actual.date.getTime(), 0, 'date value');
+  assert_equals(Object.getPrototypeOf(actual.map), win.Map.prototype, 'map');
+  assert_equals(actual.map.size, 1, 'map size');
+  assert_equals(actual.map.get('a'), 1, 'map entry');
+  assert_equals(Object.getPrototypeOf(actual.set), win.Set.prototype, 'set');
+  assert_true(actual.set.has('b'), 'set entry');
+  assert_equals(Object.getPrototypeOf(actual.regexp), win.RegExp.prototype,
+                'regexp');
+  assert_equals(actual.regexp.source, 'c+', 'regexp source');
+  assert_equals(actual.regexp.flags, 'gi', 'regexp flags');
+  assert_equals(actual.bigint, 1n, 'bigint');
+  assert_true('undef' in actual, 'undefined members are kept');
+  assert_equals(actual.undef, undefined, 'undefined member');
+  assert_true(Number.isNaN(actual.nan), 'NaN');
+  assert_equals(Object.getPrototypeOf(actual.buffer),
+                win.ArrayBuffer.prototype, 'ArrayBuffer');
+  assert_array_equals(new Uint8Array(actual.buffer), [1, 2, 3],
+                      'ArrayBuffer contents');
+  assert_equals(Object.getPrototypeOf(actual.bytes), win.Uint8Array.prototype,
+                'typed array');
+  assert_array_equals(actual.bytes, [4, 5], 'typed array contents');
+  assert_equals(actual.cyclic.self, actual.cyclic, 'cycles are kept');
+}
+
+promise_test(async t => {
+  let received;
+  const tool = await registerTool(t, input => { received = input; });
+  const input = makeRichValue();
+  await tool.execute(input);
+  assert_not_equals(received, input, 'the tool gets a copy');
+  assert_not_equals(received.map, input.map, 'nested values are copies');
+  assertRichValue(received);
+}, 'execute() structured-clones the input');
+
+promise_test(async t => {
+  const value = makeRichValue();
+  const tool = await registerTool(t, () => value);
+  const actual = await tool.execute({});
+  assert_not_equals(actual, value, 'the caller gets a copy');
+  assertRichValue(actual);
+}, 'execute() resolves with a structured clone of the result');
+
+const kPrimitiveResults = [
+  // Tools with natural language properties resolve with null for these, since
+  // JSON can't represent them.
+  {description: 'undefined', result: undefined},
+  {description: 'NaN', result: NaN},
+  {description: 'a BigInt', result: 2n},
+  {description: 'null', result: null},
+  {description: 'a string', result: 'hello'},
+];
+
+for (const {description, result} of kPrimitiveResults) {
+  promise_test(async t => {
+    const tool = await registerTool(t, () => result);
+    const actual = await tool.execute({});
+    assert_true(Object.is(actual, result), `resolves with ${String(result)}`);
+  }, `execute() resolves with ${description} for a tool that returns it`);
+}
+
+promise_test(async t => {
+  let received;
+  const tool = await registerTool(t, input => { received = input; });
+  await tool.execute();
+  assert_equals(typeof received, 'object');
+  assert_array_equals(Object.keys(received), []);
+}, 'execute() without input passes an empty object');
+
+promise_test(async t => {
+  const tool = await registerTool(t, async input => {
+    assert_true(input.blob instanceof Blob, 'the input has a Blob');
+    return new Blob([`${await input.blob.text()} world`],
+                    {type: 'text/plain'});
+  });
+  const result = await tool.execute({blob: new Blob(['hello'])});
+  assert_true(result instanceof Blob, 'resolves with a Blob');
+  assert_equals(result.type, 'text/plain');
+  assert_equals(await result.text(), 'hello world');
+}, 'execute() passes Blobs in both directions');
+
+const kUncloneableInputs = [
+  {description: 'a function', makeInput: () => ({fn() {}})},
+  {description: 'a symbol', makeInput: () => ({sym: Symbol('input')})},
+  {description: 'a DOM node', makeInput: () => ({node: document.body})},
+];
+
+for (const {description, makeInput} of kUncloneableInputs) {
+  promise_test(async t => {
+    let ran = false;
+    const tool = await registerTool(t, () => { ran = true; });
+    await promise_rejects_dom(t, 'DataCloneError', tool.execute(makeInput()));
+    assert_false(ran, 'the tool does not run');
+  }, `execute() rejects with a DataCloneError for input with ${description}`);
+}
+
+const kUncloneableResults = [
+  {description: 'a function', makeResult: () => () => {}},
+  {description: 'a symbol', makeResult: () => Symbol('result')},
+  {description: 'a DOM node', makeResult: () => ({node: document.body})},
+];
+
+for (const {description, makeResult} of kUncloneableResults) {
+  promise_test(async t => {
+    const tool = await registerTool(t, makeResult);
+    await promise_rejects_dom(t, 'OperationError', tool.execute({}));
+  }, `execute() rejects with an OperationError for a tool that returns ` +
+     `${description}`);
+}
+
+promise_test(async t => {
+  const tool = await registerTool(t, async () => {
+    throw new RangeError('out of range');
+  });
+  const error = await tool.execute({}).then(
+      () => assert_unreached('execute() should reject'), e => e);
+  assert_true(error instanceof ToolExecutionError, 'rejects with a ToolExecutionError');
+  assert_equals(error.message, 'out of range');
+  assert_equals(Object.getPrototypeOf(error.cause), RangeError.prototype);
+}, 'execute() rejects with a ToolExecutionError when the tool rejects');
+
+promise_test(async t => {
+  const iframe = document.createElement('iframe');
+  iframe.src = '/common/blank.html';
+  document.body.append(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => iframe.onload = resolve);
+  const iframeWindow = iframe.contentWindow;
+
+  // `execute`, and the value it returns, come from the iframe's realm.
+  let received;
+  const execute = new iframeWindow.Function('record', `
+    return input => {
+      record(input);
+      return {date: new Date(0), map: new Map([['a', 1]])};
+    };`)(input => { received = input; });
+  const tool = await registerTool(t, execute, {win: iframeWindow});
+  const actual = await tool.execute({map: new Map()});
+
+  assert_equals(Object.getPrototypeOf(received.map), iframeWindow.Map.prototype,
+                'the input is deserialized in the tool\'s realm');
+  assert_equals(Object.getPrototypeOf(actual), Object.prototype,
+                'the result is deserialized in the caller\'s realm');
+  assert_equals(Object.getPrototypeOf(actual.map), Map.prototype);
+  assert_equals(Object.getPrototypeOf(actual.date), Date.prototype);
+}, 'execute() deserializes the input in the tool\'s realm, and the result ' +
+   'in the caller\'s');
+
+promise_test(async t => {
+  const tool = await addCrossSiteTool(t, 'structured');
+
+  // The tool returns its input.
+  const input = makeRichValue();
+  input.blob = new Blob(['cross-site']);
+  const result = await tool.execute(input);
+  assertRichValue(result);
+  assert_equals(await result.blob.text(), 'cross-site');
+}, 'execute() structured-clones the input and result of a cross-site tool');
+
+// A FileSystemHandle only clones to the same origin, like with postMessage().
+async function makeFileHandle(t, name) {
+  const root = await navigator.storage.getDirectory();
+  t.add_cleanup(() => root.removeEntry(name).catch(() => {}));
+  return root.getFileHandle(name, {create: true});
+}
+
+promise_test(async t => {
+  const handle = await makeFileHandle(t, 'same-origin.txt');
+  const tool = await registerTool(t, input => input);
+  const result = await tool.execute({handle});
+  assert_true(result.handle instanceof FileSystemFileHandle,
+              'resolves with a FileSystemFileHandle');
+  assert_true(await result.handle.isSameEntry(handle));
+}, 'execute() passes a FileSystemHandle in both directions for a same-origin ' +
+   'tool');
+
+promise_test(async t => {
+  const tool = await addCrossSiteTool(t, 'structured');
+  const handle = await makeFileHandle(t, 'cross-site-input.txt');
+  await promise_rejects_dom(t, 'DataCloneError', tool.execute({handle}),
+                            'the tool\'s document can\'t deserialize the input');
+}, 'execute() rejects with a DataCloneError when a cross-site tool gets a ' +
+   'FileSystemHandle');
+
+promise_test(async t => {
+  const tool = await addCrossSiteTool(t, 'structured_file_handle');
+  await promise_rejects_dom(t, 'DataCloneError', tool.execute({}),
+                            'the caller can\'t deserialize the result');
+}, 'execute() rejects with a DataCloneError when a cross-site tool returns a ' +
+   'FileSystemHandle');
+
+// A value that can't leave an agent cluster, like a WebAssembly.Module (which
+// any context can create), serializes, but only deserializes in the same agent
+// cluster, like with postMessage(). A tool in this document is in it; a
+// cross-site tool isn't.
+const kWasmModule = new WebAssembly.Module(
+    new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]));
+
+promise_test(async t => {
+  let received;
+  const tool = await registerTool(t, input => { received = input; });
+  await tool.execute({module: kWasmModule});
+  assert_true(received.module instanceof WebAssembly.Module);
+}, 'execute() passes a WebAssembly.Module to a tool in the same agent cluster');
+
+promise_test(async t => {
+  const tool = await registerTool(t, () => ({module: kWasmModule}));
+  const result = await tool.execute({});
+  assert_true(result.module instanceof WebAssembly.Module);
+}, 'execute() resolves with a WebAssembly.Module from a tool in the same ' +
+   'agent cluster');
+
+promise_test(async t => {
+  const tool = await addCrossSiteTool(t, 'structured');
+  await promise_rejects_dom(t, 'DataCloneError',
+                            tool.execute({module: kWasmModule}),
+                            'the tool\'s document can\'t deserialize the input');
+}, 'execute() rejects with a DataCloneError when a cross-site tool gets a ' +
+   'WebAssembly.Module');
+
+promise_test(async t => {
+  const tool = await addCrossSiteTool(t, 'structured_wasm_module');
+  await promise_rejects_dom(t, 'DataCloneError', tool.execute({}),
+                            'the caller can\'t deserialize the result');
+}, 'execute() rejects with a DataCloneError when a cross-site tool returns a ' +
+   'WebAssembly.Module');
+
+promise_test(async t => {
+  let received;
+  const tool = await registerTool(t, input => { received = input; }, {
+    naturalLanguageProperties: {
+      description: 'A tool with natural language properties',
+      inputSchema: {type: 'object'},
+      outputSchema: {},
+    },
+  });
+  await tool.execute({date: new Date(0)});
+  assert_equals(received.date, '1970-01-01T00:00:00.000Z',
+                'the Date arrives as a JSON string');
+}, 'execute() still passes JSON to tools with natural language properties');
+
+promise_test(async t => {
+  let ran = false;
+  const tool = await registerTool(t, () => { ran = true; });
+  await promise_rejects_dom(t, 'InvalidStateError',
+                            document.modelContext.executeTool(tool, {}));
+  assert_false(ran, 'the tool does not run');
+}, 'executeTool() can\'t execute a tool without natural language properties');
+</script>
+</body>

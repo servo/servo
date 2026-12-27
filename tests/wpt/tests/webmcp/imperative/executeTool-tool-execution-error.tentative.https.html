@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>WebMCP executeTool() rejects with ToolExecutionError when the tool rejects</title>
+<link rel="author" href="mailto:dom@chromium.org">
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/issues/282">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Registers a tool named `name` whose `execute()` is `execute`, unregistering
+// it when `t` finishes, and returns the `Tool` for it.
+async function registerAndGetTool(t, name, execute) {
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await document.modelContext.registerTool(
+      {name, description: `Test tool ${name}`, execute},
+      {signal: controller.signal});
+  const tools = await document.modelContext.getTools();
+  const tool = tools.find(tool => tool.name === name);
+  assert_true(!!tool, `Should find ${name}`);
+  return tool;
+}
+
+// Executes a tool that rejects with the value returned by `makeReason()`, and
+// returns the `ToolExecutionError` that `executeTool()` rejected with, after
+// asserting the parts of it that every case shares.
+async function executeRejectingTool(t, name, makeReason) {
+  const tool = await registerAndGetTool(t, name, async () => {
+    throw makeReason();
+  });
+  const error = await document.modelContext.executeTool(tool).then(
+      () => assert_unreached('executeTool() should reject'),
+      e => e);
+  assert_true(error instanceof ToolExecutionError, 'rejects with a ToolExecutionError');
+  assert_true(error instanceof DOMException, 'ToolExecutionError is a DOMException');
+  assert_equals(error.name, 'ToolExecutionError');
+  assert_equals(error.code, 0, 'ToolExecutionError has no legacy code');
+  return error;
+}
+
+test(() => {
+  assert_equals(Object.getPrototypeOf(ToolExecutionError.prototype),
+                DOMException.prototype);
+  assert_throws_js(TypeError, () => new ToolExecutionError(),
+                   'ToolExecutionError is not constructible');
+  assert_throws_js(TypeError, () => new ToolExecutionError('message'),
+                   'ToolExecutionError is not constructible with a message');
+}, 'ToolExecutionError inherits from DOMException and has no constructor');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_error',
+      () => new Error('date must be in the future'));
+  assert_equals(error.message, 'date must be in the future',
+                'message is forwarded from the rejection reason');
+  assert_true(error.cause instanceof Error, 'cause is an Error');
+  assert_equals(Object.getPrototypeOf(error.cause), Error.prototype);
+  assert_equals(error.cause.name, 'Error');
+  assert_equals(error.cause.message, 'date must be in the future');
+  assert_false('cause' in error.cause, 'the cause has no cause of its own');
+  assert_equals(String(error), 'ToolExecutionError: date must be in the future');
+}, 'rejecting with an Error forwards its message and a clone as cause');
+
+promise_test(async t => {
+  const reason = new TypeError('internal');
+  const error = await executeRejectingTool(t, 'rejects_with_type_error',
+      () => reason);
+  assert_equals(error.message, 'internal');
+  assert_true(error.cause instanceof TypeError, 'cause is a TypeError');
+  assert_equals(error.cause.name, 'TypeError');
+  assert_equals(error.cause.message, 'internal');
+  assert_not_equals(error.cause, reason, 'cause is a clone, not the reason');
+}, 'rejecting with a TypeError preserves the error type on cause');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_error_cause',
+      () => new RangeError('outer', {cause: new SyntaxError('inner')}));
+  assert_equals(error.message, 'outer');
+  assert_true(error.cause instanceof RangeError);
+  assert_true(error.cause.cause instanceof SyntaxError,
+              'nested causes are cloned too');
+  assert_equals(error.cause.cause.message, 'inner');
+}, 'rejecting with an Error that has a cause clones the whole chain');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_error_subclass',
+      () => {
+        class ValidationError extends Error {
+          constructor(message) {
+            super(message);
+            this.name = 'ValidationError';
+            this.field = 'date';
+          }
+        }
+        return new ValidationError('bad field');
+      });
+  assert_equals(error.message, 'bad field');
+  assert_true(error.cause instanceof Error);
+  // Structured cloning only preserves the built-in Error types, and own
+  // properties other than `message` and `cause` are dropped.
+  assert_equals(Object.getPrototypeOf(error.cause), Error.prototype);
+  assert_equals(error.cause.name, 'Error');
+  assert_false('field' in error.cause, 'custom own properties are dropped');
+}, 'rejecting with an Error subclass clones it as a plain Error');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_dom_exception',
+      () => new DOMException('no such thing', 'NotFoundError'));
+  assert_equals(error.name, 'ToolExecutionError',
+      'a DOMException thrown by a tool cannot pose as a platform error');
+  assert_equals(error.message, 'no such thing');
+  assert_true(error.cause instanceof DOMException);
+  assert_equals(error.cause.name, 'NotFoundError');
+  assert_equals(error.cause.message, 'no such thing');
+}, 'rejecting with a DOMException wraps it rather than forwarding it as-is');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_string',
+      () => 'plain string reason');
+  assert_equals(error.message, 'plain string reason');
+  assert_equals(error.cause, 'plain string reason');
+}, 'rejecting with a string uses it as both message and cause');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_object',
+      () => ({code: 'OUT_OF_SCOPE', retrySafe: true, allowed: [1, 2]}));
+  assert_equals(error.message, '[object Object]',
+                'an object without a message stringifies');
+  assert_equals(typeof error.cause, 'object');
+  assert_equals(error.cause.code, 'OUT_OF_SCOPE');
+  assert_equals(error.cause.retrySafe, true);
+  assert_array_equals(error.cause.allowed, [1, 2]);
+}, 'rejecting with a plain object clones it as cause');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_message_object',
+      () => ({message: 'from a plain object', code: 42}));
+  assert_equals(error.message, 'from a plain object',
+                'an object\'s message property is used as the message');
+  assert_equals(error.cause.code, 42);
+}, 'rejecting with an object that has a message uses that message');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_undefined',
+      () => undefined);
+  assert_equals(error.message, 'undefined');
+  assert_equals(error.cause, undefined);
+}, 'rejecting with undefined');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_null',
+      () => null);
+  assert_equals(error.message, 'null');
+  assert_equals(error.cause, null);
+}, 'rejecting with null');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_function',
+      () => function notCloneable() {});
+  assert_equals(error.message, String(function notCloneable() {}));
+  assert_equals(error.cause, undefined,
+                'cause is undefined when the reason cannot be cloned');
+}, 'rejecting with a non-cloneable value leaves cause undefined');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_uncloneable_cause',
+      () => new Error('cloneable error', {cause: () => {}}));
+  assert_equals(error.message, 'cloneable error',
+                'message is still forwarded');
+  assert_equals(error.cause, undefined,
+                'cause is undefined when any part of the reason cannot be cloned');
+}, 'rejecting with an Error whose cause is non-cloneable leaves cause undefined');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_blob',
+      () => ({message: 'with a blob', blob: new Blob(['blob contents'])}));
+  assert_equals(error.message, 'with a blob');
+  assert_true(error.cause.blob instanceof Blob,
+              'a Blob in the reason is cloned like postMessage() would');
+  assert_equals(await error.cause.blob.text(), 'blob contents');
+}, 'rejecting with a value containing a Blob clones the Blob');
+
+promise_test(async t => {
+  const root = await navigator.storage.getDirectory();
+  const handle = await root.getFileHandle('reason.txt', {create: true});
+  t.add_cleanup(() => root.removeEntry('reason.txt'));
+  const error = await executeRejectingTool(t, 'rejects_with_file_handle',
+      () => ({message: 'with a file handle', handle}));
+  assert_equals(error.message, 'with a file handle');
+  assert_true(error.cause.handle instanceof FileSystemFileHandle,
+              'a FileSystemHandle in the reason is cloned to a same-origin ' +
+              'caller like postMessage() would');
+  assert_true(await error.cause.handle.isSameEntry(handle));
+}, 'rejecting with a value containing a FileSystemHandle clones the handle ' +
+   'for a same-origin caller');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_throwing_getter',
+      () => ({get message() { throw new Error('getter'); }}));
+  assert_equals(error.message, '',
+                'message is empty when reading it from the reason throws');
+  // Structured cloning reads the getter too, and fails when it throws.
+  assert_equals(error.cause, undefined);
+}, 'rejecting with an object whose message getter throws');
+
+promise_test(async t => {
+  let reads = 0;
+  const error = await executeRejectingTool(t, 'rejects_with_changing_message',
+      () => ({
+        get message() {
+          return ++reads === 1 ? 'first read' : 'second read';
+        },
+      }));
+  assert_equals(reads, 2,
+                'message is read once for the message, and once more when ' +
+                'the reason is serialized');
+  assert_equals(error.message, 'first read',
+                'the message is read before the reason is serialized');
+  assert_equals(error.cause.message, 'second read',
+                'serializing the reason reads its message again');
+}, 'the reason\'s message is read before the reason is serialized');
+
+// Creates an Error from a script whose URL (per `sourceURL`) is
+// `tool-owner.js`, so that the Error's stack names that URL.
+const createToolOwnerError = new Function('message', 'options',
+    'return new Error(message, options);\n//# sourceURL=tool-owner.js');
+
+// Asserts that `clone`, an Error in a `ToolExecutionError`'s cause, does not
+// reveal the URL of the script that created the original Error.
+function assertNoToolOwnerStack(clone) {
+  assert_true(clone instanceof Error, `"${clone.message}" is an Error`);
+  assert_false(String(clone.stack).includes('tool-owner.js'),
+               `"${clone.message}" has no stack that names the tool's script`);
+}
+
+promise_test(async t => {
+  const reason = {
+    error: createToolOwnerError('in an object'),
+    array: [createToolOwnerError('in an array')],
+    map: new Map([[createToolOwnerError('a Map key'),
+                   createToolOwnerError('a Map value')]]),
+    set: new Set([createToolOwnerError('in a Set')]),
+    chain: createToolOwnerError('outer',
+                                {cause: createToolOwnerError('in a cause')}),
+  };
+  assert_true(reason.error.stack.includes('tool-owner.js'),
+              'precondition: the stack of a tool\'s Error names its script');
+  const error = await executeRejectingTool(t, 'rejects_with_stacks',
+      () => reason);
+  const [[mapKey, mapValue]] = error.cause.map;
+  const [setValue] = error.cause.set;
+  for (const clone of [error.cause.error, error.cause.array[0], mapKey,
+                       mapValue, setValue, error.cause.chain,
+                       error.cause.chain.cause]) {
+    assertNoToolOwnerStack(clone);
+  }
+  assert_true(reason.error.stack.includes('tool-owner.js'),
+              'the tool\'s own Errors keep their stacks');
+}, 'Errors anywhere in the cause have no stack, but the tool\'s own Errors ' +
+   'keep theirs');
+
+promise_test(async t => {
+  const inner = await registerAndGetTool(t, 'stacks_inner', async () => {
+    throw {message: 'inner'};
+  });
+  const outer = await registerAndGetTool(t, 'stacks_outer', async () => {
+    const innerError = await document.modelContext.executeTool(inner).then(
+        () => assert_unreached('the inner tool should reject'),
+        e => e);
+    // The cause of a ToolExecutionError is an ordinary object, which this tool
+    // can add an Error to before rejecting with the ToolExecutionError.
+    innerError.cause.added = createToolOwnerError('added by the outer tool');
+    throw innerError;
+  });
+  const error = await document.modelContext.executeTool(outer).then(
+      () => assert_unreached('executeTool() should reject'),
+      e => e);
+  assert_true(error.cause instanceof ToolExecutionError);
+  assertNoToolOwnerStack(error.cause.cause.added);
+}, 'Errors in the cause of a ToolExecutionError in the cause have no stack');
+
+promise_test(async t => {
+  const tool = await registerAndGetTool(t, 'throws_synchronously', () => {
+    throw new Error('thrown synchronously');
+  });
+  const error = await document.modelContext.executeTool(tool).then(
+      () => assert_unreached('executeTool() should reject'),
+      e => e);
+  assert_true(error instanceof ToolExecutionError);
+  assert_equals(error.message, 'thrown synchronously');
+  assert_true(error.cause instanceof Error);
+}, 'a synchronous throw from execute() is a tool rejection too');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_for_clone',
+      () => new RangeError('outer', {cause: new SyntaxError('inner')}));
+  const clone = structuredClone(error);
+  assert_not_equals(clone, error, 'structuredClone() creates a new object');
+  assert_true(clone instanceof ToolExecutionError,
+              'the clone is a ToolExecutionError');
+  assert_equals(clone.name, 'ToolExecutionError');
+  assert_equals(clone.message, 'outer');
+  assert_true(clone.cause instanceof RangeError, 'the cause is cloned too');
+  assert_not_equals(clone.cause, error.cause, 'the cause is a clone');
+  assert_equals(clone.cause.message, 'outer');
+  assert_true(clone.cause.cause instanceof SyntaxError,
+              'the cause keeps its own cause');
+  assert_equals(clone.cause.cause.message, 'inner');
+}, 'a ToolExecutionError can be structured-cloned, along with its cause');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_uncloneably_for_clone',
+      () => function notCloneable() {});
+  const clone = structuredClone(error);
+  assert_true(clone instanceof ToolExecutionError);
+  assert_equals(clone.message, error.message);
+  assert_equals(clone.cause, undefined);
+}, 'a ToolExecutionError without a cause can be structured-cloned');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_with_mutable_cause',
+      () => ({answer: 42}));
+  error.cause.notCloneable = () => {};
+  assert_throws_dom('DataCloneError', () => structuredClone(error),
+                    'the cause is serialized along with the error');
+}, 'structuredClone() throws if the cause can no longer be cloned');
+
+promise_test(async t => {
+  const error = await executeRejectingTool(t, 'rejects_for_worker',
+      () => new Error('reason'));
+  const worker = new Worker(URL.createObjectURL(new Blob([`
+    onmessage = () => postMessage('message');
+    onmessageerror = () => postMessage('messageerror');
+  `])));
+  t.add_cleanup(() => worker.terminate());
+  const received = new Promise(resolve => {
+    worker.onmessage = e => resolve(e.data);
+  });
+  worker.postMessage(error);
+  assert_equals(await received, 'messageerror',
+                'ToolExecutionError is not exposed in workers');
+}, 'a ToolExecutionError cannot be deserialized where it is not exposed');
+
+promise_test(async t => {
+  const inner = await registerAndGetTool(t, 'chained_inner', async () => {
+    throw new Error('the date must be in the future');
+  });
+  // Lets the inner tool's rejection propagate as this tool's own.
+  const outer = await registerAndGetTool(t, 'chained_outer',
+      () => document.modelContext.executeTool(inner));
+  const error = await document.modelContext.executeTool(outer).then(
+      () => assert_unreached('executeTool() should reject'),
+      e => e);
+  assert_true(error instanceof ToolExecutionError,
+              'rejects with a ToolExecutionError');
+  assert_equals(error.message, 'the date must be in the future',
+                'message comes from the inner ToolExecutionError');
+  assert_true(error.cause instanceof ToolExecutionError,
+              "cause is a clone of the inner tool's ToolExecutionError");
+  assert_equals(error.cause.message, 'the date must be in the future');
+  assert_true(error.cause.cause instanceof Error,
+              "the inner tool's rejection reason survives the chain");
+  assert_equals(Object.getPrototypeOf(error.cause.cause), Error.prototype);
+  assert_equals(error.cause.cause.message, 'the date must be in the future');
+}, "rejecting with another tool's ToolExecutionError chains it as the cause");
+
+promise_test(async t => {
+  const tool = await registerAndGetTool(t, 'ok_tool', () => 'ok');
+  assert_equals(await document.modelContext.executeTool(tool), 'ok',
+                'a fulfilling tool is unaffected');
+}, 'fulfilled tools are unaffected');
+
+// Other platform failures keeping their DOMExceptions is covered by
+// executeTool-error-window-onerror.https.html (unserializable results) and
+// tool-re-registration-race.https.html (unregistered tools).
+promise_test(async t => {
+  const tool = await registerAndGetTool(t, 'aborted_tool', (input, {signal}) =>
+      new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('tool side')));
+      }));
+  const controller = new AbortController();
+  const promise = document.modelContext.executeTool(
+      tool, {}, {signal: controller.signal});
+  controller.abort('caller abort reason');
+  await promise_rejects_exactly(t, 'caller abort reason', promise,
+      'the caller\'s abort reason wins over the tool\'s rejection');
+}, 'aborting via the caller\'s signal is not a ToolExecutionError');
+</script>
+</body>
+</html>

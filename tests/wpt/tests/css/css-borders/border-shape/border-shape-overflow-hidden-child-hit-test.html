@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<title>CSS Borders Test: border-shape + overflow clipping does not hit clipped children in the border band</title>
+<link rel="help" href="https://drafts.csswg.org/css-borders-4/#border-shape">
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#overflow-properties">
+<meta name="assert" content="With overflow: hidden or overflow: clip, children are clipped to the inner border-shape edge, so hit-testing in the painted border band hits the container rather than clipped descendants.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+  body {
+    margin: 0;
+  }
+  .box {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    border: 40px solid red;
+    border-shape: circle(50%);
+    background: green;
+  }
+  .child {
+    width: 120px;
+    height: 120px;
+    background: blue;
+  }
+  .layer-child {
+    position: relative;
+    z-index: 1;
+  }
+  #hidden-box { top: 20px; left: 20px; overflow: hidden; }
+  #clip-box { top: 20px; left: 240px; overflow: clip; }
+  #hidden-layer-box { top: 240px; left: 20px; overflow: hidden; }
+  #clip-layer-box { top: 240px; left: 240px; overflow: clip; }
+  #two-shape-box {
+    top: 20px;
+    left: 460px;
+    overflow: hidden;
+    border: 10px solid red;
+    width: 180px;
+    height: 180px;
+    border-shape: circle(50%) circle(30%);
+  }
+  #two-shape-child {
+    width: 180px;
+    height: 180px;
+    background: blue;
+  }
+</style>
+
+<div id="hidden-box" class="box"><div id="hidden-child" class="child"></div></div>
+<div id="clip-box" class="box"><div id="clip-child" class="child"></div></div>
+<div id="hidden-layer-box" class="box"><div id="hidden-layer-child" class="child layer-child"></div></div>
+<div id="clip-layer-box" class="box"><div id="clip-layer-child" class="child layer-child"></div></div>
+<div id="two-shape-box" class="box"><div id="two-shape-child"></div></div>
+
+<script>
+  // For .box (200x200 border-box, 40px border, 120x120 content-box):
+  // Outer border-shape circle radius = 100px; inner border-shape circle radius = 60px.
+  // Content-box corner is at (40, 40) relative to border-box (distance ~84.9px from center (100, 100)).
+  // Point (50, 50) relative to border-box is inside the child's content box [40..160]x[40..160],
+  // at distance ~70.7px from center — inside the painted border band (60px..100px).
+  for (const [boxId, childId, label] of [
+    ['hidden-box', 'hidden-child', 'overflow: hidden with normal-flow child'],
+    ['clip-box', 'clip-child', 'overflow: clip with normal-flow child'],
+    ['hidden-layer-box', 'hidden-layer-child', 'overflow: hidden with self-painting layer child'],
+    ['clip-layer-box', 'clip-layer-child', 'overflow: clip with self-painting layer child'],
+  ]) {
+    test(() => {
+      const box = document.getElementById(boxId);
+      const child = document.getElementById(childId);
+      const rect = box.getBoundingClientRect();
+
+      // Center (inside inner radius 60px) hits child.
+      assert_equals(document.elementFromPoint(rect.left + 100, rect.top + 100), child,
+          'center inside inner shape should hit child');
+
+      // Border band outside child box (distance 70px along x-axis) hits box.
+      assert_equals(document.elementFromPoint(rect.left + 30, rect.top + 100), box,
+          'border band outside child box should hit container');
+
+      // Border band overlapping child content-box corners (distance ~70.7px and ~77.8px) hits box.
+      assert_equals(document.elementFromPoint(rect.left + 50, rect.top + 50), box,
+          'border band overlapping child corner (50, 50) should hit container');
+      assert_equals(document.elementFromPoint(rect.left + 45, rect.top + 45), box,
+          'border band overlapping child corner (45, 45) should hit container');
+
+      // Outside outer radius 100px (corner (10, 10), distance ~127px) hits neither.
+      const outside = document.elementFromPoint(rect.left + 10, rect.top + 10);
+      assert_not_equals(outside, child, 'outside outer shape should not hit child');
+      assert_not_equals(outside, box, 'outside outer shape should not hit container');
+    }, `elementFromPoint: ${label}`);
+  }
+
+  test(() => {
+    const box = document.getElementById('two-shape-box');
+    const child = document.getElementById('two-shape-child');
+    const rect = box.getBoundingClientRect();
+    // 200x200 border-box: outer circle radius 100px, inner circle radius 60px (30% of 200).
+    // Child occupies [10..190]x[10..190].
+    assert_equals(document.elementFromPoint(rect.left + 100, rect.top + 100), child,
+        'center inside inner circle should hit child');
+    assert_equals(document.elementFromPoint(rect.left + 180, rect.top + 100), box,
+        'point between inner (60px) and outer (100px) shape should hit container');
+    assert_equals(document.elementFromPoint(rect.left + 50, rect.top + 50), box,
+        'diagonal point between inner and outer shape should hit container');
+  }, 'elementFromPoint: two-shape border-shape with overflow: hidden');
+
+  promise_test(async () => {
+    const box = document.getElementById('hidden-box');
+    const rect = box.getBoundingClientRect();
+    let clickedTarget = null;
+    const listener = e => { clickedTarget = e.target; };
+    addEventListener('click', listener, { once: true });
+
+    await new test_driver.Actions()
+        .pointerMove(Math.round(rect.left + 50), Math.round(rect.top + 50))
+        .pointerDown()
+        .pointerUp()
+        .send();
+
+    assert_equals(clickedTarget, box,
+        'pointer click in border band overlapping clipped child corner should target container');
+  }, 'pointer click in border band hits container, not clipped child');
+</script>

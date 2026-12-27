@@ -31,10 +31,11 @@ promise_test(async t => {
   const tool = tools.find(t => t.name === 'throwing_tool');
   assert_true(!!tool, 'Should find the registered tool');
 
-  // `executeTool()` should reject since the tool execution failed.
-  await promise_rejects_dom(t, 'OperationError',
-      document.modelContext.executeTool(tool),
-      'executeTool() rejects when the tool execution throws');
+  // `executeTool()` should reject since the tool execution failed. The exact
+  // exception is covered by executeTool-tool-execution-error.tentative.https.html.
+  await document.modelContext.executeTool(tool).then(
+      () => assert_unreached('executeTool() rejects when the tool throws'),
+      () => {});
 
   assert_false(errorFired, 'window.onerror/error event should not be fired');
 }, 'Failed tool execution does not trigger window.onerror');

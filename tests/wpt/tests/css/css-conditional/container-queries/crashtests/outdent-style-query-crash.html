@@ -1,0 +1,10 @@
+<!doctype html>
+<title>Outdent editing command with container style() query</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#style-container">
+<style>
+  @container style(--a) {
+    :not(:has(*)) {}
+  }
+</style>
+<body onload="h.focus(); document.execCommand('outdent')">
+<span id=h contenteditable><div><ul><li>x</ul></div></span>

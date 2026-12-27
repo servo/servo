@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: parameters apply to a resource referenced by shape-outside</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="match" href="link-parameters-shape-outside-ref.html">
+<meta name="assert" content="link-parameters reaches an SVG image used as shape-outside, so the float area follows the image's parameterized alpha.">
+<style>
+  body { margin: 0; }
+  #container { width: 300px; line-height: 0; }
+  #float { float: left; width: 100px; height: 100px; }
+  #box { display: inline-block; width: 100px; height: 100px; background-color: #0a5c2e; }
+  #float { shape-outside: url(resources/solid-transparent.svg); link-parameters: param(--bg: black); }
+</style>
+<div id="container"><div id="float"></div><div id="box"></div></div>
