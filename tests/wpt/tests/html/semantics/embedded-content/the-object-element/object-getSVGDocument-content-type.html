@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>HTMLObjectElement.getSVGDocument() returns the document only when it was loaded as image/svg+xml</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content-other.html#dom-media-getsvgdocument">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-object-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SVG = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="green"/></svg>';
+const XHTML = '<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><body><p>xhtml</p></body></html>';
+const HTML = '<!DOCTYPE html><p>html</p>';
+
+function loadObject(t, body, mimeType, typeAttribute) {
+  const url = URL.createObjectURL(new Blob([body], { type: mimeType }));
+  t.add_cleanup(() => URL.revokeObjectURL(url));
+  const object = document.createElement("object");
+  if (typeAttribute)
+    object.setAttribute("type", typeAttribute);
+  object.setAttribute("data", url);
+  t.add_cleanup(() => object.remove());
+  const loaded = new Promise((resolve, reject) => {
+    object.onload = () => resolve(object);
+    object.onerror = () => reject(new Error("object failed to load"));
+  });
+  document.body.append(object);
+  return loaded;
+}
+
+promise_test(async t => {
+  const object = await loadObject(t, SVG, "image/svg+xml");
+  assert_not_equals(object.contentDocument, null, "contentDocument");
+  assert_equals(object.getSVGDocument(), object.contentDocument);
+}, "image/svg+xml: getSVGDocument() returns the content document");
+
+promise_test(async t => {
+  const object = await loadObject(t, SVG, "text/xml");
+  assert_equals(object.contentDocument.documentElement.namespaceURI, SVG_NS, "the document loaded with an SVG root");
+  assert_equals(object.getSVGDocument(), null);
+}, "SVG markup served as text/xml: getSVGDocument() returns null");
+
+promise_test(async t => {
+  const object = await loadObject(t, SVG, "application/xml");
+  assert_equals(object.contentDocument.documentElement.namespaceURI, SVG_NS, "the document loaded with an SVG root");
+  assert_equals(object.getSVGDocument(), null);
+}, "SVG markup served as application/xml: getSVGDocument() returns null");
+
+promise_test(async t => {
+  const object = await loadObject(t, SVG, "text/xml", "image/svg+xml");
+  assert_equals(object.contentDocument.documentElement.namespaceURI, SVG_NS, "the document loaded with an SVG root");
+  assert_equals(object.getSVGDocument(), null);
+}, "SVG markup served as text/xml with type=image/svg+xml: the Content-Type wins, getSVGDocument() returns null");
+
+promise_test(async t => {
+  const object = await loadObject(t, XHTML, "application/xhtml+xml");
+  assert_not_equals(object.contentDocument, null, "contentDocument");
+  assert_equals(object.getSVGDocument(), null);
+}, "application/xhtml+xml: getSVGDocument() returns null");
+
+promise_test(async t => {
+  const object = await loadObject(t, HTML, "text/html");
+  assert_not_equals(object.contentDocument, null, "contentDocument");
+  assert_equals(object.getSVGDocument(), null);
+}, "text/html: getSVGDocument() returns null");
+</script>
+</body>

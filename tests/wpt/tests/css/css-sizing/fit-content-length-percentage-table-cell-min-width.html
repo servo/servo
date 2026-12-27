@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS fit-content(): min-width on table cells</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#sizing-values">
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#computing-cell-measures">
+<meta name="assert" content="min-width: fit-content(<length>) on a table cell isn't affected by an intrinsic keyword in max-width.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+table {
+  width: 0;
+  border-spacing: 0;
+  font-size: 0;
+}
+td {
+  padding: 0;
+}
+span {
+  display: inline-block;
+  width: 50px;
+  height: 10px;
+}
+</style>
+<body onload="checkLayout('td')">
+<div id="log"></div>
+<!-- The cells' min-content width is 50px and their max-content width 150px. -->
+<table><tr><td style="min-width: fit-content(120px)" data-expected-width="120"><span></span> <span></span> <span></span></td></tr></table>
+<table><tr><td style="min-width: fit-content(120px); max-width: max-content" data-expected-width="120"><span></span> <span></span> <span></span></td></tr></table>
+<table><tr><td style="min-width: fit-content(120px); max-width: min-content" data-expected-width="120"><span></span> <span></span> <span></span></td></tr></table>
+<table><tr><td style="min-width: fit-content(20px); max-width: max-content" data-expected-width="50"><span></span> <span></span> <span></span></td></tr></table>
+<table><tr><td style="min-width: fit-content(500px); max-width: max-content" data-expected-width="150"><span></span> <span></span> <span></span></td></tr></table>
+</body>

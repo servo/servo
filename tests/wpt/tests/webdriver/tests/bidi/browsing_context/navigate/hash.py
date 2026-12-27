@@ -1,5 +1,7 @@
 import pytest
 
+from webdriver.bidi.modules.script import ContextTarget
+
 from .. import navigate_and_assert
 from ... import any_string
 
@@ -88,3 +90,35 @@ async def test_navigate_unique_navigation_id(bidi_session, inline, new_tab):
     )
     any_string(same_hash_result["navigation"])
     assert same_hash_result["navigation"] != other_hash_result["navigation"]
+
+
+async def test_navigate_to_current_fragment_keeps_history_length(
+    bidi_session, inline, new_tab
+):
+    url = f"{inline('<div>foo</div>')}#foo"
+    await bidi_session.browsing_context.navigate(
+        context=new_tab["context"], url=url, wait="complete"
+    )
+
+    async def get_history_lengths():
+        result = await bidi_session.script.evaluate(
+            expression="""[
+                history.length,
+                window.navigation ? navigation.entries().length : history.length,
+            ].join(",")""",
+            target=ContextTarget(new_tab["context"]),
+            await_promise=False,
+        )
+        return result["value"]
+
+    lengths_before = await get_history_lengths()
+
+    # Navigating to the URL the document is already at, including its fragment,
+    # replaces the current session history entry instead of adding one.
+    result = await bidi_session.browsing_context.navigate(
+        context=new_tab["context"], url=url, wait="complete"
+    )
+    any_string(result["navigation"])
+    assert result["url"] == url
+
+    assert await get_history_lengths() == lengths_before

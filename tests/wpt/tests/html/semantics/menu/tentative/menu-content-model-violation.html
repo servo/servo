@@ -780,4 +780,49 @@ promise_test(async () => {
   menu.remove();
 }, "Menuitem roles track the owner's group role across dynamic mutations");
 
+promise_test(async () => {
+  const menubar = document.createElement('menubar');
+  menubar.innerHTML = `
+    <menuitem>Item 1</menuitem>
+    <script>/* script text inside menubar */<\/script>
+    <template><a href="#">Link</a><button>Btn</button>Text</template>
+  `;
+  document.body.appendChild(menubar);
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  assert_equals(await test_driver.get_computed_role(menubar), 'menubar',
+      'Menubar with <script> and <template> retains menubar role');
+
+  const menulist = document.createElement('menulist');
+  menulist.innerHTML = `
+    <menuitem>Item 1</menuitem>
+    <script>const menuScriptVar = 1;<\/script>
+    <template><a href="#">Link</a><button>Btn</button>Text</template>
+  `;
+  document.body.appendChild(menulist);
+  menulist.showPopover();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  assert_equals(await test_driver.get_computed_role(menulist), 'menu',
+      'Menulist with <script> and <template> retains menu role');
+
+  // Dynamically adding and removing <script> and <template> (including direct
+  // children appended to <template>) should not trigger violation mode.
+  const dynScript = document.createElement('script');
+  dynScript.textContent = '/* dynamic */';
+  const dynTemplate = document.createElement('template');
+  dynTemplate.appendChild(document.createTextNode('direct text'));
+  menulist.append(dynScript, dynTemplate);
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  assert_equals(await test_driver.get_computed_role(menulist), 'menu',
+      'Dynamically added <script> and <template> do not force group role');
+
+  dynScript.remove();
+  dynTemplate.remove();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  assert_equals(await test_driver.get_computed_role(menulist), 'menu',
+      'Removing <script> and <template> keeps menu role');
+
+  menubar.remove();
+  menulist.remove();
+}, 'Script-supporting elements (<script>, <template>) are allowed in <menubar> and <menulist>');
+
 </script>

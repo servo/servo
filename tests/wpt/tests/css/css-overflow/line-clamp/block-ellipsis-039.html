@@ -4,7 +4,7 @@
 <link rel="author" title="Florian Rivoal" href="https://florian.rivoal.net">
 <link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
 <link rel="match" href="reference/block-ellipsis-039-ref.html">
-<meta name="assert" content="The strut inserted by block-ellipsis is online styled after the root inline, not after any other interrupted inline box.">
+<meta name="assert" content="The strut of a line box whose only content is a forced line break, and which gets the block overflow ellipsis, is only styled after the root inline, not after any other interrupted inline box.">
 <style>
 .test, .ref {
     font-family: monospace;
@@ -25,7 +25,7 @@
 <p>This test passes if the two boxes below are identical, including having the same height.
 
 <div class=test>
-    <span class=tall>TEST TEST TEST</span>
+    <span class=tall>TEST<br><br>TEST</span>
     <span></span>
 </div>
 <div class=ref>

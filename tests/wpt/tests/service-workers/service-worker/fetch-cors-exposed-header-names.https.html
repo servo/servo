@@ -17,9 +17,14 @@ promise_test(async function(t) {
       'header(foo,bar)|' +
       'header(set-cookie,X)';
 
+    let frame;
     const reg = await service_worker_unregister_and_register(t, SCRIPT, SCOPE);
+    t.add_cleanup(() => {
+      if (frame) frame.remove();
+      return reg.unregister();
+    });
     await wait_for_state(t, reg.installing, 'activated');
-    const frame = await with_iframe(SCOPE);
+    frame = await with_iframe(SCOPE);
 
     const response = await frame.contentWindow.fetch(URL);
     const headers = response.headers;

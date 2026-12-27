@@ -7,27 +7,32 @@ partial interface Document {
   [SecureContext, SameObject] readonly attribute ModelContext modelContext;
 };
 
-[Exposed=Window, SecureContext]
-interface ModelContext : EventTarget {
-  Promise<undefined> registerTool(ModelContextTool tool, optional ModelContextRegisterToolOptions options = {});
-  undefined waitForToolsUntil(Promise<any> promise);
-  Promise<sequence<Tool>> getTools(optional ModelContextGetToolOptions options = {});
-  Promise<DOMString> executeTool(Tool tool, optional object inputObject, optional ModelContextExecuteToolOptions options = {});
+partial interface Window {
+  [SecureContext] readonly attribute ToolManager toolManager;
+};
 
-  attribute EventHandler ontoolchange;
+[Exposed=Window, SecureContext]
+interface ToolManager : EventTarget {
+  Promise<undefined> registerTool(ToolManagerTool tool, optional ToolManagerRegisterToolOptions options = {});
+  undefined waitForToolsUntil(Promise<any> promise);
+
   attribute EventHandler ontoolactivated;
   attribute EventHandler ontoolcancel;
 };
 
-dictionary ModelContextTool {
+dictionary ToolManagerTool {
   required DOMString name;
+  NaturalLanguageProperties naturalLanguageProperties;
+  required ToolExecuteCallback execute;
+};
+
+dictionary NaturalLanguageProperties {
   // Because `title` is for display in possibly native UIs, this must be a `USVString`.
   // See https://w3ctag.github.io/design-principles/#idl-string-types.
   USVString title;
   required DOMString description;
-  object inputSchema;
-  object outputSchema;
-  required ToolExecuteCallback execute;
+  required object inputSchema;
+  required object outputSchema;
   ToolAnnotations annotations;
 };
 
@@ -44,9 +49,17 @@ dictionary ToolExecuteCallbackOptions {
 
 callback ToolExecuteCallback = Promise<any> (object inputObject, ToolExecuteCallbackOptions options);
 
-dictionary ModelContextRegisterToolOptions {
+dictionary ToolManagerRegisterToolOptions {
   sequence<USVString> exposedTo = [];
   AbortSignal signal;
+};
+
+[Exposed=Window, SecureContext]
+interface ModelContext : EventTarget {
+  Promise<sequence<Tool>> getTools(optional ModelContextGetToolOptions options = {});
+  Promise<DOMString> executeTool(Tool tool, optional object inputObject, optional ModelContextExecuteToolOptions options = {});
+
+  attribute EventHandler ontoolchange;
 };
 
 dictionary ModelContextGetToolOptions {

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>requiredExtensions emptied with clear() evaluates to false</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#RequiredExtensionsAttribute">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#__svg__SVGNameList__clear">
+<meta name="assert" content="clear() reserializes requiredExtensions to the empty string, and an empty requiredExtensions evaluates to false, so the element is not rendered.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60">
+  <rect width="60" height="60" fill="green"/>
+  <rect id="target" width="60" height="60" fill="red" requiredExtensions="http://example.org/foo"/>
+</svg>
+<script>
+function isRendered(el) {
+  const box = el.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
+test(() => {
+  const target = document.getElementById("target");
+  assert_false(isRendered(target), "not rendered before clear()");
+  target.requiredExtensions.clear();
+  assert_equals(target.requiredExtensions.numberOfItems, 0, "list is empty");
+  assert_equals(target.getAttribute("requiredExtensions"), "", "attribute reserialized to the empty string");
+  assert_false(isRendered(target), "not rendered after clear()");
+}, "requiredExtensions.clear() leaves an empty attribute, which evaluates to false");
+</script>

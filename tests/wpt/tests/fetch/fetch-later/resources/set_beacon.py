@@ -54,11 +54,13 @@ def main(request, response):
 
         return response
 
-    expect_creds = request.GET.get(_BEACON_EXPECT_CREDS_KEY) == b"true"
-    if expect_creds:
-        assert b"Cookie" in request.headers
-    else:
-        assert b"Cookie" not in request.headers
+    # Only check cookies when requested, since prior tests may leave cookies.
+    if _BEACON_EXPECT_CREDS_KEY in request.GET:
+        expect_creds = request.GET.get(_BEACON_EXPECT_CREDS_KEY) == b"true"
+        if expect_creds:
+            assert b"Cookie" in request.headers
+        else:
+            assert b"Cookie" not in request.headers
 
     data = None
     if request.method == u"POST":

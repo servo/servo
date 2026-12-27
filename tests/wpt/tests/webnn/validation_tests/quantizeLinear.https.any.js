@@ -151,3 +151,18 @@ multi_builder_test(async (t, builder, otherBuilder) => {
       TypeError,
       () => builder.quantizeLinear(input, scale, zeroPointFromOtherBuilder));
 }, '[quantizeLinear] throw if zeroPoint is from another builder');
+
+const buildQuantizeLinear = (builder, input) => {
+  const rank = input.shape.length;
+  const shape = Array(rank).fill(kExampleDimSize);
+  const scale = builder.input('scale', {dataType: input.dataType, shape});
+  const zeroPointDataTypeInfo = pickSupportedDataTypeInfo(
+      context.opSupportLimits().quantizeLinear.zeroPoint);
+  if (!zeroPointDataTypeInfo)
+    return null;  // zeroPoint can't be created on this backend; skip.
+  const zeroPoint =
+      buildInputOperand(builder, 'zeroPoint', zeroPointDataTypeInfo, shape);
+  return builder.quantizeLinear(input, scale, zeroPoint);
+};
+
+validateOperandRank('quantizeLinear', 'input', buildQuantizeLinear);

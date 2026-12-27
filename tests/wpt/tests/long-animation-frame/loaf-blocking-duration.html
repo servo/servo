@@ -68,14 +68,14 @@ loaf_blocking_duration_test((t, busy_wait) => t.step_timeout(() => {
 promise_test(async t => {
   const task_duration = 30;
   const render_duration = 100;
-  const entry = await expect_long_frame((t, busy_wait) => {
+  const entry = await expect_long_frame((t, generate_loaf) => {
     t.step_timeout(() => {
       const element = document.createElement("div");
       document.body.appendChild(element);
       t.add_cleanup(() => element.remove());
       busy_wait(task_duration);
       requestAnimationFrame(() => {
-        busy_wait(render_duration);
+        generate_loaf(render_duration);
       });
     }, 0);
   }, t);
@@ -94,15 +94,17 @@ promise_test(async t => {
   const task1_duration = 80;
   const task2_duration = 100;
   const render_duration = 60;
-  const [entry] = await expect_long_frame_with_script((t, busy_wait) => {
-    t.step_timeout(function task1() {
+  const [entry] = await expect_long_frame_with_script((t, generate_loaf) => {
+    // step_timeout wraps task1 in an anonymous callback, hiding its name
+    // from the frame's script attribution.
+    setTimeout(function task1() {
       const channel = new MessageChannel();
       channel.port1.onmessage = function task2() {
         busy_wait(task2_duration);
       };
       channel.port2.postMessage("go");
       requestAnimationFrame(function render_cb() {
-        busy_wait(render_duration);
+        generate_loaf(render_duration);
       });
       busy_wait(task1_duration);
     }, 0);
@@ -111,15 +113,24 @@ promise_test(async t => {
   assert_true(!!entry, "Entry detected");
   const has_task1 = entry.scripts.some(s => s.sourceFunctionName === "task1");
   const has_task2 = entry.scripts.some(s => s.sourceFunctionName === "task2");
-  if (has_task1 && has_task2) {
-    // Both tasks ran in the same frame before render:
-    // blockingDuration ≈ (task1 - 50) + (task2 + render - 50)
-    const expected_blocking = (task1_duration - 50) + (task2_duration + render_duration - 50);
-    assert_greater_than_equal(entry.blockingDuration, expected_blocking - 25,
-        "Multi-task frame sums blocking durations across tasks and adds render to the longest task");
-  } else {
-    assert_greater_than_equal(entry.blockingDuration, render_duration - 50 - 10);
+  // Both tasks exceed 50 ms, so each contributes its excess and the
+  // longest also includes rendering. With neither task, only rendering
+  // contributes, and we subtract the threshold from it instead.
+  let expected_blocking = render_duration;
+  if (has_task1) {
+    expected_blocking += task1_duration - 50;
   }
+  if (has_task2) {
+    expected_blocking += task2_duration - 50;
+  }
+  if (!has_task1 && !has_task2) {
+    expected_blocking -= 50;
+  }
+
+  // Keep the tolerance below the 10 ms expected for rendering alone.
+  const tolerance = has_task1 || has_task2 ? 25 : 5;
+  assert_greater_than_equal(entry.blockingDuration, expected_blocking - tolerance,
+      `Blocking duration for render_cb (task1: ${has_task1}, task2: ${has_task2})`);
 }, "LoAF blockingDuration across multiple tasks in a single frame");
 </script>
 </body>

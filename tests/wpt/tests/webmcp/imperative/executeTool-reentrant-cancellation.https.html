@@ -115,7 +115,6 @@ promise_test(async t => {
 
   const iframe = document.createElement('iframe');
   iframe.src = '/common/blank.html';
-  iframe.allow = 'tools *';
 
   const { promise: loadPromise, resolve: resolveLoad } = Promise.withResolvers();
   iframe.onload = resolveLoad;
@@ -162,8 +161,12 @@ promise_test(async t => {
   // Detach the target iframe while the nested `executeTool()` is pending.
   iframe.remove();
 
-  await promise_rejects_dom(t, 'OperationError', outerPromise,
-      'Detaching child target frame during nested executeTool() should reject outer tool with OperationError');
+  // The outer tool rethrows the inner rejection, so the outer `executeTool()`
+  // rejects too. The exact exception for a rejecting tool is covered by
+  // executeTool-tool-execution-error.tentative.https.html.
+  await outerPromise.then(
+      () => assert_unreached('Detaching child target frame during nested executeTool() should reject the outer tool'),
+      () => {});
   assert_equals(innerError?.name, 'AbortError',
       'Inner executeTool() should reject with AbortError when its target frame detaches');
 }, 'detaching inner target frame during re-entrant executeTool() rejects inner and outer tool executions');

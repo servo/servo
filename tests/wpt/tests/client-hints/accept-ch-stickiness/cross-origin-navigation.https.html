@@ -13,6 +13,10 @@ run_test({ name: "cross origin navigation",
     accept_url: host_info.HTTPS_REMOTE_ORIGIN + accept,
     expect_url: host_info.HTTPS_REMOTE_ORIGIN + expect,
     type: "navigation" });
+
+// Clear the Accept-CH opt-in on the remote origin.
+attempt_set("navigation", host_info.HTTPS_REMOTE_ORIGIN + accept_blank,
+            "cross origin navigation", " (cleanup)");
 </script>
 </body>
 </html>

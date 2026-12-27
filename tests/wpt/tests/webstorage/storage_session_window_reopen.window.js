@@ -1,5 +1,10 @@
-test(function() {
+test(function(t) {
+  sessionStorage.removeItem("FOO");
   var popup = window.open("", "sessionStorageTestWindow");
+  t.add_cleanup(() => {
+    sessionStorage.removeItem("FOO");
+    popup.close();
+  });
 
   sessionStorage.setItem("FOO", "BAR");
 
@@ -21,6 +26,4 @@ test(function() {
     null,
     "popup sessionStorage is correct"
   );
-
-  popup.close();
 }, "ensure that re-opening a named window doesn't copy sessionStorage");

@@ -474,5 +474,39 @@ test(() => {
 
   target.remove();
 }, "menuitemcheckbox and menuitemradio do not support command and commandfor attributes");
+
+test(() => {
+  const menulist = document.createElement('menulist');
+  document.body.appendChild(menulist);
+  const r1 = document.createElement('menuitemradio');
+  r1.setAttribute('defaultchecked', '');
+  const r2 = document.createElement('menuitemradio');
+  r2.setAttribute('defaultchecked', '');
+
+  menulist.appendChild(r1);
+  assert_true(r1.checked, "r1 is initially checked from defaultchecked");
+
+  // Inserting r2 unchecks r1 by exclusivity without dirtying r1's checkedness.
+  menulist.appendChild(r2);
+  assert_false(r1.checked, "r1 is unchecked when r2 is inserted");
+  assert_true(r2.checked, "r2 is checked");
+
+  // Moving r1 in the DOM must not re-derive checkedness from defaultchecked.
+  const otherList = document.createElement('menulist');
+  document.body.appendChild(otherList);
+  otherList.appendChild(r1);
+  assert_false(r1.checked, "r1 stays unchecked when moved to another menulist");
+  assert_false(r1.matches(':checked'), "r1 does not match :checked after move");
+  assert_true(r1.defaultChecked, "r1 still has defaultChecked true");
+
+  // Re-inserting r1 into the original menulist also does not re-check it or
+  // disturb r2.
+  menulist.appendChild(r1);
+  assert_false(r1.checked, "r1 stays unchecked when moved back");
+  assert_true(r2.checked, "r2 stays checked");
+
+  menulist.remove();
+  otherList.remove();
+}, "menuitemradio unchecked by exclusivity does not re-check when moved in DOM");
 </script>
 </html>

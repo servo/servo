@@ -25,7 +25,6 @@ const hostInfo = get_host_info();
 promise_test(async t => {
   const iframe = document.createElement('iframe');
   iframe.src = `${hostInfo.HTTPS_REMOTE_ORIGIN}/webmcp/imperative/resources/iframe-register-tool.html`;
-  iframe.allow = 'tools *';
 
   const { promise: loadPromise, resolve: resolveLoad } = Promise.withResolvers();
   iframe.onload = resolveLoad;

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters updates an SVG image used as shape-outside</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="match" href="link-parameters-shape-outside-ref.html">
+<meta name="assert" content="Changing link-parameters after an SVG image used as shape-outside is drawn updates it.">
+<style>
+  body { margin: 0; }
+  #container { position: relative; width: 300px; line-height: 0; }
+  #red { position: absolute; left: 100px; top: 0; width: 100px; height: 100px; background-color: red; }
+  #target { float: left; width: 100px; height: 100px; }
+  #box { position: relative; display: inline-block; width: 100px; height: 100px; background-color: #0a5c2e; }
+  #target { shape-outside: url(resources/solid-transparent.svg); link-parameters: param(--bg: transparent); }
+  #target.changed { link-parameters: param(--bg: black); }
+</style>
+<div id="container"><div id="red"></div><div id="target"></div><div id="box"></div></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.getElementById("target").classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

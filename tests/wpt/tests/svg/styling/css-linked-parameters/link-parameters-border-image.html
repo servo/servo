@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: parameters apply to a resource referenced by border-image-source</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="match" href="link-parameters-background-image-ref.html">
+<meta name="assert" content="link-parameters reaches an SVG image used as border-image-source.">
+<style>
+  body { margin: 0; }
+  #target { width: 0; height: 0; border: 50px solid transparent; border-image: url(resources/solid.svg) 50 / 50px; link-parameters: param(--bg: #0a5c2e); }
+</style>
+<div id="target"></div>

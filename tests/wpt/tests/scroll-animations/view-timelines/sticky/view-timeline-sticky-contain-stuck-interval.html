@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html id="top">
+<head>
+<meta charset="utf-8">
+<title>View timeline with sticky, contain boundaries inside stuck intervals</title>
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#viewtimeline-interface">
+<link rel="help" href="https://drafts.csswg.org/scroll-animations-1/#view-timelines-ranges">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/web-animations/testcommon.js"></script>
+<script src="/scroll-animations/scroll-timelines/testcommon.js"></script>
+<script src="/scroll-animations/view-timelines/testcommon.js"></script>
+<style>
+
+#container {
+  height: 500px;
+  overflow: auto;
+}
+.space {
+  height: 550px;
+}
+/* The sticky element's containing block. */
+.space.tall {
+  height: 1050px;
+}
+
+/* target > viewport, bottom-sticky during entry and top-sticky during exit,
+   with the stuck intervals arranged so that both contain boundaries land
+   inside a stuck interval (see below). */
+.stickycase {
+  background: yellow;
+  position: sticky;
+  top: -150px;
+  bottom: -150px;
+  height: 700px;
+}
+
+#target {
+  position: relative;
+  top: 50px;
+  background: orange;
+  height: 600px;
+}
+
+</style>
+</head>
+<body>
+<div id="container">
+  <div class="space"></div>
+  <div class="space tall">
+    <div style="height: 150px"></div>
+    <div id="sticky" class="stickycase">
+      <div id="target">Subject</div>
+    </div>
+  </div>
+  <div class="space"></div>
+</div>
+<script type="text/javascript">
+
+// The "cover" range would be [STATIC_START, STATIC_END] if we ignored
+// stickiness (i.e., considered only static position).
+//
+// STATIC_START = scroll distance to second spacer (50px)
+//              + position of sticky element within its container (150px)
+//              + position of target within sticky element (50px)
+// STATIC_END = STATIC_START
+//            + viewport height (500px)
+//            + target height (600px)
+const STATIC_START = 250;
+const STATIC_END = 1350;
+
+// This is how far the sticky element can move upwards when bottom-stuck.
+const ROOM_ABOVE = 150;
+
+// This is how far the sticky element can move downwards when top-stuck.
+const ROOM_BELOW = 200;
+
+const TARGET_HEIGHT = 600;
+const VIEWPORT_HEIGHT = 500;
+
+// The sticky element is bottom-stuck for scroll offsets in [600, 750] and
+// top-stuck for scroll offsets in [850, 1050]. The insets are chosen so that
+// both offsets that decide the "contain" range land exactly on one of those
+// stuck intervals:
+//
+//   * The subject's start edge coincides with the start edge of the visibility
+//     range throughout [600, 750] (the bottom-stuck interval). "contain" 0% is
+//     the earliest such position, 600; "exit-crossing" 0% is the latest, 750.
+//   * The subject's end edge coincides with the end edge of the visibility
+//     range throughout [850, 1050] (the top-stuck interval). "contain" 100% is
+//     the latest such position, 1050; "entry-crossing" 100% is the earliest,
+//     850.
+//
+// This is the configuration that distinguishes the earliest/latest definitions
+// in the spec from an encoding that stores a single scroll offset per
+// edge-coincidence and derives both "contain" and the crossing ranges from it:
+// such an encoding produces contain [750, 850] here (see crbug.com/1448294).
+const CONTAIN_START = STATIC_START + VIEWPORT_HEIGHT - ROOM_ABOVE;   // 600
+const CONTAIN_END = STATIC_END - VIEWPORT_HEIGHT + ROOM_BELOW;       // 1050
+
+const RANGES = [
+  { rangeName: 'cover',
+    startOffset: STATIC_START - ROOM_ABOVE,
+    endOffset: STATIC_END + ROOM_BELOW },
+  { rangeName: 'contain',
+    startOffset: CONTAIN_START,
+    endOffset: CONTAIN_END },
+  { rangeName: 'entry',
+    startOffset: STATIC_START - ROOM_ABOVE,
+    endOffset: CONTAIN_START },
+  { rangeName: 'entry-crossing',
+    startOffset: STATIC_START - ROOM_ABOVE,
+    endOffset: STATIC_END - VIEWPORT_HEIGHT },
+  { rangeName: 'exit',
+    startOffset: CONTAIN_END,
+    endOffset: STATIC_END + ROOM_BELOW },
+  { rangeName: 'exit-crossing',
+    startOffset: STATIC_START + VIEWPORT_HEIGHT,
+    endOffset: STATIC_END + ROOM_BELOW },
+];
+
+for (const { rangeName, startOffset, endOffset } of RANGES) {
+  promise_test(async t => {
+    await runTimelineRangeTest(t, {
+      rangeStart: { rangeName, offset: CSS.percent(0) },
+      rangeEnd: { rangeName, offset: CSS.percent(100) },
+      startOffset,
+      endOffset,
+      axis: 'block'
+    });
+  }, 'View timeline target > viewport, with both contain boundaries inside ' +
+     `stuck intervals: ${rangeName}.`);
+}
+
+</script>
+</body>
+</html>

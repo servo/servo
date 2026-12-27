@@ -13,9 +13,11 @@ promise_test(async t => {
   const recorder = new ToolSourceRecorder(t, window);
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  await window.toolManager.registerTool(
-      {name: 'own', execute: () => 'result'},
-      {signal: controller.signal});
+  await window.toolManager.registerTool({
+    name: 'own',
+    execute: () => 'result',
+    signal: controller.signal,
+  });
   const tools = await recorder.nextUpdate();
   assert_equals(recorder.toolSource.source, window, 'source');
   assert_array_equals(toolNames(tools), ['own']);

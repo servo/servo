@@ -70,6 +70,35 @@
           });
         } else if (e.data.hangsForever) {
           tool.execute = () => new Promise(() => {});
+        } else if (e.data.rejectsWith) {
+          // Rejects with a reason built from `rejectsWith`, which can't be
+          // sent over `postMessage()` directly (e.g., a function), and must
+          // be created in this document's realm anyway.
+          const {kind, message} = e.data.rejectsWith;
+          tool.execute = async () => {
+            switch (kind) {
+              case 'Error': throw new Error(message);
+              case 'TypeError': throw new TypeError(message);
+              case 'ErrorWithCause':
+                throw new Error(message, {cause: new RangeError('inner')});
+              case 'DOMException':
+                throw new DOMException(message, 'NotFoundError');
+              case 'string': throw message;
+              case 'object': throw {message, code: 'OUT_OF_SCOPE'};
+              case 'function': throw () => message;
+              case 'blob':
+                throw {message: 'with a blob', blob: new Blob([message])};
+              case 'file_system_handle': {
+                // A FileSystemHandle only clones to the same origin. The
+                // handle stays cloneable after its file is removed.
+                const root = await navigator.storage.getDirectory();
+                const handle = await root.getFileHandle(message, {create: true});
+                await root.removeEntry(message);
+                throw {message: 'with a file handle', handle};
+              }
+              default: throw new Error(`unknown rejectsWith kind: ${kind}`);
+            }
+          };
         } else {
           tool.execute = async () => 'hello from iframe';
         }

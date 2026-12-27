@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: executeTool() resolves with a declarative tool's respondWith() value as a string</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../resources/helpers.js"></script>
+<body>
+<form id="form" toolname="result_tool" tooldescription="Declarative tool that responds with a value" toolautosubmit>
+</form>
+
+<script>
+// Like an imperative tool's result, a `respondWith()` value is reported as
+// JSON, and `executeTool()` resolves with the text of a string result and the
+// JSON text of any other result. See
+// wpt_internal/webmcp/executeTool-result.https.html
+// for the imperative equivalent.
+const date = new Date(0);
+const cases = [
+  {description: 'a string', result: 'hello', expected: 'hello'},
+  {description: 'a string with quotes', result: 'say "hi"', expected: 'say "hi"'},
+  {description: 'the empty string', result: '', expected: ''},
+  {description: 'a number', result: 42, expected: '42'},
+  {description: 'null', result: null, expected: 'null'},
+  {description: 'an object', result: {a: [1, 'two']}, expected: '{"a":[1,"two"]}'},
+  // `undefined`, e.g. from `respondWith(Promise.resolve())`, is reported as
+  // `null`, as non-finite numbers are.
+  {description: 'undefined', result: undefined, expected: 'null'},
+  {description: 'NaN', result: NaN, expected: 'null'},
+  {description: 'Infinity', result: Infinity, expected: 'null'},
+  {description: 'a Date', result: date, expected: date.toJSON()},
+  {
+    description: 'a string with an unpaired surrogate',
+    result: 'a\uD800b',
+    expected: 'a\uD800b',
+  },
+];
+
+let result;
+const form = document.querySelector('#form');
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  e.respondWith(Promise.resolve(result));
+});
+
+for (const {description, result: value, expected} of cases) {
+  promise_test(async t => {
+    const tool = await waitForTool('result_tool');
+    result = value;
+    assert_equals(await document.modelContext.executeTool(tool), expected);
+  }, `executeTool() for a declarative tool that responds with ${description}`);
+}
+</script>
+</body>

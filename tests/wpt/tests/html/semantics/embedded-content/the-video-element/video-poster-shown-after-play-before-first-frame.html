@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+  <title>Verifies that video poster is shown after play() while no video data is available yet</title>
+  <link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#the-video-element">
+  <link rel="match" href="video-poster-shown-preload-auto-ref.html">
+  <video muted poster="/media/poster.png" width="100" height="100"></video>
+  <script>
+    // Only an init segment is appended, so the element reaches HAVE_METADATA
+    // but never obtains a video frame.
+    const video = document.querySelector("video");
+    const mediaSource = new MediaSource();
+    video.src = URL.createObjectURL(mediaSource);
+    mediaSource.addEventListener("sourceopen", async () => {
+      const sourceBuffer = mediaSource.addSourceBuffer('video/mp4; codecs="avc1.4d001e"');
+      const response = await fetch("/media-source/mp4/h264-starvation-init.mp4");
+      sourceBuffer.appendBuffer(await response.arrayBuffer());
+    }, { once: true });
+    video.addEventListener("loadedmetadata", () => {
+      video.play().catch(() => {});
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.documentElement.classList.remove("reftest-wait");
+      }));
+    }, { once: true });
+  </script>
+</html>

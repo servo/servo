@@ -89,18 +89,25 @@ async def test_timestamp(bidi_session, current_time, subscribe_events, url, new_
     )
 
 
+@pytest.mark.parametrize(
+    "hash_before, hash_after",
+    [
+        ("", "#foo"),
+        ("#foo", "#foo"),
+    ]
+)
 async def test_navigation_id(
-    bidi_session, new_tab, url, subscribe_events, wait_for_event, wait_for_future_safe
+    bidi_session, new_tab, url, subscribe_events, wait_for_event, wait_for_future_safe, hash_before, hash_after
 ):
     await bidi_session.browsing_context.navigate(
-        context=new_tab["context"], url=url(EMPTY_PAGE), wait="complete"
+        context=new_tab["context"], url=url(EMPTY_PAGE + hash_before), wait="complete"
     )
 
     await subscribe_events([FRAGMENT_NAVIGATED_EVENT])
 
     on_fragment_navigated = wait_for_event(FRAGMENT_NAVIGATED_EVENT)
 
-    target_url = url(EMPTY_PAGE + '#foo')
+    target_url = url(EMPTY_PAGE + hash_after)
     result = await bidi_session.browsing_context.navigate(
         context=new_tab["context"], url=target_url, wait="complete")
 
@@ -216,6 +223,53 @@ async def test_document_location(
         raw_result=True,
         function_declaration="""(url) => {
             document.location = url;
+        }""",
+        arguments=[
+            {"type": "string", "value": target_url},
+        ],
+        await_promise=False,
+        target=ContextTarget(target_context),
+    )
+
+    event = await wait_for_future_safe(on_fragment_navigated)
+    recursive_compare(
+        {
+            'context': target_context,
+            'timestamp': any_int,
+            'url': target_url,
+            **({"userContext": new_tab["userContext"]} if "userContext" in event else {}),
+        },
+        event,
+    )
+
+
+@pytest.mark.parametrize(
+    "hash_before, hash_after",
+    [
+        ("", "#foo"),
+        ("#foo", "#bar"),
+        ("#foo", "#foo"),
+    ]
+)
+async def test_document_location_replace(
+    bidi_session, new_tab, url, subscribe_events, wait_for_event, wait_for_future_safe, hash_before, hash_after
+):
+    target_context = new_tab["context"]
+
+    await bidi_session.browsing_context.navigate(
+        context=new_tab["context"], url=url(EMPTY_PAGE + hash_before), wait="complete"
+    )
+
+    await subscribe_events([FRAGMENT_NAVIGATED_EVENT])
+
+    on_fragment_navigated = wait_for_event(FRAGMENT_NAVIGATED_EVENT)
+
+    target_url = url(EMPTY_PAGE + hash_after)
+
+    await bidi_session.script.call_function(
+        raw_result=True,
+        function_declaration="""(url) => {
+            document.location.replace(url);
         }""",
         arguments=[
             {"type": "string", "value": target_url},

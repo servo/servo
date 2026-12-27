@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>CSS Custom Functions: setting the declarations of a function body only changes its style sheet</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#cssom">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  function sheetWithText(text) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    return sheet;
+  }
+
+  test(() => {
+    const text = '@function --foo() { --x: 1px; result: var(--x); }';
+    const first = sheetWithText(text);
+    first.cssRules[0].cssRules[0].style.cssText = '--x: 2px; --y: 3px; result: var(--y);';
+    assert_equals(first.cssRules[0].cssRules[0].style.cssText, '--x: 2px; --y: 3px; result: var(--y);');
+
+    const second = sheetWithText(text);
+    assert_equals(second.cssRules[0].cssRules[0].style.cssText, '--x: 1px; result: var(--x);');
+  }, 'Setting the declarations of a function body does not change another style sheet with the same text');
+
+  test(() => {
+    const text = '@function --bar() { @supports (width: 1px) { result: 1px; } }';
+    const first = sheetWithText(text);
+    first.cssRules[0].cssRules[0].cssRules[0].style.setProperty('result', '2px');
+    assert_equals(first.cssRules[0].cssRules[0].cssRules[0].style.getPropertyValue('result'), '2px');
+
+    const second = sheetWithText(text);
+    assert_equals(second.cssRules[0].cssRules[0].cssRules[0].style.getPropertyValue('result'), '1px');
+  }, 'Setting a declaration of a conditional function body does not change another style sheet with the same text');
+</script>

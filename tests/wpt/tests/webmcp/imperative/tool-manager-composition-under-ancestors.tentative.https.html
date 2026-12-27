@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>window.toolManager.registerTool() composedUnderAncestorOrigins option</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/issues/389">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// Registers a tool with `composedUnderAncestorOrigins` set to `list`, and
+// unregisters it at the end of the test.
+function registerTool(t, name, list) {
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  return window.toolManager.registerTool({
+    name,
+    execute: () => 'done',
+    composedUnderAncestorOrigins: list,
+    signal: controller.signal,
+  });
+}
+
+promise_test(async t => {
+  await registerTool(t, 'empty_list', []);
+}, 'An empty list is accepted');
+
+promise_test(async t => {
+  await registerTool(t, 'any_origin', ['*']);
+}, 'A list with only "*" is accepted');
+
+promise_test(async t => {
+  await registerTool(t, 'secure_origins',
+                     ['https://a.example', 'https://b.example']);
+}, 'A list of secure origins is accepted');
+
+promise_test(async t => {
+  await promise_rejects_dom(
+      t, 'SecurityError',
+      registerTool(t, 'star_and_origin', ['*', 'https://a.example']));
+}, '"*" mixed with an origin is rejected');
+
+promise_test(async t => {
+  await promise_rejects_dom(
+      t, 'SecurityError',
+      registerTool(t, 'insecure_origin', ['http://a.example']));
+}, 'An insecure origin is rejected');
+
+promise_test(async t => {
+  await promise_rejects_dom(
+      t, 'SecurityError', registerTool(t, 'not_an_origin', ['not an origin']));
+}, 'An entry that is not an origin is rejected');
+</script>
+</body>
+</html>

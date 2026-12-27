@@ -209,6 +209,14 @@ def test_element_reference(session, get_test_page, expression, expected_type):
     result = execute_script(session, f"return arguments[0] == {expression}", [reference])
     assert_success(result, True)
 
+def test_element_reference_under_index_key(session, get_test_page):
+    session.url = get_test_page(as_frame=False)
+
+    element = session.find.css("div", all=False)
+    result = execute_script(session, "return arguments[0][0] === document.querySelector('div')", [{"0": element}])
+    assert_success(result, True)
+
+
 @pytest.mark.parametrize("expression, expected_type", [
     ("window.frames[0]", WebFrame),
     ("document.querySelector('div')", WebElement),

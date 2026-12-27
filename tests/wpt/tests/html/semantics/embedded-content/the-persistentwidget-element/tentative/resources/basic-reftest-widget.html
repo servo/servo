@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<p>Persistent widget content</p>
+<script>
+window.addEventListener('load', async () => {
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  const channel = new BroadcastChannel('basic-reftest');
+  channel.postMessage('loaded');
+});
+</script>

@@ -33,6 +33,9 @@
   test_computed_value("position-try-fallbacks", "flip-x");
   test_computed_value("position-try-fallbacks", "flip-y, flip-x");
   test_computed_value("position-try-fallbacks", "flip-start flip-x flip-y");
+  test_computed_value("position-try-fallbacks", "flip-block flip-inline flip-start flip-x");
+  test_computed_value("position-try-fallbacks", "flip-block flip-inline flip-start flip-x flip-y");
+  test_computed_value("position-try-fallbacks", "--foo flip-y flip-x flip-start flip-inline flip-block");
 
   assert_not_inherited("position-try-fallbacks", "none", "flip-inline");
 </script>

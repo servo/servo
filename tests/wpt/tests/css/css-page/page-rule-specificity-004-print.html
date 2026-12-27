@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Page rules cascade across style sheets</title>
+<link rel="help" href="https://drafts.csswg.org/css-page-3/#cascading">
+<link rel="match" href="page-rule-specificity-004-print-ref.html">
+<style>
+  @layer low, high;
+  @layer high {
+    @page { margin-left: 40px; }
+  }
+  @page :first {
+    margin-top: 60px;
+    @top-center { content: "First page"; }
+  }
+  @page { margin-right: 80px; }
+</style>
+<style>
+  @layer low {
+    @page :first { margin-left: 80px; }
+  }
+  @page {
+    margin-top: 100px;
+    margin-right: 40px;
+    @top-center { content: "Other page"; }
+  }
+</style>
+<div style="background: green; height: 20px"></div>

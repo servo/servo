@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters updates the SVG image that content: url() replaces an element with</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="match" href="link-parameters-background-image-ref.html">
+<meta name="assert" content="Changing link-parameters after the SVG image that content: url() replaces an element with is drawn updates it.">
+<style>
+  body { margin: 0; }
+  #target { width: 100px; height: 100px; content: url(resources/solid.svg); link-parameters: param(--bg: red); }
+  #target.changed { link-parameters: param(--bg: #0a5c2e); }
+</style>
+<div id="target"></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.getElementById("target").classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

@@ -119,3 +119,62 @@
     assert_equals(getComputedStyle(target).zIndex, '7');
   }, 'inherit() invalidates when parent element gains a value, non-inherited');
 </script>
+
+<template id=ancestor_matches_child_override>
+  <style>
+    #outer {
+      --z: 2;
+    }
+    #outer.changed {
+      --z: 4;
+    }
+    #target {
+      --z: 4;
+      z-index: inherit(--z);
+    }
+  </style>
+  <div id=outer>
+    <div>
+      <div id=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  test((t) => {
+    main.append(ancestor_matches_child_override.content.cloneNode(true));
+    t.add_cleanup(() => { main.replaceChildren(); });
+    assert_equals(getComputedStyle(target).zIndex, '2');
+    outer.classList.add('changed');
+    assert_equals(getComputedStyle(target).zIndex, '4');
+  }, 'inherit() invalidates when ancestor changes to match child override');
+</script>
+
+<template id=ancestor_matches_child_self_inherit>
+  <style>
+    @property --z {
+      syntax: "<integer>";
+      inherits: true;
+      initial-value: 0;
+    }
+    #outer {
+      --z: 2;
+    }
+    #target {
+      --z: calc(inherit(--z) + 2);
+    }
+  </style>
+  <div id=outer>
+    <div>
+      <div id=target></div>
+    </div>
+  </div>
+</template>
+<script>
+  test((t) => {
+    main.append(ancestor_matches_child_self_inherit.content.cloneNode(true));
+    t.add_cleanup(() => { main.replaceChildren(); });
+    assert_equals(getComputedStyle(target).getPropertyValue('--z'), '4');
+    outer.style.setProperty('--z', '4');
+    assert_equals(getComputedStyle(target).getPropertyValue('--z'), '6');
+  }, 'inherit() invalidates when ancestor changes to match child computed value');
+</script>

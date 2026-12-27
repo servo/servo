@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Removing a row group updates the collapsed border of a rowspan cell ending in the last row of the row group above</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables/#border-collapse-property">
+<link rel="match" href="collapsed-border-remove-row-group-rowspan-ref.html">
+<style>
+  table { border-collapse: collapse; }
+  .spanning { padding: 0; vertical-align: top; background: green; }
+  .spanning > div { width: 50px; height: 100px; }
+  .thick { border-top: 10px solid green; }
+</style>
+<table>
+  <tbody>
+    <tr><td rowspan="2" class="spanning"><div></div></td><td>A</td></tr>
+    <tr><td>B</td></tr>
+  </tbody>
+  <tbody id="removeMe"><tr><td colspan="2" class="thick">Removed</td></tr></tbody>
+</table>
+<script>
+  onload = function () {
+    removeMe.getBoundingClientRect();
+    removeMe.remove();
+  };
+</script>

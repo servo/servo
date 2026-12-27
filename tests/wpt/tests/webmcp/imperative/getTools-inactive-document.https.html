@@ -75,7 +75,7 @@ promise_test(async () => {
         origin: 'HTTPS_NOTSAMESITE_ORIGIN',
         headers: [['Permissions-Policy', 'unload=*']],
       },
-      {allow: 'tools *; unload *'});
+      {allow: 'unload *'});
 
   const unloadAllowed = await rcChild.executeScript(async parentOrigin => {
     window.addEventListener('unload', () => {});

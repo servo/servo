@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#computing-the-table-height">
+<meta name="assert" content="The minimum height of a row includes the row's own computed height when its cells have a percentage height.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+table {
+  border-spacing: 0;
+  width: 100px;
+}
+td {
+  padding: 0;
+}
+</style>
+
+<table id="percent-cell-in-auto-table"><tr style="height: 50px"><td style="height: 50%"></td></tr></table>
+<table id="fixed-row-beats-smaller-percentage" style="height: 300px"><tr style="height: 50px"><td style="height: 10%"></td></tr><tr><td></td></tr></table>
+<table id="percentage-beats-smaller-fixed-row" style="height: 300px"><tr style="height: 50px"><td style="height: 50%"></td></tr><tr><td></td></tr></table>
+<table id="calc-row-height"><tr style="height: calc(40px + 10px)"><td style="height: 100%"></td></tr></table>
+<table id="html-height-attributes"><tr height="50"><td height="100%"></td></tr></table>
+<table id="vertical-writing-mode" style="writing-mode: vertical-lr; width: auto; height: 100px"><tr style="width: 50px"><td style="width: 100%"></td></tr></table>
+<table id="fixed-cell-in-same-row"><tr style="height: 30px"><td style="height: 100%"></td><td style="height: 50px"></td></tr></table>
+
+<script>
+function rowSizes(id) {
+  const table = document.getElementById(id);
+  const vertical = getComputedStyle(table).writingMode !== "horizontal-tb";
+  return [...table.rows].map(row => vertical ? row.offsetWidth : row.offsetHeight);
+}
+
+const cases = [
+  ["percent-cell-in-auto-table", [50]],
+  ["fixed-row-beats-smaller-percentage", [50, 250]],
+  ["percentage-beats-smaller-fixed-row", [150, 150]],
+  ["calc-row-height", [50]],
+  ["html-height-attributes", [50]],
+  ["vertical-writing-mode", [50]],
+  ["fixed-cell-in-same-row", [50]],
+];
+
+for (const [id, expected] of cases)
+  test(() => assert_array_equals(rowSizes(id), expected), id);
+</script>

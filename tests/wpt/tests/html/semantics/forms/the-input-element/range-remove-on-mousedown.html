@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Removing input type=range during mousedown does not crash</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/input.html#range-state-(type=range)">
+<link rel="help" href="https://crbug.com/598523737">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<body>
+<script>
+function nextFrame() {
+  return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+async function testRemoveOnMouseDown(t, offsetX) {
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = 0;
+  slider.max = 100;
+  slider.value = 50;
+  slider.style.width = '200px';
+  document.body.appendChild(slider);
+  t.add_cleanup(() => slider.remove());
+
+  let mousedownFired = false;
+  slider.addEventListener('mousedown', () => {
+    mousedownFired = true;
+    slider.remove();
+  });
+
+  await nextFrame();
+  await new test_driver.Actions()
+    .pointerMove(offsetX, 0, {origin: slider})
+    .pointerDown()
+    .send();
+  assert_true(mousedownFired, 'mousedown should have fired');
+  assert_false(slider.isConnected, 'slider should be disconnected');
+
+  // Allow BeginMainFrame hover recomputation while the mouse button is still
+  // pressed.
+  await nextFrame();
+  await nextFrame();
+
+  await new test_driver.Actions()
+    .pointerMove(10, 10)
+    .pointerUp()
+    .send();
+}
+
+promise_test(async t => {
+  await testRemoveOnMouseDown(t, 0);
+}, 'Removing input type=range on mousedown over the thumb does not crash');
+
+promise_test(async t => {
+  await testRemoveOnMouseDown(t, -60);
+}, 'Removing input type=range on mousedown over the track does not crash');
+</script>
+</body>

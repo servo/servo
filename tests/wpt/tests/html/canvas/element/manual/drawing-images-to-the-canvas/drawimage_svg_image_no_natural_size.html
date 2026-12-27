@@ -1,0 +1,189 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>drawImage uses the concrete object size of an SVG image without natural dimensions</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/canvas.html#dom-context-2d-drawimage">
+<link rel="help" href="https://drafts.csswg.org/css-images-3/#default-sizing">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2104482">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/html/canvas/resources/canvas-tests.js"></script>
+<div id="log"></div>
+<script>
+// Per spec, if the image has no natural dimensions, the concrete object size
+// is used instead, resolved with the default object size being the size of
+// the output bitmap.
+
+// A 100x100 viewBox split into four 50x50 quadrants:
+// red (top left), lime (top right), blue (bottom left), yellow (bottom right).
+const quadrants =
+  '<rect width="50" height="50" fill="red"/>' +
+  '<rect x="50" width="50" height="50" fill="lime"/>' +
+  '<rect y="50" width="50" height="50" fill="blue"/>' +
+  '<rect x="50" y="50" width="50" height="50" fill="yellow"/>';
+
+const RED = [255, 0, 0, 255];
+const LIME = [0, 255, 0, 255];
+const BLUE = [0, 0, 255, 255];
+const YELLOW = [255, 255, 0, 255];
+const TRANSPARENT = [0, 0, 0, 0];
+
+function svgImage(attrs, content) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = "data:image/svg+xml," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>${content}</svg>`);
+  });
+}
+
+function makeCanvas(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+function assertColor(canvas, x, y, color) {
+  _assertPixel(canvas, x, y, ...color);
+}
+
+// This function spot-checks that the four quadrants exactly fill the given
+// area, by sampling a pixel near the outer corner and the inner corner of each
+// quadrant.
+function assertQuadrants(canvas, x, y, width, height = width) {
+  // We sample pixels that are slightly inset from each quadrant's corners, so
+  // that any antialiasing at the quadrants' edges doesn't affect the results.
+  const inset = 2;
+  const midX = x + width / 2;
+  const midY = y + height / 2;
+  const right = x + width - inset;
+  const bottom = y + height - inset;
+  assertColor(canvas, x + inset, y + inset, RED);
+  assertColor(canvas, midX - inset, midY - inset, RED);
+  assertColor(canvas, midX + inset, y + inset, LIME);
+  assertColor(canvas, right, midY - inset, LIME);
+  assertColor(canvas, x + inset, midY + inset, BLUE);
+  assertColor(canvas, midX - inset, bottom, BLUE);
+  assertColor(canvas, midX + inset, midY + inset, YELLOW);
+  assertColor(canvas, right, bottom, YELLOW);
+}
+
+promise_test(async () => {
+  const img = await svgImage('viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(300, 300);
+  canvas.getContext("2d").drawImage(img, 0, 0, 300, 300);
+  assertQuadrants(canvas, 0, 0, 300);
+}, "5-argument drawImage of an SVG image with only a viewBox, " +
+   "into a destination rectangle matching its aspect ratio");
+
+promise_test(async () => {
+  const img = await svgImage('viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(300, 300);
+  canvas.getContext("2d").drawImage(img, 0, 0);
+  assertQuadrants(canvas, 0, 0, 300);
+}, "3-argument drawImage of an SVG image with only a viewBox, " +
+   "on a canvas matching its aspect ratio");
+
+promise_test(async () => {
+  const img = await svgImage('viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(400, 200);
+  canvas.getContext("2d").drawImage(img, 0, 0);
+  assertQuadrants(canvas, 0, 0, 200);
+  assertColor(canvas, 202, 100, TRANSPARENT);
+  assertColor(canvas, 398, 100, TRANSPARENT);
+}, "3-argument drawImage of an SVG image with only a viewBox " +
+   "is contained within the canvas size");
+
+promise_test(async () => {
+  const img = await svgImage('viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(400, 200);
+  // The concrete object size is 200x200, so we're only drawing its left half.
+  canvas.getContext("2d").drawImage(img, 0, 0, 100, 200, 0, 0, 100, 200);
+  assertColor(canvas, 2, 2, RED);
+  assertColor(canvas, 98, 98, RED);
+  assertColor(canvas, 2, 102, BLUE);
+  assertColor(canvas, 98, 198, BLUE);
+  assertColor(canvas, 102, 100, TRANSPARENT);
+}, "9-argument drawImage of an SVG image with only a viewBox " +
+   "resolves the source rectangle against the concrete object size");
+
+promise_test(async () => {
+  const img = await svgImage('viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(300, 300);
+  canvas.getContext("2d").drawImage(img, 0, 0, 100, 50);
+  assertQuadrants(canvas, 0, 0, 100, 50);
+  assertColor(canvas, 50, 52, TRANSPARENT);
+  assertColor(canvas, 102, 25, TRANSPARENT);
+}, "5-argument drawImage of an SVG image with only a viewBox, " +
+   "into a destination rectangle not matching the canvas aspect ratio, " +
+   "stretches the image to fill the destination rectangle");
+
+promise_test(async () => {
+  const img = await svgImage('viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(300, 200);
+  // The concrete object size is 200x200, so this is a uniform scale.
+  canvas.getContext("2d").drawImage(img, 0, 0, 100, 100);
+  assertQuadrants(canvas, 0, 0, 100);
+  assertColor(canvas, 50, 102, TRANSPARENT);
+  assertColor(canvas, 102, 50, TRANSPARENT);
+}, "5-argument drawImage of an SVG image with only a viewBox, " +
+   "into a square destination rectangle on a non-square canvas");
+
+promise_test(async () => {
+  // Without a viewBox, these quadrants exactly fill a 300x200 viewport.
+  const img = await svgImage('',
+    '<rect width="150" height="100" fill="red"/>' +
+    '<rect x="150" width="150" height="100" fill="lime"/>' +
+    '<rect y="100" width="150" height="100" fill="blue"/>' +
+    '<rect x="150" y="100" width="150" height="100" fill="yellow"/>');
+  const canvas = makeCanvas(300, 200);
+  // The concrete object size is the 300x200 canvas size, so this is a
+  // non-uniform scale.
+  canvas.getContext("2d").drawImage(img, 0, 0, 100, 100);
+  assertQuadrants(canvas, 0, 0, 100);
+  assertColor(canvas, 50, 102, TRANSPARENT);
+  assertColor(canvas, 102, 50, TRANSPARENT);
+}, "5-argument drawImage of an SVG image with no viewBox and no size, " +
+   "into a square destination rectangle on a non-square canvas");
+
+promise_test(async () => {
+  const img = await svgImage('viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(300, 300);
+  // The concrete object size is 300x300, so this is its top left quadrant,
+  // drawn into a destination rectangle much smaller than the canvas.
+  canvas.getContext("2d").drawImage(img, 0, 0, 150, 150, 0, 0, 50, 50);
+  assertColor(canvas, 2, 2, RED);
+  assertColor(canvas, 48, 48, RED);
+  assertColor(canvas, 52, 25, TRANSPARENT);
+  assertColor(canvas, 25, 52, TRANSPARENT);
+}, "9-argument drawImage of an SVG image with only a viewBox " +
+   "resolves the source rectangle against the canvas-based concrete " +
+   "object size, not against the destination rectangle");
+
+promise_test(async () => {
+  const img = await svgImage('width="100" viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(300, 300);
+  canvas.getContext("2d").drawImage(img, 0, 0, 200, 200);
+  assertQuadrants(canvas, 0, 0, 200);
+}, "5-argument drawImage of an SVG image with a width and a viewBox, " +
+   "but no height");
+
+promise_test(async () => {
+  const img = await svgImage('height="100" viewBox="0 0 100 100"', quadrants);
+  const canvas = makeCanvas(300, 300);
+  canvas.getContext("2d").drawImage(img, 0, 0, 200, 200);
+  assertQuadrants(canvas, 0, 0, 200);
+}, "5-argument drawImage of an SVG image with a height and a viewBox, " +
+   "but no width");
+
+promise_test(async () => {
+  const img = await svgImage('',
+    '<rect width="100%" height="100%" fill="lime"/>');
+  const canvas = makeCanvas(400, 300);
+  canvas.getContext("2d").drawImage(img, 0, 0);
+  assertColor(canvas, 2, 2, LIME);
+  assertColor(canvas, 398, 298, LIME);
+}, "3-argument drawImage of an SVG image with no viewBox and no size " +
+   "uses the canvas size");
+</script>

@@ -1,0 +1,343 @@
+<!doctype html>
+<meta name="timeout" content="long">
+<meta name="variant" content="?reporting=false">
+<meta name="variant" content="?reporting=true">
+<title>Integrity-Policy with import maps</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/reporting/resources/report-helper.js"></script>
+<script src="resources/report-helper.js"></script>
+
+<body>
+<script>
+  const withReporting =
+    new URLSearchParams(location.search).get('reporting') === 'true';
+  const {ORIGIN} = get_host_info();
+  const REPORTING_ENDPOINT = `${ORIGIN}/reporting/resources/report.py`;
+
+  const DEP_URL = '/subresource-integrity/integrity-policy/resources/module-dep.js';
+  const DEP_INTEGRITY = 'sha384-3ZbGCgVNQkXEhzj7sqaJzi5XSO04atHvfqt/x9uXTM/I6JJK4CxvGz9A44mgKwo5';
+  const ENTRY_URL = '/subresource-integrity/integrity-policy/resources/module-entry.js';
+  const ENTRY_INTEGRITY = 'sha384-+4VwpGnSlY+XZCr0gspwrm4ia5apF1QY2hfncE4HPyBeuYvY5c5PVRXCAhYIm32d';
+  const JSON_DEP_URL = '/subresource-integrity/integrity-policy/resources/module-data.json';
+  const JSON_DEP_INTEGRITY = 'sha384-faxE8PLxsBMBhmGxulCYdzhtxBwBXN2+qfuYTNrxW8sbKqE1yRydFMxvncWWYvdH';
+  const JSON_ENTRY_URL = '/subresource-integrity/integrity-policy/resources/module-json-entry.js';
+  const JSON_ENTRY_INTEGRITY = 'sha384-3I2NTgP9IRk/FZ4TkksQ/10+BPX4+Erh5uDbNfCuKlSvu98atWl2A1BkSkxthF43';
+
+  function makePolicyHeaders({ reportOnly = false } = {}) {
+    const enforceId = token();
+    const reportOnlyId = token();
+    const headers = [];
+    if (!reportOnly) {
+      headers.push(
+        'header(Integrity-Policy,blocked-destinations=\\(script\\)\\, endpoints=\\(integrity-endpoint\\))'
+      );
+    }
+    headers.push(
+      'header(Integrity-Policy-Report-Only,blocked-destinations=\\(script\\)\\, endpoints=\\(integrity-endpoint-ro\\))',
+      `header(Reporting-Endpoints, integrity-endpoint="${REPORTING_ENDPOINT}?reportID=${enforceId}"\\, ` +
+        `integrity-endpoint-ro="${REPORTING_ENDPOINT}?reportID=${reportOnlyId}")`
+    );
+    return {
+      pipe: encodeURIComponent(headers.join('|')),
+      enforceId,
+      reportOnlyId,
+    };
+  }
+
+  async function createFrame(t, importMap, { reportOnly = false } = {}) {
+    const policy = makePolicyHeaders({ reportOnly });
+    const url = new URL(`/common/blank.html?pipe=${policy.pipe}`, location.href).href;
+    const iframe = document.createElement('iframe');
+    t.add_cleanup(() => iframe.remove());
+    await new Promise((resolve, reject) => {
+      iframe.onload = resolve;
+      iframe.onerror = reject;
+      iframe.src = url;
+      document.body.appendChild(iframe);
+    });
+
+    const win = iframe.contentWindow;
+    const doc = iframe.contentDocument;
+    win.ran = false;
+
+    let observer = null;
+    let firstReport = null;
+    if (withReporting) {
+      firstReport = new Promise(resolve => {
+        observer = new win.ReportingObserver((reports, obs) => {
+          resolve(reports[0]);
+          obs.disconnect();
+        }, { types: ['integrity-violation'] });
+        observer.observe();
+      });
+      t.add_cleanup(() => observer.disconnect());
+    }
+
+    const importMapScript = doc.createElement('script');
+    importMapScript.type = 'importmap';
+    importMapScript.textContent = JSON.stringify(importMap);
+    doc.head.appendChild(importMapScript);
+
+    return { win, doc, url, reportOnly, ...policy, observer, firstReport };
+  }
+
+  async function loadModule(frame, src, { integrity } = {}) {
+    const script = frame.doc.createElement('script');
+    script.type = 'module';
+    if (integrity !== undefined) {
+      script.setAttribute('integrity', integrity);
+    }
+    script.src = src;
+    await new Promise(resolve => {
+      script.onload = resolve;
+      script.onerror = resolve;
+      frame.doc.body.appendChild(script);
+    });
+    return frame.win.ran;
+  }
+
+  function preloadModule(frame, href, { integrity } = {}) {
+    const link = frame.doc.createElement('link');
+    link.rel = 'modulepreload';
+    if (integrity !== undefined) {
+      link.setAttribute('integrity', integrity);
+    }
+    link.href = href;
+    return new Promise(resolve => {
+      link.onload = () => resolve(true);
+      link.onerror = () => resolve(false);
+      frame.doc.head.appendChild(link);
+    });
+  }
+
+  function dynamicImport(frame, specifier) {
+    // Run import() from a script inside the iframe so it resolves against the
+    // iframe's import map and Integrity-Policy rather than the parent's.
+    const script = frame.doc.createElement('script');
+    script.textContent = `window.importPromise = import(${JSON.stringify(specifier)});`;
+    frame.doc.body.appendChild(script);
+    return frame.win.importPromise;
+  }
+
+  async function waitForReport(t, frame, timeoutMs) {
+    let timeoutId;
+    const timeout = new Promise(resolve => {
+      timeoutId = t.step_timeout(() => {
+        resolve(frame.observer.takeRecords()[0] ?? null);
+      }, timeoutMs);
+    });
+    const report = await Promise.race([frame.firstReport, timeout]);
+    clearTimeout(timeoutId);
+    return report;
+  }
+
+  async function assertViolationReported(t, frame, blockedPath) {
+    if (!withReporting) {
+      return;
+    }
+    const report = await waitForReport(t, frame, 1000);
+    const blockedUrl = new URL(blockedPath, location.href).href;
+    assert_not_equals(report, null, 'Expected a policy violation report');
+    assert_equals(report.body.blockedURL, blockedUrl);
+    assert_equals(report.body.documentURL, frame.url);
+    assert_equals(report.body.destination, 'script');
+    assert_equals(report.body.reportOnly, frame.reportOnly);
+
+    if (!frame.reportOnly) {
+      await checkIntegrityViolationReport(
+        REPORTING_ENDPOINT, frame.enforceId, frame.url, blockedUrl, 'script', false);
+    }
+    await checkIntegrityViolationReport(
+      REPORTING_ENDPOINT, frame.reportOnlyId, frame.url, blockedUrl, 'script', true);
+  }
+
+  async function assertNoViolationReported(t, frame) {
+    if (!withReporting) {
+      return;
+    }
+    const report = await waitForReport(t, frame, 100);
+    assert_equals(report, null, 'No policy violation report should be observed');
+  }
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+      integrity: { [DEP_URL]: DEP_INTEGRITY },
+    });
+    assert_true(await loadModule(frame, ENTRY_URL, { integrity: ENTRY_INTEGRITY }));
+    await assertNoViolationReported(t, frame);
+  }, 'Static module import with integrity in import map runs');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+      integrity: { [DEP_URL]: DEP_INTEGRITY },
+    });
+    await new Promise(resolve => {
+      frame.win.done = resolve;
+      const script = frame.doc.createElement('script');
+      script.type = 'module';
+      script.textContent = `
+        import { value } from "dep";
+        window.ran = value === "dep";
+        window.done();
+      `;
+      script.onerror = resolve;
+      frame.doc.body.appendChild(script);
+    });
+    assert_true(frame.win.ran);
+    await assertNoViolationReported(t, frame);
+  }, 'Static module import from inline module with integrity in import map runs');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+    });
+    assert_false(await loadModule(frame, ENTRY_URL, { integrity: ENTRY_INTEGRITY }));
+    await assertViolationReported(t, frame, DEP_URL);
+  }, 'Static module import without integrity in import map is blocked');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+    }, { reportOnly: true });
+    assert_true(await loadModule(frame, ENTRY_URL, { integrity: ENTRY_INTEGRITY }));
+    await assertViolationReported(t, frame, DEP_URL);
+  }, 'Static module import without integrity in import map runs and reports in report-only mode');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+      integrity: { [DEP_URL]: 'foobar-AAAAAAAAAAAAAAAAAAAa' },
+    });
+    assert_false(await loadModule(frame, ENTRY_URL, { integrity: ENTRY_INTEGRITY }));
+    await assertViolationReported(t, frame, DEP_URL);
+  }, 'Static module import with unknown integrity algorithm in import map is blocked');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+      integrity: {
+        [ENTRY_URL]: ENTRY_INTEGRITY,
+        [DEP_URL]: DEP_INTEGRITY,
+      },
+    });
+    assert_true(await loadModule(frame, ENTRY_URL));
+    await assertNoViolationReported(t, frame);
+  }, 'Top-level module script without integrity attribute using import map integrity runs');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+      integrity: {
+        [ENTRY_URL]: ENTRY_INTEGRITY,
+        [DEP_URL]: DEP_INTEGRITY,
+      },
+    });
+    assert_false(await loadModule(frame, ENTRY_URL, { integrity: '' }));
+    await assertViolationReported(t, frame, ENTRY_URL);
+  }, 'Top-level module script with explicit empty integrity attribute overrides import map and is blocked');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+      integrity: { [DEP_URL]: DEP_INTEGRITY },
+    });
+    const mod = await dynamicImport(frame, 'dep');
+    assert_equals(mod.value, 'dep');
+    await assertNoViolationReported(t, frame);
+  }, 'Dynamic import() with integrity in import map runs');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { dep: DEP_URL },
+    });
+    await promise_rejects_js(t, frame.win.TypeError, dynamicImport(frame, 'dep'));
+    await assertViolationReported(t, frame, DEP_URL);
+  }, 'Dynamic import() without integrity in import map is blocked');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { 'dep-json': JSON_DEP_URL },
+      integrity: { [JSON_DEP_URL]: JSON_DEP_INTEGRITY },
+    });
+    assert_true(await loadModule(frame, JSON_ENTRY_URL, { integrity: JSON_ENTRY_INTEGRITY }));
+    await assertNoViolationReported(t, frame);
+  }, 'Static JSON module import with integrity in import map runs');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      imports: { 'dep-json': JSON_DEP_URL },
+      integrity: { [JSON_DEP_URL]: DEP_INTEGRITY },
+    });
+    assert_false(await loadModule(frame, JSON_ENTRY_URL, { integrity: JSON_ENTRY_INTEGRITY }));
+    await assertNoViolationReported(t, frame);
+  }, 'Static JSON module import with mismatched integrity in import map fails SRI without Integrity-Policy violation');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      integrity: { [DEP_URL]: DEP_INTEGRITY },
+    });
+    assert_true(await preloadModule(frame, DEP_URL));
+    await assertNoViolationReported(t, frame);
+  }, 'Modulepreload link without integrity attribute using import map integrity loads');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {});
+    assert_false(await preloadModule(frame, DEP_URL));
+    await assertViolationReported(t, frame, DEP_URL);
+  }, 'Modulepreload link without integrity in import map is blocked');
+
+  promise_test(async t => {
+    const frame = await createFrame(t, {
+      integrity: { [DEP_URL]: DEP_INTEGRITY },
+    });
+    assert_false(await preloadModule(frame, DEP_URL, { integrity: '' }));
+    await assertViolationReported(t, frame, DEP_URL);
+  }, 'Modulepreload link with explicit empty integrity attribute overrides import map and is blocked');
+
+  promise_test(async t => {
+    const policy = makePolicyHeaders();
+    const iframe = document.createElement('iframe');
+    t.add_cleanup(() => iframe.remove());
+
+    const resultPromise = new Promise((resolve, reject) => {
+      const timeout = t.step_timeout(() => {
+        reject(new Error('Timeout waiting for iframe to load'));
+      }, 10000);
+      function handler(e) {
+        if (e.source === iframe.contentWindow && e.data?.loaded !== undefined) {
+          clearTimeout(timeout);
+          window.removeEventListener('message', handler);
+          resolve(e.data);
+        }
+      }
+      window.addEventListener('message', handler);
+      t.add_cleanup(() => window.removeEventListener('message', handler));
+    });
+
+    iframe.src = `resources/page-with-import-map-module.html?pipe=${policy.pipe}`;
+    document.body.appendChild(iframe);
+
+    const result = await resultPromise;
+    assert_true(result.ran,
+      'Module script with import map integrity in initial HTML should execute');
+
+    if (!withReporting) {
+      return;
+    }
+    await new Promise(r => t.step_timeout(r, 500));
+
+    const reports = await pollReports(REPORTING_ENDPOINT, policy.enforceId);
+    assert_equals(reports.length, 0,
+      'No integrity-violation reports should be sent for initial HTML module script with import map integrity');
+
+    const reportsRO = await pollReports(REPORTING_ENDPOINT, policy.reportOnlyId);
+    assert_equals(reportsRO.length, 0,
+      'No report-only integrity-violation reports should be sent for initial HTML module script with import map integrity');
+  }, 'Initial HTML module script with import map integrity runs without Integrity-Policy reports');
+</script>
+</body>

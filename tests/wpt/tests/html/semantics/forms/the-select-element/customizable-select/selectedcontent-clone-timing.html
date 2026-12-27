@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<link rel=author href="mailto:jarhar@chromium.org">
+<link rel=help href="https://github.com/whatwg/html/issues/9799">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<body>
+<script>
+function microtask() {
+  return new Promise(queueMicrotask);
+}
+
+// Starts observing the child list of |node| and its descendants. Returns a
+// function which returns the records created since the last time it was called.
+// The MutationObserver callback runs at every microtask checkpoint, including
+// the ones during parsing, so the records are accumulated here.
+function observeChildLists(node) {
+  let records = [];
+  const observer = new MutationObserver(newRecords => {
+    records.push(...newRecords);
+  });
+  observer.observe(node, {childList: true, subtree: true});
+  return () => {
+    const result = [...records, ...observer.takeRecords()];
+    records = [];
+    return result;
+  };
+}
+
+// Returns a string for each node so that lists of nodes can be compared.
+function describeNodes(nodes) {
+  return Array.from(nodes).map(node => {
+    return node.nodeType == Node.ELEMENT_NODE
+      ? `<${node.localName}>` : node.textContent.trim();
+  });
+}
+
+// Returns the index of the record for the insertion of |node|.
+function insertionIndex(records, node) {
+  return records.findIndex(
+    record => Array.from(record.addedNodes).includes(node));
+}
+
+// Returns the index of the record for the insertion of the last child of
+// |node|, which is the last thing the parser does with |node| before it is done
+// parsing it.
+function lastChildInsertionIndex(records, node) {
+  return records.findLastIndex(record => record.target == node);
+}
+
+// Asserts that |record| is a clone of the contents of |option| into an empty
+// <selectedcontent>, and that it happened right after |previousIndex|.
+function assertCloned(records, record, option, previousIndex, message) {
+  assert_array_equals(
+    describeNodes(record.addedNodes), describeNodes(option.childNodes),
+    `${message}: the contents of the option should be cloned.`);
+  assert_equals(record.removedNodes.length, 0,
+    `${message}: nothing should be removed from <selectedcontent>.`);
+  assert_equals(records.indexOf(record), previousIndex + 1,
+    `${message}: nothing else should be parsed before <selectedcontent> is updated.`);
+}
+
+// Asserts that |record| is the removal of |removed| from a <selectedcontent>
+// without anything being cloned into it, and that it happened right after
+// |previousIndex|.
+function assertCleared(records, record, removed, previousIndex, message) {
+  assert_array_equals(describeNodes(record.removedNodes), removed,
+    `${message}: the children of <selectedcontent> should be removed.`);
+  assert_equals(record.addedNodes.length, 0,
+    `${message}: nothing should be cloned into <selectedcontent>.`);
+  assert_equals(records.indexOf(record), previousIndex + 1,
+    `${message}: nothing else should be parsed before <selectedcontent> is updated.`);
+}
+
+// Asserts that |records| is a single record which replaced the children of a
+// <selectedcontent>.
+function assertReplacedOnce(records, removed, added, message) {
+  assert_equals(records.length, 1,
+    `${message}: <selectedcontent> should be updated once.`);
+  assert_array_equals(describeNodes(records[0].removedNodes), removed,
+    `${message}: the old clone should be removed.`);
+  assert_array_equals(describeNodes(records[0].addedNodes), added,
+    `${message}: the new clone should be added.`);
+}
+</script>
+
+<div id=selectedAttribute>
+  <script>
+  const takeSelectedAttributeRecords =
+    observeChildLists(document.getElementById('selectedAttribute'));
+  </script>
+  <select>
+    <button>
+      <selectedcontent></selectedcontent>
+    </button>
+    <option><span>span</span> one</option>
+    <option><span>span</span> two</option>
+    <option selected><span>span</span> three</option>
+  </select>
+</div>
+
+<script>
+test(() => {
+  const records = takeSelectedAttributeRecords();
+  const select = document.querySelector('#selectedAttribute select');
+  const selectedcontent = select.querySelector('selectedcontent');
+  const [optionOne, optionTwo, optionThree] = select.options;
+
+  assert_equals(selectedcontent.innerHTML, '<span>span</span> three',
+    '<selectedcontent> should hold the contents of the selected option after parsing.');
+
+  const selectedcontentRecords =
+    records.filter(record => record.target == selectedcontent);
+  assert_equals(selectedcontentRecords.length, 3,
+    '<selectedcontent> should be updated for the first option and twice for the option with the selected attribute.');
+  const [cloneOne, clear, cloneThree] = selectedcontentRecords;
+
+  assertCloned(records, cloneOne, optionOne,
+    lastChildInsertionIndex(records, optionOne),
+    'When the parser is done with the first option');
+  assertCleared(records, clear, ['<span>', 'one'],
+    insertionIndex(records, optionThree),
+    'When the parser inserts the option with the selected attribute');
+  assertCloned(records, cloneThree, optionThree,
+    lastChildInsertionIndex(records, optionThree),
+    'When the parser is done with the option with the selected attribute');
+}, 'The parser clones the first option into <selectedcontent>, and then an option with the selected attribute once it has its contents.');
+</script>
+
+<div id=withoutButton>
+  <script>
+  const takeWithoutButtonRecords =
+    observeChildLists(document.getElementById('withoutButton'));
+  </script>
+  <select>
+    <selectedcontent></selectedcontent>
+    <option>option</option>
+  </select>
+</div>
+
+<script>
+test(() => {
+  const records = takeWithoutButtonRecords();
+  const select = document.querySelector('#withoutButton select');
+  const selectedcontent = document.querySelector('#withoutButton selectedcontent');
+  const option = select.options[0];
+
+  assert_equals(selectedcontent.parentNode, select,
+    'The parser should insert the <selectedcontent> as a child of the <select>.');
+  assert_equals(selectedcontent.innerHTML, 'option',
+    '<selectedcontent> should hold the contents of the selected option after parsing.');
+
+  const selectedcontentRecords =
+    records.filter(record => record.target == selectedcontent);
+  assert_equals(selectedcontentRecords.length, 1,
+    '<selectedcontent> should be updated once.');
+  assertCloned(records, selectedcontentRecords[0], option,
+    lastChildInsertionIndex(records, option),
+    'When the parser is done with the option');
+}, 'The parser clones the option into a <selectedcontent> which is not in a <button>.');
+</script>
+
+<div id=existingContent>
+  <script>
+  const takeExistingContentRecords =
+    observeChildLists(document.getElementById('existingContent'));
+  </script>
+  <select>
+    <button>
+      <selectedcontent>outer1
+        <selectedcontent>inner1</selectedcontent>
+      </selectedcontent>
+      <selectedcontent>outer2
+        <selectedcontent>inner2</selectedcontent>
+      </selectedcontent>
+    </button>
+    <option>option</option>
+  </select>
+</div>
+
+<script>
+test(() => {
+  const records = takeExistingContentRecords();
+  const select = document.querySelector('#existingContent select');
+  const selectedcontents = select.querySelectorAll('selectedcontent');
+  const option = select.options[0];
+
+  assert_equals(selectedcontents.length, 2,
+    'The nested <selectedcontent> elements should be removed.');
+  const [outerOne, outerTwo] = selectedcontents;
+  assert_equals(outerOne.innerHTML, 'option',
+    'The first <selectedcontent> should hold the contents of the selected option after parsing.');
+  assert_equals(outerTwo.innerHTML, 'option',
+    'The second <selectedcontent> should hold the contents of the selected option after parsing.');
+
+  // The first three records of each <selectedcontent> are the parser inserting
+  // its children.
+  const outerOneRecords = records.filter(record => record.target == outerOne);
+  assert_equals(outerOneRecords.length, 5,
+    'The first <selectedcontent> should be updated twice after its children are parsed.');
+  const outerTwoRecords = records.filter(record => record.target == outerTwo);
+  assert_equals(outerTwoRecords.length, 5,
+    'The second <selectedcontent> should be updated twice after its children are parsed.');
+
+  // Inserting a <selectedcontent> updates every <selectedcontent> in the
+  // <select>. There aren't any options yet, and the second <selectedcontent>
+  // doesn't have any children yet.
+  assertCleared(records, outerOneRecords[3], ['outer1', '<selectedcontent>', ''],
+    insertionIndex(records, outerTwo),
+    'When the parser inserts the second <selectedcontent>');
+  assertCleared(records, outerTwoRecords[3], ['outer2', '<selectedcontent>', ''],
+    insertionIndex(records, option),
+    'When the parser inserts the option');
+  assertCloned(records, outerOneRecords[4], option,
+    lastChildInsertionIndex(records, option),
+    'When the parser is done with the option, for the first <selectedcontent>');
+  assertCloned(records, outerTwoRecords[4], option,
+    records.indexOf(outerOneRecords[4]),
+    'When the parser is done with the option, for the second <selectedcontent>');
+
+  assert_equals(outerOneRecords[3].removedNodes[1].innerHTML, 'inner1',
+    'The <selectedcontent> nested in the first <selectedcontent> should not be updated.');
+  assert_equals(outerTwoRecords[3].removedNodes[1].innerHTML, 'inner2',
+    'The <selectedcontent> nested in the second <selectedcontent> should not be updated.');
+}, 'The parser removes the existing children of <selectedcontent> elements, including nested <selectedcontent> elements.');
+</script>
+
+<div id=wrappedOptions>
+  <script>
+  const takeWrappedOptionsRecords =
+    observeChildLists(document.getElementById('wrappedOptions'));
+  </script>
+  <select>
+    <button>
+      <selectedcontent></selectedcontent>
+    </button>
+    <div>
+      <option>one</option>
+    </div>
+    <div>
+      <option selected>two</option>
+    </div>
+  </select>
+</div>
+
+<script>
+test(() => {
+  const records = takeWrappedOptionsRecords();
+  const select = document.querySelector('#wrappedOptions select');
+  const selectedcontent = select.querySelector('selectedcontent');
+  const [optionOne, optionTwo] = select.options;
+
+  assert_equals(selectedcontent.innerHTML, 'two',
+    '<selectedcontent> should hold the contents of the selected option after parsing.');
+
+  const selectedcontentRecords =
+    records.filter(record => record.target == selectedcontent);
+  assert_equals(selectedcontentRecords.length, 3,
+    '<selectedcontent> should be updated for the first option and twice for the option with the selected attribute.');
+  const [cloneOne, clear, cloneTwo] = selectedcontentRecords;
+
+  assertCloned(records, cloneOne, optionOne,
+    lastChildInsertionIndex(records, optionOne),
+    'When the parser is done with the first option');
+  assertCleared(records, clear, ['one'],
+    insertionIndex(records, optionTwo),
+    'When the parser inserts the option with the selected attribute');
+  assertCloned(records, cloneTwo, optionTwo,
+    lastChildInsertionIndex(records, optionTwo),
+    'When the parser is done with the option with the selected attribute');
+}, 'The parser clones options which are not children of the <select> the same way as options which are.');
+</script>
+
+<div id=optionFirst>
+  <script>
+  const takeOptionFirstRecords =
+    observeChildLists(document.getElementById('optionFirst'));
+  </script>
+  <select>
+    <option>option</option>
+    <button>
+      <selectedcontent></selectedcontent>
+    </button>
+  </select>
+</div>
+
+<script>
+test(() => {
+  const records = takeOptionFirstRecords();
+  const select = document.querySelector('#optionFirst select');
+  const selectedcontent = select.querySelector('selectedcontent');
+  const option = select.options[0];
+
+  assert_equals(selectedcontent.innerHTML, 'option',
+    '<selectedcontent> should hold the contents of the selected option after parsing.');
+
+  const selectedcontentRecords =
+    records.filter(record => record.target == selectedcontent);
+  assert_equals(selectedcontentRecords.length, 1,
+    '<selectedcontent> should be updated once.');
+  assertCloned(records, selectedcontentRecords[0], option,
+    insertionIndex(records, selectedcontent),
+    'When the parser inserts the <selectedcontent>');
+}, 'The parser clones the selected option into a <selectedcontent> which comes after it when the <selectedcontent> is inserted.');
+
+function createSelectWithSelectedcontent() {
+  const select = document.createElement('select');
+  const button = document.createElement('button');
+  const selectedcontent = document.createElement('selectedcontent');
+  button.appendChild(selectedcontent);
+  select.appendChild(button);
+  return {select, selectedcontent};
+}
+
+function createOption(text, selectedAttribute) {
+  const option = document.createElement('option');
+  option.textContent = text;
+  option.toggleAttribute('selected', selectedAttribute);
+  return option;
+}
+
+promise_test(async t => {
+  const {select, selectedcontent} = createSelectWithSelectedcontent();
+  select.appendChild(createOption('one', /*selectedAttribute=*/false));
+  document.body.appendChild(select);
+  t.add_cleanup(() => select.remove());
+  await microtask();
+  assert_equals(selectedcontent.innerHTML, 'one', 'Initial state');
+
+  const takeRecords = observeChildLists(selectedcontent);
+
+  select.appendChild(createOption('two', /*selectedAttribute=*/true));
+  assert_equals(selectedcontent.innerHTML, 'two',
+    'Appending an option with the selected attribute should synchronously update <selectedcontent>.');
+  assertReplacedOnce(takeRecords(), ['one'], ['two'],
+    'After appending an option with the selected attribute');
+
+  select.appendChild(createOption('three', /*selectedAttribute=*/true));
+  assert_equals(selectedcontent.innerHTML, 'three',
+    'Appending another option with the selected attribute should synchronously update <selectedcontent>.');
+  assertReplacedOnce(takeRecords(), ['two'], ['three'],
+    'After appending another option with the selected attribute');
+
+  select.value = 'one';
+  assert_equals(selectedcontent.innerHTML, 'one',
+    'Setting select.value should synchronously update <selectedcontent>.');
+  assertReplacedOnce(takeRecords(), ['three'], ['one'],
+    'After setting select.value');
+
+  await microtask();
+  assert_equals(takeRecords().length, 0,
+    '<selectedcontent> should not be updated again in a microtask.');
+}, 'Appending options with the selected attribute and setting select.value each synchronously replace the children of <selectedcontent> once.');
+
+promise_test(async t => {
+  const {select, selectedcontent} = createSelectWithSelectedcontent();
+  select.append(createOption('one', /*selectedAttribute=*/false),
+                createOption('two', /*selectedAttribute=*/false));
+  const wrapper = document.createElement('div');
+  const container = document.createElement('div');
+  wrapper.append(container, select);
+  document.body.appendChild(wrapper);
+  t.add_cleanup(() => wrapper.remove());
+  await microtask();
+  assert_equals(selectedcontent.innerHTML, 'one', 'Initial state');
+
+  const takeRecords = observeChildLists(selectedcontent);
+
+  container.appendChild(select);
+  assert_equals(selectedcontent.innerHTML, 'one',
+    '<selectedcontent> should still hold the contents of the selected option.');
+  assertReplacedOnce(takeRecords(), ['one'], ['one'],
+    'Synchronously after removing and inserting the <select>');
+
+  await microtask();
+  assert_equals(takeRecords().length, 0,
+    '<selectedcontent> should not be updated again in a microtask.');
+}, 'Removing a <select> and inserting it somewhere else synchronously clones the selected option into <selectedcontent> again.');
+</script>

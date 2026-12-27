@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A stylesheet should use the MIME type extracted from its Content-Type headers</title>
+<link rel="help" href="https://html.spec.whatwg.org/#link-type-stylesheet:process-the-linked-resource">
+<link rel="help" href="https://fetch.spec.whatwg.org/#concept-header-extract-mime-type">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="target"></div>
+<script>
+  // A stylesheet in a standards mode document should apply when the extracted MIME type is
+  // text/css or when extracting a MIME type fails.
+  const initialColor = getComputedStyle(document.getElementById("target")).color;
+  [
+    [["*/*"], true],
+    [['text/css;x=",text/plain"'], true],
+    [['text/plain;x=",text/css"'], false],
+    [["text/plain", "text/css"], true],
+    [["text/css", "text/plain"], false],
+    [["", "text/plain"], false],
+    [["x", "text/plain"], false],
+    [["text/css", "x"], true],
+    [["text/css", "*/*"], true],
+  ].forEach(([values, applies]) => {
+    for (const singleHeader of values.length > 1 ? [false, true] : [true]) {
+      promise_test(async t => {
+        const params = new URLSearchParams();
+        values.forEach(value => params.append("value", value));
+        if (singleHeader)
+          params.append("single_header", "");
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "resources/css-content-types.py?" + params;
+        t.add_cleanup(() => link.remove());
+        const event = await new Promise(resolve => {
+          link.onload = link.onerror = resolve;
+          document.head.append(link);
+        });
+        assert_equals(event.type, applies ? "load" : "error");
+        assert_equals(getComputedStyle(document.getElementById("target")).color, applies ? "rgb(0, 128, 0)" : initialColor);
+      }, `A stylesheet with ${values.length > 1 ? (singleHeader ? "combined" : "separate") + " " : ""}Content-Type ${JSON.stringify(values)} should ${applies ? "" : "not "}apply`);
+    }
+  });
+</script>

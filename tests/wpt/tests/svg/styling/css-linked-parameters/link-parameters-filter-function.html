@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: parameters apply to the input image of filter()</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="match" href="link-parameters-background-image-ref.html">
+<meta name="assert" content="link-parameters reaches an SVG image used as the input of the filter() image function.">
+<style>
+  body { margin: 0; }
+  #target { width: 100px; height: 100px; background-image: filter(url(resources/solid.svg), opacity(1)); background-size: 100px 100px; link-parameters: param(--bg: #0a5c2e); }
+</style>
+<div id="target"></div>

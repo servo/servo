@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>link-parameters: changing link-parameters updates an SVG image used as mask-image</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="match" href="link-parameters-background-image-ref.html">
+<meta name="assert" content="Changing link-parameters after an SVG image used as mask-image is drawn updates it.">
+<style>
+  body { margin: 0; }
+  #container { width: 100px; height: 100px; background-color: red; }
+  #target { width: 100px; height: 100px; background-color: #0a5c2e; mask-image: url(resources/solid-transparent.svg); mask-size: 100px 100px; link-parameters: param(--bg: transparent); }
+  #target.changed { link-parameters: param(--bg: black); }
+</style>
+<div id="container"><div id="target"></div></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+window.onload = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        document.getElementById("target").classList.add("changed");
+        takeScreenshot();
+    }));
+};
+</script>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<title>CSS Custom Functions: setting declarations with the important priority in a function body</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-mixins-1/#cssom">
+<link rel="help" href="https://github.com/w3c/csswg-drafts/issues/14212">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  // "RESOLVED: in function bodies, function and mixin arguments, and all private blocks !important is invalid and
+  // causes declaration to be invalid"
+  function functionBodyStyle(text) {
+    const sheet = new CSSStyleSheet();
+    sheet.insertRule(text);
+    let rule = sheet.cssRules[0];
+    while (!rule.style)
+      rule = rule.cssRules[0];
+    return rule.style;
+  }
+
+  const bodies = [
+    ['a function body', '@function --f() { --x: 1px; }'],
+    ['a conditional function body', '@function --f() { @supports (width: 1px) { --x: 1px; } }'],
+  ];
+
+  for (const [body, text] of bodies) {
+    for (const name of ['result', '--y']) {
+      test(() => {
+        const style = functionBodyStyle(text);
+        style.setProperty(name, '2px', 'important');
+        assert_equals(style.getPropertyValue(name), '');
+        assert_equals(style.cssText, '--x: 1px;');
+      }, `setProperty() ignores ${name} with the important priority in ${body}`);
+
+      test(() => {
+        const style = functionBodyStyle(text);
+        style.setProperty(name, '2px');
+        style.setProperty(name, '3px', 'important');
+        assert_equals(style.getPropertyValue(name), '2px');
+        assert_equals(style.getPropertyPriority(name), '');
+      }, `setProperty() with the important priority doesn't change ${name} in ${body}`);
+
+      test(() => {
+        const style = functionBodyStyle(text);
+        style.setProperty(name, '2px');
+        style.setProperty(name, '', 'important');
+        assert_equals(style.getPropertyValue(name), '');
+        assert_equals(style.cssText, '--x: 1px;');
+      }, `setProperty() with an empty value and the important priority removes ${name} in ${body}`);
+    }
+  }
+</script>

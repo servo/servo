@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Stopping propagation before dispatchEvent() should keep listeners on non-Node targets from running</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-event-listener-invoke">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const targets = [
+  ["EventTarget", () => new EventTarget()],
+  ["Window", () => window],
+  ["MessagePort", () => new MessageChannel().port1],
+  ["OffscreenCanvas", () => new OffscreenCanvas(1, 1)],
+];
+
+const stoppers = [
+  ["stopPropagation()", event => event.stopPropagation()],
+  ["stopImmediatePropagation()", event => event.stopImmediatePropagation()],
+  ["cancelBubble = true", event => { event.cancelBubble = true; }],
+];
+
+for (const [targetName, createTarget] of targets) {
+  for (const [stopperName, stop] of stoppers) {
+    test(t => {
+      const target = createTarget();
+      let actualOrder = [];
+      const capturing = () => actualOrder.push("capturing");
+      const bubbling = () => actualOrder.push("bubbling");
+      target.addEventListener("test", capturing, { capture: true });
+      target.addEventListener("test", bubbling);
+      t.add_cleanup(() => {
+        target.removeEventListener("test", capturing, { capture: true });
+        target.removeEventListener("test", bubbling);
+      });
+
+      const event = new Event("test", { bubbles: true });
+      stop(event);
+      target.dispatchEvent(event);
+      assert_array_equals(actualOrder, [], "first dispatch");
+
+      actualOrder = [];
+      target.dispatchEvent(event);
+      assert_array_equals(actualOrder, ["capturing", "bubbling"], "second dispatch, after the first unset the flags");
+    }, `${stopperName} before dispatchEvent() on ${targetName} should keep its listeners from running`);
+  }
+}
+</script>

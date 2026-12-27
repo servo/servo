@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: Tool.execute() resolves with a declarative tool's respondWith() value as a JSON value</title>
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/issues/419">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../tool-source/resources/tool-source-helpers.js"></script>
+<body>
+<form id="form" toolname="json_tool" tooldescription="Responds with a JSON value" toolautosubmit>
+</form>
+<script>
+// Resolves with the `Tool` for the form above, from a `ToolSource` of this
+// window, whose first `change` reports the tools it already has.
+async function getTool(t) {
+  const recorder = new ToolSourceRecorder(t, window);
+  const tools = await recorder.nextUpdate();
+  const tool = tools.find(tool => tool.name === 'json_tool');
+  assert_true(!!tool, 'json_tool is registered');
+  return tool;
+}
+
+let respondWithValue;
+document.querySelector('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  e.respondWith(Promise.resolve(respondWithValue));
+});
+
+const cases = [
+  {description: 'a string', value: 'hello', expected: 'hello'},
+  {
+    description: 'a string that contains JSON',
+    value: '{"a":1}',
+    expected: '{"a":1}',
+  },
+  {description: 'a number', value: 42, expected: 42},
+  {description: 'null', value: null, expected: null},
+  // See https://github.com/webmachinelearning/webmcp/issues/419.
+  {description: 'undefined', value: undefined, expected: null},
+  {
+    description: 'an object',
+    value: {a: [1, 'two', {b: false}]},
+    expected: {a: [1, 'two', {b: false}]},
+  },
+];
+
+for (const {description, value, expected} of cases) {
+  promise_test(async t => {
+    const tool = await getTool(t);
+    respondWithValue = value;
+    const actual = await tool.execute();
+    assert_equals(typeof actual, typeof expected, 'type');
+    assert_equals(JSON.stringify(actual), JSON.stringify(expected), 'value');
+  }, `execute() resolves with a JSON value when respondWith() receives ` +
+     `${description}`);
+}
+</script>
+</body>

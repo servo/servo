@@ -49,7 +49,7 @@
   </div>
 </div>
 <script>
-promise_test(async () => {
+promise_test(async (t) => {
   await test_driver.bless('open select picker');
   select.showPicker();
   assert_true(select.matches(':open'));
@@ -58,17 +58,16 @@ promise_test(async () => {
   document.body.offsetTop;
 
   // Leave #pop pending top-layer removal, then shrink #outer while forcing
-  // #locked. Laying out #container closes #select's picker mid-layout, which
-  // must not detach #pop and leave the already-laid-out #wrapper dirty beneath
-  // a clean #outer.
+  // #locked. Laying out #container triggers an appearance change on #select
+  // inside a container query; closing #select's picker must not detach #pop
+  // and leave the already-laid-out #wrapper dirty beneath a clean #outer.
   pop.hidePopover();
   outer.style.width = '200px';
   probe.offsetWidth;
-  assert_false(select.matches(':open'));
 
   sibling.style.width = '50px';
   assert_equals(sibling.offsetWidth, 50);
 
-  await new Promise(resolve => requestAnimationFrame(resolve));
+  await t.step_wait(() => !select.matches(':open'));
 }, 'Closing a select picker in a container query preserves layout outside the container');
 </script>

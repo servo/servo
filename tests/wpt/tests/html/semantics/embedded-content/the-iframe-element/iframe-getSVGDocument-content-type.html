@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>HTMLIFrameElement.getSVGDocument() returns the document only when it was loaded as image/svg+xml</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content-other.html#dom-media-getsvgdocument">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SVG = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="green"/></svg>';
+
+function loadIframe(t, body, mimeType) {
+  const url = URL.createObjectURL(new Blob([body], { type: mimeType }));
+  t.add_cleanup(() => URL.revokeObjectURL(url));
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("src", url);
+  t.add_cleanup(() => iframe.remove());
+  const loaded = new Promise(resolve => { iframe.onload = () => resolve(iframe); });
+  document.body.append(iframe);
+  return loaded;
+}
+
+promise_test(async t => {
+  const iframe = await loadIframe(t, SVG, "image/svg+xml");
+  assert_not_equals(iframe.contentDocument, null, "contentDocument");
+  assert_equals(iframe.getSVGDocument(), iframe.contentDocument);
+}, "image/svg+xml: getSVGDocument() returns the content document");
+
+promise_test(async t => {
+  const iframe = await loadIframe(t, SVG, "text/xml");
+  assert_equals(iframe.contentDocument.documentElement.namespaceURI, SVG_NS, "the document loaded with an SVG root");
+  assert_equals(iframe.getSVGDocument(), null);
+}, "SVG markup served as text/xml: getSVGDocument() returns null");
+</script>
+</body>

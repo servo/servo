@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+  </>
+  <meta charset="utf-8">
+<title>Consecutive newline-then-spaces tokens in head preserve newlines</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+test(() => {
+  const first = document.head.firstChild;
+  assert_equals(first.nodeType, Node.TEXT_NODE);
+  assert_equals(first.data, "\n  \n  ");
+}, "Consecutive newline-then-spaces tokens split by </> in <head> keep both newlines");
+
+test(() => {
+  const doc = new DOMParser().parseFromString(
+      "<!doctype html><html><head>\n  </>\n  </head><body></body></html>",
+      "text/html");
+  const first = doc.head.firstChild;
+  assert_equals(first.nodeType, Node.TEXT_NODE);
+  assert_equals(first.data, "\n  \n  ");
+}, "DOMParser preserves both newlines across consecutive whitespace tokens in <head>");
+</script>
+</head>
+<body></body>
+</html>

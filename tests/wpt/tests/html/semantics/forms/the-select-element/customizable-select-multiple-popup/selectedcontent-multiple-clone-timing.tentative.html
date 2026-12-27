@@ -50,6 +50,18 @@ const childCountsDuringParsing = [];
   </script>
 </select>
 
+<select multiple size=1 id=existingContent>
+  <button>
+    <selectedcontent>outer1
+      <selectedcontent>inner1</selectedcontent>
+    </selectedcontent>
+    <selectedcontent>outer2
+      <selectedcontent>inner2</selectedcontent>
+    </selectedcontent>
+  </button>
+  <option>option</option>
+</select>
+
 <script>
 parsingRecords.push(...parsingObserver.takeRecords());
 parsingObserver.disconnect();
@@ -104,6 +116,47 @@ test(() => {
   assert_equals(selectedcontentRecords[0].removedNodes.length, 0,
     'Nothing should have been cloned before the <select> was done being parsed.');
 }, 'Options are cloned into <selectedcontent> once when a <select multiple> is done being parsed.');
+
+// Returns a string for each node so that lists of nodes can be compared.
+function describeNodes(nodes) {
+  return Array.from(nodes).map(node => {
+    return node.nodeType == Node.ELEMENT_NODE
+      ? `<${node.localName}>` : node.textContent.trim();
+  });
+}
+
+test(() => {
+  const select = document.getElementById('existingContent');
+  const selectedcontents = select.querySelectorAll('selectedcontent');
+
+  assert_equals(selectedcontents.length, 2,
+    'The nested <selectedcontent> elements should be removed.');
+  const lastSelectChildIndex =
+    parsingRecords.findLastIndex(record => record.target == select);
+
+  selectedcontents.forEach((selectedcontent, i) => {
+    assert_equals(selectedcontent.innerHTML, '<option>option</option>',
+      `<selectedcontent> ${i} should hold a clone of the option after parsing.`);
+
+    // The first three records are the parser inserting the children.
+    const records =
+      parsingRecords.filter(record => record.target == selectedcontent);
+    assert_equals(records.length, 4,
+      `<selectedcontent> ${i} should be updated once after its children are parsed.`);
+    assert_array_equals(
+      describeNodes(records[3].removedNodes),
+      [`outer${i + 1}`, '<selectedcontent>', ''],
+      `The existing children of <selectedcontent> ${i} should be removed when the option is cloned.`);
+    assert_array_equals(describeNodes(records[3].addedNodes), ['<option>'],
+      `The option should be cloned into <selectedcontent> ${i}.`);
+    assert_equals(parsingRecords.indexOf(records[3]), lastSelectChildIndex + 1 + i,
+      `<selectedcontent> ${i} should be updated right when the <select> is done being parsed.`);
+
+    const inner = records[3].removedNodes[1];
+    assert_equals(inner.innerHTML, `inner${i + 1}`,
+      'A <selectedcontent> nested in another <selectedcontent> should not be updated.');
+  });
+}, 'The existing children of <selectedcontent> stay until the options are cloned when a <select multiple> is done being parsed.');
 
 promise_test(async t => {
   const {select, selectedcontent} = createMultiSelectWithSelectedcontent();

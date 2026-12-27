@@ -26,7 +26,6 @@ promise_test(async t => {
     name: 'parent_tool_default',
     description: 'Parent tool with default exposure',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
-    annotations: { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false, debugging: false },
     execute: async () => 'hello'
   }, { signal: controller.signal });
 
@@ -43,7 +42,7 @@ promise_test(async t => {
     description: 'Parent tool with default exposure',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } } },
     outputSchema: null,
-    annotations: { readOnlyHint: true, untrustedContentHint: false, consequentialHint: false, debugging: false },
+    annotations: null,
     origin: self.origin
   }), 'Tool details should match');
 

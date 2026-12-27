@@ -3,12 +3,13 @@
 const kToolsFramePath = '/webmcp/tool-source/resources/tools-frame.html';
 
 // Returns the URL of a test frame on `origin` that registers `tools`, exposed
-// to `exposedTo`.
-function toolsFrameUrl(origin = self.origin, tools = [], exposedTo = []) {
+// to `exposedToOrigins`.
+function toolsFrameUrl(origin = self.origin, tools = [],
+                       exposedToOrigins = []) {
   const params = new URLSearchParams();
   params.set('tools', tools.join(','));
-  for (const exposed of exposedTo) {
-    params.append('exposedTo', exposed);
+  for (const exposed of exposedToOrigins) {
+    params.append('exposedToOrigins', exposed);
   }
   return `${origin}${kToolsFramePath}?${params}`;
 }
@@ -28,11 +29,9 @@ function toolsFrameReady(getWin) {
 }
 
 // Adds an iframe that loads the test frame at `url`, and waits for it to
-// register its tools. The frame has the `tools` permissions policy for any
-// origin it navigates to.
+// register its tools.
 async function addFrame(t, url) {
   const iframe = document.createElement('iframe');
-  iframe.allow = 'tools *';
   iframe.src = url;
   const ready = toolsFrameReady(() => iframe.contentWindow);
   document.body.appendChild(iframe);
@@ -83,13 +82,12 @@ function sendCommand(win, command) {
   });
 }
 
-// Resolves with the next `toolEvent` message from the test frame `win` with
-// the given event `type`.
-function nextToolEvent(win, type) {
+// Resolves with the data of the next message from the test frame `win` with
+// the given `action`, and whose data matches `filter`.
+function nextFrameMessage(win, action, filter = () => true) {
   return new Promise(resolve => {
     window.addEventListener('message', function listener(e) {
-      if (e.source === win && e.data?.action === 'toolEvent' &&
-          e.data.type === type) {
+      if (e.source === win && e.data?.action === action && filter(e.data)) {
         window.removeEventListener('message', listener);
         resolve(e.data);
       }

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<html class="reftest-wait">
 <meta charset="UTF-8">
 <title>CSS Highlight API Test: Highlight disappears when container query stops matching</title>
 <link rel="help" href="https://drafts.csswg.org/css-highlight-api-1/">
@@ -6,6 +7,7 @@
 <link rel="help" href="https://drafts.csswg.org/css-conditional-5/#container-lengths">
 <link rel="match" href="custom-highlight-dynamic-container-metrics-005-ref.html">
 <meta name="assert" value="a highlight decoration disappears when a container query stops matching after a container resize">
+<script src="/common/reftest-wait.js"></script>
 <head>
   <style>
     .wrapper {

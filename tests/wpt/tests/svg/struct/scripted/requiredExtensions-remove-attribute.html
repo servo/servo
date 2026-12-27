@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<title>Removing requiredExtensions makes it evaluate to true</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#RequiredExtensionsAttribute">
+<meta name="assert" content="If the requiredExtensions attribute is not present, it implicitly evaluates to true, whatever value it had before removal.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="60">
+  <rect width="130" height="60" fill="red"/>
+  <rect id="unknown" width="60" height="60" fill="green" requiredExtensions="http://example.org/foo"/>
+  <rect id="empty" x="70" width="60" height="60" fill="green" requiredExtensions=""/>
+</svg>
+<script>
+function isRendered(el) {
+  const box = el.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
+for (const id of ["unknown", "empty"]) {
+  test(() => {
+    const target = document.getElementById(id);
+    assert_false(isRendered(target), "not rendered before removal");
+    target.removeAttribute("requiredExtensions");
+    assert_true(isRendered(target), "rendered after removal");
+  }, "removeAttribute('requiredExtensions') after a value that evaluated to false (" + id + ")");
+}
+</script>

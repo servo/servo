@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>WebMCP executeTool() rejects with ToolExecutionError for cross-origin tools</title>
+<link rel="author" href="mailto:dom@chromium.org">
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/issues/282">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/helpers.js"></script>
+</head>
+<body>
+<script>
+const hostInfo = get_host_info();
+
+// Loads a cross-origin iframe, has it register a tool named `name` that
+// rejects per `rejectsWith`, and returns the `Tool` for it as seen from here.
+async function registerCrossOriginRejectingTool(t, name, rejectsWith) {
+  const iframe = document.createElement('iframe');
+  iframe.src = `${hostInfo.HTTPS_REMOTE_ORIGIN}/webmcp/imperative/resources/iframe-register-tool.html`;
+  const {promise: loaded, resolve: resolveLoaded} = Promise.withResolvers();
+  iframe.onload = resolveLoaded;
+  document.body.appendChild(iframe);
+  t.add_cleanup(() => iframe.remove());
+  await loaded;
+
+  const {promise: toolChange, resolve: resolveToolChange} =
+      Promise.withResolvers();
+  document.modelContext.addEventListener('toolchange', resolveToolChange,
+                                         {once: true});
+  iframe.contentWindow.postMessage({
+    action: 'register',
+    tool: {name, description: `Cross-origin tool ${name}`},
+    options: {exposedTo: [self.origin]},
+    rejectsWith,
+  }, '*');
+  await toolChange;
+
+  const tools = await document.modelContext.getTools(
+      {fromOrigins: [hostInfo.HTTPS_REMOTE_ORIGIN]});
+  const tool = tools.find(tool => tool.name === name);
+  assert_true(!!tool, `Should find ${name}`);
+  return tool;
+}
+
+async function executeCrossOriginRejectingTool(t, name, rejectsWith) {
+  const tool = await registerCrossOriginRejectingTool(t, name, rejectsWith);
+  const error = await document.modelContext.executeTool(tool).then(
+      () => assert_unreached('executeTool() should reject'),
+      e => e);
+  assert_true(error instanceof ToolExecutionError, 'rejects with a ToolExecutionError');
+  assert_equals(error.name, 'ToolExecutionError');
+  return error;
+}
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_error',
+      {kind: 'Error', message: 'date must be in the future'});
+  assert_equals(error.message, 'date must be in the future');
+  assert_true(error.cause instanceof Error,
+              'cause is an Error of the caller\'s realm');
+  assert_equals(Object.getPrototypeOf(error.cause), Error.prototype);
+  assert_equals(error.cause.message, 'date must be in the future');
+}, 'a cross-origin tool rejecting with an Error');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_type_error',
+      {kind: 'TypeError', message: 'internal'});
+  assert_equals(error.message, 'internal');
+  assert_true(error.cause instanceof TypeError);
+  assert_equals(error.cause.message, 'internal');
+}, 'a cross-origin tool rejecting with a TypeError');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_error_cause',
+      {kind: 'ErrorWithCause', message: 'outer'});
+  assert_equals(error.message, 'outer');
+  assert_true(error.cause instanceof Error);
+  assert_true(error.cause.cause instanceof RangeError);
+  assert_equals(error.cause.cause.message, 'inner');
+}, 'a cross-origin tool rejecting with an Error that has a cause');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_error_stack',
+      {kind: 'ErrorWithCause', message: 'outer'});
+  for (const clone of [error.cause, error.cause.cause]) {
+    assert_true(clone instanceof Error);
+    assert_false(String(clone.stack).includes(hostInfo.HTTPS_REMOTE_ORIGIN),
+                 `"${clone.message}" has no stack that names the tool ` +
+                 'owner\'s URL');
+  }
+}, 'a cross-origin caller does not get the stacks of the tool\'s Errors');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_dom_exception',
+      {kind: 'DOMException', message: 'no such thing'});
+  assert_equals(error.name, 'ToolExecutionError',
+      'a DOMException thrown by a tool cannot pose as a platform error');
+  assert_equals(error.message, 'no such thing');
+  assert_true(error.cause instanceof DOMException);
+  assert_equals(error.cause.name, 'NotFoundError');
+  assert_equals(error.cause.message, 'no such thing');
+}, 'a cross-origin tool rejecting with a DOMException');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_string',
+      {kind: 'string', message: 'plain string reason'});
+  assert_equals(error.message, 'plain string reason');
+  assert_equals(error.cause, 'plain string reason');
+}, 'a cross-origin tool rejecting with a string');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_object',
+      {kind: 'object', message: 'from an object'});
+  assert_equals(error.message, 'from an object');
+  assert_equals(error.cause.code, 'OUT_OF_SCOPE');
+  assert_equals(error.cause.message, 'from an object');
+}, 'a cross-origin tool rejecting with a plain object');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_blob',
+      {kind: 'blob', message: 'blob contents'});
+  assert_equals(error.message, 'with a blob');
+  assert_true(error.cause.blob instanceof Blob,
+              'a Blob in the reason is cloned across processes');
+  assert_equals(await error.cause.blob.text(), 'blob contents');
+}, 'a cross-origin tool rejecting with a value containing a Blob');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_file_handle',
+      {kind: 'file_system_handle', message: 'reason.txt'});
+  assert_equals(error.message, 'with a file handle',
+                'the message still comes through');
+  assert_equals(error.cause, undefined,
+                'a FileSystemHandle only clones to a same-origin caller, so ' +
+                'the whole reason is withheld');
+}, 'a cross-origin tool rejecting with a value containing a FileSystemHandle');
+
+promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_function',
+      {kind: 'function', message: 'unused'});
+  assert_equals(error.cause, undefined,
+                'cause is undefined when the reason cannot be cloned');
+}, 'a cross-origin tool rejecting with a non-cloneable value');
+</script>
+</body>
+</html>

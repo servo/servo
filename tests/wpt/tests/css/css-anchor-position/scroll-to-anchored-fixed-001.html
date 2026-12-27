@@ -6,6 +6,8 @@
 
 <link rel="match" href="scroll-to-anchored-fixed-001-ref.html">
 <link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
 <style>
   /* Force scrolling. */
   body {
@@ -54,15 +56,12 @@
 </div>
 
 <script>
-function raf() {
-  return new Promise(resolve => requestAnimationFrame(resolve));
-}
 async function runTest() {
   await document.fonts.ready;
-  await raf();
+  await waitForAtLeastOneFrame();
   document.getElementById('test').focus();
-  await raf();
-  document.documentElement.classList.remove('reftest-wait');
+  await waitForAtLeastOneFrame();
+  takeScreenshot();
 }
 runTest();
 </script>

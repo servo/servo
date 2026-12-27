@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<head>
+<title>WebMCP: a tool's rejection reason can detach the tool's document while it's captured</title>
+<link rel="author" href="mailto:dom@chromium.org">
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/issues/282">
+</head>
+<body>
+<script>
+// When a tool rejects, its document reads the rejection reason's `message` and
+// serializes the reason for the caller's `ToolExecutionError`. Here, reading
+// `message` removes the tool's iframe, detaching its document in the middle of
+// that. Serialization reads `message` again, which then succeeds in the
+// detached document.
+(async () => {
+  const iframe = document.createElement('iframe');
+  iframe.srcdoc = `<script>
+    document.modelContext.registerTool({
+      name: 'detaching_rejection',
+      description: 'Rejects with a reason whose message getter removes this iframe',
+      execute: () => Promise.reject({
+        get message() {
+          frameElement?.remove();
+          return 'detached';
+        },
+      }),
+    });
+    parent.postMessage('registered', '*');
+  <\/script>`;
+  const registered = new Promise(resolve => window.onmessage = resolve);
+  document.body.append(iframe);
+  await registered;
+  const tools = await document.modelContext.getTools();
+  const tool = tools.find(tool => tool.name === 'detaching_rejection');
+  await document.modelContext.executeTool(tool).catch(() => {});
+  document.documentElement.classList.remove('test-wait');
+})();
+</script>
+</body>
+</html>

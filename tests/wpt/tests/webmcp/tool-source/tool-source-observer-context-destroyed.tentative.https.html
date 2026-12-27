@@ -15,9 +15,11 @@ promise_test(async t => {
                                           iframe.contentWindow.ToolSource);
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  await window.toolManager.registerTool(
-      {name: 'own', execute: () => 'result'},
-      {signal: controller.signal});
+  await window.toolManager.registerTool({
+    name: 'own',
+    execute: () => 'result',
+    signal: controller.signal,
+  });
   assert_array_equals(toolNames(await recorder.nextUpdate()), ['own']);
 
   iframe.remove();
@@ -34,9 +36,11 @@ promise_test(async t => {
                                           iframe.contentWindow.ToolSource);
   const controller = new AbortController();
   t.add_cleanup(() => controller.abort());
-  await window.toolManager.registerTool(
-      {name: 'own', execute: () => 'result'},
-      {signal: controller.signal});
+  await window.toolManager.registerTool({
+    name: 'own',
+    execute: () => 'result',
+    signal: controller.signal,
+  });
   assert_array_equals(toolNames(await recorder.nextUpdate()), ['own']);
 
   await navigateFrame(iframe, toolsFrameUrl());

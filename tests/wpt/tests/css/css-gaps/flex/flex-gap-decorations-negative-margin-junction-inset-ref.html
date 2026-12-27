@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<link rel="author" title="Javier Contreras" href="mailto:javiercon@microsoft.com">
+<style>
+    body {
+        margin: 0px;
+    }
+    .flex {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        width: 260px;
+        border: 2px solid #333;
+    }
+    .flex > div {
+        flex: none;
+        width: 60px;
+        height: 50px;
+        background: lightgray;
+    }
+    .col-seg {
+        position: absolute;
+        top: 2px;
+        width: 6px;
+        height: 50px;
+    }
+    .row-seg {
+        position: absolute;
+        top: 59px;
+        height: 6px;
+        background: red;
+    }
+</style>
+<!-- Column gaps at x=40..60 (green, between items 2 and 3) and x=180..200
+     (blue, between items 1 and 2), plus the 2px border.
+     Row rule segments end 10px (50% of the 20px column gap) before each
+     column gap. -->
+<div class="col-seg" style="left: 49px; background: green;"></div>
+<div class="col-seg" style="left: 189px; background: blue;"></div>
+<div class="row-seg" style="left: 2px; width: 30px;"></div>
+<div class="row-seg" style="left: 72px; width: 100px;"></div>
+<div class="row-seg" style="left: 212px; width: 50px;"></div>
+<div class="flex">
+    <div style="margin-left: 120px;">1</div>
+    <div style="margin-right: -220px;">2</div>
+    <div style="background: salmon;">3</div>
+    <div style="width: 260px;">4</div>
+</div>

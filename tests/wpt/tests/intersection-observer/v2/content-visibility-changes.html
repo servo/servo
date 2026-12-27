@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Intersection observer visibility should be updated after content-visibility changes</title>
+<link rel="help" href="https://crbug.com/595987169">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+html, body {
+  margin: 0;
+  border: 1px solid rgba(0, 0, 0, 0.01);
+}
+#target {
+  position: fixed;
+  top: 50px;
+  left: 50px;
+  width: 100px;
+  height: 100px;
+  background: green;
+}
+#wrapper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  border: 1px solid rgba(0, 0, 0, 0.01);
+  pointer-events: none;
+}
+#lock {
+  contain: strict;
+  overflow: clip;
+  overflow-clip-margin: 1000px;
+  width: 10px;
+  height: 10px;
+  background: white;
+  pointer-events: none;
+}
+#decoy {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  background: blue;
+  pointer-events: none;
+}
+</style>
+
+<div id="target"></div>
+<div id="wrapper">
+  <div id="lock">
+    <div id="decoy"></div>
+  </div>
+</div>
+
+<script>
+async_test(function(t) {
+  let observation_count = 0;
+
+  const observer = new IntersectionObserver(t.step_func(function(records) {
+    for (const record of records) {
+      observation_count++;
+      if (observation_count === 1) {
+        assert_equals(record.isVisible, false,
+            'Initial observation should be occluded by decoy');
+
+        // Locking the container hides the decoy without changing geometry or
+        // paint properties.
+        lock.style.contentVisibility = 'hidden';
+      } else if (observation_count === 2) {
+        assert_equals(record.isVisible, true,
+            'Observation should be visible while occluder is display-locked');
+
+        // Unlocking re-exposes the decoy without changing geometry or paint
+        // properties.
+        lock.style.contentVisibility = 'visible';
+      } else if (observation_count === 3) {
+        assert_equals(record.isVisible, false,
+            'Observation should be occluded again after unlocking');
+
+        observer.disconnect();
+        t.done();
+      }
+    }
+  }), { trackVisibility: true, delay: 100 });
+
+  observer.observe(target);
+}, 'IntersectionObserver observes visibility changes from content-visibility');
+</script>

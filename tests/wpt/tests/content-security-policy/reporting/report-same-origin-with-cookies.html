@@ -10,6 +10,11 @@
 </head>
 <body>
 <script>
+  // Wait for the report cookie check, not just the image error.
+  add_completion_callback(() => {
+    document.cookie = "cspViolationReportCookie2=; Max-Age=0; Path=/";
+  });
+
   var test = async_test("Image should not load");
   fetch(
     "/cookies/resources/set-cookie.py?name=cspViolationReportCookie2&path=" + encodeURIComponent("/"),

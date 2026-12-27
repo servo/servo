@@ -142,6 +142,13 @@ test_nan('hypot(NaN, 5)');
 test_nan('hypot(5, NaN)');
 test_nan('hypot(infinity, NaN)');
 test_nan('hypot(NaN, infinity)');
+test_math_used('calc(hypot(pow(10, 200), pow(10, 200)) / pow(10, 200))', '1.41421', {type: 'number', approx: 0.001});
+test_math_used('calc(hypot(pow(10, 200), pow(10, 200), pow(10, 200)) / pow(10, 200))', '1.73205', {type: 'number', approx: 0.001});
+test_math_used('calc(hypot(3 * pow(10, 200), 4 * pow(10, 200)) / pow(10, 200))', '5', {type: 'number', approx: 0.001});
+test_math_used('calc(hypot(pow(10, -200), pow(10, -200)) / pow(10, -200))', '1.41421', {type: 'number', approx: 0.001});
+test_math_used('calc(hypot(3 * pow(10, -200), 4 * pow(10, -200)) / pow(10, -200))', '5', {type: 'number', approx: 0.001});
+test_math_used('calc(hypot(3 * pow(10, 200) * sign(1em - 1px), 4 * pow(10, 200)) / pow(10, 200))', '5', {type: 'number', approx: 0.001});
+test_math_used('calc(hypot(3 * pow(10, -200) * sign(1em - 1px), 4 * pow(10, -200)) / pow(10, -200))', '5', {type: 'number', approx: 0.001});
 
 // Type checking hypot
 test_math_used('hypot(1px)', '1px');

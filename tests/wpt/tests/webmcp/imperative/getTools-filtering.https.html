@@ -16,7 +16,6 @@ const host_info = get_host_info();
 async function setupIframe(t, origin) {
   const iframe = document.createElement('iframe');
   iframe.src = origin + '/webmcp/imperative/resources/iframe-register-tool.html';
-  iframe.allow = 'tools *';
 
   const load_promise = new Promise(resolve => iframe.onload = resolve);
   document.body.appendChild(iframe);

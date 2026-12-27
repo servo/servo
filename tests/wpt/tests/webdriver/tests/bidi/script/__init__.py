@@ -253,3 +253,34 @@ CSP_EXPRESSIONS = {
     "new Function nested in eval": "eval(\"new Function('return 2 + 1')()\")",
     "eval nested in new Function": "new Function(\"return eval('2+1')\")()",
 }
+
+# Thrown values and expected exceptionDetails.text shared by evaluate and call_function tentative tests.
+EXCEPTION_TEXT_VALUES = [
+    ("new Error('boom')", "Error: boom"),
+    ("new TypeError('bad')", "TypeError: bad"),
+    ("new Error()", "Error"),
+    ("Object.assign(new Error('boom'), { name: '' })", "boom"),
+    ("Object.assign(new Error('boom'), { name: 'CustomError' })", "CustomError: boom"),
+    ("(() => { class MyError extends TypeError {}; return new MyError('deep'); })()", "TypeError: deep"),
+    ("(() => { class E extends Error { toString() { return 'custom'; } }; return new E('msg'); })()", "custom"),
+    ("Object.defineProperty(new Error('msg'), 'name', { get() { return 'GetterName'; } })", "GetterName: msg"),
+    ("new DOMException('oops', 'AbortError')", "AbortError: oops"),
+    ("new DOMException('', 'NotFoundError')", "NotFoundError"),
+    ("'boom'", "boom"),
+    ("42", "42"),
+    ("-0", "0"),
+    ("123n", "123"),
+    ("null", "null"),
+    ("undefined", "undefined"),
+    ("Symbol('sym')", "Symbol(sym)"),
+    ("{ a: 1 }", "[object Object]"),
+    ("{ toString() { return 'custom'; } }", "custom"),
+    ("[1, 2]", "1,2"),
+]
+
+UNSTRINGIFIABLE_EXCEPTION_VALUES = [
+    "Object.create(null)",
+    "{ toString() { throw new Error('inner'); } }",
+    "(() => { let e = new Error('boom'); e.toString = () => { throw new Error('inner'); }; return e; })()",
+    "(() => { let { proxy, revoke } = Proxy.revocable({}, {}); revoke(); return proxy; })()",
+]

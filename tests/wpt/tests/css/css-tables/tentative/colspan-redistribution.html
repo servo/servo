@@ -592,6 +592,25 @@ But, mozilla is stable for row reordering.</p>
   </tr>
 </table>
 <p class="testdesc">Order of colspan&gt;1 cell redistribution
+Same as the first testcase above, with its rows swapped.
+Cells are redistributed in order of their starting column, not document order,
+so C0:1 still redistributes 200 before C1:2 redistributes 400.</p>
+<table data-expected-width=532>
+  <tr>
+    <td><div style="width:50px">50</div></td>
+    <td colspan=2><div style="width:408px">400</div></td>
+  </tr>
+  <tr>
+    <td colspan=2><div style="width:208px">200</div></td>
+    <td><div style="width:50px">50</div></td>
+  </tr>
+  <tr>
+    <td data-expected-width=100>Auto</td>
+    <td data-expected-width=267><div style="width:50px">Auto</div></td>
+    <td data-expected-width=133>Auto</td>
+  </tr>
+</table>
+<p class="testdesc">Order of colspan&gt;1 cell redistribution
 Similar to previous testcase, but colspan is 3, not 2.</p>
 <p class="error">
 In testcase /tables/mozilla_expected_failures/core/col_span2.html

@@ -575,8 +575,9 @@
     assert_array_equals(window.events, ["stream2-inline", "slow", "stream1-after"]);
   }, "Two concurrent streams block independently");
 
-  // F12: Iframe removed while blocked: no execution, no crash
+  // F12: Iframe removed while blocked: stream is errored with InvalidStateError, no execution, no crash
   promise_test(async (t) => {
+    window.events = [];
     window.iframe_blocked_ran = false;
     t.add_cleanup(() => { delete window.iframe_blocked_ran; });
 
@@ -588,6 +589,8 @@
       document.body.appendChild(iframe);
     });
 
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    iframe.contentWindow.events = window.events;
     iframe.contentWindow.notifyParent = () => {
       window.iframe_blocked_ran = true;
     };
@@ -598,13 +601,287 @@
     const writer = target.streamHTMLUnsafe({ runScripts: true }).getWriter();
     await writer.write(
       "<script src='resources/slow.sub.js?pipe=trickle(d0.2)&f12=1'><" + "/script>" +
-      "<script>window.notifyParent();<" + "/script>"
+      "<script>window.notifyParent();<" + "/script>" +
+      "<p id='after'>after</p>"
     );
 
     iframe.remove();
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.closed));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.close()));
     await controlDone;
     assert_false(window.iframe_blocked_ran, "Scripts in removed iframe must not execute");
-  }, "Removing iframe while stream is blocked on external script does not crash or execute scripts");
+    assert_array_equals(window.events, []);
+    assert_equals(target.querySelector("#after"), null, "Markup after the pending script is not parsed after the stream is aborted");
+  }, "Removing iframe while stream is blocked on external script errors the stream with InvalidStateError and does not execute scripts");
+
+  // Destroying the document that the stream's context element was in when the stream started
+  // errors the stream with InvalidStateError.
+  promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='target'></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    const target = iframe.contentDocument.getElementById("target");
+    const writer = target.streamHTMLUnsafe({ runScripts: true }).getWriter();
+    await writer.write("<p id='before'>before</p>");
+    assert_not_equals(target.querySelector("#before"), null);
+
+    iframe.remove();
+
+    // Write in the same task as the removal, so the stream must already be errored.
+    const writePromise = writer.write("<p id='after'>after</p>");
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writePromise));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.closed));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.close()));
+    assert_equals(target.querySelector("#after"), null);
+  }, "Removing iframe while stream is idle errors the stream with InvalidStateError");
+
+  promise_test(async (t) => {
+    window.events = [];
+
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='target'></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    iframe.contentWindow.events = window.events;
+    const controlDone = fetch("resources/slow.sub.js?pipe=trickle(d0.5)&destroyed_navigate_control=1")
+      .then(r => r.text())
+      .then(() => new Promise(r => t.step_timeout(r, 0)));
+    const target = iframe.contentDocument.getElementById("target");
+    const writer = target.streamHTMLUnsafe({ runScripts: true }).getWriter();
+    await writer.write(
+      "<script src='resources/slow.sub.js?pipe=trickle(d0.2)&destroyed_navigate=1'><" + "/script>" +
+      "<p id='after'>after</p>" +
+      "<script>events.push('inline-after-navigate');<" + "/script>"
+    );
+    assert_equals(target.querySelector("#after"), null, "Parsing is initially blocked on the external script");
+
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      iframe.srcdoc = "<!doctype html><body>navigated</body>";
+    });
+
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.closed));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.close()));
+    await controlDone;
+    assert_equals(target.querySelector("#after"), null, "Markup after the pending script is not parsed after the document is destroyed");
+    assert_array_equals(window.events, []);
+  }, "Navigating iframe while stream is blocked on external script errors the stream with InvalidStateError");
+
+  promise_test(async (t) => {
+    window.events = [];
+
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='target'></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    iframe.contentWindow.events = window.events;
+    const controlDone = fetch("resources/slow.sub.js?pipe=trickle(d0.5)&destroyed_adopt_control=1")
+      .then(r => r.text())
+      .then(() => new Promise(r => t.step_timeout(r, 0)));
+    const target = iframe.contentDocument.getElementById("target");
+    t.add_cleanup(() => target.remove());
+    const writer = target.streamHTMLUnsafe({ runScripts: true }).getWriter();
+    await writer.write(
+      "<script src='resources/slow.sub.js?pipe=trickle(d0.2)&destroyed_adopt=1'><" + "/script>" +
+      "<p id='after'>after</p>" +
+      "<script>events.push('inline-in-parent');<" + "/script>"
+    );
+    assert_equals(target.querySelector("#after"), null, "Parsing is initially blocked on the external script");
+
+    // Adopting target into the active parent document mid-stream does not change the parser's
+    // fragment context document; destroying the original iframe document still aborts the stream.
+    document.body.appendChild(target);
+    iframe.remove();
+
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.closed));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.close()));
+    await controlDone;
+    assert_equals(target.querySelector("#after"), null, "Markup after the pending script is not parsed into the adopted target");
+    assert_array_equals(window.events, []);
+  }, "Adopting target into active document and removing original iframe while blocked on external script errors the stream with InvalidStateError");
+
+  promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='target'><p id='existing'>existing</p></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    const target = iframe.contentDocument.getElementById("target");
+    iframe.remove();
+
+    assert_throws_dom("InvalidStateError", iframeDOMException, () => {
+      target.streamHTMLUnsafe({ runScripts: true });
+    });
+    assert_not_equals(target.querySelector("#existing"), null, "existing children are preserved when throwing InvalidStateError");
+  }, "Starting a stream on an element in an already-destroyed document throws InvalidStateError synchronously without mutating DOM");
+
+  promise_test(async (t) => {
+    const outer = document.createElement("iframe");
+    t.add_cleanup(() => outer.remove());
+    outer.srcdoc = "<!doctype html><body><iframe id='inner' srcdoc=\"<!doctype html><body><div id='target'></div></body>\"></iframe></body>";
+    await new Promise(resolve => {
+      outer.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(outer);
+    });
+    const inner = outer.contentDocument.getElementById("inner");
+    const innerDOMException = inner.contentWindow.DOMException;
+    const target = inner.contentDocument.getElementById("target");
+    const writer = target.streamHTMLUnsafe({ runScripts: true }).getWriter();
+    await writer.write("<p id='before'>before</p>");
+
+    outer.remove();
+    const writePromise = writer.write("<p id='after'>after</p>");
+    await promise_rejects_dom(t, "InvalidStateError", innerDOMException, failOnTimeout(writePromise));
+    await promise_rejects_dom(t, "InvalidStateError", innerDOMException, failOnTimeout(writer.closed));
+    assert_equals(target.querySelector("#after"), null);
+  }, "Removing an outer iframe synchronously errors active streams in nested descendant iframes");
+
+  promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='t1'></div><div id='t2'></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    const writer1 = iframe.contentDocument.getElementById("t1").streamHTML().getWriter();
+    const writer2 = iframe.contentDocument.getElementById("t2").streamHTML().getWriter();
+    await writer1.write("<p>1</p>");
+    await writer2.write("<p>2</p>");
+
+    iframe.remove();
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer1.closed));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer2.closed));
+  }, "Removing iframe errors multiple concurrent active streaming HTML parsers on the same document");
+
+  promise_test(async (t) => {
+    window.events = [];
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='target'></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    iframe.contentWindow.events = window.events;
+    const target = iframe.contentDocument.getElementById("target");
+    const writer = target.streamHTMLUnsafe({ runScripts: true }).getWriter();
+
+    const writePromise = writer.write(
+      "<script>frameElement.remove();<" + "/script>" +
+      "<p id='after'>after</p>" +
+      "<script>events.push('should-not-run');<" + "/script>"
+    );
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writePromise));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.closed));
+    assert_equals(target.querySelector("#after"), null);
+    assert_array_equals(window.events, []);
+  }, "Re-entrant iframe removal inside an inline script aborts remaining markup in the same chunk");
+
+  promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='t1'></div><div id='t2'></div><template id='tpl'></template></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    const closedWriter = iframe.contentDocument.getElementById("t1").streamHTML().getWriter();
+    await closedWriter.write("<p>done</p>");
+    await closedWriter.close();
+
+    const abortedWriter = iframe.contentDocument.getElementById("t2").streamHTML().getWriter();
+    await abortedWriter.abort("manual");
+
+    const tpl = iframe.contentDocument.getElementById("tpl");
+    const templateWriter = tpl.streamHTML().getWriter();
+    await templateWriter.write("<p>in template</p>");
+    assert_not_equals(tpl.content.querySelector("p"), null);
+
+    iframe.remove();
+    await failOnTimeout(closedWriter.closed);
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(templateWriter.closed));
+  }, "Removing iframe does not affect closed or aborted streams, and errors a stream into template contents with InvalidStateError");
+
+  promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='host'></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    const host = iframe.contentDocument.getElementById("host");
+    const shadow = host.attachShadow({ mode: "open" });
+    const writer = shadow.streamHTML().getWriter();
+    await writer.write("<p>before</p>");
+    assert_not_equals(shadow.querySelector("p"), null);
+
+    iframe.remove();
+
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.closed));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.write("<span>after</span>")));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.close()));
+    assert_equals(shadow.querySelector("span"), null);
+  }, "Removing iframe while ShadowRoot.streamHTML() is open errors the stream with InvalidStateError");
+
+  promise_test(async (t) => {
+    window.events = [];
+
+    const iframe = document.createElement("iframe");
+    t.add_cleanup(() => iframe.remove());
+    iframe.srcdoc = "<!doctype html><body><div id='target'></div></body>";
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve, { once: true });
+      document.body.appendChild(iframe);
+    });
+
+    const iframeDOMException = iframe.contentWindow.DOMException;
+    iframe.contentWindow.events = window.events;
+    const controlDone = fetch("resources/slow.sub.js?pipe=trickle(d0.5)&destroyed_inflight_close_control=1")
+      .then(r => r.text())
+      .then(() => new Promise(r => t.step_timeout(r, 0)));
+    const target = iframe.contentDocument.getElementById("target");
+    const writer = target.streamHTMLUnsafe({ runScripts: true }).getWriter();
+    await writer.write(
+      "<script src='resources/slow.sub.js?pipe=trickle(d0.2)&destroyed_inflight_close=1'><" + "/script>" +
+      "<p id='after'>after</p>"
+    );
+
+    const closePromise = writer.close();
+    iframe.remove();
+
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(closePromise));
+    await promise_rejects_dom(t, "InvalidStateError", iframeDOMException, failOnTimeout(writer.closed));
+    await controlDone;
+    assert_equals(target.querySelector("#after"), null);
+    assert_array_equals(window.events, []);
+  }, "Removing iframe while writer.close() is waiting on a parser-blocking script rejects the in-flight close() with InvalidStateError");
 
   // The write promise does not wait for a pending parser-blocking script,
   // whereas the close promise waits until the parser stops parsing (after any

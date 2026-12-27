@@ -1595,7 +1595,7 @@ dictionary ImageEncodeOptions {
 
 enum OffscreenRenderingContextId { "2d", "bitmaprenderer", "webgl", "webgl2", "webgpu" };
 
-[Exposed=(Window,Worker), Transferable]
+[Exposed=(Window,Worker), Transferable, SameAgentCluster]
 interface OffscreenCanvas : EventTarget {
   constructor([EnforceRange] unsigned long long width, [EnforceRange] unsigned long long height);
 

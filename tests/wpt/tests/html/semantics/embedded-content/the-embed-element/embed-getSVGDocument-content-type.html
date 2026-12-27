@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>HTMLEmbedElement.getSVGDocument() returns the document only when it was loaded as image/svg+xml</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content-other.html#dom-media-getsvgdocument">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// HTMLEmbedElement has no contentDocument, so the text/xml case cannot check
+// that its document loaded. The image/svg+xml case shows that the same blob
+// loading path produces a document.
+const SVG = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="green"/></svg>';
+
+function loadEmbed(t, body, mimeType) {
+  const url = URL.createObjectURL(new Blob([body], { type: mimeType }));
+  t.add_cleanup(() => URL.revokeObjectURL(url));
+  const embed = document.createElement("embed");
+  embed.setAttribute("src", url);
+  t.add_cleanup(() => embed.remove());
+  const loaded = new Promise(resolve => { embed.onload = () => resolve(embed); });
+  document.body.append(embed);
+  return loaded;
+}
+
+promise_test(async t => {
+  const embed = await loadEmbed(t, SVG, "image/svg+xml");
+  const doc = embed.getSVGDocument();
+  assert_not_equals(doc, null);
+  assert_equals(doc.documentElement.localName, "svg");
+}, "image/svg+xml: getSVGDocument() returns the document");
+
+promise_test(async t => {
+  const embed = await loadEmbed(t, SVG, "text/xml");
+  assert_equals(embed.getSVGDocument(), null);
+}, "SVG markup served as text/xml: getSVGDocument() returns null");
+</script>
+</body>

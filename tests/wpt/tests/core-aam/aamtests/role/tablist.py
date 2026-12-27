@@ -39,6 +39,5 @@ def test_uia(uia, session, inline):
     node = uia.find_node("test", session.url)
     assert node.CurrentControlType == uia.ControlType.Tab
 
-    assert node.GetCurrentPropertyValue(uia.PropertyId.IsSelectionItemPatternAvailable)
-    selection_pattern = node.GetCurrentPattern(uia.PatternId.SelectionItem)
-    assert selection_pattern and selection_pattern.CurrentIsSelected == 0
+    assert node.GetCurrentPropertyValue(uia.PropertyId.IsSelectionPatternAvailable)
+    assert node.GetCurrentPattern(uia.PatternId.Selection)

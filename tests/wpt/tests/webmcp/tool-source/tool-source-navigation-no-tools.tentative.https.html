@@ -37,7 +37,7 @@ for (const [description, origin] of [
 
     await navigateFrame(iframe, toolsFrameUrl(origin));
     await sendCommand(iframe.contentWindow,
-                      {action: 'register', name: 'x', exposedTo: [self.origin]});
+                      {action: 'register', name: 'x', exposedToOrigins: [self.origin]});
     assert_array_equals(toolNames(await recorder.nextUpdate()), ['x'],
                         'The first change is for the registration');
     assert_equals(recorder.updates.length, 0, 'no other changes');

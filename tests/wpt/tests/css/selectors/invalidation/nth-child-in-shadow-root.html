@@ -1,9 +1,11 @@
 <!doctype html>
+<html class="reftest-wait">
 <title>CSS Selectors Invalidation: :nth-child(An+B) within shadow root</title>
 <link rel="help" href="https://drafts.csswg.org/selectors-3/#nth-child-pseudo">
 <link rel=help href="https://bugzilla.mozilla.org/show_bug.cgi?id=1480746">
 <link rel="author" title="Zach Hoffman" href="mailto:zach@zrhoffman.net">
 <link rel="match" href="nth-child-in-shadow-root-ref.html">
+<script src="/common/reftest-wait.js"></script>
 <div id="host">
     <template shadowrootmode="open">
         <div id="firstChild">Should be red</div>

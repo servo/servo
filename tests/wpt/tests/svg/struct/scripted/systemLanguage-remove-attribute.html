@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<title>Removing systemLanguage makes it evaluate to true</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/struct.html#ConditionalProcessingSystemLanguageAttribute">
+<meta name="assert" content="If the systemLanguage attribute is not present, it implicitly evaluates to true.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60">
+  <rect width="60" height="60" fill="red"/>
+  <rect id="target" width="60" height="60" fill="green" systemLanguage=""/>
+</svg>
+<script>
+function isRendered(el) {
+  const box = el.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
+test(() => {
+  const target = document.getElementById("target");
+  assert_false(isRendered(target), "not rendered with systemLanguage=\"\"");
+  target.removeAttribute("systemLanguage");
+  assert_true(isRendered(target), "rendered after removal");
+}, "removeAttribute('systemLanguage') after an empty value");
+</script>

@@ -6,7 +6,7 @@
 <link rel="help" href="https://drafts.csswg.org/css-overflow-4/#block-ellipsis">
 <link rel="match" href="/css/reference/ref-filled-green-100px-square.xht">
 <link rel="stylesheet" type="text/css" href="/fonts/ahem.css" />
-<meta name="assert" content="If the block-ellipsis results in the entire contents of a line box being displaced, the line box is considered to contain a strut. The line box's height will not depend on the height of the displaced content.">
+<meta name="assert" content="A line box whose only content is a forced line break, and which gets the block overflow ellipsis, is treated as having its entire contents displaced. It contains a strut, and its height does not depend on the height of the inline boxes open on it.">
 <style>
 .container {
   position: relative;
@@ -50,6 +50,6 @@
     <span class="red">XXXX</span>
   </div>
   <div class="clamp">
-    <span class="red large">XXXXXXXXX XXX</span>
+    <span class="red large"><br>XXXX</span>
   </div>
 </div>

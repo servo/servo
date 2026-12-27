@@ -107,4 +107,32 @@
     assert_equals(documentEvent, hostEvent,
         "The interest event should reach the document during capture");
   }, "InterestEvent can target the source's own shadow host");
+
+  promise_test(async (t) => {
+    const host = document.createElement("div");
+    t.add_cleanup(() => host.remove());
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: "closed" });
+    const button = shadow.appendChild(document.createElement("button"));
+    const interestee = document.createElement("div");
+    t.add_cleanup(() => interestee.remove());
+    document.body.append(interestee);
+    button.interestForElement = interestee;
+    button.style = "interest-delay: 0s";
+
+    let event = null;
+    let sourceAfterRemove = null;
+    interestee.addEventListener("interest", (e) => {
+      event = e;
+      button.remove();
+      sourceAfterRemove = e.source;
+    }, { once: true });
+
+    await hoverOver(button);
+    assert_true(event instanceof InterestEvent, "InterestEvent gets fired");
+    assert_equals(sourceAfterRemove, host,
+        "source should stay host inside listener after detaching button from closed shadow root");
+    assert_equals(event.source, host,
+        "source should stay host after dispatch once detached");
+  }, "InterestEvent.source stays retargeted to host after detaching source from closed shadow root");
 </script>

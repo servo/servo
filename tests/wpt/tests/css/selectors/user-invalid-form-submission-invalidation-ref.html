@@ -16,5 +16,8 @@
 </form>
 
 <script>
+document.querySelector('form').addEventListener('invalid', e => {
+  e.preventDefault();
+}, true);
 document.querySelector('button').click();
 </script>

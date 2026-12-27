@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<title>image-set() resolution does not change the size or slices of an SVG background-image or border-image</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#image-set-notation">
+<link rel="match" href="image-set-resolution-svg-background-border-ref.html">
+<meta name="assert" content="The resolution in image-set() specifies a natural resolution only for a raster image, so an SVG image chosen at 2x is tiled as a background and sliced as a border image as it is without image-set().">
+<style>
+  div { margin-bottom: 10px }
+  #background { width: 100px; height: 50px; background-image: image-set(url("../support/colors-16x8.svg") 2x) }
+  #border { width: 60px; height: 30px; border: 10px solid; border-image: image-set(url("../support/colors-16x8.svg") 2x) 2 }
+</style>
+<div id="background"></div>
+<div id="border"></div>

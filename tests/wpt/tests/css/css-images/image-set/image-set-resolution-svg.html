@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>image-set() resolution does not change an SVG image's natural dimensions</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-images-4/#image-set-notation">
+<link rel="match" href="image-set-resolution-svg-ref.html">
+<meta name="assert" content="The resolution in image-set() specifies a natural resolution only for a raster image, so an SVG image chosen at 2x keeps its natural width, height and aspect ratio, and one without natural dimensions gets the 300px by 150px default object size.">
+<style>
+  body { margin: 0 }
+  div { margin-bottom: 10px }
+  #sized { content: image-set(url("../support/green-100x100-sized.svg") 2x) }
+  #width-only { content: image-set(url("../support/green-width-100-viewBox-2-1.svg") 2x) }
+  #none { content: image-set(url("../support/green-no-size.svg") 2x) }
+</style>
+<div id="sized"></div>
+<div id="width-only"></div>
+<div id="none"></div>

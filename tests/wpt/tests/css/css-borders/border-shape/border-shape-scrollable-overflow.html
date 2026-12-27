@@ -55,7 +55,7 @@
   /* The border box is at 100,100 to 200,200, which fits in the scroller until a border-shape is added. */
   #dynamic > .shaped { margin: 100px 0 0 100px; border-shape: none; }
   /* The inline box starts at x=100, so the polygon extends to x=350. */
-  #inline > .shaped { display: inline; margin-left: 100px; border-shape: polygon(0 0, 250px 0, 250px 150px, 0 100px); }
+  #inline > .shaped { display: inline; margin-left: 100px; border: 0; border-shape: polygon(0 0, 250px 0, 250px 150px, 0 100px); }
 </style>
 <div class="scroller" id="direct"><div class="shaped"></div></div>
 <div class="scroller" id="nested"><div><div class="shaped"></div></div></div>

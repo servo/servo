@@ -32,16 +32,21 @@ backgroundFetchTest(async (test, backgroundFetch) => {
   const registration = await backgroundFetch.fetch(
       uniqueId(),
       [uploadRequest, '/common/slow.py']);
+  test.add_cleanup(() => registration.abort());
 
-    const uploaded = await new Promise(resolve => {
+  let uploaded = registration.uploaded;
+  if (registration.downloaded === 0) {
+    uploaded = await new Promise(resolve => {
       registration.onprogress = event => {
         if (event.target.downloaded === 0)
           return;
         // If a progress event with downloaded bytes was received, then
         // everything was uploaded.
+        registration.onprogress = null;
         resolve(event.target.uploaded);
       };
     });
+  }
 
   assert_equals(uploaded, uploadData.length);
 }, 'Progress event includes uploaded bytes');

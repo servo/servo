@@ -23,8 +23,9 @@ self.addEventListener('backgroundfetchsuccess', event => {
     // Any async behaviour outside `waitUntil` should mark the event as
     // inactive, and subsequent calls to `updateUI` should fail.
     new Promise(r => step_timeout(r, 0))
-        .then(() => event.updateUI({ title: 'New title' }))
-        .catch(e => sendMessageToDocument({ update: e.name }));
+        .then(() => event.updateUI({title: 'New title'}))
+        .then(() => 'update success', e => e.name)
+        .then(update => sendMessageToDocument({update}));
     return;
   }
 

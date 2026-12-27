@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: getTools() retrieves imperative annotations at registration time</title>
+<link rel="author" href="mailto:dom@chromium.org">
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/pull/407">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const inputSchema = {type: 'object', properties: {query: {type: 'string'}}};
+const outputSchema = {type: 'object', properties: {result: {type: 'string'}}};
+
+const kDefaultAnnotations = {
+  effectHint: 'unknown',
+  outputTrustHint: 'unknown',
+  audienceHint: 'unknown',
+};
+
+// Each `ToolAnnotations` member, and the values of its enum.
+const kAnnotationValues = {
+  effectHint: ['unknown', 'none', 'modifies', 'consequential'],
+  outputTrustHint: ['unknown', 'trusted', 'untrusted'],
+  audienceHint: ['unknown', 'user', 'developer'],
+};
+
+// Registers a tool named `name` on `window.toolManager`, with `annotations`
+// unless it is undefined, and unregisters it at the end of the test.
+async function registerTool(t, name, annotations) {
+  const naturalLanguageProperties = {
+    description: 'A tool to test annotations',
+    inputSchema,
+    outputSchema,
+  };
+  if (annotations !== undefined) {
+    naturalLanguageProperties.annotations = annotations;
+  }
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await window.toolManager.registerTool({
+    name,
+    execute: () => {},
+    naturalLanguageProperties,
+    signal: controller.signal,
+  });
+}
+
+async function getTool(name) {
+  const tools = await document.modelContext.getTools();
+  return tools.find(tool => tool.name === name);
+}
+
+promise_test(async t => {
+  await registerTool(t, 'empty_annotated_tool', {});
+
+  const tool = await getTool('empty_annotated_tool');
+  assert_object_equals(tool.annotations, kDefaultAnnotations,
+      'annotations object should match exactly the expected IDL default ' +
+      'properties and values');
+}, 'Test that getTools() returns default values when annotations object is ' +
+   'empty');
+
+for (const [member, values] of Object.entries(kAnnotationValues)) {
+  for (const value of values) {
+    promise_test(async t => {
+      const name = `${member}_${value}_tool`;
+      await registerTool(t, name, {[member]: value});
+
+      const tool = await getTool(name);
+      assert_object_equals(tool.annotations,
+                           {...kDefaultAnnotations, [member]: value},
+          `annotations should have ${member} "${value}", and default values ` +
+          `for the omitted members`);
+    }, `Test that getTools() returns ${member} "${value}"`);
+  }
+
+  promise_test(async t => {
+    await promise_rejects_js(t, TypeError, window.toolManager.registerTool({
+      name: `invalid_${member}_tool`,
+      execute: () => {},
+      naturalLanguageProperties: {
+        description: 'A tool with an invalid annotation',
+        inputSchema,
+        outputSchema,
+        annotations: {[member]: 'invalid'},
+      },
+    }));
+    assert_equals(await getTool(`invalid_${member}_tool`), undefined,
+                  'the tool is not registered');
+  }, `Test that registerTool() rejects an invalid ${member}`);
+}
+
+promise_test(async t => {
+  await registerTool(t, 'unannotated_tool');
+
+  const tool = await getTool('unannotated_tool');
+  assert_equals(tool.annotations, null,
+      'annotations property should be null when omitted at registration');
+}, 'Test that getTools() returns null annotations when omitted at registration');
+
+promise_test(async t => {
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  await document.modelContext.registerTool({
+    name: 'legacy_annotated_tool',
+    description: 'A legacy tool with annotations',
+    annotations: {effectHint: 'none'},
+    execute: () => {},
+  }, {signal: controller.signal});
+
+  const tool = await getTool('legacy_annotated_tool');
+  assert_equals(tool.annotations, null,
+      'document.modelContext.registerTool() ignores annotations');
+}, 'Test that getTools() returns null annotations for a tool registered with ' +
+   'document.modelContext.registerTool()');
+</script>
+</body>

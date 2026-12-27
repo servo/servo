@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<title>Backwards timeline seeks reset dynamic begin instance times</title>
+<!-- SMIL 3.0, "Hyperlinks and timing": resolved begin times added via DOM
+     method calls are cleared when seeking to a time earlier than them.
+     SMIL 3.0, section 5.4.3, "Resetting element state": the reset does not
+     apply to the instance time defining the begin of the current interval,
+     which here only survives a seek landing inside that interval. -->
+<link rel="help" href="https://www.w3.org/TR/SMIL3/smil-timing.html#q133">
+<link rel="help" href="https://www.w3.org/TR/SMIL3/smil-timing.html#q44">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg width="120" height="120">
+  <circle cx="20" cy="20" r="10">
+    <animate id="anim" attributeName="cx" to="100" dur="4s"
+             begin="indefinite" fill="freeze"/>
+  </circle>
+</svg>
+<script>
+setup({ explicit_done: true });
+
+window.addEventListener('load', () => {
+  test(() => {
+    const svg = document.querySelector('svg');
+    const anim = document.getElementById('anim');
+    svg.pauseAnimations();
+
+    svg.setCurrentTime(2);
+    anim.beginElement();
+    assert_equals(anim.getStartTime(), 2, 'beginElement() opens an interval');
+
+    svg.setCurrentTime(5);
+    anim.beginElement();
+    assert_equals(anim.getStartTime(), 5,
+                  'a later beginElement() restarts the element');
+
+    svg.setCurrentTime(6);
+    svg.setCurrentTime(5.5);
+    assert_equals(anim.getStartTime(), 5,
+                  'a seek into the current interval keeps its begin');
+
+    svg.setCurrentTime(1);
+    assert_throws_dom('InvalidStateError', () => anim.getStartTime(),
+                      'a seek to before the begin leaves no interval');
+  }, document.title);
+  done();
+});
+</script>

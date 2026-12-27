@@ -24,9 +24,9 @@
   height: 200px;
 }
 
-html::view-transition-group(*) { animation-play-state: paused; }
-html::view-transition-old(*) { animation: none; opacity: 1; }
-html::view-transition-new(*) { animation: none; opacity: 0; }
+#target::view-transition-group(*) { animation-play-state: paused; }
+#target::view-transition-old(*) { animation: none; opacity: 1; }
+#target::view-transition-new(*) { animation: none; opacity: 0; }
 </style>
 
 <div id="scroller">

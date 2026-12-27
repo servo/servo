@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<title>Removing a focused input with ::first-line and an anchor-positioned iframe</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-text-line">
+<style>
+  input::first-line { color: red; }
+  iframe {
+    position: absolute;
+    position-anchor: --anchor;
+    position-try-fallbacks: flip-start;
+  }
+</style>
+<div id="container">
+  <iframe></iframe>
+  <input>
+</div>
+<script>
+  document.querySelector('input').focus();
+  document.body.offsetTop;
+  container.textContent = '';
+  // PASS if no crash.
+</script>

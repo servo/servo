@@ -225,7 +225,7 @@ var properties = {
 
   'clip': ['rectangle'],
 
-  'vertical-align': ['length', 'percentage'],
+  'baseline-shift': ['length', 'percentage'],
   'opacity': ['number[0,1]'],
   'visibility': ['visibility'],
   'z-index': ['integer']
@@ -244,7 +244,7 @@ var missing_properties = {
     'padding-left': ['percentage'],
     'padding-right': ['percentage'],
     'padding-top': ['percentage'],
-    'vertical-align': ['vertical']
+    'baseline-shift': ['vertical']
 };
 
 /*
@@ -276,6 +276,20 @@ var unspecified_properties = {
     'display': ['display'],
     'position': ['position'],
     'object-view-box': ['object-view-box']
+};
+
+/*
+ * Shorthand to Type table
+ * Transitioning a shorthand transitions its longhands, and transitionend
+ * events are dispatched for the longhands that actually change.
+ */
+var shorthand_properties = {
+    // vertical-align is a shorthand of alignment-baseline, baseline-shift,
+    // and baseline-source; these values only change baseline-shift.
+    'vertical-align': {
+        longhands: ['baseline-shift'],
+        types: ['length', 'percentage']
+    }
 };
 
 /*
@@ -366,6 +380,19 @@ root.getMissingPropertyTests = function() {
 
 root.getUnspecifiedPropertyTests = function() {
     return assemble(unspecified_properties);
+};
+
+root.getShorthandPropertyTests = function() {
+    var props = {};
+    for (var shorthand in shorthand_properties) {
+        props[shorthand] = shorthand_properties[shorthand].types;
+    }
+
+    var tests = assemble(props);
+    tests.forEach(function(data) {
+        data.longhands = shorthand_properties[data.property].longhands;
+    });
+    return tests;
 };
 
 root.getFontSizeRelativePropertyTests = function() {

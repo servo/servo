@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>link-parameters: parameters apply to the resource of an SVG image element</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-link-params/#propdef-link-parameters">
+<link rel="match" href="link-parameters-background-image-ref.html">
+<meta name="assert" content="link-parameters on an SVG image element reaches the SVG document it shows.">
+<style>
+  body { margin: 0; }
+  svg { display: block; }
+  image { link-parameters: param(--bg: #0a5c2e); }
+</style>
+<svg width="100" height="100"><image href="resources/solid.svg" width="100" height="100"/></svg>

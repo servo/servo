@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Selectors Invalidation: :has() with an anchor that may be featureless</title>
+<link rel="author" title="Mozilla" href="https://mozilla.org">
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scope-atrule">
+<link rel="help" href="https://drafts.csswg.org/selectors/#relational">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="light"></div>
+<div id="host"></div>
+<script>
+const RED = "rgb(255, 0, 0)";
+const GREEN = "rgb(0, 128, 0)";
+const shadow = host.attachShadow({ mode: "open" });
+
+function test_has(root, rootName, rule, position) {
+  test(t => {
+    t.add_cleanup(() => { root.innerHTML = ""; });
+    root.innerHTML = `
+      <style>
+        .anchor, .subject { color: red }
+        ${rule}
+      </style>
+      <div><div class="anchor"><div class="subject"></div></div></div>`;
+    const anchor = root.querySelector(".anchor");
+    const target = rule.includes(".subject") ? root.querySelector(".subject") : anchor;
+    assert_equals(getComputedStyle(target).color, RED, "Before insertion");
+    const element = document.createElement("div");
+    element.className = "a";
+    anchor.insertAdjacentElement(position, element);
+    assert_equals(getComputedStyle(target).color, GREEN, "After insertion");
+    element.remove();
+    assert_equals(getComputedStyle(target).color, RED, "After removal");
+  }, `${rootName}: ${rule} with .a inserted ${position}`);
+}
+
+for (const [root, rootName] of [[light, "Document"], [shadow, "Shadow tree"]]) {
+  for (const [relative, position] of [
+    [".a", "beforeend"],
+    ["> .a", "beforeend"],
+    ["+ .a", "afterend"],
+    ["~ .a", "afterend"],
+  ]) {
+    test_has(root, rootName, `@scope (.anchor) { :scope:has(${relative}) { color: green } }`, position);
+    test_has(root, rootName, `@scope (.anchor) { :scope:has(${relative}) .subject { color: green } }`, position);
+  }
+}
+
+// The compound can match both the shadow host and an element in the shadow tree.
+for (const [relative, position] of [
+  ["> .a", "beforeend"],
+  ["+ .a", "afterend"],
+  ["~ .a", "afterend"],
+]) {
+  test_has(shadow, "Shadow tree", `:is(:host, .anchor):has(${relative}) { color: green }`, position);
+}
+</script>

@@ -35,18 +35,16 @@ function toolsAreEqual(actual, expected) {
   if (actual.origin !== expected.origin) {
     return `origins are unequal: ${actual.origin} !== ${expected.origin}`;
   }
-  if (actual.annotations?.readOnlyHint !== expected.annotations?.readOnlyHint) {
-    return `readOnlyHints are unequal: ${actual.annotations?.readOnlyHint} !== ${expected.annotations?.readOnlyHint}`;
+  if ((actual.annotations == null) !== (expected.annotations == null)) {
+    return `annotations are unequal: ${
+        JSON.stringify(
+            actual.annotations)} !== ${JSON.stringify(expected.annotations)}`;
   }
-  if (actual.annotations?.untrustedContentHint !== expected.annotations?.untrustedContentHint) {
-    return `untrustedContentHints are unequal: ${actual.annotations?.untrustedContentHint} !== ${expected.annotations?.untrustedContentHint}`;
-  }
-  if (actual.annotations?.consequentialHint !== expected.annotations?.consequentialHint) {
-    return `consequentialHints are unequal: ${actual.annotations?.consequentialHint} !== ${expected.annotations?.consequentialHint}`;
-  }
-  if (actual.annotations?.debugging !== expected.annotations?.debugging) {
-    return `debuggings are unequal: ${actual.annotations?.debugging} !== ${
-        expected.annotations?.debugging}`;
+  for (const hint of ['effectHint', 'outputTrustHint', 'audienceHint']) {
+    if (actual.annotations?.[hint] !== expected.annotations?.[hint]) {
+      return `${hint}s are unequal: ${actual.annotations?.[hint]} !== ${
+          expected.annotations?.[hint]}`;
+    }
   }
 
   return true;

@@ -1,0 +1,45 @@
+<!doctype html>
+<title>overflow-wrap breaks a word at an arbitrary point when no hyphenation opportunity fits on the line</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#overflow-wrap-property">
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#hyphenation">
+<meta name="assert" content="With hyphens: auto, a word with no hyphenation opportunity that fits on the line is broken at an arbitrary point by overflow-wrap: anywhere and overflow-wrap: break-word instead of overflowing.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .test {
+    width: 35px;
+    font-family: Ahem;
+    line-height: 1;
+    hyphens: auto;
+  }
+</style>
+<div id="container"></div>
+<script>
+setup({ explicit_done: true });
+
+const cases = [];
+for (const overflowWrap of ["anywhere", "break-word"]) {
+  for (const fontSize of ["10px", "20px"]) {
+    for (const word of ["chemosynthetic", "predatory"]) {
+      const element = document.createElement("div");
+      element.className = "test";
+      element.lang = "en";
+      element.style.overflowWrap = overflowWrap;
+      element.style.fontSize = fontSize;
+      element.textContent = word;
+      container.appendChild(element);
+      cases.push({ element, description: `overflow-wrap: ${overflowWrap}, font-size: ${fontSize}, "${word}"` });
+    }
+  }
+}
+
+document.fonts.ready.then(() => {
+  for (const { element, description } of cases) {
+    test(() => {
+      assert_equals(element.scrollWidth, element.clientWidth);
+    }, `${description} does not overflow its box`);
+  }
+  done();
+});
+</script>

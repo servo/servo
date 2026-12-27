@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Font-relative units in zoom are relative to the element's own font</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-viewport/#zoom-property">
+<link rel="help" href="https://drafts.csswg.org/css-values-4/#font-relative-lengths">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="parent" style="font: 100px serif">text</div>
+<script>
+const parent = document.getElementById("parent");
+
+// Every Ahem value below is larger than the length it's compared with, and that of the serif font is smaller.
+promise_setup(async () => {
+  await document.fonts.load("100px Ahem");
+  // Make sure that the parent's font has been used.
+  parent.offsetWidth;
+});
+
+for (const expression of ["1ch - 90px", "1ex - 70px"]) {
+  promise_test(async t => {
+    const child = document.createElement("div");
+    t.add_cleanup(() => child.remove());
+    child.style.fontFamily = "Ahem";
+    child.style.zoom = `calc(2 + sign(${expression}))`;
+    parent.append(child);
+    assert_equals(getComputedStyle(child).zoom, "3");
+  }, `zoom: calc(2 + sign(${expression}))`);
+}
+</script>

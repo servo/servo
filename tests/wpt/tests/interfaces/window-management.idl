@@ -26,6 +26,8 @@ partial interface Window {
 
   [SecureContext]
   Promise<undefined> setResizable(boolean resizable);
+
+  readonly attribute boolean alwaysOnTopPopup;
 };
 
 [Exposed=Window, SecureContext]

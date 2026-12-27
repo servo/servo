@@ -29,30 +29,29 @@ promise_test(t => {
   });
 }, 'Timeline time increases once per animation frame');
 
-async_test(t => {
+promise_test(async t => {
   const iframe = document.createElement('iframe');
   iframe.width = 10;
   iframe.height = 10;
+  await insertFrameAndAwaitLoad(t, iframe, document);
 
-  iframe.addEventListener('load', t.step_func(() => {
-    const iframeTimeline = iframe.contentDocument.timeline;
-    const valueAtStart   = iframeTimeline.currentTime;
-    const timeAtStart    = window.performance.now();
-    while (iframe.contentWindow.performance.now() - timeAtStart < 50) {
-      // Wait 50ms
-    }
-    assert_equals(iframeTimeline.currentTime, valueAtStart,
-      'Timeline time within an iframe does not change within an '
-      + ' animation frame');
+  // Wait for one frame so the iframe's timeline is past its zero time before
+  // sampling valueAtStart.
+  await new Promise(resolve => iframe.contentWindow.requestAnimationFrame(resolve));
 
-    iframe.contentWindow.requestAnimationFrame(t.step_func_done(() => {
-      assert_greater_than(iframeTimeline.currentTime, valueAtStart,
-        'Timeline time within an iframe increases between animation frames');
-      iframe.remove();
-    }));
-  }));
+  const iframeTimeline = iframe.contentDocument.timeline;
+  const valueAtStart   = iframeTimeline.currentTime;
+  const timeAtStart    = iframe.contentWindow.performance.now();
+  while (iframe.contentWindow.performance.now() - timeAtStart < 50) {
+    // Wait 50ms
+  }
+  assert_equals(iframeTimeline.currentTime, valueAtStart,
+    'Timeline time within an iframe does not change within an '
+    + ' animation frame');
 
-  document.body.appendChild(iframe);
+  await new Promise(resolve => iframe.contentWindow.requestAnimationFrame(resolve));
+  assert_greater_than(iframeTimeline.currentTime, valueAtStart,
+    'Timeline time within an iframe increases between animation frames');
 }, 'Timeline time increases once per animation frame in an iframe');
 
 async_test(t => {

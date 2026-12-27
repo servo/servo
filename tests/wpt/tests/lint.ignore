@@ -255,6 +255,7 @@ SET TIMEOUT: intersection-observer/resources/*
 SET TIMEOUT: intersection-observer/target-in-different-window.html
 SET TIMEOUT: intersection-observer/v2/animated-opacity.html
 SET TIMEOUT: js-self-profiling/resources/profiling-script.js
+SET TIMEOUT: long-animation-frame/loaf-blocking-duration.html
 SET TIMEOUT: long-animation-frame/loaf-iframe-self.html
 SET TIMEOUT: long-animation-frame/loaf-user-callback.html
 SET TIMEOUT: long-animation-frame/resources/loaf-congested-moment-worker.js

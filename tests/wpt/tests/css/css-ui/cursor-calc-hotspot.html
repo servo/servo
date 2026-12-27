@@ -17,12 +17,21 @@
   #t4 {
     cursor: url(data:image/x-icon,) calc(10 * sign(2px)) 0, auto;
   }
+  #host::part(target) {
+    cursor: url(data:image/x-icon,) 0 sibling-index(), auto;
+  }
 </style>
 <div>
   <div id="t1"></div>
   <div id="t2"></div>
   <div id="t3"></div>
   <div id="t4"></div>
+</div>
+<div id="host">
+  <template shadowrootmode="open">
+    <div></div>
+    <div part="target"></div>
+  </template>
 </div>
 <script>
   test(() => {
@@ -40,4 +49,61 @@
   test(() => {
     assert_equals(getComputedStyle(t4).cursor, 'url("data:image/x-icon,") 10 0, auto');
   }, "cursor hotspot depending on simplified numeric calc() with sign()");
+
+  for (const [input, specified, computed] of [
+    ["calc(9) 0", "calc(9) 0", "9 0"],
+    ["1 calc(2 + 0)", "1 calc(2)", "1 2"],
+  ]) {
+    test(t => {
+      const target = document.createElement("div");
+      document.body.append(target);
+      t.add_cleanup(() => target.remove());
+      target.style.cursor = `url("data:image/x-icon,") ${input}, auto`;
+      assert_equals(target.style.cursor, `url("data:image/x-icon,") ${specified}, auto`);
+      assert_equals(getComputedStyle(target).cursor, `url("data:image/x-icon,") ${computed}, auto`);
+    }, `Cursor hotspot ${input} preserves calc() until computed value time`);
+  }
+
+  test(t => {
+    const target = document.createElement("div");
+    const child = document.createElement("div");
+    target.append(child);
+    document.body.append(target);
+    t.add_cleanup(() => target.remove());
+    target.style.fontSize = "20px";
+    child.style.fontSize = "12px";
+    target.style.cursor = 'url(data:image/x-icon,) 2 calc(5 * sign(1em - 18px)), auto';
+    assert_equals(getComputedStyle(target).cursor, 'url("data:image/x-icon,") 2 5, auto');
+    assert_equals(getComputedStyle(child).cursor, 'url("data:image/x-icon,") 2 5, auto');
+    target.style.fontSize = "18px";
+    assert_equals(getComputedStyle(target).cursor, 'url("data:image/x-icon,") 2 0, auto');
+    assert_equals(getComputedStyle(child).cursor, 'url("data:image/x-icon,") 2 0, auto');
+  }, "The Y coordinate responds to font size changes and inherits as a computed number");
+
+  test(t => {
+    const parent = document.createElement("div");
+    const target = document.createElement("div");
+    parent.append(target);
+    document.body.append(parent);
+    t.add_cleanup(() => parent.remove());
+    const cursor = 'url("data:image/x-icon,") sibling-index() sibling-index(), ' +
+                   'url("data:image/png,") 4 5, pointer';
+    target.style.cursor = cursor;
+    assert_equals(target.style.cursor, cursor, "Preserve both specified coordinates");
+    assert_equals(getComputedStyle(target).cursor,
+                  'url("data:image/x-icon,") 1 1, url("data:image/png,") 4 5, pointer');
+    parent.prepend(document.createElement("div"));
+    assert_equals(getComputedStyle(target).cursor,
+                  'url("data:image/x-icon,") 2 2, url("data:image/png,") 4 5, pointer');
+  }, "Both hotspot coordinates update when a sibling is inserted without changing the fallback");
+
+  test(() => {
+    const target = host.shadowRoot.querySelector("[part=target]");
+    assert_equals(getComputedStyle(target).cursor, 'url("data:image/x-icon,") 0 1, auto');
+  }, "A hotspot specified via ::part() evaluates sibling-index() in the outer tree scope");
+
+  test(() => {
+    assert_false(CSS.supports("cursor", "url(data:image/x-icon,) sibling-index(), auto"));
+    assert_false(CSS.supports("cursor", "url(data:image/x-icon,) sibling-index() 1px, auto"));
+  }, "A calculated X coordinate still requires a numeric Y coordinate");
 </script>

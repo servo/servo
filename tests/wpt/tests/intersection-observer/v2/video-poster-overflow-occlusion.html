@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IntersectionObserver v2: video poster overflow occlusion after lazy-deferred poster toggle</title>
+<link rel="help" href="https://w3c.github.io/IntersectionObserver/#trackVisibility">
+<link rel="help" href="https://html.spec.whatwg.org/#the-video-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../resources/intersection-observer-test-utils.js"></script>
+
+<style>
+body, html {
+  margin: 0;
+}
+#target {
+  position: fixed;
+  left: 20px;
+  top: 20px;
+  width: 100px;
+  height: 100px;
+  background-color: green;
+}
+#wrapper {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  z-index: 1;
+  pointer-events: none;
+}
+#video {
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  object-fit: none;
+  object-position: 0 0;
+}
+</style>
+
+<div id="target"></div>
+<div id="wrapper">
+  <video id="video" muted playsinline></video>
+</div>
+
+<script>
+const delay = 100;
+let entries = [];
+let target;
+let wrapper;
+let video;
+let posterUrl;
+
+function createOpaquePosterDataUrl() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 200;
+  canvas.height = 200;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "rgb(255, 0, 0)";
+  ctx.fillRect(0, 0, 200, 200);
+  return canvas.toDataURL("image/png");
+}
+
+runTestCycle(function() {
+  target = document.getElementById("target");
+  wrapper = document.getElementById("wrapper");
+  video = document.getElementById("video");
+  posterUrl = createOpaquePosterDataUrl();
+
+  const observer = new IntersectionObserver(function(changes) {
+    entries = entries.concat(changes);
+  }, {trackVisibility: true, delay: delay});
+  observer.observe(target);
+  assert_equals(entries.length, 0, "No initial notifications.");
+  runTestCycle(step0, "First rAF.", delay);
+}, "IntersectionObserver v2 detects occlusion when a lazy-deferred video poster is re-applied.", delay);
+
+function step0() {
+  assert_equals(entries.length, 1, "Initial notification delivered.");
+  assert_true(entries[0].isVisible, "Target is initially visible.");
+
+  video.poster = posterUrl;
+  runTestCycle(step1, "Set initial poster.", delay);
+}
+
+function step1() {
+  assert_false(entries[entries.length - 1].isVisible,
+               "Target is occluded by overflowing poster.");
+
+  video.setAttribute("loading", "lazy");
+  video.removeAttribute("poster");
+  video.style.color = "red";
+  runTestCycle(step2, "Remove poster while loading=lazy and recalc style.", delay);
+}
+
+function step2() {
+  assert_true(entries[entries.length - 1].isVisible,
+              "Target is visible after poster removal.");
+
+  wrapper.style.opacity = "0";
+  runTestCycle(step3, "Hide wrapper before re-applying poster.", delay);
+}
+
+function step3() {
+  video.poster = posterUrl;
+  wrapper.style.opacity = "1";
+  runTestCycle(step4, "Re-apply poster while lazy-deferred and repaint wrapper.", delay);
+}
+
+function step4() {
+  assert_false(entries[entries.length - 1].isVisible,
+               "Target must be occluded after re-applying poster while lazy-deferred.");
+}
+</script>

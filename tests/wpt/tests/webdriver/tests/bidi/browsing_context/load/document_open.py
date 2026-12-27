@@ -95,6 +95,39 @@ async def test_new_context_reopened(bidi_session, recorded_events, type_hint):
         await bidi_session.browsing_context.close(context=context)
 
 
+async def test_window_open_reopened(bidi_session, recorded_events, top_context):
+    known_contexts = {
+        info["context"] for info in await bidi_session.browsing_context.get_tree(max_depth=0)
+    }
+    await bidi_session.script.evaluate(
+        expression="""window.open('');""",
+        target=ContextTarget(top_context["context"]),
+        await_promise=False,
+    )
+    await settle()
+
+    opened = [
+        info["context"]
+        for info in await bidi_session.browsing_context.get_tree(max_depth=0)
+        if info["context"] not in known_contexts
+    ]
+    assert len(opened) == 1
+    context = opened[0]
+
+    try:
+        # The initial about:blank document of the opened window is not a navigation.
+        assert events_of(recorded_events, context) == []
+
+        await reopen_document(bidi_session, context)
+
+        events = events_of(recorded_events, context)
+        assert [event["method"] for event in events] == [DOM_CONTENT_LOADED_EVENT, LOAD_EVENT]
+        assert events[0]["navigation"]
+        assert events[0]["navigation"] == events[1]["navigation"]
+    finally:
+        await bidi_session.browsing_context.close(context=context)
+
+
 async def test_reopened_while_subresource_is_loading(
     bidi_session, recorded_events, inline, url, new_tab
 ):

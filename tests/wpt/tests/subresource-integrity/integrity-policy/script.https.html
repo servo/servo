@@ -8,28 +8,13 @@
 <script src="/common/utils.js"></script>
 <script src="/common/get-host-info.sub.js"></script>
 <script src="/reporting/resources/report-helper.js"></script>
+<script src="resources/report-helper.js"></script>
 
 <body>
 <script>
   const params = new URLSearchParams(location.search);
   const with_reporting = params.get('reporting') === "true";
   const {ORIGIN} = get_host_info();
-  const getAbsoluteUrl = url => {
-    return new URL(url, window.location.href).href;
-  }
-
-  const check_report = async (reporting_endpoint, reporting_uuid, iframe_url, url, report_only) => {
-    const reports = await pollReports(reporting_endpoint, reporting_uuid);
-    const abs_iframe_url = getAbsoluteUrl(iframe_url);
-    checkReportExists(reports, 'integrity-violation', abs_iframe_url);
-    const abs_blocked_url = getAbsoluteUrl(url);
-    const report = getReport(reports, 'integrity-violation', abs_iframe_url, abs_blocked_url);
-    assert_not_equals(report, null);
-    assert_equals(report.body.documentURL, abs_iframe_url);
-    assert_equals(report.body.blockedURL, abs_blocked_url);
-    assert_equals(report.body.destination, "script");
-    assert_equals(report.body.reportOnly, report_only);
-  };
   const blob = new Blob([`window.ran=true;`],
                         { type: 'application/javascript' });
 
@@ -259,10 +244,10 @@
 
         if (test_case.endpoints && test_case.policy_violation) {
           if (test_case.add_blocking_header) {
-            await check_report(reporting_endpoint, reporting_uuid_1, iframe_url, test_case.url, !test_case.add_blocking_header);
-            await check_report(reporting_endpoint, reporting_uuid_2, iframe_url, test_case.url, !test_case.add_blocking_header);
+            await checkIntegrityViolationReport(reporting_endpoint, reporting_uuid_1, iframe_url, test_case.url, "script", !test_case.add_blocking_header);
+            await checkIntegrityViolationReport(reporting_endpoint, reporting_uuid_2, iframe_url, test_case.url, "script", !test_case.add_blocking_header);
           }
-          await check_report(reporting_endpoint, reporting_uuid_3, iframe_url, test_case.url, true);
+          await checkIntegrityViolationReport(reporting_endpoint, reporting_uuid_3, iframe_url, test_case.url, "script", true);
         }
       }
     }, test_case.description);

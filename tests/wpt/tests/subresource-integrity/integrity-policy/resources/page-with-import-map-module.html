@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Page with import map integrity and module script</title>
+</head>
+<body>
+<!-- Parser-blocking script ensures the HTML preload scanner scans ahead to the module script below -->
+<script src="/content-security-policy/resources/ran.js"
+        integrity="sha384-tqyFpeo21WFM8HDeUtLqH20GUq/q3D1R6mqTzW3RtyTZ3dAYZJhC1wUcnkgOE2ak"
+        crossorigin="anonymous"></script>
+<script type="importmap">
+{
+  "imports": {
+    "dep": "/subresource-integrity/integrity-policy/resources/module-dep.js"
+  },
+  "integrity": {
+    "/subresource-integrity/integrity-policy/resources/module-entry.js": "sha384-+4VwpGnSlY+XZCr0gspwrm4ia5apF1QY2hfncE4HPyBeuYvY5c5PVRXCAhYIm32d",
+    "/subresource-integrity/integrity-policy/resources/module-dep.js": "sha384-3ZbGCgVNQkXEhzj7sqaJzi5XSO04atHvfqt/x9uXTM/I6JJK4CxvGz9A44mgKwo5"
+  }
+}
+</script>
+<script>
+  window.ran = false;
+</script>
+<script type="module" src="/subresource-integrity/integrity-policy/resources/module-entry.js"></script>
+<script type="module">
+  window.parent.postMessage({
+    ran: window.ran === true,
+    loaded: true
+  }, '*');
+</script>
+</body>
+</html>

@@ -20,11 +20,9 @@ promise_test(async t => {
   // Setup iframes with multiple origins: Parent=A, Child1=B, Child2=C.
   const iframe_b = document.createElement('iframe');
   iframe_b.src = origin_b + '/webmcp/imperative/resources/iframe-register-tool.html';
-  iframe_b.allow = 'tools *';
 
   const iframe_c = document.createElement('iframe');
   iframe_c.src = origin_c + '/webmcp/imperative/resources/iframe-register-tool.html';
-  iframe_c.allow = 'tools *';
 
   const load_promise_b = new Promise(resolve => iframe_b.onload = resolve);
   const load_promise_c = new Promise(resolve => iframe_c.onload = resolve);

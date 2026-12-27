@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Table frame attribute: computed border style, with and without the border attribute</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#tables-2">
+<meta name="assert" content="The frame attribute gives the table an outset border on the sides it names and a hidden border on the others, and the width of a border attribute applies whichever of the two attributes comes first.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="container"></div>
+<script>
+const SIDES = ["top", "right", "bottom", "left"];
+
+function createTable(attributes) {
+  const table = document.createElement("table");
+  for (const [name, value] of attributes)
+    table.setAttribute(name, value);
+  table.insertRow(-1).insertCell(-1).textContent = "x";
+  document.getElementById("container").append(table);
+  return table;
+}
+
+function borderStyles(table) {
+  const computed = getComputedStyle(table);
+  return SIDES.map(side => computed.getPropertyValue(`border-${side}-style`));
+}
+
+function borderWidths(table) {
+  const computed = getComputedStyle(table);
+  return SIDES.map(side => computed.getPropertyValue(`border-${side}-width`));
+}
+
+const frameStyles = {
+  void: ["hidden", "hidden", "hidden", "hidden"],
+  above: ["outset", "hidden", "hidden", "hidden"],
+  below: ["hidden", "hidden", "outset", "hidden"],
+  hsides: ["outset", "hidden", "outset", "hidden"],
+  lhs: ["hidden", "hidden", "hidden", "outset"],
+  rhs: ["hidden", "outset", "hidden", "hidden"],
+  vsides: ["hidden", "outset", "hidden", "outset"],
+  box: ["outset", "outset", "outset", "outset"],
+  border: ["outset", "outset", "outset", "outset"],
+};
+
+for (const [frame, expected] of Object.entries(frameStyles)) {
+  test(() => {
+    assert_array_equals(borderStyles(createTable([["frame", frame]])), expected);
+  }, `frame="${frame}" sets the table's border style`);
+}
+
+test(() => {
+  const table = createTable([["border", "5"], ["frame", "box"]]);
+  assert_array_equals(borderStyles(table), frameStyles.box, "border style");
+  assert_array_equals(borderWidths(table), ["5px", "5px", "5px", "5px"], "border width");
+}, `border="5" frame="box" gives a 5px outset border`);
+
+test(() => {
+  const table = createTable([["frame", "box"], ["border", "5"]]);
+  assert_array_equals(borderStyles(table), frameStyles.box, "border style");
+  assert_array_equals(borderWidths(table), ["5px", "5px", "5px", "5px"], "border width");
+}, `frame="box" border="5" gives a 5px outset border`);
+
+test(() => {
+  const table = createTable([["frame", "box"]]);
+  table.setAttribute("border", "5");
+  assert_array_equals(borderWidths(table), ["5px", "5px", "5px", "5px"], "after adding border");
+  table.setAttribute("border", "7");
+  assert_array_equals(borderWidths(table), ["7px", "7px", "7px", "7px"], "after changing border");
+}, `adding and changing the border attribute on a table with frame="box" changes the border width`);
+
+test(() => {
+  assert_array_equals(borderStyles(createTable([["frame", "void"], ["border", "1"]])), frameStyles.void);
+}, `frame="void" border="1" hides the table's border`);
+</script>

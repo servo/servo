@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta name="assert" content="A flex container, grid container or table next to a float is laid out again when the float no longer intrudes into its space, and takes the full width">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#floats">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#bfc-next-to-float">
+<link rel="match" href="float-stops-intruding-flex-grid-table-dynamic-ref.html">
+<style>
+.container { display: flow-root; width: 200px; margin-bottom: 10px; }
+.float { float: left; width: 50px; height: 100px; background: green; }
+.float.shorter { height: 20px; }
+.block { height: 60px; }
+.flex { display: flex; height: 20px; background: green; }
+.grid { display: grid; height: 20px; background: green; }
+.table { display: table; height: 20px; background: green; font-size: 0; }
+.table-cell { display: table-cell; }
+.table-content { display: inline-block; width: 50px; }
+</style>
+<!-- The float gets shorter and no longer intrudes into the box after the block. -->
+<div class="container"><div class="float"></div><div class="block"></div><div class="flex"></div></div>
+<div class="container"><div class="float"></div><div class="block"></div><div class="grid"></div></div>
+<!-- The table content is 200px wide and wraps, so the table is as wide as the space next to the float. -->
+<div class="container"><div class="float"></div><div class="block"></div><div class="table"><div class="table-cell"><div class="table-content"></div> <div class="table-content"></div> <div class="table-content"></div> <div class="table-content"></div></div></div></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const element of document.querySelectorAll(".float"))
+        element.classList.add("shorter");
+    takeScreenshot();
+}));
+</script>
+</html>

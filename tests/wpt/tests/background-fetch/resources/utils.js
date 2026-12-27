@@ -1,6 +1,7 @@
 'use strict';
 
 let nextBackgroundFetchId = 0;
+let activeServiceWorker = null;
 
 function loadScript(path) {
   let script = document.createElement('script');
@@ -14,7 +15,8 @@ function loadScript(path) {
 // Waits for a single message received from a registered Service Worker.
 // Call this before triggering the action that causes the Service Worker to
 // post a message so the listener is registered before the message arrives.
-function getMessageFromServiceWorker(test, serviceWorker) {
+function getMessageFromServiceWorker(test,
+                                     serviceWorker = activeServiceWorker) {
   return new Promise(resolve => {
     function listener(event) {
       if (serviceWorker && event.source !== serviceWorker) {
@@ -45,7 +47,7 @@ async function registerAndActivateServiceWorker(test, name) {
   let serviceWorkerRegistration =
       await service_worker_unregister_and_register(test, script, scope);
 
-  add_completion_callback(() => serviceWorkerRegistration.unregister());
+  test.add_cleanup(() => serviceWorkerRegistration.unregister());
 
   await wait_for_state(test, serviceWorkerRegistration.installing, 'activated');
   return serviceWorkerRegistration;
@@ -67,13 +69,26 @@ function backgroundFetchTest(func, description, workerName = 'sw.js') {
 
     const serviceWorkerRegistration =
         await registerAndActivateServiceWorker(t, workerName);
-    const readyPromise =
-        getMessageFromServiceWorker(t, serviceWorkerRegistration.active);
-    serviceWorkerRegistration.active.postMessage(null);
+    activeServiceWorker = serviceWorkerRegistration.active;
+    try {
+      const readyPromise =
+          getMessageFromServiceWorker(t, serviceWorkerRegistration.active);
+      serviceWorkerRegistration.active.postMessage(null);
 
-    assert_equals(await readyPromise, 'ready');
+      assert_equals(await readyPromise, 'ready');
 
-    return func(t, serviceWorkerRegistration.backgroundFetch);
+      return await func(t, serviceWorkerRegistration.backgroundFetch);
+    } finally {
+      activeServiceWorker = null;
+      const ids = await serviceWorkerRegistration.backgroundFetch.getIds();
+      await Promise.all(ids.map(async id => {
+        const registration =
+            await serviceWorkerRegistration.backgroundFetch.get(id);
+        if (registration) {
+          await registration.abort();
+        }
+      }));
+    }
   }, description);
 }
 

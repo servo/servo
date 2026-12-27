@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="timeout" content="long">
-<title>WebMCP: ToolSource: fromOrigins and exposedTo filter the tools of a frame</title>
+<title>WebMCP: ToolSource: fromOrigins and exposedToOrigins filter the tools of a frame</title>
 <link rel="help" href="https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
@@ -34,13 +34,13 @@ for (const [description, origin] of [
     await sendCommand(iframe.contentWindow, {
       action: 'register',
       name: 'hidden',
-      exposedTo: [HTTPS_NOTSAMESITE_ORIGIN === origin ? HTTPS_REMOTE_ORIGIN :
+      exposedToOrigins: [HTTPS_NOTSAMESITE_ORIGIN === origin ? HTTPS_REMOTE_ORIGIN :
                                                         HTTPS_NOTSAMESITE_ORIGIN],
     });
     await sendCommand(iframe.contentWindow, {
       action: 'register',
       name: 'exposed2',
-      exposedTo: [self.origin],
+      exposedToOrigins: [self.origin],
     });
     const tools = await recorder.nextUpdate();
     assert_array_equals(toolNames(tools), ['exposed', 'exposed2'],
@@ -51,7 +51,7 @@ for (const [description, origin] of [
     await sendCommand(iframe.contentWindow, {
       action: 'register',
       name: 'exposed3',
-      exposedTo: [self.origin],
+      exposedToOrigins: [self.origin],
     });
     assert_array_equals(toolNames(await recorder.nextUpdate()),
                         ['exposed', 'exposed2', 'exposed3']);
@@ -59,7 +59,7 @@ for (const [description, origin] of [
     assert_equals(unfiltered.updates.length, 0,
                   'No change when the filtered tools don\'t change');
     assert_array_equals(unfiltered.toolSource.tools, [], 'unfiltered tools');
-  }, `fromOrigins and exposedTo filter the tools of a ${description} frame`);
+  }, `fromOrigins and exposedToOrigins filter the tools of a ${description} frame`);
 }
 </script>
 </body>
