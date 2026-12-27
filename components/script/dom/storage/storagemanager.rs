@@ -40,10 +40,6 @@ impl StorageManager {
         reflect_dom_object(cx, Box::new(StorageManager::new_inherited()), global)
     }
 
-    fn origin_cannot_obtain_local_storage_shelf(&self) -> bool {
-        !self.global().origin().is_tuple()
-    }
-
     fn type_error_from_string(message: String) -> Error {
         let message = std::ffi::CString::new(message)
             .unwrap_or_else(|_| c"Storage operation failed".to_owned());
@@ -129,13 +125,10 @@ impl StorageManagerMethods<crate::DomTypeHolder> for StorageManager {
         // Step 3. Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
         // Step 4. If shelf is failure, then reject promise with a TypeError.
-        if self.origin_cannot_obtain_local_storage_shelf() {
-            promise.reject_error(
-                cx,
-                Error::Type(c"Storage is unavailable for opaque origins".to_owned()),
-            );
+        let Some(origin) = global.obtain_storage_key() else {
+            promise.reject_error(cx, Error::Type(c"Cannot obtain a storage key.".to_owned()));
             return promise;
-        }
+        };
 
         // Step 5. Otherwise, run these steps in parallel:
         // Step 5.1. Let persisted be true if shelf’s bucket map["default"]'s mode is "persistent";
@@ -153,7 +146,7 @@ impl StorageManagerMethods<crate::DomTypeHolder> for StorageManager {
 
         if global
             .storage_threads()
-            .persisted(global.origin().immutable().clone(), callback.clone())
+            .persisted(origin, callback.clone())
             .is_err() &&
             let Err(error) = callback.send(Err("Failed to queue storage task".to_owned()))
         {
@@ -174,13 +167,10 @@ impl StorageManagerMethods<crate::DomTypeHolder> for StorageManager {
         // Step 3. Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
         // Step 4. If shelf is failure, then reject promise with a TypeError.
-        if self.origin_cannot_obtain_local_storage_shelf() {
-            promise.reject_error(
-                cx,
-                Error::Type(c"Storage is unavailable for opaque origins".to_owned()),
-            );
+        let Some(origin) = global.obtain_storage_key() else {
+            promise.reject_error(cx, Error::Type(c"Cannot obtain a storage key.".to_owned()));
             return promise;
-        }
+        };
 
         // Step 5. Otherwise, run these steps in parallel:
         // Step 5.1. Let permission be the result of requesting permission to use
@@ -206,7 +196,7 @@ impl StorageManagerMethods<crate::DomTypeHolder> for StorageManager {
         if global
             .storage_threads()
             .persist(
-                global.origin().immutable().clone(),
+                origin,
                 permission == PermissionState::Granted,
                 callback.clone(),
             )
@@ -230,13 +220,10 @@ impl StorageManagerMethods<crate::DomTypeHolder> for StorageManager {
         // Step 3. Let shelf be the result of running obtain a local storage shelf with this’s relevant
         // settings object.
         // Step 4. If shelf is failure, then reject promise with a TypeError.
-        if self.origin_cannot_obtain_local_storage_shelf() {
-            promise.reject_error(
-                cx,
-                Error::Type(c"Storage is unavailable for opaque origins".to_owned()),
-            );
+        let Some(origin) = global.obtain_storage_key() else {
+            promise.reject_error(cx, Error::Type(c"Cannot obtain a storage key.".to_owned()));
             return promise;
-        }
+        };
 
         // Step 5. Otherwise, run these steps in parallel:
         // Step 5.1. Let usage be storage usage for shelf.
@@ -257,7 +244,7 @@ impl StorageManagerMethods<crate::DomTypeHolder> for StorageManager {
 
         if global
             .storage_threads()
-            .estimate(global.origin().immutable().clone(), callback.clone())
+            .estimate(origin, callback.clone())
             .is_err() &&
             let Err(error) = callback.send(Err("Failed to queue storage task".to_owned()))
         {
