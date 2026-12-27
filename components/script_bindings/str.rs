@@ -240,7 +240,7 @@ pub fn to_js_string(
 }
 
 /// <https://infra.spec.whatwg.org/#code-unit>
-pub struct CodeUnits(pub Vec<u16>);
+pub struct CodeUnits<T = Vec<u16>>(pub T);
 
 /// A ad-hoc replacement for <https://webidl.spec.whatwg.org/#idl-DOMString>,
 /// used by `component/script/dom/encoding`.

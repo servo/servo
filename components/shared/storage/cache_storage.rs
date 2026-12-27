@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
 
 use malloc_size_of_derive::MallocSizeOf;
 use net_traits::request::RequestBuilder;
@@ -99,24 +100,27 @@ pub enum CacheOperationResponse {
     DeleteResult(Result<bool, String>),
 }
 
+/// <https://webidl.spec.whatwg.org/#idl-DOMString>
+pub type CacheName = Arc<[u16]>;
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub enum CacheStorageThreadMessage {
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     HasCache {
-        cache_name: String,
+        cache_name: CacheName,
         callback: GenericCallback<CacheStorageThreadResponse>,
         proxy: StorageProxyMap,
         origin: ImmutableOrigin,
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
     OpenCache {
-        cache_name: String,
+        cache_name: CacheName,
         callback: GenericCallback<CacheStorageThreadResponse>,
         proxy: StorageProxyMap,
         origin: ImmutableOrigin,
     },
     DeleteCache {
-        cache_name: String,
+        cache_name: CacheName,
         callback: GenericCallback<CacheStorageThreadResponse>,
         proxy: StorageProxyMap,
         origin: ImmutableOrigin,
@@ -135,5 +139,5 @@ pub enum CacheStorageThreadResponse {
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
     OpenCacheResult(Result<CacheHandle, String>),
     DeleteCacheResult(Result<bool, String>),
-    CacheNames(Vec<String>),
+    CacheNames(Vec<CacheName>),
 }

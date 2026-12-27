@@ -18,7 +18,7 @@ use crate::dom::bindings::codegen::Bindings::CacheStorageBinding::CacheStorageMe
 use crate::dom::bindings::error::Error;
 use crate::dom::bindings::refcounted::Trusted;
 use crate::dom::bindings::reflector::DomGlobal;
-use crate::dom::bindings::str::DOMString;
+use crate::dom::bindings::str::{BorrowedDOMString, CodeUnits};
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::serviceworker::cache::Cache;
 use crate::dom::{Promise, RootedPromise, TracedPromise};
@@ -201,6 +201,7 @@ impl CacheStorage {
                     debug_assert!(false, "No pending promise for CacheNames response.");
                     return;
                 };
+                let cache_keys: Vec<_> = cache_keys.into_iter().map(CodeUnits).collect();
                 // Step 2.2: Resolve promise with cacheKeys.
                 promise.resolve_native(cx, &cache_keys);
             },
@@ -238,7 +239,7 @@ fn relevant_name_to_cache_map(
 
 impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
-    fn Has(&self, cx: &mut JSContext, cache_name: DOMString) -> RootedPromise {
+    fn Has(&self, cx: &mut JSContext, cache_name: BorrowedDOMString<'_>) -> RootedPromise {
         let global = self.global();
 
         // Step 1: Let promise be a new promise.
@@ -255,7 +256,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::HasCache {
-                cache_name: cache_name.to_string(),
+                cache_name: cache_name.to_code_units(cx),
                 callback: self.get_or_setup_callback(),
                 proxy: proxy_map,
                 origin,
@@ -277,7 +278,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
     }
 
     /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-open>
-    fn Open(&self, cx: &mut JSContext, cache_name: DOMString) -> RootedPromise {
+    fn Open(&self, cx: &mut JSContext, cache_name: BorrowedDOMString<'_>) -> RootedPromise {
         // Step 1: Let promise be a new promise.
         let global = self.global();
         let promise = Promise::new(cx, &global);
@@ -293,7 +294,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::OpenCache {
-                cache_name: cache_name.to_string(),
+                cache_name: cache_name.to_code_units(cx),
                 callback: self.get_or_setup_callback(),
                 proxy: proxy_map,
                 origin,
@@ -316,7 +317,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
     }
 
     /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-delete>
-    fn Delete(&self, cx: &mut JSContext, cache_name: DOMString) -> RootedPromise {
+    fn Delete(&self, cx: &mut JSContext, cache_name: BorrowedDOMString<'_>) -> RootedPromise {
         // Step 1: Let promise be the result of running the algorithm specified in has(cacheName) method with cacheName.
         // Step 2: Return the result of reacting to promise with a fulfillment handler that,
         // when called with argument cacheExists, performs the following substeps:
@@ -339,7 +340,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::DeleteCache {
-                cache_name: cache_name.to_string(),
+                cache_name: cache_name.to_code_units(cx),
                 callback: self.get_or_setup_callback(),
                 proxy: proxy_map,
                 origin,

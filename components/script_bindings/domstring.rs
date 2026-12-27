@@ -9,7 +9,7 @@ use std::default::Default;
 use std::ops::Deref;
 use std::ptr::{self, NonNull};
 use std::str::FromStr;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::{fmt, slice, str};
 
 use html5ever::{LocalName, Namespace};
@@ -20,6 +20,7 @@ use js::jsapi::{
     Heap, JS_DeprecatedStringHasLatin1Chars, JS_GetLatin1StringCharsAndLength, JSString,
 };
 use js::jsval::StringValue;
+use js::rust::wrappers2::JS_GetTwoByteStringCharsAndLength;
 use js::rust::{Runtime, Trace};
 use malloc_size_of::MallocSizeOfOps;
 use num_traits::{ToPrimitive, Zero};
@@ -1489,6 +1490,28 @@ impl<'a> BorrowedDOMString<'a> {
     pub fn from_js_string(string: Handle<'a, *mut JSString>) -> Self {
         assert!(!string.get().is_null());
         Self(BorrowedDOMStringType::JSString(string, OnceCell::new()))
+    }
+
+    /// <https://webidl.spec.whatwg.org/#js-DOMString>
+    pub fn to_code_units(&self, cx: &JSContext) -> Arc<[u16]> {
+        // Step 3: Return the IDL DOMString value that represents the same sequence of
+        // code units as the one the JavaScript String value x represents.
+        match &self.0 {
+            BorrowedDOMStringType::Rust(string) => string.encode_utf16().collect(),
+            BorrowedDOMStringType::JSString(string, _) => unsafe {
+                if JS_DeprecatedStringHasLatin1Chars(string.get()) {
+                    return get_latin1_string_bytes(*string)
+                        .iter()
+                        .copied()
+                        .map(u16::from)
+                        .collect();
+                }
+                let mut length = 0;
+                let chars = JS_GetTwoByteStringCharsAndLength(cx, string.get(), &mut length);
+                assert!(!chars.is_null());
+                Arc::from(slice::from_raw_parts(chars, length))
+            },
+        }
     }
 
     /// This string as a Rust string. A JavaScript string is converted to one the first time.
