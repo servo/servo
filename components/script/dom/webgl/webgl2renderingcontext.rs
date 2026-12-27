@@ -3177,13 +3177,8 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.10>
-    fn VertexAttrib1fv(
-        &self,
-        cx: &mut JSContext,
-        indx: u32,
-        v: Float32ArrayOrUnrestrictedFloatSequence,
-    ) {
-        self.base.VertexAttrib1fv(cx, indx, v)
+    fn VertexAttrib1fv(&self, no_gc: &NoGC, indx: u32, v: Float32ArrayOrUnrestrictedFloatSequence) {
+        self.base.VertexAttrib1fv(no_gc, indx, v)
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.10>
@@ -3192,13 +3187,8 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.10>
-    fn VertexAttrib2fv(
-        &self,
-        cx: &mut JSContext,
-        indx: u32,
-        v: Float32ArrayOrUnrestrictedFloatSequence,
-    ) {
-        self.base.VertexAttrib2fv(cx, indx, v)
+    fn VertexAttrib2fv(&self, no_gc: &NoGC, indx: u32, v: Float32ArrayOrUnrestrictedFloatSequence) {
+        self.base.VertexAttrib2fv(no_gc, indx, v)
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.10>
@@ -3207,13 +3197,8 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.10>
-    fn VertexAttrib3fv(
-        &self,
-        cx: &mut JSContext,
-        indx: u32,
-        v: Float32ArrayOrUnrestrictedFloatSequence,
-    ) {
-        self.base.VertexAttrib3fv(cx, indx, v)
+    fn VertexAttrib3fv(&self, no_gc: &NoGC, indx: u32, v: Float32ArrayOrUnrestrictedFloatSequence) {
+        self.base.VertexAttrib3fv(no_gc, indx, v)
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.10>
@@ -3222,13 +3207,8 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/1.0/#5.14.10>
-    fn VertexAttrib4fv(
-        &self,
-        cx: &mut JSContext,
-        indx: u32,
-        v: Float32ArrayOrUnrestrictedFloatSequence,
-    ) {
-        self.base.VertexAttrib4fv(cx, indx, v)
+    fn VertexAttrib4fv(&self, no_gc: &NoGC, indx: u32, v: Float32ArrayOrUnrestrictedFloatSequence) {
+        self.base.VertexAttrib4fv(no_gc, indx, v)
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.8>
@@ -3237,9 +3217,9 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.8>
-    fn VertexAttribI4iv(&self, cx: &mut JSContext, index: u32, v: Int32ArrayOrLongSequence) {
+    fn VertexAttribI4iv(&self, no_gc: &NoGC, index: u32, v: Int32ArrayOrLongSequence) {
         let values = match &v {
-            Int32ArrayOrLongSequence::Int32Array(v) => v.as_slice_safe(cx.no_gc()).unwrap_or(&[]),
+            Int32ArrayOrLongSequence::Int32Array(v) => v.as_slice_safe(no_gc).unwrap_or(&[]),
             Int32ArrayOrLongSequence::LongSequence(v) => v.as_slice(),
         };
         if values.len() < 4 {
@@ -3254,15 +3234,10 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.8>
-    fn VertexAttribI4uiv(
-        &self,
-        cx: &mut JSContext,
-        index: u32,
-        v: Uint32ArrayOrUnsignedLongSequence,
-    ) {
+    fn VertexAttribI4uiv(&self, no_gc: &NoGC, index: u32, v: Uint32ArrayOrUnsignedLongSequence) {
         let values = match &v {
             Uint32ArrayOrUnsignedLongSequence::Uint32Array(v) => {
-                v.as_slice_safe(cx.no_gc()).unwrap_or(&[])
+                v.as_slice_safe(no_gc).unwrap_or(&[])
             },
             Uint32ArrayOrUnsignedLongSequence::UnsignedLongSequence(v) => v.as_slice(),
         };
