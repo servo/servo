@@ -524,18 +524,9 @@ impl DOMMatrixReadOnlyMethods<crate::DomTypeHolder> for DOMMatrixReadOnly {
         global: &GlobalScope,
         array: CustomAutoRooterGuard<Float32Array>,
     ) -> Fallible<DomRoot<DOMMatrixReadOnly>> {
-        let vec: Vec<f64> = array
-            .to_vec()
-            .unwrap_or_default()
-            .iter()
-            .map(|&x| x as f64)
-            .collect();
-        DOMMatrixReadOnly::Constructor(
-            cx,
-            global,
-            None,
-            Some(StringOrUnrestrictedDoubleSequence::UnrestrictedDoubleSequence(vec)),
-        )
+        let (is2D, matrix) =
+            entries_to_matrix(array.as_slice_safe(cx.no_gc()).unwrap_or_default())?;
+        Ok(DOMMatrixReadOnly::new(cx, global, is2D, matrix))
     }
 
     /// <https://drafts.csswg.org/geometry-1/#dom-dommatrixreadonly-fromfloat64array>
@@ -544,13 +535,9 @@ impl DOMMatrixReadOnlyMethods<crate::DomTypeHolder> for DOMMatrixReadOnly {
         global: &GlobalScope,
         array: CustomAutoRooterGuard<Float64Array>,
     ) -> Fallible<DomRoot<DOMMatrixReadOnly>> {
-        let vec: Vec<f64> = array.to_vec().unwrap_or_default();
-        DOMMatrixReadOnly::Constructor(
-            cx,
-            global,
-            None,
-            Some(StringOrUnrestrictedDoubleSequence::UnrestrictedDoubleSequence(vec)),
-        )
+        let (is2D, matrix) =
+            entries_to_matrix(array.as_slice_safe(cx.no_gc()).unwrap_or_default())?;
+        Ok(DOMMatrixReadOnly::new(cx, global, is2D, matrix))
     }
 
     /// <https://drafts.csswg.org/geometry-1/#dom-dommatrixreadonly-m11>
@@ -1068,14 +1055,22 @@ impl Serializable<crate::DomTypeHolder> for DOMMatrixReadOnly {
 }
 
 // https://drafts.csswg.org/geometry-1/#dom-dommatrixreadonly-dommatrixreadonly-numbersequence
-pub(crate) fn entries_to_matrix(entries: &[f64]) -> Fallible<(bool, Transform3D<f64>)> {
-    if let Ok(array) = entries.try_into() {
-        Ok((true, Transform2D::from_array(array).to_3d()))
-    } else if let Ok(array) = entries.try_into() {
-        Ok((false, Transform3D::from_array(array)))
-    } else {
-        let err_msg = cformat!("Expected 6 or 16 entries, but found {}.", entries.len());
-        Err(error::Error::Type(err_msg))
+pub(crate) fn entries_to_matrix<T: Copy + Into<f64>>(
+    entries: &[T],
+) -> Fallible<(bool, Transform3D<f64>)> {
+    match entries.len() {
+        6 => Ok((
+            true,
+            Transform2D::from_array(std::array::from_fn(|i| entries[i].into())).to_3d(),
+        )),
+        16 => Ok((
+            false,
+            Transform3D::from_array(std::array::from_fn(|i| entries[i].into())),
+        )),
+        len => {
+            let err_msg = cformat!("Expected 6 or 16 entries, but found {len}.");
+            Err(error::Error::Type(err_msg))
+        },
     }
 }
 

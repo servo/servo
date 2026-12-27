@@ -126,18 +126,9 @@ impl DOMMatrixMethods<crate::DomTypeHolder> for DOMMatrix {
         global: &GlobalScope,
         array: CustomAutoRooterGuard<Float32Array>,
     ) -> Fallible<DomRoot<DOMMatrix>> {
-        let vec: Vec<f64> = array
-            .to_vec()
-            .unwrap_or_default()
-            .iter()
-            .map(|&x| x as f64)
-            .collect();
-        DOMMatrix::Constructor(
-            cx,
-            global,
-            None,
-            Some(StringOrUnrestrictedDoubleSequence::UnrestrictedDoubleSequence(vec)),
-        )
+        let (is2D, matrix) =
+            entries_to_matrix(array.as_slice_safe(cx.no_gc()).unwrap_or_default())?;
+        Ok(DOMMatrix::new(cx, global, is2D, matrix))
     }
 
     /// <https://drafts.csswg.org/geometry-1/#dom-dommatrix-fromfloat64array>
@@ -146,13 +137,9 @@ impl DOMMatrixMethods<crate::DomTypeHolder> for DOMMatrix {
         global: &GlobalScope,
         array: CustomAutoRooterGuard<Float64Array>,
     ) -> Fallible<DomRoot<DOMMatrix>> {
-        let vec: Vec<f64> = array.to_vec().unwrap_or_default();
-        DOMMatrix::Constructor(
-            cx,
-            global,
-            None,
-            Some(StringOrUnrestrictedDoubleSequence::UnrestrictedDoubleSequence(vec)),
-        )
+        let (is2D, matrix) =
+            entries_to_matrix(array.as_slice_safe(cx.no_gc()).unwrap_or_default())?;
+        Ok(DOMMatrix::new(cx, global, is2D, matrix))
     }
 
     /// <https://drafts.csswg.org/geometry-1/#dom-dommatrixreadonly-m11>
