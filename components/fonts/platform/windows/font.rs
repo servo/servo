@@ -20,14 +20,14 @@ use euclid::default::{Point2D, Rect, Size2D};
 use fonts_traits::{FontData, LocalFontIdentifier, SkrifaFont};
 use log::debug;
 use read_fonts::collections::int_set::Domain;
-use skrifa::Tag;
 use skrifa::font::{Blob, TableFunction, Variation};
+use skrifa::{GlyphId, Tag};
 use style::Zero;
 use webrender_api::FontInstanceFlags;
 use winapi::shared::minwindef::{BOOL, FALSE};
 
 use crate::font::{FontTableMethods, FractionalPixel};
-use crate::{FontIdentifier, FontMetrics, GlyphId, PlatformFontMethods};
+use crate::{FontIdentifier, FontMetrics, PlatformFontMethods};
 
 // 1em = 12pt = 16px, assuming 72 points per inch and 96 px per inch
 fn pt_to_px(pt: f64) -> f64 {
@@ -196,14 +196,17 @@ impl PlatformFontMethods for PlatformFont {
         if *glyph == 0 {
             return None;
         }
-        Some(*glyph as GlyphId)
+        Some(GlyphId::from(*glyph))
     }
 
     fn glyph_h_advance(&self, glyph: GlyphId) -> Option<FractionalPixel> {
-        if glyph == 0 {
+        if glyph == GlyphId::NOTDEF {
             return None;
         }
-        let Ok(metrics) = self.face.design_glyph_metrics(&[glyph as u16], false) else {
+        let Ok(metrics) = self
+            .face
+            .design_glyph_metrics(&[glyph.to_u32() as u16], false)
+        else {
             return None;
         };
         let glyph_metric = metrics.first()?;
@@ -288,7 +291,10 @@ impl PlatformFontMethods for PlatformFont {
     }
 
     fn typographic_bounds(&self, glyph_id: GlyphId) -> Rect<f32> {
-        let Ok(metrics) = self.face.design_glyph_metrics(&[glyph_id as u16], false) else {
+        let Ok(metrics) = self
+            .face
+            .design_glyph_metrics(&[glyph_id.to_u32() as u16], false)
+        else {
             return Rect::zero();
         };
         let Some(metrics) = metrics.first() else {

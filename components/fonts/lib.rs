@@ -26,7 +26,6 @@ pub use font_context::{
 };
 pub use font_store::FontTemplates;
 pub use fonts_traits::*;
-pub(crate) use glyph::*;
 pub use glyph::{GlyphInfo, ShapedText, ShapedTextSlice, ShapedTextSlicer, TrailingWhiteSpace};
 use icu_locale_core::subtags::Language;
 use malloc_size_of_derive::MallocSizeOf;

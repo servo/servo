@@ -17,6 +17,7 @@ use memmap2::Mmap;
 use parking_lot::ReentrantMutex;
 use read_fonts::TableProvider;
 use read_fonts::types::Tag;
+use skrifa::GlyphId;
 use skrifa::font::{Blob, Variation};
 use style::Zero;
 use webrender_api::{FontInstanceFlags, FontInstancePlatformOptions};
@@ -24,7 +25,6 @@ use webrender_api::{FontInstanceFlags, FontInstancePlatformOptions};
 use super::library_handle::FreeTypeLibraryHandle;
 use crate::FontData;
 use crate::font::{FontMetrics, FontTableMethods, FractionalPixel, PlatformFontMethods};
-use crate::glyph::GlyphId;
 use crate::platform::freetype::freetype_face::{
     FALLBACK_HINTING_STYLE, FontBackingStore, FreeTypeFace,
 };
@@ -150,13 +150,13 @@ impl PlatformFontMethods for PlatformFont {
         let face = self.face.lock();
 
         unsafe {
-            let idx = FT_Get_Char_Index(face.as_ptr(), codepoint as FT_ULong);
-            if idx != 0 as FT_UInt {
-                Some(idx as GlyphId)
+            let index = FT_Get_Char_Index(face.as_ptr(), codepoint as FT_ULong);
+            if index != 0 as FT_UInt {
+                Some(GlyphId::from(index))
             } else {
                 debug!(
-                    "Invalid codepoint: U+{:04X} ('{}')",
-                    codepoint as u32, codepoint
+                    "Invalid codepoint: U+{:04X} ('{codepoint}')",
+                    codepoint as u32,
                 );
                 None
             }
@@ -167,7 +167,7 @@ impl PlatformFontMethods for PlatformFont {
         let face = self.face.lock();
 
         let load_flags = face.glyph_load_flags();
-        let result = unsafe { FT_Load_Glyph(face.as_ptr(), glyph as FT_UInt, load_flags) };
+        let result = unsafe { FT_Load_Glyph(face.as_ptr(), glyph.to_u32() as FT_UInt, load_flags) };
         if 0 != result {
             debug!("Unable to load glyph {}. reason: {:?}", glyph, result);
             return None;
@@ -336,7 +336,8 @@ impl PlatformFontMethods for PlatformFont {
         let face = self.face.lock();
 
         let load_flags = FT_LOAD_DEFAULT | FT_LOAD_NO_HINTING;
-        let result = unsafe { FT_Load_Glyph(face.as_ptr(), glyph_id as FT_UInt, load_flags) };
+        let result =
+            unsafe { FT_Load_Glyph(face.as_ptr(), glyph_id.to_u32() as FT_UInt, load_flags) };
         if 0 != result {
             debug!("Unable to load glyph {}. reason: {:?}", glyph_id, result);
             return Rect::default();
