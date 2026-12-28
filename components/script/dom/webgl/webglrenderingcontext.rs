@@ -5,6 +5,7 @@
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::{cmp, ptr};
 
 #[cfg(feature = "webgl_backtrace")]
@@ -2497,8 +2498,9 @@ impl CanvasContext for WebGLRenderingContext {
             sender,
         ));
         let (gl_data, alpha_mode) = receiver.recv().unwrap();
-        // GL pixel rows are bottom-up, needs y-flip before making snapshot
-        let mut data = gl_data.to_vec();
+        // GL pixel rows are bottom-up, needs y-flip before making snapshot.
+        // In single-process mode this reuses the uniquely owned buffer.
+        let mut data = Arc::unwrap_or_clone(gl_data.into_arc_vec());
         pixels::flip_y_rgba8_image_inplace(size, &mut data);
         Some(Snapshot::from_vec(
             size.cast(),
