@@ -8,7 +8,6 @@ use std::rc::Rc;
 use dom_struct::dom_struct;
 use http::Method;
 use js::context::JSContext;
-use js::jsapi::Heap;
 use js::jsval::JSVal;
 use js::realm::CurrentRealm;
 use js::rust::HandleValue;
@@ -28,7 +27,7 @@ use crate::dom::bindings::codegen::Bindings::RequestBinding::RequestInit;
 use crate::dom::bindings::codegen::Bindings::ResponseBinding::ResponseMethods;
 use crate::dom::bindings::codegen::GenericBindings::CacheBinding::CacheQueryOptions;
 use crate::dom::bindings::codegen::UnionTypes::RequestOrUSVString;
-use crate::dom::bindings::error::{Error, ErrorToJsval, Fallible};
+use crate::dom::bindings::error::{Error, Fallible};
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
 use crate::dom::bindings::utils::to_frozen_array;
@@ -40,7 +39,6 @@ use crate::dom::readablestream::ReadableStream;
 use crate::dom::{Promise, RootedPromise, TracedPromise};
 use crate::fetch::body::BodyMixin;
 use crate::realms::enter_auto_realm;
-use crate::runtime::job_queue::MicrotaskRunnable;
 
 #[derive(MallocSizeOf)]
 struct PendingCachePut {
@@ -125,49 +123,6 @@ impl Callback for CachePutFulfillmentHandler {
             }),
             Rc::new(move |cx, reason| on_error.reject_native(cx, &reason)),
         );
-    }
-}
-
-#[derive(JSTraceable, MallocSizeOf)]
-#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
-struct CacheMatchMicrotask {
-    promise: TracedPromise,
-    #[ignore_malloc_size_of = "mozjs"]
-    reason: Option<Box<Heap<JSVal>>>,
-}
-
-impl CacheMatchMicrotask {
-    /// <https://w3c.github.io/ServiceWorker/#cache-match>
-    fn queue(cx: &mut JSContext, promise: &RootedPromise, error: Option<Error>) {
-        let global = promise.global();
-        rooted!(&in(cx) let mut reason = error.map(|error| {
-            rooted!(&in(cx) let mut reason: JSVal);
-            error.to_jsval(cx, &global, reason.handle_mut());
-            Heap::boxed(reason.get())
-        }));
-        // Step 2.2: Wait until p settles.
-        global.enqueue_microtask(
-            cx,
-            Box::new(Self {
-                promise: promise.to_traced(),
-                reason: reason.take(),
-            }),
-        );
-    }
-}
-
-impl MicrotaskRunnable for CacheMatchMicrotask {
-    /// <https://w3c.github.io/ServiceWorker/#cache-match>
-    fn handler(&self, cx: &mut JSContext) {
-        // Step 2.3: If p rejects with an exception, then:
-        if let Some(reason) = &self.reason {
-            // Step 2.3.1: Reject promise with that exception.
-            rooted!(&in(cx) let reason = reason.get());
-            self.promise.reject_native(cx, &reason.handle());
-        } else {
-            // Step 2.4.1.1: Resolve promise with undefined.
-            self.promise.resolve_native(cx, &());
-        }
     }
 }
 
@@ -288,11 +243,12 @@ impl Cache {
         }
     }
 
+    /// <https://w3c.github.io/ServiceWorker/#cache-match>
     /// <https://w3c.github.io/ServiceWorker/#cache-matchall>
     fn match_all_for_request(
         &self,
         cx: &mut CurrentRealm,
-        request: RequestOrUSVString,
+        request: Option<RequestOrUSVString>,
         options: &CacheQueryOptions,
         mode: CacheMatchMode,
     ) -> RootedPromise {
@@ -301,38 +257,38 @@ impl Cache {
         let global = self.global();
         // Step 4: Let promise be a new promise.
         let promise = Promise::new_in_realm(cx);
-        let reject = |cx: &mut JSContext, error| match mode {
-            CacheMatchMode::First => CacheMatchMicrotask::queue(cx, &promise, Some(error)),
-            CacheMatchMode::All => promise.reject_error(cx, error),
-        };
 
+        // Step 1: Let r be null.
+        // Step 2: If the optional argument request is not omitted, then:
         let request = match request {
+            None => None,
             // Step 2.1: If request is a Request object, then:
-            RequestOrUSVString::Request(request) => {
+            Some(RequestOrUSVString::Request(request)) => {
                 // Step 2.1.1: Set r to request’s request.
                 // Step 2.1.2: If r’s method is not `GET` and options.ignoreMethod is false, return
                 // a promise resolved with an empty array.
                 if request.request().method != Method::GET && !options.ignoreMethod {
                     match mode {
-                        CacheMatchMode::First => CacheMatchMicrotask::queue(cx, &promise, None),
+                        // Step 2.4.1.1: Resolve promise with undefined.
+                        CacheMatchMode::First => promise.resolve_native(cx, &()),
                         CacheMatchMode::All => {
                             promise.resolve_native(cx, &Vec::<DomRoot<Response>>::new());
                         },
                     }
                     return promise;
                 }
-                request
+                Some(request)
             },
             // Step 2.2: Else if request is a string, then:
-            input => {
+            Some(input) => {
                 // Step 2.2.1: Set r to the associated request of the result of invoking the initial
                 // value of Request as constructor with request as its argument. If this throws an
                 // exception, return a promise rejected with that exception.
                 match Request::constructor(cx, &settings, None, input, &RequestInit::empty(), None)
                 {
-                    Ok(request) => request,
+                    Ok(request) => Some(request),
                     Err(error) => {
-                        reject(cx, error);
+                        promise.reject_error(cx, error);
                         return promise;
                     },
                 }
@@ -343,7 +299,7 @@ impl Cache {
         let callback = match Self::response_callback(&promise, Some(&global)) {
             Ok(callback) => callback,
             Err(error) => {
-                reject(cx, error);
+                promise.reject_error(cx, error);
                 return promise;
             },
         };
@@ -351,7 +307,7 @@ impl Cache {
             .handle
             .send(CacheOperation::Match {
                 mode,
-                request: Box::new(request.for_cache(cx)),
+                request: request.map(|request| Box::new(request.for_cache(cx))),
                 options: StorageQueryOptions {
                     ignore_method: options.ignoreMethod,
                     ignore_search: options.ignoreSearch,
@@ -363,7 +319,7 @@ impl Cache {
             })
             .is_err()
         {
-            reject(
+            promise.reject_error(
                 cx,
                 Error::Operation(Some("Could not run the parallel steps.".to_owned())),
             );
@@ -373,6 +329,7 @@ impl Cache {
         promise
     }
 
+    /// <https://w3c.github.io/ServiceWorker/#cache-match>
     /// <https://w3c.github.io/ServiceWorker/#cache-matchall>
     fn resolve_match_responses(
         cx: &mut JSContext,
@@ -399,7 +356,6 @@ impl Cache {
         }
         match mode {
             CacheMatchMode::First => {
-                // <https://w3c.github.io/ServiceWorker/#cache-match>
                 // Step 2.4: Else if p resolves with an array, responses, then:
                 // Step 2.4.1: If responses is an empty array, then:
                 let Some(first) = responses.first() else {
@@ -454,7 +410,17 @@ impl CacheMethods<crate::DomTypeHolder> for Cache {
         // Step 2.1: Let p be the result of running the algorithm specified in matchAll(request,
         // options) method with request and options.
         // Step 3: Return promise.
-        self.match_all_for_request(cx, request, options, CacheMatchMode::First)
+        self.match_all_for_request(cx, Some(request), options, CacheMatchMode::First)
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-matchall>
+    fn MatchAll(
+        &self,
+        cx: &mut CurrentRealm,
+        request: Option<RequestOrUSVString>,
+        options: &CacheQueryOptions,
+    ) -> RootedPromise {
+        self.match_all_for_request(cx, request, options, CacheMatchMode::All)
     }
 
     /// <https://w3c.github.io/ServiceWorker/#cache-put>

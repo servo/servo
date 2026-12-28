@@ -87,7 +87,7 @@ pub enum CacheOperation {
     /// <https://w3c.github.io/ServiceWorker/#cache-match>
     Match {
         mode: CacheMatchMode,
-        request: Box<RequestBuilder>,
+        request: Option<Box<RequestBuilder>>,
         options: CacheQueryOptions,
         origin: ImmutableOrigin,
         client: Box<RequestClient>,
