@@ -815,7 +815,7 @@ impl Node {
             .retain(|registered_observer| &*registered_observer.observer != observer)
     }
 
-    // Remove a transient mutation observer for given node and observer
+    /// Remove a transient mutation observer for given node and observer.
     pub(crate) fn remove_transient_registered_observer(&self, observer: &MutationObserver) {
         let mut rare_data = self.rare_data.borrow_mut();
         let Some(rare_data) = rare_data.as_mut() else {
@@ -826,7 +826,7 @@ impl Node {
         });
     }
 
-    // Remove a transient mutation observer for given node and with a given source node
+    /// Remove a transient mutation observer for given node and with a given source node.
     pub(crate) fn remove_transient_registered_observer_with_source_node(
         &self,
         observer: &MutationObserver,
@@ -1442,7 +1442,8 @@ impl Node {
 
     /// <https://dom.spec.whatwg.org/#add-transient-registered-observers>
     fn add_transient_registered_observers(cx: &mut JSContext, node: &Node, parent: &Node) {
-        // For each inclusive ancestor inclusiveAncestor of parent, and then for each registered of inclusiveAncestor’s registered observer list:
+        // 1. For each inclusive ancestor inclusiveAncestor of parent, and then for each
+        // registered of inclusiveAncestor’s registered observer list:
         for inclusive_ancestor in parent.inclusive_ancestors(ShadowIncluding::No) {
             let ancestor_mutation_observers = inclusive_ancestor.registered_mutation_observers();
             if ancestor_mutation_observers.is_none() {
@@ -1450,15 +1451,16 @@ impl Node {
             }
 
             for registered in ancestor_mutation_observers.expect("not none").deref() {
-                // If registered’s options["subtree"] is false, then continue.
+                // 1.1. If registered’s options["subtree"] is false, then continue.
                 if !registered.options().subtree() {
                     continue;
                 }
 
-                // Let observer be registered’s observer.
+                // 1.2. Let observer be registered’s observer.
                 let observer = &registered.observer;
 
-                // Let source be registered’s source if registered is a transient registered observer; otherwise registered.
+                // 1.3. Let source be registered’s source if registered is a transient registered
+                // observer; otherwise registered.
                 let registered_source_node = registered.source_node();
                 let source_node = if registered.is_transient() {
                     registered_source_node
@@ -1473,19 +1475,21 @@ impl Node {
                     source_node.registered_mutation_observers();
                 let source = if registered.is_transient() {
                     source_node_registered_mutation_observers
-                                      .as_ref()
-                                      .expect("Source node of transient observer must have observers")
-                                      .deref()
-                                      .iter()
-                                      .find(|obs| {
-                                                  obs.observer == *observer
-                                                })
-                                                .expect("source node of transient observer must have matching registered non-transient observer")
+                        .as_ref()
+                        .expect("Source node of transient observer must have observers")
+                        .deref()
+                        .iter()
+                        .find(|obs| obs.observer == *observer)
+                        .expect(
+                            "source node of transient observer must have matching registered
+                          non-transient observer",
+                        )
                 } else {
                     registered
                 };
 
-                // If node’s registered observer list contains a transient registered observer whose source is source, then continue.
+                // 1.4. If node’s registered observer list contains a transient registered
+                // observer whose source is source, then continue.
                 if !node.registered_mutation_observers().is_none() &&
                     node.registered_mutation_observers()
                         .expect("node has registered observers")
@@ -1504,22 +1508,26 @@ impl Node {
                     continue;
                 }
 
-                // Append a new transient registered observer whose observer is observer, options is source’s options, and source is source to node’s registered observer list.
+                // 1.5. Append a new transient registered observer whose observer is observer,
+                // options is source’s options, and source is source to node’s registered
+                // observer list.
                 node.add_mutation_observer(RegisteredObserver::new(
                     observer.deref(),
                     source.options(),
                     Some(source_node),
                 ));
 
-                // Append a weak reference to node to observer’s transient node set.
+                // 1.6. Append a weak reference to node to observer’s transient node set.
                 observer.add_to_transient_node_set(node);
 
-                // Append observer to the surrounding agent’s pending mutation observers.
-                // This ensures node’s transient registered observers are removed the next time mutation observers are notified, even if no MutationRecord object is queued for observer.
+                // 1.7. Append observer to the surrounding agent’s pending mutation observers.
+                // This ensures node’s transient registered observers are removed the next time
+                // mutation observers are notified, even if no MutationRecord object is queued
+                // for observer.
                 let mutation_observers = ScriptThread::mutation_observers();
                 mutation_observers.add_mutation_observer(observer.deref());
 
-                // Queue a mutation observer microtask.
+                // 1.8. Queue a mutation observer microtask.
                 mutation_observers.queue_mutation_observer_microtask(cx);
             }
         }
