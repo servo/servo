@@ -1697,9 +1697,9 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         // Step 2. Let map be the result of running obtain a session storage bottle map
         // with this's relevant settings object and "sessionStorage".
         // Step 3. If map is failure, then throw a "SecurityError" DOMException.
-        if !self.origin().is_tuple() {
+        if self.as_global_scope().obtain_storage_key().is_none() {
             return Err(Error::Security(Some(
-                "Cannot access sessionStorage from opaque origin.".to_string(),
+                "Cannot obtain a storage key for sessionStorage.".to_owned(),
             )));
         }
 
@@ -1724,9 +1724,9 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
         // Step 2. Let map be the result of running obtain a local storage bottle map
         // with this's relevant settings object and "localStorage".
         // Step 3. If map is failure, then throw a "SecurityError" DOMException.
-        if !self.origin().is_tuple() {
+        if self.as_global_scope().obtain_storage_key().is_none() {
             return Err(Error::Security(Some(
-                "Cannot access localStorage from opaque origin.".to_string(),
+                "Cannot obtain a storage key for localStorage.".to_owned(),
             )));
         }
 

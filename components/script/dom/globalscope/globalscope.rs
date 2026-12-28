@@ -379,13 +379,13 @@ impl GlobalScope {
         // with environment.
         let key = self.obtain_storage_key_for_non_storage_purposes();
 
-        // Step 2: If key's origin is an opaque origin, then return failure.
+        // Step 2: If key’s origin is an opaque origin, then return failure.
         if let ImmutableOrigin::Opaque(_) = key {
             return None;
         }
 
         // Step 3: If the user has disabled storage, then return failure.
-        if !pref!(dom_indexeddb_enabled) {
+        if !pref!(storage_enabled) {
             return None;
         }
 
