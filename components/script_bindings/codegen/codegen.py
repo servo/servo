@@ -1219,10 +1219,12 @@ def getJSToNativeConversionInfo(
     if type.isEnum():
         assert not isEnforceRange and not isClamp
 
-        if type.nullable():
-            raise TypeError("We don't support nullable enumerated arguments yet")
         # pyrefly: ignore  # missing-attribute
-        enum = type.inner.identifier.name
+        enum = type.unroll().inner.identifier.name
+        declType = CGGeneric(enum)
+        if type.nullable():
+            declType = CGWrapper(declType, pre="Option<", post=">")
+
         if invalidEnumValueFatal:
             handleInvalidEnumValueCode = failureCode or f"throw_type_error(cx, error.as_ref()); {exceptionCode}"
         else:
@@ -1231,12 +1233,19 @@ def getJSToNativeConversionInfo(
         template = fromJSValTemplate("()", handleInvalidEnumValueCode, exceptionCode)
 
         if defaultValue is not None:
-            assert defaultValue.type.tag() == IDLType.Tags.domstring
-            default = f"{enum}::{getEnumValueName(defaultValue.value)}"
+            if type.nullable():
+                if defaultValue.value is not None:
+                    assert defaultValue.type.tag() == IDLType.Tags.domstring
+                    default = f"Some({enum}::{getEnumValueName(defaultValue.value)})"
+                else:
+                    default = "None"
+            else:
+                assert defaultValue.type.tag() == IDLType.Tags.domstring
+                default = f"{enum}::{getEnumValueName(defaultValue.value)}"
         else:
             default = None
 
-        return handleOptional(template, CGGeneric(enum), default)
+        return handleOptional(template, declType, default)
 
     if type.isCallback():
         assert not isEnforceRange and not isClamp
