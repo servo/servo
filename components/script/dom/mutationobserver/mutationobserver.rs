@@ -452,7 +452,8 @@ impl MutationObserverMethods<crate::DomTypeHolder> for MutationObserver {
 
     /// <https://dom.spec.whatwg.org/#dom-mutationobserver-disconnect>
     fn Disconnect(&self) {
-        // 1. remove registered observers
+        // 1. For each node of this’s node list: remove any registered observer from node’s
+        // registered observer list for which this is the observer.
         let nodes = self
             .node_list
             .borrow()
@@ -463,13 +464,13 @@ impl MutationObserverMethods<crate::DomTypeHolder> for MutationObserver {
             node.remove_mutation_observer(self);
         }
 
-        // 2. remove transient registered observers
+        // 2. Remove transient registered observers for this.
         self.remove_all_transient_registered_observers();
 
-        // 3. Empty node list
+        // 3. Empty this's node list.
         self.node_list.borrow_mut().clear();
 
-        // 4. Empty record queue
+        // 4. Empty this's record queue.
         self.record_queue.borrow_mut().clear();
     }
 }
