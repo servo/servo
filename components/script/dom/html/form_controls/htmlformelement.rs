@@ -1363,7 +1363,7 @@ impl HTMLFormElement {
                     HTMLElementTypeId::HTMLInputElement => {
                         let input = child.downcast::<HTMLInputElement>().unwrap();
                         let (ref mut form_datums, should_continue) =
-                            input.form_datums(submitter, encoding);
+                            input.form_datums(cx, submitter, encoding);
                         data_set.append(form_datums);
                         if should_continue {
                             continue;
