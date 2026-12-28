@@ -9,34 +9,37 @@
 interface XRWebGLBinding {
   [Throws] constructor(XRSession session, XRWebGLRenderingContext context);
 
-//  readonly attribute double nativeProjectionScaleFactor;
+  readonly attribute double nativeProjectionScaleFactor;
+  readonly attribute boolean usesDepthValues;
 
-  [Throws] XRProjectionLayer createProjectionLayer(XRTextureType textureType,
-                                          optional XRProjectionLayerInit init = {});
-  [Throws] XRQuadLayer createQuadLayer(XRTextureType textureType,
-                              optional XRQuadLayerInit init);
-  [Throws] XRCylinderLayer createCylinderLayer(XRTextureType textureType,
-                                      optional XRCylinderLayerInit init);
-  [Throws] XREquirectLayer createEquirectLayer(XRTextureType textureType,
-                                      optional XREquirectLayerInit init);
-  [Throws] XRCubeLayer createCubeLayer(optional XRCubeLayerInit init);
+  [Throws] XRProjectionLayer createProjectionLayer(optional XRProjectionLayerInit init = {});
+  // The `init` parameters for the following 4 functions are currently marked optional in the spec,
+  // but this is due to an issue with Bikeshed validation. Each of these dictionaries inherit from
+  // XRLayerInit, which contains 3 required fields, meaning the child dictionaries should not be optional.
+  // https://github.com/immersive-web/layers/issues/314
+  [Throws] XRQuadLayer createQuadLayer(XRQuadLayerInit init);
+  [Throws] XRCylinderLayer createCylinderLayer(XRCylinderLayerInit init);
+  [Throws] XREquirectLayer createEquirectLayer(XREquirectLayerInit init);
+  [Throws] XRCubeLayer createCubeLayer(XRCubeLayerInit init);
 
   [Throws] XRWebGLSubImage getSubImage(XRCompositionLayer layer, XRFrame frame, optional XREye eye = "none");
   [Throws] XRWebGLSubImage getViewSubImage(XRProjectionLayer layer, XRView view);
+
+  [Throws] undefined foveateBoundTexture(GLenum target, float fixed_foveation);
 };
 
 dictionary XRProjectionLayerInit {
-  boolean depth = true;
-  boolean stencil = false;
-  boolean alpha = true;
+  XRTextureType textureType = "texture";
+  GLenum colorFormat = 0x1908; // RGBA
+  GLenum depthFormat = 0x1902; // DEPTH_COMPONENT
   double scaleFactor = 1.0;
+  boolean clearOnAccess = true;
 };
 
 dictionary XRQuadLayerInit : XRLayerInit {
   XRRigidTransform? transform;
   float width = 1.0;
   float height = 1.0;
-  boolean isStatic = false;
 };
 
 dictionary XRCylinderLayerInit : XRLayerInit {
@@ -44,7 +47,6 @@ dictionary XRCylinderLayerInit : XRLayerInit {
   float radius = 2.0;
   float centralAngle = 0.78539;
   float aspectRatio = 2.0;
-  boolean isStatic = false;
 };
 
 dictionary XREquirectLayerInit : XRLayerInit {
@@ -53,22 +55,23 @@ dictionary XREquirectLayerInit : XRLayerInit {
   float centralHorizontalAngle = 6.28318;
   float upperVerticalAngle = 1.570795;
   float lowerVerticalAngle = -1.570795;
-  boolean isStatic = false;
 };
 
 dictionary XRCubeLayerInit : XRLayerInit {
   DOMPointReadOnly? orientation;
-  boolean isStatic = false;
 };
 
 dictionary XRLayerInit {
   required XRSpace space;
+  XRTextureType textureType = "texture";
+  GLenum colorFormat = 0x1908; // RGBA
+  GLenum? depthFormat;
+  unsigned long mipLevels = 1;
   required unsigned long viewPixelWidth;
   required unsigned long viewPixelHeight;
   XRLayerLayout layout = "mono";
-  boolean depth = false;
-  boolean stencil = false;
-  boolean alpha = true;
+  boolean isStatic = false;
+  boolean clearOnAccess = true;
 };
 
 enum XRTextureType {

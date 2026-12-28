@@ -5,6 +5,7 @@
 use dom_struct::dom_struct;
 use js::rust::HandleObject;
 use js::context::JSContext;
+use script_bindings::num::Finite;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
 
 use crate::dom::bindings::codegen::Bindings::XRViewBinding::XREye;
@@ -12,7 +13,7 @@ use crate::dom::bindings::codegen::Bindings::XRWebGLBindingBinding::XRWebGLBindi
 use crate::dom::bindings::codegen::Bindings::WebGLRenderingContextBinding::WebGLRenderingContext_Binding::WebGLRenderingContextMethods;
 use crate::dom::bindings::codegen::Bindings::XRWebGLBindingBinding::{
     XRCubeLayerInit, XRCylinderLayerInit, XREquirectLayerInit, XRProjectionLayerInit,
-    XRQuadLayerInit, XRTextureType,
+    XRQuadLayerInit,
 };
 use crate::dom::bindings::codegen::UnionTypes::WebGLRenderingContextOrWebGL2RenderingContext;
 use crate::dom::bindings::error::{Error, Fallible};
@@ -80,70 +81,86 @@ impl XRWebGLBindingMethods<crate::DomTypeHolder> for XRWebGLBinding {
                 ctx.base_context()
             },
         };
-        // Step 2
+        // - 2. If session’s ended value is true, throw an InvalidStateError and abort these steps.
         if session.is_ended() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some("XRSession has ended".to_string())));
         }
 
-        // step 3
+        // - 3. If context is lost, throw an InvalidStateError and abort these steps.
         if context.IsContextLost() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "WebGL context has been lost".to_string(),
+            )));
         }
 
-        // Step 4
+        // - 4. If session is not an immersive session, throw an InvalidStateError and abort these steps.
         if !session.is_immersive() {
-            return Err(Error::InvalidState(None));
+            return Err(Error::InvalidState(Some(
+                "Cannot create XRWebGLBinding for non-immersive session".to_string(),
+            )));
         };
 
-        // Step 5 throw an InvalidStateError If context’s XR compatible boolean is false.
+        // - 5. If context’s XR compatible boolean is false, throw an InvalidStateError and abort these steps.
+        // TODO: Implement once makeXRCompatible has been implemented
 
+        // - 6. Initialize binding’s context to context.
+        // - 7. Initialize binding’s session to session.
+        // - 8. Add binding to session’s bindings.
+        // - 9. Return binding.
         Ok(XRWebGLBinding::new(cx, global, proto, session, &context))
+    }
+
+    /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-nativeprojectionscalefactor>
+    fn NativeProjectionScaleFactor(&self) -> Finite<f64> {
+        Finite::wrap(1.0)
+    }
+
+    /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-usesdepthvalues>
+    fn UsesDepthValues(&self) -> bool {
+        false
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-createprojectionlayer>
     fn CreateProjectionLayer(
         &self,
-        _: XRTextureType,
         _: &XRProjectionLayerInit,
     ) -> Fallible<DomRoot<XRProjectionLayer>> {
         // https://github.com/servo/servo/issues/27468
-        Err(Error::NotSupported(None))
+        Err(Error::NotSupported(Some(
+            "Projection layers are not yet supported".to_string(),
+        )))
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-createquadlayer>
-    fn CreateQuadLayer(
-        &self,
-        _: XRTextureType,
-        _: Option<&XRQuadLayerInit>,
-    ) -> Fallible<DomRoot<XRQuadLayer>> {
+    fn CreateQuadLayer(&self, _: &XRQuadLayerInit) -> Fallible<DomRoot<XRQuadLayer>> {
         // https://github.com/servo/servo/issues/27493
-        Err(Error::NotSupported(None))
+        Err(Error::NotSupported(Some(
+            "Quad layers are not yet supported".to_string(),
+        )))
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-createcylinderlayer>
-    fn CreateCylinderLayer(
-        &self,
-        _: XRTextureType,
-        _: Option<&XRCylinderLayerInit>,
-    ) -> Fallible<DomRoot<XRCylinderLayer>> {
+    fn CreateCylinderLayer(&self, _: &XRCylinderLayerInit) -> Fallible<DomRoot<XRCylinderLayer>> {
         // https://github.com/servo/servo/issues/27493
-        Err(Error::NotSupported(None))
+        Err(Error::NotSupported(Some(
+            "Cylinder layers are not yet supported".to_string(),
+        )))
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-createequirectlayer>
-    fn CreateEquirectLayer(
-        &self,
-        _: XRTextureType,
-        _: Option<&XREquirectLayerInit>,
-    ) -> Fallible<DomRoot<XREquirectLayer>> {
+    fn CreateEquirectLayer(&self, _: &XREquirectLayerInit) -> Fallible<DomRoot<XREquirectLayer>> {
         // https://github.com/servo/servo/issues/27493
-        Err(Error::NotSupported(None))
+        Err(Error::NotSupported(Some(
+            "Equirect layers are not yet supported".to_string(),
+        )))
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-createcubelayer>
-    fn CreateCubeLayer(&self, _: Option<&XRCubeLayerInit>) -> Fallible<DomRoot<XRCubeLayer>> {
+    fn CreateCubeLayer(&self, _: &XRCubeLayerInit) -> Fallible<DomRoot<XRCubeLayer>> {
         // https://github.com/servo/servo/issues/27493
-        Err(Error::NotSupported(None))
+        Err(Error::NotSupported(Some(
+            "Cube layers are not yet supported".to_string(),
+        )))
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-getsubimage>
@@ -154,7 +171,9 @@ impl XRWebGLBindingMethods<crate::DomTypeHolder> for XRWebGLBinding {
         _: XREye,
     ) -> Fallible<DomRoot<XRWebGLSubImage>> {
         // https://github.com/servo/servo/issues/27468
-        Err(Error::NotSupported(None))
+        Err(Error::NotSupported(Some(
+            "XRWebGLSubImage is not yet supported".to_string(),
+        )))
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-getviewsubimage>
@@ -164,6 +183,15 @@ impl XRWebGLBindingMethods<crate::DomTypeHolder> for XRWebGLBinding {
         _: &XRView,
     ) -> Fallible<DomRoot<XRWebGLSubImage>> {
         // https://github.com/servo/servo/issues/27468
-        Err(Error::NotSupported(None))
+        Err(Error::NotSupported(Some(
+            "XRWebGLSubImage is not yet supported".to_string(),
+        )))
+    }
+
+    /// <https://immersive-web.github.io/layers/#dom-xrwebglbinding-foveateboundtexture>
+    fn FoveateBoundTexture(&self, _target: u32, _fixed_foveation: Finite<f32>) -> Fallible<()> {
+        Err(Error::NotSupported(Some(
+            "XR texture foveation is not yet supported".to_string(),
+        )))
     }
 }
