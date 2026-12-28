@@ -102,6 +102,9 @@ pub enum PaintMessage {
     PipelineExited(WebViewId, PipelineId, PipelineExitSource),
     /// Inform WebRender of the existence of this pipeline.
     SendInitialTransaction(WebViewId, WebRenderPipelineId),
+    // TODO: Merge `StartSmoothScroll` and `ScrollNodeByDelta` into a single
+    // `ScrollNodeByOffset` message carrying the target offset and the resolved
+    // instant/smooth mode.
     /// Scroll the given node ([`ExternalScrollId`]) by the provided delta. This
     /// will only adjust the node's scroll position and will *not* do panning in
     /// the pinch zoom viewport.
@@ -110,6 +113,20 @@ pub enum PaintMessage {
         WebRenderPipelineId,
         LayoutVector2D,
         ExternalScrollId,
+    ),
+    /// Start a paint-side smooth scroll of the given node towards the target.
+    StartSmoothScroll(
+        WebViewId,
+        WebRenderPipelineId,
+        ExternalScrollId,
+        LayoutVector2D,
+    ),
+    /// Cancel the node's smooth scroll, applying `target` if one was running.
+    CancelSmoothScroll(
+        WebViewId,
+        WebRenderPipelineId,
+        ExternalScrollId,
+        LayoutVector2D,
     ),
     /// Scroll the WebView's viewport by the given delta. This will also do panning
     /// in the pinch zoom viewport if possible and the remaining delta will be used
@@ -276,6 +293,42 @@ impl CrossProcessPaintApi {
             scroll_id,
         )) {
             warn!("Error scrolling node: {error}");
+        }
+    }
+
+    /// Start a paint-side smooth scroll of the given node towards `target`.
+    pub fn start_smooth_scroll(
+        &self,
+        webview_id: WebViewId,
+        pipeline_id: WebRenderPipelineId,
+        scroll_id: ExternalScrollId,
+        target: LayoutVector2D,
+    ) {
+        if let Err(error) = self.0.send(PaintMessage::StartSmoothScroll(
+            webview_id,
+            pipeline_id,
+            scroll_id,
+            target,
+        )) {
+            warn!("Error starting smooth scroll: {error}");
+        }
+    }
+
+    /// Cancel the node's smooth scroll, applying `target` if one was running.
+    pub fn cancel_smooth_scroll(
+        &self,
+        webview_id: WebViewId,
+        pipeline_id: WebRenderPipelineId,
+        scroll_id: ExternalScrollId,
+        target: LayoutVector2D,
+    ) {
+        if let Err(error) = self.0.send(PaintMessage::CancelSmoothScroll(
+            webview_id,
+            pipeline_id,
+            scroll_id,
+            target,
+        )) {
+            warn!("Error cancelling smooth scroll: {error}");
         }
     }
 

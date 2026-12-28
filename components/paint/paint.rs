@@ -484,6 +484,16 @@ impl Paint {
                     );
                 }
             },
+            PaintMessage::StartSmoothScroll(webview_id, pipeline_id, scroll_id, target) => {
+                if let Some(mut painter) = self.maybe_painter_mut(webview_id.into()) {
+                    painter.start_smooth_scroll(webview_id, pipeline_id, scroll_id, target);
+                }
+            },
+            PaintMessage::CancelSmoothScroll(webview_id, pipeline_id, scroll_id, target) => {
+                if let Some(mut painter) = self.maybe_painter_mut(webview_id.into()) {
+                    painter.cancel_smooth_scroll(webview_id, pipeline_id, scroll_id, target);
+                }
+            },
             PaintMessage::ScrollViewportByDelta(webview_id, delta) => {
                 if let Some(mut painter) = self.maybe_painter_mut(webview_id.into()) {
                     painter.scroll_viewport_by_delta(webview_id, delta);

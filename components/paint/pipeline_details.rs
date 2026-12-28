@@ -12,9 +12,10 @@ use servo_base::Epoch;
 use servo_base::id::{ContainerTimingID, LCPCandidateID, PipelineId, ScrollTreeNodeId};
 use style_traits::CSSPixel;
 use webrender_api::units::{DevicePixel, LayoutRect};
-use webrender_api::{Epoch as WebRenderEpoch, PipelineId as WebRenderPipelineId};
+use webrender_api::{Epoch as WebRenderEpoch, ExternalScrollId, PipelineId as WebRenderPipelineId};
 
 use crate::painter::PaintMetricState;
+use crate::smooth_scroll::SmoothScrollAnimation;
 use crate::web_content_animation::PipelineAnimations;
 
 pub(crate) struct PipelineDetails {
@@ -76,6 +77,9 @@ pub(crate) struct PipelineDetails {
     /// Note: This does not manage animations and transitions from CSS or for user input
     /// interaction.
     pub animations: PipelineAnimations,
+
+    /// Active smooth scroll animations, keyed by external scroll id.
+    pub smooth_scroll_animations: FxHashMap<ExternalScrollId, SmoothScrollAnimation>,
 }
 
 impl PipelineDetails {
@@ -84,7 +88,15 @@ impl PipelineDetails {
     }
 
     pub(crate) fn animating(&self) -> bool {
-        !self.throttled && (self.animation_callbacks_running || self.animations_running)
+        !self.throttled &&
+            (self.animation_callbacks_running ||
+                self.animations_running ||
+                !self.smooth_scroll_animations.is_empty())
+    }
+
+    /// Whether this pipeline has an ongoing smooth scroll for `scroll_id`.
+    pub(crate) fn has_ongoing_smooth_scroll(&self, scroll_id: ExternalScrollId) -> bool {
+        self.smooth_scroll_animations.contains_key(&scroll_id)
     }
 }
 
@@ -107,6 +119,7 @@ impl PipelineDetails {
             exited: PipelineExitSource::empty(),
             display_list_epoch: None,
             animations: Default::default(),
+            smooth_scroll_animations: Default::default(),
         }
     }
 
