@@ -31,7 +31,8 @@ use crate::dom::bindings::codegen::Bindings::RTCDataChannelBinding::RTCDataChann
 use crate::dom::bindings::codegen::Bindings::RTCIceCandidateBinding::RTCIceCandidateInit;
 use crate::dom::bindings::codegen::Bindings::RTCPeerConnectionBinding::{
     RTCAnswerOptions, RTCConfiguration, RTCIceConnectionState, RTCIceGatheringState,
-    RTCOfferOptions, RTCPeerConnectionMethods, RTCRtpTransceiverInit, RTCSignalingState,
+    RTCOfferOptions, RTCPeerConnectionMethods, RTCPeerConnectionState, RTCRtpTransceiverInit,
+    RTCSignalingState,
 };
 use crate::dom::bindings::codegen::Bindings::RTCSessionDescriptionBinding::{
     RTCSdpType, RTCSessionDescriptionInit,
@@ -85,6 +86,8 @@ pub(crate) struct RTCPeerConnection {
     ice_connection_state: Cell<RTCIceConnectionState>,
     /// <https://w3c.github.io/webrtc-pc/#dfn-icegatheringstate>
     ice_gathering_state: Cell<RTCIceGatheringState>,
+    /// <https://w3c.github.io/webrtc-pc/#dfn-connectionstate>
+    connection_state: Cell<RTCPeerConnectionState>,
     /// <https://w3c.github.io/webrtc-pc/#dfn-pendinglocaldescription>
     pending_local_description: MutNullableDom<RTCSessionDescription>,
     /// <https://w3c.github.io/webrtc-pc/#dfn-currentlocaldescription>
@@ -197,6 +200,7 @@ impl RTCPeerConnection {
             signaling_state: Cell::new(RTCSignalingState::Stable),
             ice_connection_state: Cell::new(RTCIceConnectionState::New),
             ice_gathering_state: Cell::new(RTCIceGatheringState::New),
+            connection_state: Cell::new(RTCPeerConnectionState::New),
             pending_local_description: MutNullableDom::new(None),
             current_local_description: MutNullableDom::new(None),
             pending_remote_description: MutNullableDom::new(None),
@@ -1229,6 +1233,11 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
     /// <https://www.w3.org/TR/webrtc/#dom-rtcpeerconnection-signalingstate>
     fn SignalingState(&self) -> RTCSignalingState {
         self.signaling_state.get()
+    }
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-peerconnection-connection-state>
+    fn ConnectionState(&self) -> RTCPeerConnectionState {
+        self.connection_state.get()
     }
 
     /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-getconfiguration>

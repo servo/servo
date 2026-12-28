@@ -21,7 +21,7 @@ interface RTCPeerConnection : EventTarget {
     readonly attribute RTCSignalingState      signalingState;
     readonly attribute RTCIceGatheringState   iceGatheringState;
     readonly attribute RTCIceConnectionState  iceConnectionState;
-    // readonly attribute RTCPeerConnectionState connectionState;
+    readonly attribute RTCPeerConnectionState connectionState;
     // readonly attribute boolean?               canTrickleIceCandidates;
     // static sequence<RTCIceServer>      getDefaultIceServers();
     RTCConfiguration getConfiguration();
@@ -87,6 +87,16 @@ enum RTCIceGatheringState {
     "new",
     "gathering",
     "complete"
+};
+
+// https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnectionstate
+enum RTCPeerConnectionState {
+  "closed",
+  "failed",
+  "disconnected",
+  "new",
+  "connecting",
+  "connected"
 };
 
 enum RTCIceConnectionState {
