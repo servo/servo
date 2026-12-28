@@ -16,7 +16,7 @@ use js::jsapi::{Heap, IsWindowProxy, JS_DeprecatedStringHasLatin1Chars, JSObject
 use js::jsval::{ObjectValue, StringValue, UndefinedValue};
 use js::rust::wrappers2::{
     IsArrayObject, JS_GetLatin1StringCharsAndLength, JS_GetTwoByteStringCharsAndLength,
-    JS_NewStringCopyN, UnwrapObjectDynamic,
+    JS_NewStringCopyN, JS_NewUCStringCopyN, UnwrapObjectDynamic,
 };
 use js::rust::{
     HandleId, HandleObject, HandleValue, MutableHandleValue, ToString, get_object_class,
@@ -34,7 +34,7 @@ use crate::js::JS_GetProperty;
 use crate::num::Finite;
 use crate::reflector::{DomObject, Reflector};
 use crate::root::{Dom, DomRoot};
-use crate::str::{ByteString, DOMString, USVString};
+use crate::str::{ByteString, CodeUnits, DOMString, USVString};
 use crate::trace::RootedTraceableBox;
 use crate::utils::{DOMClass, DOMJSClass};
 
@@ -109,6 +109,18 @@ impl FromJSValConvertible for USVString {
         Ok(ConversionResult::Success(USVString(unsafe {
             jsstr_to_string(cx, jsstr)
         })))
+    }
+}
+
+impl<T: AsRef<[u16]>> ToJSValConvertible for CodeUnits<T> {
+    /// <https://webidl.spec.whatwg.org/#js-DOMString>
+    fn to_jsval(&self, cx: &mut JSContext, mut rval: MutableHandleValue) {
+        // “the String value that represents the same sequence of code units that the IDL
+        // DOMString represents.”
+        let units = self.0.as_ref();
+        let jsstr = unsafe { JS_NewUCStringCopyN(cx, units.as_ptr(), units.len()) };
+        assert!(!jsstr.is_null());
+        unsafe { rval.set(StringValue(&*jsstr)) };
     }
 }
 

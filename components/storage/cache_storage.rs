@@ -17,8 +17,9 @@ use net_traits::response::{OpaqueResponseBody, Response};
 use servo_base::generic_channel::{self, GenericReceiver, GenericSender, RoutedReceiver};
 use servo_url::ImmutableOrigin;
 use storage_traits::cache_storage::{
-    CacheHandle, CacheOperation, CacheOperationResponse, CacheQueryOptions, CacheStorageError,
-    CacheStorageThreadHandle, CacheStorageThreadMessage, CacheStorageThreadResponse,
+    CacheHandle, CacheName, CacheOperation, CacheOperationResponse, CacheQueryOptions,
+    CacheStorageError, CacheStorageThreadHandle, CacheStorageThreadMessage,
+    CacheStorageThreadResponse,
 };
 use storage_traits::client_storage::StorageProxyMap;
 use url::Position;
@@ -33,25 +34,25 @@ trait CacheStorageEngine {
     fn has_cache(
         &self,
         origin: &ImmutableOrigin,
-        cache_name: &str,
+        cache_name: &[u16],
     ) -> Result<bool, CacheStorageError<Self::Error>>;
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
     fn open_cache(
         &mut self,
         origin: ImmutableOrigin,
-        cache_name: String,
+        cache_name: CacheName,
         proxy_map: &StorageProxyMap,
     ) -> Result<CacheHandle, CacheStorageError<Self::Error>>;
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
-    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<String>;
+    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<CacheName>;
 
     /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-delete>
     fn delete_cache(
         &mut self,
         origin: ImmutableOrigin,
-        cache_name: &str,
+        cache_name: &[u16],
         proxy_map: &StorageProxyMap,
     ) -> Result<bool, CacheStorageError<Self::Error>>;
 }
@@ -300,10 +301,31 @@ impl Drop for CacheReference {
     }
 }
 
+/// <https://infra.spec.whatwg.org/#string-is>
+fn cache_database_name(cache_name: &[u16]) -> String {
+    // A string a is or is identical to a string b if it consists of the same sequence of code units.
+    const PREFIX: &str = "utf16:";
+    if let Ok(name) = String::from_utf16(cache_name) &&
+        !name.starts_with(PREFIX)
+    {
+        return name;
+    }
+
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut name = String::with_capacity(PREFIX.len() + 4 * cache_name.len());
+    name.push_str(PREFIX);
+    for &unit in cache_name {
+        for shift in [12, 8, 4, 0] {
+            name.push(char::from(HEX[usize::from((unit >> shift) & 0xf)]));
+        }
+    }
+    name
+}
+
 pub struct MemCacheStorageEngine {
     /// “A name to cache map is an ordered map”
     /// <https://w3c.github.io/ServiceWorker/#dfn-name-to-cache-map>
-    caches_by_origin: HashMap<ImmutableOrigin, IndexMap<String, Arc<CacheReference>>>,
+    caches_by_origin: HashMap<ImmutableOrigin, IndexMap<CacheName, Arc<CacheReference>>>,
     caches: HashMap<CacheId, RequestResponseList>,
     next_cache_id: u64,
     events: Sender<CacheEvent>,
@@ -331,7 +353,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     fn has_cache(
         &self,
         origin: &ImmutableOrigin,
-        cache_name: &str,
+        cache_name: &[u16],
     ) -> Result<bool, CacheStorageError<Self::Error>> {
         // Step 2.1:For each key → value of the relevant name to cache map:
         // Step 2.1.1: If cacheName matches key, resolve promise with true and abort these steps.
@@ -348,7 +370,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     fn open_cache(
         &mut self,
         origin: ImmutableOrigin,
-        cache_name: String,
+        cache_name: CacheName,
         proxy_map: &StorageProxyMap,
     ) -> Result<CacheHandle, CacheStorageError<Self::Error>> {
         // Step 2.1: For each key → value of the relevant name to cache map:
@@ -380,7 +402,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
         // Note: there are no quota checks storage side at this point.
         let Ok(response) = proxy_map
             .handle
-            .create_database(proxy_map.bottle_id, cache_name.clone())
+            .create_database(proxy_map.bottle_id, cache_database_name(&cache_name))
             .recv()
         else {
             return Err(CacheStorageError::Internal(()));
@@ -399,7 +421,8 @@ impl CacheStorageEngine for MemCacheStorageEngine {
         Ok(handle)
     }
 
-    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<String> {
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
+    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<CacheName> {
         // Step 2.1: Let cacheKeys be the result of getting the keys of the relevant name to cache map.
         // Note: The items in the result ordered set are in the order that their corresponding entry
         // was added to the name to cache map.
@@ -414,7 +437,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     fn delete_cache(
         &mut self,
         origin: ImmutableOrigin,
-        cache_name: &str,
+        cache_name: &[u16],
         proxy: &StorageProxyMap,
     ) -> Result<bool, CacheStorageError<Self::Error>> {
         // Step 1: Let promise be the result of running the algorithm specified in has(cacheName) method with cacheName.
@@ -439,7 +462,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
         if has {
             let Ok(response) = proxy
                 .handle
-                .delete_database(proxy.bottle_id, cache_name.to_string())
+                .delete_database(proxy.bottle_id, cache_database_name(cache_name))
                 .recv()
             else {
                 return Err(CacheStorageError::Internal(()));
