@@ -12,6 +12,7 @@ use rustc_hash::FxHashMap;
 use script_bindings::callback::{OwnerWindow, RootedCallback, TracedCallback};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
+use script_bindings::root::Root;
 use style::attr::AttrValue;
 
 use crate::dom::bindings::codegen::Bindings::MutationObserverBinding::MutationObserver_Binding::MutationObserverMethods;
@@ -144,6 +145,14 @@ impl MutationObserver {
         &self.callback
     }
 
+    fn transient_node_set_rooted(&self) -> Vec<Root<Dom<Node>>> {
+        self.transient_node_set
+            .borrow()
+            .iter()
+            .map(|node| node.as_rooted())
+            .collect::<Vec<_>>()
+    }
+
     pub(crate) fn add_to_transient_node_set(&self, node: &Node) {
         self.transient_node_set
             .borrow_mut()
@@ -151,16 +160,18 @@ impl MutationObserver {
     }
 
     pub(crate) fn remove_all_transient_registered_observers(&self) {
-        let transient_nodes = self
-            .transient_node_set
-            .borrow()
-            .iter()
-            .map(|node| node.as_rooted())
-            .collect::<Vec<_>>();
+        let transient_nodes = self.transient_node_set_rooted();
         for node in transient_nodes {
             node.remove_transient_registered_observer(self);
         }
         self.transient_node_set.borrow_mut().clear();
+    }
+
+    fn remove_transient_registered_observers_with_target(&self, target: &Node) {
+        let transient_nodes = self.transient_node_set_rooted();
+        for node in transient_nodes {
+            node.remove_transient_registered_observer_with_source_node(self, target);
+        }
     }
 
     /// <https://dom.spec.whatwg.org/#queueing-a-mutation-record>
@@ -401,17 +412,8 @@ impl MutationObserverMethods<crate::DomTypeHolder> for MutationObserver {
                 replaced = true;
             }
 
-            // remove matching transient registered observers
             if replaced {
-                let transient_nodes = self
-                    .transient_node_set
-                    .borrow()
-                    .iter()
-                    .map(|node| node.as_rooted())
-                    .collect::<Vec<_>>();
-                for node in transient_nodes {
-                    node.remove_transient_registered_observer_with_source_node(self, target);
-                }
+                self.remove_transient_registered_observers_with_target(target);
             }
 
             !replaced
@@ -465,16 +467,7 @@ impl MutationObserverMethods<crate::DomTypeHolder> for MutationObserver {
         }
 
         // 2. remove transient registered observers
-        let transient_nodes = self
-            .transient_node_set
-            .borrow()
-            .iter()
-            .map(|node| node.as_rooted())
-            .collect::<Vec<_>>();
-        self.transient_node_set.borrow_mut().clear();
-        for node in transient_nodes {
-            node.remove_transient_registered_observer(self);
-        }
+        self.remove_all_transient_registered_observers();
 
         // 3. Empty node list
         self.node_list.borrow_mut().clear();
