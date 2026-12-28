@@ -99,7 +99,7 @@ dictionary TestDictionaryDefaults {
   ByteString? nullableBytestringValue = "foo";
   DOMString? nullableStringValue = "foo";
   USVString? nullableUsvstringValue = "foo";
-  // TestEnum? nullableEnumValue = "bar";
+  TestEnum? nullableEnumValue = "bar";
   object? nullableObjectValue = null;
 };
 
