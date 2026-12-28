@@ -2680,6 +2680,10 @@ impl Window {
         // Callbacks may contain `Trusted` references, which are rooted and would
         // prevent the window from being GCed.
         self.pending_image_callbacks.borrow_mut().clear();
+
+        // Last, so that the teardown steps above can still use the connection.
+        self.upcast::<GlobalScope>()
+            .close_client_storage_connection();
     }
 
     /// <https://drafts.csswg.org/cssom-view/#dom-window-scroll>
