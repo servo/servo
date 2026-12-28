@@ -30,7 +30,7 @@ mod linux_sysfs {
     // <https://man7.org/linux/man-pages/man3/CPU_SET.3.html>
     type CoreId = u16;
 
-    pub(crate) static NON_LITTLE_CPU_CORES: LazyLock<Option<Box<[CoreId]>>> = LazyLock::new(|| {
+    static NON_LITTLE_CPU_CORES: LazyLock<Option<Box<[CoreId]>>> = LazyLock::new(|| {
         non_little_cpus()
             .inspect_err(|error| log::error!("Failed to determine non-little cpu cores: {error}"))
             .ok()?
@@ -65,8 +65,7 @@ mod linux_sysfs {
         let cpu_capacity_file = format!("/sys/devices/system/cpu/cpu{cpu}/cpu_capacity");
         match fs::read_to_string(&cpu_capacity_file) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                // This is expected for non-ARM/RISC machines as others do heterogenity
-                // not at all (or differently)
+                // If you're on non-ARM/RISC, and a kernel < 6.16 this is expected
                 Ok(None)
             },
             Err(error) => Err(format!("failed to read {cpu_capacity_file}: {error:?}")),
@@ -83,7 +82,7 @@ mod linux_sysfs {
     /// Returns `Err` on internal / parsing errors.
     /// Returns `Ok(None)` if the cpu is not heterogeneous, or if there would only be a single
     /// cpu in the non-little group.
-    fn non_little_cpus() -> Result<Option<Vec<CoreId>>, String> {
+    pub(crate) fn non_little_cpus() -> Result<Option<Vec<CoreId>>, String> {
         let cpus = parse_cpu_list()?;
         let cpu_and_caps: Vec<(CoreId, Option<u64>)> = cpus
             .iter()
@@ -267,23 +266,20 @@ pub fn boost_thread(priority: ThreadPriority, boost_affinity: BoostAffinity) {
 mod test {
     #[cfg(target_os = "linux")]
     mod linux_sysfs {
-        #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
-        mod x86 {
-            use super::super::super::linux_sysfs;
+        use std::assert_matches;
+        use super::super::linux_sysfs;
 
-            // In both of these cases, we expect empty results because big/little CPUs
-            // aren't supported on x86/x86_64. There are things like P/E cores, but that's
-            // not part of threadboost yet
+        // Don't check for specific results as values will vary depending on CPU and
+        // kernel version. Instead, make sure they return an Ok result at least.
 
-            #[test]
-            fn capacity_of_is_zero() {
-                assert_eq!(linux_sysfs::capacity_of(0), Ok(None));
-            }
+        #[test]
+        fn capacity_of_is_ok() {
+            assert_matches!(linux_sysfs::capacity_of(0), Ok(_));
+        }
 
-            #[test]
-            fn non_little_cpus_is_none() {
-                assert_eq!(*linux_sysfs::NON_LITTLE_CPU_CORES, None);
-            }
+        #[test]
+        fn non_little_cpus_is_ok() {
+            assert_matches!(linux_sysfs::non_little_cpus(), Ok(_));
         }
     }
 }
