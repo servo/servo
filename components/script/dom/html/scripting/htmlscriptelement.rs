@@ -1074,8 +1074,7 @@ impl HTMLScriptElement {
                 document.set_current_script(None);
 
                 // Step 6."module".2. Run the module script given by el's result.
-                self.owner_global()
-                    .run_a_module_script(cx, module_tree, false);
+                self.owner_global().run_a_module_script(cx, module_tree);
             },
             Script::ImportMap(import_map) => {
                 // Step 6."importmap".1. Register an import map given el's relevant global object and el's result.
