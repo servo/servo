@@ -80,4 +80,13 @@ impl PerformancePaintTimingMethods<crate::DomTypeHolder> for PerformancePaintTim
                 .maybe_to_dom_high_res_time_stamp(self.paint_timing_info.presentation_time()),
         )
     }
+
+    /// <https://www.w3.org/TR/paint-timing/#dom-painttimingmixin-rendertime>
+    fn RenderTime(&self, cx: &mut JSContext) -> DOMHighResTimeStamp {
+        // The renderTime attribute’s getter step is to return the default paint
+        // timestamp for this’s paint timing info.
+        self.global()
+            .performance(cx)
+            .to_dom_high_res_time_stamp(self.paint_timing_info.default_paint_timestamp())
+    }
 }
