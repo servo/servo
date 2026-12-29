@@ -82,6 +82,10 @@ pub enum ChromeToDevtoolsControlMsg {
     NetworkEvent(Uuid, NetworkEvent),
     /// Perform a memory report.
     CollectMemoryReport(ReportsChan),
+    /// A pipeline has exited and its document-scoped actors can be removed.
+    PipelineExited(PipelineId),
+    /// A browsing context has been closed and its actors can be removed.
+    BrowsingContextClosed(BrowsingContextId),
 }
 
 /// The state of a page navigation.
@@ -156,6 +160,9 @@ pub enum ScriptToDevtoolsControlMsg {
         Option<String>,
         Option<String>,
     ),
+
+    /// A worker global scope has shut down and its actors can be removed.
+    WorkerExited(WorkerId),
 }
 
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]

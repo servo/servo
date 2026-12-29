@@ -279,6 +279,10 @@ impl BrowsingContextActor {
             .insert(pipeline, script_sender);
     }
 
+    pub(crate) fn remove_pipeline(&self, pipeline: PipelineId) {
+        self.script_chans.borrow_mut().remove(&pipeline);
+    }
+
     pub(crate) fn title_changed(&self, pipeline_id: PipelineId, title: String) {
         if pipeline_id != self.pipeline_id() {
             return;

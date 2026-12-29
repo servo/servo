@@ -64,6 +64,13 @@ impl SourceManager {
             .insert(actor_name.to_owned());
     }
 
+    pub fn remove_sources(&self, actor_names: &[String]) {
+        let mut names = self.source_actor_names.borrow_mut();
+        for actor_name in actor_names {
+            names.remove(actor_name);
+        }
+    }
+
     pub fn source_forms(&self, registry: &ActorRegistry) -> Vec<SourceForm> {
         self.source_actor_names
             .borrow()

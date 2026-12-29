@@ -426,6 +426,40 @@ impl RootActor {
     pub fn active_tab(&self) -> Option<String> {
         self.active_tab.borrow().clone()
     }
+
+    pub(crate) fn remove_tabs_for_browsing_context(
+        &self,
+        registry: &ActorRegistry,
+        browsing_context_id: servo_base::id::BrowsingContextId,
+    ) {
+        let target_scope = ActorScope::BrowsingContext(browsing_context_id);
+        let mut removed = Vec::new();
+        self.tabs.borrow_mut().retain(|tab_name| {
+            let matches = registry
+                .try_find::<TabDescriptorActor>(tab_name)
+                .is_none_or(|actor| actor.scope() == target_scope);
+            if matches {
+                removed.push(tab_name.clone());
+                false
+            } else {
+                true
+            }
+        });
+        let mut active_tab = self.active_tab.borrow_mut();
+        if active_tab
+            .as_ref()
+            .is_some_and(|name| removed.iter().any(|r| r == name))
+        {
+            *active_tab = None;
+        }
+    }
+
+    pub(crate) fn remove_worker(&self, worker_name: &str) {
+        self.workers.borrow_mut().retain(|name| name != worker_name);
+        self.service_workers
+            .borrow_mut()
+            .retain(|name| name != worker_name);
+    }
 }
 
 impl ActorEncode<RootActorMsg> for RootActor {

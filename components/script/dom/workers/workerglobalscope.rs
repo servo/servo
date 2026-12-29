@@ -15,7 +15,7 @@ use std::time::Duration;
 use bytes::{Bytes, BytesMut};
 use content_security_policy::CspList;
 #[cfg(feature = "devtools")]
-use devtools_traits::DevtoolScriptControlMsg;
+use devtools_traits::{DevtoolScriptControlMsg, ScriptToDevtoolsControlMsg};
 use dom_struct::dom_struct;
 use encoding_rs::UTF_8;
 use fonts::FontContext;
@@ -546,6 +546,11 @@ impl WorkerGlobalScope {
 
     /// Clear various items when the worker event-loop shuts-down.
     pub(crate) fn clear_js_runtime(&self) {
+        #[cfg(feature = "devtools")]
+        if let Some(chan) = self.upcast::<GlobalScope>().devtools_chan() {
+            let _ = chan.send(ScriptToDevtoolsControlMsg::WorkerExited(self.worker_id));
+        }
+
         self.shared_worker_control.borrow_mut().take();
         self.upcast::<GlobalScope>()
             .remove_web_messaging_and_dedicated_workers_infra();
