@@ -474,6 +474,7 @@ impl Paint {
                 pipeline_id,
                 offset,
                 external_scroll_id,
+                resolved_scroll_behavior,
             ) => {
                 if let Some(mut painter) = self.maybe_painter_mut(webview_id.into()) {
                     painter.scroll_node_to_offset(
@@ -481,6 +482,7 @@ impl Paint {
                         pipeline_id,
                         offset,
                         external_scroll_id,
+                        resolved_scroll_behavior,
                     );
                 }
             },
