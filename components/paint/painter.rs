@@ -966,7 +966,7 @@ impl Painter {
         self.send_transaction(txn);
     }
 
-    pub(crate) fn scroll_node_by_delta(
+    pub(crate) fn scroll_node_to_offset(
         &mut self,
         webview_id: WebViewId,
         pipeline_id: WebRenderPipelineId,
