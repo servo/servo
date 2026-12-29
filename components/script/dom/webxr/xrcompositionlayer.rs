@@ -11,10 +11,13 @@ use script_bindings::codegen::GenericBindings::XRWebGLBindingBinding::{
     XRLayerLayout, XRLayerQuality,
 };
 use script_bindings::num::Finite;
+use webxr_api::LayerId;
 
 use crate::dom::bindings::inheritance::Castable;
+use crate::dom::webglrenderingcontext::WebGLRenderingContext;
 use crate::dom::xrlayer::XRLayer;
 use crate::dom::xrprojectionlayer::XRProjectionLayer;
+use crate::dom::xrsession::XRSession;
 
 #[dom_struct]
 pub(crate) struct XRCompositionLayer {
@@ -36,13 +39,15 @@ impl XRCompositionLayer {
     #[expect(unused)]
     /// <https://immersive-web.github.io/layers/#initialize-a-composition-layer>
     pub(crate) fn new_inherited(
-        xr_layer: XRLayer,
+        session: &XRSession,
+        context: &WebGLRenderingContext,
+        layer_id: Option<LayerId>,
         layout: XRLayerLayout,
         mip_levels: u32,
         is_static: bool,
     ) -> Self {
         Self {
-            xr_layer,
+            xr_layer: XRLayer::new_inherited(session, context, layer_id),
             layout,
             blend_texture_source_alpha: Cell::new(true),
             force_mono_presentation: Cell::new(false),
