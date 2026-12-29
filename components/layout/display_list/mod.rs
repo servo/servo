@@ -777,16 +777,11 @@ impl DisplayListBuilder<'_> {
             return;
         }
 
-        let transform = self
-            .paint_info
-            .scroll_tree
-            .cumulative_node_to_root_transform(state.spatial_id);
-
         self.paint_timing_handler.append_image_record(
             tag,
             bounds,
             clip_rect,
-            transform,
+            state.spatial_id,
             url,
             natural_width,
             natural_height,
@@ -819,17 +814,13 @@ impl DisplayListBuilder<'_> {
             return;
         };
 
-        let transform = self
-            .paint_info
-            .scroll_tree
-            .cumulative_node_to_root_transform(state.spatial_id);
-
         self.paint_timing_handler.update_container_timing(
+            &self.paint_info.scroll_tree,
+            state.spatial_id,
             container_timing_roots,
             tag.node,
             bounds,
             clip_rect,
-            transform,
             natural_width,
             natural_height,
         );
@@ -1477,14 +1468,10 @@ impl Fragment {
                 if let Some(tag) = state.containing_element_tag &&
                     builder.largest_contentful_paint_enabled
                 {
-                    let transform = builder
-                        .paint_info
-                        .scroll_tree
-                        .cumulative_node_to_root_transform(state.spatial_id);
                     builder.paint_timing_handler.accumulate_text_rect(
                         tag,
                         rect.to_webrender(),
-                        transform,
+                        state.spatial_id,
                         &parent_style,
                     );
                 }
