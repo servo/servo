@@ -127,6 +127,7 @@ pub struct Session {
     granted_features: Vec<String>,
     id: SessionId,
     supported_frame_rates: Vec<f32>,
+    max_layer_count: u32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Deserialize, Serialize, MallocSizeOf)]
@@ -244,6 +245,10 @@ impl Session {
     pub fn supported_frame_rates(&self) -> &[f32] {
         &self.supported_frame_rates
     }
+
+    pub fn max_layer_count(&self) -> u32 {
+        self.max_layer_count
+    }
 }
 
 #[derive(PartialEq)]
@@ -304,6 +309,7 @@ where
         let environment_blend_mode = self.device.environment_blend_mode();
         let granted_features = self.device.granted_features().into();
         let supported_frame_rates = self.device.supported_frame_rates();
+        let max_layer_count = self.device.max_layer_count();
         Session {
             floor_transform,
             viewports,
@@ -313,6 +319,7 @@ where
             granted_features,
             id: self.id,
             supported_frame_rates,
+            max_layer_count,
         }
     }
 
