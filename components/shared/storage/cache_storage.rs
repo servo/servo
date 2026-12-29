@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{GenericCallback, GenericSender, SendResult};
 use servo_url::ImmutableOrigin;
 
-use crate::client_storage::StorageProxyMap;
+use crate::client_storage::{StorageKey, StorageProxyMap};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub enum CacheStorageError<T> {
@@ -184,33 +184,33 @@ pub type CacheName = Arc<[u16]>;
 pub enum CacheStorageThreadMessage {
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
     CachesForMatch {
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         cache_name: Option<CacheName>,
         callback: GenericCallback<Result<CacheHandles, String>>,
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     HasCache {
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         cache_name: CacheName,
         proxy: StorageProxyMap,
         callback: GenericCallback<CacheStorageThreadResponse>,
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
     OpenCache {
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         cache_name: CacheName,
         proxy: StorageProxyMap,
         callback: GenericCallback<CacheStorageThreadResponse>,
     },
     DeleteCache {
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         cache_name: CacheName,
         proxy: StorageProxyMap,
         callback: GenericCallback<CacheStorageThreadResponse>,
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
     CacheNames {
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         callback: GenericCallback<CacheStorageThreadResponse>,
     },
     Exit(GenericSender<()>),

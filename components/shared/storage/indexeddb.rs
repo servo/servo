@@ -15,7 +15,7 @@ use servo_base::generic_channel::GenericSender;
 use servo_url::origin::ImmutableOrigin;
 use uuid::Uuid;
 
-use crate::client_storage::StorageProxyMap;
+use crate::client_storage::{StorageKey, StorageProxyMap};
 
 // TODO Box<dyn Error> is not serializable, fix needs to be found
 pub type DbError = String;
@@ -512,7 +512,7 @@ pub enum SyncOperation {
     /// Gets existing databases.
     GetDatabases(
         GenericCallback<BackendResult<Vec<DatabaseInfo>>>,
-        ImmutableOrigin,
+        StorageKey,
     ),
     /// Upgrades the version of the database
     UpgradeVersion(
@@ -592,8 +592,8 @@ pub enum SyncOperation {
     OpenDatabase(
         // Callback for the result.
         GenericCallback<ConnectionMsg>,
-        // Origin of the request.
-        ImmutableOrigin,
+        // Storage key of the request.
+        StorageKey,
         // Name of the database.
         String,
         // Requested db version(optional).
@@ -607,7 +607,7 @@ pub enum SyncOperation {
     /// Deletes the database
     DeleteDatabase(
         GenericCallback<BackendResult<u64>>,
-        ImmutableOrigin,
+        StorageKey,
         // Database name.
         String,
         // The id of the request.

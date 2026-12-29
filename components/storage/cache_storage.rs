@@ -27,7 +27,7 @@ use storage_traits::cache_storage::{
     CacheStorageThreadHandle, CacheStorageThreadMessage, CacheStorageThreadResponse,
     CachedResponse,
 };
-use storage_traits::client_storage::StorageProxyMap;
+use storage_traits::client_storage::{StorageKey, StorageProxyMap};
 use url::Position;
 
 trait CacheStorageEngine {
@@ -39,32 +39,32 @@ trait CacheStorageEngine {
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
     fn caches_for_match(
         &self,
-        origin: &ImmutableOrigin,
+        storage_key: &StorageKey,
         cache_name: Option<&[u16]>,
     ) -> Result<CacheHandles, CacheStorageError<Self::Error>>;
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     fn has_cache(
         &self,
-        origin: &ImmutableOrigin,
+        storage_key: &StorageKey,
         cache_name: &[u16],
     ) -> Result<bool, CacheStorageError<Self::Error>>;
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
     fn open_cache(
         &mut self,
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         cache_name: CacheName,
         proxy_map: &StorageProxyMap,
     ) -> Result<CacheHandle, CacheStorageError<Self::Error>>;
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
-    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<CacheName>;
+    fn cache_names(&self, storage_key: &StorageKey) -> Vec<CacheName>;
 
     /// <https://w3c.github.io/ServiceWorker/#dom-cachestorage-delete>
     fn delete_cache(
         &mut self,
-        origin: ImmutableOrigin,
+        storage_key: &StorageKey,
         cache_name: &[u16],
         proxy_map: &StorageProxyMap,
     ) -> Result<bool, CacheStorageError<Self::Error>>;
@@ -442,7 +442,7 @@ fn cache_database_name(cache_name: &[u16]) -> String {
 pub struct MemCacheStorageEngine {
     /// “A name to cache map is an ordered map”
     /// <https://w3c.github.io/ServiceWorker/#dfn-name-to-cache-map>
-    caches_by_origin: HashMap<ImmutableOrigin, IndexMap<CacheName, Arc<CacheReference>>>,
+    caches_by_storage_key: HashMap<StorageKey, IndexMap<CacheName, Arc<CacheReference>>>,
     caches: HashMap<CacheId, RequestResponseList>,
     next_cache_id: u64,
     events: Sender<CacheEvent>,
@@ -468,10 +468,10 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
     fn caches_for_match(
         &self,
-        origin: &ImmutableOrigin,
+        storage_key: &StorageKey,
         cache_name: Option<&[u16]>,
     ) -> Result<CacheHandles, CacheStorageError<Self::Error>> {
-        let Some(caches) = self.caches_by_origin.get(origin) else {
+        let Some(caches) = self.caches_by_storage_key.get(storage_key) else {
             return CacheReference::handles(Vec::new());
         };
         let matches = if let Some(name) = cache_name {
@@ -489,7 +489,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     /// The parallel steps.
     fn has_cache(
         &self,
-        origin: &ImmutableOrigin,
+        storage_key: &StorageKey,
         cache_name: &[u16],
     ) -> Result<bool, CacheStorageError<Self::Error>> {
         // Step 2.1:For each key → value of the relevant name to cache map:
@@ -497,8 +497,8 @@ impl CacheStorageEngine for MemCacheStorageEngine {
         // Step 2.2: Resolve promise with false.
         // Note: promise resolved in the callback in CacheStorage.
         Ok(self
-            .caches_by_origin
-            .get(origin)
+            .caches_by_storage_key
+            .get(storage_key)
             .is_some_and(|caches| caches.contains_key(cache_name)))
     }
 
@@ -506,15 +506,15 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     /// The parallel steps.
     fn open_cache(
         &mut self,
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         cache_name: CacheName,
         proxy_map: &StorageProxyMap,
     ) -> Result<CacheHandle, CacheStorageError<Self::Error>> {
         // Step 2.1: For each key → value of the relevant name to cache map:
         // Step 2.1.1: If cacheName matches key, then:
         if let Some(cache) = self
-            .caches_by_origin
-            .get(&origin)
+            .caches_by_storage_key
+            .get(&storage_key)
             .and_then(|map| map.get(&cache_name))
         {
             // Step 2.1.1.1: Resolve promise with a new Cache object that represents value.
@@ -548,8 +548,8 @@ impl CacheStorageEngine for MemCacheStorageEngine {
             return Err(CacheStorageError::Internal(()));
         }
         self.caches.insert(id, list);
-        self.caches_by_origin
-            .entry(origin)
+        self.caches_by_storage_key
+            .entry(storage_key)
             .or_default()
             .insert(cache_name, cache);
 
@@ -559,12 +559,12 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     }
 
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
-    fn cache_names(&self, origin: &ImmutableOrigin) -> Vec<CacheName> {
+    fn cache_names(&self, storage_key: &StorageKey) -> Vec<CacheName> {
         // Step 2.1: Let cacheKeys be the result of getting the keys of the relevant name to cache map.
         // Note: The items in the result ordered set are in the order that their corresponding entry
         // was added to the name to cache map.
-        self.caches_by_origin
-            .get(origin)
+        self.caches_by_storage_key
+            .get(storage_key)
             .map(|caches| caches.keys().cloned().collect())
             .unwrap_or_default()
     }
@@ -573,7 +573,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
     /// The "running the algorithm specified in has" part, and the parallel steps.
     fn delete_cache(
         &mut self,
-        origin: ImmutableOrigin,
+        storage_key: &StorageKey,
         cache_name: &[u16],
         proxy: &StorageProxyMap,
     ) -> Result<bool, CacheStorageError<Self::Error>> {
@@ -585,7 +585,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
 
         // Step 2.1: If cacheExists is false, then:
         // Step 2.1.1: Return false.
-        let Some(caches) = self.caches_by_origin.get_mut(&origin) else {
+        let Some(caches) = self.caches_by_storage_key.get_mut(storage_key) else {
             return Ok(false);
         };
 
@@ -593,7 +593,7 @@ impl CacheStorageEngine for MemCacheStorageEngine {
         // Step 2.3.1: Remove the relevant name to cache map[cacheName].
         let has = caches.shift_remove(cache_name).is_some();
         if caches.is_empty() {
-            self.caches_by_origin.remove(&origin);
+            self.caches_by_storage_key.remove(storage_key);
         }
 
         if has {
@@ -632,7 +632,7 @@ impl CacheStorageThreadFactory for CacheStorageThreadHandle {
             .name("CacheStorageThread".to_owned())
             .spawn(move || {
                 let engine = MemCacheStorageEngine {
-                    caches_by_origin: Default::default(),
+                    caches_by_storage_key: Default::default(),
                     caches: HashMap::new(),
                     next_cache_id: 0,
                     events: events_sender,
@@ -696,11 +696,13 @@ where
             };
             match message {
                 CacheStorageThreadMessage::CachesForMatch {
-                    origin,
+                    storage_key,
                     cache_name,
                     callback,
                 } => {
-                    let result = self.engine.caches_for_match(&origin, cache_name.as_deref());
+                    let result = self
+                        .engine
+                        .caches_for_match(&storage_key, cache_name.as_deref());
                     if callback
                         .send(result.map_err(|error| format!("{error:?}")))
                         .is_err()
@@ -709,14 +711,14 @@ where
                     }
                 },
                 CacheStorageThreadMessage::HasCache {
-                    origin,
+                    storage_key,
                     cache_name,
                     proxy: _,
                     callback,
                 } => {
                     // <https://w3c.github.io/ServiceWorker/#cache-storage-has>
                     // Step 2: Run the following substeps in parallel:
-                    let result = self.engine.has_cache(&origin, &cache_name);
+                    let result = self.engine.has_cache(&storage_key, &cache_name);
                     if callback
                         .send(CacheStorageThreadResponse::HasCacheResult(
                             result.map_err(|e| format!("{:?}", e)),
@@ -727,14 +729,14 @@ where
                     }
                 },
                 CacheStorageThreadMessage::OpenCache {
-                    origin,
+                    storage_key,
                     cache_name,
                     proxy,
                     callback,
                 } => {
                     // <https://w3c.github.io/ServiceWorker/#cache-storage-open>
                     // Step 2: Run the following substeps in parallel:
-                    let result = self.engine.open_cache(origin, cache_name, &proxy);
+                    let result = self.engine.open_cache(storage_key, cache_name, &proxy);
                     if callback
                         .send(CacheStorageThreadResponse::OpenCacheResult(
                             result.map_err(|e| format!("{:?}", e)),
@@ -744,10 +746,13 @@ where
                         error!("Failed to send response to script for OpenCache message.");
                     }
                 },
-                CacheStorageThreadMessage::CacheNames { origin, callback } => {
+                CacheStorageThreadMessage::CacheNames {
+                    storage_key,
+                    callback,
+                } => {
                     // <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
                     // Step 2: Run the following substeps in parallel:
-                    let names = self.engine.cache_names(&origin);
+                    let names = self.engine.cache_names(&storage_key);
                     if callback
                         .send(CacheStorageThreadResponse::CacheNames(names))
                         .is_err()
@@ -756,16 +761,14 @@ where
                     }
                 },
                 CacheStorageThreadMessage::DeleteCache {
-                    origin,
+                    storage_key,
                     cache_name,
                     proxy,
                     callback,
                 } => {
                     // <https://w3c.github.io/ServiceWorker/#cache-storage-delete>
                     // Step 2.3: Run the following substeps in parallel:
-                    let result = self
-                        .engine
-                        .delete_cache(origin.clone(), &cache_name, &proxy);
+                    let result = self.engine.delete_cache(&storage_key, &cache_name, &proxy);
                     if callback
                         .send(CacheStorageThreadResponse::DeleteCacheResult(
                             result.map_err(|e| format!("{:?}", e)),

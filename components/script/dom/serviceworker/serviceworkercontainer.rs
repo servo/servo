@@ -17,7 +17,8 @@ use servo_constellation_traits::{
     Job, JobError, JobResult, JobResultValue, JobType, ScriptToConstellationMessage,
     ServiceWorkerAlgorithm, ServiceWorkerAlgorithmResult, ServiceWorkerRegistrationInfo,
 };
-use servo_url::{ImmutableOrigin, ServoUrl};
+use servo_url::ServoUrl;
+use storage_traits::client_storage::StorageKey;
 
 use crate::dom::bindings::codegen::Bindings::ServiceWorkerContainerBinding::{
     RegistrationOptions, ServiceWorkerContainerMethods,
@@ -283,7 +284,7 @@ impl ServiceWorkerContainer {
     pub(crate) fn create_and_schedule_unregister_job(
         &self,
         cx: &mut JSContext,
-        storage_key: ImmutableOrigin,
+        storage_key: StorageKey,
         scope: ServoUrl,
         script_url: ServoUrl,
         promise: &RootedPromise,

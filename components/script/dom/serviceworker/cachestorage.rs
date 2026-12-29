@@ -13,11 +13,10 @@ use js::rust::HandleValue;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use script_bindings::root::{Dom, DomRoot};
 use servo_base::generic_channel::{GenericCallback, GenericSend};
-use servo_url::ImmutableOrigin;
 use storage_traits::cache_storage::{
     CacheHandle, CacheHandles, CacheStorageThreadMessage, CacheStorageThreadResponse,
 };
-use storage_traits::client_storage::{StorageIdentifier, StorageProxyMap, StorageType};
+use storage_traits::client_storage::{StorageIdentifier, StorageKey, StorageProxyMap, StorageType};
 
 use crate::dom::bindings::codegen::Bindings::CacheBinding::CacheMethods;
 use crate::dom::bindings::codegen::Bindings::CacheStorageBinding::CacheStorageMethods;
@@ -319,12 +318,12 @@ impl CacheStorage {
 /// <https://w3c.github.io/ServiceWorker/#relevant-name-to-cache-map>
 fn relevant_name_to_cache_map(
     global: &GlobalScope,
-) -> Result<(ImmutableOrigin, StorageProxyMap), Error> {
+) -> Result<(StorageKey, StorageProxyMap), Error> {
     // The relevant name to cache map for a CacheStorage object
     // is the name to cache map associated with the result of
     // running obtain a local storage bottle map with
     // the object’s relevant settings object and "caches".
-    let origin = global
+    let storage_key = global
         .obtain_storage_key()
         .ok_or_else(|| Error::Security(Some(STORAGE_KEY_ERROR.to_owned())))?;
     let handle = global.storage_threads().client_storage_handle();
@@ -332,7 +331,7 @@ fn relevant_name_to_cache_map(
         .obtain_a_storage_bottle_map(
             StorageType::Local,
             global.webview_id(),
-            origin.clone(),
+            storage_key.clone(),
             StorageIdentifier::Caches,
         )
         .recv();
@@ -341,7 +340,7 @@ fn relevant_name_to_cache_map(
             "Could not obtain a local storage bottle map.".to_string(),
         )));
     };
-    Ok((origin, proxy_map))
+    Ok((storage_key, proxy_map))
 }
 
 impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
@@ -354,7 +353,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
     ) -> RootedPromise {
         let global = self.global();
         let promise = Promise::new_in_realm(cx);
-        let Some(origin) = global.obtain_storage_key() else {
+        let Some(storage_key) = global.obtain_storage_key() else {
             promise.reject_error(cx, Error::Security(Some(STORAGE_KEY_ERROR.to_owned())));
             return promise;
         };
@@ -417,7 +416,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
             global
                 .storage_threads()
                 .send(CacheStorageThreadMessage::CachesForMatch {
-                    origin,
+                    storage_key,
                     cache_name,
                     callback,
                 })
@@ -436,7 +435,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         let promise = Promise::new(cx, &global);
 
         // Step 2: Run the following substeps in parallel:
-        let (origin, proxy_map) = match relevant_name_to_cache_map(&global) {
+        let (storage_key, proxy_map) = match relevant_name_to_cache_map(&global) {
             Ok(result) => result,
             Err(err) => {
                 promise.reject_error(cx, err);
@@ -446,7 +445,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::HasCache {
-                origin,
+                storage_key,
                 cache_name: cache_name.to_code_units(cx),
                 proxy: proxy_map,
                 callback: self.get_or_setup_callback(),
@@ -474,7 +473,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         let promise = Promise::new(cx, &global);
 
         // Step 2: Run the following substeps in parallel:
-        let (origin, proxy_map) = match relevant_name_to_cache_map(&global) {
+        let (storage_key, proxy_map) = match relevant_name_to_cache_map(&global) {
             Ok(result) => result,
             Err(err) => {
                 promise.reject_error(cx, err);
@@ -484,7 +483,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::OpenCache {
-                origin,
+                storage_key,
                 cache_name: cache_name.to_code_units(cx),
                 proxy: proxy_map,
                 callback: self.get_or_setup_callback(),
@@ -520,7 +519,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         let promise = Promise::new(cx, &global);
 
         // Step 3: Run the following substeps in parallel:
-        let (origin, proxy_map) = match relevant_name_to_cache_map(&global) {
+        let (storage_key, proxy_map) = match relevant_name_to_cache_map(&global) {
             Ok(result) => result,
             Err(err) => {
                 promise.reject_error(cx, err);
@@ -530,7 +529,7 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::DeleteCache {
-                origin,
+                storage_key,
                 cache_name: cache_name.to_code_units(cx),
                 proxy: proxy_map,
                 callback: self.get_or_setup_callback(),
@@ -560,14 +559,17 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         let promise = Promise::new(cx, &global);
 
         // Step 2: Run the following substeps in parallel:
-        let Some(origin) = global.obtain_storage_key() else {
+        let Some(storage_key) = global.obtain_storage_key() else {
             promise.reject_error(cx, Error::Security(Some(STORAGE_KEY_ERROR.to_owned())));
             return promise;
         };
         let callback = self.get_or_setup_callback();
         if global
             .storage_threads()
-            .send(CacheStorageThreadMessage::CacheNames { origin, callback })
+            .send(CacheStorageThreadMessage::CacheNames {
+                storage_key,
+                callback,
+            })
             .is_err()
         {
             promise.reject_error(

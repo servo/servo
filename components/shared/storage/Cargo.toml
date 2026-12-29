@@ -20,6 +20,7 @@ net_traits = { workspace = true }
 profile_traits = { workspace = true }
 serde = { workspace = true, features = ["rc"] }
 servo-base = { workspace = true }
+servo-config = { workspace = true }
 servo-url = { workspace = true }
 uuid = { workspace = true, features = ["serde"] }
 vedro-types = { workspace = true, features = ["serde"] }
