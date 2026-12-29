@@ -339,6 +339,7 @@ fn safely_convert_null_to_string(cx: &JSContext, str_: HandleString) -> DOMStrin
     .unwrap_or_default()
 }
 
+/// <https://html.spec.whatwg.org/multipage/#hostgetcodeforeval(argument)>
 #[expect(unsafe_code)]
 unsafe extern "C" fn code_for_eval_gets(
     cx: *mut RawJSContext,
@@ -353,15 +354,18 @@ unsafe extern "C" fn code_for_eval_gets(
         )
     };
     let cx = &mut cx;
+    // Step 1. If argument is a TrustedScript object, then return argument's data.
     if let Ok(trusted_script) = root_from_handleobject::<TrustedScript>(cx, code) {
         let script_str = trusted_script.data().str();
         let s = js::conversions::Utf8Chars::from(&*script_str);
         let new_string = unsafe { JS_NewStringCopyUTF8N(cx, &*s as *const _) };
         code_for_eval.set(new_string);
     }
+    // Step 2. Otherwise, return no-code.
     true
 }
 
+/// <https://html.spec.whatwg.org/multipage/#hostensurecancompilestrings(realm,-parameterstrings,-bodystring,-codestring,-compilationtype,-parameterargs,-bodyarg)>
 #[expect(unsafe_code)]
 unsafe extern "C" fn content_security_policy_allows(
     cx: *mut RawJSContext,
@@ -432,6 +436,8 @@ unsafe extern "C" fn content_security_policy_allows(
                     let code_string = safely_convert_null_to_string(cx, code_string);
                     let body_string = safely_convert_null_to_string(cx, body_string);
 
+                    // Step 1. Perform ? EnsureCSPDoesNotBlockStringCompilation(realm, parameterStrings,
+                    // bodyString, codeString, compilationType, parameterArgs, bodyArg). [CSP]
                     TrustedScript::can_compile_string_with_trusted_type(
                         cx,
                         &global,

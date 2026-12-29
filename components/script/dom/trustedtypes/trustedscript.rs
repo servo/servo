@@ -90,46 +90,40 @@ impl TrustedScript {
         };
         // Step 2.2. Let isTrusted be true if bodyArg implements TrustedScript,
         // and false otherwise.
-        let mut is_trusted = match TrustedTypePolicyFactory::is_trusted_script(cx, body_arg) {
+        let is_trusted = match TrustedTypePolicyFactory::is_trusted_script(cx, body_arg) {
             // Step 2.3. If isTrusted is true then:
             Ok(trusted_script) => {
-                // Step 2.3.1. If bodyString is not equal to bodyArg’s data, set isTrusted to false.
-                *body_string == trusted_script.data
+                // Step 2.3.1. Assert: bodyString is equal to bodyArg’s data.
+                assert!(*body_string == trusted_script.data);
+                // Step 2.3.2. Assert: parameterArgs’ size is equal to parameterStrings’ size.
+                assert!(parameter_args.len() == parameter_strings.len());
+                // Step 2.3.3. For each index of the range 0 to parameterArgs’ size:
+                let mut is_trusted = true;
+                for index in 0..parameter_args.len() {
+                    // Step 2.3.3.1. Let arg be parameterArgs[index].
+                    match &parameter_args[index] {
+                        // Step 2.3.3.2. If arg implements TrustedScript, then:
+                        TrustedScriptOrString::TrustedScript(trusted_script) => {
+                            // Step 2.3.3.2.1. Assert: parameterStrings[index] is equal to arg’s data.
+                            assert!(*parameter_strings[index] == trusted_script.data);
+                        },
+                        // Step 2.3.3.3. Otherwise, set isTrusted to false.
+                        TrustedScriptOrString::String(_) => {
+                            is_trusted = false;
+                            break;
+                        },
+                    }
+                }
+                is_trusted
             },
             _ => false,
         };
-        // Step 2.4. If isTrusted is true, then:
-        if is_trusted {
-            // Step 2.4.1. Assert: parameterArgs’ [list/size=] is equal to [parameterStrings]' size.
-            assert!(parameter_args.len() == parameter_strings.len());
-            // Step 2.4.2. For each index of the range 0 to |parameterArgs]' [list/size=]:
-            for index in 0..parameter_args.len() {
-                // Step 2.4.2.1. Let arg be parameterArgs[index].
-                match &parameter_args[index] {
-                    // Step 2.4.2.2. If arg implements TrustedScript, then:
-                    TrustedScriptOrString::TrustedScript(trusted_script) => {
-                        // Step 2.4.2.2.1. if parameterStrings[index] is not equal to arg’s data,
-                        // set isTrusted to false.
-                        if *parameter_strings[index] != *trusted_script.data() {
-                            is_trusted = false;
-                        }
-                    },
-                    // Step 2.4.2.3. Otherwise, set isTrusted to false.
-                    TrustedScriptOrString::String(_) => {
-                        is_trusted = false;
-                    },
-                }
-            }
-        }
-        // Step 2.5. Let sourceToValidate be a new TrustedScript object created in realm
-        // whose data is set to codeString if isTrusted is true, and codeString otherwise.
         let source_string = if is_trusted {
-            // We don't need to call the compliant string algorithm, as it would immediately
-            // unroll the type as allowed by copying the data. This allows us to skip creating
-            // the DOM object.
+            // Step 1. Let sourceString be codeString.
             code_string
         } else {
-            // Step 2.6. Let sourceString be the result of executing the
+            // Step 2.4. If isTrusted is false, then:
+            // Step 2.4.1. Set sourceString be the result of executing the
             // Get Trusted Type compliant string algorithm, with TrustedScript, realm,
             // sourceToValidate, compilationSink, and 'script'.
             match TrustedScript::get_trusted_type_compliant_string(
@@ -138,12 +132,12 @@ impl TrustedScript {
                 TrustedScriptOrString::String(code_string.clone()),
                 compilation_sink,
             ) {
-                // Step 2.7. If the algorithm throws an error, throw an EvalError.
+                // Step 2.4.2. If the algorithm throws an error, throw an EvalError.
                 Err(_) => {
                     return false;
                 },
                 Ok(source_string) => {
-                    // Step 2.8. If sourceString is not equal to codeString, throw an EvalError.
+                    // Step 2.4.3. If sourceString is not equal to codeString, throw an EvalError.
                     if source_string != code_string {
                         return false;
                     }
