@@ -1289,7 +1289,7 @@ impl WebGLImpl {
             WebGLCommand::ReadPixels(rect, format, pixel_type, ref sender) => {
                 let len =
                     read_pixels_bytes_per_pixel(format, pixel_type) * rect.size.area() as usize;
-                let mut pixels = vec![0; len];
+                let mut pixels = GenericSharedMemory::from_byte(0, len);
                 unsafe {
                     // We don't want any alignment padding on pixel rows.
                     gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
@@ -1300,16 +1300,14 @@ impl WebGLImpl {
                         rect.size.height as i32,
                         format,
                         pixel_type,
-                        glow::PixelPackData::Slice(Some(&mut pixels)),
+                        glow::PixelPackData::Slice(Some(pixels.deref_mut())),
                     )
                 };
                 let alpha_mode = match (attributes.alpha, attributes.premultiplied_alpha) {
                     (true, premultiplied) => SnapshotAlphaMode::Transparent { premultiplied },
                     (false, _) => SnapshotAlphaMode::Opaque,
                 };
-                sender
-                    .send((GenericSharedMemory::from_vec(pixels), alpha_mode))
-                    .unwrap();
+                sender.send((pixels, alpha_mode)).unwrap();
             },
             WebGLCommand::ReadPixelsPP(rect, format, pixel_type, offset) => unsafe {
                 gl.read_pixels(
