@@ -322,7 +322,7 @@ function createGetAllRequest(
   }
   // `getAll()` and `getAllKeys()` use optional arguments.  Omit the
   // optional arguments when undefined.
-  if (options && options.count) {
+  if (options && 'count' in options) {
     return queryTarget[getAllFunctionName](options.query, options.count);
   }
   if (options && options.query !== undefined) {
