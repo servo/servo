@@ -70,3 +70,34 @@ promise_test(async t => {
   assert_equals(createdDB.objectStoreNames.length, 1, "created object store correctly");
   assert_equals(createdDB.objectStoreNames.item(0), "should-be-created");
 });
+
+promise_test(async t => {
+  await promiseForRequest(t, indexedDB.deleteDatabase("terminated-upgrade-db"));
+
+  const script = `
+    const openReq = indexedDB.open("terminated-upgrade-db", 1);
+    openReq.onupgradeneeded = (event) => {
+      event.target.result.createObjectStore("should-not-be-created");
+      postMessage("upgrading");
+      // Keep the upgradeneeded handler running until the parent terminates the
+      // worker. An asynchronous wait would allow the upgrade transaction to
+      // auto-commit. Atomics.wait() would require shared memory, which may be
+      // disabled or not supported.
+      while (true) {}
+    };
+  `;
+  const url = URL.createObjectURL(new Blob([script]));
+  const worker = new Worker(url);
+  await new Promise(resolve => { worker.onmessage = resolve; });
+  URL.revokeObjectURL(url);
+  worker.terminate();
+
+  t.add_cleanup(() => { indexedDB.deleteDatabase("terminated-upgrade-db"); });
+  const createdDB = await migrateNamedDatabase(t, "terminated-upgrade-db", 1, (db) => {
+    assert_equals(db.objectStoreNames.length, 0, "DB should have been empty");
+    db.createObjectStore("should-be-created");
+  });
+
+  assert_equals(createdDB.objectStoreNames.length, 1, "created object store correctly");
+  assert_equals(createdDB.objectStoreNames.item(0), "should-be-created");
+}, "An upgrade is aborted if its worker is terminated in the upgradeneeded handler");
