@@ -148,6 +148,7 @@ use crate::dom::bindings::structuredclone;
 use crate::dom::bindings::trace::{CustomTraceable, HashMapTracedValues, JSTraceable};
 use crate::dom::bindings::utils::GlobalStaticData;
 use crate::dom::bindings::weakref::DOMTracker;
+use crate::navigation::snapshot_source_snapshot_params;
 #[cfg(feature = "bluetooth")]
 use crate::dom::bluetooth::BluetoothExtraPermissionData;
 use crate::dom::closewatchermanager::CloseWatcherManager;
@@ -1603,15 +1604,26 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
     /// <https://html.spec.whatwg.org/multipage/#dom-window-close>
     fn Close(&self, cx: &mut JSContext) {
         // Step 1. Let thisTraversable be this's navigable.
-        let window_proxy = match self.window_proxy.get() {
-            Some(proxy) => proxy,
-            // Step 2. If thisTraversable is not a top-level traversable, then return.
-            None => return,
+        let Some(window_proxy) = self.window_proxy.get() else {
+            return;
         };
+        // Step 2. If thisTraversable is not a top-level traversable, then return.
+        if !window_proxy.is_top_level() {
+            return;
+        }
         // Step 3. If thisTraversable's is closing is true, then return.
         if window_proxy.is_closing() {
             return;
         }
+        // Step 4. Let incumbentGlobal be the incumbent global object.
+        let Some(incumbent_global) = GlobalScope::incumbent() else {
+            return;
+        };
+        // Step 5. Let incumbentNavigable be incumbentGlobal's navigable.
+        let incumbent_window = incumbent_global.as_window();
+        let Some(incumbent_navigable) = incumbent_window.window_proxy.get() else {
+            return;
+        };
         // Note: check the length of the "session history", as opposed to the joint session history?
         // see https://github.com/whatwg/html/issues/3734
         if let Ok(history_length) = self.History(cx).GetLength() {
@@ -1627,10 +1639,19 @@ impl WindowMethods<crate::DomTypeHolder> for Window {
                 is_created_by_web_content ||
                 pref!(dom_allow_scripts_to_close_windows);
 
-            // TODO: rest of Step 3:
-            // Is the incumbent settings object's responsible browsing context familiar with current?
-            // Is the incumbent settings object's responsible browsing context allowed to navigate current?
-            if is_script_closable {
+            let incumbent_document = incumbent_window.Document();
+            let source_snapshot_params = snapshot_source_snapshot_params(Some(&incumbent_document));
+
+            // Step 6. If thisTraversable is script-closable, incumbentNavigable's active browsing
+            // context is familiar with thisTraversable's active browsing context, and
+            // incumbentNavigable is allowed by sandboxing to navigate thisTraversable given
+            // incumbentSourceSnapshotParams:
+            let is_allowed_to_close = is_script_closable &&
+                incumbent_navigable.is_familiar_with(&window_proxy) &&
+                source_snapshot_params
+                    .allowed_by_sandbox_to_navigate(&incumbent_navigable, &window_proxy);
+
+            if is_allowed_to_close {
                 // Step 6.1. Set thisTraversable's is closing to true.
                 window_proxy.close();
 
