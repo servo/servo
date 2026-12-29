@@ -66,4 +66,7 @@ interface XRSession : EventTarget {
   // Hit Test Module
   // Methods
   Promise<XRHitTestSource> requestHitTestSource(XRHitTestOptionsInit options);
+
+  // Layers Module
+  readonly attribute unsigned long maxRenderLayers;
 };

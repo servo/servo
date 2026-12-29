@@ -86,3 +86,9 @@ enum XRLayerLayout {
   "stereo-left-right",
   "stereo-top-bottom"
 };
+
+enum XRLayerQuality {
+  "default",
+  "text-optimized",
+  "graphics-optimized"
+};
