@@ -334,7 +334,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
         // workaround until execute_async supports ObjectStoreOrIndex as source.
         IDBRequest::execute_async(
             cx,
-            &self.effective_object_store(),
+            &*self.effective_object_store(),
             |callback| {
                 AsyncOperation::ReadOnly(AsyncReadOnlyOperation::Iterate {
                     callback,
@@ -428,7 +428,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
         // workaround until execute_async supports ObjectStoreOrIndex as source.
         IDBRequest::execute_async(
             cx,
-            &self.effective_object_store(),
+            &*self.effective_object_store(),
             |callback| {
                 AsyncOperation::ReadOnly(AsyncReadOnlyOperation::Iterate {
                     callback,
@@ -574,7 +574,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
         // workaround until execute_async supports ObjectStoreOrIndex as source.
         IDBRequest::execute_async(
             cx,
-            &self.effective_object_store(),
+            &*self.effective_object_store(),
             |callback| {
                 AsyncOperation::ReadOnly(AsyncReadOnlyOperation::Iterate {
                     callback,
@@ -659,6 +659,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
             }
         }
 
+        let index_keys = effective_object_store.index_keys(cx, cloned_js_value.handle());
         let cloned_value = structuredclone::write(cx, cloned_js_value.handle(), None)?;
         let Ok(serialized_value) = postcard::to_stdvec(&cloned_value) else {
             return Err(Error::InvalidState(Some(
@@ -672,7 +673,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
         // with this and operation.
         IDBRequest::execute_async(
             cx,
-            &effective_object_store,
+            self,
             |callback| {
                 AsyncOperation::ReadWrite(AsyncReadWriteOperation::PutItem {
                     callback,
@@ -680,6 +681,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
                     value: serialized_value,
                     should_overwrite: true,
                     key_generator_current_number: None,
+                    index_keys,
                 })
             },
             None,
@@ -728,7 +730,7 @@ impl IDBCursorMethods<crate::DomTypeHolder> for IDBCursor {
 
         IDBRequest::execute_async(
             cx,
-            &effective_object_store,
+            self,
             |callback| {
                 AsyncOperation::ReadWrite(AsyncReadWriteOperation::RemoveItem {
                     callback,
