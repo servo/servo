@@ -625,7 +625,6 @@ pub enum SyncOperation {
     AbortPendingUpgrades {
         pending_upgrades: HashMap<String, HashSet<Uuid>>,
         origin: ImmutableOrigin,
-        proxy_map: StorageProxyMap,
     },
 
     NotifyEndOfVersionChange {
