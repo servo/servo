@@ -396,6 +396,7 @@ class Descriptor(DescriptorProvider):
             "NamedSetter": None,
             "NamedDeleter": None,
             "Stringifier": None,
+            "LegacyCaller": None,
         }
 
         self.hasDefaultToJSON = False
@@ -406,11 +407,17 @@ class Descriptor(DescriptorProvider):
 
         # Since stringifiers go on the prototype, we only need to worry
         # about our own stringifier, not those of our ancestor interfaces.
+        # Also check that the LegacyCaller (if present) is identifierless and not overloaded.
         for m in self.interface.members:
             if m.isMethod() and m.isStringifier():
                 addOperation("Stringifier", m)
             if m.isMethod() and m.isDefaultToJSON():
                 self.hasDefaultToJSON = True
+            if m.isMethod() and m.isLegacycaller():
+                if not m.isIdentifierLess():
+                    raise TypeError(f"We don't support legacycaller with identifier.\n{m.location}")
+                if len(m.signatures()) != 1:
+                    raise TypeError(f"We don't support overloaded legacycaller.\n{m.location}")
 
         if self.concrete:
             iface: IDLInterfaceOrNamespace | None = self.interface
@@ -418,6 +425,13 @@ class Descriptor(DescriptorProvider):
                 for m in iface.members:
                     if not m.isMethod():
                         continue
+
+                    if m.isLegacycaller():
+                        if iface != self.interface:
+                            raise TypeError(
+                                f"We don't support legacycaller on non-leaf interface {iface}.\n{iface.location}"
+                            )
+                        addOperation("LegacyCaller", m)
 
                     def addIndexedOrNamedOperation(operation: str, m: IDLMethod) -> None:
                         if not self.isGlobal():

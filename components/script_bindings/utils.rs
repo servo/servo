@@ -220,6 +220,22 @@ pub fn get_array_index_from_id(id: HandleId) -> Option<u32> {
     }*/
 }
 
+/// Check if a string is an array index as defined by the ECMAScript standard.
+pub fn get_array_index_from_str(s: &str) -> Option<u32> {
+    let s: Vec<u16> = s.encode_utf16().collect();
+    let Ok(s_len) = s.len().try_into() else {
+        return None;
+    };
+    let mut i = 0;
+    unsafe {
+        if js::jsapi::StringIsArrayIndex1(s.as_ptr(), s_len, &mut i) {
+            Some(i)
+        } else {
+            None
+        }
+    }
+}
+
 /// Find the enum equivelent of a string given by `v` in `pairs`.
 /// Returns `Err(())` on JSAPI failure (there is a pending exception), and
 /// `Ok((None, value))` if there was no matching string.

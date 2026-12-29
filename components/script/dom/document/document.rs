@@ -180,6 +180,7 @@ use crate::dom::focusevent::FocusEvent;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::hashchangeevent::HashChangeEvent;
 use crate::dom::history::History;
+use crate::dom::html::htmlallcollection::HTMLAllCollection;
 use crate::dom::html::htmlanchorelement::HTMLAnchorElement;
 use crate::dom::html::htmlbaseelement::HTMLBaseElement;
 use crate::dom::html::htmlcollection::{CollectionFilter, HTMLCollection};
@@ -849,6 +850,9 @@ pub(crate) struct Document {
     /// <https://html.spec.whatwg.org/multipage/#concept-settings-object-module-map>
     #[ignore_malloc_size_of = "mozjs"]
     module_map: DomRefCell<HashMapTracedValues<ModuleRequest, ModuleStatus>>,
+
+    /// returned by document.all
+    html_all_collection: MutNullableDom<HTMLAllCollection>,
 }
 
 impl Document {
@@ -4643,6 +4647,7 @@ impl Document {
             window_detached: Default::default(),
             live_ranges: Default::default(),
             module_map: Default::default(),
+            html_all_collection: Default::default(),
         }
     }
 
@@ -7797,6 +7802,14 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
 
     fn Timeline(&self) -> DomRoot<DocumentTimeline> {
         self.timeline.as_rooted()
+    }
+
+    fn All(&self, cx: &mut JSContext) -> DomRoot<HTMLAllCollection> {
+        self.html_all_collection.or_init(|| {
+            let inner =
+                HTMLCollection::new_with_filter_fn(cx, &self.window, self.upcast(), |_, _| true);
+            HTMLAllCollection::new(cx, &*self.global(), &*inner)
+        })
     }
 }
 

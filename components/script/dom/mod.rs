@@ -276,6 +276,7 @@ pub(crate) mod globalscope;
 pub(crate) use self::globalscope::*;
 pub(crate) mod html;
 pub(crate) use self::html::*;
+pub(crate) mod htmlallcollection;
 pub(crate) mod indexeddb;
 pub(crate) use self::indexeddb::*;
 pub(crate) mod intersectionobserver;

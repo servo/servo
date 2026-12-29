@@ -2,12 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-use std::ffi::c_char;
+use std::ffi::{c_char, c_uint};
 use std::ptr;
 
 use js::jsapi::{
     GCContext, Handle, JSAtomState, JSCLASS_RESERVED_SLOTS_SHIFT, JSClass, JSClassOps, JSContext,
-    JSObject, JSTracer, MutableHandleIdVector, PropertyKey,
+    JSObject, JSTracer, MutableHandleIdVector, PropertyKey, Value,
 };
 use js::{JSCLASS_IS_DOMJSCLASS, JSCLASS_RESERVED_SLOTS_MASK};
 
@@ -34,6 +34,7 @@ pub(crate) struct InitClassOpsConfig {
     pub(crate) may_resolve_hook:
         Option<unsafe extern "C" fn(*const JSAtomState, PropertyKey, *mut JSObject) -> bool>,
     pub(crate) finalize_hook: unsafe extern "C" fn(*mut GCContext, *mut JSObject),
+    pub(crate) call_hook: Option<unsafe extern "C" fn(*mut JSContext, c_uint, *mut Value) -> bool>,
     pub(crate) trace_hook: unsafe extern "C" fn(*mut JSTracer, *mut JSObject),
 }
 
@@ -58,7 +59,7 @@ pub(crate) fn init_domjs_class(
         resolve: js_class_config.resolve_hook,
         mayResolve: js_class_config.may_resolve_hook,
         finalize: Some(js_class_config.finalize_hook),
-        call: None,
+        call: js_class_config.call_hook,
         construct: None,
         trace: Some(js_class_config.trace_hook),
     });

@@ -96,6 +96,7 @@ ALLOWED_WARNING_LIST = [
 ALLOWED_WARNINGS = f"#![allow({','.join(ALLOWED_WARNING_LIST)})]\n\n"
 
 FINALIZE_HOOK_NAME = "_finalize"
+LEGACYCALLER_HOOK_NAME = "_legacycaller"
 TRACE_HOOK_NAME = "_trace"
 CONSTRUCT_HOOK_NAME = "_constructor"
 HASINSTANCE_HOOK_NAME = "_hasInstance"
@@ -2736,6 +2737,7 @@ class CGDOMJSClass(CGThing):
             "resolveHook": "None",
             "mayResolveHook": "None",
             "slots": slots,
+            "callHook": "None",
             "traceHook": f"{TRACE_HOOK_NAME}::<D>",
         }
         if self.descriptor.isGlobal():
@@ -2750,6 +2752,8 @@ class CGDOMJSClass(CGThing):
                 args["resolveHook"] = "Some(resolve_global)"
                 args["mayResolveHook"] = "Some(may_resolve_global)"
             args["traceHook"] = "js::jsapi::JS_GlobalObjectTraceHook"
+        if any(m.isMethod() and m.isLegacycaller() for m in self.descriptor.interface.members):
+            args["callHook"] = f"Some({LEGACYCALLER_HOOK_NAME}::<D>)"
         return f"""
 static CLASS_OPS: ThreadUnsafeOnceLock<JSClassOps> = ThreadUnsafeOnceLock::new();
 pub static Class: ThreadUnsafeOnceLock<DOMJSClass> = ThreadUnsafeOnceLock::new();
@@ -2760,7 +2764,8 @@ pub(crate) fn init_domjs_class<D: DomTypes>() {{
             resolve_hook: {args["resolveHook"]},
             may_resolve_hook: {args["mayResolveHook"]},
             finalize_hook: {args["finalizeHook"]},
-            trace_hook: {args["traceHook"]}
+            trace_hook: {args["traceHook"]},
+            call_hook: {args["callHook"]}
             }};
     let domjs_class_config = crate::init::DomJSClassConfig {{
         name: {args["name"]},
@@ -4341,6 +4346,12 @@ class CGDefineProxyHandler(CGAbstractMethod):
         ):
             getOwnEnumerablePropertyKeys = "getOwnEnumerablePropertyKeys::<D>"
 
+        call = None
+        isCallable = None
+        if self.descriptor.operations[CGClassLegacyCallHook.operation_name] is not None:
+            call = "Some(call::<D>)"
+            isCallable = "Some(isCallable)"
+
         return CGGeneric(f"""
 init_proxy_handler_dom_class::<D>();
 
@@ -4360,7 +4371,7 @@ let traps = ProxyTraps {{
     has: None,
     get: Some(get::<D>),
     set: {customSet},
-    call: None,
+    call: {call},
     construct: None,
     hasOwn: Some(hasOwn::<D>),
     getOwnEnumerablePropertyKeys: Some({getOwnEnumerablePropertyKeys}),
@@ -4373,7 +4384,7 @@ let traps = ProxyTraps {{
     trace: Some({TRACE_HOOK_NAME}::<D>),
     finalize: Some({FINALIZE_HOOK_NAME}::<D>),
     objectMoved: None,
-    isCallable: None,
+    isCallable: {isCallable},
     isConstructor: None,
 }};
 
@@ -7584,6 +7595,86 @@ class CGDOMJSProxyHandler_getPrototype(CGAbstractExternMethod):
         return CGGeneric(self.getBody())
 
 
+class CGDOMJSProxyHandler_call(CGAbstractExternMethod):
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [
+            Argument("*mut RawJSContext", "cx"),
+            Argument("RawHandleObject", "proxy"),
+            Argument("*const CallArgs", "args"),
+        ]
+        CGAbstractExternMethod.__init__(self, descriptor, "call", "bool", args, templateArgs=["D: DomTypes"])
+
+    def definition_body(self) -> CGThing:
+        preamble = dedent("""
+            let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
+            let cx = &mut cx;
+        """)
+        return CGList(
+            [
+                CGGeneric(preamble),
+                CGGeneric(
+                    dedent(
+                        f"""
+                ForwardToNative(cx, Some({LEGACYCALLER_HOOK_NAME}::<D>), args)
+            """
+                    )
+                ),
+            ]
+        )
+
+
+class CGDOMJSProxyHandler_isCallable(CGAbstractExternMethod):
+    def __init__(self, descriptor: Descriptor) -> None:
+        CGAbstractExternMethod.__init__(self, descriptor, "isCallable", "bool", [Argument("*mut JSObject", "proxy")])
+
+    def definition_body(self) -> CGThing:
+        return CGGeneric(
+            dedent(
+                """
+            return true;
+        """
+            )
+        )
+
+
+class CGClassLegacyCallHook(CGAbstractExternMethod):
+    """
+    A hook to make the object callable.
+    """
+
+    operation_name = "LegacyCaller"
+    fn_name = "LegacyCall"
+
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [Argument("*mut RawJSContext", "cx"), Argument("u32", "argc"), Argument("*mut JSVal", "vp")]
+        name = LEGACYCALLER_HOOK_NAME
+        CGAbstractExternMethod.__init__(self, descriptor, name, "bool", args, templateArgs=["D: DomTypes"])
+        self._legacycaller = descriptor.operations[self.operation_name]
+
+    def define(self) -> str:
+        if self._legacycaller is None:
+            return ""
+        return CGAbstractExternMethod.define(self)
+
+    def definition_body(self) -> CGThing:
+        preamble = dedent(f"""
+            let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
+            let cx = &mut cx;
+            let args = CallArgs::from_vp(vp, argc);
+            // actually, should be named `callee`; CGMethodCall currently has `this` as the default receiver name
+            let this = native_from_object_static::<{self.descriptor.concreteType}>(JS_CALLEE(cx.raw_cx(), vp).to_object()).unwrap();
+        """)
+        return CGList([CGGeneric(preamble), self.generate_code()])
+
+    def generate_code(self) -> CGThing:
+        name = self._legacycaller.identifier.name
+        nativeName = MakeNativeName(self.descriptor.binaryNameFor(name, False))
+        return CGWrapper(
+            CGMethodCall([], nativeName, False, self.descriptor, self._legacycaller),
+            pre=f"let this = &*(this as *const {self.descriptor.concreteType});\n",
+        )
+
+
 class CGDOMJSProxyHandler_className(CGAbstractExternMethod):
     def __init__(self, descriptor: Descriptor) -> None:
         args = [Argument("*mut RawJSContext", "cx"), Argument("RawHandleObject", "proxy")]
@@ -7881,6 +7972,10 @@ class CGInterfaceTrait(CGThing):
 
             if descriptor.proxy or descriptor.isGlobal():
                 for name, operation in descriptor.operations.items():
+                    if name == CGClassLegacyCallHook.operation_name:
+                        # handled separately
+                        continue
+
                     if not operation or operation.isStringifier():
                         continue
 
@@ -7906,6 +8001,19 @@ class CGInterfaceTrait(CGThing):
                         arguments = method_arguments(descriptor, rettype, arguments, context=context)
                     rettype = return_type(descriptor, rettype, infallible)
                     yield name, arguments, rettype, False
+
+            legacy_caller_operation = descriptor.operations.get(CGClassLegacyCallHook.operation_name)
+            if legacy_caller_operation is not None:
+                assert len(legacy_caller_operation.signatures()) == 1
+                rettype, arguments = legacy_caller_operation.signatures()[0]
+
+                infallible = "infallible" in descriptor.getExtendedAttributes(legacy_caller_operation)
+                name = CGClassLegacyCallHook.fn_name
+
+                context = descriptor.contextForMember(legacy_caller_operation, name, MethodType.Normal)
+                arguments = method_arguments(descriptor, rettype, arguments, context=context)
+                rettype = return_type(descriptor, rettype, infallible)
+                yield name, arguments, rettype, False
 
         def fmt(arguments: list[tuple[str, str]], leadingComma: bool = True) -> str:
             prefix = "" if not leadingComma else ", "
@@ -8060,23 +8168,26 @@ class CGDescriptor(CGThing):
 
         defaultToJSONMethod = None
         unscopableNames = []
+        # unconditionally add LegacyCallHook, like Gecko does
+        cgThings.append(CGClassLegacyCallHook(descriptor))
         for m in descriptor.interface.members:
-            if m.isMethod() and (not m.isIdentifierLess() or m == descriptor.operations["Stringifier"]):
-                if m.getExtendedAttribute("Unscopable"):
-                    assert not m.isStatic()
-                    unscopableNames.append(m.identifier.name)
-                if m.isDefaultToJSON():
-                    defaultToJSONMethod = m
-                elif m.isStatic():
-                    assert descriptor.interface.hasInterfaceObject()
-                    cgThings.append(CGStaticMethod(descriptor, m))
-                    if m.returnsPromise():
-                        cgThings.append(CGStaticMethodJitinfo(m))
-                elif not descriptor.interface.isCallback():
-                    cgThings.append(CGSpecializedMethod(descriptor, m))
-                    if m.returnsPromise():
-                        cgThings.append(CGMethodPromiseWrapper(descriptor, m))
-                    cgThings.append(CGMemberJITInfo(descriptor, m))
+            if m.isMethod():
+                if not m.isIdentifierLess() or m == descriptor.operations["Stringifier"]:
+                    if m.getExtendedAttribute("Unscopable"):
+                        assert not m.isStatic()
+                        unscopableNames.append(m.identifier.name)
+                    if m.isDefaultToJSON():
+                        defaultToJSONMethod = m
+                    elif m.isStatic():
+                        assert descriptor.interface.hasInterfaceObject()
+                        cgThings.append(CGStaticMethod(descriptor, m))
+                        if m.returnsPromise():
+                            cgThings.append(CGStaticMethodJitinfo(m))
+                    elif not descriptor.interface.isCallback():
+                        cgThings.append(CGSpecializedMethod(descriptor, m))
+                        if m.returnsPromise():
+                            cgThings.append(CGMethodPromiseWrapper(descriptor, m))
+                        cgThings.append(CGMemberJITInfo(descriptor, m))
             elif m.isAttr():
                 if m.type.isObservableArray():
                     cgThings.append(CGObservableArrayProxyHandlerGenerator(descriptor, m))
@@ -8166,6 +8277,10 @@ class CGDescriptor(CGThing):
 
                 if descriptor.isMaybeCrossOriginObject():
                     cgThings.append(CGDOMJSProxyHandler_getPrototype(descriptor))
+
+                if descriptor.operations[CGClassLegacyCallHook.operation_name] is not None:
+                    cgThings.append(CGDOMJSProxyHandler_isCallable(descriptor))
+                    cgThings.append(CGDOMJSProxyHandler_call(descriptor))
 
                 # cgThings.append(CGDOMJSProxyHandler(descriptor))
                 # cgThings.append(CGIsMethod(descriptor))
