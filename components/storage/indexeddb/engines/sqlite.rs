@@ -132,7 +132,8 @@ impl SqliteEngine {
         let (condition, params) = range_to_condition(store.id, key_range);
         connection
             .prepare(&format!(
-                "SELECT object_store_id, key, data FROM object_data WHERE {condition} LIMIT 1"
+                "SELECT object_store_id, key, data FROM object_data \
+                 WHERE {condition} ORDER BY key ASC LIMIT 1"
             ))?
             .query_one(params_from_iter(params), |row| {
                 object_data_model::Model::try_from(row)
@@ -166,7 +167,8 @@ impl SqliteEngine {
         // A negative limit means no limit.
         params.push(Value::from(count.map_or(-1, i64::from)));
         let mut stmt = connection.prepare(&format!(
-            "SELECT object_store_id, key, data FROM object_data WHERE {condition} LIMIT ?"
+            "SELECT object_store_id, key, data FROM object_data \
+             WHERE {condition} ORDER BY key ASC LIMIT ?"
         ))?;
         let models = stmt
             .query_and_then(params_from_iter(params), |row| {
@@ -1357,6 +1359,39 @@ mod tests {
         assert_eq!(amount, 1);
         remove.1.recv().unwrap().unwrap();
         clear.1.recv().unwrap().unwrap();
+    }
+
+    #[test]
+    fn test_key_range_reads() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        super::create::create_tables(&connection).unwrap();
+        SqliteEngine::create_store(&connection, "store", None, false).unwrap();
+        let store = SqliteEngine::object_store_by_name(&connection, "store").unwrap();
+        for key in [3_u8, 1, 4, 2] {
+            SqliteEngine::put_item(
+                &connection,
+                store.clone(),
+                IndexedDBKeyType::Number(f64::from(key)),
+                vec![key],
+                false,
+                None,
+            )
+            .unwrap();
+        }
+
+        // Make sure the queries don't rely on SQLite's default scan order.
+        connection
+            .pragma_update(None, "reverse_unordered_selects", true)
+            .unwrap();
+        let range = IndexedDBKeyRange::lower_bound(IndexedDBKeyType::Number(1.0), true);
+        assert_eq!(
+            SqliteEngine::get_item(&connection, store.clone(), range.clone()).unwrap(),
+            Some(vec![2])
+        );
+        assert_eq!(
+            SqliteEngine::get_all_items(&connection, store, range, Some(2)).unwrap(),
+            vec![vec![2], vec![3]]
+        );
     }
 
     #[test]
