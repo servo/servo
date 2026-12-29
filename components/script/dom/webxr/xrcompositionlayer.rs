@@ -66,11 +66,10 @@ impl XRCompositionLayer {
 
     /// <https://immersive-web.github.io/layers/#destroy-the-resources-for-a-layer>
     fn destroy_resources(&self) {
-        // - To destroy the resources for a layer with an XRCompositionLayer layer, the user agent MUST run the following steps:
-        // - 1. For each opaque texture in any of layer’s colorTextures, depthStencilTextures,
-        //      or motionVectorTextures arrays that exist, mark the texture for deletion
-        //      as though deleteTexture had been called with the texture on layer’s context.
-        //      This is an internal user-agent operation and MUST NOT generate an INVALID_OPERATION error.
+        // - Step 1. For each opaque texture in any of layer’s colorTextures, depthStencilTextures,
+        // or motionVectorTextures arrays that exist, mark the texture for deletion
+        // as though deleteTexture had been called with the texture on layer’s context.
+        // This is an internal user-agent operation and MUST NOT generate an INVALID_OPERATION error.
         if let Some(layer_id) = self.xr_layer.layer_id() {
             self.xr_layer.session().with_session(|s| {
                 s.destroy_layer(self.xr_layer.context_id().into(), layer_id);
@@ -78,27 +77,27 @@ impl XRCompositionLayer {
         }
 
         // TODO: Implement remaining steps once XRProjectionLayer is fully implemented
-        // - 2. If layer is an XRProjectionLayer:
+        // - Step 2. If layer is an XRProjectionLayer:
         if let Some(_projection_layer) = self.downcast::<XRProjectionLayer>() {
-            // - 2.1 If layer’s colorTextures for secondary views is not null,
-            //       for each opaque texture in that array, mark the texture for deletion in the same manner.
+            // - Step 2.1. If layer’s colorTextures for secondary views is not null,
+            // for each opaque texture in that array, mark the texture for deletion in the same manner.
 
-            // - 2.2 If layer’s depthStencilTextures for secondary views is not null,
-            //       for each opaque texture in that array, mark the texture for deletion in the same manner.
+            // - Step 2.2. If layer’s depthStencilTextures for secondary views is not null,
+            // for each opaque texture in that array, mark the texture for deletion in the same manner.
         }
 
-        // - 3. If layer has a colorTextures array, set it to an empty array.
+        // - Step 3. If layer has a colorTextures array, set it to an empty array.
 
-        // - 4. If layer has a depthStencilTextures array, set it to an empty array.
+        // - Step 4. If layer has a depthStencilTextures array, set it to an empty array.
 
-        // - 5. If layer has a motionVectorTextures array, set it to an empty array.
+        // - Step 5. If layer has a motionVectorTextures array, set it to an empty array.
 
-        // - 6. If layer is an XRProjectionLayer, set its colorTextures for secondary views
-        //      and depthStencilTextures for secondary views to empty arrays.
+        // - Step 6. If layer is an XRProjectionLayer, set its colorTextures for secondary views
+        // and depthStencilTextures for secondary views to empty arrays.
 
-        // - 7. For each of layer’s underlying resources, once all GPU work queued
-        //      before the resource was invalidated has completed and the XR Compositor
-        //      no longer accesses the resource, the user agent MAY physically release it.
+        // - Step 7. For each of layer’s underlying resources, once all GPU work queued
+        // before the resource was invalidated has completed and the XR Compositor
+        // no longer accesses the resource, the user agent MAY physically release it.
     }
 }
 
@@ -168,39 +167,39 @@ impl XRCompositionLayerMethods<crate::DomTypeHolder> for XRCompositionLayer {
 
     /// <https://immersive-web.github.io/layers/#dom-xrcompositionlayer-destroy>
     fn Destroy(&self, cx: &mut JSContext) {
-        // - 1. If layer’s destroyed is true, return.
+        // - Step 1. If layer’s destroyed is true, return.
         if self.destroyed.get() {
             return;
         }
-        // - 2. Set layer’s destroyed to true.
+        // - Step 2. Set layer’s destroyed to true.
         self.destroyed.set(true);
-        // - 3. Run destroy the resources for a layer with layer.
+        // - Step 3. Run destroy the resources for a layer with layer.
         self.destroy_resources();
-        // - 4. Let session be layer’s session.
+        // - Step 4. Let session be layer’s session.
         let session = self.xr_layer.session();
 
-        // - 5. If session’s pending render state is null:
+        // - Step 5. If session’s pending render state is null:
         if session.pending_render_state().is_none() {
-            // - 5.1. If session’s active render state’s layers does not contain layer, return.
+            // - Step 5.1. If session’s active render state’s layers does not contain layer, return.
             if !session.active_render_state().has_layer(&self.xr_layer) {
                 return;
             }
-            // - 5.2. Set session’s pending render state to a copy of session’s active render state.
+            // - Step 5.2. Set session’s pending render state to a copy of session’s active render state.
             session.set_pending_render_state(session.active_render_state().clone_object(cx));
         }
 
-        // - 6. Let state be session’s pending render state.
+        // - Step 6. Let state be session’s pending render state.
         let state = session
             .pending_render_state()
             .expect("Failed to retrieve pending render state!");
 
-        // - 7. If state’s layers is null or does not contain layer, return.
+        // - Step 7. If state’s layers is null or does not contain layer, return.
         if !state.has_layer(&self.xr_layer) {
             return;
         }
 
-        // - 8. Set state’s layers to a new frozen array containing,
-        //      in order, each entry in state’s layers other than layer.
+        // - Step 8. Set state’s layers to a new frozen array containing, in order,
+        // each entry in state’s layers other than layer.
         state.remove_layer(cx, &self.xr_layer);
     }
 }
