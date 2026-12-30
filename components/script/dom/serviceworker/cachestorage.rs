@@ -4,27 +4,134 @@
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
+use js::realm::CurrentRealm;
+use js::rust::HandleValue;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
-use script_bindings::root::DomRoot;
+use script_bindings::root::{Dom, DomRoot};
 use servo_base::generic_channel::{GenericCallback, GenericSend};
 use servo_url::ImmutableOrigin;
-use storage_traits::cache_storage::{CacheStorageThreadMessage, CacheStorageThreadResponse};
+use storage_traits::cache_storage::{
+    CacheHandle, CacheHandles, CacheStorageThreadMessage, CacheStorageThreadResponse,
+};
 use storage_traits::client_storage::{StorageIdentifier, StorageProxyMap, StorageType};
 
+use crate::dom::bindings::codegen::Bindings::CacheBinding::CacheMethods;
 use crate::dom::bindings::codegen::Bindings::CacheStorageBinding::CacheStorageMethods;
+use crate::dom::bindings::codegen::GenericBindings::CacheBinding::CacheQueryOptions;
+use crate::dom::bindings::codegen::GenericBindings::CacheStorageBinding::MultiCacheQueryOptions;
+use crate::dom::bindings::codegen::UnionTypes::RequestOrUSVString;
 use crate::dom::bindings::error::Error;
-use crate::dom::bindings::refcounted::Trusted;
+use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
 use crate::dom::bindings::reflector::DomGlobal;
-use crate::dom::bindings::str::{BorrowedDOMString, CodeUnits};
+use crate::dom::bindings::str::{BorrowedDOMString, CodeUnits, USVString};
+use crate::dom::fetch::request::Request;
 use crate::dom::globalscope::GlobalScope;
-use crate::dom::serviceworker::cache::Cache;
+use crate::dom::promisenativehandler::{Callback, PromiseNativeHandler};
+use crate::dom::serviceworker::cache::{Cache, DefaultRejectionHandler};
 use crate::dom::{Promise, RootedPromise, TracedPromise};
 use crate::realms::enter_auto_realm;
 
 const STORAGE_KEY_ERROR: &str = "Cannot obtain a storage key for CacheStorage.";
+
+#[derive(JSTraceable, MallocSizeOf)]
+enum MatchRequest {
+    Request(Trusted<Request>),
+    USVString(USVString),
+}
+
+impl MatchRequest {
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
+    fn match_cache(
+        &self,
+        cx: &mut CurrentRealm,
+        global: &GlobalScope,
+        handle: CacheHandle,
+        options: &CacheQueryOptions,
+    ) -> RootedPromise {
+        let request = match self {
+            Self::Request(request) => RequestOrUSVString::Request(request.root()),
+            Self::USVString(url) => RequestOrUSVString::USVString(url.clone()),
+        };
+        Cache::new(cx, global, handle).Match(cx, request, options)
+    }
+
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
+    fn match_caches(
+        self,
+        cx: &mut CurrentRealm,
+        global: &GlobalScope,
+        caches: CacheHandles,
+        options: CacheQueryOptions,
+        result: &RootedPromise,
+    ) {
+        // Step 2.1: Let promise be a promise resolved with undefined.
+        if caches.count == 0 {
+            result.resolve_native(cx, &());
+            return;
+        }
+        let settings = result.global();
+        let mut promise = Promise::new_resolved(cx, &settings, ());
+        let request = Rc::new(self);
+        // Step 2.2: For each cacheName → cache of the relevant name to cache map:
+        for (index, handle) in caches.iter().enumerate() {
+            // Step 2.2.1: Set promise to the result of reacting to itself with a fulfillment
+            // handler that, when called with argument response, performs the following substeps:
+            let next = if index + 1 == caches.count {
+                result.clone()
+            } else {
+                Promise::new_in_realm(cx)
+            };
+            let handler = PromiseNativeHandler::new(
+                cx,
+                &settings,
+                Some(Box::new(CacheStorageMatchFulfillmentHandler {
+                    result: next.to_traced(),
+                    global: Dom::from_ref(global),
+                    handle,
+                    request: Rc::clone(&request),
+                    options,
+                })),
+                Some(Box::new(DefaultRejectionHandler(next.to_traced()))),
+            );
+            promise.append_native_handler(cx, &handler);
+            promise = next;
+        }
+    }
+}
+
+#[derive(JSTraceable, MallocSizeOf)]
+#[cfg_attr(crown, crown::unrooted_must_root_lint::must_root)]
+struct CacheStorageMatchFulfillmentHandler {
+    result: TracedPromise,
+    global: Dom<GlobalScope>,
+    #[no_trace]
+    handle: CacheHandle,
+    #[conditional_malloc_size_of]
+    request: Rc<MatchRequest>,
+    options: CacheQueryOptions,
+}
+
+impl Callback for CacheStorageMatchFulfillmentHandler {
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
+    fn callback(&self, cx: &mut CurrentRealm, response: HandleValue) {
+        // Step 2.2.1.1: If response is not undefined, return response.
+        if !response.get().is_undefined() {
+            self.result.resolve_native(cx, &response);
+            return;
+        }
+        // Step 2.2.1.2: Return the result of running the algorithm specified in match(request,
+        // options) method of Cache interface with request and options as the arguments (providing
+        // cache as thisArgument to the \[[Call]] internal method of match(request, options).)
+        let result = self
+            .request
+            .match_cache(cx, &self.global, self.handle.clone(), &self.options);
+        self.result.resolve_native(cx, &result);
+    }
+}
 
 /// <https://w3c.github.io/ServiceWorker/#cachestorage>
 #[dom_struct]
@@ -238,6 +345,89 @@ fn relevant_name_to_cache_map(
 }
 
 impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
+    /// <https://w3c.github.io/ServiceWorker/#cache-storage-match>
+    fn Match(
+        &self,
+        cx: &mut CurrentRealm,
+        request: RequestOrUSVString,
+        options: &MultiCacheQueryOptions,
+    ) -> RootedPromise {
+        let global = self.global();
+        let promise = Promise::new_in_realm(cx);
+        let Some(origin) = global.obtain_storage_key() else {
+            promise.reject_error(cx, Error::Security(Some(STORAGE_KEY_ERROR.to_owned())));
+            return promise;
+        };
+        let request = match request {
+            RequestOrUSVString::Request(request) => MatchRequest::Request(Trusted::new(&*request)),
+            RequestOrUSVString::USVString(url) => MatchRequest::USVString(url),
+        };
+
+        // Step 1: If options["cacheName"] exists, then:
+        let cache_name = options.cacheName.as_ref().map(|name| name.0.clone());
+        let named = cache_name.is_some();
+        let options = options.parent;
+        // Step 1.1: Return a new promise promise and run the following substeps in parallel:
+        let task_source = promise
+            .global()
+            .task_manager()
+            .dom_manipulation_task_source()
+            .to_sendable();
+        let mut pending = Some((
+            TrustedPromise::new(&promise),
+            Trusted::new(&*global),
+            request,
+        ));
+        let callback = GenericCallback::<Result<CacheHandles, String>>::new(move |message| {
+            let Some((promise, global, request)) = pending.take() else {
+                return;
+            };
+            task_source.queue(task!(cache_storage_match: move |cx| {
+                let promise = promise.root(cx);
+                let caches = match message.map_err(|error| error.to_string()).flatten() {
+                    Ok(caches) => caches,
+                    Err(error) => {
+                        promise.reject_error(cx, Error::Operation(Some(error)));
+                        return;
+                    },
+                };
+                let global = global.root();
+                let mut realm = enter_auto_realm(cx, &*promise.global());
+                let cx = &mut realm.current_realm();
+                if named {
+                    if let Some(handle) = caches.iter().next() {
+                        // Step 1.1.1.1.1: Resolve promise with the result of running the algorithm
+                        // specified in match(request, options) method of Cache interface with request
+                        // and options (providing cache as thisArgument to the \[[Call]] internal
+                        // method of match(request, options).)
+                        let result = request.match_cache(cx, &global, handle, &options);
+                        promise.resolve_native(cx, &result);
+                        // Step 1.1.1.1.2: Abort these steps.
+                        return;
+                    }
+                    // Step 1.1.2: Resolve promise with undefined.
+                    promise.resolve_native(cx, &());
+                    return;
+                }
+                // Step 2: Else:
+                request.match_caches(cx, &global, caches, options, &promise);
+            }));
+        });
+        if let Err(error) = callback.and_then(|callback| {
+            global
+                .storage_threads()
+                .send(CacheStorageThreadMessage::CachesForMatch {
+                    origin,
+                    cache_name,
+                    callback,
+                })
+        }) {
+            promise.reject_error(cx, Error::Operation(Some(error.to_string())));
+        }
+        // Step 2.3: Return promise.
+        promise
+    }
+
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     fn Has(&self, cx: &mut JSContext, cache_name: BorrowedDOMString<'_>) -> RootedPromise {
         let global = self.global();
