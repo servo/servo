@@ -74,12 +74,13 @@ async function setScrollTop(target, scrollTop) {
     }, "*");
 
     await new Promise(resolve => {
-      window.addEventListener("message", event => {
-        if (event.data.msgName === "scrollEnd" && event.data.source === target)
-          resolve();
-
-      }, { once: true })
-    })
+      window.addEventListener("message", function onScrollEnd(event) {
+        if (event.data.msgName !== "scrollEnd" || event.data.source !== target)
+          return;
+        window.removeEventListener("message", onScrollEnd);
+        resolve();
+      });
+    });
   }
 
   // Wait for IntersectionObserver notifications to be generated.
