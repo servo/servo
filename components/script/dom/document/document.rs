@@ -7808,7 +7808,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
         self.html_all_collection.or_init(|| {
             let inner =
                 HTMLCollection::new_with_filter_fn(cx, &self.window, self.upcast(), |_, _| true);
-            HTMLAllCollection::new(cx, &*self.global(), &*inner)
+            HTMLAllCollection::new(cx, &self.global(), &inner)
         })
     }
 }

@@ -105,6 +105,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
             .elements_iter(cx.no_gc())
             .filter(|elem| getter.filter(elem, root))
             .peekable();
+        #[allow(clippy::question_mark)]
         if filter.peek().is_none() {
             return None;
         }
@@ -129,10 +130,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         cx: &mut JSContext,
         name_or_index: Option<DOMString>,
     ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
-        let Some(name_or_index) = name_or_index else {
-            return None;
-        };
-
+        let name_or_index = name_or_index?;
         if let Some(index) = get_array_index_from_str(name_or_index.str().as_ref()) {
             return self
                 .IndexedGetter(cx, index)
