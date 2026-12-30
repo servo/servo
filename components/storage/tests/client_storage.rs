@@ -258,25 +258,30 @@ fn test_local_persistence_and_estimate() {
         origin.clone(),
     );
 
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.persisted(origin.clone(), cb).unwrap();
-    assert!(!rx.recv().unwrap().unwrap());
+    let connection = connect(&handle, origin);
+    let persisted = |expected: bool| {
+        let response = storage_manager_request(&connection, StorageManagerRequest::Persisted);
+        assert!(matches!(
+            response.recv().unwrap(),
+            Ok(StorageManagerResponse::Persisted(Ok(value))) if value == expected
+        ));
+    };
+    let persist = |permission_granted: bool, expected: bool| {
+        let response = storage_manager_request(
+            &connection,
+            StorageManagerRequest::Persist { permission_granted },
+        );
+        assert!(matches!(
+            response.recv().unwrap(),
+            Ok(StorageManagerResponse::Persist(Ok(value))) if value == expected
+        ));
+    };
 
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.persist(origin.clone(), false, cb).unwrap();
-    assert!(!rx.recv().unwrap().unwrap());
-
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.persisted(origin.clone(), cb).unwrap();
-    assert!(!rx.recv().unwrap().unwrap());
-
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.persist(origin.clone(), true, cb).unwrap();
-    assert!(rx.recv().unwrap().unwrap());
-
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.persisted(origin.clone(), cb).unwrap();
-    assert!(rx.recv().unwrap().unwrap());
+    persisted(false);
+    persist(false, false);
+    persisted(false);
+    persist(true, true);
+    persisted(true);
 
     let (path, _created) = handle
         .create_database(storage_proxy_map.bottle_id, "estimate".to_string())
@@ -286,32 +291,12 @@ fn test_local_persistence_and_estimate() {
     let payload = vec![0x5a; 8192];
     std::fs::write(path.join("payload.bin"), &payload).unwrap();
 
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.estimate(origin, cb).unwrap();
-    let (usage, quota) = rx.recv().unwrap().unwrap();
+    let response = storage_manager_request(&connection, StorageManagerRequest::Estimate);
+    let Ok(StorageManagerResponse::Estimate(Ok((usage, quota)))) = response.recv().unwrap() else {
+        panic!("Estimate should succeed");
+    };
     assert!(usage >= payload.len() as u64);
     assert!(quota > usage);
-}
-
-#[test]
-fn test_storage_manager_operations_fail_for_opaque_origins() {
-    install_test_namespace();
-    let storage_directory = DataDirectory::temporary_with_fallback(None);
-    let handle: ClientStorageThreadHandle = ClientStorageThreadFactory::new(&storage_directory);
-
-    let origin = ServoUrl::parse("data:text/plain,hello").unwrap().origin();
-
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.persisted(origin.clone(), cb).unwrap();
-    assert!(rx.recv().unwrap().is_err());
-
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.persist(origin.clone(), true, cb).unwrap();
-    assert!(rx.recv().unwrap().is_err());
-
-    let (cb, rx) = GenericCallback::new_blocking().unwrap();
-    handle.estimate(origin, cb).unwrap();
-    assert!(rx.recv().unwrap().is_err());
 }
 
 fn start_thread(storage_directory: &DataDirectory) -> ClientStorageThreadHandle {

@@ -994,9 +994,9 @@ impl OpenRequest {
         }
     }
 
-    /// Abort the open request,
-    /// optionally returning a version to revert to.
-    fn abort(&self) -> Option<VersionUpgrade> {
+    /// Abort the open request, optionally returning the upgrade to revert,
+    /// and the storage bottle of the database.
+    fn abort(&mut self) -> Option<(VersionUpgrade, StorageProxyMap)> {
         match self {
             OpenRequest::Open {
                 sender,
@@ -1007,7 +1007,7 @@ impl OpenRequest {
                 pending_versionchange: _,
                 pending_upgrade,
                 id,
-                proxy_map: _,
+                proxy_map,
             } => {
                 if sender
                     .send(ConnectionMsg::AbortError {
@@ -1018,7 +1018,9 @@ impl OpenRequest {
                 {
                     error!("Failed to send ConnectionMsg::Connection to script.");
                 };
-                pending_upgrade.clone()
+                pending_upgrade
+                    .take()
+                    .map(|upgrade| (upgrade, proxy_map.clone()))
             },
             OpenRequest::Delete {
                 sender,
@@ -1037,7 +1039,7 @@ impl OpenRequest {
     }
 }
 
-#[derive(Clone, MallocSizeOf)]
+#[derive(MallocSizeOf)]
 struct VersionUpgrade {
     old: u64,
     new: u64,
@@ -1332,7 +1334,7 @@ impl IndexedDBManager {
             return;
         }
 
-        let (request_id, proxy_map) = {
+        let request_id = {
             let Some(queue) = self.connection_queues.get_mut(&key) else {
                 return debug_assert!(false, "A connection queue should exist.");
             };
@@ -1342,7 +1344,6 @@ impl IndexedDBManager {
             let OpenRequest::Open {
                 pending_upgrade: Some(pending_upgrade),
                 id,
-                proxy_map,
                 ..
             } = front
             else {
@@ -1351,10 +1352,10 @@ impl IndexedDBManager {
             if pending_upgrade.transaction != txn {
                 return;
             }
-            (*id, (*proxy_map).clone())
+            *id
         };
 
-        self.abort_pending_upgrade(name, request_id, origin, &proxy_map);
+        self.abort_pending_upgrade(name, request_id, origin);
     }
 
     /// Run the next open request in the queue.
@@ -1478,13 +1479,7 @@ impl IndexedDBManager {
 
     /// Aborting the current upgrade for an origin.
     /// <https://w3c.github.io/IndexedDB/#abort-an-upgrade-transaction>
-    fn abort_pending_upgrade(
-        &mut self,
-        name: String,
-        id: Uuid,
-        origin: ImmutableOrigin,
-        proxy_map: &StorageProxyMap,
-    ) {
+    fn abort_pending_upgrade(&mut self, name: String, id: Uuid, origin: ImmutableOrigin) {
         let key = IndexedDBDescription { name, origin };
         let upgrade = {
             let Some(queue) = self.connection_queues.get_mut(&key) else {
@@ -1493,7 +1488,7 @@ impl IndexedDBManager {
                     "There should be a connection queue for the aborted upgrade."
                 );
             };
-            let Some(open_request) = queue.pop_front() else {
+            let Some(mut open_request) = queue.pop_front() else {
                 return debug_assert!(false, "There should be an open request to upgrade.");
             };
             if open_request.get_id() != id {
@@ -1504,8 +1499,8 @@ impl IndexedDBManager {
             }
             open_request.abort()
         };
-        if let Some(upgrade) = upgrade {
-            self.revert_aborted_upgrade(&key, &upgrade, proxy_map);
+        if let Some((upgrade, proxy_map)) = upgrade {
+            self.revert_aborted_upgrade(&key, &upgrade, &proxy_map);
         }
 
         self.remove_connection(&key, &id);
@@ -1520,10 +1515,9 @@ impl IndexedDBManager {
         &mut self,
         pending_upgrades: HashMap<String, HashSet<Uuid>>,
         origin: ImmutableOrigin,
-        proxy_map: StorageProxyMap,
     ) {
         for (name, ids) in pending_upgrades.into_iter() {
-            let mut upgrade_to_revert: Option<VersionUpgrade> = None;
+            let mut upgrade_to_revert = None;
             let key = IndexedDBDescription {
                 name: name.clone(),
                 origin: origin.clone(),
@@ -1557,7 +1551,7 @@ impl IndexedDBManager {
                 }
                 (front_removed, !is_empty)
             };
-            if let Some(upgrade) = upgrade_to_revert {
+            if let Some((upgrade, proxy_map)) = upgrade_to_revert {
                 self.revert_aborted_upgrade(&key, &upgrade, &proxy_map);
             }
             if front_removed && queue_has_remaining {
@@ -2299,9 +2293,8 @@ impl IndexedDBManager {
             SyncOperation::AbortPendingUpgrades {
                 pending_upgrades,
                 origin,
-                proxy_map,
             } => {
-                self.abort_pending_upgrades(pending_upgrades, origin, proxy_map);
+                self.abort_pending_upgrades(pending_upgrades, origin);
             },
             SyncOperation::DeleteDatabase(callback, origin, db_name, proxy_map, id) => {
                 let idb_description = IndexedDBDescription {

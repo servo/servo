@@ -1122,11 +1122,11 @@ impl WebGLImpl {
             WebGLCommand::BlendFuncSeparate(src_rgb, dest_rgb, src_alpha, dest_alpha) => unsafe {
                 gl.blend_func_separate(src_rgb, dest_rgb, src_alpha, dest_alpha)
             },
-            WebGLCommand::BufferData(buffer_type, ref receiver, usage) => unsafe {
-                gl.buffer_data_u8_slice(buffer_type, &receiver.recv().unwrap(), usage)
+            WebGLCommand::BufferData(buffer_type, ref buffer, usage) => unsafe {
+                gl.buffer_data_u8_slice(buffer_type, buffer, usage)
             },
-            WebGLCommand::BufferSubData(buffer_type, offset, ref receiver) => unsafe {
-                gl.buffer_sub_data_u8_slice(buffer_type, offset as i32, &receiver.recv().unwrap())
+            WebGLCommand::BufferSubData(buffer_type, offset, ref buffer) => unsafe {
+                gl.buffer_sub_data_u8_slice(buffer_type, offset as i32, buffer)
             },
             WebGLCommand::CopyBufferSubData(src, dst, src_offset, dst_offset, size) => {
                 unsafe {
@@ -1289,7 +1289,7 @@ impl WebGLImpl {
             WebGLCommand::ReadPixels(rect, format, pixel_type, ref sender) => {
                 let len =
                     read_pixels_bytes_per_pixel(format, pixel_type) * rect.size.area() as usize;
-                let mut pixels = vec![0; len];
+                let mut pixels = GenericSharedMemory::from_byte(0, len);
                 unsafe {
                     // We don't want any alignment padding on pixel rows.
                     gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
@@ -1300,16 +1300,14 @@ impl WebGLImpl {
                         rect.size.height as i32,
                         format,
                         pixel_type,
-                        glow::PixelPackData::Slice(Some(&mut pixels)),
+                        glow::PixelPackData::Slice(Some(pixels.deref_mut())),
                     )
                 };
                 let alpha_mode = match (attributes.alpha, attributes.premultiplied_alpha) {
                     (true, premultiplied) => SnapshotAlphaMode::Transparent { premultiplied },
                     (false, _) => SnapshotAlphaMode::Opaque,
                 };
-                sender
-                    .send((GenericSharedMemory::from_vec(pixels), alpha_mode))
-                    .unwrap();
+                sender.send((pixels, alpha_mode)).unwrap();
             },
             WebGLCommand::ReadPixelsPP(rect, format, pixel_type, offset) => unsafe {
                 gl.read_pixels(

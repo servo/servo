@@ -14,6 +14,7 @@ use itertools::Either;
 use log::{debug, error};
 use malloc_size_of_derive::MallocSizeOf;
 use servo_base::text::Utf32CodeUnits;
+use skrifa::GlyphId;
 
 use crate::{GlyphShapingResult, ShapedGlyph, ShapingOptions};
 
@@ -39,7 +40,7 @@ impl GlyphEntry {
         assert!(is_simple_glyph_id(id));
         assert!(is_simple_advance(advance));
 
-        let id_mask = id;
+        let id_mask = id.to_u32();
         let Au(advance) = advance;
         let advance_mask = (advance as u32) << GLYPH_ADVANCE_SHIFT;
 
@@ -52,11 +53,7 @@ impl GlyphEntry {
     }
 }
 
-/// The id of a particular glyph within a font
-pub(crate) type GlyphId = u32;
-
 // TODO: make this more type-safe.
-
 const FLAG_CHAR_IS_WORD_SEPARATOR: u32 = 0x40000000;
 const FLAG_IS_SIMPLE_GLYPH: u32 = 0x80000000;
 
@@ -72,7 +69,7 @@ const GLYPH_ID_MASK: u32 = 0x0000FFFF;
 // unicode char.
 
 fn is_simple_glyph_id(id: GlyphId) -> bool {
-    (id & GLYPH_ID_MASK) == id
+    (id.to_u32() & GLYPH_ID_MASK) == id.to_u32()
 }
 
 fn is_simple_advance(advance: Au) -> bool {
@@ -92,7 +89,7 @@ impl GlyphEntry {
 
     #[inline]
     fn id(&self) -> GlyphId {
-        self.value & GLYPH_ID_MASK
+        GlyphId::from(self.value & GLYPH_ID_MASK)
     }
 
     /// True if the original character was a word separator. These include spaces
@@ -128,7 +125,7 @@ impl GlyphEntry {
 #[derive(Clone, MallocSizeOf)]
 pub struct DetailedGlyphEntry {
     /// The id of the this glyph within the font.
-    id: u32,
+    id: GlyphId,
     /// The advance that this glyphs needs ie the distance between where this
     /// glyph is painted and the next is painted.
     advance: Au,

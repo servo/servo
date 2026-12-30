@@ -86,3 +86,10 @@ enum XRLayerLayout {
   "stereo-left-right",
   "stereo-top-bottom"
 };
+
+// https://immersive-web.github.io/layers/#enumdef-xrlayerquality
+enum XRLayerQuality {
+  "default",
+  "text-optimized",
+  "graphics-optimized"
+};

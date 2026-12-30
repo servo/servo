@@ -15,13 +15,13 @@ use servo_arc::Arc as ServoArc;
 use servo_base::id::{AtomicOptionScrollTreeNodeId, ScrollTreeNodeId};
 use servo_base::print_tree::PrintTree;
 use servo_geometry::f32_rect_to_au_rect;
-use style::Zero;
 use style::computed_values::baseline_source::T as BaselineSource;
 use style::computed_values::border_collapse::T as BorderCollapse;
 use style::computed_values::overflow_x::T as ComputedOverflow;
 use style::logical_geometry::WritingMode;
 use style::properties::ComputedValues;
 use style::values::computed::OutlineStyle;
+use style::{Atom, Zero};
 
 use super::{BaseFragment, BaseFragmentInfo, CollapsedBlockMargins, Fragment, FragmentFlags};
 use crate::SharedStyle;
@@ -35,7 +35,6 @@ use crate::geom::{
 };
 use crate::style_ext::{ComputedValuesExt, PaddingBorderMargin};
 use crate::table::SpecificTableGridInfo;
-use crate::taffy::SpecificTaffyGridInfo;
 
 /// Describes how a [`BoxFragment`] paints its background.
 #[derive(Clone, MallocSizeOf)]
@@ -59,7 +58,8 @@ pub(crate) struct ExtraBackground {
 
 #[derive(Clone, Debug, MallocSizeOf)]
 pub(crate) enum SpecificLayoutInfo {
-    Grid(Box<SpecificTaffyGridInfo>),
+    Grid(Box<taffy::DetailedGridInfo<Atom>>),
+    GridLanes(Box<taffy::DetailedGridLanesInfo<Atom>>),
     TableCellWithCollapsedBorders,
     TableGridWithCollapsedBorders(Box<SpecificTableGridInfo>),
     TableWrapper,
@@ -587,35 +587,23 @@ impl BoxFragment {
     /// fragment for absolutely positioned boxes for which this fragment establishes a
     /// containing block.
     ///
-    /// - For grid containers: the grid area rectangle.
+    /// - For grid and grid lanes containers: the grid area rectangle.
     /// - For everything else: the padding box of the box that establishes the containing block.
     pub(crate) fn containing_block_rect_for_absolute(
         &self,
         item_style: &ComputedValues,
     ) -> PhysicalRect<Au> {
-        self.grid_info()
-            .map(|grid_info| {
+        self.specific_layout_info()
+            .and_then(|specific_layout_info| {
                 // Resolve the hoisted node's grid area from its own grid position styles
                 // into a rectangle in `Au` units relative to the container's content box.
-                grid_info.resolve_grid_area(self, item_style)
+                specific_layout_info.resolve_grid_area(self, item_style)
             })
             .unwrap_or_else(|| {
                 // Get the padding box of this fragment relative to the content box.
                 PhysicalRect::new(PhysicalPoint::origin(), self.content_rect().size)
                     .outer_rect(self.sides.padding)
             })
-    }
-
-    pub(crate) fn grid_info(&self) -> Option<AtomicRef<'_, SpecificTaffyGridInfo>> {
-        let rare_data = self.rare_data.get().map(|ref_cell| ref_cell.borrow());
-        rare_data.and_then(|rare_data| {
-            AtomicRef::filter_map(rare_data, |rare_data| {
-                match rare_data.specific_layout_info.as_ref() {
-                    Some(SpecificLayoutInfo::Grid(grid_info)) => Some(&**grid_info),
-                    _ => None,
-                }
-            })
-        })
     }
 }
 

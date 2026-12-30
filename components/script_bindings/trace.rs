@@ -89,6 +89,7 @@ macro_rules! unsafe_no_jsmanaged_fields(
 );
 
 unsafe_no_jsmanaged_fields!(USVString);
+unsafe_no_jsmanaged_fields!(crate::str::CodeUnits<std::sync::Arc<[u16]>>);
 unsafe_no_jsmanaged_fields!(Error);
 unsafe_no_jsmanaged_fields!(Box<dyn TaskBox>);
 

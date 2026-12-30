@@ -31,9 +31,7 @@ use std::path::PathBuf;
 
 use malloc_size_of_derive::MallocSizeOf;
 use serde::{Deserialize, Serialize};
-use servo_base::generic_channel::{
-    self, GenericCallback, GenericReceiver, GenericSender, SendResult,
-};
+use servo_base::generic_channel::{self, GenericCallback, GenericReceiver, GenericSender};
 use servo_base::id::WebViewId;
 use servo_url::ImmutableOrigin;
 pub use vedro_types::{BucketMode, StorageIdentifier, StorageType};
@@ -99,37 +97,6 @@ impl ClientStorageThreadHandle {
         };
         self.sender.send(message).unwrap();
         receiver
-    }
-
-    pub fn persisted(
-        &self,
-        origin: ImmutableOrigin,
-        sender: GenericCallback<Result<bool, String>>,
-    ) -> SendResult {
-        self.sender
-            .send(ClientStorageThreadMessage::Persisted { origin, sender })
-    }
-
-    pub fn persist(
-        &self,
-        origin: ImmutableOrigin,
-        permission_granted: bool,
-        sender: GenericCallback<Result<bool, String>>,
-    ) -> SendResult {
-        self.sender.send(ClientStorageThreadMessage::Persist {
-            origin,
-            permission_granted,
-            sender,
-        })
-    }
-
-    pub fn estimate(
-        &self,
-        origin: ImmutableOrigin,
-        sender: GenericCallback<Result<(u64, u64), String>>,
-    ) -> SendResult {
-        self.sender
-            .send(ClientStorageThreadMessage::Estimate { origin, sender })
     }
 }
 
@@ -224,19 +191,6 @@ pub enum ClientStorageThreadMessage {
         bottle_id: i64,
         name: String,
         sender: GenericSender<Result<(), String>>,
-    },
-    Persisted {
-        origin: ImmutableOrigin,
-        sender: GenericCallback<Result<bool, String>>,
-    },
-    Persist {
-        origin: ImmutableOrigin,
-        permission_granted: bool,
-        sender: GenericCallback<Result<bool, String>>,
-    },
-    Estimate {
-        origin: ImmutableOrigin,
-        sender: GenericCallback<Result<(u64, u64), String>>,
     },
     /// Sent after an authority, such as the constellation, approves
     /// `storage_key` for a new connection. Tests may send this directly.

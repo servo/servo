@@ -2476,7 +2476,7 @@ fn collect_glyphs(
         let glyph_offset = glyph.offset().unwrap_or(Point2D::zero());
         let point = baseline_origin + orientation.glyph_offset_to_physical(glyph_offset);
         let glyph_instance = GlyphInstance {
-            index: glyph.id(),
+            index: glyph.id().to_u32(),
             point: point.map(Au::to_f32_px).cast_unit(),
         };
         glyphs.push(glyph_instance);

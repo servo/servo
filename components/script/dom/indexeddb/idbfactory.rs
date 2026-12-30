@@ -493,8 +493,11 @@ impl IDBFactory {
     }
 
     pub(crate) fn abort_pending_upgrades_and_close_databases(&self) {
-        let global = self.global();
         let connections = self.connections.borrow();
+        if connections.is_empty() {
+            return;
+        }
+        let global = self.global();
         let pending_upgrades = connections
             .iter()
             .map(|(key, val)| {
@@ -502,18 +505,12 @@ impl IDBFactory {
                 (key.0.clone(), ids)
             })
             .collect();
-        let origin = global.origin().immutable().clone();
-        let Ok(proxy_map) = self.obtain_a_local_storage_bottle_map(&global, origin.clone()) else {
-            debug_assert!(false, "Failed to obtain a proxy map.");
-            return;
-        };
         if global
             .storage_threads()
             .send(IndexedDBThreadMsg::Sync(
                 SyncOperation::AbortPendingUpgrades {
                     pending_upgrades,
-                    origin,
-                    proxy_map,
+                    origin: global.origin().immutable().clone(),
                 },
             ))
             .is_err()

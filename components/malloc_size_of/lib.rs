@@ -1363,6 +1363,7 @@ malloc_size_of_is_0!(resvg::usvg::FontKey);
 // The Skrifa `Font` type isn't zero-sized, but it's opaque to us, so
 // we cannot effectively measure it.
 malloc_size_of_is_0!(skrifa::Font);
+malloc_size_of_is_0!(skrifa::GlyphId);
 malloc_size_of_is_0!(std::num::NonZeroU16);
 malloc_size_of_is_0!(std::num::NonZeroU32);
 malloc_size_of_is_0!(std::num::NonZeroU64);
@@ -1397,6 +1398,7 @@ malloc_size_of_is_0!(webrender_api::FontInstanceOptions);
 malloc_size_of_is_0!(taffy::Layout);
 malloc_size_of_is_0!(taffy::Baselines);
 malloc_size_of_is_0!(taffy::DetailedGridItemsInfo);
+malloc_size_of_is_0!(taffy::DetailedGridLanesItemInfo);
 impl<T> MallocSizeOf for taffy::Line<T>
 where
     T: MallocSizeOf,
@@ -1413,6 +1415,15 @@ where
         self.items.size_of(ops) +
             self.rows.positions.size_of(ops) +
             self.columns.positions.size_of(ops)
+    }
+}
+
+impl<T> MallocSizeOf for taffy::DetailedGridLanesInfo<T>
+where
+    T: MallocSizeOf + taffy::CheapCloneStr,
+{
+    fn size_of(&self, ops: &mut MallocSizeOfOps) -> usize {
+        self.items.size_of(ops) + self.tracks.positions.size_of(ops)
     }
 }
 

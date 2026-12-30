@@ -126,6 +126,14 @@ impl XRRenderState {
                     .all(|(sub_image, layer)| Some(sub_image.layer_id) == layer.layer_id())
         }
     }
+    pub(crate) fn has_layer(&self, layer: &XRLayer) -> bool {
+        self.layers.borrow().contains(&Dom::from_ref(layer))
+    }
+    pub(crate) fn remove_layer(&self, cx: &mut JSContext, layer: &XRLayer) {
+        self.layers
+            .safe_borrow_mut(cx)
+            .retain(|l| l != &Dom::from_ref(layer))
+    }
 }
 
 impl XRRenderStateMethods<crate::DomTypeHolder> for XRRenderState {
