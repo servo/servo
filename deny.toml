@@ -40,9 +40,6 @@ ignore = [
     # The crate `cookie` 0.16 is used by `webdriver` 0.54.0,
     # which still requires `cookie` 0.16 and has no patched version.
     "RUSTSEC-2026-0594",
-    # Used both by `atspi-common` and `accesskit_unix`, neither of which have
-    # published a version that can use zbus 6.
-    "RUSTSEC-2026-0724",
 ]
 
 # This section is considered when running `cargo deny check licenses`
