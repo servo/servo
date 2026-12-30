@@ -1122,11 +1122,11 @@ impl WebGLImpl {
             WebGLCommand::BlendFuncSeparate(src_rgb, dest_rgb, src_alpha, dest_alpha) => unsafe {
                 gl.blend_func_separate(src_rgb, dest_rgb, src_alpha, dest_alpha)
             },
-            WebGLCommand::BufferData(buffer_type, ref receiver, usage) => unsafe {
-                gl.buffer_data_u8_slice(buffer_type, &receiver.recv().unwrap(), usage)
+            WebGLCommand::BufferData(buffer_type, ref buffer, usage) => unsafe {
+                gl.buffer_data_u8_slice(buffer_type, buffer, usage)
             },
-            WebGLCommand::BufferSubData(buffer_type, offset, ref receiver) => unsafe {
-                gl.buffer_sub_data_u8_slice(buffer_type, offset as i32, &receiver.recv().unwrap())
+            WebGLCommand::BufferSubData(buffer_type, offset, ref buffer) => unsafe {
+                gl.buffer_sub_data_u8_slice(buffer_type, offset as i32, buffer)
             },
             WebGLCommand::CopyBufferSubData(src, dst, src_offset, dst_offset, size) => {
                 unsafe {

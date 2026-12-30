@@ -1675,17 +1675,15 @@ impl WebGL2RenderingContextMethods<crate::DomTypeHolder> for WebGL2RenderingCont
             return self.base.webgl_error(InvalidValue);
         }
 
-        let (sender, receiver) = generic_channel::channel().unwrap();
-        self.base.send_command(WebGLCommand::BufferSubData(
-            target,
-            dst_byte_offset as isize,
-            receiver,
-        ));
         let src_end = src_byte_offset + copy_bytes;
         let data = src_data.as_slice_safe(cx.no_gc()).unwrap_or(&[]);
         let data = &data[src_byte_offset..src_end];
         let buffer = GenericSharedMemory::from_bytes(data);
-        sender.send(buffer).unwrap();
+        self.base.send_command(WebGLCommand::BufferSubData(
+            target,
+            dst_byte_offset as isize,
+            buffer,
+        ));
     }
 
     /// <https://www.khronos.org/registry/webgl/specs/latest/2.0/#4.7.3>
