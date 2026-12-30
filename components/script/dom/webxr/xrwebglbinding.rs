@@ -81,32 +81,32 @@ impl XRWebGLBindingMethods<crate::DomTypeHolder> for XRWebGLBinding {
                 ctx.base_context()
             },
         };
-        // - 2. If session’s ended value is true, throw an InvalidStateError and abort these steps.
+        // Step 2. If session’s ended value is true, throw an InvalidStateError and abort these steps.
         if session.is_ended() {
             return Err(Error::InvalidState(Some("XRSession has ended".to_string())));
         }
 
-        // - 3. If context is lost, throw an InvalidStateError and abort these steps.
+        // Step 3. If context is lost, throw an InvalidStateError and abort these steps.
         if context.IsContextLost() {
             return Err(Error::InvalidState(Some(
                 "WebGL context has been lost".to_string(),
             )));
         }
 
-        // - 4. If session is not an immersive session, throw an InvalidStateError and abort these steps.
+        // Step 4. If session is not an immersive session, throw an InvalidStateError and abort these steps.
         if !session.is_immersive() {
             return Err(Error::InvalidState(Some(
                 "Cannot create XRWebGLBinding for non-immersive session".to_string(),
             )));
         };
 
-        // - 5. If context’s XR compatible boolean is false, throw an InvalidStateError and abort these steps.
+        // Step 5. If context’s XR compatible boolean is false, throw an InvalidStateError and abort these steps.
         // TODO: Implement once makeXRCompatible has been implemented
 
-        // - 6. Initialize binding’s context to context.
-        // - 7. Initialize binding’s session to session.
-        // - 8. Add binding to session’s bindings.
-        // - 9. Return binding.
+        // Step 6. Initialize binding’s context to context.
+        // Step 7. Initialize binding’s session to session.
+        // Step 8. Add binding to session’s bindings.
+        // Step 9. Return binding.
         Ok(XRWebGLBinding::new(cx, global, proto, session, &context))
     }
 

@@ -88,6 +88,10 @@ pub trait DeviceAPI: 'static {
     fn reference_space_bounds(&self) -> Option<Vec<Point2D<f32, Floor>>> {
         None
     }
+
+    fn max_layer_count(&self) -> u32 {
+        1
+    }
 }
 
 impl<GL: 'static> DiscoveryAPI<GL> for Box<dyn DiscoveryAPI<GL>> {

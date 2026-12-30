@@ -4,19 +4,18 @@
 
 // skip-unless CARGO_FEATURE_WEBXR
 
-// TODO: Implement the layer types
-// https://github.com/servo/servo/issues/27493
-
 // https://immersive-web.github.io/layers/#xrcompositionlayer
 [SecureContext, Exposed=Window, Pref="dom_webxr_layers_enabled"]
 interface XRCompositionLayer : XRLayer {
-//   readonly attribute XRLayerLayout layout;
-//
-//   attribute boolean blendTextureSourceAlpha;
-//   attribute boolean? chromaticAberrationCorrection;
-//   attribute float? fixedFoveation;
-//
-//   readonly attribute boolean needsRedraw;
-//
-//   void destroy();
+  readonly attribute XRLayerLayout layout;
+
+  attribute boolean blendTextureSourceAlpha;
+  attribute boolean forceMonoPresentation;
+  attribute float opacity;
+  readonly attribute unsigned long mipLevels;
+  attribute XRLayerQuality quality;
+
+  readonly attribute boolean needsRedraw;
+
+  undefined destroy();
 };

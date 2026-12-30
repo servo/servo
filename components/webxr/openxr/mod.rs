@@ -199,6 +199,7 @@ pub struct CreatedInstance {
     supported_interaction_profiles: Vec<&'static str>,
     supports_passthrough: bool,
     supports_updating_framerate: bool,
+    max_layer_count: u32,
 }
 
 fn create_instance(
@@ -254,6 +255,9 @@ fn create_instance(
     let system = instance
         .system(FormFactor::HEAD_MOUNTED_DISPLAY)
         .map_err(|e| format!("Instance::system {:?}", e))?;
+    let system_properties = instance
+        .system_properties(system)
+        .map_err(|e| format!("Instance::system_properties {:?}", e))?;
 
     if supports_hands {
         supports_hands |= instance
@@ -272,6 +276,8 @@ fn create_instance(
         properties.fov_mutable && !cfg!(target_os = "windows")
     };
 
+    let max_layer_count = system_properties.graphics_properties.max_layer_count;
+
     Ok(CreatedInstance {
         instance,
         supports_hands,
@@ -281,6 +287,7 @@ fn create_instance(
         supported_interaction_profiles,
         supports_passthrough,
         supports_updating_framerate,
+        max_layer_count,
     })
 }
 
@@ -392,6 +399,7 @@ struct OpenXrDevice {
     supports_secondary: bool,
     supports_mutable_fov: bool,
     supports_updating_framerate: bool,
+    max_layer_count: u32,
 
     // input
     action_set: ActionSet,
@@ -873,6 +881,7 @@ impl OpenXrDevice {
             supported_interaction_profiles,
             supports_passthrough,
             supports_updating_framerate,
+            max_layer_count,
         } = instance;
 
         let (init_tx, init_rx) = crossbeam_channel::unbounded();
@@ -1085,6 +1094,7 @@ impl OpenXrDevice {
             supports_updating_framerate,
             layer_manager,
             shared_data,
+            max_layer_count,
 
             action_set,
             right_hand,
@@ -1568,6 +1578,10 @@ impl DeviceAPI for OpenXrDevice {
             },
             Err(_) => None,
         }
+    }
+
+    fn max_layer_count(&self) -> u32 {
+        self.max_layer_count
     }
 }
 
