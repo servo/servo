@@ -103,6 +103,7 @@ pub fn set(preferences: Preferences) {
         preferences.layout_css_writing_mode_enabled
     );
     stylo_static_prefs::set_pref!("layout.css.baseline-metric.modern.enabled", true);
+    stylo_static_prefs::set_pref!("layout.css.display-grid-lanes.enabled", true);
 
     *PREFERENCES.write().unwrap() = preferences;
 

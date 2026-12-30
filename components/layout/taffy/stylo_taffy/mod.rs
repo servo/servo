@@ -15,6 +15,7 @@ mod stylo {
     pub(crate) use style::properties::generated::longhands::direction::computed_value::T as Direction;
     pub(crate) use style::properties::longhands::aspect_ratio::computed_value::T as AspectRatio;
     pub(crate) use style::properties::longhands::position::computed_value::T as Position;
+    pub(crate) use style::values::computed::length::FitTolerance;
     pub(crate) use style::values::computed::length_percentage::{
         CalcLengthPercentage, Unpacked as UnpackedLengthPercentage,
     };
