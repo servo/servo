@@ -2,16 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 use rusqlite::Row;
-use sea_query::Iden;
-
-#[derive(Iden)]
-pub enum Column {
-    #[iden = "object_data"]
-    Table,
-    ObjectStoreId,
-    Key,
-    Data,
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Model {
