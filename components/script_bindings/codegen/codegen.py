@@ -7667,6 +7667,7 @@ class CGClassLegacyCallHook(CGAbstractExternMethod):
         return CGList([CGGeneric(preamble), self.generate_code()])
 
     def generate_code(self) -> CGThing:
+        assert self._legacycaller is not None
         name = self._legacycaller.identifier.name
         nativeName = MakeNativeName(self.descriptor.binaryNameFor(name, False))
         return CGWrapper(

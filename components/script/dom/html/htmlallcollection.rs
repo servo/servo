@@ -54,7 +54,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         cx: &mut JSContext,
         name: DOMString,
     ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
-        /// https://html.spec.whatwg.org/multipage/common-dom-interfaces.html#all-named-elements
+        /// <https://html.spec.whatwg.org/multipage/#htmlallcollection>
         const ALL_NAMED_ELEMENTS: [HTMLElementTypeId; 14] = [
             HTMLElementTypeId::HTMLAnchorElement,
             HTMLElementTypeId::HTMLButtonElement,
