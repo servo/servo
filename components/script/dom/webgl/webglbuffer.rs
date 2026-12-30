@@ -211,10 +211,8 @@ impl WebGLBuffer {
         self.reflector()
             .update_memory_size(self, self.capacity.get());
         self.usage.set(usage);
-        let (sender, receiver) = generic_channel::channel().unwrap();
         self.upcast()
-            .send_command(WebGLCommand::BufferData(target, receiver, usage));
-        sender.send(buffer).unwrap();
+            .send_command(WebGLCommand::BufferData(target, buffer, usage));
         Ok(())
     }
 
