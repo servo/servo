@@ -5,7 +5,7 @@
 use std::cell::Cell;
 
 use dom_struct::dom_struct;
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object;
 
@@ -75,6 +75,7 @@ impl FileSystemFileEntryMethods<crate::DomTypeHolder> for FileSystemFileEntry {
     /// <https://wicg.github.io/entries-api/#dom-filesystemfileentry-file>
     fn File(
         &self,
+        no_gc: &NoGC,
         success_callback: RootedCallback<FileCallback>,
         _error_callback: Option<RootedCallback<ErrorCallback>>,
     ) {
@@ -91,7 +92,7 @@ impl FileSystemFileEntryMethods<crate::DomTypeHolder> for FileSystemFileEntry {
 
         let id = self.next_callback.get();
         self.pending_callbacks
-            .borrow_mut()
+            .safe_borrow_mut(no_gc)
             .push(PendingFileCallback {
                 id,
                 callback: success_callback.to_traced(),
