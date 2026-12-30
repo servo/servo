@@ -566,6 +566,18 @@ impl WorkerGlobalScope {
         self.upcast::<GlobalScope>()
             .remove_web_messaging_and_dedicated_workers_infra();
 
+        // From <https://w3c.github.io/IndexedDB/#database-connection>
+        // > The connection can be closed through several means. If the execution context where
+        // > the connection was created is destroyed (for example due to the user navigating away
+        // > from that page), the connection is closed.
+        if let Some(factory) = self.upcast::<GlobalScope>().indexeddb_factory() {
+            factory.abort_pending_upgrades_and_close_databases();
+        }
+
+        // Last, so that the teardown steps above can still use the connection.
+        self.upcast::<GlobalScope>()
+            .close_client_storage_connection();
+
         // Drop the runtime.
         let runtime = self.runtime.borrow_mut().take();
         drop(runtime);
@@ -1320,18 +1332,6 @@ impl WorkerGlobalScope {
         self.upcast::<GlobalScope>()
             .task_manager()
             .cancel_all_tasks_and_ignore_future_tasks();
-
-        // From <https://w3c.github.io/IndexedDB/#database-connection>
-        // > The connection can be closed through several means. If the execution context where
-        // > the connection was created is destroyed (for example due to the user navigating away
-        // > from that page), the connection is closed.
-        if let Some(factory) = self.upcast::<GlobalScope>().indexeddb_factory() {
-            factory.abort_pending_upgrades_and_close_databases();
-        }
-
-        // Last, so that the teardown steps above can still use the connection.
-        self.upcast::<GlobalScope>()
-            .close_client_storage_connection();
     }
 }
 
