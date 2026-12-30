@@ -884,8 +884,16 @@ impl LineItemLayout<'_, '_> {
         // Block-level boxes are always placed at the logical origin of the line.
         content_rect.start_corner.inline -= self.current_state.content_box_offset_in_line.inline;
         content_rect.start_corner.block -= self.line_metrics.block_start_offset;
+
+        let mut positioning_context = block_level.positioning_context;
+        positioning_context.adjust_static_position_of_hoisted_fragments(
+            content_rect,
+            self.containing_block().style.writing_mode,
+            PositioningContextLength::zero(),
+        );
         self.current_positioning_context_mut()
-            .append(block_level.positioning_context);
+            .append(positioning_context);
+
         self.current_state
             .fragments_and_logical_rect
             .push(block_level.fragment);

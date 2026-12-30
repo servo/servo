@@ -137,7 +137,8 @@ use crate::flow::inline::shaping_queue::ShapingQueue;
 use crate::flow::inline::text_run::{CaretPlaceholder, TextRunItem, TextRunSegment};
 use crate::flow::{
     BlockLevelBox, CollapsibleWithParentStartMargin, FloatSide, PlacementState,
-    compute_inline_content_sizes_for_block_level_boxes, layout_block_level_child,
+    compute_inline_content_sizes_for_block_level_boxes,
+    layout_block_level_child_without_adjusting_static_positions,
     skippable_for_block_percentage_quirk,
 };
 use crate::formatting_contexts::{Baselines, IndependentFormattingContext};
@@ -235,7 +236,7 @@ impl BlockLevelBox {
         );
 
         let mut child_positioning_context = PositioningContext::default();
-        let fragment = layout_block_level_child(
+        let fragment = layout_block_level_child_without_adjusting_static_positions(
             layout.layout_context,
             &mut child_positioning_context,
             self,

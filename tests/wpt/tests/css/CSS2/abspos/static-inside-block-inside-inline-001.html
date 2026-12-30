@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Static position inside block inside inline</title>
+<link rel="author" title="Oriol Brufau" href="obrufau@igalia.com">
+<link rel="help" href="https://www.w3.org/TR/CSS22/visudet.html#abs-non-replaced-height">
+<link rel="help" href="https://github.com/servo/servo/issues/51239">
+<link rel="match" href="static-inside-block-inside-inline-001-ref.html">
+
+<p>Test passes if the top-left corner of the abspos is at the center of the black square.</p>
+
+<div style="width: 0">
+  <span style="position: relative">
+    foo bar baz
+    <div style="border: 50px solid">
+      <div style="position: absolute; background: cyan">abspos</div>
+    </div>
+  </span>
+</div>
