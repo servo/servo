@@ -25,15 +25,23 @@ pub(crate) struct ScriptMutationObservers {
     /// The unit of related similar-origin browsing contexts' list of MutationObserver objects
     mutation_observers: DomRefCell<Vec<Dom<MutationObserver>>>,
 
+    mutation_observer_counter: Cell<usize>,
+
     /// <https://dom.spec.whatwg.org/#signal-slot-list>
     signal_slots: DomRefCell<Vec<Dom<HTMLSlotElement>>>,
 }
 
 impl ScriptMutationObservers {
     pub(crate) fn add_mutation_observer(&self, observer: &MutationObserver) {
+        let count = self.mutation_observer_counter.get();
+        self.mutation_observer_counter.set(count + 1);
         self.mutation_observers
             .borrow_mut()
             .push(Dom::from_ref(observer));
+    }
+
+    pub(crate) fn mutation_observer_counter(&self) -> usize {
+        self.mutation_observer_counter.get()
     }
 
     /// <https://dom.spec.whatwg.org/#notify-mutation-observers>
@@ -43,7 +51,8 @@ impl ScriptMutationObservers {
 
         // Step 2. Let notifySet be a clone of the surrounding agent’s pending mutation observers.
         // Step 3. Empty the surrounding agent’s pending mutation observers.
-        let notify_list = self.take_mutation_observers();
+        let mut notify_list = self.take_mutation_observers();
+        notify_list.sort_unstable_by(|mo1, mo2| mo1.creation_index().cmp(&mo2.creation_index()));
 
         // Step 4. Let signalSet be a clone of the surrounding agent’s signal slots.
         // Step 5. Empty the surrounding agent’s signal slots.
@@ -63,8 +72,9 @@ impl ScriptMutationObservers {
             // Step 6.2 Empty mo’s record queue.
             record_queue.borrow_mut().clear();
 
-            // TODO Step 6.3 For each node of mo’s node list, remove all transient registered observers
+            // Step 6.3 For each node of mo’s node list, remove all transient registered observers
             // whose observer is mo from node’s registered observer list.
+            mo.remove_all_transient_registered_observers();
 
             // Step 6.4 If records is not empty, then invoke mo’s callback with « records,
             // mo » and "report", and with callback this value mo.
