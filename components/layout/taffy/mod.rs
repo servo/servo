@@ -195,6 +195,11 @@ impl SpecificLayoutInfo {
         containing_block_fragment: &BoxFragment,
         item_style: &ComputedValues,
     ) -> Option<PhysicalRect<Au>> {
+        // Containers other than Grid or Grid Lanes don't have a grid area.
+        if !matches!(self, Self::Grid(_) | Self::GridLanes(_)) {
+            return None;
+        }
+
         // Fragment flags are not used when resolving the grid area, so empty flags are
         // sufficient here.
         let item_style = TaffyStyloStyle::new(item_style, FragmentFlags::empty());
