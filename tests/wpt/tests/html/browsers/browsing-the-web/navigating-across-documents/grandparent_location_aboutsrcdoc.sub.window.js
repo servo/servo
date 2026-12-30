@@ -17,11 +17,12 @@ function run_test(cross_origin, same_doc, sandbox, name) {
       child_frame.onload = resolve;
     });
     document.body.appendChild(child_frame);
+    t.add_cleanup(() => child_frame.remove())
     await iframe_load;
 
     let load_count = 0;
     const test_finished = new Promise(resolve => {
-      window.onmessage = (e) => {
+      window.onmessage = t.step_func((e) => {
         load_count++;
         if (load_count == 1) {
           assert_equals(e.data, "about:srcdoc");
@@ -49,7 +50,7 @@ function run_test(cross_origin, same_doc, sandbox, name) {
           }
           resolve();
         }
-      }
+      });
     });
     let cmd_str = "load grandchild";
     if (sandbox) {
@@ -57,8 +58,6 @@ function run_test(cross_origin, same_doc, sandbox, name) {
     }
     child_frame.contentWindow.postMessage(cmd_str, "*");
     await test_finished;
-
-    t.add_cleanup(() => child_frame.remove())
   }, name);
 }
 
