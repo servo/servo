@@ -539,8 +539,8 @@ impl IDBFactory {
             .obtain_a_storage_bottle_map(
                 StorageType::Local,
                 global.webview_id(),
-                StorageIdentifier::IndexedDB,
                 origin,
+                StorageIdentifier::IndexedDB,
             )
             .recv();
         let Ok(response) = message else {

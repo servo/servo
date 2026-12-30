@@ -187,17 +187,17 @@ where
             match message {
                 ClientStorageThreadMessage::ObtainBottleMap {
                     storage_type,
-                    storage_identifier,
                     webview,
                     origin,
+                    storage_identifier,
                     sender,
                 } => {
                     let result = storage_shed(storage_type, webview)
                         .and_then(|shed| {
                             self.engine.obtain_a_storage_bottle_map(
                                 shed,
-                                storage_identifier,
                                 &origin.ascii_serialization(),
+                                storage_identifier,
                             )
                         })
                         // <https://storage.spec.whatwg.org/#obtain-a-storage-bottle-map>

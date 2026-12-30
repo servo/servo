@@ -656,10 +656,10 @@ where
             };
             match message {
                 CacheStorageThreadMessage::HasCache {
-                    cache_name,
-                    callback,
-                    proxy: _,
                     origin,
+                    cache_name,
+                    proxy: _,
+                    callback,
                 } => {
                     // <https://w3c.github.io/ServiceWorker/#cache-storage-has>
                     // Step 2: Run the following substeps in parallel:
@@ -674,10 +674,10 @@ where
                     }
                 },
                 CacheStorageThreadMessage::OpenCache {
-                    cache_name,
-                    callback,
-                    proxy,
                     origin,
+                    cache_name,
+                    proxy,
+                    callback,
                 } => {
                     // <https://w3c.github.io/ServiceWorker/#cache-storage-open>
                     // Step 2: Run the following substeps in parallel:
@@ -703,10 +703,10 @@ where
                     }
                 },
                 CacheStorageThreadMessage::DeleteCache {
-                    cache_name,
-                    callback,
-                    proxy,
                     origin,
+                    cache_name,
+                    proxy,
+                    callback,
                 } => {
                     // <https://w3c.github.io/ServiceWorker/#cache-storage-delete>
                     // Step 2.3: Run the following substeps in parallel:

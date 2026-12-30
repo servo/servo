@@ -2296,7 +2296,7 @@ impl IndexedDBManager {
             } => {
                 self.abort_pending_upgrades(pending_upgrades, origin);
             },
-            SyncOperation::DeleteDatabase(callback, origin, db_name, proxy_map, id) => {
+            SyncOperation::DeleteDatabase(callback, origin, db_name, id, proxy_map) => {
                 let idb_description = IndexedDBDescription {
                     origin,
                     name: db_name,

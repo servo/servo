@@ -442,6 +442,8 @@ pub enum ServiceWorkerAlgorithmResult {
 pub struct Job {
     /// <https://w3c.github.io/ServiceWorker/#dfn-job-type>
     pub job_type: JobType,
+    /// <https://w3c.github.io/ServiceWorker/#job-storage-key>
+    pub storage_key: ImmutableOrigin,
     /// <https://w3c.github.io/ServiceWorker/#dfn-job-scope-url>
     pub scope_url: ServoUrl,
     /// <https://w3c.github.io/ServiceWorker/#dfn-job-script-url>
@@ -452,29 +454,27 @@ pub struct Job {
     pub referrer: ServoUrl,
     /// Various data needed to process job.
     pub scope_things: Option<ScopeThings>,
-    /// <https://w3c.github.io/ServiceWorker/#job-storage-key>
-    pub storage_key: ImmutableOrigin,
 }
 
 impl Job {
     /// <https://w3c.github.io/ServiceWorker/#create-job-algorithm>
     pub fn create_job(
         job_type: JobType,
+        storage_key: ImmutableOrigin,
         scope_url: ServoUrl,
         script_url: ServoUrl,
         client: GenericCallback<ServiceWorkerAlgorithmResult>,
         referrer: ServoUrl,
         scope_things: Option<ScopeThings>,
-        storage_key: ImmutableOrigin,
     ) -> Job {
         Job {
             job_type,
+            storage_key,
             scope_url,
             script_url,
             client,
             referrer,
             scope_things,
-            storage_key,
         }
     }
 }

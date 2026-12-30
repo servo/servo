@@ -41,11 +41,11 @@ fn obtain_bottle_map(
     handle: &ClientStorageThreadHandle,
     storage_type: StorageType,
     webview: Option<WebViewId>,
-    storage_identifier: StorageIdentifier,
     origin: servo_url::ImmutableOrigin,
+    storage_identifier: StorageIdentifier,
 ) -> StorageProxyMap {
     handle
-        .obtain_a_storage_bottle_map(storage_type, webview, storage_identifier, origin)
+        .obtain_a_storage_bottle_map(storage_type, webview, origin, storage_identifier)
         .recv()
         .unwrap()
         .unwrap()
@@ -80,8 +80,8 @@ fn test_workflow() {
         .obtain_a_storage_bottle_map(
             StorageType::Local,
             Some(WebViewId::new(servo_base::id::TEST_PAINTER_ID)),
-            StorageIdentifier::IndexedDB,
             url.origin(),
+            StorageIdentifier::IndexedDB,
         )
         .recv()
         .unwrap()
@@ -118,8 +118,8 @@ fn test_workflow() {
         .obtain_a_storage_bottle_map(
             StorageType::Local,
             Some(WebViewId::new(servo_base::id::TEST_PAINTER_ID)),
-            StorageIdentifier::IndexedDB,
             url.origin(),
+            StorageIdentifier::IndexedDB,
         )
         .recv()
         .unwrap()
@@ -146,15 +146,15 @@ fn test_repeated_local_obtain_reuses_same_logical_rows() {
         &handle,
         StorageType::Local,
         webview,
-        StorageIdentifier::IndexedDB,
         origin.clone(),
+        StorageIdentifier::IndexedDB,
     );
     let second = obtain_bottle_map(
         &handle,
         StorageType::Local,
         webview,
-        StorageIdentifier::IndexedDB,
         origin.clone(),
+        StorageIdentifier::IndexedDB,
     );
 
     assert_eq!(first.bottle_id, second.bottle_id);
@@ -201,15 +201,15 @@ fn test_repeated_session_obtain_reuses_same_logical_rows() {
         &handle,
         StorageType::Session,
         webview,
-        StorageIdentifier::SessionStorage,
         origin.clone(),
+        StorageIdentifier::SessionStorage,
     );
     let second = obtain_bottle_map(
         &handle,
         StorageType::Session,
         webview,
-        StorageIdentifier::SessionStorage,
         origin.clone(),
+        StorageIdentifier::SessionStorage,
     );
 
     assert_eq!(first.bottle_id, second.bottle_id);
@@ -254,8 +254,8 @@ fn test_local_persistence_and_estimate() {
         &handle,
         StorageType::Local,
         Some(webview),
-        StorageIdentifier::IndexedDB,
         origin.clone(),
+        StorageIdentifier::IndexedDB,
     );
 
     let connection = connect(&handle, origin);

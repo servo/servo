@@ -934,8 +934,8 @@ mod tests {
             .obtain_a_storage_bottle_map(
                 StorageType::Local,
                 Some(WebViewId::new(servo_base::id::TEST_PAINTER_ID)),
-                StorageIdentifier::IndexedDB,
                 test_origin(),
+                StorageIdentifier::IndexedDB,
             )
             .recv()
             .unwrap()
