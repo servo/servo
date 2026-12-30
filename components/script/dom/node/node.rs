@@ -1479,7 +1479,7 @@ impl Node {
                         .expect("Source node of transient observer must have observers")
                         .deref()
                         .iter()
-                        .find(|obs| obs.observer == *observer)
+                        .find(|transient_observer| transient_observer.observer == *observer)
                         .expect(
                             "source node of transient observer must have matching registered
                           non-transient observer",
