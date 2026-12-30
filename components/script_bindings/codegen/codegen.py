@@ -8171,23 +8171,22 @@ class CGDescriptor(CGThing):
         # unconditionally add LegacyCallHook, like Gecko does
         cgThings.append(CGClassLegacyCallHook(descriptor))
         for m in descriptor.interface.members:
-            if m.isMethod():
-                if not m.isIdentifierLess() or m == descriptor.operations["Stringifier"]:
-                    if m.getExtendedAttribute("Unscopable"):
-                        assert not m.isStatic()
-                        unscopableNames.append(m.identifier.name)
-                    if m.isDefaultToJSON():
-                        defaultToJSONMethod = m
-                    elif m.isStatic():
-                        assert descriptor.interface.hasInterfaceObject()
-                        cgThings.append(CGStaticMethod(descriptor, m))
-                        if m.returnsPromise():
-                            cgThings.append(CGStaticMethodJitinfo(m))
-                    elif not descriptor.interface.isCallback():
-                        cgThings.append(CGSpecializedMethod(descriptor, m))
-                        if m.returnsPromise():
-                            cgThings.append(CGMethodPromiseWrapper(descriptor, m))
-                        cgThings.append(CGMemberJITInfo(descriptor, m))
+            if m.isMethod() and (not m.isIdentifierLess() or m == descriptor.operations["Stringifier"]):
+                if m.getExtendedAttribute("Unscopable"):
+                    assert not m.isStatic()
+                    unscopableNames.append(m.identifier.name)
+                if m.isDefaultToJSON():
+                    defaultToJSONMethod = m
+                elif m.isStatic():
+                    assert descriptor.interface.hasInterfaceObject()
+                    cgThings.append(CGStaticMethod(descriptor, m))
+                    if m.returnsPromise():
+                        cgThings.append(CGStaticMethodJitinfo(m))
+                elif not descriptor.interface.isCallback():
+                    cgThings.append(CGSpecializedMethod(descriptor, m))
+                    if m.returnsPromise():
+                        cgThings.append(CGMethodPromiseWrapper(descriptor, m))
+                    cgThings.append(CGMemberJITInfo(descriptor, m))
             elif m.isAttr():
                 if m.type.isObservableArray():
                     cgThings.append(CGObservableArrayProxyHandlerGenerator(descriptor, m))
