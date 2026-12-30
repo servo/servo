@@ -707,31 +707,31 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
         }
 
         // <https://immersive-web.github.io/layers/#updaterenderstatechanges>
-        // - 1. If both newState’s baseLayer and newState’s layers are set,
-        //      throw a NotSupportedError and abort these steps.
+        // Step 1. If both newState’s baseLayer and newState’s layers are set,
+        // throw a NotSupportedError and abort these steps.
         if init.baseLayer.is_some() && init.layers.is_some() {
             return Err(Error::NotSupported(Some(
                 "Cannot set both baseLayer and layers at once".to_string(),
             )));
         }
 
-        // - 2. Let activeState be session’s active render state.
-        // - 3. If newState's baseLayer is set:
+        // Step 2. Let activeState be session’s active render state.
+        // Step 3. If newState's baseLayer is set:
         if init.baseLayer.is_some() {
-            // - 3.1. If session’s pending render state is null, set it to a copy of activeState.
+            // Step 3.1. If session’s pending render state is null, set it to a copy of activeState.
             if !self.pending_render_state.is_some() {
                 self.set_pending_render_state(self.active_render_state.get().clone_object(cx));
             }
-            // - 3.2. Set session’s pending render state’s layers to null.
+            // Step 3.2. Set session’s pending render state’s layers to null.
             if let Some(pending) = self.pending_render_state.get() {
                 pending.set_layers(vec![]);
             }
         }
 
-        // - 4. If newState’s layers is set:
+        // Step 4. If newState’s layers is set:
         if let Some(Some(ref layers)) = init.layers {
-            // - 4.1. If newState’s layers contains an XRCompositionLayer whose destroyed boolean
-            //        is true, throw an InvalidStateError and abort these steps.
+            // Step 4.1. If newState’s layers contains an XRCompositionLayer whose destroyed boolean
+            // is true, throw an InvalidStateError and abort these steps.
             if layers.iter().any(|layer| {
                 layer
                     .downcast::<XRCompositionLayer>()
@@ -742,17 +742,17 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
                 )));
             }
 
-            // - 4.2. If session was not created with "layers" enabled
-            //        and newState’s layers contains more than 1 instance,
-            //        throw a NotSupportedError and abort these steps.
+            // Step 4.2. If session was not created with "layers" enabled
+            // and newState’s layers contains more than 1 instance,
+            // throw a NotSupportedError and abort these steps.
             if !self.has_layers_feature() && layers.len() > 1 {
                 return Err(Error::NotSupported(Some(
                     "Cannot use multiple XRLayers without the \"layers\" feature".to_string(),
                 )));
             }
 
-            // - 4.3. If newState’s layers contains more than maxRenderLayers entries,
-            //        throw a NotSupportedError and abort these steps.
+            // Step 4.3. If newState’s layers contains more than maxRenderLayers entries,
+            // throw a NotSupportedError and abort these steps.
             let max_render_layers = self.MaxRenderLayers() as usize;
             if layers.len() > max_render_layers {
                 return Err(Error::NotSupported(Some(format!(
@@ -760,12 +760,12 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
                 ))));
             }
 
-            // - 4.4. If session’s pending render state is null, set it to a copy of activeState.
+            // Step 4.4. If session’s pending render state is null, set it to a copy of activeState.
             if !self.pending_render_state.is_some() {
                 self.set_pending_render_state(self.active_render_state.get().clone_object(cx));
             }
 
-            // - 4.5. If newState’s layers contains duplicate instances, throw a TypeError and abort these steps.
+            // Step 4.5. If newState’s layers contains duplicate instances, throw a TypeError and abort these steps.
             for layer in layers {
                 let count = layers.iter().filter(|other| *other == layer).count();
                 if count > 1 {
@@ -773,12 +773,12 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
                 }
             }
 
-            // - 4.6. For each layer in newState’s layers:
+            // Step 4.6. For each layer in newState’s layers:
             for layer in layers {
-                // - 4.6.1. If layer is an XRCompositionLayer and layer’s session is different from session,
-                //        throw a TypeError and abort these steps.
-                // - 4.6.2. If layer is an XRWebGLLayer and layer’s session is different from session,
-                //        throw a TypeError and abort these steps.
+                // Step 4.6.1. If layer is an XRCompositionLayer and layer’s session is different from session,
+                // throw a TypeError and abort these steps.
+                // Step 4.6.2. If layer is an XRWebGLLayer and layer’s session is different from session,
+                // throw a TypeError and abort these steps.
                 if layer.session() != self {
                     return Err(Error::Type(
                         c"Layer from different session in WebXR layers".to_owned(),
@@ -793,9 +793,9 @@ impl XRSessionMethods<crate::DomTypeHolder> for XRSession {
 
         if let Some(ref layers) = init.layers {
             let layers = layers.as_deref().unwrap_or_default();
-            // - 7. Set session’s pending render state’s baseLayer to null.
+            // Step 7. Set session’s pending render state’s baseLayer to null.
             pending.set_base_layer(None);
-            // - 8. Set session’s pending render state’s layers to newState’s layers.
+            // Step 8. Set session’s pending render state’s layers to newState’s layers.
             pending.set_layers(layers.iter().map(|x| &**x).collect());
             let layers = layers
                 .iter()

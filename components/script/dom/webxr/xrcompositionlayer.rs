@@ -66,7 +66,7 @@ impl XRCompositionLayer {
 
     /// <https://immersive-web.github.io/layers/#destroy-the-resources-for-a-layer>
     fn destroy_resources(&self) {
-        // - Step 1. For each opaque texture in any of layer’s colorTextures, depthStencilTextures,
+        // Step 1. For each opaque texture in any of layer’s colorTextures, depthStencilTextures,
         // or motionVectorTextures arrays that exist, mark the texture for deletion
         // as though deleteTexture had been called with the texture on layer’s context.
         // This is an internal user-agent operation and MUST NOT generate an INVALID_OPERATION error.
@@ -77,25 +77,25 @@ impl XRCompositionLayer {
         }
 
         // TODO: Implement remaining steps once XRProjectionLayer is fully implemented
-        // - Step 2. If layer is an XRProjectionLayer:
+        // Step 2. If layer is an XRProjectionLayer:
         if let Some(_projection_layer) = self.downcast::<XRProjectionLayer>() {
-            // - Step 2.1. If layer’s colorTextures for secondary views is not null,
+            // Step 2.1. If layer’s colorTextures for secondary views is not null,
             // for each opaque texture in that array, mark the texture for deletion in the same manner.
 
-            // - Step 2.2. If layer’s depthStencilTextures for secondary views is not null,
+            // Step 2.2. If layer’s depthStencilTextures for secondary views is not null,
             // for each opaque texture in that array, mark the texture for deletion in the same manner.
         }
 
-        // - Step 3. If layer has a colorTextures array, set it to an empty array.
+        // Step 3. If layer has a colorTextures array, set it to an empty array.
 
-        // - Step 4. If layer has a depthStencilTextures array, set it to an empty array.
+        // Step 4. If layer has a depthStencilTextures array, set it to an empty array.
 
-        // - Step 5. If layer has a motionVectorTextures array, set it to an empty array.
+        // Step 5. If layer has a motionVectorTextures array, set it to an empty array.
 
-        // - Step 6. If layer is an XRProjectionLayer, set its colorTextures for secondary views
+        // Step 6. If layer is an XRProjectionLayer, set its colorTextures for secondary views
         // and depthStencilTextures for secondary views to empty arrays.
 
-        // - Step 7. For each of layer’s underlying resources, once all GPU work queued
+        // Step 7. For each of layer’s underlying resources, once all GPU work queued
         // before the resource was invalidated has completed and the XR Compositor
         // no longer accesses the resource, the user agent MAY physically release it.
     }
@@ -120,16 +120,16 @@ impl XRCompositionLayerMethods<crate::DomTypeHolder> for XRCompositionLayer {
 
     /// <https://immersive-web.github.io/layers/#dom-xrcompositionlayer-forcemonopresentation>
     fn ForceMonoPresentation(&self) -> bool {
-        // - The forceMonoPresentation attribute forces the right eye to use the same layer configuration as the left eye.
+        // The forceMonoPresentation attribute forces the right eye to use the same layer configuration as the left eye.
         self.force_mono_presentation.get()
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrcompositionlayer-forcemonopresentation>
     fn SetForceMonoPresentation(&self, value: bool) {
         self.force_mono_presentation.set(value);
-        // - TODO: This MUST send a signal to the XR Compositor to remove the stereo effect of this XRCompositionLayer.
-        // - TODO: Setting this to true on a mono layer has no effect, except that the XR Compositor MUST NOT spatialize a layer
-        //   whose allowSyntheticStereo is true.
+        // TODO: This MUST send a signal to the XR Compositor to remove the stereo effect of this XRCompositionLayer.
+        // TODO: Setting this to true on a mono layer has no effect, except that the XR Compositor MUST NOT spatialize a layer
+        // whose allowSyntheticStereo is true.
     }
 
     /// <https://immersive-web.github.io/layers/#dom-xrcompositionlayer-opacity>
@@ -139,8 +139,8 @@ impl XRCompositionLayerMethods<crate::DomTypeHolder> for XRCompositionLayer {
 
     /// <https://immersive-web.github.io/layers/#dom-xrcompositionlayer-opacity>
     fn SetOpacity(&self, value: Finite<f32>) {
-        // - Setting opacity to a value less than 0 will set it to 0
-        //   and setting it to a value higher than 1.0 will set it to 1.0.
+        // Setting opacity to a value less than 0 will set it to 0
+        // and setting it to a value higher than 1.0 will set it to 1.0.
         self.opacity.set(value.clamp(0.0, 1.0))
     }
 
@@ -167,38 +167,38 @@ impl XRCompositionLayerMethods<crate::DomTypeHolder> for XRCompositionLayer {
 
     /// <https://immersive-web.github.io/layers/#dom-xrcompositionlayer-destroy>
     fn Destroy(&self, cx: &mut JSContext) {
-        // - Step 1. If layer’s destroyed is true, return.
+        // Step 1. If layer’s destroyed is true, return.
         if self.destroyed.get() {
             return;
         }
-        // - Step 2. Set layer’s destroyed to true.
+        // Step 2. Set layer’s destroyed to true.
         self.destroyed.set(true);
-        // - Step 3. Run destroy the resources for a layer with layer.
+        // Step 3. Run destroy the resources for a layer with layer.
         self.destroy_resources();
-        // - Step 4. Let session be layer’s session.
+        // Step 4. Let session be layer’s session.
         let session = self.xr_layer.session();
 
-        // - Step 5. If session’s pending render state is null:
+        // Step 5. If session’s pending render state is null:
         if session.pending_render_state().is_none() {
-            // - Step 5.1. If session’s active render state’s layers does not contain layer, return.
+            // Step 5.1. If session’s active render state’s layers does not contain layer, return.
             if !session.active_render_state().has_layer(&self.xr_layer) {
                 return;
             }
-            // - Step 5.2. Set session’s pending render state to a copy of session’s active render state.
+            // Step 5.2. Set session’s pending render state to a copy of session’s active render state.
             session.set_pending_render_state(session.active_render_state().clone_object(cx));
         }
 
-        // - Step 6. Let state be session’s pending render state.
+        // Step 6. Let state be session’s pending render state.
         let state = session
             .pending_render_state()
             .expect("Failed to retrieve pending render state!");
 
-        // - Step 7. If state’s layers is null or does not contain layer, return.
+        // Step 7. If state’s layers is null or does not contain layer, return.
         if !state.has_layer(&self.xr_layer) {
             return;
         }
 
-        // - Step 8. Set state’s layers to a new frozen array containing, in order,
+        // Step 8. Set state’s layers to a new frozen array containing, in order,
         // each entry in state’s layers other than layer.
         state.remove_layer(cx, &self.xr_layer);
     }
