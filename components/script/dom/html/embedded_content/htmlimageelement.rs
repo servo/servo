@@ -632,12 +632,7 @@ impl HTMLImageElement {
             // an invalid one. The broken image icon is drawn before the alt text of such an
             // image, so load it here. An image without alt text keeps no image data: it
             // represents nothing and has a natural size of zero.
-            if matches!(request, ImageRequestPhase::Current) &&
-                !self
-                    .upcast::<Element>()
-                    .get_string_attribute(&local_name!("alt"))
-                    .is_empty()
-            {
+            if matches!(request, ImageRequestPhase::Current) && self.has_alt_text() {
                 self.load_broken_image_icon(cx.no_gc());
             }
 
@@ -834,6 +829,13 @@ impl HTMLImageElement {
 
         // Step 29. Fetch the image: Fetch request.
         self.fetch_image(cx, image_url);
+    }
+
+    /// Whether this image has a non-empty `alt` attribute.
+    fn has_alt_text(&self) -> bool {
+        self.upcast::<Element>()
+            .get_attribute_string_ref(&local_name!("alt"))
+            .is_some_and(|alt| !alt.is_empty())
     }
 
     /// <https://html.spec.whatwg.org/multipage/#update-the-image-data>
@@ -1396,8 +1398,8 @@ impl HTMLImageElement {
     fn has_no_image_source(&self) -> bool {
         let src_is_empty = self
             .upcast::<Element>()
-            .get_string_attribute(&local_name!("src"))
-            .is_empty();
+            .get_attribute_string_ref(&local_name!("src"))
+            .is_none_or(|src| src.is_empty());
 
         src_is_empty && !self.uses_srcset_or_picture()
     }
@@ -2052,7 +2054,7 @@ impl VirtualMethods for HTMLImageElement {
                 if matches!(self.current_request.borrow().state, State::Broken) {
                     self.upcast::<Node>().dirty(cx.no_gc(), NodeDamage::Other);
                 } else if matches!(mutation, AttributeMutation::Set(..)) &&
-                    !attr.value().is_empty() &&
+                    self.has_alt_text() &&
                     matches!(self.current_request.borrow().state, State::Unavailable) &&
                     self.has_no_image_source()
                 {
