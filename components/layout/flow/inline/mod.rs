@@ -130,7 +130,9 @@ use crate::context::LayoutContext;
 use crate::dom::WeakLayoutBox;
 use crate::dom_traversal::NodeAndStyleInfo;
 use crate::flow::float::{FloatBox, SequentialLayoutState};
-use crate::flow::inline::line::{LineItemLayout, LineMetrics, LineRelativeBlockOffset};
+use crate::flow::inline::line::{
+    BlockLevelLineItem, LineItemLayout, LineMetrics, LineRelativeBlockOffset,
+};
 use crate::flow::inline::shaping_queue::ShapingQueue;
 use crate::flow::inline::text_run::{CaretPlaceholder, TextRunItem, TextRunSegment};
 use crate::flow::{
@@ -232,9 +234,10 @@ impl BlockLevelBox {
             true, /* for_block_level */
         );
 
+        let mut child_positioning_context = PositioningContext::default();
         let fragment = layout_block_level_child(
             layout.layout_context,
-            layout.positioning_context,
+            &mut child_positioning_context,
             self,
             layout.sequential_layout_state.as_deref_mut(),
             &mut layout.placement_state,
@@ -252,7 +255,10 @@ impl BlockLevelBox {
 
         layout.push_line_item_to_unbreakable_segment(LineItem::BlockLevel(
             layout.current_inline_box_identifier(),
-            fragment,
+            BlockLevelLineItem {
+                fragment,
+                positioning_context: child_positioning_context,
+            },
         ));
 
         layout.commit_current_segment_to_line();
