@@ -5,7 +5,7 @@
 use std::cell::Cell;
 
 use dom_struct::dom_struct;
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 
@@ -89,7 +89,7 @@ impl FileSystemDirectoryReaderMethods<crate::DomTypeHolder> for FileSystemDirect
     /// <https://wicg.github.io/entries-api/#dom-filesystemdirectoryreader-readentries>
     fn ReadEntries(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         success_callback: RootedCallback<FileSystemEntriesCallback>,
         error_callback: Option<RootedCallback<ErrorCallback>>,
     ) {
@@ -119,7 +119,7 @@ impl FileSystemDirectoryReaderMethods<crate::DomTypeHolder> for FileSystemDirect
 
         let id = self.next_callback.get();
         self.pending_callbacks
-            .safe_borrow_mut(cx)
+            .safe_borrow_mut(no_gc)
             .push(PendingEntriesCallback {
                 id,
                 callback: success_callback.to_traced(),
@@ -141,13 +141,13 @@ impl FileSystemDirectoryReaderMethods<crate::DomTypeHolder> for FileSystemDirect
                 if let Some(index) = maybe_index {
                     let error_callback = this
                         .pending_callbacks
-                        .safe_borrow_mut(cx)
+                        .safe_borrow_mut(cx.no_gc())
                         .get(index)
                         .and_then(|pending| pending.error.as_ref())
                         .map(|callback| callback.root(cx));
                     rooted!(&in(cx) let callback = this
                         .pending_callbacks
-                        .safe_borrow_mut(cx)
+                        .safe_borrow_mut(cx.no_gc())
                         .swap_remove(index)
                         .callback);
                     match action {

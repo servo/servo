@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use dom_struct::dom_struct;
-use js::context::JSContext;
+use js::context::{JSContext, NoGC};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::reflect_dom_object;
 
@@ -57,8 +57,10 @@ impl FileSystemDirectoryEntry {
         self.filesystementry.set_filesystem(fs);
     }
 
-    pub(crate) fn push_child(&self, cx: &mut JSContext, child: &FileSystemEntry) {
-        self.children.safe_borrow_mut(cx).push(Dom::from_ref(child));
+    pub(crate) fn push_child(&self, no_gc: &NoGC, child: &FileSystemEntry) {
+        self.children
+            .safe_borrow_mut(no_gc)
+            .push(Dom::from_ref(child));
     }
 
     /// Returns the member of this directory named `name`, if any.
@@ -85,7 +87,7 @@ impl FileSystemDirectoryEntry {
     /// Only 1.8 and 1.9 is different, based on whether this is file or dir.
     fn get_entry(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         path: Option<Option<USVString>>,
         options: &FileSystemFlags,
         is_file: bool,
@@ -143,7 +145,7 @@ impl FileSystemDirectoryEntry {
 
         let id = self
             .filesystementry
-            .queue_entry_callback(cx, success_callback, error_callback);
+            .queue_entry_callback(no_gc, success_callback, error_callback);
         let this = Trusted::new(&self.filesystementry);
         self.global()
             .task_manager()
@@ -195,14 +197,14 @@ impl FileSystemDirectoryEntryMethods<crate::DomTypeHolder> for FileSystemDirecto
     /// <https://wicg.github.io/entries-api/#dom-filesystemdirectoryentry-getfile>
     fn GetFile(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         path: Option<Option<USVString>>,
         options: &FileSystemFlags,
         success_callback: Option<RootedCallback<FileSystemEntryCallback>>,
         error_callback: Option<RootedCallback<ErrorCallback>>,
     ) {
         self.get_entry(
-            cx,
+            no_gc,
             path,
             options,
             true, /*is_file*/
@@ -214,14 +216,14 @@ impl FileSystemDirectoryEntryMethods<crate::DomTypeHolder> for FileSystemDirecto
     /// <https://wicg.github.io/entries-api/#dom-filesystemdirectoryentry-getdirectory>
     fn GetDirectory(
         &self,
-        cx: &mut JSContext,
+        no_gc: &NoGC,
         path: Option<Option<USVString>>,
         options: &FileSystemFlags,
         success_callback: Option<RootedCallback<FileSystemEntryCallback>>,
         error_callback: Option<RootedCallback<ErrorCallback>>,
     ) {
         self.get_entry(
-            cx,
+            no_gc,
             path,
             options,
             false, /*is_file*/

@@ -122,7 +122,7 @@ impl DataTransferItemList {
                 let entry =
                     FileSystemFileEntry::new(cx, &global, USVString::from(name), full_path, &file);
                 entry.set_filesystem(&filesystem);
-                root.push_child(cx, entry.upcast::<FileSystemEntry>());
+                root.push_child(cx.no_gc(), entry.upcast::<FileSystemEntry>());
             }
         }
 
