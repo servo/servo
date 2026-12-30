@@ -75,6 +75,7 @@ impl FileSystemFileEntryMethods<crate::DomTypeHolder> for FileSystemFileEntry {
     /// <https://wicg.github.io/entries-api/#dom-filesystemfileentry-file>
     fn File(
         &self,
+        cx: &mut JSContext,
         success_callback: RootedCallback<FileCallback>,
         _error_callback: Option<RootedCallback<ErrorCallback>>,
     ) {
@@ -91,7 +92,7 @@ impl FileSystemFileEntryMethods<crate::DomTypeHolder> for FileSystemFileEntry {
 
         let id = self.next_callback.get();
         self.pending_callbacks
-            .borrow_mut()
+            .safe_borrow_mut(cx)
             .push(PendingFileCallback {
                 id,
                 callback: success_callback.to_traced(),

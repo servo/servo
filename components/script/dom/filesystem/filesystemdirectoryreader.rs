@@ -89,6 +89,7 @@ impl FileSystemDirectoryReaderMethods<crate::DomTypeHolder> for FileSystemDirect
     /// <https://wicg.github.io/entries-api/#dom-filesystemdirectoryreader-readentries>
     fn ReadEntries(
         &self,
+        cx: &mut JSContext,
         success_callback: RootedCallback<FileSystemEntriesCallback>,
         error_callback: Option<RootedCallback<ErrorCallback>>,
     ) {
@@ -118,7 +119,7 @@ impl FileSystemDirectoryReaderMethods<crate::DomTypeHolder> for FileSystemDirect
 
         let id = self.next_callback.get();
         self.pending_callbacks
-            .borrow_mut()
+            .safe_borrow_mut(cx)
             .push(PendingEntriesCallback {
                 id,
                 callback: success_callback.to_traced(),
@@ -140,13 +141,13 @@ impl FileSystemDirectoryReaderMethods<crate::DomTypeHolder> for FileSystemDirect
                 if let Some(index) = maybe_index {
                     let error_callback = this
                         .pending_callbacks
-                        .borrow_mut()
+                        .safe_borrow_mut(cx)
                         .get(index)
                         .and_then(|pending| pending.error.as_ref())
                         .map(|callback| callback.root(cx));
                     rooted!(&in(cx) let callback = this
                         .pending_callbacks
-                        .borrow_mut()
+                        .safe_borrow_mut(cx)
                         .swap_remove(index)
                         .callback);
                     match action {

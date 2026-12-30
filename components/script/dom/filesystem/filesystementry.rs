@@ -89,12 +89,13 @@ impl FileSystemEntry {
     /// invoke one of them, and returns the id used to look them up.
     pub(crate) fn queue_entry_callback(
         &self,
+        cx: &mut JSContext,
         success_callback: Option<RootedCallback<FileSystemEntryCallback>>,
         error_callback: Option<RootedCallback<ErrorCallback>>,
     ) -> usize {
         let id = self.next_callback.get();
         self.pending_callbacks
-            .borrow_mut()
+            .safe_borrow_mut(cx)
             .push(PendingEntryCallback {
                 id,
                 callback: success_callback.map(|callback| callback.to_traced()),
@@ -177,6 +178,7 @@ impl FileSystemEntryMethods<crate::DomTypeHolder> for FileSystemEntry {
     /// <https://wicg.github.io/entries-api/#dom-filesystementry-getparent>
     fn GetParent(
         &self,
+        cx: &mut JSContext,
         success_callback: Option<RootedCallback<FileSystemEntryCallback>>,
         error_callback: Option<RootedCallback<ErrorCallback>>,
     ) {
@@ -190,7 +192,7 @@ impl FileSystemEntryMethods<crate::DomTypeHolder> for FileSystemEntry {
             .and_then(DomRoot::downcast::<FileSystemDirectoryEntry>)
             .map(|item| Trusted::new(&*item));
 
-        let id = self.queue_entry_callback(success_callback, error_callback);
+        let id = self.queue_entry_callback(cx, success_callback, error_callback);
 
         let this = Trusted::new(self);
         self.global()
