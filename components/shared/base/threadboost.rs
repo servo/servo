@@ -72,7 +72,7 @@ mod linux_sysfs {
             Ok(s) => s
                 .trim()
                 .parse::<u64>()
-                .map(|s| Some(s))
+                .map(Some)
                 .map_err(|error| error.to_string()),
         }
     }
@@ -91,9 +91,7 @@ mod linux_sysfs {
 
         let mut classes: Vec<u64> = cpu_and_caps
             .iter()
-            .map(|&(_, cap)| cap)
-            .filter(|cap| cap.is_some())
-            .map(|cap| cap.expect("Should be safe given passing .is_some filter"))
+            .filter_map(|&(_, cap)| cap)
             .collect();
         classes.sort_unstable();
         classes.dedup();
