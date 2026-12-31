@@ -1140,8 +1140,6 @@ fn run_upgrade_constructor(
     let constructor = &definition.constructor;
     let window = element.owner_window();
     rooted!(&in(cx) let constructor_val = ObjectValue(constructor.callback()));
-    rooted!(&in(cx) let mut element_val = UndefinedValue());
-    element.to_jsval(cx, element_val.handle_mut());
     rooted!(&in(cx) let mut construct_result = ptr::null_mut::<JSObject>());
     {
         // Step 9.1. If definition's disable shadow is true and element's shadow root is non-null,
@@ -1178,6 +1176,8 @@ fn run_upgrade_constructor(
         })?;
 
         let mut same = false;
+        rooted!(&in(cx) let mut element_val = UndefinedValue());
+        element.to_jsval(cx, element_val.handle_mut());
         rooted!(&in(cx) let construct_result_val = ObjectValue(construct_result.get()));
 
         // Step 9.4. If SameValue(constructResult, element) is false, then throw a TypeError.
