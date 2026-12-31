@@ -79,6 +79,15 @@ pub(crate) fn submit_timing_data(
     initiator_type: InitiatorType,
     resource_timing: &ResourceFetchTiming,
 ) {
+    // From <https://fetch.spec.whatwg.org/#fetch-finale>
+    // Step 4.2.5: If response's timing allow passed flag is not set, then set
+    // timingInfo to the result of creating an opaque timing info for timingInfo
+    // and set cacheState to the empty string.
+    let resource_timing = if resource_timing.timing_check_passed {
+        resource_timing
+    } else {
+        &resource_timing.create_opaque_timing_info()
+    };
     let performance_entry =
         PerformanceResourceTiming::new(cx, global, url, initiator_type, resource_timing);
     global
