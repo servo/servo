@@ -2215,6 +2215,15 @@ impl ScriptThread {
             ) => {
                 self.handle_embedder_control_response(cx, control_id, response);
             },
+            MainThreadScriptMsg::ResponseChecksComplete(pipeline_id, error) => {
+                let mut contexts = self.incomplete_parser_contexts.0.borrow_mut();
+                let Some(index) = contexts.iter().position(|(id, _)| *id == pipeline_id) else {
+                    return;
+                };
+                if contexts[index].1.complete_response_check(cx, error) {
+                    contexts.remove(index);
+                }
+            },
         }
     }
 
@@ -4247,15 +4256,7 @@ impl ScriptThread {
         }
 
         let source_origin = origin_from_snapshot();
-        let context = ParserContext::new(
-            incomplete.webview_id(),
-            incomplete.pipeline_id,
-            incomplete.load_data.url.clone(),
-            incomplete.load_data.creation_sandboxing_flag_set,
-            incomplete.parent_info,
-            incomplete.target_snapshot_params,
-            source_origin,
-        );
+        let context = self.create_parser_context(&incomplete, source_origin);
         self.incomplete_parser_contexts
             .0
             .borrow_mut()
@@ -4320,7 +4321,7 @@ impl ScriptThread {
             .iter_mut()
             .find(|&&mut (pipeline_id, _)| pipeline_id == id);
         if let Some(&mut (_, ref mut ctxt)) = parser {
-            ctxt.process_response(self, cx, fetch_metadata);
+            ctxt.process_response(cx, fetch_metadata);
         }
     }
 
@@ -4350,13 +4351,11 @@ impl ScriptThread {
             .position(|&(pipeline_id, _)| pipeline_id == id);
 
         if let Some(idx) = idx {
-            let (_, context) = self.incomplete_parser_contexts.0.borrow_mut().remove(idx);
+            let (_, mut context) = self.incomplete_parser_contexts.0.borrow_mut().remove(idx);
 
             // we need to register an iframe entry to the performance timeline if present
-            if let Some(window_proxy) = context
-                .get_document()
-                .and_then(|document| document.browsing_context()) &&
-                let Some(frame_element) = window_proxy.frame_element()
+            let window_proxy = self.window_proxies.find_window_proxy(context.browsing_context_id());
+            if let Some(frame_element) = window_proxy.as_deref().and_then(WindowProxy::frame_element)
             {
                 let iframe_ctx = IframeContext::new(
                     frame_element
@@ -4376,7 +4375,12 @@ impl ScriptThread {
                 );
             }
 
-            context.process_response_eof(cx, eof, timing);
+            if !context.process_response_eof(cx, eof, timing) {
+                self.incomplete_parser_contexts
+                    .0
+                    .borrow_mut()
+                    .push((id, context));
+            }
         }
     }
 
@@ -4464,6 +4468,35 @@ impl ScriptThread {
             .initiate_fetch(&self.resource_threads.core_thread, response_init);
     }
 
+    fn create_parser_context(&self, incomplete: &InProgressLoad, source_origin: Option<MutableOrigin>) -> ParserContext {
+        // We need to find the active document of the browsing context that is
+        // being navigated so we can perform CSP checks against it.
+        let task_source = self.window_proxies
+            .find_window_proxy(incomplete.browsing_context_id)
+            .as_ref()
+            .and_then(|window_proxy| window_proxy.document())
+            .map(|document| {
+                document
+                    .task_manager()
+                    .navigation_and_traversal_task_source()
+                    .to_sendable()
+            });
+
+        ParserContext::new(
+            incomplete.webview_id(),
+            incomplete.pipeline_id,
+            incomplete.load_data.url.clone(),
+            incomplete.load_data.creation_sandboxing_flag_set,
+            incomplete.parent_info,
+            incomplete.target_snapshot_params,
+            source_origin,
+            incomplete.browsing_context_id,
+            incomplete.load_data.about_base_url.clone(),
+            self.senders.self_sender.clone(),
+            task_source,
+        )
+    }
+
     /// Synchronously fetch a page with fixed content. Stores the `InProgressLoad`
     /// argument until a notification is received that the fetch is complete.
     fn start_synchronous_page_load(
@@ -4473,15 +4506,7 @@ impl ScriptThread {
         source_origin: Option<MutableOrigin>,
         inherited_cookie_url: Option<ServoUrl>,
     ) {
-        let mut context = ParserContext::new(
-            incomplete.webview_id(),
-            incomplete.pipeline_id,
-            incomplete.load_data.url.clone(),
-            incomplete.load_data.creation_sandboxing_flag_set,
-            incomplete.parent_info,
-            incomplete.target_snapshot_params,
-            source_origin,
-        );
+        let mut context = self.create_parser_context(&incomplete, source_origin);
 
         let mut meta = Metadata::default(incomplete.load_data.url.clone());
         meta.set_content_type(Some(&mime::TEXT_HTML));
@@ -4496,18 +4521,24 @@ impl ScriptThread {
 
         let policy_container = incomplete.load_data.policy_container.clone();
         let about_base_url = incomplete.load_data.about_base_url.clone();
+        let pipeline_id = incomplete.pipeline_id;
         self.incomplete_loads.borrow_mut().push(incomplete);
 
         context.set_inherited_cookie_url(inherited_cookie_url);
-        context.process_response(self, cx, Ok(FetchMetadata::Unfiltered(meta)));
+        context.process_response(cx, Ok(FetchMetadata::Unfiltered(meta)));
         context.set_policy_container(policy_container);
         context.set_about_base_url(about_base_url);
         context.process_response_chunk(cx, chunk.into());
-        context.process_response_eof(
+        if !context.process_response_eof(
             cx,
             Ok(()),
             ResourceFetchTiming::new(ResourceTimingType::None),
-        );
+        ) {
+            self.incomplete_parser_contexts
+                .0
+                .borrow_mut()
+                .push((pipeline_id, context));
+        }
     }
 
     /// Synchronously parse a srcdoc document from a giving HTML string.
@@ -4527,34 +4558,25 @@ impl ScriptThread {
         let chunk = srcdoc.into_bytes();
 
         let policy_container = incomplete.load_data.policy_container.clone();
-        let creation_sandboxing_flag_set = incomplete.load_data.creation_sandboxing_flag_set;
-
-        let webview_id = incomplete.webview_id();
         let pipeline_id = incomplete.pipeline_id;
-        let parent_info = incomplete.parent_info;
-        let about_base_url = incomplete.load_data.about_base_url.clone();
-        let target_snapshot_params = incomplete.target_snapshot_params;
+
+        let mut context = self.create_parser_context(&incomplete, source_origin);
         self.incomplete_loads.borrow_mut().push(incomplete);
 
-        let mut context = ParserContext::new(
-            webview_id,
-            pipeline_id,
-            url,
-            creation_sandboxing_flag_set,
-            parent_info,
-            target_snapshot_params,
-            source_origin,
-        );
         context.set_inherited_cookie_url(inherited_cookie_url);
-        context.process_response(self, cx, Ok(FetchMetadata::Unfiltered(meta)));
+        context.process_response(cx, Ok(FetchMetadata::Unfiltered(meta)));
         context.set_policy_container(policy_container);
-        context.set_about_base_url(about_base_url);
         context.process_response_chunk(cx, Bytes::copy_from_slice(&chunk));
-        context.process_response_eof(
+        if !context.process_response_eof(
             cx,
             Ok(()),
             ResourceFetchTiming::new(ResourceTimingType::None),
-        );
+        ) {
+            self.incomplete_parser_contexts
+                .0
+                .borrow_mut()
+                .push((pipeline_id, context));
+        }
     }
 
     #[cfg(feature = "devtools")]
