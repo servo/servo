@@ -498,6 +498,8 @@ pub(crate) struct Document {
     anchors: MutNullableDom<HTMLCollection>,
     applets: MutNullableDom<HTMLCollection>,
     children: MutNullableDom<HTMLCollection>,
+    /// <https://html.spec.whatwg.org/#dom-document-all>
+    html_all_collection: MutNullableDom<HTMLAllCollection>,
     /// Information about the `<iframes>` in this [`Document`].
     iframes: IFrameCollection,
     /// Shared locks used for style attributes, author-origin stylesheets, and user and
@@ -850,9 +852,6 @@ pub(crate) struct Document {
     /// <https://html.spec.whatwg.org/multipage/#concept-settings-object-module-map>
     #[ignore_malloc_size_of = "mozjs"]
     module_map: DomRefCell<HashMapTracedValues<ModuleRequest, ModuleStatus>>,
-
-    /// returned by document.all
-    html_all_collection: MutNullableDom<HTMLAllCollection>,
 }
 
 impl Document {

@@ -7,6 +7,7 @@ use js::context::{JSContext, NoGC};
 use script_bindings::codegen::GenericBindings::HTMLCollectionBinding::HTMLCollectionMethods;
 use script_bindings::codegen::GenericUnionTypes;
 use script_bindings::codegen::InheritTypes::{ElementTypeId, NodeTypeId};
+use script_bindings::domstring::TracedDOMString;
 use script_bindings::inheritance::Castable;
 use script_bindings::reflector::{Reflector, reflect_dom_object};
 use script_bindings::utils::get_array_index_from_str;
@@ -20,6 +21,24 @@ use crate::dom::bindings::root::{Dom, DomRoot};
 use crate::dom::bindings::str::DOMString;
 use crate::dom::html::htmlcollection::{CollectionFilter, HTMLCollection};
 use crate::dom::{Element, GlobalScope, Node};
+
+/// <https://html.spec.whatwg.org/multipage/#all-named-elements>
+const ALL_NAMED_ELEMENTS: [HTMLElementTypeId; 14] = [
+    HTMLElementTypeId::HTMLAnchorElement,
+    HTMLElementTypeId::HTMLButtonElement,
+    HTMLElementTypeId::HTMLEmbedElement,
+    HTMLElementTypeId::HTMLFormElement,
+    HTMLElementTypeId::HTMLFrameElement,
+    HTMLElementTypeId::HTMLFrameSetElement,
+    HTMLElementTypeId::HTMLIFrameElement,
+    HTMLElementTypeId::HTMLImageElement,
+    HTMLElementTypeId::HTMLInputElement,
+    HTMLElementTypeId::HTMLMapElement,
+    HTMLElementTypeId::HTMLMetaElement,
+    HTMLElementTypeId::HTMLObjectElement,
+    HTMLElementTypeId::HTMLSelectElement,
+    HTMLElementTypeId::HTMLTextAreaElement,
+];
 
 #[dom_struct]
 pub(crate) struct HTMLAllCollection {
@@ -45,33 +64,17 @@ impl HTMLAllCollection {
 }
 
 impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
+    /// <https://html.spec.whatwg.org/multipage/#dom-htmlallcollection-length>
     fn Length(&self, cx: &JSContext) -> u32 {
         self.inner.Length(cx)
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#dom-htmlallcollection-nameditem>
     fn NamedItem(
         &self,
         cx: &mut JSContext,
         name: DOMString,
     ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
-        /// <https://html.spec.whatwg.org/multipage/#htmlallcollection>
-        const ALL_NAMED_ELEMENTS: [HTMLElementTypeId; 14] = [
-            HTMLElementTypeId::HTMLAnchorElement,
-            HTMLElementTypeId::HTMLButtonElement,
-            HTMLElementTypeId::HTMLEmbedElement,
-            HTMLElementTypeId::HTMLFormElement,
-            HTMLElementTypeId::HTMLFrameElement,
-            HTMLElementTypeId::HTMLFrameSetElement,
-            HTMLElementTypeId::HTMLIFrameElement,
-            HTMLElementTypeId::HTMLImageElement,
-            HTMLElementTypeId::HTMLInputElement,
-            HTMLElementTypeId::HTMLMapElement,
-            HTMLElementTypeId::HTMLMetaElement,
-            HTMLElementTypeId::HTMLObjectElement,
-            HTMLElementTypeId::HTMLSelectElement,
-            HTMLElementTypeId::HTMLTextAreaElement,
-        ];
-
         if name.is_empty() {
             return None;
         }
@@ -120,6 +123,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         ))
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#dom-htmlallcollection-item>
     fn Item(
         &self,
         cx: &mut JSContext,
@@ -140,8 +144,33 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         self.inner.Item(cx, index)
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#htmlallcollection>
     fn SupportedPropertyNames(&self, no_gc: &NoGC) -> Vec<DOMString> {
-        todo!("WIP")
+        // just like in HTMLCollection, a plain Vec is used
+        let mut result = vec![];
+        for element in self.inner.elements_iter(no_gc) {
+            if let Some(id_atom) = element.get_id() {
+                let id_str = TracedDOMString::from(id_atom).root();
+                if !result.contains(&id_str) {
+                    result.push(id_str);
+                }
+            }
+
+            let NodeTypeId::Element(ElementTypeId::HTMLElement(ty)) =
+                element.upcast::<Node>().type_id()
+            else {
+                continue;
+            };
+            if ALL_NAMED_ELEMENTS.contains(&ty) &&
+                let Some(name_atom) = element.get_name()
+            {
+                let name_str = TracedDOMString::from(name_atom).root();
+                if !result.contains(&name_str) {
+                    result.push(name_str);
+                }
+            }
+        }
+        result
     }
 
     fn NamedGetter(

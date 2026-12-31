@@ -222,17 +222,25 @@ pub fn get_array_index_from_id(id: HandleId) -> Option<u32> {
 
 /// Check if a string is an array index as defined by the ECMAScript standard.
 pub fn get_array_index_from_str(s: &str) -> Option<u32> {
-    let s: Vec<u16> = s.encode_utf16().collect();
-    let Ok(s_len) = s.len().try_into() else {
-        return None;
-    };
-    let mut i = 0;
-    unsafe {
-        if js::jsapi::StringIsArrayIndex1(s.as_ptr(), s_len, &mut i) {
-            Some(i)
-        } else {
-            None
-        }
+    let bytes = s.as_bytes();
+    match bytes.first()? {
+        b'0' => {
+            match bytes.get(1) {
+                None => {
+                    // s == "0"
+                    Some(0)
+                },
+                Some(_) => {
+                    // leading zeros are not allowed
+                    None
+                },
+            }
+        },
+        b'1'..=b'9' => {
+            let index = s.parse().ok()?;
+            (index != u32::MAX).then_some(index)
+        },
+        _ => None,
     }
 }
 
