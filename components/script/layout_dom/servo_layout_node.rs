@@ -366,6 +366,10 @@ impl<'dom> LayoutNode<'dom> for ServoLayoutNode<'dom> {
             .is_some_and(|input| input.is_textual_or_password())
     }
 
+    fn is_in_ua_widget(&self) -> bool {
+        self.node.is_in_ua_widget()
+    }
+
     fn set_uses_content_attribute_with_attr(&self, uses_content_attribute_with_attr: bool) {
         unsafe {
             self.node.set_flag(

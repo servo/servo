@@ -669,11 +669,16 @@ impl DocumentEventHandler {
                 // id. Register a callback and add a listener, then trigger the fetch job.
                 let url = key.url.clone().into();
                 self.register_cursor_image_cache_callback(id, key);
+                let is_internal_request = if node.is_in_ua_widget() {
+                    InternalRequest::Yes
+                } else {
+                    InternalRequest::No
+                };
                 fetch_image_for_layout(
                     url,
                     node,
                     id,
-                    InternalRequest::No,
+                    is_internal_request,
                     self.window.image_cache().clone(),
                 );
                 None

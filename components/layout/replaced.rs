@@ -355,11 +355,16 @@ impl ReplacedContents {
         let ComputedUrl::Valid(image_url) = image_url else {
             return None;
         };
+        let is_internal_request = if node.is_in_ua_widget() {
+            InternalRequest::Yes
+        } else {
+            InternalRequest::No
+        };
         let (image, width, height) = match context.image_resolver.get_or_request_image_or_meta(
             node.opaque(),
             image_url.clone().into(),
             LayoutImageDestination::BoxTreeConstruction,
-            InternalRequest::No,
+            is_internal_request,
         ) {
             LayoutImageCacheResult::DataAvailable(img_or_meta) => match img_or_meta {
                 ImageOrMetadataAvailable::ImageAvailable { image, .. } => {

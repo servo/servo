@@ -15,6 +15,7 @@ use euclid::{Box2D, Point2D, Rect, Scale, SideOffsets2D, Size2D, UnknownUnit, Ve
 use fonts::{FontMetrics, ShapedTextSlice, TypographicMode};
 use gradient::WebRenderGradient;
 use layout_api::ReflowStatistics;
+use net_traits::request::InternalRequest;
 use paint_api::display_list::{PaintDisplayListInfo, SpatialTreeNodeInfo, TouchAction};
 use servo_arc::Arc as ServoArc;
 use servo_base::cross_process_instant::CrossProcessInstant;
@@ -1893,9 +1894,23 @@ impl<'a> BuilderForBoxFragment<'a> {
         }
 
         let node = self.fragment.base.tag.map(|tag| tag.node);
+        let is_internal_request = if self
+            .fragment
+            .base
+            .flags
+            .contains(FragmentFlags::IS_IN_UA_WIDGET)
+        {
+            InternalRequest::Yes
+        } else {
+            InternalRequest::No
+        };
         // Reverse because the property is top layer first, we want to paint bottom layer first.
         for (index, image) in b.background_image.0.iter().enumerate().rev() {
-            let Ok(resolved_image) = builder.image_resolver.resolve_image(node, image) else {
+            let Ok(resolved_image) =
+                builder
+                    .image_resolver
+                    .resolve_image(node, image, is_internal_request)
+            else {
                 continue;
             };
             match resolved_image {
@@ -2220,10 +2235,21 @@ impl<'a> BuilderForBoxFragment<'a> {
         let mut width = border_image_size.width;
         let mut height = border_image_size.height;
         let node = self.fragment.base.tag.map(|tag| tag.node);
-        let source = match builder
-            .image_resolver
-            .resolve_image(node, &border.border_image_source)
+        let is_internal_request = if self
+            .fragment
+            .base
+            .flags
+            .contains(FragmentFlags::IS_IN_UA_WIDGET)
         {
+            InternalRequest::Yes
+        } else {
+            InternalRequest::No
+        };
+        let source = match builder.image_resolver.resolve_image(
+            node,
+            &border.border_image_source,
+            is_internal_request,
+        ) {
             Err(_) => return false,
             Ok(ResolvedImage::Image { image, size, .. }) => {
                 let scale = builder.device_pixel_ratio.get();

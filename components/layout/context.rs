@@ -305,6 +305,7 @@ impl ImageResolver {
         &self,
         node: Option<OpaqueNode>,
         image: &'a Image,
+        is_internal_request: InternalRequest,
     ) -> Result<ResolvedImage<'a>, ResolveImageError> {
         match image {
             // TODO: Add support for PaintWorklet and CrossFade rendering.
@@ -326,7 +327,7 @@ impl ImageResolver {
                     node,
                     image_url.clone().into(),
                     LayoutImageDestination::DisplayListBuilding,
-                    InternalRequest::No,
+                    is_internal_request,
                 )?;
                 let metadata = image.metadata();
                 let size = Size2D::new(metadata.width, metadata.height).to_f32();
@@ -342,7 +343,7 @@ impl ImageResolver {
                     .get(image_set.selected_index)
                     .ok_or(ResolveImageError::ImageMissingFromImageSet)
                     .and_then(|image| {
-                        self.resolve_image(node, &image.image)
+                        self.resolve_image(node, &image.image, is_internal_request)
                             .map(|info| match info {
                                 ResolvedImage::Image {
                                     image: cached_image,

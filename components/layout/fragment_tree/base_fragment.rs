@@ -160,6 +160,9 @@ impl From<ServoLayoutNode<'_>> for BaseFragmentInfo {
     fn from(node: ServoLayoutNode) -> Self {
         let pseudo_element_chain = node.pseudo_element_chain();
         let mut flags = FragmentFlags::empty();
+        if node.is_in_ua_widget() {
+            flags.insert(FragmentFlags::IS_IN_UA_WIDGET);
+        }
 
         if let Some(innermost_pseudo) = pseudo_element_chain.innermost() {
             match innermost_pseudo {
@@ -300,6 +303,8 @@ bitflags! {
         const IS_CONTAINER_TIMING_IGNORE = 1 << 15;
         /// Whether this is an HTML `<select>` element.
         const IS_SELECT_ELEMENT = 1 << 16;
+        /// Whether this node is inside a user agent widget shadow DOM.
+        const IS_IN_UA_WIDGET = 1 << 17;
     }
 }
 

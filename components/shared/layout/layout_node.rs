@@ -283,6 +283,9 @@ pub trait LayoutNode<'dom>: Copy + Debug + NodeInfo + Send + Sync {
     fn is_single_line_text_input(&self) -> bool;
 
     /// Whether or not this [`LayoutNode`] is in a user agent widget shadow DOM.
+    fn is_in_ua_widget(&self) -> bool;
+
+    /// Whether or not this [`LayoutNode`] is the root of a user agent widget shadow DOM.
     fn is_root_of_user_agent_widget(&self) -> bool;
 
     /// Set whether or not this node has an active pseudo-element style with a `content`
