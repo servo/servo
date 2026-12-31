@@ -7966,7 +7966,7 @@ class CGInterfaceTrait(CGThing):
                     rettype = return_type(descriptor, rettype, infallible)
                     yield name, arguments, rettype, False
 
-            legacy_caller_operation = descriptor.operations.get(CGClassLegacyCallHook.operation_name)
+            legacy_caller_operation = descriptor.operations[CGClassLegacyCallHook.operation_name]
             if legacy_caller_operation is not None:
                 assert len(legacy_caller_operation.signatures()) == 1
                 rettype, arguments = legacy_caller_operation.signatures()[0]

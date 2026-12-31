@@ -498,7 +498,7 @@ pub(crate) struct Document {
     anchors: MutNullableDom<HTMLCollection>,
     applets: MutNullableDom<HTMLCollection>,
     children: MutNullableDom<HTMLCollection>,
-    /// <https://html.spec.whatwg.org/#dom-document-all>
+    /// <https://html.spec.whatwg.org/multipage/#dom-document-all>
     html_all_collection: MutNullableDom<HTMLAllCollection>,
     /// Information about the `<iframes>` in this [`Document`].
     iframes: IFrameCollection,
