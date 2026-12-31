@@ -11,6 +11,7 @@ interface HTMLAllCollection {
   getter (HTMLCollection or Element)? namedItem(DOMString name);
   (HTMLCollection or Element)? item(optional DOMString nameOrIndex);
 
-  // added to match Gecko's implementation; thus our HTMLAllCollection WebIDL is different from WHATWG's
+  // Added to match Gecko's implementation;
+  // note that it makes our HTMLAllCollection WebIDL different from WHATWG's.
   legacycaller (HTMLCollection or Element)? (optional DOMString nameOrIndex);
 };
