@@ -73,7 +73,7 @@ impl RegisteredObserver {
         RegisteredObserver {
             observer: Dom::from_ref(observer),
             options: options.clone(),
-            source_node: source_node.map(|source_node| Dom::from_ref(source_node)),
+            source_node: source_node.map(Dom::from_ref),
         }
     }
 

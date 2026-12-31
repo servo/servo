@@ -52,7 +52,7 @@ impl ScriptMutationObservers {
         // Step 2. Let notifySet be a clone of the surrounding agent’s pending mutation observers.
         // Step 3. Empty the surrounding agent’s pending mutation observers.
         let mut notify_list = self.take_mutation_observers();
-        notify_list.sort_unstable_by(|mo1, mo2| mo1.creation_index().cmp(&mo2.creation_index()));
+        notify_list.sort_unstable_by_key(|observer| observer.creation_index());
 
         // Step 4. Let signalSet be a clone of the surrounding agent’s signal slots.
         // Step 5. Empty the surrounding agent’s signal slots.
