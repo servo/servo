@@ -193,6 +193,7 @@ partial interface Document {
   undefined captureEvents();
   undefined releaseEvents();
 
+  [SameObject]
   readonly attribute HTMLAllCollection all;
 };
 
