@@ -8132,7 +8132,7 @@ class CGDescriptor(CGThing):
 
         defaultToJSONMethod = None
         unscopableNames = []
-        # unconditionally add LegacyCallHook, like Gecko does
+        # Gecko unconditionally adds LegacyCallHook, so do we.
         cgThings.append(CGClassLegacyCallHook(descriptor))
         for m in descriptor.interface.members:
             if m.isMethod() and (not m.isIdentifierLess() or m == descriptor.operations["Stringifier"]):
