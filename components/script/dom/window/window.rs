@@ -46,9 +46,9 @@ use js::rust::{
 };
 use layout_api::{
     AccessibilityActionRequest, AccessibilityDamage, AxesOverflow, BoxAreaType, CSSPixelRectVec,
-    ContainerTimingRecord, FragmentType, HitTestFlags, LCPCandidate, Layout,
-    LayoutImageDestination, PendingImage, PendingImageState, PendingRasterizationImage,
-    PhysicalSides, QueryMsg, ReflowGoal, ReflowPhasesRun, ReflowRequest,
+    ContainerTimingRecord, ExcludeInline, ExcludeTransform, FragmentType, HitTestFlags,
+    LCPCandidate, Layout, LayoutImageDestination, PendingImage, PendingImageState,
+    PendingRasterizationImage, PhysicalSides, QueryMsg, ReflowGoal, ReflowPhasesRun, ReflowRequest,
     ReflowRequestAccessibility, ReflowRequestRestyle, ReflowStatistics, RestyleReason,
     ScrollContainerQueryFlags, ScrollContainerResponse, SegmentGranularity, TrustedNodeAddress,
     combine_id_with_fragment_type,
@@ -3254,8 +3254,8 @@ impl Window {
         &self,
         node: &Node,
         area: BoxAreaType,
-        exclude_transform: bool,
-        exclude_inline: bool,
+        exclude_transform: ExcludeTransform,
+        exclude_inline: ExcludeInline,
     ) -> Option<Rect<Au, CSSPixel>> {
         let layout = self.layout.borrow();
         layout.ensure_stacking_context_tree(self.viewport_details.get());
@@ -3272,8 +3272,8 @@ impl Window {
         cx: &mut JSContext,
         node: &Node,
         area: BoxAreaType,
-        exclude_transform: bool,
-        exclude_inline: bool,
+        exclude_transform: ExcludeTransform,
+        exclude_inline: ExcludeInline,
     ) -> Option<Rect<Au, CSSPixel>> {
         self.layout_reflow(cx, QueryMsg::BoxArea);
         self.box_area_query_without_reflow(node, area, exclude_transform, exclude_inline)

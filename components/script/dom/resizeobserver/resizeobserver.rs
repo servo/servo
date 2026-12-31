@@ -12,7 +12,7 @@ use euclid::num::Zero;
 use html5ever::ns;
 use js::context::{JSContext, NoGC};
 use js::rust::HandleObject;
-use layout_api::BoxAreaType;
+use layout_api::{BoxAreaType, ExcludeInline, ExcludeTransform};
 use script_bindings::callback::{RootedCallback, TracedCallback};
 use script_bindings::cell::DomRefCell;
 use script_bindings::reflector::{Reflector, reflect_dom_object_with_proto};
@@ -413,7 +413,12 @@ fn calculate_box_size(
             // but the spec will expand to cover all fragments.
             let content_box = target
                 .owner_window()
-                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Content, true, true)
+                .box_area_query_without_reflow(
+                    target.upcast(),
+                    BoxAreaType::Content,
+                    ExcludeTransform::Yes,
+                    ExcludeInline::Yes,
+                )
                 .unwrap_or_else(Rect::zero);
 
             (
@@ -426,7 +431,12 @@ fn calculate_box_size(
             // but the spec will expand to cover all fragments.
             let border_box = target
                 .owner_window()
-                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Border, true, true)
+                .box_area_query_without_reflow(
+                    target.upcast(),
+                    BoxAreaType::Border,
+                    ExcludeTransform::Yes,
+                    ExcludeInline::Yes,
+                )
                 .unwrap_or_else(Rect::zero);
             (
                 border_box.size.width.to_f64_px(),
@@ -437,7 +447,12 @@ fn calculate_box_size(
             let device_pixel_ratio = target.owner_window().device_pixel_ratio().get() as f64;
             let content_box = target
                 .owner_window()
-                .box_area_query_without_reflow(target.upcast(), BoxAreaType::Content, true, true)
+                .box_area_query_without_reflow(
+                    target.upcast(),
+                    BoxAreaType::Content,
+                    ExcludeTransform::Yes,
+                    ExcludeInline::Yes,
+                )
                 .unwrap_or_else(Rect::zero);
             // This code is snapping both edges of the rect to device pixels and then calculating
             // the width. This gives the exact number of device pixels the rectangle takes up on

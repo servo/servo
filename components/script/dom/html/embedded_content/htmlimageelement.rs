@@ -13,7 +13,7 @@ use euclid::default::Point2D;
 use html5ever::{LocalName, Prefix, QualName, local_name, ns};
 use js::context::{JSContext, NoGC};
 use js::rust::HandleObject;
-use layout_api::BoxAreaType;
+use layout_api::{BoxAreaType, ExcludeInline, ExcludeTransform};
 use mime::{self, Mime};
 use net_traits::image_cache::{
     Image, ImageCache, ImageCacheResult, ImageOrMetadataAvailable, ImageResponse, PendingImageId,
@@ -1578,8 +1578,8 @@ impl HTMLImageElement {
             cx,
             element.upcast(),
             BoxAreaType::Content,
-            true,
-            false,
+            ExcludeTransform::Yes,
+            ExcludeInline::No,
         ) {
             return (
                 content_box.size.width.to_px() as u32,
