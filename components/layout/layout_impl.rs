@@ -88,7 +88,9 @@ use url::Url;
 use webrender_api::ExternalScrollId;
 use webrender_api::units::{DevicePixel, LayoutRect, LayoutVector2D};
 
-use crate::accessibility::{AccessibilityContext, AccessibilityDamageMap, AccessibilityTree};
+use crate::accessibility::{
+    AccessibilityContext, AccessibilityDamageMap, AccessibilityTree, AccessibilityUpdateResult,
+};
 use crate::context::{CachedImageOrError, ImageResolver, LayoutContext};
 use crate::display_list::{
     DisplayListBuilder, HitTest, PaintTimingHandler, StackingContextTree, TopLayerContents,
@@ -249,7 +251,7 @@ pub struct LayoutThread {
     /// This is `None` if accessibility is not active.
     accessibility_tree: RefCell<Option<AccessibilityTree>>,
 
-    /// See [Layout::force_accessibility_update()].
+    /// See [Layout::set_force_accessibility_update_if_active].
     force_accessibility_update_if_active: Cell<bool>,
 
     /// Accessibility action requests which have arrived from assistive technology since the last
@@ -860,7 +862,7 @@ impl Layout for LayoutThread {
         self.force_accessibility_update_if_active.set(true);
     }
 
-    fn handle_accessibility_action(&self, action_request: ActionRequest) {
+    fn add_pending_accessibility_action(&self, action_request: ActionRequest) {
         self.pending_accessibility_actions
             .borrow_mut()
             .push(action_request);
@@ -1085,7 +1087,11 @@ impl LayoutThread {
 
         let action_requests = self.pending_accessibility_actions.take();
 
-        let (tree_update, counters) = accessibility_tree.update_tree(
+        let AccessibilityUpdateResult {
+            tree_update,
+            pending_actions,
+            counters,
+        } = accessibility_tree.update_tree(
             document,
             damage,
             action_requests,
@@ -1113,7 +1119,7 @@ impl LayoutThread {
 
         self.force_accessibility_update_if_active.set(false);
 
-        *pending_accessibility_actions = accessibility_tree.take_pending_actions();
+        *pending_accessibility_actions = pending_actions;
 
         true
     }
