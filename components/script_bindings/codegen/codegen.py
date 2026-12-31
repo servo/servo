@@ -7935,7 +7935,7 @@ class CGInterfaceTrait(CGThing):
             if descriptor.proxy or descriptor.isGlobal():
                 for name, operation in descriptor.operations.items():
                     if name == CGClassLegacyCallHook.operation_name:
-                        # legacy_caller is handled separately after this loop, because the
+                        # legacy_caller is handled separately after the if block, because the
                         # (descriptor.proxy or descriptor.isGlobal()) condition doesn't determine
                         # whether we have to yield legacy_caller.
                         continue
