@@ -225,7 +225,6 @@ rustc-hash = "2.1.2"
 rustls = { version = "0.23", default-features = false, features = ["logging", "std", "tls12"] }
 rustls-pki-types = "1.14"
 rustls-platform-verifier = "0.7.0"
-sea-query = { version = "1.0.1", default-features = false, features = ["backend-sqlite", "derive"] }
 selectors = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
 serde = "1.0.228"
 serde_bytes = "0.11"
@@ -342,7 +341,6 @@ script_bindings = { package = "servo-script-bindings", version = "=0.9.0", path 
 script_traits = { package = "servo-script-traits", version = "=0.9.0", path = "components/shared/script" }
 script_webcrypto = { package = "servo-script-webcrypto", version = "=0.9.0", path = "components/script_webcrypto" }
 script_webgpu = { package = "servo-script-webgpu", version = "=0.9.0", path = "components/script_webgpu" }
-sea-query-rusqlite = { package = "servo-sea-query-rusqlite", version = "=0.9.0", path = "third_party/sea-query-rusqlite" }
 servo = { version = "=0.9.0", path = "components/servo", default-features = false }
 servo-allocator = { version = "=0.9.0", path = "components/allocator" }
 servo-background-hang-monitor = { version = "=0.9.0", path = "components/background_hang_monitor" }
