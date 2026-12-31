@@ -3904,6 +3904,7 @@ where
     }
 
     #[servo_tracing::instrument(skip_all)]
+    #[expect(clippy::fn_params_excessive_bools)]
     fn handle_subframe_load_finished(
         &mut self,
         pipeline_id: PipelineId,
@@ -4823,6 +4824,7 @@ where
             .is_some_and(|context| context.pipeline_id == pipeline_id)
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     #[servo_tracing::instrument(skip_all)]
     fn handle_load_finished_message(
         &mut self,

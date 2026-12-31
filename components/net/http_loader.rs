@@ -934,6 +934,7 @@ fn obtain_response_setup_router_callback(
 
 /// [HTTP fetch](https://fetch.spec.whatwg.org/#concept-http-fetch)
 #[async_recursion]
+#[expect(clippy::fn_params_excessive_bools)]
 pub(crate) async fn http_fetch(
     fetch_params: &mut FetchParams,
     cors_flag: bool,
@@ -1430,6 +1431,7 @@ pub async fn http_redirect_fetch(
 
 /// [HTTP network or cache fetch](https://fetch.spec.whatwg.org/#concept-http-network-or-cache-fetch)
 #[async_recursion]
+#[expect(clippy::fn_params_excessive_bools)]
 #[servo_tracing::instrument(skip_all,fields(url=fetch_params.request.url().as_str()))]
 async fn http_network_or_cache_fetch(
     fetch_params: &mut FetchParams,

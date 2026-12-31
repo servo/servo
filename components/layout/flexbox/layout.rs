@@ -1104,6 +1104,7 @@ impl<'a> FlexItem<'a> {
     }
 }
 
+#[expect(clippy::fn_params_excessive_bools)]
 fn cross_axis_is_item_block_axis(
     container_is_horizontal: bool,
     item_is_horizontal: bool,

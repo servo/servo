@@ -137,7 +137,7 @@ pub(crate) fn compute_ratio_dependent_block_size(
         .map(|ratio| ratio.compute_dependent_size(LogicalAxis::Block, inline_size))
 }
 
-#[expect(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
 pub(crate) fn outer_inline(
     base: &LayoutBoxBase,
     layout_style: &LayoutStyle,

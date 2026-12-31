@@ -21,6 +21,7 @@ pub(crate) struct WebViewWidget {
 }
 
 impl WebViewWidget {
+    #[expect(clippy::fn_params_excessive_bools)]
     pub fn new(
         webview: WebView,
         scale_factor: Scale<f32, DeviceIndependentPixel, DevicePixel>,

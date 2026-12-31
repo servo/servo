@@ -781,6 +781,7 @@ pub struct SurfaceStyle {
 }
 
 impl SurfaceStyle {
+    #[expect(clippy::fn_params_excessive_bools)]
     pub fn new(
         surface_data: SharedSnapshot,
         surface_size: Size2D<u32>,

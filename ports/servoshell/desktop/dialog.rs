@@ -475,6 +475,7 @@ impl Dialog {
                     return false;
                 };
                 let mut selected_options = prompt.selected_options();
+                #[expect(clippy::fn_params_excessive_bools)]
                 fn display_option(
                     ui: &mut egui::Ui,
                     option: &SelectElementOption,

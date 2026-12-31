@@ -168,6 +168,7 @@ impl KeyboardEvent {
         }
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     pub fn new_without_event(
         state: KeyState,
         key: Key,

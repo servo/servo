@@ -248,6 +248,7 @@ pub(crate) struct TextTransformationIterator<'a> {
 }
 
 impl<'a> TextTransformationIterator<'a> {
+    #[expect(clippy::fn_params_excessive_bools)]
     pub(crate) fn new(
         mut text: &'a str,
         style: &'a ComputedValues,

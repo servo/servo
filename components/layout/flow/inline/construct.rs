@@ -533,6 +533,7 @@ impl InlineFormattingContextBuilder {
     }
 
     /// Finish the current inline formatting context, returning [`None`] if the context was empty.
+    #[expect(clippy::fn_params_excessive_bools)]
     pub(crate) fn finish(
         self,
         layout_context: &LayoutContext,
