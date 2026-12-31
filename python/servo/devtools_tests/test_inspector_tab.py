@@ -635,19 +635,43 @@ class TestInspectorTab:
 
     def test_iframe_removal_evicts_browsing_context_and_pipeline_actors(self, run_servoshell):
         iframe_url = "data:text/html,<script>console.log('iframe-evict-test');</script>"
-        run_servoshell(url=f"data:text/html,<iframe id='f' src=\"{iframe_url}\"></iframe>")
+        run_servoshell(
+            url=(
+                f"data:text/html,<iframe id='f' src=\"{iframe_url}\" onload=\"console.log('iframe-loaded')\"></iframe>"
+            ),
+        )
 
         with Devtools.connect() as devtools:
-            console = WebConsoleActor(devtools.client, devtools.targets[0]["consoleActor"])
-            # Wait briefly for the iframe global to initialize, then remove it.
-            time.sleep(0.3)
-            console.evaluate_js_async("document.getElementById('f').remove();")
-            time.sleep(0.3)
+            iframe_loaded: Future[None] = Future()
 
-            walker, reports_div = self._navigate_to_about_memory_report(devtools)
-            inner_html = walker.inner_html(reports_div["actor"])
-            string_actor = StringActor(devtools.client, inner_html["actor"])
-            report_html = string_actor.substring(0, inner_html["length"])
+            async def on_console_resource(data):
+                for resource in data["array"]:
+                    if resource[0] == "console-message":
+                        for msg in resource[1]:
+                            if "iframe-loaded" in msg.get("arguments", []) and not iframe_loaded.done():
+                                iframe_loaded.set_result(None)
+                                return
+
+            devtools.client.add_event_listener(
+                devtools.targets[0]["actor"],
+                Events.Watcher.RESOURCES_AVAILABLE_ARRAY,
+                on_console_resource,
+            )
+            devtools.watcher.watch_resources([Resources.CONSOLE_MESSAGE])
+            iframe_loaded.result(5)
+
+            console = WebConsoleActor(devtools.client, devtools.targets[0]["consoleActor"])
+            console.evaluate_js_async("document.getElementById('f').remove();")
+
+            report_html = ""
+            deadline = time.time() + 5.0
+            while time.time() < deadline:
+                walker, reports_div = self._navigate_to_about_memory_report(devtools)
+                inner_html = walker.inner_html(reports_div["actor"])
+                string_actor = StringActor(devtools.client, inner_html["actor"])
+                report_html = string_actor.substring(0, inner_html["length"])
+                if "-- browsing-context(2)</summary>" not in report_html:
+                    break
 
             assert "-- browsing-context(1)</summary>" in report_html
             assert "-- browsing-context(2)</summary>" not in report_html
@@ -660,21 +684,22 @@ class TestInspectorTab:
             console = WebConsoleActor(devtools.client, devtools.targets[0]["consoleActor"])
             console.evaluate_js_async("window._testWorker = new Worker('/sources/classic_worker.js');")
 
+            found: Future[str] = Future()
+
+            async def on_worker_target(data):
+                target = data.get("target", {})
+                if "classic_worker.js" in target.get("url", "") and not found.done():
+                    found.set_result(target["actor"])
+
+            devtools.client.add_event_listener(
+                devtools.watcher.actor_id,
+                Events.Watcher.TARGET_AVAILABLE_FORM,
+                on_worker_target,
+            )
+
             worker_actor_id = None
             deadline = time.time() + 5.0
             while time.time() < deadline and worker_actor_id is None:
-                found: Future[str] = Future()
-
-                async def on_worker_target(data):
-                    target = data.get("target", {})
-                    if "classic_worker.js" in target.get("url", "") and not found.done():
-                        found.set_result(target["actor"])
-
-                devtools.client.add_event_listener(
-                    devtools.watcher.actor_id,
-                    Events.Watcher.TARGET_AVAILABLE_FORM,
-                    on_worker_target,
-                )
                 devtools.watcher.watch_targets(WatcherActor.Targets.WORKER)
                 try:
                     worker_actor_id = found.result(0.5)

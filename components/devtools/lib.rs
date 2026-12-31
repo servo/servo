@@ -615,11 +615,9 @@ impl DevtoolsInstance {
 
         let removed_sources = self.registry.remove_actors_for_pipeline(pipeline_id);
 
-        if let Some(browsing_context_id) = browsing_context_id &&
-            let Some(browsing_context_name) = self.browsing_contexts.get(&browsing_context_id) &&
-            let Some(browsing_context_actor) = self
-                .registry
-                .try_find::<BrowsingContextActor>(browsing_context_name)
+        if let Some(browsing_context_actor) = browsing_context_id
+            .and_then(|id| self.browsing_contexts.get(&id))
+            .and_then(|name| self.registry.try_find::<BrowsingContextActor>(name))
         {
             browsing_context_actor.remove_pipeline(pipeline_id);
             self.registry
