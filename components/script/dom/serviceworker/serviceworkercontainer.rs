@@ -296,12 +296,12 @@ impl ServiceWorkerContainer {
         // and this’s relevant settings object.
         let job = Job::create_job(
             JobType::Unregister,
+            storage_key,
             scope,
             script_url,
             result_handler,
             global.creation_url(),
             None,
-            storage_key,
         );
 
         // Step 4: Invoke Schedule Job with job.
@@ -422,13 +422,13 @@ impl ServiceWorkerContainer {
             ServiceWorkerRegistration::create_scope_things(client, script_url.clone());
         let job = Job::create_job(
             JobType::Register,
+            storage_key,
             scope_url,
             script_url,
             result_handler,
             // Step 10. Set job’s referrer to referrer.
             referrer,
             Some(scope_things),
-            storage_key,
         );
 
         // Step 8. Set job’s worker type to workerType.

@@ -332,8 +332,8 @@ fn relevant_name_to_cache_map(
         .obtain_a_storage_bottle_map(
             StorageType::Local,
             global.webview_id(),
-            StorageIdentifier::Caches,
             origin.clone(),
+            StorageIdentifier::Caches,
         )
         .recv();
     let Ok(Ok(proxy_map)) = message else {
@@ -446,10 +446,10 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::HasCache {
-                cache_name: cache_name.to_code_units(cx),
-                callback: self.get_or_setup_callback(),
-                proxy: proxy_map,
                 origin,
+                cache_name: cache_name.to_code_units(cx),
+                proxy: proxy_map,
+                callback: self.get_or_setup_callback(),
             })
             .is_err()
         {
@@ -484,10 +484,10 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::OpenCache {
-                cache_name: cache_name.to_code_units(cx),
-                callback: self.get_or_setup_callback(),
-                proxy: proxy_map,
                 origin,
+                cache_name: cache_name.to_code_units(cx),
+                proxy: proxy_map,
+                callback: self.get_or_setup_callback(),
             })
             .is_err()
         {
@@ -530,10 +530,10 @@ impl CacheStorageMethods<crate::DomTypeHolder> for CacheStorage {
         if global
             .storage_threads()
             .send(CacheStorageThreadMessage::DeleteCache {
-                cache_name: cache_name.to_code_units(cx),
-                callback: self.get_or_setup_callback(),
-                proxy: proxy_map,
                 origin,
+                cache_name: cache_name.to_code_units(cx),
+                proxy: proxy_map,
+                callback: self.get_or_setup_callback(),
             })
             .is_err()
         {

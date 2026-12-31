@@ -609,9 +609,10 @@ pub enum SyncOperation {
         ImmutableOrigin,
         // Database name.
         String,
+        // The id of the request.
+        Uuid,
         // The Storage proxy map.
         StorageProxyMap,
-        Uuid,
     ),
 
     /// Returns the version of the database

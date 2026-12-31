@@ -54,15 +54,15 @@ impl ClientStorageThreadHandle {
         &self,
         storage_type: StorageType,
         webview: Option<WebViewId>,
-        storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
+        storage_identifier: StorageIdentifier,
     ) -> GenericReceiver<Result<StorageProxyMap, String>> {
         let (sender, receiver) = generic_channel::channel().unwrap();
         let message = ClientStorageThreadMessage::ObtainBottleMap {
             storage_type,
             webview,
-            storage_identifier,
             origin,
+            storage_identifier,
             sender,
         };
         self.sender.send(message).unwrap();
@@ -177,8 +177,8 @@ pub enum ClientStorageThreadMessage {
     ObtainBottleMap {
         storage_type: StorageType,
         webview: Option<WebViewId>,
-        storage_identifier: StorageIdentifier,
         origin: ImmutableOrigin,
+        storage_identifier: StorageIdentifier,
         sender: GenericSender<Result<StorageProxyMap, String>>,
     },
     CreateDatabase {

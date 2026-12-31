@@ -39,8 +39,8 @@ pub trait RegistryEngine {
     fn obtain_a_storage_bottle_map(
         &mut self,
         shed: Shed,
-        storage_identifier: StorageIdentifier,
         origin: &str,
+        storage_identifier: StorageIdentifier,
     ) -> Result<i64, ClientStorageError<Self::Error>>;
     fn persisted(&mut self, origin: &str) -> Result<bool, String>;
     fn persist(&mut self, origin: &str, permission_granted: bool) -> Result<bool, String>;
@@ -535,8 +535,8 @@ impl RegistryEngine for SqliteEngine {
     fn obtain_a_storage_bottle_map(
         &mut self,
         shed: Shed,
-        storage_identifier: StorageIdentifier,
         origin: &str,
+        storage_identifier: StorageIdentifier,
     ) -> Result<i64, ClientStorageError<Self::Error>> {
         let tx = self.connection.transaction()?;
 

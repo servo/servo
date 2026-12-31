@@ -190,23 +190,23 @@ pub enum CacheStorageThreadMessage {
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-has>
     HasCache {
-        cache_name: CacheName,
-        callback: GenericCallback<CacheStorageThreadResponse>,
-        proxy: StorageProxyMap,
         origin: ImmutableOrigin,
+        cache_name: CacheName,
+        proxy: StorageProxyMap,
+        callback: GenericCallback<CacheStorageThreadResponse>,
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-open>
     OpenCache {
-        cache_name: CacheName,
-        callback: GenericCallback<CacheStorageThreadResponse>,
-        proxy: StorageProxyMap,
         origin: ImmutableOrigin,
+        cache_name: CacheName,
+        proxy: StorageProxyMap,
+        callback: GenericCallback<CacheStorageThreadResponse>,
     },
     DeleteCache {
-        cache_name: CacheName,
-        callback: GenericCallback<CacheStorageThreadResponse>,
-        proxy: StorageProxyMap,
         origin: ImmutableOrigin,
+        cache_name: CacheName,
+        proxy: StorageProxyMap,
+        callback: GenericCallback<CacheStorageThreadResponse>,
     },
     /// <https://w3c.github.io/ServiceWorker/#cache-storage-keys>
     CacheNames {
