@@ -392,11 +392,11 @@ class Descriptor(DescriptorProvider):
             "IndexedGetter": None,
             "IndexedSetter": None,
             "IndexedDeleter": None,
+            "LegacyCaller": None,
             "NamedGetter": None,
             "NamedSetter": None,
             "NamedDeleter": None,
             "Stringifier": None,
-            "LegacyCaller": None,
         }
 
         self.hasDefaultToJSON = False

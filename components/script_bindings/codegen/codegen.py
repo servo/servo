@@ -96,7 +96,7 @@ ALLOWED_WARNING_LIST = [
 ALLOWED_WARNINGS = f"#![allow({','.join(ALLOWED_WARNING_LIST)})]\n\n"
 
 FINALIZE_HOOK_NAME = "_finalize"
-LEGACYCALLER_HOOK_NAME = "_legacycaller"
+LEGACY_CALLER_HOOK_NAME = "_legacycaller"
 TRACE_HOOK_NAME = "_trace"
 CONSTRUCT_HOOK_NAME = "_constructor"
 HASINSTANCE_HOOK_NAME = "_hasInstance"
@@ -2753,7 +2753,7 @@ class CGDOMJSClass(CGThing):
                 args["mayResolveHook"] = "Some(may_resolve_global)"
             args["traceHook"] = "js::jsapi::JS_GlobalObjectTraceHook"
         if any(m.isMethod() and m.isLegacycaller() for m in self.descriptor.interface.members):
-            args["callHook"] = f"Some({LEGACYCALLER_HOOK_NAME}::<D>)"
+            args["callHook"] = f"Some({LEGACY_CALLER_HOOK_NAME}::<D>)"
         return f"""
 static CLASS_OPS: ThreadUnsafeOnceLock<JSClassOps> = ThreadUnsafeOnceLock::new();
 pub static Class: ThreadUnsafeOnceLock<DOMJSClass> = ThreadUnsafeOnceLock::new();
@@ -3507,7 +3507,7 @@ class CGWrapMethod(CGAbstractMethod):
             proxy_handler = "None"
         proto_object_fn = "GetProtoObject::<D>"
         if self.descriptor.proxy:
-            c = "None"
+            c = "Some(&DOMProxyJSClass)"
         else:
             c = "Some(&Class.get().base)"
 
@@ -7615,7 +7615,7 @@ class CGDOMJSProxyHandler_call(CGAbstractExternMethod):
                 CGGeneric(
                     dedent(
                         f"""
-                ForwardToNative(cx, Some({LEGACYCALLER_HOOK_NAME}::<D>), args)
+                ForwardToNative(cx, Some({LEGACY_CALLER_HOOK_NAME}::<D>), args)
             """
                     )
                 ),
@@ -7634,45 +7634,6 @@ class CGDOMJSProxyHandler_isCallable(CGAbstractExternMethod):
             return true;
         """
             )
-        )
-
-
-class CGClassLegacyCallHook(CGAbstractExternMethod):
-    """
-    A hook to make the object callable.
-    """
-
-    operation_name = "LegacyCaller"
-    fn_name = "LegacyCall"
-
-    def __init__(self, descriptor: Descriptor) -> None:
-        args = [Argument("*mut RawJSContext", "cx"), Argument("u32", "argc"), Argument("*mut JSVal", "vp")]
-        name = LEGACYCALLER_HOOK_NAME
-        CGAbstractExternMethod.__init__(self, descriptor, name, "bool", args, templateArgs=["D: DomTypes"])
-        self._legacycaller = descriptor.operations[self.operation_name]
-
-    def define(self) -> str:
-        if self._legacycaller is None:
-            return ""
-        return CGAbstractExternMethod.define(self)
-
-    def definition_body(self) -> CGThing:
-        preamble = dedent(f"""
-            let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
-            let cx = &mut cx;
-            let args = CallArgs::from_vp(vp, argc);
-            // actually, should be named `callee`; CGMethodCall currently has `this` as the default receiver name
-            let this = native_from_object_static::<{self.descriptor.concreteType}>(JS_CALLEE(cx.raw_cx(), vp).to_object()).unwrap();
-        """)
-        return CGList([CGGeneric(preamble), self.generate_code()])
-
-    def generate_code(self) -> CGThing:
-        assert self._legacycaller is not None
-        name = self._legacycaller.identifier.name
-        nativeName = MakeNativeName(self.descriptor.binaryNameFor(name, False))
-        return CGWrapper(
-            CGMethodCall([], nativeName, False, self.descriptor, self._legacycaller),
-            pre=f"let this = &*(this as *const {self.descriptor.concreteType});\n",
         )
 
 
@@ -8250,6 +8211,7 @@ class CGDescriptor(CGThing):
             if descriptor.proxy:
                 # cgThings.append(CGProxyIsProxy(descriptor))
                 cgThings.append(CGProxyUnwrap(descriptor))
+                cgThings.append(CGDOMProxyJSClass(descriptor))
                 cgThings.append(CGDOMJSProxyHandlerDOMClass(descriptor))
                 cgThings.append(CGDOMJSProxyHandler_ownPropertyKeys(descriptor))
                 if (
@@ -10609,3 +10571,84 @@ impl Clone for TopTypeId {
         sorted_names = sorted(handler_names)
         lines = [f'    "{name}",' for name in sorted_names]
         return CGGeneric("[\n" + "\n".join(lines) + "\n]\n")
+
+
+class CGClassLegacyCallHook(CGAbstractExternMethod):
+    """
+    A hook to make the object callable.
+    """
+
+    operation_name = "LegacyCaller"
+    fn_name = "LegacyCall"
+
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [Argument("*mut RawJSContext", "cx"), Argument("u32", "argc"), Argument("*mut JSVal", "vp")]
+        name = LEGACY_CALLER_HOOK_NAME
+        CGAbstractExternMethod.__init__(self, descriptor, name, "bool", args, templateArgs=["D: DomTypes"])
+        self._legacycaller = descriptor.operations[self.operation_name]
+
+    def define(self) -> str:
+        if self._legacycaller is None:
+            return ""
+        return CGAbstractExternMethod.define(self)
+
+    def definition_body(self) -> CGThing:
+        preamble = dedent(f"""
+            let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
+            let cx = &mut cx;
+            let args = CallArgs::from_vp(vp, argc);
+            // actually, should be named `callee`; CGMethodCall currently has `this` as the default receiver name
+            let this = native_from_object_static::<{self.descriptor.concreteType}>(JS_CALLEE(cx.raw_cx(), vp).to_object()).unwrap();
+        """)
+        return CGList([CGGeneric(preamble), self.generate_code()])
+
+    def generate_code(self) -> CGThing:
+        assert self._legacycaller is not None
+        name = self._legacycaller.identifier.name
+        nativeName = MakeNativeName(self.descriptor.binaryNameFor(name, False))
+        return CGWrapper(
+            CGMethodCall([], nativeName, False, self.descriptor, self._legacycaller),
+            pre=f"let this = &*(this as *const {self.descriptor.concreteType});\n",
+        )
+
+
+class CGDOMProxyJSClass(CGThing):
+    """
+    Generate a JSClass for a given proxy descriptor
+    """
+
+    def __init__(self, descriptor: Descriptor) -> None:
+        CGThing.__init__(self)
+        self.descriptor = descriptor
+
+    def define(self) -> str:
+        slot_base = instanceReservedSlotBase(self.descriptor)
+        member_slots = self.descriptor.interface.totalMembersInSlots
+        slots = slot_base if member_slots == 0 else f"{slot_base} + {member_slots}"
+        # We need one reserved slot (DOM_OBJECT_SLOT).
+        flags = [
+            "JSClass_NON_NATIVE",
+            "JSCLASS_IS_PROXY",
+            "JSCLASS_DELAY_METADATA_BUILDER",
+            f"((({slots}) & JSCLASS_RESERVED_SLOTS_MASK) << JSCLASS_RESERVED_SLOTS_SHIFT)",
+        ]
+        # We don't use an IDL annotation for JSCLASS_EMULATES_UNDEFINED because
+        # we don't want people ever adding that to any interface other than
+        # HTMLAllCollection. So it is hardcoded here.
+        if self.descriptor.interface.identifier.name == "HTMLAllCollection":
+            flags.append("JSCLASS_EMULATES_UNDEFINED")
+        name = str_to_cstr_ptr(self.descriptor.interface.identifier.name)
+        return fill(
+            """
+            static DOMProxyJSClass: JSClass = JSClass {
+                name: $name,
+                flags: $flags,
+                cOps: unsafe { &ProxyClassOps },
+                spec: ptr::null(),
+                ext: unsafe { &ProxyClassExtension },
+                oOps: unsafe { &ProxyObjectOps },
+            };
+            """,
+            name=name,
+            flags=" | ".join(flags),
+        )

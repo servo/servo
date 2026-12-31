@@ -103,16 +103,11 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         let mut filter = self
             .inner
             .elements_iter(cx.no_gc())
-            .filter(|elem| getter.filter(elem, root))
-            .peekable();
-        #[allow(clippy::question_mark)]
-        if filter.peek().is_none() {
-            return None;
-        }
-        let elem = filter.next().unwrap();
-        if filter.peek().is_none() {
+            .filter(|element| getter.filter(element, root));
+        let element = filter.next()?;
+        if filter.next().is_none() {
             return Some(GenericUnionTypes::HTMLCollectionOrElement::Element(
-                elem.as_rooted(),
+                element.as_rooted(),
             ));
         }
         // since we borrowed cx for cx.no_gc(), to borrow cx again we have to drop the previous borrow
@@ -146,7 +141,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
     }
 
     fn SupportedPropertyNames(&self, no_gc: &NoGC) -> Vec<DOMString> {
-        self.inner.SupportedPropertyNames(no_gc)
+        todo!("WIP")
     }
 
     fn NamedGetter(

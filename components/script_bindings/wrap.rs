@@ -89,12 +89,13 @@ unsafe fn wrap_object(
                     true,
                 ));
             } else {
+                assert!(config.class.is_some());
                 rval.set(NewProxyObject(
                     cx,
                     handler,
                     Handle::undefined(),
                     canonical_proto.get(),
-                    ptr::null(),
+                    config.class.unwrap(),
                     false,
                 ));
             };
