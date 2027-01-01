@@ -24,8 +24,9 @@ use paint_api::display_list::{
 use paint_api::rendering_context::RenderingContext;
 use paint_api::viewport_description::ViewportDescription;
 use paint_api::{
-    ImageUpdate, PipelineExitSource, SendableFrameTree, SerializableDisplayListPayload,
-    SerializableImageData, WebRenderExternalImageHandlers, WebRenderImageHandlerType, WebViewTrait,
+    ImageUpdate, PipelineExitSource, ResolvedScrollBehavior, SendableFrameTree,
+    SerializableDisplayListPayload, SerializableImageData, WebRenderExternalImageHandlers,
+    WebRenderImageHandlerType, WebViewTrait,
 };
 use profile_traits::time::{ProfilerCategory, ProfilerChan};
 use profile_traits::time_profile;
@@ -967,6 +968,29 @@ impl Painter {
     }
 
     pub(crate) fn scroll_node_to_offset(
+        &mut self,
+        webview_id: WebViewId,
+        pipeline_id: WebRenderPipelineId,
+        offset: LayoutVector2D,
+        external_scroll_id: webrender_api::ExternalScrollId,
+        resolved_scroll_behavior: ResolvedScrollBehavior,
+    ) {
+        match resolved_scroll_behavior {
+            ResolvedScrollBehavior::Instant => {
+                self.instant_scroll_node_to_offset(
+                    webview_id,
+                    pipeline_id,
+                    offset,
+                    external_scroll_id,
+                );
+            },
+            ResolvedScrollBehavior::Smooth => {
+                // TODO: Implement Smooth Scroll
+            },
+        }
+    }
+
+    fn instant_scroll_node_to_offset(
         &mut self,
         webview_id: WebViewId,
         pipeline_id: WebRenderPipelineId,

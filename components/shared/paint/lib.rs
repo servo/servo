@@ -82,6 +82,15 @@ impl PaintProxy {
     }
 }
 
+/// The resolved behavior for a scroll node offset update.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub enum ResolvedScrollBehavior {
+    /// Apply the scroll offset immediately.
+    Instant,
+    /// Animate the scroll towards the offset.
+    Smooth,
+}
+
 /// Messages from (or via) the constellation thread to `Paint`.
 #[derive(Deserialize, IntoStaticStr, Serialize)]
 pub enum PaintMessage {
@@ -102,14 +111,16 @@ pub enum PaintMessage {
     PipelineExited(WebViewId, PipelineId, PipelineExitSource),
     /// Inform WebRender of the existence of this pipeline.
     SendInitialTransaction(WebViewId, WebRenderPipelineId),
-    /// Scroll the given node ([`ExternalScrollId`]) to the provided offset. This
-    /// will only adjust the node's scroll position and will *not* do panning in
-    /// the pinch zoom viewport.
+    /// Scroll the given node ([`ExternalScrollId`]) to the provided offset,
+    /// using the given [`ResolvedScrollBehavior`]. This will only adjust the
+    /// node's scroll position and will *not* do panning in the pinch zoom
+    /// viewport.
     ScrollNodeToOffset(
         WebViewId,
         WebRenderPipelineId,
         LayoutVector2D,
         ExternalScrollId,
+        ResolvedScrollBehavior,
     ),
     /// Scroll the WebView's viewport by the given delta. This will also do panning
     /// in the pinch zoom viewport if possible and the remaining delta will be used
@@ -259,21 +270,24 @@ impl CrossProcessPaintApi {
         }
     }
 
-    /// Scroll the given node ([`ExternalScrollId`]) to the provided offset. This
-    /// will only adjust the node's scroll position and will *not* do panning in
-    /// the pinch zoom viewport.
+    /// Scroll the given node ([`ExternalScrollId`]) to the provided offset
+    /// using the given [`ResolvedScrollBehavior`]. This will only adjust the
+    /// node's scroll position and will *not* do panning in the pinch zoom
+    /// viewport.
     pub fn scroll_node_to_offset(
         &self,
         webview_id: WebViewId,
         pipeline_id: WebRenderPipelineId,
         offset: LayoutVector2D,
         external_scroll_id: ExternalScrollId,
+        resolved_scroll_behavior: ResolvedScrollBehavior,
     ) {
         if let Err(error) = self.0.send(PaintMessage::ScrollNodeToOffset(
             webview_id,
             pipeline_id,
             offset,
             external_scroll_id,
+            resolved_scroll_behavior,
         )) {
             warn!("Error scrolling node: {error}");
         }
