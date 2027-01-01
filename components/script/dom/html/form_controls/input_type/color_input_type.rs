@@ -28,6 +28,7 @@ use crate::dom::eventtarget::EventTarget;
 use crate::dom::html::form_controls::htmlinputelement::HTMLInputElement;
 use crate::dom::html::form_controls::input_type::{SpecificInputActivationType, SpecificInputType};
 use crate::dom::htmlformelement::HTMLFormElement;
+use crate::dom::input_type::ValueChangeEvents;
 use crate::dom::input_type::text_input_widget::TextInputWidget;
 use crate::dom::node::{Node, NodeTraits, UnbindContext};
 use crate::dom::shadowroot::shadowroot::ShadowRoot;
@@ -58,6 +59,8 @@ impl ColorInputType {
             selected_color.red, selected_color.green, selected_color.blue
         );
         let _ = input.set_value(cx, formatted_color.into(), true);
+        input.value_changed(cx, true);
+        input.fire_value_change_events(cx, ValueChangeEvents::Input | ValueChangeEvents::Change);
     }
 
     /// <https://html.spec.whatwg.org/multipage/#update-a-color-well-control-color>
