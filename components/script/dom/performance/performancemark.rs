@@ -106,7 +106,7 @@ impl PerformanceMarkMethods<crate::DomTypeHolder> for PerformanceMark {
                     Duration::microseconds(start_time.mul_add(1000.0, 0.0) as i64)
             },
             // Step 5.2. Otherwise, set it to the value that would be returned by the Performance object’s now() method.
-            None => CrossProcessInstant::now(),
+            None => global.performance(cx).now(),
         };
 
         // Step 6. Set entry’s duration attribute to 0.

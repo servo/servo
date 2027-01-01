@@ -192,6 +192,15 @@ impl Performance {
         self.time_origin
     }
 
+    /// The current time of this [`Performance`]'s clock. The clock of a [`Window`] can be
+    /// driven by the embedder, while workers keep the wall clock.
+    pub(crate) fn now(&self) -> CrossProcessInstant {
+        match DomRoot::downcast::<Window>(self.global()) {
+            Some(window) => window.now(),
+            None => CrossProcessInstant::now(),
+        }
+    }
+
     pub(crate) fn to_dom_high_res_time_stamp(
         &self,
         instant: CrossProcessInstant,
@@ -619,7 +628,7 @@ impl PerformanceMethods<crate::DomTypeHolder> for Performance {
 
     /// <https://w3c.github.io/hr-time/#dom-performance-now>
     fn Now(&self) -> DOMHighResTimeStamp {
-        self.to_dom_high_res_time_stamp(CrossProcessInstant::now())
+        self.to_dom_high_res_time_stamp(self.now())
     }
 
     /// <https://www.w3.org/TR/hr-time-2/#dom-performance-timeorigin>
@@ -765,13 +774,13 @@ impl PerformanceMethods<crate::DomTypeHolder> for Performance {
                     } else {
                         // Step 2.4 Otherwise, let end time be the value that would be returned by the
                         // Performance object’s now() method.
-                        CrossProcessInstant::now()
+                        self.now()
                     }
                 },
                 _ => {
                     // Step 2.4 Otherwise, let end time be the value that would be returned by the
                     // Performance object’s now() method.
-                    CrossProcessInstant::now()
+                    self.now()
                 },
             }
         };

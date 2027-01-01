@@ -9,7 +9,6 @@ use num_traits::ToPrimitive;
 use script_bindings::codegen::GenericBindings::DocumentTimelineBinding::DocumentTimelineOptions;
 use script_bindings::reflector::{reflect_dom_object, reflect_dom_object_with_proto};
 use script_bindings::root::DomRoot;
-use servo_base::cross_process_instant::CrossProcessInstant;
 use servo_config::pref;
 use time::Duration;
 
@@ -38,8 +37,7 @@ impl DocumentTimeline {
         proto: Option<HandleObject>,
         origin_time: Duration,
     ) -> DomRoot<Self> {
-        let duration_since_time_origin =
-            CrossProcessInstant::now() - window.navigation_start() - origin_time;
+        let duration_since_time_origin = window.now() - window.navigation_start() - origin_time;
         reflect_dom_object_with_proto(
             cx,
             Box::new(Self {
@@ -55,7 +53,7 @@ impl DocumentTimeline {
         let duration = if pref!(layout_animations_test_enabled) {
             Duration::ZERO
         } else {
-            CrossProcessInstant::now() - window.navigation_start()
+            window.now() - window.navigation_start()
         };
         reflect_dom_object(
             cx,
@@ -67,10 +65,10 @@ impl DocumentTimeline {
         )
     }
 
-    /// Updates the value of the `AnimationTimeline` to the current clock time.
+    /// Updates the value of the `AnimationTimeline` to the current time of the window's clock.
     pub(crate) fn update(&self, window: &Window) {
         let duration_since_time_origin =
-            CrossProcessInstant::now() - window.navigation_start() - self.origin_offset;
+            window.now() - window.navigation_start() - self.origin_offset;
         self.animation_timeline
             .set_current_time(duration_since_time_origin);
     }

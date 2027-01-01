@@ -3,6 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "servo/servo_capi.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -402,6 +403,37 @@ int test_webview_hidpi_scale_factor(void)
     return 0;
 }
 
+int test_webview_set_clock_time(void)
+{
+    struct Servo* servo = create_test_servo();
+    if (servo == NULL)
+        return 1;
+
+    RenderingContext* context = servo_rendering_context_create_software(100, 100);
+    if (context == NULL)
+        return 1;
+
+    ServoWebViewBuilder* webview_builder = servo_webview_builder_create(servo, context);
+    struct WebView* webview = servo_webview_builder_build(webview_builder);
+    if (webview == NULL)
+        return 1;
+
+    servo_webview_set_clock_time(webview, 0.0);
+    servo_webview_set_clock_time(webview, 16.5);
+    servo_webview_set_clock_time(webview, 33.0);
+
+    // Invalid times are ignored.
+    servo_webview_set_clock_time(webview, -1.0);
+    servo_webview_set_clock_time(webview, NAN);
+
+    // The clock can be handed back to the wall clock, and driven again after.
+    servo_webview_reset_clock_time(webview);
+    servo_webview_set_clock_time(webview, 0.0);
+
+    servo_webview_free(webview);
+    return 0;
+}
+
 int run_c_api_tests(void)
 {
     tests_run = 0;
@@ -427,6 +459,7 @@ int run_c_api_tests(void)
     RUN_TEST(test_webview_builder_set_url_invalid);
     RUN_TEST(test_webview_builder_build);
     RUN_TEST(test_webview_hidpi_scale_factor);
+    RUN_TEST(test_webview_set_clock_time);
 
     free_test_servo();
 

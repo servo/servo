@@ -11,6 +11,7 @@
 
 use std::cell::Cell;
 use std::fmt;
+use std::time::Duration;
 
 use accesskit::ActionRequest;
 use bitflags::bitflags;
@@ -76,6 +77,9 @@ pub struct WebViewState {
     /// Whether or not the `WebView` has system focus. More than one `WebView` may have
     /// system focus at one time.
     pub has_system_focus: Cell<bool>,
+    /// The time of the embedder's clock that the embedder drives the clocks of this `WebView`'s
+    /// documents to, or `None` while they follow the wall clock.
+    pub clock_time: Cell<Option<Duration>>,
 }
 
 /// The initial data required to create a new `Pipeline` attached to an existing `ScriptThread`.
