@@ -129,7 +129,10 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         cx: &mut JSContext,
         name_or_index: Option<DOMString>,
     ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
+        // Step 1. If nameOrIndex was not provided, return null.
         let name_or_index = name_or_index?;
+        // Step 2. Return the result of getting the "all"-indexed or named element(s) from this,
+        // given nameOrIndex.
         if let Some(index) = get_array_index_from_str(name_or_index.str().as_ref()) {
             return self
                 .IndexedGetter(cx, index)
@@ -140,7 +143,11 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         self.NamedItem(cx, name)
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#concept-get-all-indexed>
     fn IndexedGetter(&self, cx: &JSContext, index: u32) -> Option<DomRoot<Element>> {
+        // > To get the "all"-indexed element from collection (an HTMLAllCollection) given
+        // > index, return the indexth element in collection,
+        // > or null if there is no such indexth element.
         self.inner.Item(cx, index)
     }
 

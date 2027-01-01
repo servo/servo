@@ -498,7 +498,6 @@ pub(crate) struct Document {
     anchors: MutNullableDom<HTMLCollection>,
     applets: MutNullableDom<HTMLCollection>,
     children: MutNullableDom<HTMLCollection>,
-    /// <https://html.spec.whatwg.org/multipage/#dom-document-all>
     html_all_collection: MutNullableDom<HTMLAllCollection>,
     /// Information about the `<iframes>` in this [`Document`].
     iframes: IFrameCollection,
@@ -7803,6 +7802,7 @@ impl DocumentMethods<crate::DomTypeHolder> for Document {
         self.timeline.as_rooted()
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#dom-document-all>
     fn All(&self, cx: &mut JSContext) -> DomRoot<HTMLAllCollection> {
         self.html_all_collection.or_init(|| {
             let inner =
