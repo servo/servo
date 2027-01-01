@@ -52,6 +52,7 @@ use crate::js::{
 use crate::principals::ServoJSPrincipalsRef;
 use crate::reflector::DomObject;
 use crate::str::DOMString;
+use crate::utils::get_array_index_from_id;
 
 /// In WindowProxy and ProxyObject, the second slot is reserved for the
 /// cross-origin property holder weak map. This is a weak map between the realm
@@ -700,6 +701,66 @@ pub fn report_cross_origin_denial<D: DomTypes>(
         <D as DomHelpers<D>>::throw_dom_exception(cx, &global, Error::Security(None));
     }
     false
+}
+
+/// <https://webidl.spec.whatwg.org/#legacy-platform-object-set>
+pub(crate) unsafe extern "C" fn legacy_platform_object_set<
+    const INDEXED_GETTER: bool,
+    const INDEXED_SETTER: bool,
+    const NAMED_SETTER: bool,
+>(
+    cx: *mut RawJSContext,
+    proxy: RawHandleObject,
+    id: RawHandleId,
+    value: RawHandleValue,
+    receiver: RawHandleValue,
+    result: *mut ObjectOpResult,
+) -> bool {
+    let mut cx = unsafe { JSContext::from_ptr(NonNull::new(cx).unwrap()) };
+    let cx = &mut cx;
+    let proxy = unsafe { HandleObject::from_raw(proxy) };
+    let id = unsafe { HandleId::from_raw(id) };
+    let value = unsafe { HandleValue::from_raw(value) };
+    let receiver = unsafe { HandleValue::from_raw(receiver) };
+    let indexed = INDEXED_GETTER && get_array_index_from_id(id).is_some();
+
+    // Step 1. If O and Receiver are the same object, then:
+    if receiver.get().is_object() && receiver.get().to_object() == proxy.get() {
+        // Step 1.1. If O implements an interface with an indexed property setter and P is an array index, then:
+        // Step 1.2. If O implements an interface with a named property setter and P is a String, then:
+        if (INDEXED_SETTER && indexed) || (NAMED_SETTER && (id.is_string() || id.is_int())) {
+            rooted!(&in(cx) let mut desc = PropertyDescriptor::default());
+            unsafe {
+                SetDataPropertyDescriptor(desc.handle_mut(), value, 0);
+                return JS_DefinePropertyById(cx, proxy, id, desc.handle(), result);
+            }
+        }
+    }
+
+    // Step 2. Let ownDesc be ? LegacyPlatformObjectGetOwnProperty(O, P, true).
+    rooted!(&in(cx) let mut target = ptr::null_mut::<JSObject>());
+    if indexed {
+        target.set(proxy.get());
+    } else {
+        get_expando_object(proxy, target.handle_mut());
+    }
+    rooted!(&in(cx) let mut desc = PropertyDescriptor::default());
+    let mut is_none = true;
+    if !target.is_null() &&
+        !JS_GetOwnPropertyDescriptorById(
+            cx,
+            target.handle(),
+            id,
+            desc.handle_mut(),
+            &mut is_none,
+        )
+    {
+        return false;
+    }
+
+    // Step 3. Perform ? OrdinarySetWithOwnDescriptor(O, P, V, Receiver, ownDesc).
+    let own_desc = (!is_none).then(|| desc.handle());
+    unsafe { SetPropertyIgnoringNamedGetter(cx, proxy, id, value, receiver, own_desc, result) }
 }
 
 /// Implementation of `[[Set]]` for [`Location`].
