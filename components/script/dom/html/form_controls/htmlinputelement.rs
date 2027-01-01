@@ -2533,6 +2533,7 @@ impl HTMLInputElement {
         let document = self.owner_document();
 
         if *event_type == *"blur" && !matches!(&*self.input_type(), InputType::File(..)) {
+            self.changed_by_user_while_focused.set(false);
             document
                 .embedder_controls()
                 .hide_embedder_control_for_element(self.upcast());

@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>No change event when focusing and unfocusing with no change</title>
+<link rel="author" href="mailto:opensource@lumiscosity.net" title="lumiscosity">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<input type="text" value="">
+<script>
+promise_test(async function() {
+  let input = document.querySelector("input");
+  let changeFired = false;
+  input.addEventListener("change", () => {
+    changeFired = true;
+  }, { once: true });
+  input.focus();
+  assert_equals(document.activeElement, input, "Should focus input");
+  assert_false(changeFired, "Shouldn't have fired change event after focus");
+  input.select();
+  await test_driver.send_keys(input, "abc")
+  assert_false(changeFired, "Shouldn't have fired change event after select");
+  input.blur();
+  assert_true(changeFired, "Should've fired change event after blur");
+  changeFired = false;
+  input.focus();
+  assert_equals(document.activeElement, input, "Should focus input");
+  assert_false(changeFired, "Shouldn't have fired change event after focus");
+  input.blur();
+  assert_false(changeFired, "Shouldn't have fired change event after blur with no change");
+  assert_equals(input.value, "abc", "Value shouldn't have changed");
+});
+</script>
