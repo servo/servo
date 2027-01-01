@@ -173,6 +173,7 @@ fn main() {
         ["test_refresh_driver.c", "c_refresh_driver_tests"],
         ["test_custom_scheme.c", "c_custom_scheme_tests"],
         ["test_javascript.c", "c_javascript_tests"],
+        ["test_up_to_date_frame.c", "c_up_to_date_frame_tests"],
     ];
 
     for [source_file, output] in source_files {
