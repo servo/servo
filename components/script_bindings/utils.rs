@@ -227,11 +227,12 @@ pub fn get_array_index_from_str(s: &str) -> Option<u32> {
         b'0' => {
             match bytes.get(1) {
                 None => {
-                    // s == "0"
+                    // No byte at position 1 -- therefore, s == "0".
                     Some(0)
                 },
                 Some(_) => {
-                    // leading zeros are not allowed
+                    // Leading zeros are not allowed, so if there is a byte at position 1,
+                    // the string is not a valid index.
                     None
                 },
             }
