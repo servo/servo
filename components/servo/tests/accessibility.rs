@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-//! WebView API unit tests.
+//! WebView accessibility integration tests.
 mod common;
 
 use std::cell::Cell;
@@ -15,7 +15,7 @@ use accesskit_consumer::TreeChangeHandler;
 use dpi::PhysicalSize;
 use euclid::Scale;
 use servo::{
-    DiagnosticsLoggingOption, InputEvent, Key, KeyState, KeyboardEvent, LoadStatus, NamedKey, Opts,
+    DiagnosticsLogging, InputEvent, Key, KeyState, KeyboardEvent, LoadStatus, NamedKey, Opts,
     Preferences, Scroll, WebView, WebViewBuilder, WebViewPoint, WebViewVector,
 };
 use url::Url;
@@ -115,13 +115,8 @@ fn test_navigate_creates_new_accessibility_update() {
     assert_eq!(text_node.value().as_deref(), Some("page 2"));
 }
 
-// FIXME(accessibility): when clicking back and forward, we currently rely on
-// layout and the accessibility tree being rebuilt from scratch, so that the full
-// a11y tree can be resent.
-// But if bfcache navigations stop redoing layout, or we implement incremental
-// a11y tree building, this test will break.
 #[test]
-fn test_accessibility_after_navigate_and_back() {
+fn test_accessibility_after_navigate_back_and_forward() {
     let url_1 = "data:text/html,<!DOCTYPE html> page 1";
     let (servo_test, delegate, webview, mut tree) = build_webview_and_tree(url_1);
     let root_web_area = assert_tree_structure_and_get_root_web_area(&tree);
@@ -162,9 +157,21 @@ fn test_accessibility_after_navigate_and_back() {
     let text_node = result[0];
 
     assert_eq!(text_node.value().as_deref(), Some("page 1"));
-}
 
-// TODO(accessibility): write test for resend a11y tree when clicking back or forward
+    webview.go_forward(1);
+    servo_test.spin(|| webview.url() != Some(url_2.clone()));
+
+    update_tree_after_min_updates(&servo_test, &delegate, &mut tree, 3);
+
+    let root_node = tree.state().root();
+    let result = find_all_matching_nodes_in_tree_order(root_node, |node| {
+        node.role() == accesskit::Role::TextRun
+    });
+    assert_eq!(result.len(), 1);
+    let text_node = result[0];
+
+    assert_eq!(text_node.value().as_deref(), Some("page 2"));
+}
 
 #[test]
 fn test_accessibility_basic_mapping() {
@@ -2347,8 +2354,8 @@ fn build_test() -> ServoTest {
             ..Preferences::default()
         };
         let mut opts = Opts::default();
-        opts.debug
-            .toggle_option(DiagnosticsLoggingOption::AccessibilityTree, true);
+        // Pick up diagnostics environment variable
+        opts.debug = DiagnosticsLogging::new();
         builder.preferences(preferences).opts(opts)
     })
 }
