@@ -3178,9 +3178,8 @@ fn shrink_rgba8<'a, const OUT_BPP: usize>(
         },
         Cow::Borrowed(src) => {
             let mut out = Vec::with_capacity(pixel_count * OUT_BPP);
-            for rgba in src.chunks_exact(4) {
-                let rgba = [rgba[0], rgba[1], rgba[2], rgba[3]];
-                out.extend_from_slice(&convert(&rgba));
+            for rgba in src.as_chunks::<4>().0 {
+                out.extend_from_slice(&convert(rgba));
             }
             Cow::Owned(out)
         },
