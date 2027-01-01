@@ -225,14 +225,14 @@ rustc-hash = "2.1.2"
 rustls = { version = "0.23", default-features = false, features = ["logging", "std", "tls12"] }
 rustls-pki-types = "1.14"
 rustls-platform-verifier = "0.7.0"
-selectors = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
+selectors = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
 serde = "1.0.228"
 serde_bytes = "0.11"
 serde_core = "1.0.226"
 serde_json = "1.0"
 serde_test = "1.0"
 serde_with = "3.13"
-servo_arc = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
+servo_arc = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
 sha1 = "0.11"
 sha2 = "0.11"
 sha3 = "0.12"
@@ -243,12 +243,12 @@ speexdsp-resampler = "0.1.0"
 sponge-cursor = "0.1"
 string_cache = "0.11"
 strum = { version = "0.28", features = ["derive"] }
-stylo = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
-stylo_atoms = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
-stylo_dom = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
-stylo_malloc_size_of = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
-stylo_static_prefs = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
-stylo_traits = { git = "https://github.com/servo/stylo", rev = "6eb34ea2550e30902a2f8d321a7523d59853caf0" }
+stylo = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
+stylo_atoms = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
+stylo_dom = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
+stylo_malloc_size_of = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
+stylo_static_prefs = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
+stylo_traits = { git = "https://github.com/servo/stylo", rev = "5ed9f7b408cce04e74a2962c03e956177357de0f" }
 surfman = "0.14.0"
 svgtypes = "0.16"
 swapper = "0.1"
