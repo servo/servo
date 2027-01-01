@@ -5,7 +5,7 @@
 use dom_struct::dom_struct;
 use js::context::{JSContext, NoGC};
 use script_bindings::codegen::GenericBindings::HTMLCollectionBinding::HTMLCollectionMethods;
-use script_bindings::codegen::GenericUnionTypes;
+use script_bindings::codegen::GenericUnionTypes::HTMLCollectionOrElement;
 use script_bindings::codegen::InheritTypes::{ElementTypeId, NodeTypeId};
 use script_bindings::domstring::TracedDOMString;
 use script_bindings::inheritance::Castable;
@@ -63,7 +63,7 @@ impl HTMLAllCollection {
     }
 }
 
-impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
+impl HTMLAllCollectionMethods<DomTypeHolder> for HTMLAllCollection {
     /// <https://html.spec.whatwg.org/multipage/#dom-htmlallcollection-length>
     fn Length(&self, cx: &JSContext) -> u32 {
         self.inner.Length(cx)
@@ -74,7 +74,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         &self,
         cx: &mut JSContext,
         name: DOMString,
-    ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
+    ) -> Option<HTMLCollectionOrElement<DomTypeHolder>> {
         // > The namedItem(name) method steps are to return the result of getting the "all"-named element(s) from this given name.
         self.NamedGetter(cx, name)
     }
@@ -84,7 +84,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         &self,
         cx: &mut JSContext,
         name_or_index: Option<DOMString>,
-    ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
+    ) -> Option<HTMLCollectionOrElement<DomTypeHolder>> {
         // Step 1. If nameOrIndex was not provided, return null.
         let name_or_index = name_or_index?;
         // Step 2. Return the result of getting the "all"-indexed or named element(s) from this,
@@ -92,7 +92,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         if let Some(index) = get_array_index_from_str(name_or_index.str().as_ref()) {
             return self
                 .IndexedGetter(cx, index)
-                .map(GenericUnionTypes::HTMLCollectionOrElement::Element);
+                .map(HTMLCollectionOrElement::Element);
         }
 
         let name = name_or_index;
@@ -148,7 +148,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         &self,
         cx: &mut JSContext,
         name: DOMString,
-    ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
+    ) -> Option<HTMLCollectionOrElement<DomTypeHolder>> {
         // Step 1. If name is the empty string, return null.
         if name.is_empty() {
             return None;
@@ -167,16 +167,17 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
 
         impl CollectionFilter for HTMLAllCollectionNamedGetter {
             fn filter(&self, element: &Element, _root: &Node) -> bool {
-                if elem.get_id().is_some_and(|i| i == self.name) {
+                if element.get_id().is_some_and(|i| i == self.name) {
                     return true;
                 }
 
                 let NodeTypeId::Element(ElementTypeId::HTMLElement(ty)) =
-                    elem.upcast::<Node>().type_id()
+                    element.upcast::<Node>().type_id()
                 else {
                     return false;
                 };
-                ALL_NAMED_ELEMENTS.contains(&ty) && elem.get_name().is_some_and(|n| n == self.name)
+                ALL_NAMED_ELEMENTS.contains(&ty) &&
+                    element.get_name().is_some_and(|n| n == self.name)
             }
         }
 
@@ -193,16 +194,14 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
             let element = filter.next()?;
             // Step 3. If there is exactly one element in subCollection, then return that element.
             if filter.next().is_none() {
-                return Some(GenericUnionTypes::HTMLCollectionOrElement::Element(
-                    element.as_rooted(),
-                ));
+                return Some(HTMLCollectionOrElement::Element(element.as_rooted()));
             }
         }
 
         // Step 5. Otherwise, return subCollection.
         let global = self.global();
         let window = global.as_window();
-        Some(GenericUnionTypes::HTMLCollectionOrElement::HTMLCollection(
+        Some(HTMLCollectionOrElement::HTMLCollection(
             HTMLCollection::create(cx, window, root, Box::new(getter)),
         ))
     }
@@ -213,7 +212,12 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         &self,
         cx: &mut JSContext,
         name_or_index: Option<DOMString>,
-    ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<DomTypeHolder>> {
+    ) -> Option<HTMLCollectionOrElement<DomTypeHolder>> {
+        // > 1. If argumentsList's size is zero, or if argumentsList[0] is undefined, return null.
+        // > 2. Let nameOrIndex be the result of converting argumentsList[0] to a DOMString.
+        // Step 3. Let result be the result of getting the "all"-indexed or named element(s) from this HTMLAllCollection given nameOrIndex.
         self.Item(cx, name_or_index)
+        // > 4. Return the result of converting result to an ECMAScript value.
+        // Codegen handles steps 1, 2, and 4.
     }
 }

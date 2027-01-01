@@ -10599,7 +10599,18 @@ class CGClassLegacyCallHook(CGAbstractExternMethod):
             let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
             let cx = &mut cx;
             let args = CallArgs::from_vp(vp, argc);
-            // actually, should be named `callee`; CGMethodCall currently has `this` as the default receiver name
+            // > The thisArgument is ignored, and thus code such as
+            // > Function.prototype.call.call(document.all, null, "x") will still
+            // > search for elements. (document.all.call does not exist,
+            // > since document.all does not inherit from Function.prototype.)
+            // Therefore, the variable should be named `callee`,
+            // but CGMethodCall currently has `this` as the default receiver name,
+            // so to make it compile we use `this` too.
+
+            // CGMethodCall instantiates CGPerSignatureCall without passing
+            // the receiver's name as a parameter, and then CGPerSignatureCall calls CGMethodCall
+            // without passing the receiver's name, so CGMethodCall generates code with `this` as
+            // the receiver.
             let this = native_from_object_static::<{self.descriptor.concreteType}>(JS_CALLEE(cx.raw_cx(), vp).to_object()).unwrap();
         """)
         return CGList([CGGeneric(preamble), self.generate_code()])
@@ -10616,7 +10627,7 @@ class CGClassLegacyCallHook(CGAbstractExternMethod):
 
 class CGDOMProxyJSClass(CGThing):
     """
-    Generate a JSClass for a given proxy descriptor
+    Generate a JSClass for a given proxy descriptor.
     """
 
     def __init__(self, descriptor: Descriptor) -> None:
