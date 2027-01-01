@@ -75,52 +75,8 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         cx: &mut JSContext,
         name: DOMString,
     ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
-        if name.is_empty() {
-            return None;
-        }
-        let name = Atom::from(name);
-
-        #[derive(JSTraceable, MallocSizeOf)]
-        struct NamedGetter {
-            #[no_trace]
-            name: Atom,
-        }
-
-        impl CollectionFilter for NamedGetter {
-            fn filter(&self, elem: &Element, _root: &Node) -> bool {
-                if elem.get_id().is_some_and(|i| i == self.name) {
-                    return true;
-                }
-
-                let NodeTypeId::Element(ElementTypeId::HTMLElement(ty)) =
-                    elem.upcast::<Node>().type_id()
-                else {
-                    return false;
-                };
-                ALL_NAMED_ELEMENTS.contains(&ty) && elem.get_name().is_some_and(|n| n == self.name)
-            }
-        }
-
-        let getter = NamedGetter { name };
-        let root = &*self.inner.root_node();
-        let mut filter = self
-            .inner
-            .elements_iter(cx.no_gc())
-            .filter(|element| getter.filter(element, root));
-        let element = filter.next()?;
-        if filter.next().is_none() {
-            return Some(GenericUnionTypes::HTMLCollectionOrElement::Element(
-                element.as_rooted(),
-            ));
-        }
-        // since we borrowed cx for cx.no_gc(), to borrow cx again we have to drop the previous borrow
-        drop(filter);
-
-        let global = self.global();
-        let window = global.as_window();
-        Some(GenericUnionTypes::HTMLCollectionOrElement::HTMLCollection(
-            HTMLCollection::create(cx, window, root, Box::new(getter)),
-        ))
+        // > The namedItem(name) method steps are to return the result of getting the "all"-named element(s) from this given name.
+        self.NamedGetter(cx, name)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#dom-htmlallcollection-item>
@@ -140,7 +96,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         }
 
         let name = name_or_index;
-        self.NamedItem(cx, name)
+        self.NamedGetter(cx, name)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#concept-get-all-indexed>
@@ -148,12 +104,19 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         // > To get the "all"-indexed element from collection (an HTMLAllCollection) given
         // > index, return the indexth element in collection,
         // > or null if there is no such indexth element.
-        self.inner.Item(cx, index)
+        self.inner.IndexedGetter(cx, index)
     }
 
     /// <https://html.spec.whatwg.org/multipage/#htmlallcollection>
     fn SupportedPropertyNames(&self, no_gc: &NoGC) -> Vec<DOMString> {
-        // just like in HTMLCollection, a plain Vec is used
+        // > The supported property names consist of the non-empty values of all the id attributes
+        // > of all the elements represented by the collection, and the non-empty values of all the
+        // > name attributes of all the "all"-named elements represented by the collection,
+        // > in tree order, ignoring later duplicates, with the id of an element preceding its name
+        // > if it contributes both, they differ from each other, and neither is the duplicate of
+        // > an earlier entry.
+
+        // Just like in HTMLCollection's SupportedPropertyNames, a plain Vec is used.
         let mut result = vec![];
         for element in self.inner.elements_iter(no_gc) {
             if let Some(id_atom) = element.get_id() {
@@ -180,14 +143,73 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         result
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#concept-get-all-named>
     fn NamedGetter(
         &self,
         cx: &mut JSContext,
         name: DOMString,
     ) -> Option<GenericUnionTypes::HTMLCollectionOrElement<crate::DomTypeHolder>> {
-        self.NamedItem(cx, name)
+        // Step 1. If name is the empty string, return null.
+        if name.is_empty() {
+            return None;
+        }
+        let name = Atom::from(name);
+
+        // Step 2. Let subCollection be an HTMLCollection object rooted at the same Document
+        // as collection, whose filter matches only elements that are either:
+        // "all"-named elements with a name attribute equal to name, or
+        // elements with an ID equal to name.
+        #[derive(JSTraceable, MallocSizeOf)]
+        struct HTMLAllCollectionNamedGetter {
+            #[no_trace]
+            name: Atom,
+        }
+
+        impl CollectionFilter for HTMLAllCollectionNamedGetter {
+            fn filter(&self, elem: &Element, _root: &Node) -> bool {
+                if elem.get_id().is_some_and(|i| i == self.name) {
+                    return true;
+                }
+
+                let NodeTypeId::Element(ElementTypeId::HTMLElement(ty)) =
+                    elem.upcast::<Node>().type_id()
+                else {
+                    return false;
+                };
+                ALL_NAMED_ELEMENTS.contains(&ty) && elem.get_name().is_some_and(|n| n == self.name)
+            }
+        }
+
+        let getter = HTMLAllCollectionNamedGetter { name };
+        let root: &Node = &self.inner.root_node();
+        let mut filter = self
+            .inner
+            .elements_iter(cx.no_gc())
+            .filter(|element| getter.filter(element, root));
+        // Note: the step order for 3 and 4 is inverted here, though semantically it's the same as
+        // in the standard.
+        // Step 4. Otherwise, if subCollection is empty, return null.
+        let element = filter.next()?;
+        // Step 3. If there is exactly one element in subCollection, then return that element.
+        if filter.next().is_none() {
+            return Some(GenericUnionTypes::HTMLCollectionOrElement::Element(
+                element.as_rooted(),
+            ));
+        }
+        // Since we borrowed cx for cx.no_gc(), to borrow cx again we have to drop
+        // the previous borrow.
+        drop(filter);
+
+        // Step 5. Otherwise, return subCollection.
+        let global = self.global();
+        let window = global.as_window();
+        Some(GenericUnionTypes::HTMLCollectionOrElement::HTMLCollection(
+            HTMLCollection::create(cx, window, root, Box::new(getter)),
+        ))
     }
 
+    /// <https://html.spec.whatwg.org/multipage/#HTMLAllCollection-call>
+    // Just like in Gecko, the native method is named LegacyCall.
     fn LegacyCall(
         &self,
         cx: &mut JSContext,
