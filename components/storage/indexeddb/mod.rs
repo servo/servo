@@ -2235,7 +2235,7 @@ impl IndexedDBManager {
 
     fn handle_sync_operation(&mut self, operation: SyncOperation) {
         match operation {
-            SyncOperation::GetDatabases(sender, origin) => {
+            SyncOperation::GetDatabases(sender, storage_key) => {
                 // The in-parallel steps of https://www.w3.org/TR/IndexedDB/#dom-idbfactory-databases
 
                 // Step 4.1 Let databases be the set of databases in storageKey.
@@ -2260,7 +2260,7 @@ impl IndexedDBManager {
                                 // Step 4.3.6: Set info’s name dictionary member to db’s name.
                                 // Step 4.3.7: Set info’s version dictionary member to db’s version.
                                 // Step 4.3.8: Append info to result.
-                                if description.origin == origin {
+                                if &description.origin == storage_key.origin() {
                                     Some(DatabaseInfo {
                                         name: description.name.clone(),
                                         version,
@@ -2288,7 +2288,8 @@ impl IndexedDBManager {
             SyncOperation::CloseDatabase(origin, id, db_name) => {
                 self.close_database(origin, id, db_name);
             },
-            SyncOperation::OpenDatabase(sender, origin, db_name, version, id, proxy_map) => {
+            SyncOperation::OpenDatabase(sender, storage_key, db_name, version, id, proxy_map) => {
+                let origin = storage_key.origin().clone();
                 self.open_a_database_connection(sender, origin, db_name, version, id, proxy_map);
             },
             SyncOperation::AbortPendingUpgrades {
@@ -2297,9 +2298,9 @@ impl IndexedDBManager {
             } => {
                 self.abort_pending_upgrades(pending_upgrades, origin);
             },
-            SyncOperation::DeleteDatabase(callback, origin, db_name, id, proxy_map) => {
+            SyncOperation::DeleteDatabase(callback, storage_key, db_name, id, proxy_map) => {
                 let idb_description = IndexedDBDescription {
-                    origin,
+                    origin: storage_key.origin().clone(),
                     name: db_name,
                 };
                 self.start_delete_database(idb_description, id, proxy_map, callback);

@@ -2945,13 +2945,14 @@ where
         pipeline_id: PipelineId,
         algorithm: ServiceWorkerAlgorithm,
     ) {
-        let origin = match &algorithm {
-            ServiceWorkerAlgorithm::StartRegister(job) => job.storage_key.clone(),
-            ServiceWorkerAlgorithm::Unregister(job) => job.storage_key.clone(),
+        let storage_key = match &algorithm {
+            ServiceWorkerAlgorithm::StartRegister(job) => &job.storage_key,
+            ServiceWorkerAlgorithm::Unregister(job) => &job.storage_key,
             ServiceWorkerAlgorithm::MatchServiceWorkerRegistration { storage_key, .. } => {
-                storage_key.clone()
+                storage_key
             },
         };
+        let origin = storage_key.origin().clone();
 
         if self
             .check_origin_against_pipeline(&pipeline_id, &origin)

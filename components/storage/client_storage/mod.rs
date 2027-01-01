@@ -188,7 +188,7 @@ where
                 ClientStorageThreadMessage::ObtainBottleMap {
                     storage_type,
                     webview,
-                    origin,
+                    storage_key,
                     storage_identifier,
                     sender,
                 } => {
@@ -196,7 +196,7 @@ where
                         .and_then(|shed| {
                             self.engine.obtain_a_storage_bottle_map(
                                 shed,
-                                &origin.ascii_serialization(),
+                                &storage_key.serialize(),
                                 storage_identifier,
                             )
                         })

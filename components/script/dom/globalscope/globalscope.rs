@@ -65,7 +65,6 @@ use servo_base::id::{
 };
 #[cfg(feature = "webgl")]
 use servo_canvas_traits::webgl::WebGLChan;
-use servo_config::pref;
 use servo_constellation_traits::{
     BlobData, BlobImpl, BroadcastChannelMsg, ConstellationInterest, FileBlob, MessagePortImpl,
     PortMessageTask, ScriptToConstellationChan, ScriptToConstellationMessage,
@@ -73,6 +72,7 @@ use servo_constellation_traits::{
 };
 use servo_url::{ImmutableOrigin, MutableOrigin, ServoUrl};
 use storage_traits::StorageThreads;
+use storage_traits::client_storage::StorageKey;
 use storage_traits::client_storage::connection::ClientStorageConnection;
 use strum::VariantArray;
 use timers::{TimerEventRequest, TimerId};
@@ -381,23 +381,9 @@ impl GlobalScope {
     }
 
     /// <https://storage.spec.whatwg.org/#obtain-a-storage-key>
-    pub(crate) fn obtain_storage_key(&self) -> Option<ImmutableOrigin> {
-        // Step 1: Let key be the result of running obtain a storage key for non-storage purposes
-        // with environment.
-        let key = self.obtain_storage_key_for_non_storage_purposes();
-
-        // Step 2: If key’s origin is an opaque origin, then return failure.
-        if let ImmutableOrigin::Opaque(_) = key {
-            return None;
-        }
-
-        // Step 3: If the user has disabled storage, then return failure.
-        if !pref!(storage_enabled) {
-            return None;
-        }
-
-        // Step 4: Return key.
-        Some(key)
+    pub(crate) fn obtain_storage_key(&self) -> Option<StorageKey> {
+        // All the steps are in `StorageKey::new`.
+        StorageKey::new(self.obtain_storage_key_for_non_storage_purposes())
     }
 
     pub(crate) fn webview_id(&self) -> Option<WebViewId> {
@@ -2733,12 +2719,15 @@ impl GlobalScope {
     /// connection over to the client storage thread. If it refuses, requests
     /// on the connection fail.
     pub(crate) fn client_storage_connection(&self) -> Option<&ClientStorageConnection> {
-        let origin = self.obtain_storage_key()?;
+        let storage_key = self.obtain_storage_key()?;
         let connection = self.client_storage_connection.get_or_init(|| {
             let (connection, client) =
                 ClientStorageConnection::new().expect("Could not create a storage connection");
             let _ = self.script_to_constellation_chan().send(
-                ScriptToConstellationMessage::NewClientStorageConnection(origin, client),
+                ScriptToConstellationMessage::NewClientStorageConnection(
+                    storage_key.origin().clone(),
+                    client,
+                ),
             );
             connection
         });

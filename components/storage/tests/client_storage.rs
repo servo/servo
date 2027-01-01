@@ -44,8 +44,9 @@ fn obtain_bottle_map(
     origin: servo_url::ImmutableOrigin,
     storage_identifier: StorageIdentifier,
 ) -> StorageProxyMap {
+    let storage_key = StorageKey::new(origin).unwrap();
     handle
-        .obtain_a_storage_bottle_map(storage_type, webview, origin, storage_identifier)
+        .obtain_a_storage_bottle_map(storage_type, webview, storage_key, storage_identifier)
         .recv()
         .unwrap()
         .unwrap()
@@ -80,7 +81,7 @@ fn test_workflow() {
         .obtain_a_storage_bottle_map(
             StorageType::Local,
             Some(WebViewId::new(servo_base::id::TEST_PAINTER_ID)),
-            url.origin(),
+            StorageKey::new(url.origin()).unwrap(),
             StorageIdentifier::IndexedDB,
         )
         .recv()
@@ -118,7 +119,7 @@ fn test_workflow() {
         .obtain_a_storage_bottle_map(
             StorageType::Local,
             Some(WebViewId::new(servo_base::id::TEST_PAINTER_ID)),
-            url.origin(),
+            StorageKey::new(url.origin()).unwrap(),
             StorageIdentifier::IndexedDB,
         )
         .recv()

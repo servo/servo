@@ -887,7 +887,7 @@ mod tests {
     use servo_url::ImmutableOrigin;
     use servo_url::origin::Scheme;
     use storage_traits::client_storage::{
-        ClientStorageThreadHandle, StorageIdentifier, StorageProxyMap, StorageType,
+        ClientStorageThreadHandle, StorageIdentifier, StorageKey, StorageProxyMap, StorageType,
     };
     use storage_traits::indexeddb::{
         AsyncOperation, AsyncReadOnlyOperation, AsyncReadWriteOperation, CreateObjectResult,
@@ -935,7 +935,7 @@ mod tests {
             .obtain_a_storage_bottle_map(
                 StorageType::Local,
                 Some(WebViewId::new(servo_base::id::TEST_PAINTER_ID)),
-                test_origin(),
+                StorageKey::new(test_origin()).unwrap(),
                 StorageIdentifier::IndexedDB,
             )
             .recv()

@@ -26,6 +26,7 @@ use servo_constellation_traits::{
     ServiceWorkerManagerMsg, ServiceWorkerMsg, ServiceWorkerRegistrationInfo, ServiceWorkerState,
 };
 use servo_url::{ImmutableOrigin, ServoUrl};
+use storage_traits::client_storage::StorageKey;
 
 use crate::dom::abstractworker::{MessageData, WorkerScriptMsg};
 use crate::dom::serviceworkerglobalscope::{
@@ -612,7 +613,7 @@ impl ServiceWorkerManager {
     /// <https://w3c.github.io/ServiceWorker/#match-service-worker-registration>
     fn handle_match_registration(
         &self,
-        storage_key: ImmutableOrigin,
+        storage_key: StorageKey,
         client_url: ServoUrl,
         result_handler: GenericCallback<ServiceWorkerAlgorithmResult>,
     ) {
@@ -629,9 +630,9 @@ impl ServiceWorkerManager {
         let mut scope_string_set = Vec::new();
 
         // Step 5: For each (entry storage key, entry scope) of registration map’s keys:
-        for (entry_storage_key, entry_scope) in self.registrations.keys().map(|k| (k.origin(), k)) {
+        for (entry_origin, entry_scope) in self.registrations.keys().map(|k| (k.origin(), k)) {
             // Step 5.1. If storage key equals entry storage key, then append entry scope to the end of scopeStringSet.
-            if storage_key == entry_storage_key {
+            if storage_key.origin() == &entry_origin {
                 scope_string_set.push(entry_scope.as_str());
             }
         }

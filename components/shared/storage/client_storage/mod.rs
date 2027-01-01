@@ -33,6 +33,7 @@ use malloc_size_of_derive::MallocSizeOf;
 use serde::{Deserialize, Serialize};
 use servo_base::generic_channel::{self, GenericCallback, GenericReceiver, GenericSender};
 use servo_base::id::WebViewId;
+use servo_config::pref;
 use servo_url::ImmutableOrigin;
 pub use vedro_types::{BucketMode, StorageIdentifier, StorageType};
 
@@ -54,14 +55,14 @@ impl ClientStorageThreadHandle {
         &self,
         storage_type: StorageType,
         webview: Option<WebViewId>,
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         storage_identifier: StorageIdentifier,
     ) -> GenericReceiver<Result<StorageProxyMap, String>> {
         let (sender, receiver) = generic_channel::channel().unwrap();
         let message = ClientStorageThreadMessage::ObtainBottleMap {
             storage_type,
             webview,
-            origin,
+            storage_key,
             storage_identifier,
             sender,
         };
@@ -149,7 +150,9 @@ impl StorageKey {
         }
 
         // Step 3. If the user has disabled storage, then return failure.
-        // Note: not implemented.
+        if !pref!(storage_enabled) {
+            return None;
+        }
 
         // Step 4. Return key.
         Some(StorageKey { origin })
@@ -177,7 +180,7 @@ pub enum ClientStorageThreadMessage {
     ObtainBottleMap {
         storage_type: StorageType,
         webview: Option<WebViewId>,
-        origin: ImmutableOrigin,
+        storage_key: StorageKey,
         storage_identifier: StorageIdentifier,
         sender: GenericSender<Result<StorageProxyMap, String>>,
     },
@@ -200,4 +203,26 @@ pub enum ClientStorageThreadMessage {
         client: GenericCallback<ToClient>,
     },
     Exit(GenericSender<()>),
+}
+
+#[cfg(test)]
+mod tests {
+    use servo_config::prefs;
+    use servo_url::ServoUrl;
+
+    use super::*;
+
+    #[test]
+    fn test_no_storage_key_if_storage_is_disabled() {
+        let origin = ServoUrl::parse("https://example.com").unwrap().origin();
+        assert!(StorageKey::new(origin.clone()).is_some());
+
+        let old_preferences = prefs::get().clone();
+        let mut preferences = old_preferences.clone();
+        preferences.storage_enabled = false;
+        prefs::set(preferences);
+        let storage_key = StorageKey::new(origin);
+        prefs::set(old_preferences);
+        assert!(storage_key.is_none());
+    }
 }

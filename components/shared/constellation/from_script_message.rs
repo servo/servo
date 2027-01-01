@@ -44,6 +44,7 @@ use servo_canvas_traits::canvas::{CanvasId, CanvasMsg};
 use servo_canvas_traits::webgl::WebGLChan;
 use servo_url::{ImmutableOrigin, MutableOrigin, OriginSnapshot, ServoUrl};
 use storage_traits::StorageThreads;
+use storage_traits::client_storage::StorageKey;
 use storage_traits::client_storage::connection::ToClient;
 use storage_traits::webstorage_thread::WebStorageType;
 use strum::IntoStaticStr;
@@ -393,7 +394,7 @@ pub struct ServiceWorkerRegistrationInfo {
     /// <https://w3c.github.io/ServiceWorker/#dfn-active-worker>
     pub active_worker: Option<ServiceWorkerId>,
     /// <https://w3c.github.io/ServiceWorker/#service-worker-registration-storage-key>
-    pub storage_key: ImmutableOrigin,
+    pub storage_key: StorageKey,
     /// <https://w3c.github.io/ServiceWorker/#dfn-scope-url>
     pub scope_url: ServoUrl,
     /// <https://w3c.github.io/ServiceWorker/#dfn-job-script-url>
@@ -409,7 +410,7 @@ pub enum ServiceWorkerAlgorithm {
     Unregister(Job),
     /// <https://w3c.github.io/ServiceWorker/#match-service-worker-registration>
     MatchServiceWorkerRegistration {
-        storage_key: ImmutableOrigin,
+        storage_key: StorageKey,
         client_url: ServoUrl,
         result_handler: GenericCallback<ServiceWorkerAlgorithmResult>,
     },
@@ -443,7 +444,7 @@ pub struct Job {
     /// <https://w3c.github.io/ServiceWorker/#dfn-job-type>
     pub job_type: JobType,
     /// <https://w3c.github.io/ServiceWorker/#job-storage-key>
-    pub storage_key: ImmutableOrigin,
+    pub storage_key: StorageKey,
     /// <https://w3c.github.io/ServiceWorker/#dfn-job-scope-url>
     pub scope_url: ServoUrl,
     /// <https://w3c.github.io/ServiceWorker/#dfn-job-script-url>
@@ -460,7 +461,7 @@ impl Job {
     /// <https://w3c.github.io/ServiceWorker/#create-job-algorithm>
     pub fn create_job(
         job_type: JobType,
-        storage_key: ImmutableOrigin,
+        storage_key: StorageKey,
         scope_url: ServoUrl,
         script_url: ServoUrl,
         client: GenericCallback<ServiceWorkerAlgorithmResult>,
