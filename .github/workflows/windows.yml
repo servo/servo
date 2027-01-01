@@ -35,10 +35,17 @@ on:
         required: false
         default: false
         type: boolean
+      upload_capi:
+        required: false
+        default: false
+        type: boolean
     outputs:
       artifact_ids:
         value: ${{ jobs.build.outputs.release_artifact_ids }}
         description: Comma-separated list of artifact IDs for the release artifacts
+      capi_artifact_ids:
+        value: ${{ jobs.capi-library.outputs.artifact_ids }}
+        description: Comma-separated list of artifact IDs for the C API library
 
   workflow_dispatch:
     inputs:
@@ -64,6 +71,10 @@ on:
         default: false
         type: boolean
       capi:
+        required: false
+        default: false
+        type: boolean
+      upload_capi:
         required: false
         default: false
         type: boolean
@@ -313,3 +324,48 @@ jobs:
           CXX: "clang-cl.exe"
           MOZTOOLS_PATH : "${{ env.CARGO_TARGET_DIR }}\\dependencies\\moztools\\4.0"
         run: cargo test -p servo-capi-tests --locked
+
+  capi-library:
+    if: ${{ inputs.upload_capi }}
+    name: Build C API library
+    runs-on: windows-2022
+    outputs:
+      artifact_ids: ${{ steps.upload-library.outputs.artifact-id }}
+    steps:
+      - uses: servo/ci-runners/actions/checkout@b42c96524cdd72126255602c69c4ad649c750ebf
+      - name: Install cargo-c
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-c@0.10.23
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+      - uses: $/.github/actions/setup-llvm
+      - name: Passive bootstrap
+        run: |
+          .\mach fetch
+      - name: Build servo-capi
+        env:
+          CC: "clang-cl.exe"
+          CXX: "clang-cl.exe"
+          MOZTOOLS_PATH : "${{ env.CARGO_TARGET_DIR }}\\dependencies\\moztools\\4.0"
+        # `--meson-paths` is needed to ensure importlib is `servo_capi.lib`
+        # instead of `servo_capi.dll.lib`
+        run: |
+          cargo cinstall -p servo-capi --locked --profile ${{ inputs.profile }} `
+            --library-type cdylib --destdir "$env:CARGO_TARGET_DIR\capi\servo-capi" --prefix / --meson-paths
+      - name: Create zip
+        # The ANGLE DLLs are needed at runtime next to `servo_capi.dll`.
+        run: |
+          foreach ($dll in "libEGL.dll", "libGLESv2.dll") {
+            $path = Get-ChildItem -Path "$env:CARGO_TARGET_DIR\x86_64-pc-windows-msvc\${{ inputs.profile }}\build" -Recurse -Filter $dll | Select-Object -First 1
+            Copy-Item $path.FullName -Destination "$env:CARGO_TARGET_DIR\capi\servo-capi\bin" -ErrorAction Stop
+          }
+          Copy-Item resources\resource_protocol\license.html -Destination "$env:CARGO_TARGET_DIR\capi\servo-capi" -ErrorAction Stop
+          Compress-Archive -Path "$env:CARGO_TARGET_DIR\capi\servo-capi" -DestinationPath "$env:CARGO_TARGET_DIR\servo-capi.zip"
+      - name: Upload C API library
+        uses: actions/upload-artifact@v7
+        id: upload-library
+        with:
+          name: ${{ inputs.profile }}-capi-windows
+          path: C:\\a\\servo\\servo\\target\\servo-capi.zip
+          if-no-files-found: error
