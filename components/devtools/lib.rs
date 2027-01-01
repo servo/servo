@@ -1264,6 +1264,7 @@ fn console_table_items(
     Some(items)
 }
 
+#[expect(clippy::fn_params_excessive_bools)]
 fn table_descriptor(
     registry: &ActorRegistry,
     scope: ActorScope,

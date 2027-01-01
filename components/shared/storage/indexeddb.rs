@@ -189,6 +189,7 @@ impl IndexedDBKeyRange {
         Self::from(key)
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     pub fn new(
         lower: Option<IndexedDBKeyType>,
         upper: Option<IndexedDBKeyType>,

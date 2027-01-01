@@ -2748,6 +2748,7 @@ impl WebGLImpl {
         }
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     fn initialize_framebuffer(gl: &Gl, state: &GLState, color: bool, depth: bool, stencil: bool) {
         let bits = [
             (color, gl::COLOR_BUFFER_BIT),

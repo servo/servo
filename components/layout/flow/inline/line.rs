@@ -241,6 +241,7 @@ pub(super) struct LineItemLayout<'layout_data, 'layout> {
 }
 
 impl LineItemLayout<'_, '_> {
+    #[expect(clippy::fn_params_excessive_bools)]
     pub(super) fn layout_line_items(
         layout: &mut InlineFormattingContextLayout,
         line_items: Vec<LineItem>,

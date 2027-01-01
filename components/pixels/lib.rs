@@ -652,6 +652,7 @@ pub enum Multiply {
     UnMultiply = 2,
 }
 
+#[expect(clippy::fn_params_excessive_bools)]
 pub fn transform_inplace(pixels: &mut [u8], multiply: Multiply, swap_rb: bool, clear_alpha: bool) {
     match (multiply, swap_rb, clear_alpha) {
         (Multiply::None, true, true) => generic_transform_inplace::<0, true, true>(pixels),

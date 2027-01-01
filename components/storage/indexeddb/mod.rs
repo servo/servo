@@ -633,6 +633,7 @@ impl<E: KvsEngine> IndexedDBEnvironment<E> {
             .map_err(|err| format!("{err:?}"))
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     fn create_index(
         &self,
         store_name: &str,

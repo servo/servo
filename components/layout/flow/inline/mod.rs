@@ -1245,6 +1245,7 @@ impl InlineFormattingContextLayout<'_> {
     /// Finish layout of all inline boxes for the current line. This will gather all
     /// [`LineItem`]s and turn them into [`Fragment`]s, then reset the
     /// [`InlineFormattingContextLayout`] preparing it for laying out a new line.
+    #[expect(clippy::fn_params_excessive_bools)]
     fn finish_current_line_and_reset(
         &mut self,
         last_line_or_forced_line_break: bool,
@@ -1963,6 +1964,7 @@ impl InlineFormattingContextLayout<'_> {
         self.propagate_current_nesting_level_white_space_style();
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     fn process_line_break(&mut self, forced_line_break: bool, for_block_level: bool) {
         self.current_line_segment.trim_leading_whitespace();
         self.finish_current_line_and_reset(forced_line_break, for_block_level);
@@ -2155,6 +2157,7 @@ bitflags! {
 
 impl InlineFormattingContext {
     #[servo_tracing::instrument(name = "InlineFormattingContext::new_with_builder", skip_all)]
+    #[expect(clippy::fn_params_excessive_bools)]
     fn new_with_builder(
         mut builder: InlineFormattingContextBuilder,
         layout_context: &LayoutContext,

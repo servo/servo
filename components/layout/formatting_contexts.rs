@@ -386,6 +386,7 @@ impl IndependentFormattingContext {
         }
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     pub(crate) fn outer_inline_content_sizes(
         &self,
         layout_context: &LayoutContext,

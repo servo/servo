@@ -405,6 +405,7 @@ pub struct ChannelFetchTaskTarget {
 
 impl ChannelFetchTaskTarget {
     /// <https://fetch.spec.whatwg.org/#concept-fetch>
+    #[expect(clippy::fn_params_excessive_bools)]
     pub fn new(
         sender: GenericCallback<FetchResponseMsg>,
         expect_backpressure: bool,

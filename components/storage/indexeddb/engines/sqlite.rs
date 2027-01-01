@@ -359,6 +359,7 @@ impl SqliteEngine {
         }
     }
 
+    #[expect(clippy::fn_params_excessive_bools)]
     fn create_index(
         connection: &Connection,
         store_name: &str,

@@ -726,6 +726,7 @@ impl PaintTimingHandler {
 
     /// <https://www.w3.org/TR/paint-timing/#mark-paint-timing>
     #[servo_tracing::instrument(name = "Mark Paint Timing", skip_all, fields(halt_lcp = halt_lcp))]
+    #[expect(clippy::fn_params_excessive_bools)]
     pub(crate) fn mark_paint_timing(
         &mut self,
         paint_timing_eligible: bool,

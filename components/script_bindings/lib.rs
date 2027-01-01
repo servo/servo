@@ -5,6 +5,8 @@
 #![cfg_attr(crown, feature(register_tool))]
 // Register the linter `crown`, which is the Servo-specific linter for the script crate.
 #![cfg_attr(crown, register_tool(crown))]
+// The WebIDL dictates the type of arguments for web content, which we can't change
+#![expect(clippy::fn_params_excessive_bools)]
 
 #[macro_use]
 extern crate js as mozjs;
