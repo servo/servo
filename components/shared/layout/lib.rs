@@ -468,8 +468,9 @@ pub trait Layout {
     /// See [Self::needs_accessibility_update()].
     fn set_force_accessibility_update_if_active(&self);
 
-    /// Handle an accessibility action.
-    fn handle_accessibility_action(&self, action_request: ActionRequest);
+    /// Add an accessibility action to the set of pending actions to be handled after the next
+    /// accessibility tree update.
+    fn add_pending_accessibility_action(&self, action_request: ActionRequest);
 
     fn font_context(&self) -> &Arc<FontContext>;
 }
