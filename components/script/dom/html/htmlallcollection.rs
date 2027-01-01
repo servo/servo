@@ -166,7 +166,7 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
         }
 
         impl CollectionFilter for HTMLAllCollectionNamedGetter {
-            fn filter(&self, elem: &Element, _root: &Node) -> bool {
+            fn filter(&self, element: &Element, _root: &Node) -> bool {
                 if elem.get_id().is_some_and(|i| i == self.name) {
                     return true;
                 }
@@ -182,23 +182,22 @@ impl HTMLAllCollectionMethods<crate::DomTypeHolder> for HTMLAllCollection {
 
         let getter = HTMLAllCollectionNamedGetter { name };
         let root: &Node = &self.inner.root_node();
-        let mut filter = self
-            .inner
-            .elements_iter(cx.no_gc())
-            .filter(|element| getter.filter(element, root));
-        // Note: the step order for 3 and 4 is inverted here, though semantically it's the same as
-        // in the standard.
-        // Step 4. Otherwise, if subCollection is empty, return null.
-        let element = filter.next()?;
-        // Step 3. If there is exactly one element in subCollection, then return that element.
-        if filter.next().is_none() {
-            return Some(GenericUnionTypes::HTMLCollectionOrElement::Element(
-                element.as_rooted(),
-            ));
+        {
+            let mut filter = self
+                .inner
+                .elements_iter(cx.no_gc())
+                .filter(|element| getter.filter(element, root));
+            // Note: the step order for 3 and 4 is inverted here, though semantically it's the same as
+            // in the standard.
+            // Step 4. Otherwise, if subCollection is empty, return null.
+            let element = filter.next()?;
+            // Step 3. If there is exactly one element in subCollection, then return that element.
+            if filter.next().is_none() {
+                return Some(GenericUnionTypes::HTMLCollectionOrElement::Element(
+                    element.as_rooted(),
+                ));
+            }
         }
-        // Since we borrowed cx for cx.no_gc(), to borrow cx again we have to drop
-        // the previous borrow.
-        drop(filter);
 
         // Step 5. Otherwise, return subCollection.
         let global = self.global();
