@@ -215,7 +215,8 @@ impl HTMLAllCollectionMethods<DomTypeHolder> for HTMLAllCollection {
     ) -> Option<HTMLCollectionOrElement<DomTypeHolder>> {
         // > 1. If argumentsList's size is zero, or if argumentsList[0] is undefined, return null.
         // > 2. Let nameOrIndex be the result of converting argumentsList[0] to a DOMString.
-        // Step 3. Let result be the result of getting the "all"-indexed or named element(s) from this HTMLAllCollection given nameOrIndex.
+        // Step 3. Let result be the result of getting the "all"-indexed or named element(s)
+        // from this HTMLAllCollection given nameOrIndex.
         self.Item(cx, name_or_index)
         // > 4. Return the result of converting result to an ECMAScript value.
         // Codegen handles steps 1, 2, and 4.
