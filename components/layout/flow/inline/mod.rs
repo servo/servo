@@ -1548,12 +1548,6 @@ impl InlineFormattingContextLayout<'_> {
             CollapsedMargin::zero(),
             block_offset_from_containining_block_top,
         );
-        self.positioning_context
-            .adjust_static_position_of_hoisted_fragments_in_range(
-                &float.fragment.logical_rect,
-                self.placement_state.containing_block.style.writing_mode,
-                &float.range,
-            )
     }
 
     /// Place a FloatLineItem. This is done when an unbreakable segment is committed to

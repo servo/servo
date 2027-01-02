@@ -875,6 +875,14 @@ impl LineItemLayout<'_, '_> {
             self.cumulative_relative_offset;
         float.fragment.logical_rect.start_corner += offset;
 
+        self.layout
+            .positioning_context
+            .adjust_static_position_of_hoisted_fragments_in_range(
+                &float.fragment.logical_rect,
+                self.containing_block().style.writing_mode,
+                &float.range,
+            );
+
         self.current_state
             .fragments_and_logical_rect
             .push(float.fragment.map_fragment(Fragment::Float));
