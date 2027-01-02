@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::cell::Cell;
 use std::ops::{Add, Range, Sub};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use bitflags::bitflags;
 use fonts::{FontRef, ShapedTextSlice, TrailingWhiteSpace};
 use itertools::Either;
 use servo_base::text::Utf32CodeUnits;
+use strum::EnumCount;
 use style::Zero;
 use style::computed_values::position::T as Position;
 use style::logical_geometry::WritingMode;
@@ -295,14 +297,69 @@ impl LineItemLayout<'_, '_> {
     /// If the inline formatting context that this line is being laid out for had
     /// right-to-left content, reorder the line contents according to their pre-calculated
     /// BiDi levels.
-    ///
-    /// Returns an iterator over the line contents.
-    fn reorder_line_items_for_bidi(
-        &self,
-        mut line_items: Vec<LineItem>,
-    ) -> impl Iterator<Item = LineItem> + use<> {
-        let iterator = |mut line_items: Vec<LineItem>| {
-            // `BidiInfo::reorder_visual` will reorder the contents of the line so that they
+    fn reorder_line_items_for_bidi(&self, line_items: &mut [LineItem]) {
+        if line_items.len() <= 1 {
+            return;
+        }
+
+        // Fast path if there is no right-to-left text, since then the permutation returned by
+        // `BidiInfo::reorder_visual` would simply be the identity.
+        let is_bidi_ltr = self.containing_block().style.writing_mode.is_bidi_ltr();
+        if !self.layout.ifc.has_right_to_left_content {
+            if is_bidi_ltr {
+                return;
+            }
+
+            // Even if it doesn't contain right-to-left text, when the the inline formatting
+            // context has a right-to-left direction, we still need to reverse the order
+            // between the first and the last non-absolutely positioned items, and then adjust
+            // the indices for the padding/border/margin of inline boxes. See the general path
+            // for detailed explanations.
+            let is_not_abspos =
+                |item: &LineItem| !matches!(item, LineItem::AbsolutelyPositioned(..));
+            if let Some(reverse_start) = line_items.iter().position(is_not_abspos) {
+                let reverse_end = line_items
+                    .iter()
+                    .rposition(is_not_abspos)
+                    .expect("We already know that there is some non-abspos");
+                let line_items_slice = &mut line_items[reverse_start..=reverse_end];
+                let visual_indices = (0..line_items_slice.len()).rev().collect();
+                let visual_indices =
+                    adjust_visual_indices_for_inline_boxes(line_items_slice, visual_indices);
+                sort_by_indices_in_place(line_items_slice, visual_indices);
+            }
+            return;
+        }
+
+        let mut last_level = Level::ltr();
+        let mut levels = Vec::with_capacity(line_items.len());
+        for item in line_items.iter() {
+            let level = match item {
+                LineItem::TextRun(_, text_run) => text_run.bidi_level,
+                LineItem::InlineStartBoxPaddingBorderMargin(_) |
+                LineItem::InlineEndBoxPaddingBorderMargin(_) => {
+                    // Use `last_level` as a fallback in case that the inline box is empty. But if not
+                    // empty, `adjust_visual_indices_for_inline_boxes()` will adjust the visual position
+                    // of the inline-start/end padding/border/margin according to the contents.
+                    last_level
+                },
+                LineItem::Atomic(_, atomic) => atomic.bidi_level,
+                LineItem::AbsolutelyPositioned(..) => last_level,
+                LineItem::Float(..) => {
+                    // At this point the float is already positioned, so it doesn't really matter what
+                    // position it's fragment has in the order of line items.
+                    last_level
+                },
+                LineItem::BlockLevel(..) => last_level,
+                LineItem::Tab { bidi_level, .. } => *bidi_level,
+            };
+            levels.push(level);
+            last_level = level;
+        }
+
+        let mut visual_indices = BidiInfo::reorder_visual(&levels);
+        if !is_bidi_ltr {
+            // `BidiInfo::reorder_visual` sorts the in-flow contents of the line so that they
             // are in the correct order as if one was looking at the line from left-to-right.
             // During this layout we do not lay out from left to right. Instead we lay out
             // from inline-start to inline-end. If the overall line contents have been flipped
@@ -310,78 +367,23 @@ impl LineItemLayout<'_, '_> {
             // than left-to-right order.
             // However, other browsers seem to avoid flipping leading and trailing abspos boxes.
             // TODO: This logic doesn't make much sense.
-            if !self.containing_block().style.writing_mode.is_bidi_ltr() {
-                let is_not_abspos =
-                    |item: &LineItem| !matches!(item, LineItem::AbsolutelyPositioned(..));
-                if let Some(reverse_start) = line_items.iter().position(is_not_abspos) {
-                    let reverse_end = line_items
-                        .iter()
-                        .rposition(is_not_abspos)
-                        .expect("We already know that there is some non-abspos");
-                    line_items[reverse_start..reverse_end + 1].reverse()
-                }
-            }
-            line_items.into_iter()
-        };
-
-        if !self.layout.ifc.has_right_to_left_content {
-            // Even if the actual content of the inline formatting context does not
-            // contain internal right-to-left text, the overall direction of the inline
-            // formatting context might be right-to-left. In that case we still want to
-            // return a reverse iterator.
-            return iterator(line_items);
-        }
-
-        let mut last_level = Level::ltr();
-        let mut levels = Vec::with_capacity(line_items.len());
-        let mut indices_for_pending_inline_parents = Vec::new();
-        for (index, item) in line_items.iter().enumerate() {
-            let explicit_level = match item {
-                LineItem::TextRun(_, text_run) => Some(text_run.bidi_level),
-                LineItem::InlineStartBoxPaddingBorderMargin(_) => {
-                    // If this inline box has some in-flow inline-level contents, we want to use
-                    // the level of the first such content; otherwise, fall back to `last_level`.
-                    // To do so, implicitly use the last level for now, but track the indices of
-                    // the inline-start items of the inline parent boxes which are pending to be
-                    // updated. If we later find some content, we can then update them.
-                    indices_for_pending_inline_parents.push(index);
-                    None
-                },
-                LineItem::InlineEndBoxPaddingBorderMargin(_) => {
-                    indices_for_pending_inline_parents.pop();
-                    None
-                },
-                LineItem::Atomic(_, atomic) => Some(atomic.bidi_level),
-                LineItem::AbsolutelyPositioned(..) => None,
-                LineItem::Float(..) => {
-                    // At this point the float is already positioned, so it doesn't really matter what
-                    // position it's fragment has in the order of line items.
-                    None
-                },
-                LineItem::BlockLevel(..) => {
-                    indices_for_pending_inline_parents.clear();
-                    None
-                },
-                LineItem::Tab { bidi_level, .. } => Some(*bidi_level),
-            };
-            if let Some(level) = explicit_level {
-                for index in indices_for_pending_inline_parents.drain(..) {
-                    levels[index] = level;
-                }
-                levels.push(level);
-                last_level = level;
-            } else {
-                levels.push(last_level);
+            let is_not_abspos =
+                |index: &usize| !matches!(line_items[*index], LineItem::AbsolutelyPositioned(..));
+            if let Some(reverse_start) = visual_indices.iter().position(is_not_abspos) {
+                let reverse_end = visual_indices
+                    .iter()
+                    .rposition(is_not_abspos)
+                    .expect("We already know that there is some non-abspos");
+                visual_indices[reverse_start..=reverse_end].reverse();
             }
         }
-
-        sort_by_indices_in_place(&mut line_items, BidiInfo::reorder_visual(&levels));
-        iterator(line_items)
+        let visual_indices = adjust_visual_indices_for_inline_boxes(line_items, visual_indices);
+        sort_by_indices_in_place(line_items, visual_indices);
     }
 
-    pub(super) fn layout(&mut self, line_items: Vec<LineItem>) -> Vec<FragmentAndLogicalRect> {
-        let line_item_iterator = self.reorder_line_items_for_bidi(line_items);
-        for item in line_item_iterator.into_iter().by_ref() {
+    pub(super) fn layout(&mut self, mut line_items: Vec<LineItem>) -> Vec<FragmentAndLogicalRect> {
+        self.reorder_line_items_for_bidi(&mut line_items);
+        for item in line_items.into_iter() {
             // When preparing to lay out a new line item, start and end inline boxes, so that the current
             // inline box state reflects the item's parent. Items in the line are not necessarily in tree
             // order due to BiDi and other reordering so the inline box of the item could potentially be
@@ -1095,4 +1097,152 @@ fn sort_by_indices_in_place<T>(data: &mut [T], mut indices: Vec<usize>) {
             current_idx = target_idx;
         }
     }
+}
+
+/// Adjusts the visual indices provided by [`BidiInfo::reorder_visual()`] so that inline boxes
+/// have their padding/border/margin at the correct position.
+///
+/// From <https://www.w3.org/TR/css-writing-modes-4/#bidi-fragment-boxes>:
+/// > For each line box, UAs must take the fragments of each inline box and assign the margins,
+/// > borders and padding in visual order (not logical order). The start-most fragment on the
+/// > first line box in which the box appears has the start edge’s margin, border, and padding;
+/// > and the end-most fragment on the last line box in which the box appears has the end edge’s
+/// > margin, border, and padding.
+fn adjust_visual_indices_for_inline_boxes(
+    line_items: &[LineItem],
+    mut visual_indices: Vec<usize>,
+) -> Vec<usize> {
+    #[derive(strum::EnumCount)]
+    enum TieBreaker {
+        Before = 0,
+        Normal = 1,
+        After = 2,
+    }
+
+    struct OpenInlineBox {
+        index: Option<usize>,
+        visual_min: usize,
+        visual_max: usize,
+    }
+
+    impl OpenInlineBox {
+        fn new(index: Option<usize>) -> Self {
+            Self {
+                index,
+                visual_min: usize::MAX,
+                visual_max: 0,
+            }
+        }
+
+        fn is_empty(&self) -> bool {
+            self.visual_min > self.visual_max
+        }
+
+        fn propagate_to_parent(&self, parent: Option<&mut Self>) {
+            if let Some(parent) = parent {
+                parent.visual_min = parent.visual_min.min(self.visual_min);
+                parent.visual_max = parent.visual_max.max(self.visual_max);
+            }
+        }
+
+        fn include_visual_position(&mut self, visual_position: usize) {
+            self.visual_min = self.visual_min.min(visual_position);
+            self.visual_max = self.visual_max.max(visual_position);
+        }
+    }
+
+    let len = line_items.len();
+    let mut visual_position_with_tie_breaker = vec![0; len];
+    let visual_position_with_tie_breaker_cells =
+        Cell::from_mut(visual_position_with_tie_breaker.as_mut_slice()).as_slice_of_cells();
+
+    // Overrides the visual position of the line item at the provided index. `tie_breaker`
+    // is used to decide its order relatively to other items with the same visual position.
+    let set_visual_position = |index: usize, visual_position: usize, tie_breaker: TieBreaker| {
+        // The total size of a slice can't be larger than `isize::MAX`. In this case,
+        // `len * size_of::<LineItem>() <= isize::MAX`, or multiplying both sides by 2,
+        // `len * 2 * size_of::<LineItem>() <= usize::MAX - 1`. Thus the assert implies
+        // `len * Anchor::COUNT < usize::MAX`, therefore the arithmetic won't overflow.
+        const { assert!(2 * std::mem::size_of::<LineItem>() >= TieBreaker::COUNT) };
+        visual_position_with_tie_breaker_cells[index]
+            .set(TieBreaker::COUNT * visual_position + tie_breaker as usize);
+    };
+
+    // Given the index of a `LineItem` within `line_items`, returns its visual position,
+    // disregarding the tie breaker.
+    let get_visual_position =
+        |index: usize| visual_position_with_tie_breaker_cells[index].get() / TieBreaker::COUNT;
+
+    let mut open_inline_boxes = Vec::new();
+    let close_last_inline_box = |open_inline_boxes: &mut Vec<OpenInlineBox>,
+                                 close_index: Option<_>| {
+        let Some(mut open_inline_box) = open_inline_boxes.pop() else {
+            return false;
+        };
+        if let Some(open_index) = open_inline_box.index {
+            // The visual position coming from `BidiInfo::reorder_visual()` is typically wrong,
+            // but use it as a fallback if the inline box is empty.
+            if open_inline_box.is_empty() {
+                open_inline_box.include_visual_position(get_visual_position(open_index));
+            }
+            open_inline_box.propagate_to_parent(open_inline_boxes.last_mut());
+            set_visual_position(open_index, open_inline_box.visual_min, TieBreaker::Before);
+            if let Some(close_index) = close_index {
+                set_visual_position(close_index, open_inline_box.visual_max, TieBreaker::After);
+            }
+            true
+        } else {
+            // This is a fake start of an inline box that we added in order to be able to
+            // update a mismatched end.
+            debug_assert!(!open_inline_box.is_empty());
+            debug_assert!(open_inline_boxes.is_empty());
+            if let Some(close_index) = close_index {
+                set_visual_position(close_index, open_inline_box.visual_max, TieBreaker::After);
+                // We may find another mismatched end of an inline box, so keep the fake
+                // start just in case.
+                open_inline_boxes.push(open_inline_box);
+            }
+            false
+        }
+    };
+
+    // First, initialize the visual positions according to the provided visual indices.
+    for (visual_position, index) in visual_indices.iter().enumerate() {
+        set_visual_position(*index, visual_position, TieBreaker::Normal);
+    }
+
+    // Propagate the visual positions of the items up to their ancestor inline boxes.
+    // Each open inline box tracks the min and max visual positions of their contents.
+    for (index, item) in line_items.iter().enumerate() {
+        match item {
+            LineItem::InlineStartBoxPaddingBorderMargin(_) => {
+                open_inline_boxes.push(OpenInlineBox::new(Some(index)));
+            },
+            LineItem::InlineEndBoxPaddingBorderMargin(_) => {
+                close_last_inline_box(&mut open_inline_boxes, Some(index));
+            },
+            _ => {
+                if let Some(parent) = open_inline_boxes.last_mut() {
+                    parent.include_visual_position(get_visual_position(index));
+                } else {
+                    // Even if we didn't see the start of any inline box, it's possible
+                    // that it started on a previous line. So insert a fake one in order
+                    // to track the visual range of the contents, in case that we find
+                    // the end of this hypothetical inline box later on.
+                    let mut root_box = OpenInlineBox::new(None);
+                    root_box.include_visual_position(get_visual_position(index));
+                    open_inline_boxes.push(root_box);
+                }
+            },
+        }
+    }
+
+    // Flush any unclosed inline boxes. This can happen when an inline box continues
+    // on the following line.
+    while close_last_inline_box(&mut open_inline_boxes, None) {}
+
+    // Sort by the visual position and tie breaker. It's still possible to have duplicates,
+    // in which case we use the index as a 2nd tie breaker.
+    visual_indices.sort_unstable_by_key(|&index| (visual_position_with_tie_breaker[index], index));
+    visual_indices
 }
