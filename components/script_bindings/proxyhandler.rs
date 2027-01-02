@@ -731,7 +731,9 @@ pub(crate) unsafe extern "C" fn legacy_platform_object_set<
         if (INDEXED_SETTER && indexed) || (NAMED_SETTER && (id.is_string() || id.is_int())) {
             rooted!(&in(cx) let mut desc = PropertyDescriptor::default());
             unsafe {
+                // > Invoke the indexed property setter on O with P and V.
                 SetDataPropertyDescriptor(desc.handle_mut(), value, 0);
+                // > Return true.
                 return JS_DefinePropertyById(cx, proxy, id, desc.handle(), result);
             }
         }
