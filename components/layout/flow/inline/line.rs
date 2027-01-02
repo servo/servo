@@ -295,47 +295,98 @@ impl LineItemLayout<'_, '_> {
     /// If the inline formatting context that this line is being laid out for had
     /// right-to-left content, reorder the line contents according to their pre-calculated
     /// BiDi levels.
-    ///
-    /// Returns an iterator over the line contents.
-    fn reorder_line_items_for_bidi(
-        &self,
-        mut line_items: Vec<LineItem>,
-    ) -> impl Iterator<Item = LineItem> + use<> {
-        let iterator = |mut line_items: Vec<LineItem>| {
-            // `BidiInfo::reorder_visual` will reorder the contents of the line so that they
-            // are in the correct order as if one was looking at the line from left-to-right.
-            // During this layout we do not lay out from left to right. Instead we lay out
-            // from inline-start to inline-end. If the overall line contents have been flipped
-            // for BiDi, flip them again so that they are in line start-to-end order rather
-            // than left-to-right order.
-            // However, other browsers seem to avoid flipping leading and trailing abspos boxes.
-            // TODO: This logic doesn't make much sense.
-            if !self.containing_block().style.writing_mode.is_bidi_ltr() {
-                let is_not_abspos =
-                    |item: &LineItem| !matches!(item, LineItem::AbsolutelyPositioned(..));
-                if let Some(reverse_start) = line_items.iter().position(is_not_abspos) {
-                    let reverse_end = line_items
-                        .iter()
-                        .rposition(is_not_abspos)
-                        .expect("We already know that there is some non-abspos");
-                    line_items[reverse_start..reverse_end + 1].reverse()
+    fn reorder_line_items_for_bidi(&self, line_items: &mut [LineItem]) {
+        // The i-th value in this vector is the index of the i-th in-flow item among all items.
+        // We only need this information if there are out-of-flow items, so it's initialized
+        // lazily when encountering the first out-of-flow.
+        let mut in_flow_index_to_global_index = Vec::new();
+        let mut has_out_of_flow = false;
+        let line_items_len = line_items.len();
+        let found_out_of_flow_at_index =
+            |index, has_out_of_flow: &mut bool, in_flow_index_to_global_index: &mut Vec<_>| {
+                if !*has_out_of_flow {
+                    *has_out_of_flow = true;
+                    // Most items are likely in-flow, so reserve plenty of space.
+                    in_flow_index_to_global_index.reserve_exact(line_items_len - 1);
+                    in_flow_index_to_global_index.extend(0..index);
+                }
+            };
+
+        // Once we know the relative order of the in-flow items, this helper will transform the
+        // in-flow indices into global indices, and add the global indices of the out-of-flow
+        // items. The logic is: the out-of-flow items that had no preceding in-flow are kept at
+        // the very beginning, then the in-flows are iterated in their sorted order, and after
+        // each one we include the out-of-flows that followed it in the original order.
+        fn compute_sorted_global_indices(
+            sorted_in_flow_indices: impl ExactSizeIterator<Item = usize>,
+            in_flow_index_to_global_index: &[usize],
+            line_items_len: usize,
+        ) -> Vec<usize> {
+            debug_assert_eq!(
+                sorted_in_flow_indices.len(),
+                in_flow_index_to_global_index.len(),
+            );
+            debug_assert!(
+                !in_flow_index_to_global_index.is_empty(),
+                "The caller should do something more optimal if there is no in-flow",
+            );
+            let mut sorted_global_indices = Vec::with_capacity(line_items_len);
+            sorted_global_indices.extend(0..in_flow_index_to_global_index[0]);
+            for in_flow_index in sorted_in_flow_indices {
+                let global_index = in_flow_index_to_global_index[in_flow_index];
+                let global_index_for_next_in_flow = in_flow_index_to_global_index
+                    .get(in_flow_index + 1)
+                    .copied()
+                    .unwrap_or(line_items_len);
+                sorted_global_indices.extend(global_index..global_index_for_next_in_flow);
+            }
+            sorted_global_indices
+        }
+
+        // Fast path if there is no right-to-left text, since then the permutation returned by
+        // `BidiInfo::reorder_visual` would simply be the identity.
+        let is_bidi_ltr = self.containing_block().style.writing_mode.is_bidi_ltr();
+        if !self.layout.ifc.has_right_to_left_content {
+            if is_bidi_ltr {
+                return;
+            }
+            // If the inline formatting context has a right-to-left direction, we need to reverse
+            // the order of the in-flow items, but not the out-of-flow ones. See the general path
+            // for detailed explanations.
+            for (global_index, item) in line_items.iter().enumerate() {
+                if item.is_out_of_flow() {
+                    found_out_of_flow_at_index(
+                        global_index,
+                        &mut has_out_of_flow,
+                        &mut in_flow_index_to_global_index,
+                    );
+                } else if has_out_of_flow {
+                    in_flow_index_to_global_index.push(global_index);
                 }
             }
-            line_items.into_iter()
-        };
-
-        if !self.layout.ifc.has_right_to_left_content {
-            // Even if the actual content of the inline formatting context does not
-            // contain internal right-to-left text, the overall direction of the inline
-            // formatting context might be right-to-left. In that case we still want to
-            // return a reverse iterator.
-            return iterator(line_items);
+            // If there is no out-of-flow item, we can simply reverse all items.
+            if !has_out_of_flow {
+                line_items.reverse();
+                return;
+            }
+            // If there is no in-flow item, no need to do anything.
+            if in_flow_index_to_global_index.is_empty() {
+                return;
+            }
+            // Sort `line_items` by reversing the in-flow items.
+            let sorted_global_indices = compute_sorted_global_indices(
+                (0..in_flow_index_to_global_index.len()).rev(),
+                &in_flow_index_to_global_index,
+                line_items_len,
+            );
+            sort_by_indices_in_place(line_items, sorted_global_indices);
+            return;
         }
 
         let mut last_level = Level::ltr();
-        let mut levels = Vec::with_capacity(line_items.len());
-        let mut indices_for_pending_inline_parents = Vec::new();
-        for (index, item) in line_items.iter().enumerate() {
+        let mut in_flow_levels = Vec::with_capacity(line_items_len);
+        let mut in_flow_indices_for_pending_inline_parents = Vec::new();
+        for (global_index, item) in line_items.iter().enumerate() {
             let explicit_level = match item {
                 LineItem::TextRun(_, text_run) => Some(text_run.bidi_level),
                 LineItem::InlineStartBoxPaddingBorderMargin(_) => {
@@ -344,44 +395,80 @@ impl LineItemLayout<'_, '_> {
                     // To do so, implicitly use the last level for now, but track the indices of
                     // the inline-start items of the inline parent boxes which are pending to be
                     // updated. If we later find some content, we can then update them.
-                    indices_for_pending_inline_parents.push(index);
+                    let in_flow_index = in_flow_levels.len();
+                    in_flow_indices_for_pending_inline_parents.push(in_flow_index);
                     None
                 },
                 LineItem::InlineEndBoxPaddingBorderMargin(_) => {
-                    indices_for_pending_inline_parents.pop();
+                    in_flow_indices_for_pending_inline_parents.pop();
                     None
                 },
                 LineItem::Atomic(_, atomic) => Some(atomic.bidi_level),
-                LineItem::AbsolutelyPositioned(..) => None,
-                LineItem::Float(..) => {
-                    // At this point the float is already positioned, so it doesn't really matter what
-                    // position it's fragment has in the order of line items.
-                    None
-                },
                 LineItem::BlockLevel(..) => {
-                    indices_for_pending_inline_parents.clear();
+                    in_flow_indices_for_pending_inline_parents.clear();
                     None
                 },
                 LineItem::Tab { bidi_level, .. } => Some(*bidi_level),
+                LineItem::AbsolutelyPositioned(..) | LineItem::Float(..) => {
+                    found_out_of_flow_at_index(
+                        global_index,
+                        &mut has_out_of_flow,
+                        &mut in_flow_index_to_global_index,
+                    );
+                    // Out-of-flow items do not participate in bidi reordering, so they have
+                    // no level. They are simply kept after the item that precedes them.
+                    continue;
+                },
             };
             if let Some(level) = explicit_level {
-                for index in indices_for_pending_inline_parents.drain(..) {
-                    levels[index] = level;
+                for in_flow_index in in_flow_indices_for_pending_inline_parents.drain(..) {
+                    in_flow_levels[in_flow_index] = level;
                 }
-                levels.push(level);
+                in_flow_levels.push(level);
                 last_level = level;
             } else {
-                levels.push(last_level);
+                in_flow_levels.push(last_level);
+            }
+            if has_out_of_flow {
+                in_flow_index_to_global_index.push(global_index);
             }
         }
 
-        sort_by_indices_in_place(&mut line_items, BidiInfo::reorder_visual(&levels));
-        iterator(line_items)
+        // Only in-flow items are reordered, so no need to do anything if there are none.
+        if in_flow_levels.is_empty() {
+            return;
+        }
+
+        // `BidiInfo::reorder_visual` sorts the in-flow contents of the line so that they
+        // are in the correct order as if one was looking at the line from left-to-right.
+        // During this layout we do not lay out from left to right. Instead we lay out
+        // from inline-start to inline-end. If the overall line contents have been flipped
+        // for BiDi, flip them again so that they are in line start-to-end order rather
+        // than left-to-right order.
+        let mut sorted_in_flow_indices = BidiInfo::reorder_visual(&in_flow_levels);
+        if !is_bidi_ltr {
+            sorted_in_flow_indices.reverse();
+        }
+
+        // Now that we know the relative order of the in-flow items, we need to transform
+        // the in-flow indices into global indices, and add the global indices of the
+        // out-of-flow items. This is trivial if there are no out-of-flow items.
+        let sorted_global_indices = if has_out_of_flow {
+            compute_sorted_global_indices(
+                sorted_in_flow_indices.into_iter(),
+                &in_flow_index_to_global_index,
+                line_items_len,
+            )
+        } else {
+            sorted_in_flow_indices
+        };
+
+        sort_by_indices_in_place(line_items, sorted_global_indices);
     }
 
-    pub(super) fn layout(&mut self, line_items: Vec<LineItem>) -> Vec<FragmentAndLogicalRect> {
-        let line_item_iterator = self.reorder_line_items_for_bidi(line_items);
-        for item in line_item_iterator.into_iter().by_ref() {
+    pub(super) fn layout(&mut self, mut line_items: Vec<LineItem>) -> Vec<FragmentAndLogicalRect> {
+        self.reorder_line_items_for_bidi(&mut line_items);
+        for item in line_items.into_iter() {
             // When preparing to lay out a new line item, start and end inline boxes, so that the current
             // inline box state reflects the item's parent. Items in the line are not necessarily in tree
             // order due to BiDi and other reordering so the inline box of the item could potentially be
@@ -924,6 +1011,11 @@ impl LineItem {
         )
     }
 
+    #[inline]
+    pub(crate) fn is_out_of_flow(&self) -> bool {
+        matches!(self, Self::AbsolutelyPositioned(..) | Self::Float(..))
+    }
+
     fn inline_box_identifier(&self) -> Option<InlineBoxIdentifier> {
         match self {
             LineItem::InlineStartBoxPaddingBorderMargin(state) => Some(state.identifier),
@@ -1079,6 +1171,7 @@ pub(super) struct FloatLineItem {
 /// Sort a mutable slice by the given indices array in place, reording the slice so that final
 /// value of `slice[x]` is `slice[indices[x]]`.
 fn sort_by_indices_in_place<T>(data: &mut [T], mut indices: Vec<usize>) {
+    debug_assert!(data.len() == indices.len());
     for idx in 0..data.len() {
         if indices[idx] == idx {
             continue;
