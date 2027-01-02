@@ -7932,6 +7932,32 @@ class CGInterfaceTrait(CGThing):
                             m.isStatic(),
                         )
 
+            def operation_into_functions(
+                operation: IDLMethod, name: str
+            ) -> Iterator[tuple[str, Iterable[tuple[str, str]], str, bool]]:
+                assert len(operation.signatures()) == 1
+                rettype, arguments = operation.signatures()[0]
+
+                if operation.isGetter():
+                    if not rettype.nullable():
+                        rettype = IDLNullableType(rettype.location, rettype)
+
+                    # https://webidl.spec.whatwg.org/#idl-named-properties
+                    # > An interface that defines a named property getter is said to support named properties.
+                    # > By extension, a platform object is said to support named properties
+                    # > if it implements an interface that itself does.
+                    # > If an interface supports named properties, then the interface definition must be accompanied by
+                    # > a description of the ordered set of names that can be used to index the object
+                    # > at any given time. These names are called the supported property names.
+                    if operation.isNamed():
+                        yield "SupportedPropertyNames", [("no_gc", "&NoGC")], "Vec<DOMString>", False
+
+                context = descriptor.contextForMember(operation, name, MethodType.Normal)
+                arguments = method_arguments(descriptor, rettype, arguments, context=context)
+                infallible = "infallible" in descriptor.getExtendedAttributes(operation)
+                rettype = return_type(descriptor, rettype, infallible)
+                yield name, arguments, rettype, False
+
             if descriptor.proxy or descriptor.isGlobal():
                 for name, operation in descriptor.operations.items():
                     if name == CGClassLegacyCallHook.operation_name:
@@ -7943,41 +7969,11 @@ class CGInterfaceTrait(CGThing):
                     if not operation or operation.isStringifier():
                         continue
 
-                    assert len(operation.signatures()) == 1
-                    rettype, arguments = operation.signatures()[0]
-
-                    infallible = "infallible" in descriptor.getExtendedAttributes(operation)
-                    if operation.isGetter():
-                        if not rettype.nullable():
-                            rettype = IDLNullableType(rettype.location, rettype)
-                        context = descriptor.contextForMember(operation, name, MethodType.Normal)
-                        arguments = method_arguments(descriptor, rettype, arguments, context=context)
-
-                        # If this interface 'supports named properties', then we
-                        # should be able to access 'supported property names'
-                        #
-                        # WebIDL, Second Draft, section 3.2.4.5
-                        # https://heycam.github.io/webidl/#idl-named-properties
-                        if operation.isNamed():
-                            yield "SupportedPropertyNames", [("no_gc", "&NoGC")], "Vec<DOMString>", False
-                    else:
-                        context = descriptor.contextForMember(operation, name, MethodType.Normal)
-                        arguments = method_arguments(descriptor, rettype, arguments, context=context)
-                    rettype = return_type(descriptor, rettype, infallible)
-                    yield name, arguments, rettype, False
+                    yield from operation_into_functions(operation, name)
 
             legacy_caller_operation = descriptor.operations[CGClassLegacyCallHook.operation_name]
             if legacy_caller_operation is not None:
-                assert len(legacy_caller_operation.signatures()) == 1
-                rettype, arguments = legacy_caller_operation.signatures()[0]
-
-                infallible = "infallible" in descriptor.getExtendedAttributes(legacy_caller_operation)
-                name = CGClassLegacyCallHook.fn_name
-
-                context = descriptor.contextForMember(legacy_caller_operation, name, MethodType.Normal)
-                arguments = method_arguments(descriptor, rettype, arguments, context=context)
-                rettype = return_type(descriptor, rettype, infallible)
-                yield name, arguments, rettype, False
+                yield from operation_into_functions(legacy_caller_operation, CGClassLegacyCallHook.fn_name)
 
         def fmt(arguments: list[tuple[str, str]], leadingComma: bool = True) -> str:
             prefix = "" if not leadingComma else ", "
@@ -8132,7 +8128,6 @@ class CGDescriptor(CGThing):
 
         defaultToJSONMethod = None
         unscopableNames = []
-        # Gecko unconditionally adds LegacyCallHook, so do we.
         cgThings.append(CGClassLegacyCallHook(descriptor))
         for m in descriptor.interface.members:
             if m.isMethod() and (not m.isIdentifierLess() or m == descriptor.operations["Stringifier"]):
@@ -10599,6 +10594,7 @@ class CGClassLegacyCallHook(CGAbstractExternMethod):
             let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
             let cx = &mut cx;
             let args = CallArgs::from_vp(vp, argc);
+
             // > The thisArgument is ignored, and thus code such as
             // > Function.prototype.call.call(document.all, null, "x") will still
             // > search for elements. (document.all.call does not exist,
@@ -10606,11 +10602,6 @@ class CGClassLegacyCallHook(CGAbstractExternMethod):
             // Therefore, the variable should be named `callee`,
             // but CGMethodCall currently has `this` as the default receiver name,
             // so to make it compile we use `this` too.
-
-            // CGMethodCall instantiates CGPerSignatureCall without passing
-            // the receiver's name as a parameter, and then CGPerSignatureCall calls CGMethodCall
-            // without passing the receiver's name, so CGMethodCall generates code with `this` as
-            // the receiver.
             let this = native_from_object_static::<{self.descriptor.concreteType}>(JS_CALLEE(cx.raw_cx(), vp).to_object()).unwrap();
         """)
         return CGList([CGGeneric(preamble), self.generate_code()])
