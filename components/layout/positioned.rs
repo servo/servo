@@ -3,7 +3,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 use std::mem;
-use std::ops::Range;
 use std::sync::Arc;
 
 use app_units::Au;
@@ -230,21 +229,8 @@ impl PositioningContext {
         parent_writing_mode: WritingMode,
         index: PositioningContextLength,
     ) {
-        self.adjust_static_position_of_hoisted_fragments_in_range(
-            child_rect,
-            parent_writing_mode,
-            &(index..self.len()),
-        )
-    }
-
-    /// See documentation for [PositioningContext::adjust_static_position_of_hoisted_fragments].
-    pub(crate) fn adjust_static_position_of_hoisted_fragments_in_range(
-        &mut self,
-        child_rect: &LogicalRect<Au>,
-        parent_writing_mode: WritingMode,
-        range: &Range<PositioningContextLength>,
-    ) {
-        for hoisted_box in &mut self.absolutes[range.start.0..range.end.0] {
+        let len = self.len();
+        for hoisted_box in &mut self.absolutes[index.0..len.0] {
             hoisted_box.adjust_static_position_rect(child_rect, parent_writing_mode);
         }
     }

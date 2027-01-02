@@ -875,6 +875,15 @@ impl LineItemLayout<'_, '_> {
             self.cumulative_relative_offset;
         float.fragment.logical_rect.start_corner += offset;
 
+        let mut positioning_context = float.positioning_context;
+        positioning_context.adjust_static_position_of_hoisted_fragments(
+            &float.fragment.logical_rect,
+            self.containing_block().style.writing_mode,
+            PositioningContextLength::zero(),
+        );
+        self.current_positioning_context_mut()
+            .append(positioning_context);
+
         self.current_state
             .fragments_and_logical_rect
             .push(float.fragment.map_fragment(Fragment::Float));
@@ -1070,10 +1079,7 @@ pub(super) struct FloatLineItem {
     /// do not fit on a line need to be placed after the hypothetical block-start
     /// of the next line.
     pub needs_placement: bool,
-    /// The range of indices of the absolutes that escaped this `FloatBox`.
-    /// This is used to adjust their static positioning rect once the final
-    /// position of this float is known.
-    pub range: Range<PositioningContextLength>,
+    pub positioning_context: PositioningContext,
 }
 
 /// Sort a mutable slice by the given indices array in place, reording the slice so that final
