@@ -27,8 +27,8 @@ use net_traits::response::{Response, ResponseInit};
 use net_traits::{
     AsyncRuntime, ChannelFetchTaskTarget, CookieData, CookieSource, CoreResourceMsg,
     CoreResourceThread, CustomResponseMediator, DiscardFetch, FetchChannels, FetchTaskTarget,
-    NetworkError, ResourceFetchTiming, ResourceThreads, ResourceTimingType, WebSocketDomAction,
-    WebSocketNetworkEvent,
+    NetworkError, ResourceAttribute, ResourceFetchTiming, ResourceThreads, ResourceTimeValue,
+    ResourceTimingType, WebSocketDomAction, WebSocketNetworkEvent,
 };
 use parking_lot::{Mutex, RwLock};
 use profile_traits::generic_callback::GenericCallback as ProfileGenericCallback;
@@ -925,8 +925,21 @@ impl CoreResourceManager {
                 Some(res_init) => {
                     let response = Response::from_init(res_init, timing_type);
 
+                    // Step 7 of <https://fetch.spec.whatwg.org/#concept-fetch>:
+                    // Let timingInfo be a new fetch timing info whose start time and
+                    // post-redirect start time are the coarsened shared current time given
+                    // crossOriginIsolatedCapability, and render-blocking is set to
+                    // request's render-blocking.
+                    // The timing info is not carried across the navigation redirect replay,
+                    // so initialize it as a new fetch.
+                    // TODO: Carry the original timing info across the navigation redirect
+                    // replay instead of initializing a new fetch here.
                     let timing = ResourceFetchTiming::new(request.timing_type()).into();
                     let mut fetch_params = FetchParams::new(request, timing);
+                    fetch_params.timing_info.set_attributes(&[
+                        ResourceAttribute::FetchStart,
+                        ResourceAttribute::StartTime(ResourceTimeValue::FetchStart),
+                    ]);
                     let mut request_body_stream_closer =
                         AutoRequestBodyStreamCloser::new(fetch_params.request.body.as_ref());
                     let response = http_redirect_fetch(
