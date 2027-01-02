@@ -17,8 +17,8 @@ use std::sync::Arc;
 use base64::prelude::*;
 use common::{ServoTest, WebViewDelegateImpl};
 use servo::{
-    ContentProcessParameters, ImageCodec, ImageFrame, ImageMetadata, PixelFormat, WebViewBuilder,
-    run_content_process,
+    ContentProcessParameters, ImageCodec, ImageEncodeError, ImageFrame, ImageMetadata, PixelFormat,
+    WebViewBuilder, run_content_process,
 };
 use servo_config::opts;
 use url::Url;
@@ -54,6 +54,15 @@ impl ImageCodec for DummyImageDecoder {
             is_opaque: true,
             loop_count: None,
         })
+    }
+
+    fn encode_image(
+        &self,
+        _buffer: &[u8],
+        _image_type: &pixels::EncodedImageType,
+        _size: euclid::Size2D<u32, euclid::UnknownUnit>,
+    ) -> Result<Vec<u8>, ImageEncodeError> {
+        panic!("Should not be called");
     }
 }
 
