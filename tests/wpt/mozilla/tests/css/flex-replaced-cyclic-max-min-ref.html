@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Reference: same page with min-width: 0 forcing the shrinkable minimum</title>
+<style>
+  .article {
+    display: flex;
+    width: 320px;
+    background: #fff;
+  }
+  .image {
+    display: flex;
+    width: 160px;
+  }
+  .image > a {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+    border: 0;
+  }
+  .info {
+    flex: 1;
+    padding: 0 4px;
+    background: #eef;
+    font: 12px/1.4 sans-serif;
+  }
+</style>
+</head>
+<body>
+<div class="article">
+  <div class="image">
+    <a href="#"><img width="320" height="160" alt=""
+      src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='160'><rect width='320' height='160' fill='%23c33'/></svg>"></a>
+  </div>
+  <div class="info">The image must shrink to fit its column and sit beside this
+  text instead of overlapping it.</div>
+</div>
+</body>
+</html>
