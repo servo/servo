@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sandbox checks for Window.close()</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+'use strict';
+
+function testSandboxTopClose(sandboxAttr) {
+  return new Promise(resolve => {
+    const popup = window.open('about:blank');
+    window.addEventListener('message', function handler(e) {
+      if (!e.data || e.data.type !== 'done') return;
+      window.removeEventListener('message', handler);
+      // Give the queued task from window.top.close() a chance to run if it was allowed.
+      step_timeout(() => {
+        const closed = popup.closed;
+        if (!closed) popup.close();
+        resolve({ closed, innerClosed: e.data.innerClosed, err: e.data.err });
+      }, 50);
+    });
+
+    const iframe = popup.document.createElement('iframe');
+    iframe.sandbox = sandboxAttr;
+    iframe.srcdoc = `<script>
+      let err = null;
+      try { window.top.close(); } catch (e) { err = String(e); }
+      window.top.opener.postMessage({ type: 'done', innerClosed: window.top.closed, err }, '*');
+    <\/script>`;
+    popup.document.body.appendChild(iframe);
+  });
+}
+
+promise_test(async () => {
+  const res = await testSandboxTopClose('allow-scripts allow-same-origin');
+  assert_equals(res.err, null, 'no exception');
+  assert_false(res.closed, 'Sandboxed iframe without allow-top-navigation cannot close top window');
+}, 'Sandboxed iframe without allow-top-navigation cannot close top window');
+
+promise_test(async () => {
+  const res = await testSandboxTopClose('allow-scripts allow-same-origin allow-top-navigation');
+  assert_equals(res.err, null, 'no exception');
+  assert_true(res.closed, 'Sandboxed iframe with allow-top-navigation can close top window (innerClosed=' + res.innerClosed + ')');
+}, 'Sandboxed iframe with allow-top-navigation can close top window');
+</script>
