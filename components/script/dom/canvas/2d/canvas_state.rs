@@ -1148,40 +1148,30 @@ impl CanvasState {
             Size2D::new(sw.abs(), sh.abs()),
         );
 
+        // The destination rectangle is the rectangle whose corners are the four points (dx, dy),
+        // (dx+dw, dy), (dx+dw, dy+dh), (dx, dy+dh).
+        let dest_rect = Rect::new(
+            Point2D::new(dx.min(dx + dw), dy.min(dy + dh)),
+            Size2D::new(dw.abs(), dh.abs()),
+        );
+
         // When the source rectangle is outside the source image,
         // the source rectangle must be clipped to the source image
         let source_rect_clipped = source_rect
             .intersection(&image_rect.to_f64())
             .unwrap_or(Rect::zero());
 
-        // Width and height ratios between the non clipped and clipped source rectangles
-        let width_ratio: f64 = source_rect_clipped.size.width / source_rect.size.width;
-        let height_ratio: f64 = source_rect_clipped.size.height / source_rect.size.height;
-
         // When the source rectangle is outside the source image,
         // the destination rectangle must be clipped in the same proportion.
-        let dest_rect_width_scaled: f64 = dw * width_ratio;
-        let dest_rect_height_scaled: f64 = dh * height_ratio;
+        let dest_rect_clipped = source_rect_clipped
+            .translate(-source_rect.origin.to_vector())
+            .scale(
+                dest_rect.size.width / source_rect.size.width,
+                dest_rect.size.height / source_rect.size.height,
+            )
+            .translate(dest_rect.origin.to_vector());
 
-        // The destination rectangle is the rectangle whose corners are the four points (dx, dy),
-        // (dx+dw, dy), (dx+dw, dy+dh), (dx, dy+dh).
-        let dest_rect = Rect::new(
-            Point2D::new(
-                dx.min(dx + dest_rect_width_scaled),
-                dy.min(dy + dest_rect_height_scaled),
-            ),
-            Size2D::new(dest_rect_width_scaled.abs(), dest_rect_height_scaled.abs()),
-        );
-
-        let source_rect = Rect::new(
-            Point2D::new(source_rect_clipped.origin.x, source_rect_clipped.origin.y),
-            Size2D::new(
-                source_rect_clipped.size.width,
-                source_rect_clipped.size.height,
-            ),
-        );
-
-        (source_rect, dest_rect)
+        (source_rect_clipped, dest_rect_clipped)
     }
 
     fn update_transform(&self, transform: Transform2D<f64>) {
