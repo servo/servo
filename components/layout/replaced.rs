@@ -30,7 +30,7 @@ use style::values::computed::image::Image as ComputedImage;
 use style::values::generics::counters::{GenericContentItem, GenericContentItems};
 use style::values::specified::length::LengthPercentage;
 use url::Url;
-use web_atoms::local_name;
+use web_atoms::{local_name, ns};
 use webrender_api::ImageKey;
 
 use crate::SharedStyle;
@@ -39,7 +39,7 @@ use crate::context::{LayoutContext, LayoutImageCacheResult};
 use crate::dom::NodeExt;
 use crate::fragment_tree::{
     BaseFragment, BaseFragmentInfo, CollapsedBlockMargins, Fragment, FragmentAndLogicalRect,
-    FragmentChildren, IFrameFragment, ImageFragment,
+    FragmentChildren, IFrameFragment, ImageFallbackContent, ImageFragment,
 };
 use crate::geom::{LogicalRect, LogicalVec2, PhysicalPoint, PhysicalRect, PhysicalSize};
 use crate::layout_box_base::{IndependentFormattingContextLayoutResult, LayoutBoxBase};
@@ -139,7 +139,7 @@ pub(crate) struct IFrameInfo {
 #[derive(Debug, MallocSizeOf)]
 pub(crate) struct ImageInfo {
     pub image: Option<Image>,
-    pub showing_broken_image_icon: bool,
+    pub fallback_content: ImageFallbackContent,
     pub url: Option<ServoUrl>,
     pub load_time: Option<CrossProcessInstant>,
 }
@@ -188,6 +188,16 @@ impl ReplacedContents {
                 if let Some(content_image) = Self::from_content_property(node, context) {
                     return Some(content_image);
                 }
+
+                let has_non_empty_alt = node.as_element().is_some_and(|el| {
+                    el.attribute_as_str(&ns!(), &local_name!("alt"))
+                        .is_some_and(|alt| !alt.is_empty())
+                });
+
+                if image_info.fallback_content != ImageFallbackContent::None && has_non_empty_alt {
+                    return None;
+                }
+
                 (
                     ReplacedContentKind::Image(image_info),
                     NaturalSizes::from_natural_size_in_dots(natural_size_in_dots),
@@ -382,7 +392,7 @@ impl ReplacedContents {
             kind: ReplacedContentKind::Image(ImageInfo {
                 load_time: image.as_ref().and_then(|image| image.load_time()),
                 image,
-                showing_broken_image_icon: false,
+                fallback_content: ImageFallbackContent::None,
                 url: Some(image_url.clone().into()),
             }),
             is_content_replacement: false,
@@ -411,7 +421,7 @@ impl ReplacedContents {
             base_fragment_info: node.into(),
             kind: ReplacedContentKind::Image(ImageInfo {
                 image: None,
-                showing_broken_image_icon: false,
+                fallback_content: ImageFallbackContent::None,
                 url: None,
                 load_time: None,
             }),
@@ -422,9 +432,30 @@ impl ReplacedContents {
         }
     }
 
+    pub(crate) fn broken_image_icon(
+        node: ServoLayoutNode<'_>,
+        context: &LayoutContext,
+    ) -> Option<Self> {
+        let (mut image_info, natural_size_in_dots) = node.as_image()?;
+        if image_info.fallback_content == ImageFallbackContent::None || image_info.image.is_none() {
+            return None;
+        }
+
+        image_info.fallback_content = ImageFallbackContent::AltTextWithBrokenImageIcon;
+
+        Some(Self {
+            base_fragment_info: node.into(),
+            kind: ReplacedContentKind::Image(image_info),
+            is_content_replacement: false,
+            selected: Arc::new(AtomicBool::new(false)),
+            selected_style: SharedStyle::new(node.selected_style(&context.style_context)),
+            natural_size: NaturalSizes::from_natural_size_in_dots(natural_size_in_dots),
+        })
+    }
+
     #[inline]
     fn is_broken_image(&self) -> bool {
-        matches!(&self.kind, ReplacedContentKind::Image(image_info) if image_info.showing_broken_image_icon)
+        matches!(&self.kind, ReplacedContentKind::Image(image_info) if image_info.fallback_content != ImageFallbackContent::None)
     }
 
     #[inline]
@@ -451,11 +482,11 @@ impl ReplacedContents {
         style: &ServoArc<ComputedValues>,
         size: PhysicalSize<Au>,
     ) -> (PhysicalSize<Au>, PhysicalRect<Au>) {
-        if let ReplacedContentKind::Image(ImageInfo {
-            image: Some(Image::Raster(image)),
-            showing_broken_image_icon: true,
-            ..
-        }) = &self.kind
+        if self.is_broken_image() &&
+            let ReplacedContentKind::Image(ImageInfo {
+                image: Some(Image::Raster(image)),
+                ..
+            }) = &self.kind
         {
             let size = Size2D::new(
                 Au::from_f32_px(image.metadata.width as f32),
@@ -550,7 +581,7 @@ impl ReplacedContents {
                             selected_style: self.selected_style.clone(),
                             clip,
                             image_key: Some(image_key),
-                            showing_broken_image_icon: image_info.showing_broken_image_icon,
+                            fallback_content: image_info.fallback_content,
                             url: image_info.url.clone(),
                             load_time: image_info.load_time,
                             natural_width: self.natural_size.width,
@@ -570,7 +601,7 @@ impl ReplacedContents {
                         selected_style: self.selected_style.clone(),
                         clip,
                         image_key: video_info.image_key,
-                        showing_broken_image_icon: false,
+                        fallback_content: ImageFallbackContent::None,
                         url: video_info.poster_or_src_url.clone(),
                         load_time: video_info.frame_load_time,
                         natural_width: self.natural_size.width,
@@ -623,7 +654,7 @@ impl ReplacedContents {
                         selected_style: self.selected_style.clone(),
                         clip,
                         image_key: Some(image_key),
-                        showing_broken_image_icon: false,
+                        fallback_content: ImageFallbackContent::None,
                         url: None,
                         load_time: None,
                         natural_width: self.natural_size.width,
@@ -681,7 +712,7 @@ impl ReplacedContents {
                                 selected_style: self.selected_style.clone(),
                                 clip,
                                 image_key: Some(image_key),
-                                showing_broken_image_icon: false,
+                                fallback_content: ImageFallbackContent::None,
                                 url: None,
                                 load_time: None,
                                 natural_width: self.natural_size.width,

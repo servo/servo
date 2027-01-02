@@ -23,12 +23,12 @@ use fonts_traits::{StylesheetWebFontLoadFinishedCallback, WebFontSetDifference};
 use icu_locale_core::subtags::Language;
 use layout_api::{
     AccessibilityActionRequest, AccessibilityDamage, AxesOverflow, BoxAreaType, CSSPixelRectVec,
-    ContainerTimingRecord, DangerousStyleNode, HitTestFlags, HitTestResult, IFrameSizes, Layout,
-    LayoutConfig, LayoutDamage, LayoutElement, LayoutFactory, LayoutNode, NodeRenderingType,
-    OffsetParentResponse, PhysicalSides, QueryMsg, ReflowGoal, ReflowPhasesRun, ReflowRequest,
-    ReflowRequestAccessibility, ReflowRequestRestyle, ReflowResult, ReflowStatistics,
-    ScrollContainerQueryFlags, ScrollContainerResponse, SegmentGranularity, TrustedNodeAddress,
-    with_layout_state,
+    ContainerTimingRecord, DangerousStyleNode, ExcludeInline, ExcludeTransform, HitTestFlags,
+    HitTestResult, IFrameSizes, Layout, LayoutConfig, LayoutDamage, LayoutElement, LayoutFactory,
+    LayoutNode, NodeRenderingType, OffsetParentResponse, PhysicalSides, QueryMsg, ReflowGoal,
+    ReflowPhasesRun, ReflowRequest, ReflowRequestAccessibility, ReflowRequestRestyle, ReflowResult,
+    ReflowStatistics, ScrollContainerQueryFlags, ScrollContainerResponse, SegmentGranularity,
+    TrustedNodeAddress, with_layout_state,
 };
 use log::{debug, warn};
 use malloc_size_of::{MallocConditionalSizeOf, MallocSizeOf, MallocSizeOfOps};
@@ -429,7 +429,8 @@ impl Layout for LayoutThread {
         &self,
         node: TrustedNodeAddress,
         area: BoxAreaType,
-        exclude_transform_and_inline: bool,
+        exclude_transform: ExcludeTransform,
+        exclude_inline: ExcludeInline,
     ) -> Option<Rect<Au, CSSPixel>> {
         with_layout_state(|| {
             // If we have not built a fragment tree yet, there is no way we have layout information for
@@ -441,11 +442,15 @@ impl Layout for LayoutThread {
             let node = unsafe { ServoLayoutNode::new(&node) };
             let stacking_context_tree = self.stacking_context_tree.borrow();
             let stacking_context_tree = stacking_context_tree.as_ref()?;
-            let inclusion = if exclude_transform_and_inline {
-                BoxAreaInclusion::empty()
-            } else {
-                BoxAreaInclusion::Transforms | BoxAreaInclusion::Inlines
-            };
+            let mut inclusion = BoxAreaInclusion::empty();
+
+            if exclude_transform == ExcludeTransform::No {
+                inclusion |= BoxAreaInclusion::Transforms;
+            }
+
+            if exclude_inline == ExcludeInline::No {
+                inclusion |= BoxAreaInclusion::Inlines;
+            }
 
             process_box_area_request(self, stacking_context_tree, node, area, inclusion)
         })

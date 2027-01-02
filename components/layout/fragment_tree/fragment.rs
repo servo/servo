@@ -145,6 +145,18 @@ pub(crate) struct TextFragment {
     pub synthetic_oblique: bool,
 }
 
+/// The content that is shown in place of an image that could not be loaded.
+#[derive(Clone, Copy, Debug, Default, MallocSizeOf, PartialEq)]
+pub(crate) enum ImageFallbackContent {
+    /// The image is not broken, so there is no fallback content.
+    #[default]
+    None,
+    /// The broken image icon, surrounded by a border.
+    BrokenImageIcon,
+    /// The alt text of the image, preceded by the broken image icon without a border.
+    AltTextWithBrokenImageIcon,
+}
+
 #[derive(MallocSizeOf)]
 pub(crate) struct ImageFragment {
     pub base: BaseFragment,
@@ -154,7 +166,7 @@ pub(crate) struct ImageFragment {
     pub selected_style: SharedStyle,
     pub clip: PhysicalRect<Au>,
     pub image_key: Option<ImageKey>,
-    pub showing_broken_image_icon: bool,
+    pub fallback_content: ImageFallbackContent,
     pub url: Option<ServoUrl>,
     pub load_time: Option<CrossProcessInstant>,
     /// The intrinsic (natural) width of the image, if known.

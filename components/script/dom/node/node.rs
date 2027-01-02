@@ -26,8 +26,9 @@ use js::jsapi::JSObject;
 use js::rust::HandleObject;
 use keyboard_types::Modifiers;
 use layout_api::{
-    AccessibilityDamage, AxesOverflow, BoxAreaType, CSSPixelRectVec, GenericLayoutData,
-    NodeRenderingType, PhysicalSides, QueryMsg, TrustedNodeAddress, with_layout_state,
+    AccessibilityDamage, AxesOverflow, BoxAreaType, CSSPixelRectVec, ExcludeInline,
+    ExcludeTransform, GenericLayoutData, NodeRenderingType, PhysicalSides, QueryMsg,
+    TrustedNodeAddress, with_layout_state,
 };
 use libc::{self, uintptr_t};
 use script_bindings::cell::{DomRefCell, Ref, RefMut};
@@ -1188,28 +1189,51 @@ impl Node {
     }
 
     pub(crate) fn content_box(&self, cx: &mut JSContext) -> Option<Rect<Au, CSSPixel>> {
-        self.owner_window()
-            .box_area_query(cx, self, BoxAreaType::Content, false)
+        self.owner_window().box_area_query(
+            cx,
+            self,
+            BoxAreaType::Content,
+            ExcludeTransform::No,
+            ExcludeInline::No,
+        )
     }
 
     pub(crate) fn border_box(&self, cx: &mut JSContext) -> Option<Rect<Au, CSSPixel>> {
-        self.owner_window()
-            .box_area_query(cx, self, BoxAreaType::Border, false)
+        self.owner_window().box_area_query(
+            cx,
+            self,
+            BoxAreaType::Border,
+            ExcludeTransform::No,
+            ExcludeInline::No,
+        )
     }
 
     pub(crate) fn border_box_without_reflow(&self) -> Option<Rect<Au, CSSPixel>> {
-        self.owner_window()
-            .box_area_query_without_reflow(self, BoxAreaType::Border, false)
+        self.owner_window().box_area_query_without_reflow(
+            self,
+            BoxAreaType::Border,
+            ExcludeTransform::No,
+            ExcludeInline::No,
+        )
     }
 
     pub(crate) fn padding_box(&self, cx: &mut JSContext) -> Option<Rect<Au, CSSPixel>> {
-        self.owner_window()
-            .box_area_query(cx, self, BoxAreaType::Padding, false)
+        self.owner_window().box_area_query(
+            cx,
+            self,
+            BoxAreaType::Padding,
+            ExcludeTransform::No,
+            ExcludeInline::No,
+        )
     }
 
     pub(crate) fn padding_box_without_reflow(&self) -> Option<Rect<Au, CSSPixel>> {
-        self.owner_window()
-            .box_area_query_without_reflow(self, BoxAreaType::Padding, false)
+        self.owner_window().box_area_query_without_reflow(
+            self,
+            BoxAreaType::Padding,
+            ExcludeTransform::No,
+            ExcludeInline::No,
+        )
     }
 
     pub(crate) fn border_boxes(&self, cx: &mut JSContext) -> CSSPixelRectVec {

@@ -16,6 +16,7 @@ use style::properties::ComputedValues;
 use style::selector_parser::PseudoElement;
 use style::values::generics::counters::{Content, ContentItem};
 use style::values::specified::Quotes;
+use web_atoms::{local_name, ns};
 
 use crate::context::LayoutContext;
 use crate::dom::{BoxSlot, LayoutBox, NodeExt};
@@ -314,6 +315,13 @@ fn traverse_pseudo_element_contents<'dom>(
     }
 }
 
+fn check_img_alt_text(node: ServoLayoutNode) -> Option<String> {
+    node.as_image()?;
+    node.as_element()?
+        .attribute_as_str(&ns!(), &local_name!("alt"))
+        .map(str::to_owned)
+}
+
 impl Contents {
     pub(crate) fn for_element(node: ServoLayoutNode<'_>, context: &LayoutContext) -> Self {
         let is_widget = matches!(
@@ -331,6 +339,15 @@ impl Contents {
             Self::Widget(NonReplacedContents::OfElement)
         } else if let Some(replaced) = ReplacedContents::for_element(node, context) {
             Self::Replaced(replaced)
+        } else if let Some(alt_text) = check_img_alt_text(node) {
+            let mut content = vec![];
+            if !alt_text.is_empty() {
+                if let Some(icon) = ReplacedContents::broken_image_icon(node, context) {
+                    content.push(PseudoElementContentItem::Replaced(icon))
+                }
+                content.push(PseudoElementContentItem::Text(alt_text));
+            }
+            Self::for_pseudo_element(content)
         } else {
             Self::NonReplaced(NonReplacedContents::OfElement)
         }

@@ -33,7 +33,7 @@ use crate::flow::inline::{
 };
 use crate::flow::{BlockLevelBox, BlockLevelCreator};
 use crate::formatting_contexts::IndependentFormattingContext;
-use crate::fragment_tree::{Fragment, FragmentFlags};
+use crate::fragment_tree::{Fragment, FragmentFlags, ImageFallbackContent};
 use crate::geom::PhysicalSize;
 use crate::layout_box_base::LayoutBoxBase;
 use crate::replaced::{CanvasInfo, IFrameInfo, ImageInfo, VideoInfo};
@@ -619,7 +619,11 @@ impl<'dom> NodeExt<'dom> for ServoLayoutNode<'dom> {
             ImageInfo {
                 load_time: self.load_time(),
                 image: resource,
-                showing_broken_image_icon: self.showing_broken_image_icon(),
+                fallback_content: if self.showing_broken_image_icon() {
+                    ImageFallbackContent::BrokenImageIcon
+                } else {
+                    ImageFallbackContent::None
+                },
                 url: self.image_url(),
             },
             PhysicalSize::new(width, height),
