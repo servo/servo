@@ -1548,12 +1548,6 @@ impl InlineFormattingContextLayout<'_> {
             CollapsedMargin::zero(),
             block_offset_from_containining_block_top,
         );
-        self.positioning_context
-            .adjust_static_position_of_hoisted_fragments_in_range(
-                &float.fragment.logical_rect,
-                self.placement_state.containing_block.style.writing_mode,
-                &float.range,
-            )
     }
 
     /// Place a FloatLineItem. This is done when an unbreakable segment is committed to
@@ -3131,15 +3125,14 @@ impl IndependentFormattingContext {
 
 impl FloatBox {
     fn layout_into_line_items(&self, layout: &mut InlineFormattingContextLayout) {
-        let old_len = layout.positioning_context.len();
+        let mut child_positioning_context = PositioningContext::default();
         let fragment_with_rect = self
             .layout(
                 layout.layout_context,
-                layout.positioning_context,
+                &mut child_positioning_context,
                 layout.placement_state.containing_block,
             )
             .map_fragment(Arc::new);
-        let new_len = layout.positioning_context.len();
 
         self.contents
             .base
@@ -3149,7 +3142,7 @@ impl FloatBox {
             FloatLineItem {
                 fragment: fragment_with_rect,
                 needs_placement: true,
-                range: old_len..new_len,
+                positioning_context: child_positioning_context,
             },
         ));
     }
