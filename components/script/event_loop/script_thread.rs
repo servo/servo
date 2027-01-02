@@ -1454,17 +1454,7 @@ impl ScriptThread {
 
         debug!("Processing {} messages", sequential.len());
         for message in sequential.drain(..) {
-            let result = match message
-                .pipeline_id()
-                .and_then(|id| self.documents.borrow().find_global(id))
-            {
-                Some(global) => {
-                    let mut realm = enter_auto_realm(cx, &*global);
-                    let cx = &mut realm.current_realm();
-                    self.handle_message(cx, message)
-                },
-                None => self.handle_message(cx, message),
-            };
+            let result = self.handle_message(cx, message);
 
             if result.is_break() {
                 return result;
@@ -1497,12 +1487,14 @@ impl ScriptThread {
     fn handle_message(&self, cx: &mut JSContext, message: MixedMessage) -> ControlFlow<()> {
         debug!("Processing: {message:?}");
 
+        let pipeline_id = message.pipeline_id();
+
         // If we've received the closed signal from the BHM, only handle exit messages.
         if self.closing.load(Ordering::SeqCst) {
-            match message {
+            let handle_closing = |cx: &mut JSContext| match message {
                 MixedMessage::FromConstellation(ScriptThreadMessage::ExitScriptThread) => {
                     self.handle_exit_script_thread_msg(cx);
-                    return ControlFlow::Break(());
+                    ControlFlow::Break(())
                 },
                 MixedMessage::FromConstellation(ScriptThreadMessage::ExitPipeline(
                     webview_id,
@@ -1515,34 +1507,55 @@ impl ScriptThread {
                         pipeline_id,
                         discard_browsing_context,
                     );
-                    return ControlFlow::Continue(());
+                    ControlFlow::Continue(())
                 },
-                _ => return ControlFlow::Continue(()),
-            }
+                _ => ControlFlow::Continue(()),
+            };
+            return match pipeline_id.and_then(|id| self.documents.borrow().find_global(id)) {
+                Some(global) => {
+                    let mut realm = enter_auto_realm(cx, &*global);
+                    let cx = &mut realm.current_realm();
+                    handle_closing(cx)
+                },
+                None => handle_closing(cx),
+            };
         }
 
         let category = self.categorize_msg(&message);
-        let result = self.profile_event(category, message.pipeline_id(), || {
-            match message {
-                MixedMessage::FromConstellation(ScriptThreadMessage::ExitScriptThread) => {
-                    self.handle_exit_script_thread_msg(cx);
-                    return ControlFlow::Break(());
-                },
-                MixedMessage::FromConstellation(inner) => {
-                    self.handle_msg_from_constellation(cx, inner)
-                },
-                MixedMessage::FromScript(inner) => self.handle_msg_from_script(cx, inner),
-                #[cfg(feature = "devtools")]
-                MixedMessage::FromDevtools(inner) => self.handle_msg_from_devtools(cx, *inner),
-                MixedMessage::FromImageCache(inner) => self.handle_msg_from_image_cache(cx, inner),
-                #[cfg(feature = "webgpu")]
-                MixedMessage::FromWebGPUServer(inner) => {
-                    self.handle_msg_from_webgpu_server(cx, inner)
-                },
-                MixedMessage::TimerFired => {},
-            }
+        let result = self.profile_event(category, pipeline_id, || {
+            let dispatch = |cx: &mut JSContext| {
+                match message {
+                    MixedMessage::FromConstellation(ScriptThreadMessage::ExitScriptThread) => {
+                        self.handle_exit_script_thread_msg(cx);
+                        return ControlFlow::Break(());
+                    },
+                    MixedMessage::FromConstellation(inner) => {
+                        self.handle_msg_from_constellation(cx, inner)
+                    },
+                    MixedMessage::FromScript(inner) => self.handle_msg_from_script(cx, inner),
+                    #[cfg(feature = "devtools")]
+                    MixedMessage::FromDevtools(inner) => self.handle_msg_from_devtools(cx, *inner),
+                    MixedMessage::FromImageCache(inner) => {
+                        self.handle_msg_from_image_cache(cx, inner)
+                    },
+                    #[cfg(feature = "webgpu")]
+                    MixedMessage::FromWebGPUServer(inner) => {
+                        self.handle_msg_from_webgpu_server(cx, inner)
+                    },
+                    MixedMessage::TimerFired => {},
+                }
 
-            ControlFlow::Continue(())
+                ControlFlow::Continue(())
+            };
+
+            match pipeline_id.and_then(|id| self.documents.borrow().find_global(id)) {
+                Some(global) => {
+                    let mut realm = enter_auto_realm(cx, &*global);
+                    let cx = &mut realm.current_realm();
+                    dispatch(cx)
+                },
+                None => dispatch(cx),
+            }
         });
 
         // https://html.spec.whatwg.org/multipage/#event-loop-processing-model step 6
