@@ -1217,7 +1217,8 @@ fn layout_block_level_children_sequentially(
     let fragments = child_boxes
         .iter()
         .map(|child_box| {
-            layout_block_level_child(
+            let positioning_context_length_before_layout = positioning_context.len();
+            let fragment = layout_block_level_child_without_adjusting_static_positions(
                 layout_context,
                 positioning_context,
                 &child_box.borrow(),
@@ -1225,13 +1226,19 @@ fn layout_block_level_children_sequentially(
                 placement_state,
                 ignore_block_margins_for_stretch,
                 false, /* has_inline_parent */
-            )
+            );
+            positioning_context.adjust_static_position_of_hoisted_fragments(
+                &fragment.logical_rect,
+                placement_state.containing_block.style.writing_mode,
+                positioning_context_length_before_layout,
+            );
+            fragment
         })
         .collect();
     FragmentChildren(fragments)
 }
 
-fn layout_block_level_child(
+fn layout_block_level_child_without_adjusting_static_positions(
     layout_context: &LayoutContext,
     positioning_context: &mut PositioningContext,
     child_box: &BlockLevelBox,
@@ -1240,7 +1247,6 @@ fn layout_block_level_child(
     ignore_block_margins_for_stretch: LogicalSides1D<bool>,
     has_inline_parent: bool,
 ) -> FragmentAndLogicalRect {
-    let positioning_context_length_before_layout = positioning_context.len();
     let mut fragment = child_box.layout(
         layout_context,
         positioning_context,
@@ -1254,11 +1260,6 @@ fn layout_block_level_child(
     );
 
     placement_state.place_fragment_and_update_baseline(&mut fragment, sequential_layout_state);
-    positioning_context.adjust_static_position_of_hoisted_fragments(
-        &fragment.logical_rect,
-        placement_state.containing_block.style.writing_mode,
-        positioning_context_length_before_layout,
-    );
 
     fragment
 }
