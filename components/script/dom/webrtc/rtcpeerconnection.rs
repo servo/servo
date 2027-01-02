@@ -5,9 +5,12 @@
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use dom_struct::dom_struct;
 use js::context::JSContext;
+use js::conversions::ToJSValConvertible;
+use js::jsval::UndefinedValue;
 use js::realm::CurrentRealm;
 use js::rust::{HandleObject, HandleValue};
 use precis_profiles::OpaqueString;
@@ -27,6 +30,9 @@ use servo_media::webrtc::{
 use servo_url::ServoUrl;
 
 use crate::conversions::Convert;
+use crate::dom::bindings::codegen::Bindings::RTCCertificateBinding::{
+    RTCCertificate, RTCCertificateExpiration,
+};
 use crate::dom::bindings::codegen::Bindings::RTCDataChannelBinding::RTCDataChannelInit;
 use crate::dom::bindings::codegen::Bindings::RTCIceCandidateBinding::RTCIceCandidateInit;
 use crate::dom::bindings::codegen::Bindings::RTCPeerConnectionBinding::{
@@ -37,9 +43,12 @@ use crate::dom::bindings::codegen::Bindings::RTCPeerConnectionBinding::{
 use crate::dom::bindings::codegen::Bindings::RTCSessionDescriptionBinding::{
     RTCSdpType, RTCSessionDescriptionInit,
 };
+#[cfg(feature = "subtlecrypto")]
+use crate::dom::bindings::codegen::Bindings::SubtleCryptoBinding::AlgorithmIdentifier;
 use crate::dom::bindings::codegen::UnionTypes::{
     MediaStreamTrackOrString, USVStringOrUSVStringSequence,
 };
+use crate::dom::bindings::conversions::ConversionResult;
 use crate::dom::bindings::error::{Error, ErrorResult, Fallible};
 use crate::dom::bindings::inheritance::Castable;
 use crate::dom::bindings::refcounted::{Trusted, TrustedPromise};
@@ -1351,6 +1360,130 @@ impl RTCPeerConnectionMethods<crate::DomTypeHolder> for RTCPeerConnection {
 
     // <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-ontrack>
     event_handler!(track, GetOntrack, SetOntrack);
+
+    /// <https://w3c.github.io/webrtc-pc/#dom-rtcpeerconnection-generatecertificate>
+    #[cfg(feature = "subtlecrypto")]
+    fn GenerateCertificate(
+        cx: &mut JSContext,
+        window: &Window,
+        keygen_algorithm: AlgorithmIdentifier,
+    ) -> RootedPromise {
+        let global = window.as_global_scope();
+
+        // Step 1. Let keygenAlgorithm be the first argument to generateCertificate.
+
+        // Step 2. Let expires be a value of 2592000000 (30*24*60*60*1000)
+        let mut expires = 2_592_000_000;
+
+        // Step 3. If keygenAlgorithm is an object, run the following steps:
+        if let AlgorithmIdentifier::Object(object) = &keygen_algorithm {
+            // Step 3.1. Let certificateExpiration be the result of converting the ECMAScript object
+            // represented by keygenAlgorithm to an RTCCertificateExpiration dictionary.
+            // Step 3.2. If the conversion fails with an error, return a promise that is rejected
+            // with error.
+            rooted!(&in(cx) let mut value = UndefinedValue());
+            object.to_jsval(cx, value.handle_mut());
+            let certificate_expiration = match RTCCertificateExpiration::new(cx, value.handle()) {
+                Ok(ConversionResult::Success(value)) => value,
+                Ok(ConversionResult::Failure(error)) => {
+                    let promise = Promise::new(cx, global);
+                    promise.reject_error(cx, Error::Type(error.into_owned()));
+                    return promise;
+                },
+                Err(()) => {
+                    let promise = Promise::new(cx, global);
+                    promise.reject_error(cx, Error::JSFailed);
+                    return promise;
+                },
+            };
+
+            // Step 3.3. If certificateExpiration.expires is not undefined, set expires to
+            // certificateExpiration.expires.
+            if let Some(certificate_expiration_expires) = certificate_expiration.expires {
+                expires = certificate_expiration_expires;
+            }
+
+            // Step 3.4. If expires is greater than 31536000000, set expires to 31536000000.
+            if expires > 31_536_000_000 {
+                expires = 31_536_000_000;
+            }
+        }
+
+        // TODO:
+        // Step 4. Let normalizedKeygenAlgorithm be the result of normalizing an algorithm with an
+        // operation name of generateKey and a supportedAlgorithms value specific to production of
+        // certificates for RTCPeerConnection.
+        // Step 5. If the above normalization step fails with an error, return a promise that is
+        // rejected with error.
+        // Step 6. If the normalizedKeygenAlgorithm parameter identifies an algorithm that the user
+        // agent cannot or will not use to generate a certificate for RTCPeerConnection, return a
+        // promise that is rejected with a DOMException of type NotSupportedError. In particular,
+        // normalizedKeygenAlgorithm MUST be an asymmetric algorithm that can be used to produce a
+        // signature used to authenticate DTLS connections.
+
+        // Step 7. Let p be a new promise.
+        let promise = Promise::new(cx, global);
+
+        // Step 8. Run the following steps in parallel:
+        let trusted_window = Trusted::new(window);
+        let trusted_promise = TrustedPromise::from(&promise);
+        window
+            .as_global_scope()
+            .task_manager()
+            .networking_task_source()
+            .queue(task!(generate_certificate: move |cx| {
+                let window = trusted_window.root();
+                let global = window.as_global_scope();
+                let promise = trusted_promise.root(cx);
+
+                // TODO:
+                // Step 8.1. Perform the generate key operation specified by
+                // normalizedKeygenAlgorithm using keygenAlgorithm.
+                // Step 8.2. Let generatedKeyingMaterial and generatedKeyCertificate be the private
+                // keying material and certificate generated by the above step.
+
+                // Step 8.3. Let certificate be a new RTCCertificate object.
+                // Step 8.4. Set certificate.[[Expires]] to the current time plus expires value.
+                // Step 8.5. Set certificate.[[Origin]] to the relevant settings object's origin.
+                // Step 8.6. Store the generatedKeyingMaterial in a secure module, and let handle be
+                // a reference identifier to it.
+                let current_time = match SystemTime::now().duration_since(UNIX_EPOCH) {
+                    Ok(current_time) => current_time.as_millis() as u64,
+                    Err(_) => {
+                        promise.reject_error(cx, Error::Operation(Some(
+                            "System time is earlier than Unix Epoch".into()
+                        )));
+                        return;
+                    }
+                };
+                let certificate = RTCCertificate::new(
+                    cx,
+                    &window,
+                    current_time + expires,
+                    window.origin().immutable().clone(),
+                );
+
+                // TODO:
+                // Step 8.7. Set certificate.[[KeyingMaterialHandle]] to handle.
+                // Step 8.8. Set certificate.[[Certificate]] to generatedCertificate.
+
+                // Step 8.9. Queue a global task on the networking task source given the current
+                // realm's global object as global to resolve p with certificate.
+                let trusted_certificate = Trusted::new(&*certificate);
+                let trusted_promise = TrustedPromise::from(&promise);
+                global
+                    .task_manager()
+                    .networking_task_source()
+                    .queue(task!(generate_certificate_resolve: move |cx| {
+                        let certificate = trusted_certificate.root();
+                        let promise = trusted_promise.root(cx);
+                        promise.resolve_native(cx, &certificate);
+                    }));
+            }));
+
+        // Step 9. Return p.
+        promise
+    }
 
     /// <https://www.w3.org/TR/webrtc/#dom-peerconnection-createdatachannel>
     fn CreateDataChannel(

@@ -118,6 +118,16 @@ enum RTCSignalingState {
     "closed"
 };
 
+// skip-unless CARGO_FEATURE_SUBTLECRYPTO begin
+
+// https://w3c.github.io/webrtc-pc/#sec.cert-mgmt
+partial interface RTCPeerConnection {
+  static Promise<RTCCertificate>
+      generateCertificate(AlgorithmIdentifier keygenAlgorithm);
+};
+
+// skip-unless CARGO_FEATURE_SUBTLECRYPTO end
+
 dictionary RTCRtpCodingParameters {
   DOMString rid;
 };
