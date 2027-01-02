@@ -157,6 +157,7 @@ pub(crate) struct ImageFragment {
     pub showing_broken_image_icon: bool,
     pub url: Option<ServoUrl>,
     pub load_time: Option<CrossProcessInstant>,
+    pub image_record_key: Option<ImageKey>,
     /// The intrinsic (natural) width of the image, if known.
     pub natural_width: Option<Au>,
     /// The intrinsic (natural) height of the image, if known.
