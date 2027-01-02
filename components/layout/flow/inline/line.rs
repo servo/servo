@@ -880,14 +880,16 @@ impl LineItemLayout<'_, '_> {
             .push(float.fragment.map_fragment(Fragment::Float));
     }
 
-    fn layout_block_level(&mut self, mut block_level: FragmentAndLogicalRect) {
-        let content_rect = &mut block_level.logical_rect;
+    fn layout_block_level(&mut self, mut block_level: BlockLevelLineItem) {
+        let content_rect = &mut block_level.fragment.logical_rect;
         // Block-level boxes are always placed at the logical origin of the line.
         content_rect.start_corner.inline -= self.current_state.content_box_offset_in_line.inline;
         content_rect.start_corner.block -= self.line_metrics.block_start_offset;
+        self.current_positioning_context_mut()
+            .append(block_level.positioning_context);
         self.current_state
             .fragments_and_logical_rect
-            .push(block_level);
+            .push(block_level.fragment);
     }
 
     #[inline]
@@ -907,7 +909,7 @@ pub(super) enum LineItem {
     Atomic(Option<InlineBoxIdentifier>, AtomicLineItem),
     AbsolutelyPositioned(Option<InlineBoxIdentifier>, AbsolutelyPositionedLineItem),
     Float(Option<InlineBoxIdentifier>, FloatLineItem),
-    BlockLevel(Option<InlineBoxIdentifier>, FragmentAndLogicalRect),
+    BlockLevel(Option<InlineBoxIdentifier>, BlockLevelLineItem),
     Tab {
         inline_box_identifier: Option<InlineBoxIdentifier>,
         advance: Au,
@@ -1074,6 +1076,11 @@ pub(super) struct FloatLineItem {
     /// This is used to adjust their static positioning rect once the final
     /// position of this float is known.
     pub range: Range<PositioningContextLength>,
+}
+
+pub(super) struct BlockLevelLineItem {
+    pub fragment: FragmentAndLogicalRect,
+    pub positioning_context: PositioningContext,
 }
 
 /// Sort a mutable slice by the given indices array in place, reording the slice so that final
