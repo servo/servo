@@ -220,6 +220,31 @@ pub fn get_array_index_from_id(id: HandleId) -> Option<u32> {
     }*/
 }
 
+/// Check if a string is an array index as defined by the ECMAScript standard.
+pub fn get_array_index_from_str(s: &str) -> Option<u32> {
+    let bytes = s.as_bytes();
+    match bytes.first()? {
+        b'0' => {
+            match bytes.get(1) {
+                None => {
+                    // No byte at position 1 -- therefore, s == "0".
+                    Some(0)
+                },
+                Some(_) => {
+                    // Leading zeros are not allowed, so if there is a byte at position 1,
+                    // the string is not a valid index.
+                    None
+                },
+            }
+        },
+        b'1'..=b'9' => {
+            let index = s.parse().ok()?;
+            (index != u32::MAX).then_some(index)
+        },
+        _ => None,
+    }
+}
+
 /// Find the enum equivelent of a string given by `v` in `pairs`.
 /// Returns `Err(())` on JSAPI failure (there is a pending exception), and
 /// `Ok((None, value))` if there was no matching string.

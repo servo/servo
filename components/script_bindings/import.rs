@@ -64,7 +64,8 @@ pub(crate) mod module {
     pub(crate) use js::jsapi::{
         __BindgenBitfieldUnit, CallArgs, GCContext, Handle as RawHandle, HandleId as RawHandleId,
         HandleObject as RawHandleObject, HandleValueArray, JS_SetReservedSlot,
-        JSCLASS_FOREGROUND_FINALIZE, JSCLASS_RESERVED_SLOTS_SHIFT, JSClass, JSClassOps,
+        JSCLASS_DELAY_METADATA_BUILDER, JSCLASS_EMULATES_UNDEFINED, JSCLASS_FOREGROUND_FINALIZE,
+        JSCLASS_IS_PROXY, JSCLASS_RESERVED_SLOTS_SHIFT, JSClass, JSClass_NON_NATIVE, JSClassOps,
         JSFunctionSpec, JSJitGetterCallArgs, JSJitInfo, JSJitInfo__bindgen_ty_1,
         JSJitInfo__bindgen_ty_2, JSJitInfo__bindgen_ty_3, JSJitInfo_AliasSet, JSJitInfo_ArgType,
         JSJitInfo_OpType, JSJitMethodCallArgs, JSJitSetterCallArgs, JSNativeWrapper,
@@ -75,14 +76,15 @@ pub(crate) mod module {
         JSPropertySpec_ValueWrapper_Type, JSTracer, JSTypedMethodJitInfo, JSValueType,
         MutableHandle as RawMutableHandle, MutableHandleIdVector as RawMutableHandleIdVector,
         MutableHandleObject as RawMutableHandleObject, MutableHandleValue as RawMutableHandleValue,
-        ObjectOpResult, PropertyDescriptor, SymbolCode, jsid,
+        ObjectOpResult, PropertyDescriptor, ProxyClassExtension, ProxyClassOps, ProxyObjectOps,
+        SymbolCode, jsid,
     };
     pub(crate) use js::panic::wrap_panic;
     pub(crate) use js::rust::wrappers2::{
-        Call, GetRealmFunctionPrototype, GetWellKnownSymbol, JS_DefinePropertyById2,
-        JS_ForwardGetPropertyTo, JS_GetPropertyDescriptorById, JS_HasPropertyById,
-        JS_NewObjectWithoutMetadata, JS_NewPlainObject, JS_SetImmutablePrototype, JS_SetProperty,
-        JS_SetPrototype, RUST_SYMBOL_TO_JSID,
+        Call, ForwardToNative, GetRealmFunctionPrototype, GetWellKnownSymbol,
+        JS_DefinePropertyById2, JS_ForwardGetPropertyTo, JS_GetPropertyDescriptorById,
+        JS_HasPropertyById, JS_NewObjectWithoutMetadata, JS_NewPlainObject,
+        JS_SetImmutablePrototype, JS_SetProperty, JS_SetPrototype, RUST_SYMBOL_TO_JSID,
     };
     pub(crate) use js::rust::{CustomAutoRooterGuard, GCMethods, Handle, MutableHandle};
     pub(crate) use js::{

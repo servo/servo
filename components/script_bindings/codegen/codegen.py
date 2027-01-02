@@ -96,6 +96,7 @@ ALLOWED_WARNING_LIST = [
 ALLOWED_WARNINGS = f"#![allow({','.join(ALLOWED_WARNING_LIST)})]\n\n"
 
 FINALIZE_HOOK_NAME = "_finalize"
+LEGACY_CALLER_HOOK_NAME = "_legacycaller"
 TRACE_HOOK_NAME = "_trace"
 CONSTRUCT_HOOK_NAME = "_constructor"
 HASINSTANCE_HOOK_NAME = "_hasInstance"
@@ -2736,6 +2737,7 @@ class CGDOMJSClass(CGThing):
             "resolveHook": "None",
             "mayResolveHook": "None",
             "slots": slots,
+            "callHook": "None",
             "traceHook": f"{TRACE_HOOK_NAME}::<D>",
         }
         if self.descriptor.isGlobal():
@@ -2750,6 +2752,8 @@ class CGDOMJSClass(CGThing):
                 args["resolveHook"] = "Some(resolve_global)"
                 args["mayResolveHook"] = "Some(may_resolve_global)"
             args["traceHook"] = "js::jsapi::JS_GlobalObjectTraceHook"
+        if any(m.isMethod() and m.isLegacycaller() for m in self.descriptor.interface.members):
+            args["callHook"] = f"Some({LEGACY_CALLER_HOOK_NAME}::<D>)"
         return f"""
 static CLASS_OPS: ThreadUnsafeOnceLock<JSClassOps> = ThreadUnsafeOnceLock::new();
 pub static Class: ThreadUnsafeOnceLock<DOMJSClass> = ThreadUnsafeOnceLock::new();
@@ -2760,7 +2764,8 @@ pub(crate) fn init_domjs_class<D: DomTypes>() {{
             resolve_hook: {args["resolveHook"]},
             may_resolve_hook: {args["mayResolveHook"]},
             finalize_hook: {args["finalizeHook"]},
-            trace_hook: {args["traceHook"]}
+            trace_hook: {args["traceHook"]},
+            call_hook: {args["callHook"]}
             }};
     let domjs_class_config = crate::init::DomJSClassConfig {{
         name: {args["name"]},
@@ -3502,7 +3507,7 @@ class CGWrapMethod(CGAbstractMethod):
             proxy_handler = "None"
         proto_object_fn = "GetProtoObject::<D>"
         if self.descriptor.proxy:
-            c = "None"
+            c = "Some(&DOMProxyJSClass)"
         else:
             c = "Some(&Class.get().base)"
 
@@ -4348,6 +4353,12 @@ class CGDefineProxyHandler(CGAbstractMethod):
         ):
             getOwnEnumerablePropertyKeys = "getOwnEnumerablePropertyKeys::<D>"
 
+        call = None
+        isCallable = None
+        if self.descriptor.operations[CGClassLegacyCallHook.operation_name] is not None:
+            call = "Some(call::<D>)"
+            isCallable = "Some(isCallable)"
+
         return CGGeneric(f"""
 init_proxy_handler_dom_class::<D>();
 
@@ -4367,7 +4378,7 @@ let traps = ProxyTraps {{
     has: None,
     get: Some(get::<D>),
     set: {customSet},
-    call: None,
+    call: {call},
     construct: None,
     hasOwn: Some(hasOwn::<D>),
     getOwnEnumerablePropertyKeys: Some({getOwnEnumerablePropertyKeys}),
@@ -4380,7 +4391,7 @@ let traps = ProxyTraps {{
     trace: Some({TRACE_HOOK_NAME}::<D>),
     finalize: Some({FINALIZE_HOOK_NAME}::<D>),
     objectMoved: None,
-    isCallable: None,
+    isCallable: {isCallable},
     isConstructor: None,
 }};
 
@@ -7591,6 +7602,48 @@ class CGDOMJSProxyHandler_getPrototype(CGAbstractExternMethod):
         return CGGeneric(self.getBody())
 
 
+class CGDOMJSProxyHandler_call(CGAbstractExternMethod):
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [
+            Argument("*mut RawJSContext", "cx"),
+            Argument("RawHandleObject", "proxy"),
+            Argument("*const CallArgs", "args"),
+        ]
+        CGAbstractExternMethod.__init__(self, descriptor, "call", "bool", args, templateArgs=["D: DomTypes"])
+
+    def definition_body(self) -> CGThing:
+        preamble = dedent("""
+            let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
+            let cx = &mut cx;
+        """)
+        return CGList(
+            [
+                CGGeneric(preamble),
+                CGGeneric(
+                    dedent(
+                        f"""
+                ForwardToNative(cx, Some({LEGACY_CALLER_HOOK_NAME}::<D>), args)
+            """
+                    )
+                ),
+            ]
+        )
+
+
+class CGDOMJSProxyHandler_isCallable(CGAbstractExternMethod):
+    def __init__(self, descriptor: Descriptor) -> None:
+        CGAbstractExternMethod.__init__(self, descriptor, "isCallable", "bool", [Argument("*mut JSObject", "proxy")])
+
+    def definition_body(self) -> CGThing:
+        return CGGeneric(
+            dedent(
+                """
+            return true;
+        """
+            )
+        )
+
+
 class CGDOMJSProxyHandler_className(CGAbstractExternMethod):
     def __init__(self, descriptor: Descriptor) -> None:
         args = [Argument("*mut RawJSContext", "cx"), Argument("RawHandleObject", "proxy")]
@@ -7886,33 +7939,48 @@ class CGInterfaceTrait(CGThing):
                             m.isStatic(),
                         )
 
+            def operation_into_functions(
+                operation: IDLMethod, name: str
+            ) -> Iterator[tuple[str, Iterable[tuple[str, str]], str, bool]]:
+                assert len(operation.signatures()) == 1
+                rettype, arguments = operation.signatures()[0]
+
+                if operation.isGetter():
+                    if not rettype.nullable():
+                        rettype = IDLNullableType(rettype.location, rettype)
+
+                    # https://webidl.spec.whatwg.org/#idl-named-properties
+                    # > An interface that defines a named property getter is said to support named properties.
+                    # > By extension, a platform object is said to support named properties
+                    # > if it implements an interface that itself does.
+                    # > If an interface supports named properties, then the interface definition must be accompanied by
+                    # > a description of the ordered set of names that can be used to index the object
+                    # > at any given time. These names are called the supported property names.
+                    if operation.isNamed():
+                        yield "SupportedPropertyNames", [("no_gc", "&NoGC")], "Vec<DOMString>", False
+
+                context = descriptor.contextForMember(operation, name, MethodType.Normal)
+                arguments = method_arguments(descriptor, rettype, arguments, context=context)
+                infallible = "infallible" in descriptor.getExtendedAttributes(operation)
+                rettype = return_type(descriptor, rettype, infallible)
+                yield name, arguments, rettype, False
+
             if descriptor.proxy or descriptor.isGlobal():
                 for name, operation in descriptor.operations.items():
+                    if name == CGClassLegacyCallHook.operation_name:
+                        # legacy_caller is handled separately after the if block, because the
+                        # (descriptor.proxy or descriptor.isGlobal()) condition doesn't determine
+                        # whether we have to yield legacy_caller.
+                        continue
+
                     if not operation or operation.isStringifier():
                         continue
 
-                    assert len(operation.signatures()) == 1
-                    rettype, arguments = operation.signatures()[0]
+                    yield from operation_into_functions(operation, name)
 
-                    infallible = "infallible" in descriptor.getExtendedAttributes(operation)
-                    if operation.isGetter():
-                        if not rettype.nullable():
-                            rettype = IDLNullableType(rettype.location, rettype)
-                        context = descriptor.contextForMember(operation, name, MethodType.Normal)
-                        arguments = method_arguments(descriptor, rettype, arguments, context=context)
-
-                        # If this interface 'supports named properties', then we
-                        # should be able to access 'supported property names'
-                        #
-                        # WebIDL, Second Draft, section 3.2.4.5
-                        # https://heycam.github.io/webidl/#idl-named-properties
-                        if operation.isNamed():
-                            yield "SupportedPropertyNames", [("no_gc", "&NoGC")], "Vec<DOMString>", False
-                    else:
-                        context = descriptor.contextForMember(operation, name, MethodType.Normal)
-                        arguments = method_arguments(descriptor, rettype, arguments, context=context)
-                    rettype = return_type(descriptor, rettype, infallible)
-                    yield name, arguments, rettype, False
+            legacy_caller_operation = descriptor.operations[CGClassLegacyCallHook.operation_name]
+            if legacy_caller_operation is not None:
+                yield from operation_into_functions(legacy_caller_operation, CGClassLegacyCallHook.fn_name)
 
         def fmt(arguments: list[tuple[str, str]], leadingComma: bool = True) -> str:
             prefix = "" if not leadingComma else ", "
@@ -8067,6 +8135,7 @@ class CGDescriptor(CGThing):
 
         defaultToJSONMethod = None
         unscopableNames = []
+        cgThings.append(CGClassLegacyCallHook(descriptor))
         for m in descriptor.interface.members:
             if m.isMethod() and (not m.isIdentifierLess() or m == descriptor.operations["Stringifier"]):
                 if m.getExtendedAttribute("Unscopable"):
@@ -8146,6 +8215,7 @@ class CGDescriptor(CGThing):
             if descriptor.proxy:
                 # cgThings.append(CGProxyIsProxy(descriptor))
                 cgThings.append(CGProxyUnwrap(descriptor))
+                cgThings.append(CGDOMProxyJSClass(descriptor))
                 cgThings.append(CGDOMJSProxyHandlerDOMClass(descriptor))
                 cgThings.append(CGDOMJSProxyHandler_ownPropertyKeys(descriptor))
                 if (
@@ -8173,6 +8243,10 @@ class CGDescriptor(CGThing):
 
                 if descriptor.isMaybeCrossOriginObject():
                     cgThings.append(CGDOMJSProxyHandler_getPrototype(descriptor))
+
+                if descriptor.operations[CGClassLegacyCallHook.operation_name] is not None:
+                    cgThings.append(CGDOMJSProxyHandler_isCallable(descriptor))
+                    cgThings.append(CGDOMJSProxyHandler_call(descriptor))
 
                 # cgThings.append(CGDOMJSProxyHandler(descriptor))
                 # cgThings.append(CGIsMethod(descriptor))
@@ -10501,3 +10575,91 @@ impl Clone for TopTypeId {
         sorted_names = sorted(handler_names)
         lines = [f'    "{name}",' for name in sorted_names]
         return CGGeneric("[\n" + "\n".join(lines) + "\n]\n")
+
+
+class CGClassLegacyCallHook(CGAbstractExternMethod):
+    """
+    A hook to make the object callable.
+    """
+
+    operation_name = "LegacyCaller"
+    fn_name = "LegacyCall"
+
+    def __init__(self, descriptor: Descriptor) -> None:
+        args = [Argument("*mut RawJSContext", "cx"), Argument("u32", "argc"), Argument("*mut JSVal", "vp")]
+        name = LEGACY_CALLER_HOOK_NAME
+        CGAbstractExternMethod.__init__(self, descriptor, name, "bool", args, templateArgs=["D: DomTypes"])
+        self._legacycaller = descriptor.operations[self.operation_name]
+
+    def define(self) -> str:
+        if self._legacycaller is None:
+            return ""
+        return CGAbstractExternMethod.define(self)
+
+    def definition_body(self) -> CGThing:
+        preamble = dedent(f"""
+            let mut cx = JSContext::from_ptr(ptr::NonNull::new(cx).unwrap());
+            let cx = &mut cx;
+            let args = CallArgs::from_vp(vp, argc);
+
+            // > The thisArgument is ignored, and thus code such as
+            // > Function.prototype.call.call(document.all, null, "x") will still
+            // > search for elements. (document.all.call does not exist,
+            // > since document.all does not inherit from Function.prototype.)
+            // Therefore, the variable should be named `callee`,
+            // but CGMethodCall currently has `this` as the default receiver name,
+            // so to make it compile we use `this` too.
+            let this = native_from_object_static::<{self.descriptor.concreteType}>(JS_CALLEE(cx.raw_cx(), vp).to_object()).unwrap();
+        """)
+        return CGList([CGGeneric(preamble), self.generate_code()])
+
+    def generate_code(self) -> CGThing:
+        assert self._legacycaller is not None
+        name = self._legacycaller.identifier.name
+        nativeName = MakeNativeName(self.descriptor.binaryNameFor(name, False))
+        return CGWrapper(
+            CGMethodCall([], nativeName, False, self.descriptor, self._legacycaller),
+            pre=f"let this = &*(this as *const {self.descriptor.concreteType});\n",
+        )
+
+
+class CGDOMProxyJSClass(CGThing):
+    """
+    Generate a JSClass for a given proxy descriptor.
+    """
+
+    def __init__(self, descriptor: Descriptor) -> None:
+        CGThing.__init__(self)
+        self.descriptor = descriptor
+
+    def define(self) -> str:
+        slot_base = instanceReservedSlotBase(self.descriptor)
+        member_slots = self.descriptor.interface.totalMembersInSlots
+        slots = slot_base if member_slots == 0 else f"{slot_base} + {member_slots}"
+        # We need one reserved slot (DOM_OBJECT_SLOT).
+        flags = [
+            "JSClass_NON_NATIVE",
+            "JSCLASS_IS_PROXY",
+            "JSCLASS_DELAY_METADATA_BUILDER",
+            f"((({slots}) & JSCLASS_RESERVED_SLOTS_MASK) << JSCLASS_RESERVED_SLOTS_SHIFT)",
+        ]
+        # We don't use an IDL annotation for JSCLASS_EMULATES_UNDEFINED because
+        # we don't want people ever adding that to any interface other than
+        # HTMLAllCollection. So it is hardcoded here.
+        if self.descriptor.interface.identifier.name == "HTMLAllCollection":
+            flags.append("JSCLASS_EMULATES_UNDEFINED")
+        name = str_to_cstr_ptr(self.descriptor.interface.identifier.name)
+        return fill(
+            """
+            static DOMProxyJSClass: JSClass = JSClass {
+                name: $name,
+                flags: $flags,
+                cOps: unsafe { &ProxyClassOps },
+                spec: ptr::null(),
+                ext: unsafe { &ProxyClassExtension },
+                oOps: unsafe { &ProxyObjectOps },
+            };
+            """,
+            name=name,
+            flags=" | ".join(flags),
+        )
