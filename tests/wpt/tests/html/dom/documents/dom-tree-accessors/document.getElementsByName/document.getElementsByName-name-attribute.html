@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>Document.getElementsByName: name attribute changes update live list</title>
+<link rel="author" title="pylbrecht" href="mailto:pylbrecht@mailbox.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/#dom-document-getelementsbyname">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="log"></div>
+<div id="test">
+<div id="first" name="target"></div>
+<div id="second" name="target"></div>
+</div>
+<script>
+test(function(t) {
+  const first = document.getElementById("first");
+  const second = document.getElementById("second");
+
+  const nodelist = document.getElementsByName("target");
+  assert_array_equals(nodelist, [first, second]);
+
+  t.add_cleanup(() => second.setAttribute("name", "target"));
+  second.setAttribute("name", "other");
+
+  assert_array_equals(nodelist, [first]);
+}, "removing a name updates a list that was already read");
+
+test(function(t) {
+  const first = document.getElementById("first");
+
+  const nodelist = document.getElementsByName("other");
+  assert_array_equals(nodelist, []);
+
+  t.add_cleanup(() => first.setAttribute("name", "target"));
+  first.setAttribute("name", "other");
+
+  assert_array_equals(nodelist, [first]);
+}, "adding a name updates a list that was already read");
+</script>
