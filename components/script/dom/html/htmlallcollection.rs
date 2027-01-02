@@ -71,7 +71,8 @@ impl HTMLAllCollectionMethods<DomTypeHolder> for HTMLAllCollection {
 
     /// <https://html.spec.whatwg.org/multipage/#dom-htmlallcollection-nameditem>
     fn NamedItem(&self, cx: &mut JSContext, name: DOMString) -> Option<HTMLCollectionOrElement> {
-        // > The namedItem(name) method steps are to return the result of getting the "all"-named element(s) from this given name.
+        // > The namedItem(name) method steps are to return the result of getting the
+        // > "all"-named element(s) from this given name.
         self.NamedGetter(cx, name)
     }
 
@@ -180,8 +181,8 @@ impl HTMLAllCollectionMethods<DomTypeHolder> for HTMLAllCollection {
                 .inner
                 .elements_iter(cx.no_gc())
                 .filter(|element| getter.filter(element, root));
-            // Note: the step order for 3 and 4 is inverted here, though semantically it's the same as
-            // in the standard.
+            // Note: the step order for 3 and 4 is inverted here, though semantically it's the
+            // same as in the standard.
             // Step 4. Otherwise, if subCollection is empty, return null.
             let element = filter.next()?;
             // Step 3. If there is exactly one element in subCollection, then return that element.
