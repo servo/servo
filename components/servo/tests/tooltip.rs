@@ -7,6 +7,7 @@ mod common;
 
 use std::rc::Rc;
 
+use euclid::Vector2D;
 use servo::{
     EmbedderControl, InputEvent, MouseLeftViewportEvent, MouseMoveEvent, TooltipControl, WebView,
     WebViewBuilder, WebViewPoint,
@@ -54,6 +55,7 @@ impl TooltipTest {
         self.webview
             .notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
                 WebViewPoint::Device(DevicePoint::new(x, y)),
+                Vector2D::new(0., 0.),
             )));
     }
 

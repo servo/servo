@@ -550,6 +550,7 @@ impl App {
         if let Some(webview) = self.active_or_newest_webview() {
             webview.notify_input_event(InputEvent::MouseMove(MouseMoveEvent::new(
                 DevicePoint::new(x, y).into(),
+                Vector2D::zero(),
             )));
             self.spin_event_loop();
         }
