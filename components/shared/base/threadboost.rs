@@ -21,8 +21,8 @@ use servo_config::pref;
 
 #[cfg(target_os = "linux")]
 mod linux_sysfs {
-    use std::fs;
     use std::sync::LazyLock;
+    use std::{fs, io};
 
     use log::info;
 
@@ -61,13 +61,20 @@ mod linux_sysfs {
     /// Per-cpu relative capacity (normalized to 1024 for the strongest core in a system)
     ///
     /// <https://www.kernel.org/doc/Documentation/devicetree/bindings/arm/cpu-capacity.txt>
-    fn capacity_of(cpu: CoreId) -> Result<u64, String> {
+    pub(crate) fn capacity_of(cpu: CoreId) -> Result<Option<u64>, String> {
         let cpu_capacity_file = format!("/sys/devices/system/cpu/cpu{cpu}/cpu_capacity");
-        fs::read_to_string(cpu_capacity_file)
-            .map_err(|error| error.to_string())?
-            .trim()
-            .parse::<u64>()
-            .map_err(|error| error.to_string())
+        match fs::read_to_string(&cpu_capacity_file) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                // If you're on non-ARM/RISC, and a kernel < 6.16 this is expected
+                Ok(None)
+            },
+            Err(error) => Err(format!("failed to read {cpu_capacity_file}: {error:?}")),
+            Ok(s) => s
+                .trim()
+                .parse::<u64>()
+                .map(Some)
+                .map_err(|error| error.to_string()),
+        }
     }
 
     /// Determine the CPU ids of cores not in the little class.
@@ -75,14 +82,17 @@ mod linux_sysfs {
     /// Returns `Err` on internal / parsing errors.
     /// Returns `Ok(None)` if the cpu is not heterogeneous, or if there would only be a single
     /// cpu in the non-little group.
-    fn non_little_cpus() -> Result<Option<Vec<CoreId>>, String> {
+    pub(crate) fn non_little_cpus() -> Result<Option<Vec<CoreId>>, String> {
         let cpus = parse_cpu_list()?;
-        let cpu_and_caps: Vec<(CoreId, u64)> = cpus
+        let cpu_and_caps: Vec<(CoreId, Option<u64>)> = cpus
             .iter()
             .map(|&cpu| capacity_of(cpu).map(|cap| (cpu, cap)))
             .collect::<Result<_, _>>()?;
 
-        let mut classes: Vec<u64> = cpu_and_caps.iter().map(|&(_, cap)| cap).collect();
+        let mut classes: Vec<u64> = cpu_and_caps
+            .iter()
+            .filter_map(|&(_, cap)| cap)
+            .collect();
         classes.sort_unstable();
         classes.dedup();
         if classes.len() < 2 {
@@ -92,7 +102,13 @@ mod linux_sysfs {
         let little = classes[0];
         let chosen: Vec<CoreId> = cpu_and_caps
             .iter()
-            .filter(|&&(_, cap)| cap > little)
+            .filter(|&&(_, maybe_cap)| {
+                if let Some(cap) = maybe_cap {
+                    cap > little
+                } else {
+                    false
+                }
+            })
             .map(|&(cpu, _)| cpu)
             .collect();
         if chosen.len() < 2 {
@@ -241,5 +257,27 @@ pub enum BoostAffinity {
 pub fn boost_thread(priority: ThreadPriority, boost_affinity: BoostAffinity) {
     if pref!(perf_thread_boost_enabled) {
         platform::boost_thread(priority, boost_affinity)
+    }
+}
+
+#[cfg(test)]
+mod test {
+    #[cfg(target_os = "linux")]
+    mod linux_sysfs {
+        use std::assert_matches;
+        use super::super::linux_sysfs;
+
+        // Don't check for specific results as values will vary depending on CPU and
+        // kernel version. Instead, make sure they return an Ok result at least.
+
+        #[test]
+        fn capacity_of_is_ok() {
+            assert_matches!(linux_sysfs::capacity_of(0), Ok(_));
+        }
+
+        #[test]
+        fn non_little_cpus_is_ok() {
+            assert_matches!(linux_sysfs::non_little_cpus(), Ok(_));
+        }
     }
 }
