@@ -3424,6 +3424,13 @@ where
             return;
         };
 
+        #[cfg(feature = "devtools")]
+        if let Some(ref chan) = self.devtools_sender {
+            let _ = chan.send(DevtoolsControlMsg::FromChrome(
+                ChromeToDevtoolsControlMsg::PipelineExited(pipeline_id),
+            ));
+        }
+
         self.stop_waiting_for_pending_service_worker_state_update(&pipeline_id);
 
         // Let the embedding layer release resources it is holding on this pipeline's behalf.
@@ -6529,7 +6536,16 @@ where
 
         let Some(webview) = self.webviews.get_mut(&webview_id) else {
             warn!("Closing BrowsingContext in unknown WebView: {webview_id:?}");
-            return self.browsing_contexts.remove(&browsing_context_id);
+            let removed = self.browsing_contexts.remove(&browsing_context_id);
+            #[cfg(feature = "devtools")]
+            if removed.is_some() &&
+                let Some(ref chan) = self.devtools_sender
+            {
+                let _ = chan.send(DevtoolsControlMsg::FromChrome(
+                    ChromeToDevtoolsControlMsg::BrowsingContextClosed(browsing_context_id),
+                ));
+            }
+            return removed;
         };
 
         webview.close_browsing_context(browsing_context_id);
@@ -6538,6 +6554,13 @@ where
             warn!("fn close_browsing_context: {browsing_context_id}: Closing twice");
             return None;
         };
+
+        #[cfg(feature = "devtools")]
+        if let Some(ref chan) = self.devtools_sender {
+            let _ = chan.send(DevtoolsControlMsg::FromChrome(
+                ChromeToDevtoolsControlMsg::BrowsingContextClosed(browsing_context_id),
+            ));
+        }
 
         if let Some(parent_pipeline_id) = browsing_context.parent_pipeline_id {
             match self.pipelines.get_mut(&parent_pipeline_id) {

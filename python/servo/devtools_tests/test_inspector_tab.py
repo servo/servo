@@ -21,6 +21,7 @@ from geckordp.actors.resources import Resources
 from geckordp.actors.string import StringActor
 from geckordp.actors.targets.window_global import WindowGlobalActor
 from geckordp.actors.walker import WalkerActor
+from geckordp.actors.watcher import WatcherActor
 from geckordp.actors.web_console import WebConsoleActor
 
 from .utils import Devtools
@@ -663,3 +664,99 @@ class TestInspectorTab:
             second_node_actor = walker.query_selector(walker_info["root"]["actor"], "script")["node"]["actor"]
             assert second_node_actor
             assert second_node_actor != first_node_actor
+
+    def test_iframe_removal_evicts_browsing_context_and_pipeline_actors(self, run_servoshell):
+        iframe_url = "data:text/html,<script>console.log('iframe-evict-test');</script>"
+        run_servoshell(
+            url=(
+                f"data:text/html,<iframe id='f' src=\"{iframe_url}\" onload=\"console.log('iframe-loaded')\"></iframe>"
+            ),
+        )
+
+        with Devtools.connect() as devtools:
+            iframe_loaded: Future[None] = Future()
+
+            async def on_console_resource(data):
+                for resource in data["array"]:
+                    if resource[0] == "console-message":
+                        for msg in resource[1]:
+                            if "iframe-loaded" in msg.get("arguments", []) and not iframe_loaded.done():
+                                iframe_loaded.set_result(None)
+                                return
+
+            devtools.client.add_event_listener(
+                devtools.targets[0]["actor"],
+                Events.Watcher.RESOURCES_AVAILABLE_ARRAY,
+                on_console_resource,
+            )
+            devtools.watcher.watch_resources([Resources.CONSOLE_MESSAGE])
+            iframe_loaded.result(5)
+
+            console = WebConsoleActor(devtools.client, devtools.targets[0]["consoleActor"])
+            console.evaluate_js_async("document.getElementById('f').remove();")
+
+            report_html = ""
+            deadline = time.time() + 5.0
+            while time.time() < deadline:
+                walker, reports_div = self._navigate_to_about_memory_report(devtools)
+                inner_html = walker.inner_html(reports_div["actor"])
+                string_actor = StringActor(devtools.client, inner_html["actor"])
+                report_html = string_actor.substring(0, inner_html["length"])
+                if "-- browsing-context(2)</summary>" not in report_html:
+                    break
+
+            assert "-- browsing-context(1)</summary>" in report_html
+            assert "-- browsing-context(2)</summary>" not in report_html
+            assert f"-- global({iframe_url}, pipeline=" not in report_html
+
+    def test_worker_termination_evicts_worker_actors(self, run_servoshell, web_server_urls):
+        run_servoshell(url=f"{web_server_urls[0]}/console/log_object.html")
+
+        with Devtools.connect() as devtools:
+            console = WebConsoleActor(devtools.client, devtools.targets[0]["consoleActor"])
+            console.evaluate_js_async("window._testWorker = new Worker('/sources/classic_worker.js');")
+
+            found: Future[str] = Future()
+
+            async def on_worker_target(data):
+                target = data.get("target", {})
+                if "classic_worker.js" in target.get("url", "") and not found.done():
+                    found.set_result(target["actor"])
+
+            devtools.client.add_event_listener(
+                devtools.watcher.actor_id,
+                Events.Watcher.TARGET_AVAILABLE_FORM,
+                on_worker_target,
+            )
+
+            worker_actor_id = None
+            deadline = time.time() + 5.0
+            while time.time() < deadline and worker_actor_id is None:
+                devtools.watcher.watch_targets(WatcherActor.Targets.WORKER)
+                try:
+                    worker_actor_id = found.result(0.5)
+                except Exception:
+                    time.sleep(0.1)
+
+            assert worker_actor_id is not None
+            alive_reply = devtools.client.send_receive(
+                {"to": worker_actor_id, "type": "getPushSubscription"},
+            )
+            assert alive_reply.get("error") is None
+
+            console.evaluate_js_async("window._testWorker.terminate();")
+
+            evicted = False
+            deadline = time.time() + 5.0
+            while time.time() < deadline:
+                reply = devtools.client.send_receive(
+                    {"to": worker_actor_id, "type": "getPushSubscription"},
+                )
+                if reply.get("error") == "noSuchActor":
+                    evicted = True
+                    break
+                time.sleep(0.1)
+
+            assert evicted
+            # Re-watching workers after termination should succeed without panicking.
+            devtools.watcher.watch_targets(WatcherActor.Targets.WORKER)

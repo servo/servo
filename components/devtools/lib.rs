@@ -400,6 +400,9 @@ impl DevtoolsInstance {
                     parent,
                     actor,
                 ),
+                DevtoolsControlMsg::FromScript(ScriptToDevtoolsControlMsg::WorkerExited(
+                    worker_id,
+                )) => self.handle_worker_exited(worker_id),
                 DevtoolsControlMsg::FromChrome(ChromeToDevtoolsControlMsg::NetworkEvent(
                     request_id,
                     network_event,
@@ -423,6 +426,12 @@ impl DevtoolsInstance {
                         chan.send(ProcessReports::new(reports));
                     });
                 },
+                DevtoolsControlMsg::FromChrome(ChromeToDevtoolsControlMsg::PipelineExited(
+                    pipeline_id,
+                )) => self.handle_pipeline_exited(pipeline_id),
+                DevtoolsControlMsg::FromChrome(
+                    ChromeToDevtoolsControlMsg::BrowsingContextClosed(browsing_context_id),
+                ) => self.handle_browsing_context_closed(browsing_context_id),
                 DevtoolsControlMsg::ClientExited => {
                     if self.connections.lock().unwrap().is_empty() {
                         self.actor_requests.clear();
@@ -511,9 +520,8 @@ impl DevtoolsInstance {
         let devtools_browsing_context_id = id_map.browsing_context_id(browsing_context_id);
         let devtools_outer_window_id = id_map.outer_window_id(pipeline_id);
 
-        let console_name = new_actor_name::<ConsoleActor>();
-
-        let (parent_actor, console_scope) = if let Some(id) = worker_id {
+        if let Some(id) = worker_id {
+            let console_name = new_actor_name::<ConsoleActor>();
             self.worker_urls.insert(id, page_info.url.clone());
             let scope = ActorScope::Worker(id);
             let thread_actor =
@@ -548,7 +556,12 @@ impl DevtoolsInstance {
 
             self.actor_workers.insert(id, worker_actor.name().into());
 
-            (Root::DedicatedWorker(worker_actor.name().into()), scope)
+            ConsoleActor::register(
+                &self.registry,
+                scope,
+                console_name,
+                Root::DedicatedWorker(worker_actor.name().into()),
+            );
         } else {
             self.pipeline_urls
                 .insert(pipeline_id, page_info.url.clone());
@@ -558,7 +571,8 @@ impl DevtoolsInstance {
                 .browsing_contexts
                 .entry(browsing_context_id)
                 .or_insert_with(|| {
-                    BrowsingContextActor::register(
+                    let console_name = new_actor_name::<ConsoleActor>();
+                    let bc_actor = BrowsingContextActor::register(
                         &self.registry,
                         bc_scope,
                         console_name.clone(),
@@ -568,9 +582,15 @@ impl DevtoolsInstance {
                         pipeline_id,
                         devtools_outer_window_id,
                         script_sender.clone(),
-                    )
-                    .name()
-                    .into()
+                    );
+                    let bc_name: String = bc_actor.name().into();
+                    ConsoleActor::register(
+                        &self.registry,
+                        bc_scope,
+                        console_name,
+                        Root::BrowsingContext(bc_name.clone()),
+                    );
+                    bc_name
                 });
             let browsing_context_actor = self
                 .registry
@@ -579,13 +599,69 @@ impl DevtoolsInstance {
             if !self.connections.lock().unwrap().is_empty() {
                 browsing_context_actor.instruct_pipeline_to_send_live_updates(pipeline_id, true);
             }
-            (
-                Root::BrowsingContext(browsing_context_name.clone()),
-                bc_scope,
-            )
-        };
+        }
+    }
 
-        ConsoleActor::register(&self.registry, console_scope, console_name, parent_actor);
+    fn handle_pipeline_exited(&mut self, pipeline_id: PipelineId) {
+        let browsing_context_id = self.pipelines.remove(&pipeline_id);
+        self.pipeline_urls.remove(&pipeline_id);
+
+        let target_scope = ActorScope::Pipeline(pipeline_id);
+        self.actor_requests.retain(|_, actor_name| {
+            self.registry
+                .try_find::<NetworkEventActor>(actor_name)
+                .is_some_and(|actor| actor.scope() != target_scope)
+        });
+
+        let removed_sources = self.registry.remove_actors_for_pipeline(pipeline_id);
+
+        if let Some(browsing_context_actor) = browsing_context_id
+            .and_then(|id| self.browsing_contexts.get(&id))
+            .and_then(|name| self.registry.try_find::<BrowsingContextActor>(name))
+        {
+            browsing_context_actor.remove_pipeline(pipeline_id);
+            self.registry
+                .find::<ConsoleActor>(&browsing_context_actor.console_name)
+                .remove_cached_events(&UniqueId::Pipeline(pipeline_id));
+            let thread_actor = self
+                .registry
+                .find::<ThreadActor>(&browsing_context_actor.thread_name);
+            thread_actor.source_manager.remove_sources(&removed_sources);
+            thread_actor
+                .frames
+                .borrow_mut()
+                .retain(|name| self.registry.contains(name));
+        }
+    }
+
+    fn handle_browsing_context_closed(&mut self, browsing_context_id: BrowsingContextId) {
+        let pipelines: Vec<PipelineId> = self
+            .pipelines
+            .iter()
+            .filter_map(|(&pipeline_id, &bc_id)| {
+                (bc_id == browsing_context_id).then_some(pipeline_id)
+            })
+            .collect();
+        for pipeline_id in pipelines {
+            self.handle_pipeline_exited(pipeline_id);
+        }
+
+        self.browsing_contexts.remove(&browsing_context_id);
+        self.registry
+            .find::<RootActor>("root")
+            .remove_tabs_for_browsing_context(&self.registry, browsing_context_id);
+        self.registry
+            .remove_actors_for_browsing_context(browsing_context_id);
+    }
+
+    fn handle_worker_exited(&mut self, worker_id: WorkerId) {
+        self.worker_urls.remove(&worker_id);
+        if let Some(worker_name) = self.actor_workers.remove(&worker_id) {
+            self.registry
+                .find::<RootActor>("root")
+                .remove_worker(&worker_name);
+        }
+        self.registry.remove_actors_for_worker(worker_id);
     }
 
     fn handle_title_changed(&self, pipeline_id: PipelineId, title: String) {

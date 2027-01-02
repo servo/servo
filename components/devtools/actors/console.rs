@@ -479,6 +479,10 @@ impl ConsoleActor {
             .store(true, Ordering::Relaxed);
     }
 
+    pub(crate) fn remove_cached_events(&self, id: &UniqueId) {
+        self.cached_events.borrow_mut().remove(id);
+    }
+
     /// Matching function with conditional case-sensitivity as per:
     /// <https://searchfox.org/firefox-main/rev/7fa9b602777418732e08b26d1ef6c9945c4bbd72/devtools/shared/webconsole/js-property-provider.js#617-622>
     pub(crate) fn autocomplete_match(prefix: &str, identifier: &str) -> bool {

@@ -301,6 +301,10 @@ impl ActorRegistry {
         })
     }
 
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        self.read().actors.contains(name)
+    }
+
     /// Find an actor by registered name and return its serialization
     pub(crate) fn encode<T: ActorEncode<S>, S: Serialize>(&self, name: &str) -> S {
         self.find::<T>(name).encode(self)
@@ -415,6 +419,50 @@ impl ActorRegistry {
     /// Remove an actor from the registry by name.
     pub(crate) fn remove(&self, name: String) {
         self.write().actors.remove(name.as_str());
+    }
+
+    /// Remove all actors and cached source metadata scoped to `pipeline_id`, returning
+    /// the names of any removed [`SourceActor`](crate::actors::source::SourceActor)s.
+    pub(crate) fn remove_actors_for_pipeline(&self, pipeline_id: PipelineId) -> Vec<String> {
+        let target_scope = ActorScope::Pipeline(pipeline_id);
+        let mut lock = self.write();
+        let mut removed_names = Vec::new();
+        lock.actors.retain(|registered| {
+            if registered.0.scope() == target_scope {
+                removed_names.push(registered.0.name().to_owned());
+                false
+            } else {
+                true
+            }
+        });
+        for name in removed_names {
+            if let Some(script_id) = lock.actor_to_script.remove(&name) {
+                lock.script_to_actor.remove(&script_id);
+            }
+        }
+        lock.inline_source_content.remove(&pipeline_id);
+        lock.source_actor_names
+            .remove(&pipeline_id)
+            .unwrap_or_default()
+    }
+
+    /// Remove all actors scoped to `browsing_context_id`.
+    pub(crate) fn remove_actors_for_browsing_context(
+        &self,
+        browsing_context_id: BrowsingContextId,
+    ) {
+        let target_scope = ActorScope::BrowsingContext(browsing_context_id);
+        self.write()
+            .actors
+            .retain(|registered| registered.0.scope() != target_scope);
+    }
+
+    /// Remove all actors scoped to `worker_id`.
+    pub(crate) fn remove_actors_for_worker(&self, worker_id: WorkerId) {
+        let target_scope = ActorScope::Worker(worker_id);
+        self.write()
+            .actors
+            .retain(|registered| registered.0.scope() != target_scope);
     }
 
     /// Remove all client-session actors, clear their auxiliary lookup tables, and
