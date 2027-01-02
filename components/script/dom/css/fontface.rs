@@ -123,6 +123,7 @@ fn parse_font_face_descriptors(
         unicode_range,
         variation_settings,
         weight,
+        size_adjust,
     } = input_descriptors;
 
     let maybe_sources = sources.map_or_else(String::new, |sources| format!("src: {sources};"));
@@ -138,6 +139,7 @@ fn parse_font_face_descriptors(
         font-weight: {weight};
         font-width: {width};
         line-gap-override: {line_gap_override};
+        size-adjust: {size_adjust};
         unicode-range: {unicode_range};
         {maybe_sources}
     "
@@ -185,6 +187,7 @@ pub(crate) struct FontFaceDescriptors {
     variation_settings: DOMString,
     weight: DOMString,
     width: DOMString,
+    size_adjust: DOMString,
 }
 
 impl From<&FontFaceInputDescriptors> for FontFaceDescriptors {
@@ -203,6 +206,9 @@ impl From<&FontFaceInputDescriptors> for FontFaceDescriptors {
                 .width
                 .clone()
                 .unwrap_or(descriptors.stretch.clone()),
+            // FontFaceDescriptors has no sizeAdjust member, so start from the initial value
+            // of the size-adjust descriptor.
+            size_adjust: DOMString::from_static("100%"),
         }
     }
 }
@@ -216,6 +222,7 @@ fn serialize_parsed_descriptors(descriptors: &Descriptors) -> FontFaceDescriptor
         display: descriptors.font_display.to_css_string().into(),
         feature_settings: descriptors.font_feature_settings.to_css_string().into(),
         line_gap_override: descriptors.line_gap_override.to_css_string().into(),
+        size_adjust: descriptors.size_adjust.to_css_string().into(),
         style: descriptors.font_style.to_css_string().into(),
         unicode_range: descriptors.unicode_range.to_css_string().into(),
         variation_settings: descriptors.font_variation_settings.to_css_string().into(),
@@ -269,6 +276,7 @@ impl FontFace {
                     display: DOMString::new(),
                     feature_settings: DOMString::new(),
                     line_gap_override: DOMString::new(),
+                    size_adjust: DOMString::new(),
                     style: DOMString::new(),
                     unicode_range: DOMString::new(),
                     variation_settings: DOMString::new(),
@@ -676,6 +684,18 @@ impl FontFaceMethods<crate::DomTypeHolder> for FontFace {
     fn SetLineGapOverride(&self, value: DOMString) -> ErrorResult {
         let mut new_descriptors = self.descriptors.borrow().clone();
         new_descriptors.line_gap_override = value;
+        self.validate_and_set_descriptors(new_descriptors)
+    }
+
+    /// <https://drafts.csswg.org/css-font-loading/#dom-fontface-sizeadjust>
+    fn SizeAdjust(&self) -> DOMString {
+        self.descriptors.borrow().size_adjust.clone()
+    }
+
+    /// <https://drafts.csswg.org/css-font-loading/#dom-fontface-sizeadjust>
+    fn SetSizeAdjust(&self, value: DOMString) -> ErrorResult {
+        let mut new_descriptors = self.descriptors.borrow().clone();
+        new_descriptors.size_adjust = value;
         self.validate_and_set_descriptors(new_descriptors)
     }
 

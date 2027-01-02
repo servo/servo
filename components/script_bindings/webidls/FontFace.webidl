@@ -47,6 +47,8 @@ interface FontFace {
   attribute CSSOMString descentOverride;
   [SetterThrows]
   attribute CSSOMString lineGapOverride;
+  [SetterThrows]
+  attribute CSSOMString sizeAdjust;
 
   readonly attribute FontFaceLoadStatus status;
 

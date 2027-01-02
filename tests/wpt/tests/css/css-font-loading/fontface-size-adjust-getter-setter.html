@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<title>Tests the getter and setter of the sizeAdjust attribute of FontFace</title>
+<link rel="help" href="https://drafts.csswg.org/css-font-loading/#dom-fontface-sizeadjust">
+<link rel="help" href="https://drafts.csswg.org/css-fonts-5/#size-adjust-desc">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@font-face {
+  font-family: size-adjust-css-connected;
+  src: url(/fonts/Ahem.ttf);
+  size-adjust: 80%;
+}
+</style>
+<script>
+test(() => {
+  const face = new FontFace('size-adjust-initial', 'url(/fonts/Ahem.ttf)');
+  assert_equals(face.sizeAdjust, '100%');
+}, "Initial value of sizeAdjust should be '100%'");
+
+test(() => {
+  const face = new FontFace('size-adjust-set-percentage', 'url(/fonts/Ahem.ttf)');
+  face.sizeAdjust = '90%';
+  assert_equals(face.sizeAdjust, '90%');
+}, "Setting sizeAdjust to a percentage should succeed");
+
+test(() => {
+  const face = new FontFace('size-adjust-set-negative', 'url(/fonts/Ahem.ttf)');
+  face.sizeAdjust = '90%';
+  assert_throws_dom('SyntaxError', () => { face.sizeAdjust = '-50%'; });
+  assert_equals(face.sizeAdjust, '90%');
+}, "Setting sizeAdjust to a negative percentage should fail");
+
+test(() => {
+  const face = new FontFace('size-adjust-set-non-percentage', 'url(/fonts/Ahem.ttf)');
+  face.sizeAdjust = '90%';
+  assert_throws_dom('SyntaxError', () => { face.sizeAdjust = '10px'; });
+  assert_equals(face.sizeAdjust, '90%');
+}, "Setting sizeAdjust to a non-percentage should fail");
+
+test(() => {
+  const face = new FontFace('size-adjust-set-invalid', 'url(/fonts/Ahem.ttf)');
+  face.sizeAdjust = '90%';
+  assert_throws_dom('SyntaxError', () => { face.sizeAdjust = 'abc'; });
+  assert_equals(face.sizeAdjust, '90%');
+}, "Setting sizeAdjust to an invalid value should fail");
+
+test(() => {
+  const face = [...document.fonts].find(
+      face => face.family === 'size-adjust-css-connected');
+  assert_not_equals(face, undefined);
+  assert_equals(face.sizeAdjust, '80%');
+}, "sizeAdjust of a CSS-connected FontFace should reflect the @font-face rule");
+</script>
