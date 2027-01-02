@@ -4333,6 +4333,13 @@ class CGDefineProxyHandler(CGAbstractMethod):
             assert not self.descriptor.operations["IndexedGetter"]
             assert not self.descriptor.operations["NamedGetter"]
             customSet = "Some(proxyhandler::maybe_cross_origin_set_rawcx::<D>)"
+        elif self.descriptor.operations["NamedSetter"] or self.descriptor.operations["IndexedSetter"]:
+            indexedGetter = toStringBool(self.descriptor.supportsIndexedProperties())
+            indexedSetter = toStringBool(self.descriptor.operations["IndexedSetter"] is not None)
+            namedSetter = toStringBool(self.descriptor.operations["NamedSetter"] is not None)
+            customSet = (
+                f"Some(proxyhandler::legacy_platform_object_set::<{indexedGetter}, {indexedSetter}, {namedSetter}>)"
+            )
 
         getOwnEnumerablePropertyKeys = "own_property_keys::<D>"
         if (
