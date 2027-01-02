@@ -37,7 +37,6 @@
 ./components/script/dom/indexeddb/key.rs 2
 ./components/script/dom/intersectionobserver/intersectionobserver.rs 2
 ./components/script/dom/macros.rs 2
-./components/script/dom/navigator/navigator.rs 3
 ./components/script/dom/node/customelementregistry.rs 7
 ./components/script/dom/performance/performanceobserver.rs 4
 ./components/script/dom/serviceworker/extendableevent.rs 1
