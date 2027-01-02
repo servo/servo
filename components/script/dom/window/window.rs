@@ -148,7 +148,6 @@ use crate::dom::bindings::structuredclone;
 use crate::dom::bindings::trace::{CustomTraceable, HashMapTracedValues, JSTraceable};
 use crate::dom::bindings::utils::GlobalStaticData;
 use crate::dom::bindings::weakref::DOMTracker;
-use crate::navigation::snapshot_source_snapshot_params;
 #[cfg(feature = "bluetooth")]
 use crate::dom::bluetooth::BluetoothExtraPermissionData;
 use crate::dom::closewatchermanager::CloseWatcherManager;
@@ -214,6 +213,7 @@ use crate::event_loop::webdriver_handlers::find_node_by_unique_id_in_document;
 use crate::fetch::fetch;
 use crate::fetch::network_listener::{ResourceTimingListener, submit_timing};
 use crate::messaging::{MainThreadScriptMsg, ScriptEventLoopReceiver, ScriptEventLoopSender};
+use crate::navigation::snapshot_source_snapshot_params;
 use crate::realms::enter_auto_realm;
 use crate::runtime::job_queue::UserMicrotask;
 use crate::runtime::script_runtime::Runtime;

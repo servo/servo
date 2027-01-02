@@ -360,10 +360,10 @@ impl WindowProxy {
     pub(crate) fn is_familiar_with(&self, other: &WindowProxy) -> bool {
         // Step 1. If A's active document's origin is same origin with B's active document's origin,
         // then return true.
-        if let (Some(doc_a), Some(doc_b)) = (self.document(), other.document()) {
-            if doc_a.origin().same_origin(&*doc_b.origin()) {
-                return true;
-            }
+        if let (Some(doc_a), Some(doc_b)) = (self.document(), other.document()) &&
+            doc_a.origin().same_origin(&doc_b.origin())
+        {
+            return true;
         }
 
         // Step 2. If A's top-level browsing context is B, then return true.
@@ -373,29 +373,29 @@ impl WindowProxy {
 
         // Step 3. If B is an auxiliary browsing context and A is familiar with B's opener browsing
         // context, then return true.
-        if let Some(opener_id) = other.opener {
-            if let Some(opener_proxy) = self.script_window_proxies.find_window_proxy(opener_id) {
-                if &*opener_proxy != other && self.is_familiar_with(&opener_proxy) {
-                    return true;
-                }
-            }
+        if let Some(opener_id) = other.opener &&
+            let Some(opener_proxy) = self.script_window_proxies.find_window_proxy(opener_id) &&
+            &*opener_proxy != other &&
+            self.is_familiar_with(&opener_proxy)
+        {
+            return true;
         }
 
         // Step 4. If B is not a top-level browsing context, and there is an ancestor browsing
         // context of B whose active document has the same origin as the active document of A,
         // then return true.
-        if !other.is_top_level() {
-            if let Some(doc_a) = self.document() {
-                let origin_a = doc_a.origin();
-                let mut ancestor = other.parent();
-                while let Some(ancestor_proxy) = ancestor {
-                    if let Some(ancestor_doc) = ancestor_proxy.document() {
-                        if origin_a.same_origin(&*ancestor_doc.origin()) {
-                            return true;
-                        }
-                    }
-                    ancestor = ancestor_proxy.parent();
+        if !other.is_top_level() &&
+            let Some(doc_a) = self.document()
+        {
+            let origin_a = doc_a.origin();
+            let mut ancestor = other.parent();
+            while let Some(ancestor_proxy) = ancestor {
+                if let Some(ancestor_doc) = ancestor_proxy.document() &&
+                    origin_a.same_origin(&ancestor_doc.origin())
+                {
+                    return true;
                 }
+                ancestor = ancestor_proxy.parent();
             }
         }
 
