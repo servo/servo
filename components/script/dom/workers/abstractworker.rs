@@ -11,7 +11,7 @@ use crate::dom::bindings::refcounted::Trusted;
 use crate::messaging::CommonScriptMsg;
 
 /// Messages used to control the worker event loops
-#[derive(MallocSizeOf)]
+#[derive(Debug, MallocSizeOf)]
 pub(crate) enum WorkerScriptMsg {
     /// Common variants associated with the script messages
     Common(CommonScriptMsg),
@@ -19,7 +19,7 @@ pub(crate) enum WorkerScriptMsg {
     DOMMessage(MessageData),
 }
 
-#[derive(MallocSizeOf)]
+#[derive(Debug, MallocSizeOf)]
 pub(crate) struct MessageData {
     pub origin: ImmutableOrigin,
     pub data: Box<StructuredSerializedData>,
