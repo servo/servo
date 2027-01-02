@@ -306,3 +306,172 @@ fn test_webgl1_oes_vertex_array_object() {
     drop(webview);
     drop(servo_test);
 }
+
+/// WebGL 2 validates vertex attribute base types and sampler uniform types
+/// when drawing. A matrix vertex attribute (`mat4`, e.g. three.js
+/// `InstancedMesh`'s `instanceMatrix`) has base type float and must be
+/// accepted; `uniform1i`/`uniform1iv` must accept every sampler type,
+/// including `sampler2DShadow` used by shadow maps. Otherwise the draw (or
+/// the uniform update) fails with `INVALID_OPERATION`.
+const WEBGL2_MATRIX_ATTRIBUTE_AND_SHADOW_SAMPLER: &str = r##"
+(() => {
+  let step = "start";
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 4;
+    const gl = canvas.getContext("webgl2");
+    if (!gl) return { status: "unsupported" };
+    const check = (what) => {
+      const error = gl.getError();
+      if (error !== gl.NO_ERROR) throw new Error(what + ": GL error " + error);
+    };
+    const shader = (type, source) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const program = (vs, fs) => {
+      const p = gl.createProgram();
+      gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      return p;
+    };
+    const buffer = (target, data) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(target, b);
+      gl.bufferData(target, data, gl.STATIC_DRAW);
+      return b;
+    };
+
+    step = "matrix attribute";
+    {
+      const p = program(
+        "#version 300 es\n" +
+        "in vec3 position;\n" +
+        "in mat4 instanceMatrix;\n" +
+        "void main() { gl_Position = instanceMatrix * vec4(position, 1.0); }",
+        "#version 300 es\n" +
+        "precision mediump float;\n" +
+        "out vec4 outColor;\n" +
+        "void main() { outColor = vec4(0.0, 1.0, 0.0, 1.0); }"
+      );
+      gl.useProgram(p);
+      const positionBuffer = buffer(gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]));
+      const pos = gl.getAttribLocation(p, "position");
+      gl.enableVertexAttribArray(pos);
+      gl.vertexAttribPointer(pos, 3, gl.FLOAT, false, 0, 0);
+      const matrices = new Float32Array(4 * 16);
+      for (let i = 0; i < 4; i++) {
+        matrices[i * 16] = matrices[i * 16 + 5] = matrices[i * 16 + 15] = 1;
+      }
+      buffer(gl.ARRAY_BUFFER, matrices);
+      const inst = gl.getAttribLocation(p, "instanceMatrix");
+      for (let i = 0; i < 4; i++) {
+        gl.enableVertexAttribArray(inst + i);
+        gl.vertexAttribDivisor(inst + i, 1);
+        gl.vertexAttribPointer(inst + i, 4, gl.FLOAT, false, 64, i * 16);
+      }
+      gl.viewport(0, 0, 4, 4);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, 4);
+      check("drawArraysInstanced");
+      const pixel = new Uint8Array(4);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      if (pixel.join() !== "0,255,0,255") {
+        throw new Error("matrix attribute draw produced [" + pixel + "]");
+      }
+    }
+
+    step = "shadow sampler uniform";
+    {
+      const p = program(
+        "#version 300 es\n" +
+        "in vec2 position;\n" +
+        "void main() { gl_Position = vec4(position, 0.0, 1.0); }",
+        "#version 300 es\n" +
+        "precision highp float;\n" +
+        "precision highp sampler2DShadow;\n" +
+        "uniform sampler2DShadow shadowMap;\n" +
+        "uniform sampler2DShadow shadowMaps[2];\n" +
+        "out vec4 outColor;\n" +
+        "void main() {\n" +
+        "  float a = texture(shadowMap, vec3(0.5));\n" +
+        "  float b = texture(shadowMaps[0], vec3(0.5));\n" +
+        "  float c = texture(shadowMaps[1], vec3(0.5));\n" +
+        "  outColor = vec4(a, b, c, 1.0);\n" +
+        "}"
+      );
+      gl.useProgram(p);
+      check("useProgram");
+      gl.uniform1i(gl.getUniformLocation(p, "shadowMap"), 0);
+      check("uniform1i(sampler2DShadow)");
+      gl.uniform1iv(gl.getUniformLocation(p, "shadowMaps[0]"), new Int32Array([0, 1]));
+      check("uniform1iv(sampler2DShadow[2])");
+    }
+
+    return { status: "ok" };
+  } catch (error) {
+    return { status: "failed", step, detail: String(error) };
+  }
+})()
+"##;
+
+#[test]
+fn test_webgl2_matrix_attribute_and_shadow_sampler() {
+    assert!(
+        cfg!(feature = "webgl"),
+        "Build this test with the `webgl` feature, or getContext() always returns null",
+    );
+
+    let servo_test = ServoTest::new_with_builder(|builder| {
+        let mut preferences = Preferences::default();
+        preferences.network_http_proxy_uri = String::new();
+        preferences.network_https_proxy_uri = String::new();
+        preferences.dom_webgl2_enabled = true;
+        builder.preferences(preferences)
+    });
+    let delegate = Rc::new(WebViewDelegateImpl::default());
+    let webview = WebViewBuilder::new(servo_test.servo(), servo_test.rendering_context.clone())
+        .url(Url::parse("data:text/html,<!DOCTYPE html>").unwrap())
+        .delegate(delegate.clone())
+        .build();
+
+    let result = evaluate_javascript(
+        &servo_test,
+        webview.clone(),
+        WEBGL2_MATRIX_ATTRIBUTE_AND_SHADOW_SAMPLER,
+    );
+    let Ok(JSValue::Object(report)) = &result else {
+        panic!("Evaluating WebGL 2 type validation test failed: {result:?}");
+    };
+    let field = |name: &str| match report.get(name) {
+        Some(JSValue::String(value)) => value.as_str(),
+        _ => "",
+    };
+    match field("status") {
+        "ok" => {},
+        "unsupported" => {
+            eprintln!("Skipping: WebGL 2 is not supported");
+        },
+        _ => panic!(
+            "WebGL 2 type validation failed at step `{}`: {}",
+            field("step"),
+            field("detail"),
+        ),
+    }
+
+    assert_eq!(
+        delegate.crashes.get(),
+        0,
+        "The page should not have crashed"
+    );
+
+    drop(webview);
+    drop(servo_test);
+}
