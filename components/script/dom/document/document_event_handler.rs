@@ -753,6 +753,9 @@ impl DocumentEventHandler {
                             y.min(embedder_image.height.saturating_sub(1)),
                         )
                     })
+                    .or(raster_image
+                        .cursor_hotspot
+                        .map(|(x, y)| (x.into(), y.into())))
                     .unwrap_or_default();
 
                 // Register the cursor in the embedder

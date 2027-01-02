@@ -1151,6 +1151,7 @@ mod test {
             load_time: None,
             loop_count: Some(Repeat::Infinite),
             is_opaque: false,
+            cursor_hotspot: None,
         };
         let mut image_animation_state = ImageAnimationState::new(Arc::new(image), 0.0);
 
@@ -1193,6 +1194,7 @@ mod test {
             load_time: None,
             loop_count: Some(Repeat::Finite(NonZeroU32::new(1).unwrap())),
             is_opaque: false,
+            cursor_hotspot: None,
         };
         let mut image_animation_state = ImageAnimationState::new(Arc::new(image), 0.0);
 

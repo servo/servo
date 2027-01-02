@@ -49,6 +49,10 @@ impl RustIcoDecoder {
             entry: best_entry.clone(),
         })
     }
+
+    pub fn cursor_hotspot(&self) -> Option<(u16, u16)> {
+        self.entry.cursor_hotspot()
+    }
 }
 
 impl image::ImageDecoder for RustIcoDecoder {
