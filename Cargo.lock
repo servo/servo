@@ -8022,7 +8022,8 @@ dependencies = [
 [[package]]
 name = "selectors"
 version = "0.44.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d6845295259c08120cd6e56c8f4e1ac45b121c9ea348ab7d437dda0cd9917a4a"
 dependencies = [
  "bitflags 2.13.2",
  "cssparser",
@@ -9983,7 +9984,8 @@ dependencies = [
 [[package]]
 name = "servo_arc"
 version = "0.7.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "826e62d583cf9fb7bdd724d1ec07db694839b807a20cf343fe3a7fb9b1fdfe82"
 dependencies = [
  "serde",
  "stable_deref_trait",
@@ -10475,7 +10477,8 @@ dependencies = [
 [[package]]
 name = "stylo"
 version = "0.27.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a4c9aa664efae7656573e22ac65165e8d738f28bbbaf8a202bb41e8276fd98c"
 dependencies = [
  "app_units",
  "arrayvec",
@@ -10534,7 +10537,8 @@ dependencies = [
 [[package]]
 name = "stylo_atoms"
 version = "0.27.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c777f42a6f7d9c73df44c0908d336b020c88bbeabe0bf0af7229635ede7555f8"
 dependencies = [
  "string_cache",
  "string_cache_codegen",
@@ -10543,7 +10547,8 @@ dependencies = [
 [[package]]
 name = "stylo_derive"
 version = "0.27.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d51ae40d979a4addde6dd488b2587c6dd4dee3c4609a09f8f4958aefa3cd17be"
 dependencies = [
  "darling 0.20.11",
  "proc-macro2",
@@ -10555,7 +10560,8 @@ dependencies = [
 [[package]]
 name = "stylo_dom"
 version = "0.27.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf3b909a7b7fc6ed49b49563bd3bfff5bd9a9064eb12a1e1faac6e7ee491a3c7"
 dependencies = [
  "bitflags 2.13.2",
  "stylo_malloc_size_of",
@@ -10564,7 +10570,8 @@ dependencies = [
 [[package]]
 name = "stylo_malloc_size_of"
 version = "0.27.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf559fc66ec9eb2c9248d6a58141377e5296f721c12271d903554fae7181793c"
 dependencies = [
  "app_units",
  "cssparser",
@@ -10583,7 +10590,8 @@ dependencies = [
 [[package]]
 name = "stylo_static_prefs"
 version = "0.27.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "01c32622592aeb993190c4dd26c77d3aeae387e3ec693c43c73014f1e597c638"
 dependencies = [
  "toml 1.2.3+spec-1.1.0",
 ]
@@ -10591,7 +10599,8 @@ dependencies = [
 [[package]]
 name = "stylo_traits"
 version = "0.27.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2aad17887ed4dc2f663ffd4f65fdba84e5c077013cbe55ff76856ed839b3dca5"
 dependencies = [
  "app_units",
  "bitflags 2.13.2",
@@ -11001,7 +11010,8 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 [[package]]
 name = "to_shmem"
 version = "0.9.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "58c8deb57caf806ffb69c10e99d99f594babf96942f6480aca04e625e6d9faef"
 dependencies = [
  "cssparser",
  "hashbrown 0.17.2",
@@ -11015,7 +11025,8 @@ dependencies = [
 [[package]]
 name = "to_shmem_derive"
 version = "0.3.0"
-source = "git+https://github.com/servo/stylo?rev=5ed9f7b408cce04e74a2962c03e956177357de0f#5ed9f7b408cce04e74a2962c03e956177357de0f"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41fef02c6bedb48041c2d9c9883cfd677afb3bc026435bf6828b74e9db30068d"
 dependencies = [
  "darling 0.20.11",
  "proc-macro2",
