@@ -410,7 +410,6 @@ canvas, embed, iframe, img, video {
 
 input:not([type=radio i], [type=checkbox i], [type=reset i], [type=button i], [type=submit i], [type=file i], [type=range i]) {
   cursor: text;
-  overflow: hidden !important;
   white-space: pre;
 }
 
